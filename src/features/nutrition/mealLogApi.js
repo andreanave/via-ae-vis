@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase.js";
+import { saveRow } from "../../lib/saveRow.js";
 
 const COLUMNS = "id, athlete_id, day, kind, item_key, item_name, plan_id, status, choices, choice_names, note, created_at, updated_at";
 
@@ -10,14 +11,10 @@ export const loadMealLogs = async (athleteId, fromDay, toDay = fromDay) => {
 };
 
 // Registra (o aggiorna) un pasto o un integratore del giorno.
-export const saveMealLog = async ({ athleteId, day, kind = "meal", key, name, planId = null, status = "done", choices = {}, choiceNames = [], note = "" }) => {
-  const { data, error } = await supabase.from("meal_logs").upsert({
-    athlete_id: athleteId, day, kind, item_key: key, item_name: name, plan_id: planId, status,
-    choices, choice_names: choiceNames, note: note.trim(), created_by: athleteId, updated_at: new Date().toISOString(),
-  }, { onConflict: "athlete_id,day,kind,item_key" }).select(COLUMNS).single();
-  if (error) throw error;
-  return data;
-};
+export const saveMealLog = ({ athleteId, day, kind = "meal", key, name, planId = null, status = "done", choices = {}, choiceNames = [], note = "" }) =>
+  saveRow(supabase, "meal_logs", { athlete_id: athleteId, day, kind, item_key: key }, {
+    item_name: name, plan_id: planId, status, choices, choice_names: choiceNames, note: note.trim(), updated_at: new Date().toISOString(),
+  }, { insertOnly: { created_by: athleteId }, columns: COLUMNS });
 
 export const deleteMealLog = async id => {
   const { error } = await supabase.from("meal_logs").delete().eq("id", id);
