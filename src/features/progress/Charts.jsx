@@ -9,6 +9,16 @@ const scale = (values, padding = 0.1) => {
   return [min - span * padding, max + span * padding];
 };
 
+// Curva morbida tra i punti (Catmull-Rom convertita in Bézier, tensione bassa per non inventare picchi).
+const smooth = pts => pts.map(([x, y], i) => {
+  if (i === 0) return `M${x.toFixed(1)},${y.toFixed(1)}`;
+  const [x0, y0] = pts[i - 2] || pts[i - 1], [x1, y1] = pts[i - 1], [x3, y3] = pts[i + 1] || [x, y];
+  const t = 0.18;
+  const clamp = v => Math.min(Math.max(v, Math.min(y1, y)), Math.max(y1, y)); // niente picchi oltre i punti veri
+  const c1 = [x1 + (x - x0) * t, clamp(y1 + (y - y0) * t)], c2 = [x - (x3 - x1) * t, clamp(y - (y3 - y1) * t)];
+  return `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}`;
+}).join(" ");
+
 /** Linea delle medie settimanali (points: [{x: iso, value}]) con eventuali valori giornalieri in grigio (raw). */
 export function LineChart({ points, raw = [], decimals = 1, unit = "", label }) {
   const valid = points.filter(p => p.value !== null);
@@ -20,7 +30,9 @@ export function LineChart({ points, raw = [], decimals = 1, unit = "", label }) 
   const X = iso => PAD.l + ((new Date(`${iso}T12:00:00`).getTime() - x0) / (x1 - x0 || 1)) * (W - PAD.l - PAD.r);
   const Y = v => PAD.t + (1 - (v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
   const ticks = [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1];
-  const path = valid.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)},${Y(p.value).toFixed(1)}`).join(" ");
+  const pts = valid.map(p => [X(p.x), Y(p.value)]);
+  const path = smooth(pts);
+  const area = `${path} L${pts.at(-1)[0].toFixed(1)},${H - PAD.b} L${pts[0][0].toFixed(1)},${H - PAD.b} Z`;
   const last = valid.at(-1);
   return (
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img"
@@ -30,8 +42,9 @@ export function LineChart({ points, raw = [], decimals = 1, unit = "", label }) 
           <text x={PAD.l - 6} y={Y(t) + 4} textAnchor="end">{fmt(t, decimals)}</text></g>
       ))}
       {raw.filter(p => new Date(`${p.x}T12:00:00`).getTime() >= x0).map(p => <circle key={`r${p.x}`} className="raw" cx={X(p.x)} cy={Y(p.value)} r="2" />)}
+      {valid.length > 1 && <path className="area" d={area} />}
       <path className="line" d={path} />
-      <g className="dots">{valid.map(p => <circle key={p.x} cx={X(p.x)} cy={Y(p.value)} r="3.5"><title>{`Settimana al ${shortDay(p.x)}: ${fmt(p.value, decimals)}${unit ? ` ${unit}` : ""}${p.count ? ` (${p.count} rilevazioni)` : ""}`}</title></circle>)}</g>
+      <g className="dots">{valid.map(p => <circle key={p.x} className={p === last ? "last" : undefined} cx={X(p.x)} cy={Y(p.value)} r={p === last ? 5 : 2.5}><title>{`Settimana al ${shortDay(p.x)}: ${fmt(p.value, decimals)}${unit ? ` ${unit}` : ""}${p.count ? ` (${p.count} rilevazioni)` : ""}`}</title></circle>)}</g>
       {[points[0], points[Math.floor(points.length / 2)], points.at(-1)].map(p => (
         <text key={`x${p.x}`} x={X(p.x)} y={H - 4} textAnchor="middle">{shortDay(p.x)}</text>
       ))}

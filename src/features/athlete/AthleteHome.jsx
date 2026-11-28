@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, ChevronRight } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, ClipboardCheck, Dumbbell, Pill, Utensils } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { pickNow } from "../../lib/dayPlan.js";
 import { todayIso } from "../../lib/format.js";
@@ -13,6 +13,8 @@ const greeting = (date = new Date()) => {
   if (h < 18) return "Buon pomeriggio";
   return "Buonasera";
 };
+
+const KIND_ICON = { meal: Utensils, supplement: Pill, training: Dumbbell, checkin: ClipboardCheck };
 
 const BUTTON = { meal: name => `Apri ${name.toLowerCase()}`, training: () => "Vai all'allenamento", checkin: () => "Compila" };
 
@@ -114,6 +116,7 @@ export default function AthleteHome() {
                 const body = (
                   <>
                     <span className="time">{item.time}</span>
+                    {(() => { const Icon = KIND_ICON[item.kind]; return Icon ? <span className="row-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.5} /></span> : null; })()}
                     <span className="what">
                       <span>{item.title}</span>
                       {(item.skipped ? "Saltato" : item.kind === "supplement" ? item.detail : item.kind === "training" ? item.detail : null) &&
