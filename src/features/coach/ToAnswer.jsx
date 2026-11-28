@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, MessageCircle } from "lucide-react";
+import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
@@ -32,38 +33,76 @@ export async function loadToAnswer(athleteId, professionalId) {
 
 const dayLabel = iso => (iso === todayIso() ? "oggi" : iso === addDays(todayIso(), -1) ? "ieri" : formatDay(iso));
 
-// "Da rispondere" nella scheda atleta: leggi, rispondi in chat o segna come visto.
+// Testo del messaggio in chat che risponde a una nota: cita la nota, poi la risposta.
+export const replyText = (item, reply, when) => `Sulla tua nota (${item.title}, ${when}): «${item.body}»\n\n${reply.trim()}`;
+
+// Sezione della scheda atleta da cui viene la nota.
+const SECTION = { meal: "alimentazione", workout: "allenamento", set: "allenamento" };
+
+// "Da rispondere" nella scheda atleta: leggi, rispondi alla nota (arriva in chat con la citazione) o segna come vista.
 export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOnly = false }) {
+  const actor = useActor();
   const [items, setItems] = useState(null);
   const [showAll, setShowAll] = useState(false);
+  const [replying, setReplying] = useState(null);
+  const [reply, setReply] = useState("");
+  const [state, setState] = useState("");
   useEffect(() => {
     let active = true;
     loadToAnswer(athleteId, professionalId).then(r => active && setItems(r)).catch(() => active && setItems([]));
     return () => { active = false; };
   }, [athleteId, professionalId]);
 
+  const keyOf = item => `${item.source}:${item.id}`;
   const markSeen = async item => {
     const { error } = await supabase.from("coach_reviews").insert({ professional_id: professionalId, source: item.source, source_id: item.id });
-    if (!error) setItems(items.filter(i => i !== item));
+    if (!error) setItems(list => list.filter(i => i !== item));
+    return !error;
+  };
+  const send = async item => {
+    if (!reply.trim() || !chatLinkId) return;
+    setState("sending");
+    const { error } = await supabase.from("messages").insert({ care_link_id: chatLinkId, sender_id: actor.id, body: replyText(item, reply, dayLabel(item.day)) });
+    if (error) { setState("error"); return; }
+    await markSeen(item);
+    setReplying(null); setReply(""); setState("sent");
   };
 
   if (!items) return <p className="muted">Caricamento…</p>;
-  if (items.length === 0) return <p className="muted" style={{ margin: 0 }}>Nessuna nota nuova dell'atleta su pasti e sedute.</p>;
+  if (items.length === 0) return <p className="muted" style={{ margin: 0 }}>{state === "sent" ? "Risposta inviata in chat. " : ""}Nessuna nota nuova dell'atleta su pasti e sedute.</p>;
   const visible = showAll ? items : items.slice(0, 4);
   return (
     <div>
+      {state === "sent" && <p className="muted" role="status" style={{ marginTop: 0 }}>Risposta inviata in chat.</p>}
       <ul className="lines">
         {visible.map(item => (
-          <li key={`${item.source}:${item.id}`} style={{ alignItems: "flex-start" }}>
+          <li key={keyOf(item)} style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="muted" style={{ fontSize: "0.82rem" }}>{item.title} · {dayLabel(item.day)}</div>
+              <div className="muted" style={{ fontSize: "0.82rem" }}>
+                <Link to={`/atleti/${athleteId}?sezione=${SECTION[item.source]}`} className="muted">{item.title}</Link> · {dayLabel(item.day)}
+              </div>
               <div style={{ lineHeight: 1.5 }}>«{item.body}»</div>
             </div>
             {!readOnly && (
               <div style={{ display: "flex", gap: 4, flex: "none" }}>
-                {chatLinkId && <Link className="icon-btn" to={`/messaggi/${chatLinkId}`} aria-label="Rispondi in chat" title="Rispondi in chat"><MessageCircle strokeWidth={1.5} aria-hidden="true" /></Link>}
+                {chatLinkId && (
+                  <button type="button" className="icon-btn" aria-expanded={replying === keyOf(item)}
+                    onClick={() => { setReplying(replying === keyOf(item) ? null : keyOf(item)); setReply(""); setState(""); }}
+                    aria-label="Rispondi a questa nota" title="Rispondi a questa nota"><MessageCircle strokeWidth={1.5} aria-hidden="true" /></button>
+                )}
                 <button type="button" className="icon-btn" onClick={() => markSeen(item)} aria-label="Segna come vista" title="Segna come vista"><Check strokeWidth={1.5} aria-hidden="true" /></button>
               </div>
+            )}
+            {replying === keyOf(item) && (
+              <form style={{ flexBasis: "100%", display: "grid", gap: "0.5rem", margin: "0.5rem 0" }} onSubmit={e => { e.preventDefault(); send(item); }}>
+                <label className="muted" htmlFor={`reply-${keyOf(item)}`} style={{ fontSize: "0.82rem" }}>La risposta arriva in chat con la nota citata.</label>
+                <textarea id={`reply-${keyOf(item)}`} rows={3} value={reply} onChange={e => setReply(e.target.value)} maxLength={2000} autoFocus />
+                {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Invio non riuscito. Riprova.</p>}
+                <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                  <button type="button" className="btn ghost" onClick={() => setReplying(null)}>Annulla</button>
+                  <button type="submit" className="btn" disabled={!reply.trim() || state === "sending"}>{state === "sending" ? "Invio…" : "Invia"}</button>
+                </div>
+              </form>
             )}
           </li>
         ))}

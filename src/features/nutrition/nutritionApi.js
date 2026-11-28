@@ -1,3 +1,4 @@
+import { saveRow } from "../../lib/saveRow.js";
 import { supabase } from "../../lib/supabase.js";
 import { extractPdfPages } from "../../lib/fiber/pdfLines.js";
 import { parseFiberPlan } from "../../lib/fiber/parseFiber.js";
@@ -77,11 +78,7 @@ export const loadDietNotes = async athleteId => {
   return data;
 };
 
-export const saveDietNotes = async ({ athleteId, actorId, lactose_intolerant, allergens, other }) => {
-  const { data, error } = await supabase.from("athlete_diet_notes").upsert({
-    athlete_id: athleteId, lactose_intolerant, allergens, other: other?.trim() || null,
-    updated_by: actorId, updated_at: new Date().toISOString(),
-  }).select("athlete_id, lactose_intolerant, allergens, other, updated_at").single();
-  if (error) throw error;
-  return data;
-};
+export const saveDietNotes = ({ athleteId, actorId, lactose_intolerant, allergens, other }) =>
+  saveRow(supabase, "athlete_diet_notes", { athlete_id: athleteId }, {
+    lactose_intolerant, allergens, other: other?.trim() || null, updated_by: actorId, updated_at: new Date().toISOString(),
+  }, { columns: "athlete_id, lactose_intolerant, allergens, other, updated_at" });
