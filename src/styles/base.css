@@ -875,3 +875,25 @@ input[type="file"]::file-selector-button:hover { border-color: var(--border-stro
 .tabbar a.active svg { color: var(--on-accent); }
 :root[data-theme="dark"] .now.hero { --on-accent-soft: var(--text); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .now.hero { --on-accent-soft: var(--text); } }
+
+/* Oggi: riepilogo calorie del piano e pasti da segnare. */
+.kcal-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem 1rem; padding: 1rem 1.25rem; margin-bottom: 1rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.kcal-sum .num { display: block; font-size: 1.35rem; letter-spacing: -0.02em; }
+.kcal-sum small { color: var(--text-2); font-size: 0.72rem; }
+.kcal-sum > div:nth-child(3) .num { color: var(--accent); }
+.kcal-bar { grid-column: 1 / -1; height: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.kcal-bar span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--ease); }
+.timeline .row-kcal { font-size: 0.85rem; color: var(--text-2); white-space: nowrap; flex: none; }
+.timeline .row-kcal small { font-size: 0.72rem; }
+
+/* Andamento: linea morbida con area tenue sotto (colore pieno trasparente, niente gradiente). */
+.chart .area { fill: var(--accent); opacity: 0.08; stroke: none; }
+.chart .dots circle.last { stroke: var(--bg); stroke-width: 2.5; }
+.num-lg .unit { font-family: var(--font); font-size: 0.85rem; color: var(--text-2); letter-spacing: 0; font-weight: 400; }
+/* Righe della giornata con l'icona del tipo in un riquadro tinto. */
+.timeline .row-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface)); color: var(--accent); }
+.timeline .done .row-icon { background: var(--surface-2); color: var(--text-2); }
+.stack .timeline .row { gap: 0.6rem; }
+.stack .timeline .time { width: 2.7rem; }
