@@ -50,3 +50,15 @@
 @media (min-width: 1000px) { .chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .period-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .period-bar .seg-btn { min-height: 44px; padding: 0 0.8rem; }
+
+/* Sostituzione di un alimento nel pasto */
+.substitute { display: grid; gap: 0.75rem; padding: 0.75rem 0.9rem; margin-bottom: 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-md, 14px); background: var(--surface); }
+.sub-list { list-style: none; margin: 0; padding: 0; }
+.sub-list li + li { border-top: 1px solid var(--border); }
+.sub-list button { display: grid; gap: 2px; width: 100%; min-height: 52px; padding: 0.45rem 0; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.sub-list .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
+.sub-list .qty { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sub-list small { font-size: 0.8rem; }
+.meal-alts .sub-open { color: var(--accent); font-weight: 500; }
+.day-macros .recalc { grid-column: 1 / -1; font-size: 0.8rem; color: var(--text-2); }
+.diary-day h3 { margin: 1rem 0 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
