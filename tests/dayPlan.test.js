@@ -46,6 +46,17 @@ describe("giornata", () => {
     expect(item.detail).toContain(group.options[1].components[0].name);
   });
 
+  it("con una sostituzione le kcal del pasto vengono ricalcolate", () => {
+    const meal = dayType.meals.find(m => m.printed?.kcal);
+    const group = meal.groups[0];
+    const custom = { name: "Pane integrale", grams: 100, per100: { kcal: 250, carbs_g: 50, protein_g: 8, fat_g: 2 },
+      replaces: { name: "Riso", grams: 100, per100: { kcal: 350, carbs_g: 78, protein_g: 7, fat_g: 1 } } };
+    const logs = [{ kind: "meal", item_key: meal.key, status: "done", choices: { [group.key]: { custom } } }];
+    const item = buildDay({ content, date: monday, logs }).items.find(i => i.id === `meal:${meal.key}`);
+    expect(item.macros.kcal).toBe(Math.round(meal.printed.kcal - 100));
+    expect(item.macros.changed).toBe(true);
+  });
+
   it("senza seduta oggi l'intra-workout sparisce", () => {
     const rest = buildDay({ content, date: monday, training: { kind: "rest" } }).items;
     expect(rest.some(i => /intra/i.test(i.title))).toBe(false);
