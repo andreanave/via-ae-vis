@@ -789,3 +789,50 @@ input[type="file"]::file-selector-button:hover { border-color: var(--border-stro
 .history-ex-block { display: grid; gap: 0.25rem; }
 .history-row .history-ex { font-weight: 500; font-size: 0.95rem; }
 .history-row .history-sets { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.15rem; font-size: 0.9rem; }
+
+/* Pagina del pasto: colonne fisse (alimento | grammatura | freccia) e alternative evidenti. */
+.stack .meal-group > button { display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; align-items: center; gap: 0.75rem; }
+.meal-group > button:disabled { cursor: default; opacity: 1; color: inherit; }
+.meal-group > button.has-alts { cursor: pointer; }
+.meal-group .qty { text-align: right; }
+.meal-food { display: grid; gap: 4px; min-width: 0; justify-items: start; }
+.meal-food small { color: var(--text-2); font-size: 0.8rem; }
+.meal-chev { display: grid; place-items: center; color: var(--text-2); }
+.alt-chip { display: inline-flex; align-items: center; min-height: 22px; padding: 0 0.5rem; border-radius: 999px;
+  border: 1px solid var(--border-strong); color: var(--accent); font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
+.meal-hint { margin: 0; font-size: 0.85rem; color: var(--text-2); line-height: 1.6; }
+.meal-alts button .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
+.meal-alts .qty { text-align: right; }
+
+/* Alimentazione dell'atleta. */
+.plan-page { max-width: 640px; margin: 0 auto; gap: 1.5rem; }
+.plan-days { display: grid; gap: 0.5rem; }
+.plan-days .seg { justify-self: start; max-width: 100%; overflow-x: auto; }
+.plan-days .seg-btn { min-height: 44px; white-space: nowrap; }
+.seg-today { color: var(--accent); font-weight: 400; }
+.plan-other { margin: 0; font-size: 0.85rem; }
+.plan-meals { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.plan-meal { display: grid; gap: 0.75rem; padding: 1rem 1.25rem; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); color: inherit; text-decoration: none; transition: border-color var(--ease); }
+.plan-meal:hover { border-color: var(--border-strong); }
+.plan-meal-head { display: flex; align-items: center; gap: 0.75rem; min-height: 28px; }
+.plan-meal-head .time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.82rem; color: var(--text-2); width: 3rem; flex: none; }
+.plan-meal-head strong { font-weight: 500; flex: 1; min-width: 0; }
+.plan-meal-go { color: var(--text-2); flex: none; }
+.plan-meal-tick { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--success); color: var(--success); display: grid; place-items: center; flex: none; }
+.plan-meal.done strong { color: var(--text-2); }
+.plan-meal-foods, .plan-portions ul, .plan-supps { list-style: none; margin: 0; padding: 0; }
+.plan-meal-foods li, .plan-portions li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; padding: 0.4rem 0;
+  border-top: 1px solid var(--border); font-size: 0.92rem; }
+.plan-meal-foods li:first-child { border-top: 0; }
+.plan-meal-foods .qty, .plan-portions .qty, .plan-supps .qty { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.plan-meal-foot { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-2); }
+.plan-meal-foot > span:last-child:not(.num) { color: var(--accent); }
+.plan-supps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: start; padding: 0.6rem 0; border-top: 1px solid var(--border); }
+.plan-supps li:first-child { border-top: 0; }
+.plan-supps li.off { opacity: 0.55; }
+.plan-supps .badge { margin-left: 0.5rem; }
+.plan-supps small { display: block; margin-top: 2px; color: var(--text-2); font-size: 0.82rem; }
+.plan-portions summary { cursor: pointer; font-weight: 500; min-height: 48px; display: flex; align-items: center; }
+.plan-portions li small { color: var(--text-2); }
+.plan-tools { display: flex; gap: 0.5rem; flex-wrap: wrap; }
