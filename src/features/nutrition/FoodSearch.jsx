@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ScanBarcode } from "lucide-react";
 import { cameraAvailable } from "../../lib/barcodeScan.js";
 import { searchFoods } from "../../lib/foodApi.js";
-import { getOffProduct, isBarcode, offToFood, searchOff } from "../../lib/openFoodFacts.js";
+import { getOffProduct, isBarcode, offToFood, searchOffWithValues } from "../../lib/openFoodFacts.js";
 import FoodRow from "./FoodRow.jsx";
 import BarcodeScanner from "./BarcodeScanner.jsx";
 
@@ -35,9 +35,11 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
     try {
       if (isBarcode(text)) {
         const p = await getOffProduct(text);
-        setOff(p ? [{ code: p.code, name: offToFood(p).food.name, brand: offToFood(p).food.brand, product: p }] : []);
+        const prefill = p && offToFood(p);
+        setOff(p ? { items: [{ code: p.code, name: prefill.food.name, brand: prefill.food.brand, quantity: p.quantity, prefill }],
+          withoutValues: 0, more: 0 } : { items: [], withoutValues: 0, more: 0 });
       } else {
-        setOff(await searchOff(text));
+        setOff(await searchOffWithValues(text));
       }
       setOffState("");
     } catch {
@@ -48,16 +50,7 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
     if (onAdd && isBarcode(q.trim()) && results && results.length === 0) lookOff();
   }, [results]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pickOff = async hit => {
-    setOffState("loading");
-    try {
-      const p = hit.product || (await getOffProduct(hit.code));
-      setOffState("");
-      if (p) onAdd(hit.name, offToFood(p));
-    } catch {
-      setOffState("error");
-    }
-  };
+  const pickOff = hit => onAdd(hit.name, hit.prefill);
 
   return (
     <div className="stack">
@@ -88,14 +81,29 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
       {off && (
         <div className="stack" style={{ gap: "0.5rem" }}>
           <span className="eyebrow">Da Open Food Facts</span>
-          {off.length === 0 && <p className="muted" style={{ margin: 0 }}>Nessun prodotto trovato.</p>}
+          {off.items.length === 0 && (
+            <p className="muted" style={{ margin: 0 }}>
+              {off.withoutValues > 0
+                ? "Ho trovato solo prodotti senza tabella nutrizionale. Aggiungilo a mano, magari con la foto dell'etichetta."
+                : "Nessun prodotto trovato."}
+            </p>
+          )}
           <ul className="lines">
-            {off.map(h => (
-              <FoodRow key={h.code} food={{ name: h.name, brand: h.brand, variant: h.quantity, source: "off", status: "verified" }}
-                onClick={() => pickOff(h)} />
-            ))}
+            {off.items.map(h => {
+              const v = h.prefill.values;
+              const complete = h.prefill.missing.length === 0;
+              return (
+                <FoodRow key={h.code} onClick={() => pickOff(h)}
+                  food={{ name: h.name, brand: h.brand, variant: [h.quantity, !complete && "valori da completare"].filter(Boolean).join(" · "), source: "off", status: "verified",
+                    basis: h.prefill.food.basis, ...(complete ? { kcal: v.kcal, protein_g: v.protein_g, carbs_g: v.carbs_g, fat_g: v.fat_g } : {}) }} />
+              );
+            })}
           </ul>
-          <span className="muted" style={{ fontSize: "0.8rem" }}>Dati di Open Food Facts, licenza ODbL. Scegliendo un prodotto lo aggiungi al catalogo.</span>
+          <span className="muted" style={{ fontSize: "0.8rem" }}>
+            Valori da Open Food Facts (licenza ODbL).
+            {off.withoutValues > 0 && off.items.length > 0 && ` Esclusi ${off.withoutValues} prodotti senza tabella nutrizionale.`}
+            {" "}Scegliendo un prodotto si apre già compilato: controlla e aggiungilo al catalogo.
+          </span>
         </div>
       )}
       {onAdd && q.trim().length >= 2 && (

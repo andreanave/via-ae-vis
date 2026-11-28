@@ -5,7 +5,7 @@
 const SEARCH = "https://search.openfoodfacts.org/search";
 const PRODUCT = "https://world.openfoodfacts.org/api/v2/product";
 const FIELDS = "code,product_name,product_name_it,brands,quantity,serving_size,serving_quantity,nutriments," +
-  "ingredients_text_it,ingredients_text,allergens_tags,nutrition_data_per,image_nutrition_url";
+  "ingredients_text_it,ingredients_text,allergens_tags,nutrition_data_per,image_nutrition_url,no_nutrition_data";
 
 export const OFF_ATTRIBUTION = "Open Food Facts, licenza ODbL";
 
@@ -41,10 +41,26 @@ export async function getOffProduct(code, fetchFn = fetch) {
   return data.status === 1 || data.product ? data.product : null;
 }
 
+// Ricerca per nome con i valori: si leggono le schede dei primi risultati e si tengono solo i prodotti
+// con energia, proteine, carboidrati e grassi dichiarati per 100 g/ml. Una ricerca = poche richieste,
+// fatte solo quando l'utente lo chiede. withoutValues = prodotti trovati ma senza tabella nutrizionale.
+export async function searchOffWithValues(q, { details = 6, fetchFn = fetch } = {}) {
+  const hits = await searchOff(q, 12, fetchFn);
+  const picked = hits.slice(0, details);
+  const products = await Promise.allSettled(picked.map(h => getOffProduct(h.code, fetchFn)));
+  const items = [];
+  products.forEach((r, i) => {
+    if (r.status !== "fulfilled" || !r.value) return;
+    const prefill = offToFood(r.value);
+    if (prefill.missing.length === 0) items.push({ ...picked[i], name: prefill.food.name || picked[i].name, prefill });
+  });
+  return { items, withoutValues: picked.length - items.length, more: Math.max(0, hits.length - picked.length) };
+}
+
 // Converte un prodotto Open Food Facts nei campi di add_food. Solo valori dichiarati per 100 g/ml:
 // le stime di OFF (nutriments_estimated) non si usano. missing = macro assenti da completare a mano.
 export function offToFood(p) {
-  const nu = p.nutriments || {};
+  const nu = p.no_nutrition_data === "on" ? {} : p.nutriments || {};
   const basis = /ml/i.test(p.nutrition_data_per || "") || /\d\s*(ml|cl|l)\b/i.test(p.quantity || "") ? "ml" : "g";
   const kcal = n(nu["energy-kcal_100g"]) ?? (n(nu["energy-kj_100g"]) !== null ? Math.round(n(nu["energy-kj_100g"]) / 4.184) : null);
   const values = {
