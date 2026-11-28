@@ -19,7 +19,7 @@ const BUTTON = { meal: name => `Apri ${name.toLowerCase()}`, training: () => "Va
 function Macros({ values }) {
   if (!values) return null;
   return (
-    <div className="day-macros" style={{ paddingTop: "1rem", borderTop: "1px solid var(--border)" }}>
+    <div className="day-macros hero-macros">
       {[["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]].map(([k, l]) => (
         <div key={k}><span className="num">{Math.round(values[k])}</span><small>{l}</small></div>
       ))}
@@ -30,20 +30,20 @@ function Macros({ values }) {
 function NowCard({ item }) {
   if (!item) {
     return (
-      <div className="now">
+      <div className="now hero">
         <span className="eyebrow">Adesso</span>
-        <p className="muted" style={{ margin: 0 }}>Hai fatto tutto quello che c'era in programma oggi.</p>
+        <p className="hero-detail">Hai fatto tutto quello che c'era in programma oggi.</p>
       </div>
     );
   }
   return (
-    <section className="now" aria-label="Adesso">
+    <section className="now hero" aria-label="Adesso">
       <div style={{ display: "flex", justifyContent: "space-between" }}>
         <span className="eyebrow">Adesso</span><span className="eyebrow">{item.time}</span>
       </div>
       <div>
         <h2>{item.title}</h2>
-        {item.detail && <p className="muted" style={{ margin: "0.4rem 0 0", lineHeight: 1.5 }}>{item.detail}</p>}
+        {item.detail && <p className="hero-detail">{item.detail}</p>}
       </div>
       {item.kind === "meal" && <Macros values={item.macros} />}
       <Link to={item.to} className="btn lg" style={{ justifyContent: "space-between" }}>
