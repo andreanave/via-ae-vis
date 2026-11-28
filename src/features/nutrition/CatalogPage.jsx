@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import FoodSearch from "./FoodSearch.jsx";
 import AddFoodForm from "./AddFoodForm.jsx";
 import FoodDetail from "./FoodDetail.jsx";
 
 // Catalogo alimentare comune: cercare un prodotto, vederne i valori e la fonte, aggiungerne uno nuovo.
 export default function CatalogPage() {
+  const [params] = useSearchParams();
   const [selected, setSelected] = useState(null);
   const [adding, setAdding] = useState(null);
   const [prefill, setPrefill] = useState(null);
@@ -27,7 +29,7 @@ export default function CatalogPage() {
         </div>
       ) : (
         <div className="split">
-          <FoodSearch selectedId={selected} onPick={f => { setSelected(f.id); setAdded(false); }} onAdd={(name, data) => { setAdding(name); setPrefill(data || null); setAdded(false); }} />
+          <FoodSearch startScanning={params.get("scan") === "1"} selectedId={selected} onPick={f => { setSelected(f.id); setAdded(false); }} onAdd={(name, data) => { setAdding(name); setPrefill(data || null); setAdded(false); }} />
           {selected && <div className="editor-card split-detail"><FoodDetail id={selected} /></div>}
         </div>
       )}

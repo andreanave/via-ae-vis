@@ -1,12 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
+import { saveRow } from "../../lib/saveRow.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { todayIso } from "../../lib/format.js";
 import { dailyPoints, liftProgress, progressText, weeklySeries, workoutsPerWeek } from "../../lib/progress.js";
 import { loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { BarChart, LineChart, Sparkline } from "./Charts.jsx";
 
-const WEEKS = 8;
+// Periodi tra cui scegliere; i dati si caricano una volta per l'anno intero.
+export const PERIODS = [
+  { key: "1m", label: "1 mese", title: "Ultimo mese", weeks: 4 },
+  { key: "3m", label: "3 mesi", title: "Ultimi 3 mesi", weeks: 13 },
+  { key: "6m", label: "6 mesi", title: "Ultimi 6 mesi", weeks: 26 },
+  { key: "1a", label: "1 anno", title: "Ultimo anno", weeks: 52 },
+];
+const MAX_WEEKS = 52;
 const int = n => Math.round(n).toLocaleString("it-IT", { useGrouping: "always" });
 const fmt = (n, d = 1) => (n === null || n === undefined ? "—" : n.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 
@@ -17,12 +25,14 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(false);
   const [saveState, setSaveState] = useState("");
+  const [period, setPeriod] = useState("3m");
+  const weeks = PERIODS.find(p => p.key === period).weeks;
 
   useEffect(() => {
     let active = true;
     (async () => {
       const today = todayIso();
-      const from = addDays(today, -7 * WEEKS - 7);
+      const from = addDays(today, -7 * MAX_WEEKS - 7);
       const [config, entries, workouts, note] = await Promise.all([
         loadSettings(athleteId).catch(() => null),
         loadEntries(athleteId, from, today).catch(() => []),
@@ -40,14 +50,20 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
 
   const view = useMemo(() => {
     if (!data) return null;
-    const opts = { today: data.today, weekday: data.weekday, weeks: WEEKS };
+    const opts = { today: data.today, weekday: data.weekday, weeks };
     const weight = weeklySeries(data.entries, "weight", opts);
     const steps = weeklySeries(data.entries, "steps", opts);
     const sleep = weeklySeries(data.entries, "sleep_hours", opts);
     const workouts = workoutsPerWeek(data.workouts, opts);
-    const lifts = liftProgress(data.sets, data.workouts);
-    return { weight, steps, sleep, workouts, lifts, auto: progressText({ weight, steps, sleep, workouts, lifts }) };
-  }, [data]);
+    const since = addDays(data.today, -7 * weeks);
+    const lifts = liftProgress(data.sets, data.workouts.filter(w => w.performed_on > since));
+    // Il testo "In breve" guarda sempre le ultime quattro settimane, qualunque sia il periodo dei grafici.
+    const four = { ...opts, weeks: 5 };
+    const auto = progressText({ weight: weeklySeries(data.entries, "weight", four), steps: weeklySeries(data.entries, "steps", four),
+      sleep: weeklySeries(data.entries, "sleep_hours", four), workouts: workoutsPerWeek(data.workouts, four),
+      lifts: liftProgress(data.sets, data.workouts.filter(w => w.performed_on > addDays(data.today, -28))) });
+    return { weight, steps, sleep, workouts, lifts, auto };
+  }, [data, weeks]);
 
   if (!view) return <p className="muted">Caricamento…</p>;
   const empty = !data.entries.length && !data.workouts.length;
@@ -64,15 +80,17 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
 
   const saveText = async () => {
     setSaveState("saving");
-    const { error } = await supabase.from("progress_notes").upsert({ athlete_id: athleteId, body: text.trim(), updated_by: actorId, updated_at: new Date().toISOString() });
-    if (error) { setSaveState("error"); return; }
+    try {
+      await saveRow(supabase, "progress_notes", { athlete_id: athleteId }, { body: text.trim(), updated_by: actorId, updated_at: new Date().toISOString() });
+    } catch { setSaveState("error"); return; }
     setData({ ...data, note: { body: text.trim(), updated_at: new Date().toISOString() } });
     setEditing(false); setSaveState("");
   };
 
   return (
     <div className="stack" style={{ gap: "2rem" }}>
-      <section className="card" aria-label="Questa settimana">
+      <section className="card" aria-labelledby="pv-week">
+        <h2 id="pv-week" className="eyebrow" style={{ margin: "0 0 0.75rem" }}>Questa settimana</h2>
         <div className="stat-grid">
           <div><span className="muted" style={{ fontSize: "0.85rem" }}>Peso medio</span>
             <span className="num-lg">{fmt(wNow?.value)}</span>
@@ -93,7 +111,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
       </section>
 
       <section aria-label="In breve">
-        <h2 className="eyebrow" style={{ margin: "0 0 0.5rem" }}>In breve</h2>
+        <h2 className="eyebrow" style={{ margin: "0 0 0.5rem" }}>In breve · ultime 4 settimane</h2>
         {editing ? (
           <div className="field">
             <label htmlFor="progress-text">Testo che vede l'atleta</label>
@@ -116,6 +134,14 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
         )}
       </section>
 
+      <div className="period-bar">
+        <h2 className="eyebrow" style={{ margin: 0 }}>{PERIODS.find(p => p.key === period).title}</h2>
+        <div className="seg" role="tablist" aria-label="Periodo dei grafici">
+          {PERIODS.map(p => (
+            <button key={p.key} type="button" role="tab" className="seg-btn" aria-selected={p.key === period} onClick={() => setPeriod(p.key)}>{p.label}</button>
+          ))}
+        </div>
+      </div>
       <div className="chart-grid">
       <section aria-label="Peso">
         <h2 className="eyebrow" style={{ margin: "0 0 0.5rem" }}>Peso medio settimanale (kg)</h2>

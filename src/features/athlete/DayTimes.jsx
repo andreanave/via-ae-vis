@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, mealTime, mealTimeKey } from "../../lib/dayPlan.js";
@@ -9,6 +9,7 @@ import { loadDayTimes, saveDayTimes } from "../nutrition/mealLogApi.js";
 
 // Fasce orarie dell'atleta: decidono l'ordine della giornata e cosa compare in "Adesso".
 export default function DayTimes() {
+  const navigate = useNavigate();
   const actor = useActor();
   const [rows, setRows] = useState(null);
   const [times, setTimes] = useState({});
@@ -38,7 +39,7 @@ export default function DayTimes() {
   const save = async () => {
     setState("saving");
     const clean = Object.fromEntries(Object.entries(times).filter(([, v]) => /^\d{2}:\d{2}$/.test(v)));
-    try { await saveDayTimes(actor.id, clean); setState("saved"); } catch { setState("error"); }
+    try { await saveDayTimes(actor.id, clean); navigate("/"); } catch { setState("error"); }
   };
 
   return (

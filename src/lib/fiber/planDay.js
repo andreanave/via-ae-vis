@@ -31,3 +31,9 @@ export const formatQty = c => {
   if (c.size) return `${n} ${c.qty === 1 ? c.size : SIZE_PLURAL[c.size] || c.size}`;
   return `${n} ${c.qty === 1 ? c.unit : PLURAL[c.unit] || c.unit}`;
 };
+
+// Nome breve di un tipo di giorno: "Giorni di allenamento" → "Allenamento".
+export const dayShortLabel = d => {
+  const t = (d?.label || d?.key || "").replace(/^giorn[oi]\s+(di\s+)?/i, "").trim();
+  return t ? t[0].toUpperCase() + t.slice(1) : d?.key || "";
+};
