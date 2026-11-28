@@ -124,6 +124,7 @@ export default function AthleteHome() {
                     </span>
                     {item.kind === "meal" && !item.done && !item.skipped && item.macros?.kcal > 0 &&
                       <span className="row-kcal num">{Math.round(item.macros.kcal)}<small> kcal</small></span>}
+                    {item.kind === "meal" && item.done && item.macros?.changed && <span className="badge soft">ricalcolato</span>}
                     {item.kind === "supplement"
                       ? <span className="tick" aria-hidden="true">{item.done && <Check size={14} strokeWidth={2} />}</span>
                       : item.done

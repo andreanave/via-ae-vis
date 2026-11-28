@@ -4,6 +4,20 @@ import { useAuth } from "../auth/AuthProvider.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { addDays } from "../../lib/checkinMath.js";
 
+// Agenda raggruppata per scadenza: prima quello che è in ritardo, poi oggi, domani, la settimana, più avanti.
+const groupTasks = (tasks, today) => {
+  const tomorrow = addDays(today, 1), week = addDays(today, 7);
+  const groups = [
+    { key: "late", label: "In ritardo", test: d => d && d < today },
+    { key: "today", label: "Oggi", test: d => d === today },
+    { key: "tomorrow", label: "Domani", test: d => d === tomorrow },
+    { key: "week", label: "Entro una settimana", test: d => d && d > tomorrow && d <= week },
+    { key: "later", label: "Più avanti", test: d => d && d > week },
+    { key: "none", label: "Senza scadenza", test: d => !d },
+  ];
+  return groups.map(g => ({ ...g, items: tasks.filter(t => g.test(t.due_on)) }));
+};
+
 // Promemoria del coach. Con athleteId: quelli di un atleta (e se ne possono aggiungere).
 // Senza: l'agenda completa del coach.
 export default function TaskList({ professionalId, athleteId, athleteNames = {}, readOnly = false }) {
@@ -73,8 +87,11 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
       )}
       {tasks === null && <p className="muted">Caricamento…</p>}
       {tasks?.length === 0 && <p className="muted">Niente in sospeso.</p>}
+      {(athleteId ? [{ key: "all", label: null, items: tasks || [] }] : groupTasks(tasks || [], today)).map(g => g.items.length > 0 && (
+      <div key={g.key} className="task-group">
+      {g.label && <h3 className={`eyebrow task-group-head${g.key === "late" ? " late" : ""}`}>{g.label} <span className="num">{g.items.length}</span></h3>}
       <ul className="lines">
-        {tasks?.map(t => (
+        {g.items.map(t => (
           <li key={t.id} className="task">
             {!readOnly && (
               <input type="checkbox" className="check" aria-label={`Segna come fatto: ${t.title}`} onChange={() => complete(t.id)} />
@@ -91,6 +108,8 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
           </li>
         ))}
       </ul>
+      </div>
+      ))}
       {athleteId && done.length > 0 && (
         <div className="tasks-done">
           <button type="button" className="btn link" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
