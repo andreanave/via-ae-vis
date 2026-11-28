@@ -8,35 +8,43 @@ export const parseNumber = text => {
   return Number.isFinite(n) ? n : NaN;
 };
 
-const scaleBtn = active => ({
-  minWidth: 48, minHeight: 48, borderRadius: 10, fontFamily: "var(--font-mono)", fontSize: "1rem", cursor: "pointer",
-  fontVariantNumeric: "tabular-nums", transition: "background-color var(--ease), color var(--ease)",
-  border: "1px solid transparent",
-  background: active ? "var(--text)" : "var(--surface-2)", color: active ? "var(--bg)" : "var(--text)",
-});
-
 // Un campo di check-in, con controlli grandi per il telefono.
 export default function FieldInput({ field, value, onChange, id, invalid, describedBy, readOnly }) {
-  if (field.type === "scale" || field.type === "bristol") {
+  if (field.type === "scale") {
+    // Cursore come nel design system: una riga sola, valore grande, estremi spiegati sotto.
+    const set = value !== "" && value !== undefined && value !== null;
+    const mid = Math.round((field.min + field.max) / 2);
+    const pct = set ? ((value - field.min) / (field.max - field.min)) * 100 : 50;
+    return (
+      <div className={`scale${set ? "" : " unset"}${invalid ? " invalid" : ""}`}>
+        <div className="scale-value num" aria-hidden="true">
+          {set ? <><strong>{value}</strong> / {field.max}</> : <span className="muted">Trascina o tocca la linea</span>}
+        </div>
+        <input id={id} type="range" className="scale-range" min={field.min} max={field.max} step={1}
+          value={set ? value : mid} disabled={readOnly} style={{ "--pct": `${pct}%` }}
+          aria-labelledby={`${id}-label`} aria-describedby={describedBy} aria-invalid={invalid || undefined}
+          aria-valuetext={set ? `${value} su ${field.max}` : "non indicato"}
+          onChange={e => onChange(Number(e.target.value))}
+          onClick={e => { if (!set) onChange(Number(e.target.value)); }} />
+        <div className="scale-ends muted"><span>{field.min} · {field.lowLabel}</span><span>{field.max} · {field.highLabel}</span></div>
+        {set && !readOnly && <button type="button" className="btn link scale-clear" onClick={() => onChange("")}>Togli la risposta</button>}
+      </div>
+    );
+  }
+  if (field.type === "bristol") {
     const options = [];
     for (let n = field.min; n <= field.max; n += 1) options.push(n);
     return (
       <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(48px, 1fr))", gap: 6 }}>
+        <div className="seg-scale" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
           {options.map(n => (
             <button key={n} type="button" role="radio" aria-checked={value === n} disabled={readOnly}
-              title={field.type === "bristol" ? BRISTOL_TYPES[n] : undefined}
-              style={scaleBtn(value === n)} onClick={() => onChange(value === n ? "" : n)}>
+              title={BRISTOL_TYPES[n]} onClick={() => onChange(value === n ? "" : n)}>
               {n}
             </button>
           ))}
         </div>
-        {field.type === "scale" && (
-          <div className="muted" style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginTop: 4 }}>
-            <span>{field.min} = {field.lowLabel}</span><span>{field.max} = {field.highLabel}</span>
-          </div>
-        )}
-        {field.type === "bristol" && value !== "" && value !== undefined && value !== null && (
+        {value !== "" && value !== undefined && value !== null && (
           <div className="muted" style={{ fontSize: "0.9rem", marginTop: 4 }}>Tipo {value}: {BRISTOL_TYPES[value]}</div>
         )}
       </div>

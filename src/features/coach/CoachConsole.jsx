@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, UserPlus, Users } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { initials } from "../../lib/format.js";
 import InviteForm from "./InviteForm.jsx";
 import AthleteList, { useCoachAthletes } from "./AthleteList.jsx";
 
@@ -43,23 +42,12 @@ export default function CoachConsole() {
         )}
         {athletes?.length > 0 && (
           <>
-            <ul className="lines coach-phone-only">
-              {athletes.map(a => (
-                <li key={a.id} style={{ padding: 0 }}>
-                  <Link to={`/atleti/${a.id}`} style={{ display: "flex", alignItems: "center", gap: "1rem", flex: 1, minHeight: 64, color: "inherit", textDecoration: "none" }}>
-                    <span className="avatar" aria-hidden="true">{initials(a.full_name)}</span>
-                    <span style={{ flex: 1, fontWeight: a.pending > 0 ? 500 : 400 }}>{a.full_name || "Atleta"}</span>
-                    {a.pending > 0 && <span className="badge" aria-label={`${a.pending} cose da fare`}>{a.pending}</span>}
-                    <ChevronRight strokeWidth={1.5} color="var(--text-2)" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="coach-phone-only"><AthleteList athletes={athletes} /></div>
             <div className="coach-pick">
               <Users size={28} strokeWidth={1.5} aria-hidden="true" />
               <p>Scegli un atleta dall'elenco per aprire la sua scheda.</p>
-              {athletes.some(a => a.pending > 0) && (
-                <Link className="btn" to={`/atleti/${athletes[0].id}`}>Apri {athletes[0].full_name || "il primo"}, {athletes[0].pending} da fare</Link>
+              {athletes[0]?.attention?.count > 0 && (
+                <Link className="btn" to={`/atleti/${athletes[0].id}`}>Apri {athletes[0].full_name || "il primo"}: {athletes[0].attention.reason}</Link>
               )}
             </div>
           </>

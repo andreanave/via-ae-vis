@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
+import { addDays } from "../../lib/checkinMath.js";
 
 // Promemoria del coach. Con athleteId: quelli di un atleta (e se ne possono aggiungere).
 // Senza: l'agenda completa del coach.
@@ -9,7 +10,8 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
   const { user } = useAuth();
   const [tasks, setTasks] = useState(null);
   const [title, setTitle] = useState("");
-  const [due, setDue] = useState("");
+  // La scadenza parte da domani, così si vede subito che è un campo data (si può cambiare o togliere).
+  const [due, setDue] = useState(() => addDays(todayIso(), 1));
   const [error, setError] = useState("");
   const [done, setDone] = useState([]);
   const [showDone, setShowDone] = useState(false);
@@ -38,7 +40,7 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
     const { error: err } = await supabase.from("coach_tasks")
       .insert({ professional_id: user.id, athlete_id: athleteId || null, title: title.trim(), due_on: due || null });
     if (err) { setError("Non riesco a salvare il promemoria."); return; }
-    setTitle(""); setDue(""); setError(""); load();
+    setTitle(""); setDue(addDays(todayIso(), 1)); setError(""); load();
   };
 
   const complete = async id => {
@@ -62,7 +64,10 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
         <form onSubmit={add} className="task-add">
           <input className="input" placeholder="Es. aggiornare la prossima scheda"
             aria-label="Nuovo promemoria" value={title} onChange={e => setTitle(e.target.value)} />
-          <input className="input num" type="date" aria-label="Scadenza (facoltativa)" value={due} onChange={e => setDue(e.target.value)} />
+          <label className="due-field">
+            <span>Entro il</span>
+            <input className="input num" type="date" value={due} min={todayIso()} onChange={e => setDue(e.target.value)} />
+          </label>
           <button className="btn secondary" type="submit" disabled={!title.trim()}>Aggiungi</button>
         </form>
       )}
