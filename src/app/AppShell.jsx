@@ -5,7 +5,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Bell, Dumbbell, House, LogOut, MessageCircle, Moon, Sun, SunMoon, UtensilsCrossed } from "lucide-react";
+import { Bell, ChartLine, Dumbbell, House, LogOut, MessageCircle, Moon, Sun, SunMoon, UtensilsCrossed } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { applyTheme, loadThemePreference, nextTheme, setStudioAccent, themeLabel } from "../ui/theme.js";
@@ -28,7 +28,8 @@ function useAthleteModules(athleteId, enabled) {
 const TABS = [
   { to: "/", label: "Oggi", icon: House, end: true },
   { to: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training" },
-  { to: "/alimentazione", label: "Alimentazione", icon: UtensilsCrossed, module: "nutrition" },
+  { to: "/alimentazione", label: "Pasti", icon: UtensilsCrossed, module: "nutrition" },
+  { to: "/andamento", label: "Andamento", icon: ChartLine },
   { to: "/messaggi", label: "Chat", icon: MessageCircle },
 ];
 
