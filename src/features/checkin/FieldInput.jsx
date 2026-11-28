@@ -8,6 +8,9 @@ export const parseNumber = text => {
   return Number.isFinite(n) ? n : NaN;
 };
 
+// Da dove partono i pulsanti − e + quando il campo è vuoto (il peso no: va scritto la prima volta).
+const STEP_START = { sleep_hours: 7 };
+
 // Un campo di check-in, con controlli grandi per il telefono.
 export default function FieldInput({ field, value, onChange, id, invalid, describedBy, readOnly }) {
   if (field.type === "scale") {
@@ -57,13 +60,26 @@ export default function FieldInput({ field, value, onChange, id, invalid, descri
         value={value ?? ""} onChange={e => onChange(e.target.value)} />
     );
   }
+  // Misure fini (peso, ore di sonno): pulsanti − e + per correggere senza tastiera.
+  const fine = field.step && field.step < 1 && !readOnly;
+  const current = parseNumber(value);
+  const stepBy = dir => {
+    const base = current === "" || Number.isNaN(current) ? STEP_START[field.key] : current;
+    if (base === undefined) return;
+    const n = Math.min(field.max ?? Infinity, Math.max(field.min ?? -Infinity, Math.round((base + dir * field.step) * 100) / 100));
+    onChange(String(n).replace(".", ","));
+  };
+  const empty = current === "" || Number.isNaN(current);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <input id={id} className="input" inputMode="decimal" autoComplete="off" readOnly={readOnly}
+    <div className={`num-field${fine ? " stepper" : ""}`}>
+      {fine && <button type="button" className="step-btn" aria-label={`Meno ${String(field.step).replace(".", ",")} ${field.unit || ""}`}
+        disabled={empty && STEP_START[field.key] === undefined} onClick={() => stepBy(-1)}>−</button>}
+      <input id={id} className="input num" inputMode="decimal" autoComplete="off" readOnly={readOnly}
         aria-invalid={invalid || undefined} aria-describedby={describedBy}
-        style={{ maxWidth: 160, fontSize: "1.15rem" }}
-        value={value ?? ""} onChange={e => onChange(e.target.value)} />
-      {field.unit && <span className="muted">{field.unit}</span>}
+        value={typeof value === "number" ? String(value).replace(".", ",") : value ?? ""} onChange={e => onChange(e.target.value)} />
+      {fine && <button type="button" className="step-btn" aria-label={`Più ${String(field.step).replace(".", ",")} ${field.unit || ""}`}
+        disabled={empty && STEP_START[field.key] === undefined} onClick={() => stepBy(1)}>+</button>}
+      {field.unit && <span className="muted unit">{field.unit}</span>}
     </div>
   );
 }

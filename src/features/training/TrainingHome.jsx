@@ -27,7 +27,6 @@ export default function TrainingHome() {
   if (!program) {
     return (
       <section className="page narrow">
-        <Link to="/" className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />Home</Link>
         <h1>Allenamento</h1>
         <div className="notice">{data.offline ? "Sei offline e la scheda non è ancora salvata su questo telefono." : "Il tuo coach non ha ancora attivato una scheda."}</div>
       </section>
@@ -73,7 +72,6 @@ export default function TrainingHome() {
 
   return (
     <section className="page narrow training-home">
-      <Link to="/" className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />Home</Link>
       <div className="page-head">
         <span className="eyebrow">{program.name}</span>
         <h1>Allenamento</h1>

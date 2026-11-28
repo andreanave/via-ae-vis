@@ -55,7 +55,7 @@ export default function DayTimes() {
           {rows.map(r => (
             <li key={r.key}>
               <label htmlFor={r.key} style={{ flex: 1 }}>{r.label}</label>
-              <input id={r.key} type="time" className="input num" style={{ width: "8rem" }} disabled={actor.assisting}
+              <input id={r.key} type="time" className="input num" style={{ width: "9.5rem" }} disabled={actor.assisting}
                 value={times[r.key] || r.def} onChange={e => { setTimes({ ...times, [r.key]: e.target.value }); setState(""); }} />
             </li>
           ))}

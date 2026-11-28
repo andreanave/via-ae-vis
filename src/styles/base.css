@@ -897,3 +897,20 @@ input[type="file"]::file-selector-button:hover { border-color: var(--border-stro
 .timeline .done .row-icon { background: var(--surface-2); color: var(--text-2); }
 .stack .timeline .row { gap: 0.6rem; }
 .stack .timeline .time { width: 2.7rem; }
+
+/* Giro UX 28/11 sera */
+.tabbar a span { font-size: 0.66rem; letter-spacing: -0.01em; }
+.tabbar a { padding: 0 2px; min-width: 0; }
+.num-field { display: flex; align-items: center; gap: 8px; }
+.num-field .input { max-width: 160px; font-size: 1.15rem; }
+.num-field.stepper .input { max-width: 7.5rem; text-align: center; font-size: 1.35rem; }
+.step-btn { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface);
+  color: var(--text); font: 400 1.4rem/1 var(--font-mono); cursor: pointer; display: grid; place-items: center; }
+.step-btn:active { background: var(--surface-2); }
+.step-btn:disabled { opacity: 0.35; cursor: default; }
+.num-field .unit { margin-left: 2px; }
+.badge.soft { background: var(--surface-2); color: var(--text-2); font-family: var(--font); font-size: 0.7rem; }
+.task-group + .task-group { margin-top: 1.25rem; }
+.task-group-head { display: flex; gap: 0.5rem; align-items: baseline; margin: 0 0 0.25rem; }
+.task-group-head .num { color: var(--text-2); }
+.task-group-head.late { color: var(--danger); }
