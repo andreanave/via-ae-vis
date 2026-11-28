@@ -46,6 +46,8 @@ export const supplementTime = (supplement, mealTimes, trainingTime) => {
 // Testo breve di un pasto: le prime opzioni di ogni gruppo ("Pasta 160 g, Petto di pollo 150 g").
 export const mealSummary = (meal, choices = {}) =>
   (meal?.groups || []).map(g => {
+    const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
+    if (sw) return `${sw.name} ${sw.grams} g`;
     const option = g.options.find(o => o.key === choices[g.key]) || g.options[0];
     return option?.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
   }).filter(Boolean).join(", ");

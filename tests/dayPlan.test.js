@@ -80,3 +80,11 @@ describe("frequenze consigliate", () => {
     expect(weekStart("2027-03-14")).toBe("2027-03-08");
   });
 });
+
+describe("riassunto del pasto con una sostituzione", async () => {
+  const { mealSummary } = await import("../src/lib/dayPlan.js");
+  it("mostra l'alimento scelto dall'atleta", () => {
+    const meal = { groups: [{ key: "g1", options: [{ key: "o1", components: [{ name: "Pasta", qty: 80, unit: "g" }] }] }] };
+    expect(mealSummary(meal, { g1: { custom: { name: "Pane integrale", grams: 95 } } })).toBe("Pane integrale 95 g");
+  });
+});

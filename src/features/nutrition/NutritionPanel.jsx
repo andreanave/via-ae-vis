@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import { formatDay } from "../../lib/format.js";
 import DietNotes from "./DietNotes.jsx";
+import MealDiary from "./MealDiary.jsx";
 import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
 import { activatePlan, deleteDraft, listPlans, pdfUrl, readFiberPdf, saveDraft } from "./nutritionApi.js";
@@ -100,6 +101,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   return (
     <div className="stack" style={{ gap: "1rem" }}>
       <DietNotes athleteId={athleteId} actorId={actorId} readOnly={readOnly} onChange={setDiet} />
+      <MealDiary athleteId={athleteId} />
       {!readOnly && (
         <div>
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={onFile} />
