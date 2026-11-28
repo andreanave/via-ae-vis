@@ -93,7 +93,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
         <h2 id="pv-week" className="eyebrow" style={{ margin: "0 0 0.75rem" }}>Questa settimana</h2>
         <div className="stat-grid">
           <div><span className="muted" style={{ fontSize: "0.85rem" }}>Peso medio</span>
-            <span className="num-lg">{fmt(wNow?.value)}</span>
+            <span className="num-lg">{fmt(wNow?.value)}{wNow?.value != null && <small className="unit"> kg</small>}</span>
             <span className={`delta${wDiff < 0 ? " good" : ""}`}>
               {wDiff === null ? (wNow ? `${wNow.count} pesate` : "kg")
                 : wDiff === 0 ? "stabile sulla settimana" : `${wDiff > 0 ? "+" : "−"}${fmt(Math.abs(wDiff))} kg sulla settimana`}
@@ -102,7 +102,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
             <span className="num-lg">{lastSteps ? int(lastSteps.value) : "—"}</span>
             <span className="delta">{lastSteps ? `media su ${lastSteps.count} giorni` : ""}</span></div>
           <div><span className="muted" style={{ fontSize: "0.85rem" }}>Sonno</span>
-            <span className="num-lg">{fmt(lastSleep?.value)}</span>
+            <span className="num-lg">{fmt(lastSleep?.value)}{lastSleep?.value != null && <small className="unit"> h</small>}</span>
             <span className="delta">{lastSleep ? "ore a notte" : ""}</span></div>
           <div><span className="muted" style={{ fontSize: "0.85rem" }}>Sedute</span>
             <span className="num-lg">{wk.done}</span>
