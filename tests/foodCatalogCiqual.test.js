@@ -50,14 +50,26 @@ describe("catalogo: tabella Ciqual", () => {
     expect(f.extra.sotto_soglia.fat_g).toBe("<0.5");
   });
 
-  it("la ricerca trova le voci Ciqual e a parità di nome mette prima CREA", async () => {
+  it("la ricerca trova le voci Ciqual e i doppioni restano una voce sola", async () => {
     expect((await rows("select source from search_foods('olio argan')"))[0].source).toBe("ciqual");
-    const gorgonzola = await rows("select source from search_foods('gorgonzola')");
-    expect(gorgonzola.map(r => r.source)).toEqual(expect.arrayContaining(["crea", "ciqual"]));
-    expect(gorgonzola[0].source).toBe("crea");
+    // Gorgonzola c'è in entrambe le tabelle: resta solo la voce CREA, quella Ciqual è accorpata.
+    expect((await rows("select source from search_foods('gorgonzola')")).map(r => r.source)).toEqual(["crea"]);
   });
 
   it("un utente non può inserire voci con fonte Ciqual", async () => {
     await expect(rows(`insert into foods (kind, name, source, source_ref) values ('generic', 'X', 'ciqual', '1')`)).rejects.toThrow();
+  });
+
+  it("le voci Ciqual doppie di una voce CREA sono accorpate: una voce sola nella ricerca", async () => {
+    const pollo = (await rows("select name, source from search_foods('pollo petto crudo')")).map(r => `${r.source}: ${r.name}`);
+    expect(pollo).toContain("crea: Pollo, petto, crudo");
+    expect(pollo).not.toContain("ciqual: Pollo, petto senza pelle, crudo");
+    const [carota] = await rows(`select d.merged_into = t.id ok, 'Carota, cruda' = any(t.aliases) alias
+      from foods d, foods t where d.source = 'ciqual' and d.source_ref = '20009' and t.source = 'crea' and t.source_ref = '005150'`);
+    expect(carota).toEqual({ ok: true, alias: true });
+    expect((await rows("select count(*)::int n from foods where source = 'ciqual' and merged_into is not null"))[0].n).toBeGreaterThan(80);
+    // Le versioni Ciqual restano consultabili.
+    expect((await rows(`select count(*)::int n from food_versions v join foods f on f.id = v.food_id
+      where f.source = 'ciqual' and f.source_ref = '20009'`))[0].n).toBe(1);
   });
 });

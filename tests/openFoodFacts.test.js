@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getOffProduct, isBarcode, offToFood, searchOff } from "../src/lib/openFoodFacts.js";
+import { getOffProduct, isBarcode, offToFood, searchOff, searchOffWithValues } from "../src/lib/openFoodFacts.js";
 
 // Risposta reale ridotta (piadina, 2026-11-28).
 const piadina = {
@@ -42,5 +42,23 @@ describe("Open Food Facts", () => {
 
   it("un codice sconosciuto restituisce null", async () => {
     expect(await getOffProduct("0", async () => ({ ok: false, status: 404 }))).toBe(null);
+  });
+
+  it("mostra solo i prodotti con la tabella nutrizionale e conta gli esclusi", async () => {
+    const fetchFn = async url => {
+      if (url.includes("search.openfoodfacts.org")) {
+        return { ok: true, status: 200, json: async () => ({ hits: [
+          { code: "8017596014269", product_name: "Piadina", brands: ["xx:De Micoli"] },
+          { code: "8001120865649", product_name: "Petto di pollo", brands: ["xx:coop"] },
+        ] }) };
+      }
+      const product = url.includes("8017596014269") ? piadina
+        : { code: "8001120865649", product_name: "Petto di pollo", no_nutrition_data: "on", nutriments: { proteins_100g: 23 } };
+      return { ok: true, status: 200, json: async () => ({ status: 1, product }) };
+    };
+    const r = await searchOffWithValues("piadina", { fetchFn });
+    expect(r.items.map(i => i.code)).toEqual(["8017596014269"]);
+    expect(r.items[0].prefill.values.kcal).toBe(290);
+    expect(r.withoutValues).toBe(1);
   });
 });
