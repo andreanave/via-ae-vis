@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { formatDay } from "../../lib/format.js";
 import { loadWorkouts } from "./trainingApi.js";
 
@@ -20,45 +21,70 @@ export default function WorkoutHistory({ athleteId }) {
   if (data === undefined) return <p className="muted">Caricamento…</p>;
   if (!data.workouts.length) return <div className="notice">Nessuna seduta registrata finora.</div>;
 
+  // Raggruppate per mese, con data in colonna e riepilogo: si scorre e si trova la seduta a colpo d'occhio.
+  const months = [];
+  for (const w of data.workouts) {
+    const key = (w.performed_on || "").slice(0, 7);
+    let m = months.find(x => x.key === key);
+    if (!m) months.push(m = { key, label: new Date(`${key}-01T12:00:00`).toLocaleDateString("it-IT", { month: "long", year: "numeric" }), items: [] });
+    m.items.push(w);
+  }
+
   return (
-    <ul className="lines">
-      {data.workouts.map(w => {
-        const sets = data.sets.filter(s => s.workout_id === w.id).sort((a, b) => a.set_index - b.set_index);
-        const byExercise = [];
-        for (const s of sets) {
-          const key = s.session_exercise_id || s.exercise_name;
-          let g = byExercise.find(x => x.key === key);
-          if (!g) byExercise.push(g = { key, name: s.exercise_name, sets: [] });
-          g.sets.push(s);
-        }
-        const isOpen = open[w.id];
-        return (
-          <li key={w.id} className="history-item">
-            <button type="button" className="history-toggle" aria-expanded={Boolean(isOpen)} onClick={() => setOpen({ ...open, [w.id]: !isOpen })}>
-              <span className="day-name">{formatDay(w.performed_on)} · {w.session_name || "Seduta"}</span>
-              <span className="muted">{STATUS[w.status]}{w.notes ? " · nota" : ""}</span>
-            </button>
-            {isOpen && (
-              <div className="history-body">
-                {w.notes && <p><strong>Nota della seduta:</strong> {w.notes}</p>}
-                {byExercise.length === 0 && <span className="muted">Nessuna serie registrata.</span>}
-                {byExercise.map(g => (
-                  <div key={g.key}>
-                    <div className="history-ex">{g.name}</div>
-                    <ol className="history-sets">
-                      {g.sets.map(s => (
-                        <li key={s.id}>
-                          <span className="num">{formatLoad(s.load, false)} × {s.reps ?? "—"}</span>{s.note ? ` · ${s.note}` : ""}{!s.done_at ? " · non completata" : ""}
-                        </li>
+    <div className="history">
+      {months.map(m => (
+        <section key={m.key} className="history-month" aria-label={m.label}>
+          <h2 className="eyebrow">{m.label} · {m.items.filter(w => w.status === "done").length} sedute</h2>
+          <ul className="history-list">
+            {m.items.map(w => {
+              const sets = data.sets.filter(s => s.workout_id === w.id).sort((a, b) => a.set_index - b.set_index);
+              const byExercise = [];
+              for (const s of sets) {
+                const key = s.session_exercise_id || s.exercise_name;
+                let g = byExercise.find(x => x.key === key);
+                if (!g) byExercise.push(g = { key, name: s.exercise_name, sets: [] });
+                g.sets.push(s);
+              }
+              const isOpen = open[w.id];
+              const d = new Date(`${w.performed_on}T12:00:00`);
+              const done = sets.filter(s => s.done_at).length;
+              return (
+                <li key={w.id} className={`history-row ${w.status}`}>
+                  <button type="button" className="history-toggle" aria-expanded={Boolean(isOpen)} onClick={() => setOpen({ ...open, [w.id]: !isOpen })}>
+                    <span className="history-date num" aria-hidden="true">
+                      <strong>{d.getDate()}</strong>{d.toLocaleDateString("it-IT", { weekday: "short" })}
+                    </span>
+                    <span className="history-main">
+                      <span className="history-name">{w.session_name || "Seduta"}</span>
+                      <span className="muted">{STATUS[w.status]}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes ? " · con nota" : ""}</span>
+                    </span>
+                    <ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" className="history-chev" />
+                  </button>
+                  {isOpen && (
+                    <div className="history-body">
+                      <span className="sr-only">{formatDay(w.performed_on)}</span>
+                      {w.notes && <p className="coach-cue"><span><strong>Nota della seduta:</strong> {w.notes}</span></p>}
+                      {byExercise.length === 0 && <span className="muted">Nessuna serie registrata.</span>}
+                      {byExercise.map(g => (
+                        <div key={g.key} className="history-ex-block">
+                          <div className="history-ex">{g.name}</div>
+                          <ol className="history-sets">
+                            {g.sets.map(s => (
+                              <li key={s.id} className={s.done_at ? "" : "muted"}>
+                                <span className="num">{formatLoad(s.load, false)} × {s.reps ?? "—"}</span>{s.note ? <span className="muted"> · {s.note}</span> : ""}{!s.done_at ? " · non completata" : ""}
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
                       ))}
-                    </ol>
-                  </div>
-                ))}
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
