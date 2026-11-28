@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseFiberPlan } from "../src/lib/fiber/parseFiber.js";
-import { buildDay, mealSummary, mealTime, mealTimeKey, pickNow, timesChosen, toMinutes, weekStart } from "../src/lib/dayPlan.js";
+import { OTHER_DAY, buildDay, counterpart, effectiveMeal, mealSummary, mealTime, mealTimeKey, pickNow, timesChosen, toMinutes, weekStart } from "../src/lib/dayPlan.js";
 
 const content = parseFiberPlan(readFileSync("tests/fixtures/fiber-finto.txt", "utf8"), { fileName: "3-Prova-Alimentazione-da-2-Marzo-27.pdf" });
 const monday = new Date("2027-03-08T09:00:00"); // giorno A nel piano finto
@@ -55,6 +55,20 @@ describe("giornata", () => {
     const item = buildDay({ content, date: monday, logs }).items.find(i => i.id === `meal:${meal.key}`);
     expect(item.macros.kcal).toBe(Math.round(meal.printed.kcal - 100));
     expect(item.macros.changed).toBe(true);
+  });
+
+  it("il pasto dell'altro giorno fatto oggi prende il posto di quello con lo stesso nome", () => {
+    const pranzoA = dayType.meals.find(m => m.name === "Pranzo");
+    const dayB = content.dayTypes.find(d => d.key === "B");
+    const pranzoB = dayB.meals.find(m => m.name === "Pranzo");
+    expect(counterpart(dayType, pranzoB)).toBe(pranzoA);
+    expect(counterpart(dayType, { name: "Merenda notturna" })).toBeNull();
+    expect(effectiveMeal(content, pranzoA, {})).toBe(pranzoA);
+    expect(effectiveMeal(content, pranzoA, { [OTHER_DAY]: "B" })).toBe(pranzoB);
+    const logs = [{ kind: "meal", item_key: pranzoA.key, status: "done", choices: { [OTHER_DAY]: "B" } }];
+    const item = buildDay({ content, date: monday, logs }).items.find(i => i.id === `meal:${pranzoA.key}`);
+    expect(item.detail).toBe(`Dal giorno B: ${mealSummary(pranzoB, {})}`);
+    expect(item.macros).toEqual(pranzoB.printed);
   });
 
   it("senza seduta oggi l'intra-workout sparisce", () => {

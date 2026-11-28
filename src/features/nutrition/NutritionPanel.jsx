@@ -5,7 +5,8 @@ import DietNotes from "./DietNotes.jsx";
 import MealDiary from "./MealDiary.jsx";
 import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
-import { activatePlan, deleteDraft, listPlans, pdfUrl, readFiberPdf, saveDraft } from "./nutritionApi.js";
+import { countCoachAlternatives } from "../../lib/planEdit.js";
+import { activatePlan, deleteDraft, duplicatePlan, listPlans, pdfUrl, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
 
 const STATUS = { draft: "Bozza", active: "Attivo", archived: "Archiviato" };
 
@@ -47,6 +48,17 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
     if (activate) await activatePlan(saved.id);
     setDraft(null);
     setOpenId(saved.id);
+  });
+
+  // Bozze: ogni modifica del coach si salva subito. Il piano attivo si modifica creando una nuova versione.
+  const edit = plan => async content => {
+    setPlans(ps => ps.map(p => (p.id === plan.id ? { ...p, content } : p)));
+    setError("");
+    try { await savePlanContent(plan.id, content); } catch { setError("Modifica non salvata. Controlla la connessione e riprova."); reload(); }
+  };
+  const duplicate = plan => run(async () => {
+    const copy = await duplicatePlan({ plan, actorId, existing: plans || [] });
+    setOpenId(copy.id);
   });
 
   const openPdf = async path => {
@@ -136,7 +148,23 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
       {open && (
         <>
           <PlanSuggestions key={`s-${open.id}`} content={open.content} diet={diet} planKey={open.id} />
-          <PlanView key={open.id} content={open.content} />
+          {!readOnly && open.status === "active" && (
+            <div className="notice" role="status">
+              Per aggiungere alternative o cambiare il piano attivo crea una nuova versione: resta in bozza finché non la attivi,
+              e intanto l'atleta continua a vedere quella di adesso.
+              <div style={{ marginTop: "0.6rem" }}>
+                <button type="button" className="btn secondary" disabled={busy} onClick={() => duplicate(open)}>Modifica il piano</button>
+              </div>
+            </div>
+          )}
+          {!readOnly && open.status === "draft" && (
+            <p className="muted" style={{ margin: 0 }}>
+              Bozza modificabile: sotto ogni alimento puoi aggiungere un'alternativa dal catalogo, con la grammatura già ricalcolata.
+              {countCoachAlternatives(open.content) > 0 && ` Alternative aggiunte: ${countCoachAlternatives(open.content)}.`}
+              {" "}Le modifiche si salvano da sole; quando hai finito premi Attiva.
+            </p>
+          )}
+          <PlanView key={open.id} content={open.content} onEdit={!readOnly && open.status === "draft" ? edit(open) : null} />
         </>
       )}
     </div>
