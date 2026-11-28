@@ -32,6 +32,7 @@ export default function AthleteCard() {
   const [note, setNote] = useState("");
   const [noteState, setNoteState] = useState("idle"); // idle | saving | saved | error
   const [telegram, setTelegram] = useState("");
+  const [tgSaved, setTgSaved] = useState(false);
   const savedNote = useRef("");
   const readOnly = actor.assisting;
   const [checkinTab, setCheckinTab] = useState("summary");
@@ -72,7 +73,7 @@ export default function AthleteCard() {
     if (readOnly || !link || !telegramValid || (telegram.trim() || null) === link.telegram_url) return;
     const value = telegram.trim() || null;
     const { error } = await supabase.from("care_links").update({ telegram_url: value }).eq("id", link.id);
-    if (!error) setLink({ ...link, telegram_url: value });
+    if (!error) { setLink({ ...link, telegram_url: value }); setTgSaved(true); }
   };
 
   if (athlete === undefined) return <p className="muted">Caricamento…</p>;
@@ -141,41 +142,53 @@ export default function AthleteCard() {
         <>
           {link.modules.includes("checkin") && <WeekKpis athleteId={id} onOpen={() => open("checkin")} />}
 
-          <div className="overview-cols">
-          <div>
-            <h2 className="eyebrow">Da rispondere</h2>
+          <section className="panel" aria-labelledby="p-answer">
+            <h2 id="p-answer" className="panel-title">Da rispondere</h2>
             <ToAnswer athleteId={id} professionalId={actor.id} chatLinkId={link.id} readOnly={readOnly} />
+          </section>
+
+          <div className="overview-cols">
+            <section className="panel" aria-labelledby="p-tasks">
+              <h2 id="p-tasks" className="panel-title">Promemoria</h2>
+              <TaskList professionalId={actor.id} athleteId={id} readOnly={readOnly} />
+            </section>
+
+            <section className="panel" aria-labelledby="p-note">
+              <div className="section-head">
+                <h2 id="p-note" className="panel-title">Nota generale</h2>
+                <span className="muted" role="status" style={{ fontSize: "0.85rem" }}>
+                  {noteState === "saving" ? "Salvataggio…" : noteState === "saved" ? "Salvata" : noteState === "error" ? "Non salvata, riprova" : ""}
+                </span>
+              </div>
+              <p className="muted hint" style={{ margin: 0 }}>Visibile solo a te. Per scrivere all'atleta usa la chat.</p>
+              <textarea className="input" rows={6} style={{ width: "100%", padding: "0.75rem", resize: "vertical" }}
+                aria-label="Nota generale sull'atleta" value={note} readOnly={readOnly}
+                onChange={e => { setNote(e.target.value); setNoteState("idle"); }} onBlur={saveNote} />
+              {!readOnly && (
+                <button type="button" className="btn save-btn" disabled={note === savedNote.current || noteState === "saving"} onClick={saveNote}>
+                  {note === savedNote.current && noteState === "saved" ? "Salvata" : "Salva la nota"}
+                </button>
+              )}
+            </section>
           </div>
 
-          <div>
-            <h2 className="eyebrow">Promemoria</h2>
-            <TaskList professionalId={actor.id} athleteId={id} readOnly={readOnly} />
-          </div>
-
-          <div>
-            <div className="section-head">
-              <h2 className="eyebrow">Nota generale</h2>
-              <span className="muted" role="status" style={{ fontSize: "0.9rem" }}>
-                {noteState === "saving" ? "Salvataggio…" : noteState === "saved" ? "Salvata" : noteState === "error" ? "Non salvata, riprova" : ""}
-              </span>
-            </div>
-            <p className="muted" style={{ fontSize: "0.9rem" }}>Visibile solo a te. Per scrivere all'atleta usa la chat.</p>
-            <textarea className="input" rows={6} style={{ width: "100%", padding: "0.75rem", resize: "vertical" }}
-              aria-label="Nota generale sull'atleta" value={note} readOnly={readOnly}
-              onChange={e => { setNote(e.target.value); setNoteState("idle"); }} onBlur={saveNote} />
-          </div>
-
-          </div>
-
-          <div>
-            <h2 className="eyebrow">Chat Telegram per i video</h2>
+          <section className="panel" aria-labelledby="p-tg">
+            <h2 id="p-tg" className="panel-title">Chat Telegram per i video</h2>
             <div className={`field${telegramValid ? "" : " invalid"}`} style={{ marginBottom: 0 }}>
               <label htmlFor="tg">Link alla chat (facoltativo)</label>
-              <input id="tg" className="input" placeholder="https://t.me/…" value={telegram} readOnly={readOnly}
-                aria-invalid={!telegramValid} onChange={e => setTelegram(e.target.value)} onBlur={saveTelegram} />
+              <div className="inline-save">
+                <input id="tg" className="input" placeholder="https://t.me/…" value={telegram} readOnly={readOnly}
+                  aria-invalid={!telegramValid} onChange={e => { setTelegram(e.target.value); setTgSaved(false); }} onBlur={saveTelegram} />
+                {!readOnly && (
+                  <button type="button" className="btn save-btn" onClick={saveTelegram}
+                    disabled={!telegramValid || (telegram.trim() || null) === (link.telegram_url || null)}>
+                    {tgSaved && (telegram.trim() || null) === (link.telegram_url || null) ? "Salvato" : "Salva"}
+                  </button>
+                )}
+              </div>
               {!telegramValid && <span className="error">Il link deve iniziare con https://t.me/</span>}
             </div>
-          </div>
+          </section>
         </>
       )}
     </section>
