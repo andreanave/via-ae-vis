@@ -6,6 +6,7 @@ import { pickNow } from "../../lib/dayPlan.js";
 import { todayIso } from "../../lib/format.js";
 import { deleteMealLog, saveMealLog } from "../nutrition/mealLogApi.js";
 import { useAthleteDay } from "./useAthleteDay.js";
+import QuickLog from "./QuickLog.jsx";
 
 const greeting = (date = new Date()) => {
   const h = date.getHours();
@@ -150,6 +151,12 @@ export default function AthleteHome() {
           )}
           {!plan && modules?.has("nutrition") && <p className="muted" style={{ fontSize: "0.9rem" }}>Il piano alimentare non è ancora stato caricato.</p>}
         </section>
+      )}
+
+      {!loading && !actor.assisting && (
+        <QuickLog mealTo={(mealItems.find(i => !i.done && !i.skipped) || mealItems[0])?.to}
+          morning={items.some(i => i.id === "checkin:morning")} evening={items.some(i => i.id === "checkin:evening")}
+          training={Boolean(modules?.has("training"))} />
       )}
 
       <p className="muted" style={{ fontSize: "0.9rem" }}>
