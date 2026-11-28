@@ -65,6 +65,9 @@ export default function AthleteHome() {
   const dateLabel = new Date().toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
   const dayLabel = day?.dayType ? ` · giorno ${day.dayType.key}` : "";
   const team = links.map(l => l.professional).filter(Boolean);
+  const mealItems = items.filter(i => i.kind === "meal");
+  const planKcal = Math.round(day?.dayType?.printed?.kcal || mealItems.reduce((n, i) => n + (i.macros?.kcal || 0), 0));
+  const doneKcal = Math.round(mealItems.filter(i => i.done).reduce((n, i) => n + (i.macros?.kcal || 0), 0));
 
   const toggleSupplement = async item => {
     if (actor.assisting) return;
@@ -95,6 +98,14 @@ export default function AthleteHome() {
             <h2 className="eyebrow" style={{ margin: 0 }}>La giornata</h2>
             {items.length > 0 && <span className="num muted" style={{ fontSize: "0.8rem" }}>{done}/{items.length}</span>}
           </div>
+          {planKcal > 0 && (
+            <div className="kcal-sum" aria-label={`Piano ${planKcal} kcal, fatti ${doneKcal}, restano ${Math.max(planKcal - doneKcal, 0)}`}>
+              <div><span className="num">{planKcal}</span><small>piano kcal</small></div>
+              <div><span className="num">{doneKcal}</span><small>fatti</small></div>
+              <div><span className="num">{Math.max(planKcal - doneKcal, 0)}</span><small>restano</small></div>
+              <div className="kcal-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (doneKcal / planKcal) * 100)}%` }} /></div>
+            </div>
+          )}
           {items.length === 0 ? (
             <p className="muted">Oggi non c'è niente in programma. Quando il coach caricherà scheda, piano o check-in, li troverai qui con i loro orari.</p>
           ) : (
@@ -108,6 +119,8 @@ export default function AthleteHome() {
                       {(item.skipped ? "Saltato" : item.kind === "supplement" ? item.detail : item.kind === "training" ? item.detail : null) &&
                         <small>{item.skipped ? "Saltato" : item.detail}</small>}
                     </span>
+                    {item.kind === "meal" && !item.done && !item.skipped && item.macros?.kcal > 0 &&
+                      <span className="row-kcal num">{Math.round(item.macros.kcal)}<small> kcal</small></span>}
                     {item.kind === "supplement"
                       ? <span className="tick" aria-hidden="true">{item.done && <Check size={14} strokeWidth={2} />}</span>
                       : item.done
