@@ -1,6 +1,7 @@
 // La giornata dell'atleta: pasti del piano, integratori, allenamento e check-in, in ordine di orario.
 // Gli orari vengono dalle fasce scelte dall'atleta (profiles.day_times) oppure da orari standard.
 import { dayTypeFor, formatQty, supplementsFor } from "./fiber/planDay.js";
+import { mealMacros } from "./substitution.js";
 
 const MEAL_DEFAULTS = [
   [/colazione/i, "07:30"],
@@ -46,6 +47,8 @@ export const supplementTime = (supplement, mealTimes, trainingTime) => {
 // Testo breve di un pasto: le prime opzioni di ogni gruppo ("Pasta 160 g, Petto di pollo 150 g").
 export const mealSummary = (meal, choices = {}) =>
   (meal?.groups || []).map(g => {
+    const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
+    if (sw) return `${sw.name} ${sw.grams} g`;
     const option = g.options.find(o => o.key === choices[g.key]) || g.options[0];
     return option?.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
   }).filter(Boolean).join(", ");
@@ -66,9 +69,12 @@ export function buildDay({ content = null, date = new Date(), times = {}, traini
     // L'intra-workout ha senso solo nei giorni con la seduta.
     if (isIntra(meal.name) && training && !["training", "resume", "done"].includes(training.kind)) continue;
     const log = logFor("meal", meal.key);
+    // Con le sostituzioni dell'atleta i valori del pasto vanno ricalcolati.
+    const swaps = Object.values(log?.choices || {}).map(v => (v && typeof v === "object" ? v.custom : null)).filter(Boolean);
+    const macros = swaps.length ? mealMacros(meal.printed || {}, swaps) : meal.printed || null;
     items.push({
       id: `meal:${meal.key}`, kind: "meal", time, title: meal.name,
-      detail: mealSummary(meal, log?.choices), macros: meal.printed || null,
+      detail: mealSummary(meal, log?.choices), macros,
       done: log?.status === "done", skipped: log?.status === "skipped",
       to: `/alimentazione/pasto/${encodeURIComponent(meal.key)}`, meal,
     });

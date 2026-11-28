@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { equivalentGrams, mainMacro, mealMacros, roundGrams, suggestionQueries } from "../src/lib/substitution.js";
+
+const pasta = { kcal: 353, carbs_g: 79.1, protein_g: 10.9, fat_g: 1.4 };
+const pane = { kcal: 289, carbs_g: 67, protein_g: 8.1, fat_g: 0.5 };
+const pollo = { kcal: 100, carbs_g: 0, protein_g: 23.3, fat_g: 0.8 };
+const merluzzo = { kcal: 71, carbs_g: 0, protein_g: 17, fat_g: 0.3 };
+const olio = { kcal: 899, carbs_g: 0, protein_g: 0, fat_g: 99.9 };
+const zucchine = { kcal: 11, carbs_g: 1.4, protein_g: 1.3, fat_g: 0.1 };
+
+describe("sostituzioni", () => {
+  it("riconosce il macronutriente principale", () => {
+    expect(mainMacro(pasta)).toBe("carbs_g");
+    expect(mainMacro(pollo)).toBe("protein_g");
+    expect(mainMacro(olio)).toBe("fat_g");
+    expect(mainMacro(zucchine)).toBe("weight");
+  });
+  it("pasta 80 g diventa pane con gli stessi carboidrati", () => {
+    // 80 g × 79,1 / 67 = 94,4 → 95 g
+    expect(equivalentGrams(pasta, 80, pane)).toEqual({ grams: 95, by: "carbs_g" });
+  });
+  it("pollo 150 g diventa merluzzo con le stesse proteine", () => {
+    // 150 × 23,3 / 17 = 205,6 → 205 g
+    expect(equivalentGrams(pollo, 150, merluzzo)).toEqual({ grams: 205, by: "protein_g" });
+  });
+  it("le verdure si scambiano a peso", () => {
+    expect(equivalentGrams(zucchine, 200, { kcal: 23, carbs_g: 3, protein_g: 2.9, fat_g: 0.4 })).toEqual({ grams: 200, by: "weight" });
+  });
+  it("non propone scambi senza il macronutriente", () => {
+    expect(equivalentGrams(pasta, 80, pollo)).toBeNull();
+  });
+  it("arrotonda come in cucina", () => {
+    expect(roundGrams(7.4)).toBe(7);
+    expect(roundGrams(94.4)).toBe(95);
+    expect(roundGrams(0.2)).toBe(1);
+  });
+  it("ricalcola i macro del pasto", () => {
+    const printed = { kcal: 600, carbs: 80, protein: 40, fat: 15 };
+    const swap = { replaces: { per100: pasta, grams: 80 }, per100: pane, grams: 95 };
+    const m = mealMacros(printed, [swap]);
+    // carbo: 63,3 → 63,65 (+0,4); kcal: 282,4 → 274,6 (−7,9); prot: 8,7 → 7,7 (−1); grassi: 1,1 → 0,5
+    expect(m).toEqual({ kcal: 592, carbs: 80, protein: 39, fat: 14, changed: true });
+    expect(mealMacros(printed, [])).toEqual({ ...printed, changed: false });
+  });
+  it("propone alimenti del gruppo giusto", () => {
+    expect(suggestionQueries(pasta)).toContain("pane integrale");
+    expect(suggestionQueries(pollo)).toContain("merluzzo");
+    expect(suggestionQueries({ kcal: 52, carbs_g: 12 }, "Frutta")).toContain("banana");
+  });
+});
