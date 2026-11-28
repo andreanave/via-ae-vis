@@ -13,6 +13,8 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
   // La scadenza parte da domani, così si vede subito che è un campo data (si può cambiare o togliere).
   const [due, setDue] = useState(() => addDays(todayIso(), 1));
   const [error, setError] = useState("");
+  const [done, setDone] = useState([]);
+  const [showDone, setShowDone] = useState(false);
 
   const load = async () => {
     let q = supabase.from("coach_tasks").select("id, title, due_on, done_at, athlete_id")
@@ -22,6 +24,13 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
     const { data, error: err } = await q;
     if (err) setError("Non riesco a caricare i promemoria.");
     setTasks(data || []);
+    // Storico: i promemoria fatti restano nella scheda dell'atleta.
+    if (athleteId) {
+      const r = await supabase.from("coach_tasks").select("id, title, due_on, done_at, athlete_id")
+        .eq("professional_id", professionalId).eq("athlete_id", athleteId).not("done_at", "is", null)
+        .order("done_at", { ascending: false }).limit(50);
+      setDone(r.data || []);
+    }
   };
   useEffect(() => { load(); }, [professionalId, athleteId]);
 
@@ -37,7 +46,14 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
   const complete = async id => {
     setTasks(cur => cur.filter(t => t.id !== id));
     const { error: err } = await supabase.from("coach_tasks").update({ done_at: new Date().toISOString() }).eq("id", id);
-    if (err) { setError("Non riesco a segnarlo come fatto."); load(); }
+    if (err) setError("Non riesco a segnarlo come fatto.");
+    load();
+  };
+
+  const reopen = async id => {
+    const { error: err } = await supabase.from("coach_tasks").update({ done_at: null }).eq("id", id);
+    if (err) setError("Non riesco a riaprirlo.");
+    load();
   };
 
   const today = todayIso();
@@ -75,6 +91,26 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
           </li>
         ))}
       </ul>
+      {athleteId && done.length > 0 && (
+        <div className="tasks-done">
+          <button type="button" className="btn link" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+            {showDone ? "Nascondi i fatti" : `Fatti (${done.length})`}
+          </button>
+          {showDone && (
+            <ul className="lines">
+              {done.map(t => (
+                <li key={t.id} className="task done">
+                  {!readOnly && (
+                    <input type="checkbox" className="check" checked aria-label={`Riapri: ${t.title}`} onChange={() => reopen(t.id)} />
+                  )}
+                  <span style={{ flex: 1, textDecoration: "line-through", color: "var(--text-2)" }}>{t.title}</span>
+                  <span className="num muted" style={{ fontSize: "0.82rem" }}>fatto {formatDay(t.done_at.slice(0, 10))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }

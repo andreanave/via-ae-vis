@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ScanBarcode, Search } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { dayTypeFor } from "../../lib/fiber/planDay.js";
 import PlanView from "./PlanView.jsx";
@@ -25,6 +25,10 @@ export default function AthletePlan() {
         <div className="page-head" style={{ marginTop: "0.5rem" }}>
           <span className="eyebrow">Alimentazione</span>
           <h1>{day ? `Oggi: ${day.label.toLowerCase()}` : "Piano alimentare"}</h1>
+        </div>
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "1rem" }}>
+          <Link to="/catalogo?scan=1" className="btn ghost"><ScanBarcode strokeWidth={1.5} aria-hidden="true" />Leggi un codice a barre</Link>
+          <Link to="/catalogo" className="btn ghost"><Search strokeWidth={1.5} aria-hidden="true" />Cerca un alimento</Link>
         </div>
       </div>
       {plan === undefined && <p className="muted">Caricamento…</p>}

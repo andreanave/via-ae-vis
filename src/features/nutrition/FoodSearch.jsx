@@ -8,13 +8,13 @@ import BarcodeScanner from "./BarcodeScanner.jsx";
 
 // Ricerca nel catalogo comune. onPick riceve la voce scelta; onAdd(nome, prefill?) apre l'inserimento
 // di un prodotto nuovo, eventualmente già compilato con i dati di Open Food Facts.
-export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId }) {
+export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, startScanning = false }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
   const [off, setOff] = useState(null);
   const [offState, setOffState] = useState("");
   const [error, setError] = useState("");
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(startScanning);
   const onScan = useCallback(code => { setScanning(false); setQ(code); }, []);
 
   useEffect(() => {
