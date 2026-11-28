@@ -44,19 +44,53 @@ const reason = a => a.attention?.reason || (a.pending > 0
   ? `${a.pending} ${a.pending === 1 ? "cosa da fare" : "cose da fare"}`
   : a.modules.map(m => MODULE_LABELS[m]).join(" · "));
 
-// Elenco a sinistra della console del coach (design: colonna atleti con ricerca, contatore e badge).
+const surname = a => { const parts = (a.full_name || "").trim().split(/\s+/); return (parts.length > 1 ? parts.slice(1).join(" ") : parts[0] || "").toLowerCase(); };
+const SORTS = {
+  priority: { label: "Da guardare prima", fn: null },
+  name: { label: "Nome", fn: (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it") },
+  surname: { label: "Cognome", fn: (a, b) => surname(a).localeCompare(surname(b), "it") || (a.full_name || "").localeCompare(b.full_name || "", "it") },
+  count: { label: "Più notifiche", fn: (a, b) => (b.attention?.count || 0) - (a.attention?.count || 0) },
+};
+const FILTERS = {
+  all: { label: "Tutti", test: () => true },
+  unread: { label: "Da leggere", test: a => (a.attention?.count || 0) > 0 },
+  urgent: { label: "Da seguire", test: a => Boolean(a.attention?.urgent) },
+};
+const readPref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+const writePref = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
+
+// Elenco degli atleti del coach (design: colonna con ricerca, contatore e badge), con filtri e ordinamento
+// pensati per quando gli atleti sono tanti. Le scelte restano su questo dispositivo.
 export default function AthleteList({ athletes, current, onInvite }) {
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState(() => readPref("app.coach.filter", "all"));
+  const [sort, setSort] = useState(() => readPref("app.coach.sort", "priority"));
   const q = query.trim().toLowerCase();
-  const visible = (athletes || []).filter(a => !q || (a.full_name || "").toLowerCase().includes(q));
+  const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, (athletes || []).filter(f.test).length]));
+  const list = (athletes || []).filter(a => (FILTERS[filter] || FILTERS.all).test(a) && (!q || (a.full_name || "").toLowerCase().includes(q)));
+  const visible = SORTS[sort]?.fn ? [...list].sort(SORTS[sort].fn) : list;
+  const pickFilter = k => { setFilter(k); writePref("app.coach.filter", k); };
+  const pickSort = k => { setSort(k); writePref("app.coach.sort", k); };
   return (
     <div className="athlete-list">
       <label className="search-pill">
         <Search size={16} strokeWidth={1.5} aria-hidden="true" />
-        <input type="search" placeholder="Cerca" aria-label="Cerca un atleta" value={query} onChange={e => setQuery(e.target.value)} />
+        <input type="search" placeholder="Cerca per nome o cognome" aria-label="Cerca un atleta" value={query} onChange={e => setQuery(e.target.value)} />
       </label>
+      <div className="chips" role="group" aria-label="Filtra gli atleti">
+        {Object.entries(FILTERS).map(([k, f]) => (
+          <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => pickFilter(k)}>
+            {f.label} <span className="num">{counts[k]}</span>
+          </button>
+        ))}
+      </div>
       <div className="athlete-list-head">
-        <span className="eyebrow">{athletes ? `${athletes.length} ${athletes.length === 1 ? "atleta" : "atleti"}` : "Atleti"}</span>
+        <label className="sort-select">
+          <span className="eyebrow">Ordina</span>
+          <select value={sort} onChange={e => pickSort(e.target.value)} aria-label="Ordina gli atleti">
+            {Object.entries(SORTS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}
+          </select>
+        </label>
         {onInvite && <button type="button" className="btn link" onClick={onInvite}>Invita</button>}
       </div>
       {athletes === null && <p className="muted">Caricamento…</p>}
@@ -73,7 +107,11 @@ export default function AthleteList({ athletes, current, onInvite }) {
           </li>
         ))}
       </ul>
-      {athletes && q && visible.length === 0 && <p className="muted hint">Nessun atleta con questo nome.</p>}
+      {athletes && visible.length === 0 && (
+        <p className="muted hint">{q ? "Nessun atleta con questo nome." : "Nessun atleta in questo filtro."}
+          {filter !== "all" && <> <button type="button" className="btn link" onClick={() => pickFilter("all")}>Mostra tutti</button></>}
+        </p>
+      )}
     </div>
   );
 }
