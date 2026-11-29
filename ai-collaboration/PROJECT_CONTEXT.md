@@ -60,7 +60,7 @@ Ogni thread usa i propri branch `claude/*` e PR in bozza verso `main`.
 | `main` | Codice pubblicato. Solo via PR. Unico branch che può pubblicare, migrare o caricare dati |
 | `claude/*` | Lavoro di Claude, uno per attività. Non toccarli |
 | `ai/review` | Copia di `main` + `ai-collaboration/` + `AGENTS.md`. Mai unito a `main` |
-| `codex/*` | PR di sola documentazione verso `ai/review` |
+| `codex/*` | Non usato: Codex consegna i file a Nave e Claude li pubblica da `claude/*` |
 
 ## Design e direzione artistica
 
@@ -106,7 +106,7 @@ Screenshot e prove nel browser solo con dati finti (account `@test.it`). Le PR p
 | `deploy.yml` | Push su `main`, avvio manuale (solo `main`) | Test, build, GitHub Pages |
 | `database.yml` | Push su `main` con migrazioni, avvio manuale (solo `main`) | Test, poi `supabase db push` con l'ambiente `produzione` |
 | `seed.yml` | Push su `main` con il seed, avvio manuale (solo `main`) | Carica `supabase/seed/demo.sql` con l'ambiente `produzione` |
-| `solo-documenti.yml` | PR verso `ai/review` | Rifiuta modifiche fuori da `ai-collaboration/` e `AGENTS.md` che non siano identiche a `main` |
+| `solo-documenti.yml` | PR verso `ai/review` (versione di `ai/review`) | Rifiuta modifiche fuori da `ai-collaboration/` e `AGENTS.md` che non siano identiche a `main` |
 
 ## Sicurezza e privacy
 
