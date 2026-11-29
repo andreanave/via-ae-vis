@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    # Si pubblica solo da main, anche con l'avvio manuale.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

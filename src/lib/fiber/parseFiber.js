@@ -55,7 +55,7 @@ const appendText = (previous, next) => {
   return /^https?:\/\//i.test(lastToken) ? `${previous}${next}` : `${previous} ${next}`;
 };
 
-// "1-Nave-Alimentazione-da-19-Ottobre-26.pdf" -> versione 1, inizio 2026-10-19.
+// "1-Nome-Alimentazione-da-19-Ottobre-26.pdf" -> versione 1, inizio 2026-10-19.
 export const parseFileName = (fileName = "") => {
   const base = String(fileName).replace(/\.pdf$/i, "").replace(/[_-]+/g, " ");
   const out = { version: null, startDate: null };

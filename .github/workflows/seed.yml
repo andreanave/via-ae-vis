@@ -3,17 +3,23 @@ name: Carica i dati di prova
 # Carica nel progetto Supabase i dati finti di supabase/seed/demo.sql (atleti @test.it, check-in, sedute, chat).
 # Parte quando il file cambia su main, oppure a mano da Actions > "Carica i dati di prova" > Run workflow.
 # Usa lo stesso segreto della migrazione (SUPABASE_ACCESS_TOKEN) e l'API di gestione di Supabase.
+# Il segreto sta nell'ambiente "produzione", che accetta solo il branch main.
 on:
   push:
     branches: [main]
     paths: [supabase/seed/**, .github/workflows/seed.yml]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency: database
 
 jobs:
   seed:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: produzione
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: eizgzpfkumigvfzjaudu
