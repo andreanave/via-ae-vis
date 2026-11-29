@@ -18,11 +18,18 @@ npm run build
 ## Database
 
 Le migrazioni sono in `supabase/migrations/`. Il workflow `database.yml` le applica al progetto Supabase
-quando cambiano su `main`, usando i segreti `SUPABASE_ACCESS_TOKEN` e `SUPABASE_DB_PASSWORD`.
+quando cambiano su `main`, dopo i test, usando i segreti `SUPABASE_ACCESS_TOKEN` e `SUPABASE_DB_PASSWORD`.
+I dati finti di `supabase/seed/demo.sql` li carica `seed.yml`. I segreti stanno nell'ambiente GitHub `produzione`,
+che accetta solo `main`: da altri branch migrazioni, seed e pubblicazione non partono.
+Le pull request passano da `ci.yml` (test e build, senza segreti).
 
 Nel browser c'è solo la chiave pubblica (`publishable`). Chiavi segrete, PDF personali e dati degli atleti
 non vanno mai in questa repository.
 
-## Fasi
+## Stato
 
-Il piano completo è nel documento "Piano di sviluppo Via ae Vis". Stato: fase 0 (base) e prima parte della fase 1 (accessi).
+Il piano è nel documento "Piano di sviluppo Via ae Vis". Su `main` ci sono le fasi 0-6:
+accessi e inviti, console del coach e del master, check-in giornalieri e settimanali, allenamento anche offline,
+piano alimentare dal PDF Fiber con sostituzioni e diario dei pasti, catalogo alimenti, andamento,
+cucina dell'atleta (meal prep, spesa, crudo e cotto), chat con messaggi fissati e programmati, notifiche nell'app.
+Da fare: notifiche push, modelli di check-in, nome e marchio della piattaforma.
