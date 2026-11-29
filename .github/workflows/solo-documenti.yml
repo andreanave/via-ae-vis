@@ -7,9 +7,6 @@ name: Solo documenti su ai/review
 # Gira con pull_request_target: la versione del controllo è quella di ai/review, non quella della PR.
 # Il codice della PR non viene eseguito: si leggono solo i nomi e il contenuto dei file con git.
 on:
-  # pull_request resta solo per il passaggio: si toglie con la PR successiva.
-  pull_request:
-    branches: [ai/review]
   pull_request_target:
     branches: [ai/review]
 
