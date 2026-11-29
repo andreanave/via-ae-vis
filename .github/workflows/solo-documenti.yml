@@ -1,0 +1,49 @@
+name: Solo documenti su ai/review
+
+# Su ai/review si cambiano solo ai-collaboration/ e AGENTS.md. Ogni altro file toccato dalla PR
+# deve essere identico a main (allineamento con un merge di main).
+# - Rami codex/*: solo ai-collaboration/chatgpt-to-claude/.
+# - Questo file si cambia solo da rami claude/*.
+# Gira con pull_request_target: GitHub usa la versione di questo file su main, non quella della PR.
+# Il codice della PR non viene eseguito: si leggono solo i nomi e il contenuto dei file con git.
+on:
+  pull_request_target:
+    branches: [ai/review]
+
+permissions:
+  contents: read
+
+jobs:
+  controlla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confronta con ai/review e main
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --no-tags origin main "+refs/pull/$PR/head:refs/remotes/pr/head"
+          test "$(git rev-parse pr/head)" = "$HEAD_SHA" || { echo "::error::head della PR cambiato, rilancia"; exit 1; }
+          bad=0
+          while IFS= read -r f; do
+            case "$HEAD_REF" in
+              codex/*)
+                case "$f" in ai-collaboration/chatgpt-to-claude/*) continue ;; esac ;;
+              claude/*)
+                case "$f" in ai-collaboration/*|AGENTS.md|.github/workflows/solo-documenti.yml) continue ;; esac ;;
+              *)
+                case "$f" in ai-collaboration/*|AGENTS.md) continue ;; esac ;;
+            esac
+            if ! git diff --quiet origin/main pr/head -- "$f"; then
+              echo "::error file=$f::non ammesso da $HEAD_REF e diverso da main"
+              bad=1
+            fi
+          done < <(git diff --name-only "$BASE"...pr/head)
+          exit $bad
