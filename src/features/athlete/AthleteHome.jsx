@@ -7,6 +7,7 @@ import { todayIso } from "../../lib/format.js";
 import { deleteMealLog, saveMealLog } from "../nutrition/mealLogApi.js";
 import { useAthleteDay } from "./useAthleteDay.js";
 import QuickLog from "./QuickLog.jsx";
+import TonightCard from "../kitchen/TonightCard.jsx";
 
 const greeting = (date = new Date()) => {
   const h = date.getHours();
@@ -94,6 +95,7 @@ export default function AthleteHome() {
       </div>
 
       {loading ? <p className="muted">Caricamento…</p> : <NowCard item={now} />}
+      {!loading && plan && <TonightCard athleteId={actor.id} content={plan.content} />}
 
       {!loading && (
         <section aria-label="La giornata">

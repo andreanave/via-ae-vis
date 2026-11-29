@@ -9,6 +9,7 @@ import { loadActivePlan } from "./nutritionApi.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 import { componentGrams, mealMacros } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
+import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -128,6 +129,7 @@ export default function MealPage() {
         ))}
         {macros.changed && <span className="recalc">Ricalcolati con le tue sostituzioni.</span>}
       </div>
+      {!readOnly && <PrepPortionHint athleteId={actor.id} day={today} mealKey={meal.key} />}
 
       {log && (
         <div className={`notice ${log.status === "done" ? "success" : "warning"}`} role="status">
