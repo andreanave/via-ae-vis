@@ -9,6 +9,7 @@ import "./styles/cucina.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import { BRAND } from "./config/brand.js";
+import { registerSW } from "virtual:pwa-register";
 
 document.title = BRAND.name;
 
@@ -19,6 +20,19 @@ if (inviteToken && !window.location.hash.startsWith("#/invito/")) {
   window.location.hash = `#/invito/${inviteToken}`;
 }
 applyTheme(loadThemePreference());
+
+// Aggiornamenti: sul telefono l'app installata riprende da dove era e non ricarica mai la pagina,
+// quindi la nuova versione si cerca anche al ritorno in primo piano e ogni 30 minuti.
+// Con autoUpdate, quando la nuova versione è pronta la pagina si ricarica da sola.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, registration) {
+    if (!registration) return;
+    const check = () => { if (document.visibilityState === "visible" && navigator.onLine) registration.update().catch(() => {}); };
+    document.addEventListener("visibilitychange", check);
+    setInterval(check, 30 * 60 * 1000);
+  },
+});
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
