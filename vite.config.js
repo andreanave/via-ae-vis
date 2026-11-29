@@ -12,6 +12,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // La registrazione la fa src/main.jsx, che controlla anche gli aggiornamenti quando l'app torna in primo piano.
+      injectRegister: false,
       includeAssets: ["icon.svg", "brand/icona-512.png"],
       manifest: {
         name: BRAND.name,
