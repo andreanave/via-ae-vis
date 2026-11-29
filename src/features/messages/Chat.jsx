@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ChevronLeft, Send } from "lucide-react";
+import { ChevronLeft, Clock, Pin, PinOff, Send, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 
 const dayLabel = iso => new Date(iso).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const time = iso => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const when = iso => new Date(iso).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const isFuture = m => new Date(m.created_at).getTime() > Date.now();
+const byTime = (a, b) => a.created_at.localeCompare(b.created_at);
+// Valore per <input type="datetime-local"> nell'ora locale.
+const localInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const tomorrowAt8 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return localInput(d); };
 
 // Conversazione di un collegamento: messaggi in tempo reale, segnati come letti all'apertura.
 export default function Chat() {
@@ -16,6 +22,9 @@ export default function Chat() {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [schedule, setSchedule] = useState(null); // valore datetime-local, o null per inviare subito
+  const [, setTick] = useState(0);
   const bottom = useRef(null);
   const readOnly = actor.assisting;
 
@@ -27,24 +36,42 @@ export default function Chat() {
       .eq("recipient_id", actor.id).eq("link", `/messaggi/${linkId}`).is("read_at", null);
   };
 
+  const load = async () => {
+    const { data: m } = await supabase.from("messages").select("*").eq("care_link_id", linkId).order("created_at").limit(300);
+    return m || [];
+  };
+
+  // I messaggi programmati compaiono alla loro ora: si ricarica al ritorno sulla pagina e ogni minuto.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      setTick(t => t + 1);
+      load().then(m => { setMessages(list => [...m, ...list.filter(x => x.pending)].sort(byTime)); markRead(); }).catch(() => {});
+    };
+    const t = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); };
+  }, [linkId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     let active = true;
     (async () => {
       const { data: l } = await supabase.from("care_links")
         .select("id, status, athlete_id, professional_id, athlete:profiles!care_links_athlete_id_fkey(full_name), professional:profiles!care_links_professional_id_fkey(full_name)")
         .eq("id", linkId).maybeSingle();
-      const { data: m } = await supabase.from("messages").select("*").eq("care_link_id", linkId).order("created_at").limit(300);
+      const m = await load();
       if (!active) return;
-      setLink(l || null); setMessages(m || []);
+      setLink(l || null); setMessages(m);
       markRead();
     })();
     const channel = supabase.channel(`chat-${linkId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `care_link_id=eq.${linkId}` }, payload => {
         setMessages(list => {
+          if (payload.eventType === "DELETE") return list.filter(x => x.id !== payload.old?.id);
           const row = payload.new;
           if (!row?.id) return list;
           const i = list.findIndex(x => x.id === row.id);
-          if (i === -1) return [...list, row].sort((a, b) => a.created_at.localeCompare(b.created_at));
+          if (i === -1) return [...list, row].sort(byTime);
           const next = [...list]; next[i] = { ...next[i], ...row }; return next;
         });
         if (payload.eventType === "INSERT" && payload.new.sender_id !== actor.id) markRead();
@@ -59,31 +86,89 @@ export default function Chat() {
     event.preventDefault();
     const body = text.trim();
     if (!body) return;
-    const row = { id: newId(), care_link_id: linkId, sender_id: actor.id, body, created_at: new Date().toISOString(), pending: true };
-    setMessages(list => [...list, row]); setText(""); setError("");
-    const { error: err } = await supabase.from("messages").insert({ id: row.id, care_link_id: linkId, sender_id: actor.id, body });
+    let at = null;
+    if (schedule) {
+      const d = new Date(schedule);
+      if (!(d.getTime() > Date.now() + 60000)) { setError("Scegli un'ora futura per programmare il messaggio."); return; }
+      at = d.toISOString();
+    }
+    const row = { id: newId(), care_link_id: linkId, sender_id: actor.id, body, created_at: at || new Date().toISOString(), pending: true };
+    setMessages(list => [...list, row].sort(byTime)); setText(""); setError(""); setSchedule(null);
+    const { error: err } = await supabase.from("messages").insert({ id: row.id, care_link_id: linkId, sender_id: actor.id, body, ...(at ? { created_at: at } : {}) });
     if (err) {
       setMessages(list => list.filter(m => m.id !== row.id));
       setText(body);
-      setError("Messaggio non inviato. Controlla la connessione e riprova.");
+      if (at) setSchedule(localInput(new Date(at)));
+      setError(at ? "Messaggio non programmato. Controlla la connessione e riprova." : "Messaggio non inviato. Controlla la connessione e riprova.");
       return;
     }
     setMessages(list => list.map(m => (m.id === row.id ? { ...m, pending: false } : m)));
   };
+
+  const pin = async (m, on) => {
+    setSelected(null); setError("");
+    const { error: err } = await supabase.rpc("pin_message", { msg: m.id, pin: on });
+    if (err) { setError("Non sono riuscito a fissare il messaggio."); return; }
+    setMessages(list => list.map(x => (x.id === m.id ? { ...x, pinned_at: on ? new Date().toISOString() : null, pinned_by: on ? actor.id : null } : x)));
+  };
+  const cancel = async m => {
+    setSelected(null); setError("");
+    const { error: err } = await supabase.from("messages").delete().eq("id", m.id);
+    if (err) { setError("Non sono riuscito ad annullare il messaggio."); return; }
+    setMessages(list => list.filter(x => x.id !== m.id));
+  };
+  const jump = id => document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   if (link === undefined) return <p className="muted">Caricamento…</p>;
   if (link === null) return <div className="notice">Conversazione non trovata. <Link to="/messaggi">Torna ai messaggi</Link></div>;
   const other = actor.id === link.athlete_id ? link.professional : link.athlete;
   const closed = link.status !== "active";
 
+  const sent = messages.filter(m => m.pending || !isFuture(m));
+  const scheduled = messages.filter(m => !m.pending && isFuture(m));
+  const pinned = messages.filter(m => m.pinned_at).sort((a, b) => b.pinned_at.localeCompare(a.pinned_at));
+  const actions = m => {
+    if (readOnly || m.pending || selected !== m.id) return null;
+    const future = isFuture(m);
+    return (
+      <div className={`msg-actions${m.sender_id === actor.id ? " mine" : ""}`}>
+        {!future && (m.pinned_at
+          ? <button type="button" className="btn ghost sm" onClick={() => pin(m, false)}><PinOff size={16} strokeWidth={1.5} aria-hidden="true" />Togli dai fissati</button>
+          : <button type="button" className="btn ghost sm" onClick={() => pin(m, true)}><Pin size={16} strokeWidth={1.5} aria-hidden="true" />Fissa in alto</button>)}
+        {future && m.sender_id === actor.id && (
+          <button type="button" className="btn ghost sm" onClick={() => cancel(m)}><X size={16} strokeWidth={1.5} aria-hidden="true" />Annulla l'invio</button>
+        )}
+      </div>
+    );
+  };
+  const bubble = (m, meta) => (
+    <button type="button" id={`msg-${m.id}`} aria-expanded={readOnly || m.pending ? undefined : selected === m.id}
+      className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}`}
+      onClick={() => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id)}>
+      {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
+      {m.body}
+      <span className="msg-meta num">{meta}</span>
+    </button>
+  );
+
   let lastDay = "";
   return (
     <section className="page narrow chat">
       <Link to="/messaggi" className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />Messaggi</Link>
       <h1>{other?.full_name || "Conversazione"}</h1>
+      {pinned.length > 0 && (
+        <aside className="pinned" aria-label="Messaggi fissati">
+          {pinned.slice(0, 3).map(m => (
+            <button key={m.id} type="button" onClick={() => jump(m.id)}>
+              <Pin size={14} strokeWidth={1.5} aria-hidden="true" /><span>{m.body}</span>
+            </button>
+          ))}
+          {pinned.length > 3 && <small className="muted">Altri {pinned.length - 3} fissati più in basso.</small>}
+        </aside>
+      )}
       <div role="log" aria-live="polite" className="chat-log">
         {messages.length === 0 && <p className="muted">Nessun messaggio. Scrivi il primo.</p>}
-        {messages.map(m => {
+        {sent.map(m => {
           const mine = m.sender_id === actor.id;
           const day = dayLabel(m.created_at);
           const showDay = day !== lastDay;
@@ -91,25 +176,44 @@ export default function Chat() {
           return (
             <div key={m.id} className="msg-wrap">
               {showDay && <span className="eyebrow chat-day">{day}</span>}
-              <div className={`msg${mine ? " mine" : ""}${m.pending ? " pending" : ""}`}>
-                {m.body}
-                <span className="msg-meta num">
-                  {m.pending ? "Invio…" : time(m.created_at)}{mine && m.read_at ? " · letto" : ""}
-                </span>
-              </div>
+              {bubble(m, `${m.pending ? (isFuture(m) ? "Programmo…" : "Invio…") : time(m.created_at)}${mine && m.read_at ? " · letto" : ""}`)}
+              {actions(m)}
             </div>
           );
         })}
+        {scheduled.length > 0 && (
+          <>
+            <span className="eyebrow chat-day">Programmati</span>
+            {scheduled.map(m => (
+              <div key={m.id} className="msg-wrap">
+                {bubble(m, `Parte ${when(m.created_at)}`)}
+                {actions(m)}
+              </div>
+            ))}
+          </>
+        )}
         <div ref={bottom} />
       </div>
       {error && <div className="notice error" role="alert">{error}</div>}
       {closed && <div className="notice">Il collegamento è chiuso: puoi leggere i messaggi ma non scriverne di nuovi.</div>}
       {!readOnly && !closed && (
         <form onSubmit={send} className="composer">
+          {schedule !== null && (
+            <div className="schedule-row">
+              <label htmlFor="chat-when">Invia il</label>
+              <input id="chat-when" className="input" type="datetime-local" value={schedule} min={localInput(new Date())}
+                onChange={e => setSchedule(e.target.value)} />
+              <button type="button" className="btn ghost sm" onClick={() => setSchedule(null)}>Subito</button>
+            </div>
+          )}
+          <button type="button" className={`btn ${schedule !== null ? "secondary" : "ghost"}`} aria-pressed={schedule !== null}
+            aria-label="Programma l'invio" title="Programma l'invio" onClick={() => setSchedule(schedule === null ? tomorrowAt8() : null)}>
+            <Clock size={20} strokeWidth={1.5} aria-hidden="true" />
+          </button>
           <textarea className="input" aria-label="Scrivi un messaggio" placeholder="Scrivi un messaggio" rows={1} value={text}
             onChange={e => setText(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(e); } }} />
-          <button className="btn" type="submit" disabled={!text.trim()} aria-label="Invia">
+          <button className="btn" type="submit" disabled={!text.trim()} aria-label={schedule !== null ? "Programma" : "Invia"}>
             <Send size={20} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </form>
