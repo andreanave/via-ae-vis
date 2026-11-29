@@ -364,3 +364,19 @@ where np.status = 'active' and u.email like '%@test.it'
 on conflict (athlete_id, day, kind, item_key) do nothing;
 
 alter table public.meal_logs enable trigger meal_note_notify;
+
+-- Rese crudo/cotto "pesate" dagli atleti di prova (per vedere "la tua resa" in Cucina). Meal prep e lista
+-- della spesa no: si creano provando l'app. Il blocco aspetta che la migrazione della cucina sia applicata.
+do $kitchen$
+begin
+  if to_regclass('public.food_yields') is null then return; end if;
+  execute $q$
+    insert into public.food_yields (athlete_id, food_key, method, factor, samples, last_raw, last_cooked, updated_at)
+    select u.id, y.food_key, y.method, y.factor, y.samples, y.raw, y.cooked, now() - interval '3 days'
+    from auth.users u
+    cross join (values ('riso basmati', 'bollito', 2.65, 2, 270, 715), ('petto pollo', 'piastra', 0.72, 3, 450, 324)) y(food_key, method, factor, samples, raw, cooked)
+    where u.email like '%@test.it' and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
+    on conflict (athlete_id, food_key, method) do nothing
+  $q$;
+end;
+$kitchen$;
