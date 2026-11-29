@@ -4,7 +4,7 @@ import { extractPdfPages } from "../../lib/fiber/pdfLines.js";
 import { parseFiberPlan } from "../../lib/fiber/parseFiber.js";
 
 const BUCKET = "nutrition-pdfs";
-const COLUMNS = "id, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
+const COLUMNS = "id, athlete_id, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
 
 // Legge il PDF nel browser: il file non lascia il dispositivo finché il coach non salva.
 export const readFiberPdf = async file => {
@@ -59,9 +59,30 @@ export const activatePlan = async planId => {
   if (error) throw error;
 };
 
+// Una versione modificata dal coach condivide il PDF della versione da cui nasce: il file si cancella
+// solo con la bozza che lo ha caricato.
+export const ownsPdf = plan => Boolean(plan.source_path) && plan.source_path.endsWith(`/${plan.id}.pdf`);
+
 export const deleteDraft = async plan => {
-  if (plan.source_path) await supabase.storage.from(BUCKET).remove([plan.source_path]);
+  if (ownsPdf(plan)) await supabase.storage.from(BUCKET).remove([plan.source_path]);
   const { error } = await supabase.from("nutrition_plans").delete().eq("id", plan.id);
+  if (error) throw error;
+};
+
+// "Modifica il piano": nuova versione in bozza con lo stesso contenuto, da cambiare e poi attivare.
+export const duplicatePlan = async ({ plan, actorId, existing = [] }) => {
+  const version = Math.max(0, ...existing.map(p => p.version)) + 1;
+  const { data, error } = await supabase.from("nutrition_plans").insert({
+    athlete_id: plan.athlete_id, created_by: actorId, title: plan.title, version, valid_from: plan.valid_from,
+    week_pattern: plan.week_pattern || [], content: plan.content, review: plan.review || [],
+    parser_version: plan.content?.parserVersion || null, source_path: plan.source_path || null,
+  }).select(COLUMNS).single();
+  if (error) throw error;
+  return data;
+};
+
+export const savePlanContent = async (planId, content) => {
+  const { error } = await supabase.from("nutrition_plans").update({ content, updated_at: new Date().toISOString() }).eq("id", planId);
   if (error) throw error;
 };
 

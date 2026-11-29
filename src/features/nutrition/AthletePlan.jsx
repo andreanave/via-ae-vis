@@ -117,7 +117,7 @@ export default function AthletePlan() {
               </button>
             ))}
           </div>
-          {!isToday && <p className="muted plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}). Oggi segui il giorno {todayType.key}: i pasti qui si possono solo consultare.</p>}
+          {!isToday && <p className="muted plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}). Oggi segui il giorno {todayType.key}: apri un pasto per consultarlo o per farlo oggi al posto del tuo.</p>}
         </div>
       )}
       {day && <DayMacros values={day.printed} />}

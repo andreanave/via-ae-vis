@@ -62,3 +62,8 @@
 .meal-alts .sub-open { color: var(--accent); font-weight: 500; }
 .day-macros .recalc { grid-column: 1 / -1; font-size: 0.8rem; color: var(--text-2); }
 .diary-day h3 { margin: 1rem 0 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
+.sub-adjust { display: grid; gap: 0.35rem; padding: 0 0 0.75rem; }
+.stepper { display: inline-flex; align-items: center; gap: 0.75rem; }
+.stepper .btn { min-width: 48px; min-height: 48px; padding: 0; justify-content: center; }
+.stepper .num { min-width: 5ch; white-space: nowrap; text-align: center; font-size: 1.1rem; }
+.sub-adjust .btn.link { justify-self: start; }

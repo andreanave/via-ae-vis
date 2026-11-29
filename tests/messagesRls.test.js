@@ -93,3 +93,53 @@ describe("notifiche", () => {
     expect(await rows("other", "select id from notifications")).toHaveLength(0);
   });
 });
+
+describe("messaggi programmati e fissati", () => {
+  const future = "now() + interval '2 days'";
+  it("un messaggio programmato lo vede solo chi l'ha scritto, e la notifica resta nascosta", async () => {
+    await rows("coach", `insert into messages (care_link_id, sender_id, body, created_at) values ('${coachLink}', '${ids.coach}', 'Domani pesata a digiuno', ${future})`);
+    expect(await rows("coach", "select body from messages where body like 'Domani%'")).toHaveLength(1);
+    expect(await rows("athlete", "select body from messages where body like 'Domani%'")).toHaveLength(0);
+    expect(await rows("athlete", "select body from notifications where body like 'Domani%'")).toHaveLength(0);
+    // Il messaggio programmato non toglie la notifica di un messaggio già arrivato.
+    expect(await rows("athlete", "select id from notifications where kind = 'message'")).toHaveLength(1);
+    // All'ora stabilita compare (qui si sposta indietro l'ora del messaggio e della notifica).
+    await db.exec("update messages set created_at = now() - interval '1 minute' where body like 'Domani%'; update notifications set created_at = now() - interval '1 minute' where body like 'Domani%';");
+    expect(await rows("athlete", "select body from messages where body like 'Domani%'")).toHaveLength(1);
+    expect(await rows("athlete", "select body from notifications where body like 'Domani%'")).toHaveLength(1);
+  });
+
+  it("non si retrodata un messaggio e non si programma oltre 60 giorni", async () => {
+    await rows("athlete", `insert into messages (care_link_id, sender_id, body, created_at) values ('${coachLink}', '${ids.athlete}', 'Retrodatato', '2020-01-01')`);
+    const [m] = await rows("athlete", "select created_at from messages where body = 'Retrodatato'");
+    expect(new Date(m.created_at).getFullYear()).toBeGreaterThan(2025);
+    await expect(rows("athlete", `insert into messages (care_link_id, sender_id, body, created_at) values ('${coachLink}', '${ids.athlete}', 'Lontano', now() + interval '90 days')`)).rejects.toThrow();
+  });
+
+  it("chi l'ha scritto annulla un programmato (con la sua notifica), non un messaggio già partito", async () => {
+    await rows("coach", `insert into messages (care_link_id, sender_id, body, created_at) values ('${coachLink}', '${ids.coach}', 'Da annullare', ${future})`);
+    await rows("athlete", "delete from messages where body = 'Da annullare'");
+    expect(await rows("coach", "select id from messages where body = 'Da annullare'")).toHaveLength(1);
+    await rows("coach", "delete from messages where body = 'Da annullare'");
+    expect(await rows("coach", "select id from messages where body = 'Da annullare'")).toHaveLength(0);
+    expect((await db.query("select id from notifications where body = 'Da annullare'")).rows).toHaveLength(0);
+    await rows("coach", "delete from messages where body = 'Ciao!'");
+    expect(await rows("coach", "select id from messages where body = 'Ciao!'")).toHaveLength(1);
+  });
+
+  it("le due parti fissano un messaggio; estranei, master e programmati no", async () => {
+    const [m] = await rows("athlete", "select id from messages where body = 'Ciao coach'");
+    await rows("coach", "select pin_message($1, true)", [m.id]);
+    const [pinned] = await rows("athlete", "select pinned_at, pinned_by from messages where id = $1", [m.id]);
+    expect(pinned.pinned_at).not.toBeNull();
+    expect(pinned.pinned_by).toBe(ids.coach);
+    await expect(rows("other", "select pin_message($1, false)", [m.id])).rejects.toThrow();
+    await expect(rows("master", "select pin_message($1, false)", [m.id])).rejects.toThrow();
+    await rows("athlete", "select pin_message($1, false)", [m.id]);
+    expect((await rows("coach", "select pinned_at from messages where id = $1", [m.id]))[0].pinned_at).toBeNull();
+    await expect(rows("athlete", "update messages set pinned_at = now() where id = $1", [m.id])).rejects.toThrow();
+    await rows("coach", `insert into messages (care_link_id, sender_id, body, created_at) values ('${coachLink}', '${ids.coach}', 'Futuro', ${future})`);
+    const [f] = await rows("coach", "select id from messages where body = 'Futuro'");
+    await expect(rows("coach", "select pin_message($1, true)", [f.id])).rejects.toThrow();
+  });
+});

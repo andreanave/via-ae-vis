@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { equivalentGrams, mainMacro, mealMacros, roundGrams, suggestionQueries } from "../src/lib/substitution.js";
+import { equalKcalGrams, equivalentGrams, mainMacro, mealMacros, roundGrams, stepGrams, suggestionQueries, swapKcalDelta } from "../src/lib/substitution.js";
 
 const pasta = { kcal: 353, carbs_g: 79.1, protein_g: 10.9, fat_g: 1.4 };
 const pane = { kcal: 289, carbs_g: 67, protein_g: 8.1, fat_g: 0.5 };
@@ -46,5 +46,20 @@ describe("sostituzioni", () => {
     expect(suggestionQueries(pasta)).toContain("pane integrale");
     expect(suggestionQueries(pollo)).toContain("merluzzo");
     expect(suggestionQueries({ kcal: 52, carbs_g: 12 }, "Frutta")).toContain("banana");
+  });
+  it("pareggia le calorie e aggiusta i grammi a passi da cucina", () => {
+    // 80 g di pasta = 282 kcal → pane 289 kcal/100 g → 97,7 g → 100 g
+    expect(equalKcalGrams(pane, 353 * 0.8)).toBe(100);
+    expect(equalKcalGrams({ kcal: 0 }, 200)).toBeNull();
+    expect(stepGrams(95, 1)).toBe(100);
+    expect(stepGrams(95, -1)).toBe(90);
+    expect(stepGrams(20, -1)).toBe(19);
+    expect(stepGrams(19, 1)).toBe(20);
+    expect(stepGrams(1, -1)).toBe(1);
+  });
+  it("calcola le calorie in più di una sostituzione", () => {
+    const sw = { name: "Pane", grams: 95, per100: pane, replaces: { name: "Pasta", grams: 80, per100: pasta } };
+    // 95 × 2,89 − 80 × 3,53 = 274,6 − 282,4 = −7,9
+    expect(swapKcalDelta(sw)).toBe(-8);
   });
 });

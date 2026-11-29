@@ -45,6 +45,18 @@ export const supplementTime = (supplement, mealTimes, trainingTime) => {
 };
 
 // Testo breve di un pasto: le prime opzioni di ogni gruppo ("Pasta 160 g, Petto di pollo 150 g").
+// Pasto dell'altro giorno fatto oggi al posto del proprio (es. il pranzo del giorno B in un giorno A):
+// nel diario resta sotto la chiave del pasto di oggi, con choices["@giorno"] = tipo di giorno di origine.
+export const OTHER_DAY = "@giorno";
+export function effectiveMeal(content, meal, choices) {
+  const from = choices?.[OTHER_DAY];
+  if (!from || !meal) return meal;
+  const day = content?.dayTypes?.find(d => d.key === from);
+  return day?.meals.find(m => m.name === meal.name) || meal;
+}
+// Il pasto di oggi che un pasto dell'altro giorno può sostituire: quello con lo stesso nome.
+export const counterpart = (todayType, meal) => todayType?.meals.find(m => m.name === meal?.name) || null;
+
 export const mealSummary = (meal, choices = {}) =>
   (meal?.groups || []).map(g => {
     const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
@@ -69,12 +81,13 @@ export function buildDay({ content = null, date = new Date(), times = {}, traini
     // L'intra-workout ha senso solo nei giorni con la seduta.
     if (isIntra(meal.name) && training && !["training", "resume", "done"].includes(training.kind)) continue;
     const log = logFor("meal", meal.key);
+    const eaten = effectiveMeal(content, meal, log?.choices);
     // Con le sostituzioni dell'atleta i valori del pasto vanno ricalcolati.
     const swaps = Object.values(log?.choices || {}).map(v => (v && typeof v === "object" ? v.custom : null)).filter(Boolean);
-    const macros = swaps.length ? mealMacros(meal.printed || {}, swaps) : meal.printed || null;
+    const macros = swaps.length ? mealMacros(eaten.printed || {}, swaps) : eaten.printed || null;
     items.push({
       id: `meal:${meal.key}`, kind: "meal", time, title: meal.name,
-      detail: mealSummary(meal, log?.choices), macros,
+      detail: (eaten !== meal ? `Dal giorno ${log.choices[OTHER_DAY]}: ` : "") + mealSummary(eaten, log?.choices), macros,
       done: log?.status === "done", skipped: log?.status === "skipped",
       to: `/alimentazione/pasto/${encodeURIComponent(meal.key)}`, meal,
     });

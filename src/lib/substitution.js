@@ -84,3 +84,24 @@ export function suggestionQueries(original, category = "") {
   const by = FRUIT.test(category) ? "fruit" : mainMacro(original);
   return SUGGEST[by] || [];
 }
+
+// Grammi del nuovo alimento che danno le stesse calorie (per "pareggiare" il pasto).
+export function equalKcalGrams(per100, kcal) {
+  const per = n(per100?.kcal), target = n(kcal);
+  if (per === null || per < 1 || target === null || target <= 0) return null;
+  const g = (target * 100) / per;
+  return g > 0 && g <= 2000 ? roundGrams(g) : null;
+}
+
+// Passo di aggiustamento a mano: 1 g sotto i 20 g, altrimenti 5 g.
+export function stepGrams(grams, dir) {
+  const g = Number(grams) || 0;
+  const step = (dir > 0 ? g : g - 1) < 20 ? 1 : 5;
+  return Math.min(2000, Math.max(1, roundGrams(g + dir * step)));
+}
+
+// Calorie in più o in meno di una sostituzione rispetto all'alimento del piano.
+export const swapKcalDelta = sw => {
+  const d = macroDelta(sw?.replaces?.per100, sw?.replaces?.grams, sw?.per100, sw?.grams).kcal;
+  return d === null ? null : Math.round(d);
+};

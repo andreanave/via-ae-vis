@@ -1,5 +1,9 @@
 import { useState } from "react";
+import { Plus, X } from "lucide-react";
 import { formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
+import { addAlternative, removeAlternative } from "../../lib/planEdit.js";
+import { componentGrams } from "../../lib/substitution.js";
+import SubstitutePanel from "./SubstitutePanel.jsx";
 
 const MACRO_LABELS = [["carbs", "Carb"], ["protein", "Prot"], ["fat", "Grassi"]];
 
@@ -14,7 +18,10 @@ export function Macros({ values }) {
 
 const optionText = option => option.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
 
-function Group({ group, rules }) {
+function Group({ group, rules, content, onEdit }) {
+  const [adding, setAdding] = useState(false);
+  const base = group.options[0];
+  const canAdd = onEdit && base?.components.length === 1 && componentGrams(base.components[0]) !== null;
   return (
     <li style={{ padding: "0.6rem 0", borderTop: "1px solid var(--border)" }}>
       {group.options.map((option, i) => {
@@ -25,15 +32,33 @@ function Group({ group, rules }) {
             <span style={{ fontWeight: i ? 400 : 500 }}>{optionText(option)}</span>
             {limit && <span className="badge" style={{ marginLeft: "0.5rem" }}>max {limit} a settimana</span>}
             {option.notes.map(n => <div key={n} className="muted" style={{ fontSize: "0.85rem" }}>{n}</div>)}
+            {onEdit && option.addedBy === "coach" && (
+              <button type="button" className="btn ghost sm" aria-label={`Togli ${optionText(option)}`}
+                onClick={() => onEdit(removeAlternative(content, group.key, option.key))}>
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />Togli
+              </button>
+            )}
           </div>
         );
       })}
+      {canAdd && !adding && (
+        <button type="button" className="btn link" onClick={() => setAdding(true)}>
+          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />Aggiungi un'alternativa
+        </button>
+      )}
+      {adding && (
+        <div style={{ marginTop: "0.5rem" }}>
+          <SubstitutePanel component={base.components[0]} grams={componentGrams(base.components[0])} onClose={() => setAdding(false)}
+            onPick={sw => { onEdit(addAlternative(content, group.key, { name: sw.name, grams: sw.grams, foodId: sw.foodId })); setAdding(false); }} />
+        </div>
+      )}
     </li>
   );
 }
 
 // Piano di un tipo di giorno: pasti, alimenti con alternative, integratori e tabelle porzioni.
-export default function PlanView({ content, initialDay, date = null }) {
+// Con onEdit (solo sulle bozze) il coach aggiunge o toglie alternative: onEdit riceve il contenuto aggiornato.
+export default function PlanView({ content, initialDay, date = null, onEdit = null }) {
   const days = content?.dayTypes || [];
   const [dayKey, setDayKey] = useState(initialDay || days[0]?.key);
   const day = days.find(d => d.key === dayKey) || days[0];
@@ -68,7 +93,7 @@ export default function PlanView({ content, initialDay, date = null }) {
             <Macros values={meal.printed} />
           </div>
           <ul className="list" style={{ gap: 0, marginTop: "0.5rem" }}>
-            {meal.groups.map(g => <Group key={g.key} group={g} rules={rules} />)}
+            {meal.groups.map(g => <Group key={g.key} group={g} rules={rules} content={content} onEdit={onEdit} />)}
           </ul>
         </div>
       ))}

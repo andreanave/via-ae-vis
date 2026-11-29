@@ -1,0 +1,16 @@
+/* Chat: messaggi fissati, azioni sul messaggio, messaggi programmati */
+.chat .msg { font: inherit; text-align: left; cursor: pointer; }
+.chat .msg:not(.mine) { color: var(--text); }
+.chat .msg.scheduled { background: transparent; color: var(--text); border: 1px dashed var(--accent); }
+.msg-pin { display: inline-block; margin-right: 4px; vertical-align: -1px; opacity: 0.8; }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; justify-self: start; margin-top: 0.25rem; }
+.msg-actions.mine { justify-self: end; }
+.pinned { display: grid; gap: 2px; padding: 0.35rem 0.75rem; margin-bottom: 0.75rem; border-radius: var(--radius-md, 14px); background: var(--surface-2); }
+.pinned button { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pinned button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pinned small { padding: 0 0 0.35rem 1.4rem; }
+.composer { flex-wrap: wrap; }
+.schedule-row { flex: 1 0 100%; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.schedule-row label { font-size: 0.85rem; color: var(--text-2); white-space: nowrap; }
+.schedule-row .input { width: 100%; min-width: 0; }
+.schedule-row .btn.sm { width: auto; padding: 0 0.75rem; }

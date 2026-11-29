@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, ChevronUp, Minus, Plus, Repeat } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { mealTime, timesChosen, weekStart } from "../../lib/dayPlan.js";
+import { OTHER_DAY, counterpart, effectiveMeal, mealTime, timesChosen, weekStart } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { loadActivePlan } from "./nutritionApi.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
-import { componentGrams, mealMacros } from "../../lib/substitution.js";
+import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 const WEEKDAY = new Intl.DateTimeFormat("it-IT", { weekday: "long" });
+const daysAgo = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+const signedKcal = v => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v)} kcal`;
 
 // Un alimento scelto dall'atleta al posto di quello del piano: in choices[gruppo] = { custom: {...} }.
 const customOf = v => (v && typeof v === "object" ? v.custom : null);
@@ -44,18 +46,26 @@ export default function MealPage() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const [plan, weekLogs, times] = await Promise.all([
+      // Ultime 4 settimane: la settimana serve per i limiti di frequenza, il resto per riproporre le sostituzioni.
+      const [plan, logs, times] = await Promise.all([
         loadActivePlan(actor.id),
-        loadMealLogs(actor.id, weekStart(today), today).catch(() => []),
+        loadMealLogs(actor.id, daysAgo(today, 28), today).catch(() => []),
         loadDayTimes(actor.id).catch(() => ({})),
       ]);
       const todayType = plan ? dayTypeFor(plan.content, new Date()) : null;
       const dayType = (otherDay && plan?.content.dayTypes?.find(d => d.key === otherDay)) || todayType;
-      const meal = dayType?.meals.find(m => m.key === mealKey) || null;
+      const shown = dayType?.meals.find(m => m.key === mealKey) || null;
       const readOnly = dayType?.key !== todayType?.key;
-      const log = readOnly ? null : weekLogs.find(l => l.day === today && l.kind === "meal" && l.item_key === mealKey) || null;
+      // Il pasto di oggi a cui si registra: lo stesso, o quello con lo stesso nome se si guarda l'altro giorno.
+      const target = readOnly ? counterpart(todayType, shown) : shown;
+      const todayLog = key => logs.find(l => l.day === today && l.kind === "meal" && l.item_key === key) || null;
+      const log = !readOnly && target ? todayLog(target.key) : null;
+      const meal = readOnly ? shown : effectiveMeal(plan?.content, shown, log?.choices);
+      const mealLogs = logs.filter(l => l.kind === "meal" && l !== log);
       if (!active) return;
-      setData({ plan, dayType, readOnly, meal, log, times, others: weekLogs.filter(l => l.kind === "meal" && l !== log) });
+      setData({ plan, todayType, dayType: readOnly || !plan ? dayType : plan.content.dayTypes.find(d => d.meals.includes(meal)) || dayType,
+        readOnly, meal, target, log, targetLog: readOnly && target ? todayLog(target.key) : null, times,
+        others: mealLogs.filter(l => l.day >= weekStart(today)), older: mealLogs });
       setChoices(log?.choices || {});
       setNote(log?.note || "");
       setShowNote(Boolean(log?.note));
@@ -74,7 +84,17 @@ export default function MealPage() {
       </section>
     );
   }
-  const { meal, dayType, log, readOnly } = data;
+  const { meal, dayType, log, readOnly, target, todayType } = data;
+  const swappedIn = Boolean(choices[OTHER_DAY]) && meal !== target;
+  // Fare oggi questo pasto dell'altro giorno: diventa modificabile e si registra sotto il pasto di oggi.
+  const useToday = () => {
+    setData({ ...data, readOnly: false, log: data.targetLog });
+    setChoices({ [OTHER_DAY]: dayType.key });
+  };
+  const backToPlan = () => {
+    setData({ ...data, meal: target, dayType: todayType });
+    setChoices({});
+  };
   const chosen = g => {
     const sw = customOf(choices[g.key]);
     return sw ? customOption(sw) : g.options.find(o => o.key === choices[g.key]) || g.options[0];
@@ -84,7 +104,7 @@ export default function MealPage() {
   // Sostituzioni usate di recente per questo gruppo (dal diario della settimana), da riproporre.
   const recent = g => {
     const seen = new Set();
-    return data.others.map(l => customOf(l.choices?.[g.key])).filter(sw => sw && !seen.has(sw.foodId) && seen.add(sw.foodId)).slice(0, 3);
+    return data.older.map(l => customOf(l.choices?.[g.key])).filter(sw => sw && !seen.has(sw.foodId) && seen.add(sw.foodId)).slice(0, 3);
   };
   const swaps = meal.groups.map(g => customOf(choices[g.key])).filter(Boolean);
   const macros = mealMacros(meal.printed || {}, swaps);
@@ -102,7 +122,8 @@ export default function MealPage() {
     setBusy(true); setError("");
     try {
       const names = meal.groups.map(g => optionLabel(chosen(g)));
-      const saved = await saveMealLog({ athleteId: actor.id, day: today, key: meal.key, name: meal.name, planId: data.plan.id,
+      if (swappedIn) names.unshift(`Pasto del giorno ${choices[OTHER_DAY]}`);
+      const saved = await saveMealLog({ athleteId: actor.id, day: today, key: target.key, name: target.name, planId: data.plan.id,
         status, choices, choiceNames: names, note });
       setData({ ...data, log: saved });
       if (status === "done" || status === "skipped") navigate(from);
@@ -111,7 +132,7 @@ export default function MealPage() {
   };
   const undo = async () => {
     setBusy(true);
-    try { await deleteMealLog(log.id); setData({ ...data, log: null }); } catch { setError("Non sono riuscito ad annullare."); }
+    try { await deleteMealLog(log.id); setData({ ...data, log: null, ...(swappedIn ? { meal: target, dayType: todayType } : {}) }); setChoices({}); } catch { setError("Non sono riuscito ad annullare."); }
     setBusy(false);
   };
 
@@ -139,7 +160,35 @@ export default function MealPage() {
         </div>
       )}
       {error && <div className="notice error" role="alert">{error}</div>}
-      {readOnly && <div className="notice" role="status">Questo è il pasto del giorno {dayType.key} ({dayShortLabel(dayType).toLowerCase()}): oggi segui un altro giorno, quindi qui puoi solo consultarlo.</div>}
+      {readOnly && (
+        <div className="notice" role="status">
+          Questo è il pasto del giorno {dayType.key} ({dayShortLabel(dayType).toLowerCase()}); oggi segui il giorno {todayType?.key}.
+          {target && !actor.assisting ? (
+            <>
+              {" "}Se preferisci, puoi farlo oggi al posto del tuo {target.name.toLowerCase()}.
+              {data.targetLog && " Il pasto che hai già registrato verrà sostituito."}
+              <div style={{ marginTop: "0.6rem" }}>
+                <button type="button" className="btn secondary" onClick={useToday}>
+                  <Repeat size={16} strokeWidth={1.5} aria-hidden="true" />Lo faccio oggi
+                </button>
+              </div>
+            </>
+          ) : " Qui puoi solo consultarlo."}
+        </div>
+      )}
+      {swappedIn && (
+        <div className="notice" role="status">
+          Oggi fai il {meal.name.toLowerCase()} del giorno {choices[OTHER_DAY]} al posto di quello del giorno {todayType?.key}.{" "}
+          <button type="button" className="btn link" onClick={backToPlan} disabled={busy}>Torna al pasto di oggi</button>
+        </div>
+      )}
+      {!readOnly && !swappedIn && !actor.assisting && (data.plan.content.dayTypes || []).filter(d => d.key !== dayType.key && d.meals.some(m => m.name === meal.name)).map(d => (
+        <Link key={d.key} className="btn link" style={{ justifySelf: "start" }}
+          to={`/alimentazione/pasto/${encodeURIComponent(d.meals.find(m => m.name === meal.name).key)}?giorno=${encodeURIComponent(d.key)}`}
+          state={{ from }}>
+          Preferisci il {meal.name.toLowerCase()} del giorno {d.key}?
+        </Link>
+      ))}
       <p className="meal-hint">Tocca un alimento per vedere le alternative del coach o per sostituirlo con un altro del catalogo: la grammatura si ricalcola da sola.</p>
 
       <section aria-label="Alimenti" style={{ borderBottom: "1px solid var(--border)" }}>
@@ -164,6 +213,7 @@ export default function MealPage() {
                   {openable && (isOpen ? <ChevronUp size={18} strokeWidth={1.5} /> : <ChevronDown size={18} strokeWidth={1.5} />)}
                 </span>
               </button>
+              {isOpen && current.custom && !readOnly && <AdjustSwap sw={current.custom} onChange={sw => setChoices({ ...choices, [g.key]: { custom: sw } })} />}
               {isOpen && (
                 <div className="meal-alts" role="group" aria-label={`Alternative a ${optionLabel(g.options[0])}`}>
                   {[...g.options, ...(current.custom ? [current] : []),
@@ -218,5 +268,28 @@ export default function MealPage() {
         </div>
       )}
     </section>
+  );
+}
+
+// Grammi del sostituto aggiustabili a mano, con le calorie rispetto al piano e "Pareggia le kcal".
+function AdjustSwap({ sw, onChange }) {
+  const delta = swapKcalDelta(sw);
+  const planKcal = portion(sw.replaces.per100, sw.replaces.grams).kcal;
+  const even = equalKcalGrams(sw.per100, planKcal);
+  const set = grams => onChange({ ...sw, grams, by: grams === sw.grams ? sw.by : "manual" });
+  return (
+    <div className="sub-adjust">
+      <div className="stepper" role="group" aria-label={`Grammi di ${sw.name}`}>
+        <button type="button" className="btn secondary" aria-label="Meno" onClick={() => set(stepGrams(sw.grams, -1))}><Minus size={18} strokeWidth={1.5} /></button>
+        <span className="num" aria-live="polite">{sw.grams} g</span>
+        <button type="button" className="btn secondary" aria-label="Più" onClick={() => set(stepGrams(sw.grams, 1))}><Plus size={18} strokeWidth={1.5} /></button>
+      </div>
+      <small className="muted">
+        {delta === null ? "" : delta === 0 ? "Stesse calorie del piano." : `${signedKcal(delta)} rispetto a ${sw.replaces.name} ${sw.replaces.grams} g.`}
+      </small>
+      {even && even !== sw.grams && Math.abs(delta) >= 10 && (
+        <button type="button" className="btn link" onClick={() => set(even)}>Pareggia le kcal: {even} g</button>
+      )}
+    </div>
   );
 }
