@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, ScanBarcode, Search } from "lucide-react";
+import { Check, ChefHat, ChevronLeft, ChevronRight, ScanBarcode, Search } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { mealTime } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
@@ -88,6 +88,13 @@ export default function AthletePlan() {
   );
 
   if (data === undefined) return <section className="stack plan-page">{head}<p className="muted">Caricamento…</p></section>;
+  const kitchen = (
+    <Link to="/cucina" className="kitchen-tile">
+      <span className="row-icon" aria-hidden="true"><ChefHat size={18} strokeWidth={1.5} /></span>
+      <span className="kitchen-tile-text"><strong>Cucina</strong><small>Meal prep, lista della spesa, pesi da crudo e da cotto</small></span>
+      <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+    </Link>
+  );
   if (!data.plan) return <section className="stack plan-page">{head}<p className="muted">Non hai ancora un piano alimentare attivo.</p>{tools}</section>;
 
   const { content } = data.plan;
@@ -114,6 +121,7 @@ export default function AthletePlan() {
         </div>
       )}
       {day && <DayMacros values={day.printed} />}
+      {kitchen}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
           {day.meals.map(meal => (
