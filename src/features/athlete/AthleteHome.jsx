@@ -6,6 +6,7 @@ import { pickNow } from "../../lib/dayPlan.js";
 import { todayIso } from "../../lib/format.js";
 import { deleteMealLog, saveMealLog } from "../nutrition/mealLogApi.js";
 import { useAthleteDay } from "./useAthleteDay.js";
+import QuickLog from "./QuickLog.jsx";
 
 const greeting = (date = new Date()) => {
   const h = date.getHours();
@@ -124,6 +125,7 @@ export default function AthleteHome() {
                     </span>
                     {item.kind === "meal" && !item.done && !item.skipped && item.macros?.kcal > 0 &&
                       <span className="row-kcal num">{Math.round(item.macros.kcal)}<small> kcal</small></span>}
+                    {item.kind === "meal" && item.done && item.macros?.changed && <span className="badge soft">ricalcolato</span>}
                     {item.kind === "supplement"
                       ? <span className="tick" aria-hidden="true">{item.done && <Check size={14} strokeWidth={2} />}</span>
                       : item.done
@@ -149,6 +151,12 @@ export default function AthleteHome() {
           )}
           {!plan && modules?.has("nutrition") && <p className="muted" style={{ fontSize: "0.9rem" }}>Il piano alimentare non è ancora stato caricato.</p>}
         </section>
+      )}
+
+      {!loading && !actor.assisting && (
+        <QuickLog mealTo={(mealItems.find(i => !i.done && !i.skipped) || mealItems[0])?.to}
+          morning={items.some(i => i.id === "checkin:morning")} evening={items.some(i => i.id === "checkin:evening")}
+          training={Boolean(modules?.has("training"))} />
       )}
 
       <p className="muted" style={{ fontSize: "0.9rem" }}>

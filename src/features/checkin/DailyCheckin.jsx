@@ -102,7 +102,7 @@ export default function DailyCheckin() {
   return (
     <form onSubmit={finish} noValidate className="form-page">
       <div>
-        <Link to="/" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Home</Link>
+        <Link to="/" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Oggi</Link>
         <div className="page-head" style={{ marginTop: "0.5rem" }}>
           <span className="eyebrow">
             {isToday ? "Oggi" : formatDay(day)}

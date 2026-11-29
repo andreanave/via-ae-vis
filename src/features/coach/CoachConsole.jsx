@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { UserPlus, Users } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import InviteForm from "./InviteForm.jsx";
+import CoachToday from "./CoachToday.jsx";
 import AthleteList, { useCoachAthletes } from "./AthleteList.jsx";
 
 // All'apertura: l'elenco degli atleti, con il numero di cose che aspettano il coach.
@@ -43,13 +44,7 @@ export default function CoachConsole() {
         {athletes?.length > 0 && (
           <>
             <div className="coach-phone-only"><AthleteList athletes={athletes} /></div>
-            <div className="coach-pick">
-              <Users size={28} strokeWidth={1.5} aria-hidden="true" />
-              <p>Scegli un atleta dall'elenco per aprire la sua scheda.</p>
-              {athletes[0]?.attention?.count > 0 && (
-                <Link className="btn" to={`/atleti/${athletes[0].id}`}>Apri {athletes[0].full_name || "il primo"}: {athletes[0].attention.reason}</Link>
-              )}
-            </div>
+            <div className="coach-pick"><CoachToday professionalId={actor.id} athletes={athletes} /></div>
           </>
         )}
       </div>
