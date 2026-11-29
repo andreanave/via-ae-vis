@@ -21,9 +21,6 @@
 .kitchen-row > span small { display: block; font-size: 0.82rem; }
 .kitchen-stepper { display: inline-flex; align-items: center; gap: 0.25rem; }
 .kitchen-stepper .num { min-width: 2.2rem; text-align: center; font-size: 1.1rem; }
-.kitchen .step-btn { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface);
-  color: var(--text); display: grid; place-items: center; cursor: pointer; }
-.kitchen .step-btn:disabled { opacity: 0.4; cursor: default; }
 .kitchen-batch { display: grid; gap: 0.75rem; }
 .kitchen-batch-head { display: flex; align-items: center; gap: 0.5rem; }
 .kitchen-batch-head strong { font-size: 1.05rem; }
@@ -67,3 +64,25 @@
 .kitchen .plan-meal-foods .qty { display: inline-flex; align-items: center; }
 .kitchen .input { width: 100%; min-width: 0; }
 .kitchen-convert-cols .field { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
+
+/* Passaggio visivo (thread grafica): stesse regole di Oggi. */
+.kitchen-tile { border-radius: var(--radius-lg); min-height: 72px; padding: 0.9rem 1.1rem; }
+.kitchen-tile-text strong, .kitchen-tips strong { font-weight: 500; }
+.kitchen-hint { margin: -0.5rem 0 0; font-size: 0.85rem; line-height: 1.5; }
+/* "Stasera per domani" in cima alla Cucina: la scheda scura, come "Adesso" in Oggi. */
+.kitchen > .kitchen-tomorrow { --soft: var(--on-accent); background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.kitchen > .kitchen-tomorrow .panel-title { color: var(--on-accent); }
+.kitchen > .kitchen-tomorrow .eyebrow, .kitchen > .kitchen-tomorrow small, .kitchen > .kitchen-tomorrow .muted { color: color-mix(in srgb, var(--soft) 72%, transparent); }
+.kitchen > .kitchen-tomorrow .row-icon { background: color-mix(in srgb, var(--soft) 12%, transparent); color: var(--soft); }
+.kitchen > .kitchen-tomorrow .kitchen-away { border-top-color: color-mix(in srgb, var(--soft) 18%, transparent); }
+.kitchen > .kitchen-tomorrow .chip { background: transparent; color: var(--soft); border-color: color-mix(in srgb, var(--soft) 35%, transparent); }
+.kitchen > .kitchen-tomorrow .chip.on { background: var(--soft); color: var(--accent); border-color: var(--soft); }
+.kitchen > .kitchen-tomorrow .btn.link { color: var(--soft); }
+:root[data-theme="dark"] .kitchen > .kitchen-tomorrow { --soft: var(--text); background: color-mix(in srgb, var(--accent) 20%, var(--surface)); color: var(--text); }
+:root[data-theme="dark"] .kitchen > .kitchen-tomorrow .panel-title { color: var(--text); }
+:root[data-theme="dark"] .kitchen > .kitchen-tomorrow .chip.on { color: var(--bg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .kitchen > .kitchen-tomorrow { --soft: var(--text); background: color-mix(in srgb, var(--accent) 20%, var(--surface)); color: var(--text); }
+  :root:not([data-theme="light"]) .kitchen > .kitchen-tomorrow .panel-title { color: var(--text); }
+  :root:not([data-theme="light"]) .kitchen > .kitchen-tomorrow .chip.on { color: var(--bg); }
+}

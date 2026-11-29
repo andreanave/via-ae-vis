@@ -54,7 +54,6 @@ function BatchCard({ item, onMethod, onWeigh, busy, editable }) {
             <span className="muted">g</span>
             <button type="submit" className="btn secondary" disabled={busy || !(Number(cooked.replace(",", ".")) > 0)}>Salva</button>
           </div>
-          <small className="muted">Pesa tutto il cotto scolato (senza pentola): ogni porzione si ricalcola e l'app ricorda la tua resa.</small>
         </form>
       )}
       {!editable && <ul className="kitchen-portions">
@@ -216,6 +215,7 @@ function SavedPrep({ id, k, actor }) {
       </section>
 
       <h2 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>Pentole e pesate</h2>
+      {editable && <p className="muted kitchen-hint">Pesa tutto il cotto scolato, senza pentola: ogni porzione si ricalcola e l'app ricorda la tua resa.</p>}
       {prep.items.map(item => <BatchCard key={item.key} item={item} editable={editable} busy={busy} onWeigh={weigh} />)}
 
       {editable && (
