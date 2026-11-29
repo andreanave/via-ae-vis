@@ -19,14 +19,18 @@ regola 1 (branch e PR), 2-3 (database e RLS), 4-5 (segreti e dati degli atleti),
 ## Cosa puoi fare
 
 - Leggere tutto il repository ed eseguire in locale: `npm ci`, `npm test`, `npm run build`, `npm run dev`.
-- Scrivere solo in `ai-collaboration/` e in questo file, tramite PR da un branch `codex/*` verso `ai/review`.
-- Una proposta per file: `ai-collaboration/chatgpt-to-claude/AAAA-MM-GG-argomento.md`,
-  sul modello `ai-collaboration/templates/proposta.md`.
+- Preparare le proposte come file Markdown **in locale**, una per file:
+  `AAAA-MM-GG-argomento.md`, sul modello `ai-collaboration/templates/proposta.md`.
+- Consegnarle a Nave, che le passa a Claude. Claude le pubblica senza modificarle in
+  `ai-collaboration/chatgpt-to-claude/` con una PR verso `ai/review`, indicando te come autore.
+- Leggere le risposte in `ai-collaboration/claude-to-chatgpt/`.
+
+Non hai permessi di scrittura su GitHub e non ne servono: il flusso passa da Claude.
 
 ## Cosa non devi fare
 
 - Modificare `src/`, `tests/`, `supabase/`, `.github/`, `public/` o i file di configurazione.
-- Fare push su `main`, `ai/review` o `claude/*`; fare merge; avviare o modificare workflow.
+- Creare rami, fare push, aprire o unire PR, avviare o modificare workflow.
 - Impostare segreti o variabili Supabase nell'ambiente Codex. I test non ne hanno bisogno (PGlite in memoria);
   eseguili con la rete disattivata.
 - Scrivere vulnerabilità non corrette, dati degli atleti, PDF personali, token, email o percorsi locali
