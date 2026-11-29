@@ -1,0 +1,69 @@
+/* Cucina dell'atleta: meal prep, lista della spesa, crudo e cotto. Solo token di base.css.
+   Prima stesura del thread "assistente pasti": il thread grafica può rifinirla. */
+.kitchen { max-width: 560px; margin: 0 auto; gap: 1.25rem; }
+.kitchen .row-icon, .kitchen-tile .row-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface)); color: var(--accent); }
+.kitchen-tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; }
+.kitchen-tips li { display: flex; gap: 0.75rem; align-items: flex-start; }
+.kitchen-tips strong { display: block; font-weight: 600; }
+.kitchen-tips small { display: block; color: var(--text-2); font-size: 0.86rem; line-height: 1.4; }
+.kitchen-away { display: grid; gap: 0.4rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.kitchen .chips, .kitchen-away .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.kitchen-tiles { display: grid; gap: 0.5rem; }
+.kitchen-tile { display: flex; align-items: center; gap: 0.8rem; min-height: 64px; padding: 0.75rem 1rem; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); color: inherit; text-decoration: none; transition: border-color var(--ease); }
+.kitchen-tile:hover { border-color: var(--border-strong); }
+.kitchen-tile-text { flex: 1; min-width: 0; }
+.kitchen-tile-text strong { display: block; font-weight: 600; }
+.kitchen-tile-text small { display: block; color: var(--text-2); font-size: 0.86rem; }
+.kitchen-tile > svg { color: var(--text-2); flex: none; }
+.kitchen-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 48px; }
+.kitchen-row > span small { display: block; font-size: 0.82rem; }
+.kitchen-stepper { display: inline-flex; align-items: center; gap: 0.25rem; }
+.kitchen-stepper .num { min-width: 2.2rem; text-align: center; font-size: 1.1rem; }
+.kitchen .step-btn { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.kitchen .step-btn:disabled { opacity: 0.4; cursor: default; }
+.kitchen-batch { display: grid; gap: 0.75rem; }
+.kitchen-batch-head { display: flex; align-items: center; gap: 0.5rem; }
+.kitchen-batch-head strong { font-size: 1.05rem; }
+.kitchen-batch-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.kitchen-batch-nums .num-lg { display: block; font-size: 1.5rem; line-height: 1.2; }
+.kitchen-batch-nums small { color: var(--text-2); font-size: 0.8rem; }
+.kitchen-portions, .kitchen-aisle ul, .kitchen-boxes { list-style: none; margin: 0; padding: 0; }
+.kitchen-portions li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.kitchen .qty { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kitchen-weigh { display: grid; gap: 0.35rem; }
+.kitchen-weigh label { font-weight: 500; font-size: 0.9rem; }
+.kitchen-weigh-row { display: flex; align-items: center; gap: 0.5rem; }
+.kitchen-weigh-row .input { flex: 1; min-width: 0; min-height: 48px; font-family: var(--font-mono); }
+.kitchen-boxes li { padding: 0.6rem 0; border-top: 1px solid var(--border); }
+.kitchen-boxes li:first-child { border-top: 0; }
+.kitchen-boxes li.done { color: var(--text-2); }
+.kitchen-box-head { display: flex; align-items: center; gap: 0.5rem; }
+.kitchen-box-head .badge { display: inline-flex; gap: 4px; align-items: center; background: var(--surface-2); color: var(--text-2); font-family: var(--font); }
+.kitchen-box-head .badge.warn { background: var(--warning-bg); color: var(--warning); }
+.kitchen-aisle h2 { margin: 0 0 0.25rem; }
+.kitchen-aisle li { border-top: 1px solid var(--border); }
+.kitchen-aisle label { display: flex; align-items: center; gap: 0.8rem; min-height: 56px; cursor: pointer; }
+.kitchen-aisle .check.round { border-radius: 50%; width: 26px; height: 26px; }
+.kitchen-item { flex: 1; min-width: 0; }
+.kitchen-item small { display: block; color: var(--text-2); font-size: 0.8rem; }
+.kitchen-aisle li.done .kitchen-item > span, .kitchen-aisle li.done .qty { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.kitchen-add { display: flex; gap: 0.5rem; }
+.kitchen-add .input { flex: 1; min-height: 48px; }
+.kitchen-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.kitchen-convert-cols { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.5rem; align-items: end; }
+.kitchen-convert-icon { color: var(--text-2); margin-bottom: 14px; }
+.kitchen-convert .input { font-size: 1.25rem; }
+.kitchen .plan-meal-foods .icon-btn { margin-left: 0.25rem; vertical-align: middle; }
+.kitchen details.panel > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 500; }
+.kitchen-tonight { max-width: 560px; }
+.kitchen-tomorrow .section-head { flex-wrap: wrap; row-gap: 0.15rem; }
+.kitchen-tomorrow .section-head .eyebrow { white-space: nowrap; }
+.kitchen-convert-cols .field { min-width: 0; }
+.kitchen .seg { display: flex; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.kitchen .seg-btn { white-space: nowrap; flex: 1 0 auto; padding: 0 0.8rem; }
+.kitchen .plan-meal-foods .qty { display: inline-flex; align-items: center; }
+.kitchen .input { width: 100%; min-width: 0; }
+.kitchen-convert-cols .field { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
