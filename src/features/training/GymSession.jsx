@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
-import { groupBlocks, previousSets, setTarget } from "../../lib/trainingRotation.js";
+import { groupBlocks, previousSets, repsOutOfRange, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
+import { unlockAudio, useWakeLock } from "../../lib/gymSignals.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
 import { useTrainingData } from "./useTrainingData.js";
 import RestTimer, { readRest, writeRest } from "./RestTimer.jsx";
@@ -50,10 +51,13 @@ export default function GymSession() {
 
   const scheduleSync = () => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => data.sync(), 800);
+    // Dopo l'invio la coda può aver preso valori più recenti dal server: la schermata li rilegge.
+    timer.current = setTimeout(() => data.sync().then(() => { const fresh = outbox.get(workoutId); if (fresh) setEntry(fresh); }), 800);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => { setGymMode(true); return () => setGymMode(false); }, []);
+  // Schermo acceso finché la seduta è aperta, così il recupero resta visibile e udibile.
+  useWakeLock(Boolean(entry) && !readOnly);
 
   const session = useMemo(() => data.program?.sessions.find(s => s.id === entry?.workout?.session_id), [data.program, entry]);
   const catalog = useMemo(() => Object.fromEntries((data.catalog || []).map(c => [c.id, c])), [data.catalog]);
@@ -63,32 +67,46 @@ export default function GymSession() {
   if (entry === null) return <div className="notice">Seduta non trovata. <Link to="/allenamento">Torna all'allenamento</Link></div>;
 
   const w = entry.workout;
-  const findSet = (ex, i) => Object.values(entry.sets).find(s => !s.deleted && s.session_exercise_id === ex.id && s.set_index === i);
+  const findIn = (sets, ex, i) => Object.values(sets || {}).find(s => !s.deleted && s.session_exercise_id === ex.id && s.set_index === i);
+  const findSet = (ex, i) => findIn(entry.sets, ex, i);
 
   const writeSet = (ex, i, patch) => {
     if (readOnly) return;
-    const current = findSet(ex, i);
+    // Parte dalla copia in coda, non da quella sullo schermo: può essere stata allineata al server.
+    const current = findIn(outbox.get(workoutId)?.sets, ex, i);
     outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
     setEntry(outbox.get(workoutId));
     data.setPending(outbox.pendingCount());
     scheduleSync();
   };
 
+  // Conferma della serie: salva peso e ripetizioni (quelli proposti se l'atleta non li ha cambiati)
+  // e fa partire il recupero. Togliere la spunta ferma il recupero partito da quella serie.
   const complete = (ex, i, blockItems) => {
     const current = findSet(ex, i);
-    const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
-    const fallback = prev?.sets.find(s => s.set_index === i) || prev?.sets[prev.sets.length - 1];
-    const patch = { done_at: current?.done_at ? null : new Date().toISOString() };
-    if (!current?.done_at) {
-      if (current?.load == null || current?.load === "") patch.load = fallback?.load ?? (ex.bodyweight ? 0 : null);
-      if (current?.reps == null || current?.reps === "") patch.reps = fallback?.reps ?? null;
+    const wasDone = Boolean(current?.done_at);
+    const key = `${ex.id}:${i}`;
+    const patch = { done_at: wasDone ? null : new Date().toISOString() };
+    if (!wasDone) {
+      unlockAudio();
+      const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
+      const suggested = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+      // Un campo svuotato di proposito resta vuoto: la proposta vale solo per i campi mai toccati.
+      if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
+      if (!current?.repsTouched && (current?.reps == null || current?.reps === "")) patch.reps = suggested.reps;
     }
     writeSet(ex, i, patch);
+    if (wasDone) {
+      if (rest?.setKey === key) setRest(null);
+      return;
+    }
     // Nei jump set il recupero parte dopo l'ultimo esercizio del blocco.
     const last = blockItems[blockItems.length - 1].id === ex.id;
-    if (!current?.done_at && last && ex.rest_seconds) {
-      setRest({ endsAt: Date.now() + ex.rest_seconds * 1000, label: ex.name, total: ex.rest_seconds });
-    }
+    if (!last) return;
+    const now = Date.now();
+    setRest(ex.rest_seconds
+      ? { endsAt: now + ex.rest_seconds * 1000, startedAt: now, label: ex.name, total: ex.rest_seconds, setKey: key }
+      : { startedAt: now, label: ex.name, setKey: key });
   };
 
   const finish = async status => {
@@ -120,6 +138,26 @@ export default function GymSession() {
     const rounds = Math.max(...block.items.map(ex => ex.sets));
     for (let i = 0; i < rounds; i++) for (const ex of block.items) if (i < ex.sets && !findSet(ex, i)?.done_at) return { ex, i };
     return null;
+  })();
+  // Serie che viene dopo, anche nell'esercizio successivo: la mostra il timer con i valori indicativi.
+  const upcoming = (() => {
+    for (let b = Math.max(current, 0); b < blocks.length; b++) {
+      const items = blocks[b].items;
+      const rounds = Math.max(...items.map(ex => ex.sets));
+      for (let i = 0; i < rounds; i++) for (const ex of items) if (i < ex.sets && !findSet(ex, i)?.done_at) return { ex, i };
+    }
+    return null;
+  })();
+  const upcomingText = (() => {
+    if (!upcoming) return "fine della seduta";
+    const { ex, i } = upcoming;
+    const saved = findSet(ex, i);
+    const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
+    const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+    const load = saved?.load ?? sug.load;
+    const reps = saved?.reps ?? sug.reps ?? setTarget(ex, i).reps;
+    const values = [load != null && `${num(load)} kg`, reps !== "" && reps != null && `${reps}`].filter(Boolean).join(" × ");
+    return `${ex.name} · serie ${i + 1}${values ? ` · ${values}` : ""}`;
   })();
   const status = data.offline ? "Offline, salvato" : data.pending ? "Salvataggio…" : "Salvato";
   const restLabel = ex => ex.rest_seconds ? (ex.rest_seconds < 60 ? `${ex.rest_seconds} s` : `${Math.floor(ex.rest_seconds / 60)}:${String(ex.rest_seconds % 60).padStart(2, "0")}`) : "—";
@@ -179,30 +217,44 @@ export default function GymSession() {
                     const s = findSet(ex, i);
                     const target = setTarget(ex, i);
                     const prevSet = prev?.sets.find(p => p.set_index === i);
+                    const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
                     const id = `set-${ex.id}-${i}`;
                     const done = Boolean(s?.done_at);
                     const isNext = nextSet && nextSet.ex.id === ex.id && nextSet.i === i;
+                    // Finché l'atleta non scrive, i campi mostrano i valori proposti dall'ultima seduta.
+                    const loadSaved = s?.loadText ?? num(s?.load);
+                    const loadSuggested = !done && !readOnly && !s?.loadTouched && loadSaved === "" && sug.load != null;
+                    const repsSuggested = !done && !readOnly && !s?.repsTouched && s?.reps == null && sug.reps != null;
+                    const outOfRange = repsOutOfRange(s?.reps, target.reps);
                     return (
                       <div key={i} className={`set${done ? " done" : ""}${isNext ? " next" : ""}`}>
                         <div className="set-row">
                           <span className="num set-n">{i + 1}</span>
                           <span className="num set-prev">{prevSet ? `${num(prevSet.load) || "0"} × ${prevSet.reps ?? "—"}` : "—"}</span>
-                          <input id={`${id}-load`} className="input gym-input" inputMode="decimal" readOnly={readOnly}
-                            aria-label={`${ex.bodyweight ? "Zavorra" : "Carico"} serie ${i + 1} in kg`}
-                            placeholder={prevSet ? num(prevSet.load) : ex.bodyweight ? "0" : target.load || "–"}
-                            value={s?.loadText ?? num(s?.load)}
-                            onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }); }} />
-                          <input id={`${id}-reps`} className="input gym-input" inputMode="numeric" readOnly={readOnly}
-                            aria-label={`Ripetizioni serie ${i + 1}${target.reps ? `, obiettivo ${target.reps}` : ""}`}
-                            placeholder={prevSet?.reps != null ? String(prevSet.reps) : target.reps || "–"}
-                            value={s?.reps ?? ""}
-                            onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { reps: v === "" ? null : Number(v) }); }} />
+                          <input id={`${id}-load`} className={`input gym-input${loadSuggested ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
+                            aria-label={`${ex.bodyweight ? "Zavorra" : "Carico"} serie ${i + 1} in kg${loadSuggested ? ", proposto dall'ultima seduta" : ""}`}
+                            placeholder={ex.bodyweight ? "0" : target.load || "–"}
+                            value={loadSuggested ? num(sug.load) : loadSaved}
+                            onFocus={e => e.target.select()}
+                            onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
+                          <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
+                            aria-label={`Ripetizioni serie ${i + 1}${target.reps ? `, obiettivo ${target.reps}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
+                            aria-describedby={outOfRange ? `${id}-warn` : undefined}
+                            placeholder={target.reps || "–"}
+                            value={repsSuggested ? String(sug.reps) : s?.reps ?? ""}
+                            onFocus={e => e.target.select()}
+                            onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { repsTouched: true, reps: v === "" ? null : Number(v) }); }} />
                           <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}
                             aria-label={`Serie ${i + 1} ${done ? "fatta, tocca per annullare" : "da fare, segna come fatta"}`}
                             onClick={() => complete(ex, i, block.items)}>
                             <Check size={22} strokeWidth={done ? 2 : 1.5} aria-hidden="true" />
                           </button>
                         </div>
+                        {outOfRange && (
+                          <p id={`${id}-warn`} className="set-warn" role="status">
+                            {outOfRange === "low" ? `Sotto il minimo prescritto (${target.reps}).` : `Sopra il massimo prescritto (${target.reps}).`} Resta salvato il numero che hai scritto.
+                          </p>
+                        )}
                         {(target.rir || target.note || s?.note || noteOpen[id] || !readOnly) && (
                           <div className="set-sub">
                             <span className="set-sub-line">
@@ -262,7 +314,7 @@ export default function GymSession() {
       </nav>
 
       <div className="gym-dock">
-        <RestTimer rest={rest} onChange={setRest} />
+        <RestTimer rest={rest} onChange={setRest} next={upcomingText} />
         {block && !readOnly && (nextSet
           ? <button type="button" className="btn lg block" onClick={() => complete(nextSet.ex, nextSet.i, block.items)}>
               Registra serie {nextSet.i + 1}{block.items.length > 1 ? ` · ${nextSet.ex.group_label || nextSet.ex.name}` : ""}

@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, MessageCircle, Send } from "lucide-react";
+import { ChevronLeft, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS } from "../../lib/format.js";
 import TaskList from "./TaskList.jsx";
-import WeekKpis from "./WeekKpis.jsx";
 import AthleteList, { useCoachAthletes } from "./AthleteList.jsx";
 import CheckinSummary from "../checkin/CheckinSummary.jsx";
 import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
@@ -13,16 +12,20 @@ import NutritionPanel from "../nutrition/NutritionPanel.jsx";
 import ProgramEditor from "../training/ProgramEditor.jsx";
 import AthleteProgress from "../progress/AthleteProgress.jsx";
 import ToAnswer from "./ToAnswer.jsx";
+import Chat from "../messages/Chat.jsx";
+import Sheet from "../../ui/Sheet.jsx";
 
-// Scheda dell'atleta vista dal professionista, divisa in sezioni:
-// Panoramica (promemoria, nota, Telegram) e una sezione per ogni modulo del collegamento.
+// Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
+// Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
+// si aprono in pannelli a comparsa, senza cambiare pagina.
 const SECTIONS = [
-  { key: "panoramica", label: "Panoramica" },
-  { key: "checkin", label: "Check-in", module: "checkin" },
+  { key: "report", label: "Report" },
   { key: "allenamento", label: "Allenamento", module: "training" },
-  { key: "alimentazione", label: "Alimentazione", module: "nutrition" },
-  { key: "andamento", label: "Andamento" },
+  { key: "nutrizione", label: "Nutrizione", module: "nutrition" },
+  { key: "chat", label: "Chat" },
 ];
+// Indirizzi vecchi (?sezione=checkin, alimentazione...) restano validi.
+const ALIASES = { panoramica: "report", checkin: "report", andamento: "report", alimentazione: "nutrizione" };
 
 export default function AthleteCard() {
   const { id } = useParams();
@@ -35,7 +38,7 @@ export default function AthleteCard() {
   const [tgSaved, setTgSaved] = useState(false);
   const savedNote = useRef("");
   const readOnly = actor.assisting;
-  const [checkinTab, setCheckinTab] = useState("summary");
+  const [sheet, setSheet] = useState(null); // null | "note" | "ask"
   const [checkinVersion, setCheckinVersion] = useState(0);
   const [params, setParams] = useSearchParams();
   const { athletes } = useCoachAthletes(actor.id);
@@ -87,26 +90,30 @@ export default function AthleteCard() {
   }
 
   const sections = SECTIONS.filter(x => !x.module || link.modules.includes(x.module));
-  const current = sections.find(x => x.key === params.get("sezione"))?.key || "panoramica";
-  const open = key => setParams(key === "panoramica" ? {} : { sezione: key }, { replace: true });
+  const asked = params.get("sezione");
+  const current = sections.find(x => x.key === (ALIASES[asked] || asked))?.key || "report";
+  const open = key => setParams(key === "report" ? {} : { sezione: key }, { replace: true });
+  const hasCheckin = link.modules.includes("checkin");
 
   return (
     <div className="coach-split">
     <aside className="coach-aside" aria-label="Elenco atleti">
       <AthleteList athletes={athletes} current={id} />
     </aside>
-    <section className="stack coach-main" style={{ gap: "1.5rem" }}>
+    <section className="stack coach-main" style={{ gap: "1.25rem" }}>
       <div>
         <Link to="/" className="back coach-phone-only"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Atleti</Link>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap", marginTop: "0.5rem" }}>
+        <div className="athlete-head">
           <div className="page-head" style={{ flex: 1, minWidth: 220, marginBottom: 0 }}>
             <span className="eyebrow">{link.modules.map(m => MODULE_LABELS[m]).join(" · ")}</span>
-            <h1 style={{ fontSize: "2.5rem" }}>{athlete.full_name || "Atleta"}</h1>
+            <h1 style={{ fontSize: "2.25rem" }}>{athlete.full_name || "Atleta"}</h1>
           </div>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            <Link className="btn" to={`/messaggi/${link.id}`}><MessageCircle strokeWidth={1.5} aria-hidden="true" />Apri la chat</Link>
+          <div className="athlete-head-actions">
+            <button type="button" className="btn ghost" onClick={() => setSheet("note")}>
+              <NotebookPen strokeWidth={1.5} aria-hidden="true" />Note e promemoria
+            </button>
             {link.telegram_url && (
-              <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer"><Send strokeWidth={1.5} aria-hidden="true" />Telegram</a>
+              <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer"><Send strokeWidth={1.5} aria-hidden="true" />Video</a>
             )}
           </div>
         </div>
@@ -118,62 +125,69 @@ export default function AthleteCard() {
         ))}
       </nav>
 
-      {current === "checkin" && (
-        <div className="stack" style={{ gap: "1rem" }}>
-          <div role="tablist" className="seg">
-            {[["summary", "Resoconto"], ["settings", "Cosa chiedere"]].map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={checkinTab === key}
-                className="seg-btn" onClick={() => setCheckinTab(key)}>{label}</button>
-            ))}
-          </div>
-          {checkinTab === "summary"
-            ? <CheckinSummary athleteId={id} refreshKey={checkinVersion} />
-            : <CheckinSettingsEditor athleteId={id} readOnly={readOnly} onSaved={() => setCheckinVersion(v => v + 1)} />}
+      {current === "report" && (
+        <div className="stack" style={{ gap: "1.25rem" }}>
+          <AthleteProgress athleteId={id} />
+          {hasCheckin && (
+            <section className="panel" id="coach-report" aria-labelledby="p-report">
+              <div className="section-head">
+                <h2 id="p-report" className="panel-title">Report compilati</h2>
+                <button type="button" className="btn ghost sm" onClick={() => setSheet("ask")}>
+                  <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />Cosa chiedere
+                </button>
+              </div>
+              <CheckinSummary athleteId={id} refreshKey={checkinVersion} />
+            </section>
+          )}
         </div>
       )}
 
       {current === "allenamento" && <ProgramEditor embedded />}
 
-      {current === "alimentazione" && <NutritionPanel athleteId={id} actorId={actor.id} readOnly={readOnly} />}
+      {current === "nutrizione" && <NutritionPanel athleteId={id} actorId={actor.id} readOnly={readOnly} />}
 
-      {current === "andamento" && <AthleteProgress athleteId={id} />}
-
-      {current === "panoramica" && (
-        <>
-          {link.modules.includes("checkin") && <WeekKpis athleteId={id} onOpen={() => open("checkin")} />}
-
+      {current === "chat" && (
+        <div className="coach-chat">
           <section className="panel" aria-labelledby="p-answer">
-            <h2 id="p-answer" className="panel-title">Da rispondere</h2>
+            <h2 id="p-answer" className="panel-title">Note su pasti ed esercizi</h2>
             <ToAnswer athleteId={id} professionalId={actor.id} chatLinkId={link.id} readOnly={readOnly} />
           </section>
+          <Chat linkId={link.id} embedded />
+        </div>
+      )}
 
-          <div className="overview-cols">
-            <section className="panel" aria-labelledby="p-tasks">
-              <h2 id="p-tasks" className="panel-title">Promemoria</h2>
-              <TaskList professionalId={actor.id} athleteId={id} readOnly={readOnly} />
-            </section>
+      <Sheet open={sheet === "ask"} onClose={() => setSheet(null)} title="Cosa chiedere nei report" wide>
+        <CheckinSettingsEditor athleteId={id} readOnly={readOnly}
+          onSaved={() => setCheckinVersion(v => v + 1)} />
+      </Sheet>
 
-            <section className="panel" aria-labelledby="p-note">
-              <div className="section-head">
-                <h2 id="p-note" className="panel-title">Nota generale</h2>
-                <span className="muted" role="status" style={{ fontSize: "0.85rem" }}>
-                  {noteState === "saving" ? "Salvataggio…" : noteState === "saved" ? "Salvata" : noteState === "error" ? "Non salvata, riprova" : ""}
-                </span>
-              </div>
-              <p className="muted hint" style={{ margin: 0 }}>Visibile solo a te. Per scrivere all'atleta usa la chat.</p>
-              <textarea className="input" rows={6} style={{ width: "100%", padding: "0.75rem", resize: "vertical" }}
-                aria-label="Nota generale sull'atleta" value={note} readOnly={readOnly}
-                onChange={e => { setNote(e.target.value); setNoteState("idle"); }} onBlur={saveNote} />
-              {!readOnly && (
-                <button type="button" className="btn save-btn" disabled={note === savedNote.current || noteState === "saving"} onClick={saveNote}>
-                  {note === savedNote.current && noteState === "saved" ? "Salvata" : "Salva la nota"}
-                </button>
-              )}
-            </section>
-          </div>
+      <Sheet open={sheet === "note"} onClose={() => setSheet(null)} title="Note e promemoria">
+        <div className="stack" style={{ gap: "1.5rem" }}>
+          <section aria-labelledby="p-tasks">
+            <h3 id="p-tasks" className="panel-title">Promemoria</h3>
+            <TaskList professionalId={actor.id} athleteId={id} readOnly={readOnly} />
+          </section>
 
-          <section className="panel" aria-labelledby="p-tg">
-            <h2 id="p-tg" className="panel-title">Chat Telegram per i video</h2>
+          <section aria-labelledby="p-note" className="stack" style={{ gap: "0.5rem" }}>
+            <div className="section-head">
+              <h3 id="p-note" className="panel-title">Nota generale</h3>
+              <span className="muted" role="status" style={{ fontSize: "0.85rem" }}>
+                {noteState === "saving" ? "Salvataggio…" : noteState === "saved" ? "Salvata" : noteState === "error" ? "Non salvata, riprova" : ""}
+              </span>
+            </div>
+            <p className="muted hint" style={{ margin: 0 }}>Visibile solo a te. Per scrivere all'atleta usa la chat.</p>
+            <textarea className="input" rows={6} style={{ width: "100%", padding: "0.75rem", resize: "vertical" }}
+              aria-label="Nota generale sull'atleta" value={note} readOnly={readOnly}
+              onChange={e => { setNote(e.target.value); setNoteState("idle"); }} onBlur={saveNote} />
+            {!readOnly && (
+              <button type="button" className="btn save-btn" disabled={note === savedNote.current || noteState === "saving"} onClick={saveNote}>
+                {note === savedNote.current && noteState === "saved" ? "Salvata" : "Salva la nota"}
+              </button>
+            )}
+          </section>
+
+          <section aria-labelledby="p-tg">
+            <h3 id="p-tg" className="panel-title">Chat Telegram per i video</h3>
             <div className={`field${telegramValid ? "" : " invalid"}`} style={{ marginBottom: 0 }}>
               <label htmlFor="tg">Link alla chat (facoltativo)</label>
               <div className="inline-save">
@@ -189,8 +203,8 @@ export default function AthleteCard() {
               {!telegramValid && <span className="error">Il link deve iniziare con https://t.me/</span>}
             </div>
           </section>
-        </>
-      )}
+        </div>
+      </Sheet>
     </section>
     </div>
   );

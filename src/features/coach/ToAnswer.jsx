@@ -37,7 +37,7 @@ const dayLabel = iso => (iso === todayIso() ? "oggi" : iso === addDays(todayIso(
 export const replyText = (item, reply, when) => `Sulla tua nota (${item.title}, ${when}): «${item.body}»\n\n${reply.trim()}`;
 
 // Sezione della scheda atleta da cui viene la nota.
-const SECTION = { meal: "alimentazione", workout: "allenamento", set: "allenamento" };
+const SECTION = { meal: "nutrizione", workout: "allenamento", set: "allenamento" };
 
 // "Da rispondere" nella scheda atleta: leggi, rispondi alla nota (arriva in chat con la citazione) o segna come vista.
 export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOnly = false }) {

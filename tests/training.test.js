@@ -82,6 +82,7 @@ describe("coda offline", () => {
           return { error: null };
         },
         delete: () => ({ in: async (_c, list) => { list.forEach(id => tables[name].delete(id)); return { error: null }; } }),
+        select: () => ({ eq: async (col, v) => ({ data: [...tables[name].values()].filter(r => r[col] === v), error: null }) }),
       }),
     };
   };

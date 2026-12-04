@@ -8,6 +8,8 @@ const base = process.env.PAGES_BASE || "/";
 
 export default defineConfig({
   base,
+  // Data della versione, mostrata nel menu del profilo: serve a capire se il telefono ha l'ultima.
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     VitePWA({

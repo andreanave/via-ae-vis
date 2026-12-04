@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search } from "lucide-react";
+import { ChartColumn, MessageCircle, NotebookPen, Search } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { MODULE_LABELS } from "../../lib/format.js";
 import { loadAttention } from "../../lib/attention.js";
@@ -39,6 +39,8 @@ export function useCoachAthletes(professionalId) {
   }, [professionalId]);
   return { athletes, error };
 }
+
+const ORIGIN_ICONS = { chat: MessageCircle, note: NotebookPen, report: ChartColumn };
 
 const reason = a => a.attention?.reason || (a.pending > 0
   ? `${a.pending} ${a.pending === 1 ? "cosa da fare" : "cose da fare"}`
@@ -102,7 +104,18 @@ export default function AthleteList({ athletes, current, onInvite }) {
                 <span className="athlete-item-name">{a.full_name || "Atleta"}</span>
                 <span className="muted">{reason(a)}</span>
               </span>
-              {a.attention?.count > 0 && <span className="count-badge num" aria-label={`${a.attention.count} da leggere`}>{a.attention.count}</span>}
+              {a.attention?.origins?.length > 0 && (
+                <span className="origin-badges">
+                  {a.attention.origins.map(o => {
+                    const Icon = ORIGIN_ICONS[o.key];
+                    return (
+                      <span key={o.key} className={`origin-badge ${o.key}`} title={o.label} aria-label={`${o.label}: ${o.count}`}>
+                        <Icon size={14} strokeWidth={1.75} aria-hidden="true" />{o.key !== "report" && <span className="num">{o.count}</span>}
+                      </span>
+                    );
+                  })}
+                </span>
+              )}
             </Link>
           </li>
         ))}

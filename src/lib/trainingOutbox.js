@@ -13,16 +13,86 @@ const read = (storage, key, fallback) => {
 };
 const write = (storage, key, value) => { try { storage.setItem(key, JSON.stringify(value)); } catch { /* spazio pieno */ } };
 
+const time = v => { const t = Date.parse(v || ""); return Number.isNaN(t) ? -Infinity : t; };
+// La versione del server è più recente di quella locale (l'ha scritta un altro dispositivo).
+const serverNewer = (server, local) => time(server?.client_updated_at) > time(local?.client_updated_at);
+
+// Dopo un invio: il server può aver scartato una versione più vecchia della sua. Qui la copia locale
+// prende le righe più recenti del server (e quelle che mancano), così una modifica successiva parte
+// dai valori davvero salvati e non reinvia quelli vecchi con un orario nuovo.
+export function reconcile(entry, serverWorkout, serverSets = []) {
+  const out = { ...entry, sets: { ...entry.sets } };
+  if (serverWorkout && serverNewer(serverWorkout, entry.workout)) out.workout = { ...entry.workout, ...pick(serverWorkout, WORKOUT_COLUMNS) };
+  for (const row of serverSets) {
+    const local = out.sets[row.id];
+    if (local && !serverNewer(row, local)) continue;
+    const { loadText: _ignored, ...rest } = local || {};
+    out.sets[row.id] = { ...rest, ...pick(row, SET_COLUMNS) };
+  }
+  return out;
+}
+
 export const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
   : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
     const r = (Math.random() * 16) | 0;
     return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
   }));
 
+// Un solo invio alla volta per coda (stesso archivio e stesso atleta): un invio chiesto mentre un altro è
+// in corso si accoda a quello, che al termine riparte se nel frattempo sono arrivate altre modifiche.
+const running = new WeakMap(); // archivio -> Map(atleta -> invio in corso)
+const MAX_ROUNDS = 5;
+
 export function createOutbox(athleteId, storage = globalThis.localStorage) {
   const load = () => read(storage, KEY(athleteId), {});
   const save = data => write(storage, KEY(athleteId), data);
   const stamp = () => new Date().toISOString();
+
+  // Un giro di invio. Una seduta resta in memoria finché è aperta, così le modifiche successive ripartono
+  // complete; esce quando è chiusa e inviata, e non è cambiata nel frattempo. Se cambia durante l'invio
+  // resta da inviare. Sul server una versione più vecchia di quella salvata viene scartata (migrazione
+  // 20261130000100), quindi l'ordine di arrivo non conta.
+  const flushOnce = async client => {
+    const data = load();
+    const results = { sent: 0, failed: 0 };
+    for (const [id, entry] of Object.entries(data)) {
+      if (!entry.dirty) continue;
+      try {
+        const { error: we } = await client.from("workout_logs").upsert(pick(entry.workout, WORKOUT_COLUMNS), { onConflict: "id" });
+        if (we) throw we;
+        const sets = Object.values(entry.sets);
+        const live = sets.filter(s => !s.deleted).map(s => pick(s, SET_COLUMNS));
+        const gone = sets.filter(s => s.deleted).map(s => s.id);
+        if (live.length) {
+          const { error } = await client.from("set_logs").upsert(live, { onConflict: "id" });
+          if (error) throw error;
+        }
+        if (gone.length) {
+          const { error } = await client.from("set_logs").delete().in("id", gone);
+          if (error) throw error;
+        }
+        // Rilegge ciò che il server ha davvero tenuto. Se la lettura non riesce, la seduta resta da inviare:
+        // reinviarla con gli stessi orari non fa danni, perché il server scarta le versioni più vecchie.
+        const [{ data: sw, error: re1 }, { data: ss, error: re2 }] = await Promise.all([
+          client.from("workout_logs").select(WORKOUT_COLUMNS.join(", ")).eq("id", id),
+          client.from("set_logs").select(SET_COLUMNS.join(", ")).eq("workout_id", id),
+        ]);
+        if (re1 || re2) throw re1 || re2;
+        const now = load();
+        if (JSON.stringify(now[id]) === JSON.stringify(entry)) {
+          if (entry.workout.status === "in_progress") {
+            const kept = { ...entry, sets: Object.fromEntries(Object.entries(entry.sets).filter(([, s]) => !s.deleted)) };
+            now[id] = { ...reconcile(kept, sw?.[0], ss || []), dirty: false };
+          } else delete now[id];
+          save(now);
+        }
+        results.sent++;
+      } catch {
+        results.failed++;
+      }
+    }
+    return results;
+  };
 
   return {
     // Tutte le sedute in coda, con le loro serie.
@@ -58,40 +128,30 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
       save(data);
     },
 
-    // Invia le sedute modificate. Una seduta resta in memoria finché è aperta, così le modifiche
-    // successive ripartono complete; esce quando è chiusa e inviata, e non è cambiata nel frattempo.
-    async flush(client) {
-      const data = load();
-      const results = { sent: 0, failed: 0 };
-      for (const [id, entry] of Object.entries(data)) {
-        if (!entry.dirty) continue;
+    // Invia le sedute modificate, un invio alla volta (vedi sopra). Restituisce { sent, failed } del giro completo.
+    flush(client) {
+      let byAthlete = running.get(storage);
+      if (!byAthlete) running.set(storage, (byAthlete = new Map()));
+      const current = byAthlete.get(athleteId);
+      if (current) { current.again = true; return current.promise; }
+      const state = { again: false };
+      state.promise = (async () => {
+        const total = { sent: 0, failed: 0 };
         try {
-          const { error: we } = await client.from("workout_logs").upsert(pick(entry.workout, WORKOUT_COLUMNS), { onConflict: "id" });
-          if (we) throw we;
-          const sets = Object.values(entry.sets);
-          const live = sets.filter(s => !s.deleted).map(s => pick(s, SET_COLUMNS));
-          const gone = sets.filter(s => s.deleted).map(s => s.id);
-          if (live.length) {
-            const { error } = await client.from("set_logs").upsert(live, { onConflict: "id" });
-            if (error) throw error;
+          for (let round = 0; round < MAX_ROUNDS; round++) {
+            state.again = false;
+            const r = await flushOnce(client);
+            total.sent += r.sent; total.failed += r.failed;
+            const dirty = Object.values(load()).some(e => e.dirty);
+            if (r.failed || !(state.again || dirty)) break;
           }
-          if (gone.length) {
-            const { error } = await client.from("set_logs").delete().in("id", gone);
-            if (error) throw error;
-          }
-          const now = load();
-          if (JSON.stringify(now[id]) === JSON.stringify(entry)) {
-            if (entry.workout.status === "in_progress") {
-              now[id] = { ...entry, dirty: false, sets: Object.fromEntries(Object.entries(entry.sets).filter(([, s]) => !s.deleted)) };
-            } else delete now[id];
-            save(now);
-          }
-          results.sent++;
-        } catch {
-          results.failed++;
+        } finally {
+          byAthlete.delete(athleteId);
         }
-      }
-      return results;
+        return total;
+      })();
+      byAthlete.set(athleteId, state);
+      return state.promise;
     },
 
     // Copia della scheda per usarla in palestra senza rete.

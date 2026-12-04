@@ -5,9 +5,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 let db;
 const count = async sql => Number((await db.query(sql)).rows[0].n);
+const SEED = readFileSync("supabase/seed/demo.sql", "utf8");
 
-beforeAll(async () => {
-  db = new PGlite();
+// Database con le migrazioni e gli account di prova, pronto per il seed.
+const freshDb = async () => {
+  const db = new PGlite();
   await db.exec(readFileSync("tests/supabaseStub.sql", "utf8"));
   for (const f of readdirSync("supabase/migrations").sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   // Colonne e funzioni di Supabase Auth usate dal seed, ridotte al minimo.
@@ -42,7 +44,10 @@ beforeAll(async () => {
       ('00000000-0000-0000-0000-0000000000e2', 0, 'Trazioni alla sbarra', 4, '6-8', '');
     update session_exercises set bodyweight = true where name = 'Trazioni alla sbarra';
   `);
-});
+  return db;
+};
+
+beforeAll(async () => { db = await freshDb(); }, 60_000);
 
 const totals = async () => ({
   athletes: await count("select count(*) n from care_links"),
@@ -60,7 +65,7 @@ const totals = async () => ({
 
 describe("seed dei dati di prova", () => {
   it("crea atleti, check-in, sedute, chat e agenda", async () => {
-    await db.exec(readFileSync("supabase/seed/demo.sql", "utf8"));
+    await db.exec(SEED);
     const t = await totals();
     expect(t.athletes).toBe(5);
     expect(t.daily).toBeGreaterThan(5 * 30);
@@ -70,8 +75,8 @@ describe("seed dei dati di prova", () => {
     expect(t.messages).toBe(16);
     expect(t.notifications).toBe(4);
     expect(t.tasks).toBe(5);
-    // Diario dei pasti dai piani di prova: 6 giorni, qualche nota, integratori.
-    expect(t.meals).toBeGreaterThan(40);
+    // Diario dei pasti: il numero esatto dipende dai giorni A/B della settimana (vedi il blocco sotto).
+    expect(t.meals).toBe(await expectedMeals(db));
     expect(t.mealNotes).toBeGreaterThan(0);
     expect(t.supplements).toBeGreaterThan(5);
     const [snap] = (await db.query(`select snapshot from weekly_checkins w join auth.users u on u.id = w.athlete_id
@@ -85,7 +90,7 @@ describe("seed dei dati di prova", () => {
 
   it("rieseguito non crea doppioni", async () => {
     const before = await totals();
-    await db.exec(readFileSync("supabase/seed/demo.sql", "utf8"));
+    await db.exec(SEED);
     const after = await totals();
     expect(after.athletes).toBe(before.athletes);
     expect(after.weekly).toBe(before.weekly);
@@ -97,4 +102,49 @@ describe("seed dei dati di prova", () => {
     expect(after.meals).toBe(before.meals);
     expect(after.supplements).toBe(before.supplements);
   });
+});
+
+// Pasti che il seed deve registrare: per ogni piano attivo degli account di prova, i pasti del tipo di giorno
+// (schema settimanale A/B) di ciascuno dei 6 giorni prima di oggi. Il conto cambia col giorno della settimana.
+const expectedMeals = async (db, today) => {
+  const ref = today ?? (await db.query("select current_date::text d")).rows[0].d;
+  const plans = (await db.query(`select np.content from nutrition_plans np join auth.users u on u.id = np.athlete_id
+    where np.status = 'active' and u.email like '%@test.it'`)).rows;
+  let n = 0;
+  for (const { content } of plans) {
+    for (let i = 1; i <= 6; i++) {
+      const d = new Date(`${ref}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - i);
+      const isodow = ((d.getUTCDay() + 6) % 7) + 1;
+      const key = content.weekPattern?.length === 7 ? content.weekPattern[isodow - 1] : null;
+      const type = content.dayTypes.find(t => t.key === key) ?? content.dayTypes[0];
+      n += type.meals.length;
+    }
+  }
+  return n;
+};
+
+// Il seed usa la data corrente; qui la fisso sostituendo current_date, solo nel test, per provare
+// una settimana da 40 pasti e una da 42 (schema A/B/A/B/A/B/B, due atleti con il piano di prova).
+describe("diario dei pasti del seed in date diverse", () => {
+  it.each([
+    ["2026-11-30", 40],
+    ["2026-12-01", 42],
+  ])("al %s registra esattamente i pasti previsti dai piani (%i)", async (day, meals) => {
+    const local = await freshDb();
+    await local.exec(SEED.replaceAll("current_date", `date '${day}'`));
+    const logged = (await local.query(`select l.athlete_id, l.day::text, l.item_key from meal_logs l where l.kind = 'meal'
+      order by 1, 2, 3`)).rows;
+    expect(logged.length).toBe(await expectedMeals(local, day));
+    expect(logged.length).toBe(meals);
+    // Ogni pasto registrato è del tipo di giorno giusto e cade nei 6 giorni prima della data.
+    const from = new Date(`${day}T00:00:00Z`); from.setUTCDate(from.getUTCDate() - 6);
+    for (const r of logged) {
+      expect(r.day >= from.toISOString().slice(0, 10) && r.day < day).toBe(true);
+      const dow = ((new Date(`${r.day}T12:00:00Z`).getUTCDay() + 6) % 7);
+      expect(r.item_key.split(".")[0]).toBe(["A", "B", "A", "B", "A", "B", "B"][dow]);
+    }
+    await local.close();
+  // Ogni caso crea un database da zero con tutte le migrazioni: su GitHub Actions supera i 5 s di default.
+  }, 60_000);
 });
