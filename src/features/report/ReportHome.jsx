@@ -51,67 +51,110 @@ export default function ReportHome() {
   const todayRow = m => data?.entries.find(e => e.day === today && e.moment === m);
   const weeklyOn = data && data.config.weekly.length > 0 && (data.end === today || data.weekly?.status === "draft");
 
+  // Giorni della settimana del Report: pieno = mattino e sera inviati, mezzo = almeno uno.
+  const days = week ? week.days.map(d => {
+    const sent = (data.entries || []).filter(e => e.day === d && e.status === "done").length;
+    const need = MOMENTS.filter(m => data.config[m.key].length > 0).length || 1;
+    return { d, state: sent >= need ? "full" : sent > 0 ? "half" : "none" };
+  }) : [];
+  const moments = data ? MOMENTS.filter(m => data.config[m.key].length > 0) : [];
+  const doneCount = moments.filter(m => todayRow(m.key)?.status === "done").length + (weeklyOn && data.weekly?.status === "confirmed" ? 1 : 0);
+  const totalCount = moments.length + (weeklyOn ? 1 : 0);
+  const firstOpen = moments.findIndex(x => todayRow(x.key)?.status !== "done");
+
   return (
-    <section className="stack report-home">
-      <div className="page-head">
-        <span className="eyebrow">Report · {dateLabel}</span>
+    <section className="hf-home report-home">
+      <header className="hf-band">
+        <span className="hf-date">{dateLabel}</span>
         <h1>{greeting()}{actor.fullName ? `, ${actor.fullName.split(" ")[0]}` : ""}</h1>
-      </div>
-      <NextAppointment athleteId={actor.id} />
-
-      {data === undefined && <p className="muted">Caricamento…</p>}
-      {data === null && <div className="notice">Il tuo coach non ha ancora scelto le domande del Report.</div>}
-
-      {data && (
-        <div className="report-moments">
-          {MOMENTS.filter(m => data.config[m.key].length > 0).map((m, i, list) => {
-            const row = todayRow(m.key);
-            const firstOpen = list.findIndex(x => todayRow(x.key)?.status !== "done");
-            const answered = Object.keys(row?.values || {}).length;
-            const total = data.config[m.key].length;
-            const done = row?.status === "done";
-            const Icon = m.icon;
-            return (
-              <Link key={m.key} to={`/checkin/${m.key}`} className={`moment-card${done ? " done" : ""}${i === firstOpen ? " next" : ""}`}>
-                <span className="row-icon" aria-hidden="true"><Icon size={20} strokeWidth={1.5} /></span>
-                <span className="what">{i === firstOpen && <span className="next-label">Adesso</span>}<strong>{m.label}</strong><small>{done ? `Inviato · ${answered} su ${total}` : answered ? `In corso · ${answered} su ${total}` : m.hint}</small></span>
-                {done ? <Check size={20} strokeWidth={1.5} color="var(--success)" aria-label="Inviato" role="img" /> : <ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" />}
-              </Link>
-            );
-          })}
-          {weeklyOn && (
-            <Link to="/settimanale" className={`moment-card${data.weekly?.status === "confirmed" ? " done" : ""}`}>
-              <span className="row-icon" aria-hidden="true"><CalendarCheck size={20} strokeWidth={1.5} /></span>
-              <span className="what"><strong>Check settimanale</strong><small>{data.weekly?.status === "confirmed" ? "Inviato al coach" : "Le medie sono già pronte, controlla e invia"}</small></span>
-              <ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" />
-            </Link>
-          )}
-        </div>
-      )}
-
-      <div className="report-actions">
-        <button type="button" className="btn secondary" onClick={() => setDayOpen(true)}><ListTodo size={18} strokeWidth={1.5} aria-hidden="true" />Programma di oggi</button>
-        <Link to="/andamento" className="btn ghost"><ChartLine size={18} strokeWidth={1.5} aria-hidden="true" />Andamento</Link>
-      </div>
-
-      {week && week.rows.length > 0 && (
-        <section className="panel" aria-labelledby="r-week">
-          <h2 id="r-week" className="panel-title">Questa settimana</h2>
-          <p className="muted hint" style={{ marginTop: 0 }}>Le medie si aggiornano da sole con quello che inserisci ogni giorno.</p>
-          <div className="week-grid" role="table" aria-label="Valori della settimana">
-            <div className="week-row head" role="row">
-              <span role="columnheader" />
-              {week.days.map(d => <span key={d} role="columnheader" className={d === today ? "today" : undefined}>{shortDay(d)}</span>)}
-            </div>
-            {week.rows.map(r => (
-              <div key={r.key} className="week-row" role="row">
-                <span role="rowheader" className="week-label">{r.field.label}<small>{averageText(r, formatNumber)}</small></span>
-                {r.values.map((v, i) => <span key={week.days[i]} role="cell" className={`num${v === null ? " empty" : ""}`}>{cell(v, r.field)}</span>)}
-              </div>
+        {days.length > 0 && (
+          <ol className="hf-days" aria-label="Report della settimana">
+            {days.map(({ d, state }) => (
+              <li key={d} className={`${state}${d === today ? " today" : ""}`} aria-label={`${d}: ${state === "full" ? "report completo" : state === "half" ? "in parte" : "nessun report"}`}>
+                <span className="hf-dow">{shortDay(d)}</span>
+                <span className="hf-dnum">{Number(d.slice(8))}</span>
+              </li>
             ))}
-          </div>
-        </section>
-      )}
+          </ol>
+        )}
+      </header>
+
+      <div className="hf-cards">
+        <NextAppointment athleteId={actor.id} />
+        {data === undefined && <div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div>}
+        {data === null && <div className="hf-card"><p style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le domande del Report.</p></div>}
+
+        {data && (
+          <section className="hf-card" aria-labelledby="r-today">
+            <div className="hf-head">
+              <span className="hf-head-icon" aria-hidden="true"><ListTodo size={16} strokeWidth={2} /></span>
+              <h2 id="r-today">Report di oggi</h2>
+              <span className="hf-meta"><span className="num">{doneCount}/{totalCount}</span> completati</span>
+            </div>
+            <ul className="hf-rows">
+              {moments.map((m, i) => {
+                const row = todayRow(m.key);
+                const answered = Object.keys(row?.values || {}).length;
+                const total = data.config[m.key].length;
+                const done = row?.status === "done";
+                const Icon = m.icon;
+                return (
+                  <li key={m.key}>
+                    <Link to={`/checkin/${m.key}`} className={`hf-row${done ? " done" : ""}${i === firstOpen ? " next" : ""}`}>
+                      <span className="hf-ring" style={{ "--p": `${Math.round((answered / total) * 100)}%` }} aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>
+                      <span className="hf-row-text"><strong>{m.label}</strong><small>{done ? `Inviato · ${answered} su ${total}` : answered ? `In corso · ${answered} su ${total}` : m.hint}</small></span>
+                      <span className={`hf-check${done ? " on" : ""}`} aria-label={done ? "Inviato" : "Da fare"} role="img">{done && <Check size={14} strokeWidth={3} />}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+              {weeklyOn && (
+                <li>
+                  <Link to="/settimanale" className={`hf-row${data.weekly?.status === "confirmed" ? " done" : ""}`}>
+                    <span className="hf-ring" style={{ "--p": data.weekly?.status === "confirmed" ? "100%" : "0%" }} aria-hidden="true"><CalendarCheck size={18} strokeWidth={1.75} /></span>
+                    <span className="hf-row-text"><strong>Check settimanale</strong><small>{data.weekly?.status === "confirmed" ? "Inviato al coach" : "Le medie sono già pronte, controlla e invia"}</small></span>
+                    <span className={`hf-check${data.weekly?.status === "confirmed" ? " on" : ""}`} role="img" aria-label={data.weekly?.status === "confirmed" ? "Inviato" : "Da fare"}>{data.weekly?.status === "confirmed" && <Check size={14} strokeWidth={3} />}</span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
+
+        <div className="hf-tiles">
+          <button type="button" className="hf-tile" onClick={() => setDayOpen(true)}>
+            <span className="hf-head-icon" aria-hidden="true"><ListTodo size={16} strokeWidth={2} /></span>
+            <strong>Programma di oggi</strong><small>Pasti, allenamento, integratori</small>
+          </button>
+          <Link to="/andamento" className="hf-tile">
+            <span className="hf-head-icon alt" aria-hidden="true"><ChartLine size={16} strokeWidth={2} /></span>
+            <strong>Andamento</strong><small>Peso, sonno e passi nel tempo</small>
+          </Link>
+        </div>
+
+        {week && week.rows.length > 0 && (
+          <section className="hf-card" aria-labelledby="r-week">
+            <div className="hf-head">
+              <span className="hf-head-icon" aria-hidden="true"><ChartLine size={16} strokeWidth={2} /></span>
+              <h2 id="r-week">Questa settimana</h2>
+              <Link to="/andamento" className="hf-meta link">Andamento<ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></Link>
+            </div>
+            <div className="week-grid" role="table" aria-label="Valori della settimana">
+              <div className="week-row head" role="row">
+                <span role="columnheader" />
+                {week.days.map(d => <span key={d} role="columnheader" className={d === today ? "today" : undefined}>{shortDay(d)}</span>)}
+              </div>
+              {week.rows.map(r => (
+                <div key={r.key} className="week-row" role="row">
+                  <span role="rowheader" className="week-label">{r.field.label}<small>{averageText(r, formatNumber)}</small></span>
+                  {r.values.map((v, i) => <span key={week.days[i]} role="cell" className={`num${v === null ? " empty" : ""}`}>{cell(v, r.field)}</span>)}
+                </div>
+              ))}
+            </div>
+            <p className="muted hint" style={{ margin: 0 }}>Le medie si aggiornano da sole con quello che inserisci ogni giorno.</p>
+          </section>
+        )}
+      </div>
 
       <Sheet open={dayOpen} onClose={() => setDayOpen(false)} title="Programma di oggi">
         <AthleteHome embedded />
