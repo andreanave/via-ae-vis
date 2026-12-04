@@ -1,4 +1,4 @@
-import { FIELD_BY_KEY } from "./checkinFields.js";
+import { BRISTOL_NONE, FIELD_BY_KEY, bristolList, formatDuration } from "./checkinFields.js";
 
 // Date in formato YYYY-MM-DD, calcolate a mezzogiorno per evitare problemi di ora legale.
 const toDate = iso => new Date(`${iso}T12:00:00`);
@@ -15,10 +15,17 @@ export const weekEndFor = (todayIso, weekday) => {
 // I sette giorni che compongono la settimana che termina in weekEnd.
 export const weekDays = weekEnd => Array.from({ length: 7 }, (_, i) => addDays(weekEnd, i - 6));
 
-const isPresent = v => v !== undefined && v !== null && v !== "" && !(typeof v === "number" && Number.isNaN(v));
+const isPresent = v => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0) && !(typeof v === "number" && Number.isNaN(v));
 
 // Valore giornaliero di un campo, guardando mattino e sera (il mattino ha la precedenza).
 export const dailyValue = (entriesOfDay = {}, key) => {
+  // Bristol: le evacuazioni segnate al mattino e alla sera si sommano.
+  if (FIELD_BY_KEY[key]?.type === "bristol") {
+    const cells = ["morning", "evening"].map(m => entriesOfDay[m]?.values?.[key]).filter(c => c && isPresent(c.v));
+    if (!cells.length) return null;
+    const list = cells.flatMap(c => bristolList(c.v));
+    return { ...cells[0], v: list.length ? list : BRISTOL_NONE };
+  }
   for (const moment of ["morning", "evening"]) {
     const cell = entriesOfDay[moment]?.values?.[key];
     if (cell && isPresent(cell.v)) return cell;
@@ -43,7 +50,10 @@ export const aggregateField = (key, days, entriesByDay) => {
   if (!field || field.agg === "none" || field.type === "text") {
     return { key, value: null, count: sources.length, sources };
   }
-  const numbers = sources.map(s => Number(s.value)).filter(n => Number.isFinite(n));
+  // Bristol: ogni evacuazione conta (un giorno con tipi 4 e 6 vale due valori); "none" non entra nella media.
+  const numbers = field.type === "bristol"
+    ? sources.flatMap(s => bristolList(s.value))
+    : sources.map(s => Number(s.value)).filter(n => Number.isFinite(n));
   if (numbers.length === 0) return { key, value: null, count: 0, sources };
   const total = numbers.reduce((a, b) => a + b, 0);
   const raw = field.agg === "sum" ? total : total / numbers.length;
@@ -67,7 +77,7 @@ export const missingRequired = (weeklyConfig, resolvedByKey, answers = {}) =>
     .filter(w => w.required)
     .filter(w => {
       const field = FIELD_BY_KEY[w.key];
-      if (field?.type === "text") return !isPresent((answers[w.key] ?? "").toString().trim());
+      if (field?.type === "text" || field?.type === "choice") return !isPresent((answers[w.key] ?? "").toString().trim());
       return !isPresent(resolvedByKey[w.key]?.value);
     })
     .map(w => w.key);
@@ -85,6 +95,12 @@ export const groupEntries = rows => {
 // Testo informativo breve sull'andamento, basato solo sui dati (il coach può riscriverlo).
 export const formatNumber = (value, field) => {
   if (value === null || value === undefined || value === "") return "—";
+  if (field?.format === "duration") return formatDuration(value);
+  if (field?.type === "bristol" && (Array.isArray(value) || value === BRISTOL_NONE)) {
+    const list = bristolList(value);
+    return list.length ? list.join(" · ") : "Nessuna";
+  }
+  if (field?.type === "choice") return field.options?.[value] || String(value);
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   const decimals = field?.type === "scale" ? 1 : field?.step && field.step < 1 ? 1 : 0;

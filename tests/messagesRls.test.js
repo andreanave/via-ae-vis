@@ -37,7 +37,9 @@ describe("chat", () => {
     await rows("athlete", `insert into messages (care_link_id, sender_id, body) values ('${coachLink}', '${ids.athlete}', 'Ciao coach')`);
     await rows("coach", `insert into messages (care_link_id, sender_id, body) values ('${coachLink}', '${ids.coach}', 'Ciao!')`);
     expect(await rows("athlete", `select body from messages where care_link_id = '${coachLink}' order by created_at`)).toHaveLength(2);
-    expect((await rows("coach", "select title, link from notifications"))[0]).toMatchObject({ title: "athlete", link: `/messaggi/${coachLink}` });
+    const [n] = await rows("coach", "select title, link from notifications");
+    expect(n.title).toBe("athlete");
+    expect(n.link).toMatch(new RegExp(`^/messaggi/${coachLink}\\?m=`));
   });
 
   it("il nutrizionista e un estraneo non leggono la chat con il coach, il master sì", async () => {
@@ -141,5 +143,21 @@ describe("messaggi programmati e fissati", () => {
     await rows("coach", `insert into messages (care_link_id, sender_id, body, created_at) values ('${coachLink}', '${ids.coach}', 'Futuro', ${future})`);
     const [f] = await rows("coach", "select id from messages where body = 'Futuro'");
     await expect(rows("coach", "select pin_message($1, true)", [f.id])).rejects.toThrow();
+  });
+});
+
+describe("risposte citate e post (4/12)", () => {
+  it("una risposta cita un messaggio della stessa conversazione, non di un'altra", async () => {
+    const [m] = await rows("athlete", `insert into messages (care_link_id, sender_id, body) values ('${coachLink}', '${ids.athlete}', 'Domanda sulla panca') returning id`);
+    const [r] = await rows("coach", `insert into messages (care_link_id, sender_id, body, reply_to) values ('${coachLink}', '${ids.coach}', 'Risposta', '${m.id}') returning reply_to`);
+    expect(r.reply_to).toBe(m.id);
+    await expect(rows("athlete", `insert into messages (care_link_id, sender_id, body, reply_to) values ('${nutriLink}', '${ids.athlete}', 'x', '${m.id}')`)).rejects.toThrow(/same conversation/);
+  });
+
+  it("un post con contesto avvisa con il link diretto al messaggio", async () => {
+    const [p] = await rows("athlete", `insert into messages (care_link_id, sender_id, body, kind, context) values ('${coachLink}', '${ids.athlete}', 'Com''è la tecnica?', 'post', '{"type":"exercise","exercise":"Panca piana","sets":"80×8"}') returning id`);
+    const n = await rows("coach", "select title, link from notifications where kind = 'message' and read_at is null");
+    expect(n).toEqual([{ title: "athlete · nuovo post", link: `/messaggi/${coachLink}?m=${p.id}` }]);
+    await expect(rows("athlete", `insert into messages (care_link_id, sender_id, body, kind, reply_to) values ('${coachLink}', '${ids.athlete}', 'x', 'post', '${p.id}')`)).rejects.toThrow();
   });
 });

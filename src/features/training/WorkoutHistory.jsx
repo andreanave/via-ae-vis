@@ -56,7 +56,7 @@ export default function WorkoutHistory({ athleteId }) {
                     </span>
                     <span className="history-main">
                       <span className="history-name">{w.session_name || "Seduta"}</span>
-                      <span className="muted">{STATUS[w.status]}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes ? " · con nota" : ""}</span>
+                      <span className="muted">{STATUS[w.status]}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).length ? " · con note" : ""}</span>
                     </span>
                     <ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" className="history-chev" />
                   </button>
@@ -75,6 +75,7 @@ export default function WorkoutHistory({ athleteId }) {
                               </li>
                             ))}
                           </ol>
+                          {w.exercise_notes?.[g.key] && <p className="muted history-ex-note">Nota: {w.exercise_notes[g.key]}</p>}
                         </div>
                       ))}
                     </div>

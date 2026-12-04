@@ -1,7 +1,8 @@
 import { supabase } from "../../lib/supabase.js";
 import { newId } from "../../lib/trainingOutbox.js";
 
-export const EXERCISE_FIELDS = "id, session_id, position, exercise_id, name, group_label, sets, reps, load, tempo, rir, rest_seconds, notes, film, video_url, bodyweight, set_details";
+// "*": le colonne nuove (warmup_sets) arrivano senza rompere la lettura mentre la migrazione viene applicata.
+export const EXERCISE_FIELDS = "*";
 
 // Scheda completa: sedute ordinate, ciascuna con i suoi esercizi ordinati.
 export async function loadProgram(programId) {
@@ -62,6 +63,7 @@ export async function saveProgram(program, original) {
     tempo: e.tempo || "", rir: e.rir || "", rest_seconds: e.rest_seconds === "" || e.rest_seconds == null ? null : Number(e.rest_seconds),
     notes: e.notes || "", film: e.film || "", video_url: e.video_url?.trim() || null, bodyweight: Boolean(e.bodyweight),
     set_details: e.set_details || [],
+    ...(e.warmup_sets != null ? { warmup_sets: Math.min(5, Math.max(0, Number(e.warmup_sets) || 0)) } : {}),
   })));
   if (exRows.length) {
     const r = await supabase.from("session_exercises").upsert(exRows, { onConflict: "id" });
@@ -78,7 +80,7 @@ export const cloneProgram = program => ({
 
 export const emptyExercise = () => ({
   id: newId(), exercise_id: null, name: "", group_label: "", sets: 3, reps: "", load: "", tempo: "", rir: "",
-  rest_seconds: 90, notes: "", film: "", video_url: "", bodyweight: false, set_details: [],
+  rest_seconds: 90, notes: "", film: "", video_url: "", bodyweight: false, set_details: [], warmup_sets: 0,
 });
 
 // Sedute registrate con le serie, dalla più recente.

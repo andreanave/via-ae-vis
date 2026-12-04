@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { MessageSquarePlus, Send } from "lucide-react";
+import { supabase } from "../../lib/supabase.js";
+import { newId } from "../../lib/trainingOutbox.js";
+import Sheet from "../../ui/Sheet.jsx";
+
+// "Chiedi un parere" dall'esercizio (vocale 4/12): un post nella chat con esercizio, seduta e serie già scritti,
+// così il coach sa subito di cosa si parla. Il video si manda su Telegram, se il coach ha dato il link.
+export default function AskCoach({ athleteId, ex, workout, setsText }) {
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState("");
+  const [state, setState] = useState("idle"); // idle | sending | sent | error
+  const [link, setLink] = useState(null);
+
+  const start = async () => {
+    setOpen(true); setState("idle");
+    if (link) return;
+    const { data } = await supabase.from("care_links").select("id, telegram_url").eq("athlete_id", athleteId)
+      .eq("status", "active").contains("modules", ["training"]).limit(1).maybeSingle();
+    setLink(data || false);
+  };
+  const send = async e => {
+    e.preventDefault();
+    if (!link || !body.trim()) return;
+    setState("sending");
+    const context = { type: "exercise", exercise: ex.name, session: workout.session_name || "", day: workout.performed_on, sets: setsText || "" };
+    const { error } = await supabase.from("messages").insert({ id: newId(), care_link_id: link.id, sender_id: athleteId, body: body.trim(), kind: "post", context });
+    setState(error ? "error" : "sent");
+    if (!error) setBody("");
+  };
+
+  return (
+    <>
+      <button type="button" className="set-note-btn ex-note-btn" onClick={start}>
+        <MessageSquarePlus size={14} strokeWidth={1.5} aria-hidden="true" />Chiedi un parere al coach
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={`Parere su ${ex.name}`}>
+        {link === false && <p className="notice">Non trovo il tuo coach dell'allenamento: scrivigli dalla chat.</p>}
+        {state === "sent" ? (
+          <div className="stack" style={{ gap: "0.75rem" }}>
+            <p style={{ margin: 0 }}>Post inviato: il coach lo trova in Chat › Post, con esercizio e serie di oggi.</p>
+            {link?.telegram_url && <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer">Manda il video su Telegram</a>}
+            <button type="button" className="btn" onClick={() => setOpen(false)}>Torna alla seduta</button>
+          </div>
+        ) : (
+          <form className="stack" style={{ gap: "0.75rem" }} onSubmit={send}>
+            <div className="post-context"><span><strong>{ex.name}</strong><small className="muted">{workout.session_name}</small>{setsText && <span className="num post-sets">{setsText}</span>}</span></div>
+            <label htmlFor={`ask-${ex.id}`} className="sr-only">Domanda per il coach</label>
+            <textarea id={`ask-${ex.id}`} className="input" rows={3} placeholder="Cosa vuoi chiedere? Es. la tecnica dell'ultima serie, un fastidio, il carico"
+              value={body} onChange={e => setBody(e.target.value)} style={{ width: "100%", padding: "0.75rem" }} />
+            {state === "error" && <p className="error" role="alert">Non inviato: serve la rete. Riprova tra poco.</p>}
+            <button type="submit" className="btn lg block" disabled={!link || !body.trim() || state === "sending"}>
+              <Send size={18} strokeWidth={1.5} aria-hidden="true" />{state === "sending" ? "Invio…" : "Pubblica nella chat"}
+            </button>
+            {link?.telegram_url && <p className="muted hint" style={{ margin: 0 }}>Il video lo mandi su Telegram dopo aver pubblicato.</p>}
+          </form>
+        )}
+      </Sheet>
+    </>
+  );
+}

@@ -51,8 +51,8 @@ export default function CheckinSummary({ athleteId, refreshKey }) {
     return resolveWeeklyValue(agg, w?.overrides?.[key]);
   };
 
-  const numericKeys = config.weekly.map(w => w.key).filter(k => FIELD_BY_KEY[k].type !== "text");
-  const textKeys = config.weekly.map(w => w.key).filter(k => FIELD_BY_KEY[k].type === "text");
+  const numericKeys = config.weekly.map(w => w.key).filter(k => !["text", "choice"].includes(FIELD_BY_KEY[k].type));
+  const textKeys = config.weekly.map(w => w.key).filter(k => ["text", "choice"].includes(FIELD_BY_KEY[k].type));
   const sel = weeklyOf(selected);
   const status = sel?.status === "confirmed" ? "Confermato dall'atleta" : sel ? "Bozza in corso" : "Non ancora iniziato";
 

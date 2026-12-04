@@ -6,6 +6,7 @@ import { addDays, shortDay } from "../../lib/kitchen/planDays.js";
 import { AISLES, buildShopping, manualItem, mergeShopping, portionHint, shoppingText } from "../../lib/kitchen/shopping.js";
 import { createList, loadLatestList, updateList } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
+import { readMenuResult } from "./MenuPage.jsx";
 
 // Lista della spesa: dai pasti del piano dei prossimi giorni, per reparto, da spuntare al supermercato.
 export default function ShoppingPage() {
@@ -27,7 +28,8 @@ export default function ShoppingPage() {
     setBusy(true); setError("");
     try {
       const start = fromTomorrow ? addDays(k.today, 1) : k.today;
-      const fresh = buildShopping({ content: k.content, start, days, habits: k.habits, skip: new Set([...skip].map(s => s.toLowerCase())) });
+      // Se c'è un menu della settimana, la spesa segue le sue scelte.
+      const fresh = buildShopping({ content: k.content, start, days, picks: readMenuResult(actor.id), habits: k.habits, skip: new Set([...skip].map(s => s.toLowerCase())) });
       const items = mergeShopping(list?.items || [], fresh);
       const values = { start_day: start, days, skip_meals: [...skip], items };
       setList(list && list.start_day === start ? await updateList(list.id, values) : await createList(actor.id, { ...values, items: mergeShopping([], fresh).concat((list?.items || []).filter(i => i.manual && !i.checked)) }));

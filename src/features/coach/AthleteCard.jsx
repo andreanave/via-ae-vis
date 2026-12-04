@@ -11,6 +11,7 @@ import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
 import NutritionPanel from "../nutrition/NutritionPanel.jsx";
 import ProgramEditor from "../training/ProgramEditor.jsx";
 import AthleteProgress from "../progress/AthleteProgress.jsx";
+import CrossChart from "../progress/CrossChart.jsx";
 import ToAnswer from "./ToAnswer.jsx";
 import Chat from "../messages/Chat.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -127,6 +128,10 @@ export default function AthleteCard() {
 
       {current === "report" && (
         <div className="stack" style={{ gap: "1.25rem" }}>
+          <section className="panel" aria-labelledby="p-cross">
+            <h2 id="p-cross" className="panel-title">Settimana per settimana</h2>
+            <CrossChart athleteId={id} />
+          </section>
           <AthleteProgress athleteId={id} />
           {hasCheckin && (
             <section className="panel" id="coach-report" aria-labelledby="p-report">

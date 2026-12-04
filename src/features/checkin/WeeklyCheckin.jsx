@@ -85,7 +85,7 @@ export default function WeeklyCheckin() {
     return [
       { title: "Numeri della settimana", keys: of(f => f.type === "number") },
       { title: "Come ti sei sentito", keys: of(f => f.type === "scale" || f.type === "bristol") },
-      { title: "Note e invio", keys: of(f => f.type === "text"), final: true },
+      { title: "Note e invio", keys: of(f => f.type === "text" || f.type === "choice"), final: true },
     ].filter(x => x.keys.length || x.final);
   }, [config]);
   const goTo = i => { setStep(i); setError(""); window.scrollTo({ top: 0 }); };
@@ -151,10 +151,12 @@ export default function WeeklyCheckin() {
     return <div className="notice">Il tuo coach non ha ancora impostato il check-in settimanale.</div>;
   }
 
+  // Nel settimanale la Bristol è la media della settimana: un numero da 1 a 7.
+  const BRISTOL_WEEKLY = { ...FIELD_BY_KEY.bristol, type: "number", step: 0.1 };
   const describe = (key, r) => {
     const field = FIELD_BY_KEY[key];
     const agg = r.aggregate;
-    if (field.type === "text" || field.agg === "none") return null;
+    if (field.type === "text" || field.type === "choice" || field.agg === "none") return null;
     if (agg.count === 0) return "Nessun dato registrato nei giorni: inserisci il valore della settimana.";
     const what = field.agg === "sum" ? "Totale" : "Media";
     const countWord = field.countLabel || (agg.count === 1 ? "giorno" : "giorni");
@@ -192,7 +194,7 @@ export default function WeeklyCheckin() {
         const id = `w-${w.key}`;
         const isMissing = missing.includes(w.key);
         const summary = describe(w.key, r);
-        const isText = field.type === "text";
+        const isText = field.type === "text" || field.type === "choice";
         const showInput = isText || editing[w.key] || r.aggregate.count === 0 || !["avg", "sum"].includes(field.agg);
         return (
           <div key={w.key} ref={el => { fieldRefs.current[w.key] = el; }}
@@ -218,8 +220,8 @@ export default function WeeklyCheckin() {
                 invalid={isMissing} describedBy={isMissing ? `${id}-err` : undefined}
                 onChange={v => { setAnswers({ ...answers, [w.key]: v }); dirty(); }} />
             ) : showInput ? (
-              <FieldInput field={field} id={id} readOnly={readOnly}
-                value={field.type === "number" ? overrides[w.key] ?? "" : parseNumber(overrides[w.key] ?? "")}
+              <FieldInput field={field.type === "bristol" ? BRISTOL_WEEKLY : field} id={id} readOnly={readOnly}
+                value={field.type === "number" || field.type === "bristol" ? overrides[w.key] ?? "" : parseNumber(overrides[w.key] ?? "")}
                 invalid={isMissing} describedBy={isMissing ? `${id}-err` : undefined}
                 onChange={v => { setOverrides({ ...overrides, [w.key]: String(v) }); setEditing({ ...editing, [w.key]: true }); dirty(); }} />
             ) : null}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { FIELD_BY_KEY, MOMENT_LABELS } from "../../lib/checkinFields.js";
+import { FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import FieldInput, { parseNumber } from "./FieldInput.jsx";
 import { loadEntries, loadSettings, saveEntry } from "./checkinApi.js";
@@ -55,9 +55,9 @@ export default function DailyCheckin() {
         }
       }
       if (field.type === "text") v = (raw ?? "").toString();
-      if (v === "" || v === undefined || v === null) continue;
+      if (v === "" || v === undefined || v === null || (Array.isArray(v) && v.length === 0)) continue;
       const prev = stored[key];
-      const changed = prev && prev.v !== v;
+      const changed = prev && JSON.stringify(prev.v) !== JSON.stringify(v);
       values[key] = {
         v,
         source: prev?.source || "manual",
@@ -102,7 +102,7 @@ export default function DailyCheckin() {
   return (
     <form onSubmit={finish} noValidate className="form-page">
       <div>
-        <Link to="/" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Oggi</Link>
+        <Link to="/" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Report</Link>
         <div className="page-head" style={{ marginTop: "0.5rem" }}>
           <span className="eyebrow">
             {isToday ? "Oggi" : formatDay(day)}
@@ -117,20 +117,27 @@ export default function DailyCheckin() {
       {keys.length === 0 && (
         <div className="notice">Il tuo coach non ha ancora scelto cosa chiederti per il {MOMENT_LABELS[moment].toLowerCase()}.</div>
       )}
-      {keys.map(key => {
+      {keys.map((key, i) => {
         const field = FIELD_BY_KEY[key];
         const id = `f-${key}`;
         const cell = stored[key];
+        // Titolo dell'argomento (Sonno, Intestino...) quando cambia: le note stanno sotto il loro argomento.
+        const group = field.group !== FIELD_BY_KEY[keys[i - 1]]?.group && keys.filter(k => FIELD_BY_KEY[k].group === field.group).length > 1
+          ? GROUP_LABELS[field.group] : null;
         return (
-          <div key={key} className={`qfield field${errors[key] ? " invalid" : ""}`}>
-            <label id={`${id}-label`} htmlFor={id}>{field.label}</label>
-            <FieldInput field={field} id={id} value={form[key]} readOnly={readOnly}
-              invalid={Boolean(errors[key])} describedBy={errors[key] ? `${id}-err` : undefined}
-              onChange={v => update(key, v)} />
-            {cell?.source === "health" && (
-              <span className="muted hint">Da Salute{cell.edited ? " · modificato a mano" : ""}</span>
-            )}
-            {errors[key] && <span id={`${id}-err`} className="error">{errors[key]}</span>}
+          <div key={key} className="stack" style={{ gap: "0.5rem" }}>
+            {group && <h2 className="eyebrow qgroup-title">{group}</h2>}
+            <div className={`qfield field${errors[key] ? " invalid" : ""}`}>
+              <label id={`${id}-label`} htmlFor={id}>{field.label}</label>
+              {field.hint && <span className="muted hint">{field.hint}</span>}
+              <FieldInput field={field} id={id} value={form[key]} readOnly={readOnly}
+                invalid={Boolean(errors[key])} describedBy={errors[key] ? `${id}-err` : undefined}
+                onChange={v => update(key, v)} />
+              {cell?.source === "health" && key !== "steps" && (
+                <span className="muted hint">Da Salute{cell.edited ? " · modificato a mano" : ""}</span>
+              )}
+              {errors[key] && <span id={`${id}-err`} className="error">{errors[key]}</span>}
+            </div>
           </div>
         );
       })}
