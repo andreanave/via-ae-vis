@@ -15,8 +15,10 @@ const localInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).to
 const tomorrowAt8 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return localInput(d); };
 
 // Conversazione di un collegamento: messaggi in tempo reale, segnati come letti all'apertura.
-export default function Chat() {
-  const { linkId } = useParams();
+// embedded: dentro la scheda dell'atleta del coach, senza intestazione propria.
+export default function Chat({ linkId: fixedLinkId, embedded = false }) {
+  const params = useParams();
+  const linkId = fixedLinkId || params.linkId;
   const actor = useActor();
   const [link, setLink] = useState(undefined);
   const [messages, setMessages] = useState([]);
@@ -153,9 +155,9 @@ export default function Chat() {
 
   let lastDay = "";
   return (
-    <section className="page narrow chat">
-      <Link to="/messaggi" className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />Messaggi</Link>
-      <h1>{other?.full_name || "Conversazione"}</h1>
+    <section className={`chat${embedded ? " chat-embedded" : " page narrow"}`}>
+      {!embedded && <Link to="/messaggi" className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />Messaggi</Link>}
+      {!embedded && <h1>{other?.full_name || "Conversazione"}</h1>}
       {pinned.length > 0 && (
         <aside className="pinned" aria-label="Messaggi fissati">
           {pinned.slice(0, 3).map(m => (

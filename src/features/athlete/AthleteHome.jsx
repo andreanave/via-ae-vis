@@ -155,7 +155,7 @@ export default function AthleteHome({ embedded = false }) {
         </section>
       )}
 
-      {!loading && !actor.assisting && (
+      {!loading && !actor.assisting && !embedded && (
         <QuickLog mealTo={(mealItems.find(i => !i.done && !i.skipped) || mealItems[0])?.to}
           morning={items.some(i => i.id === "checkin:morning")} evening={items.some(i => i.id === "checkin:evening")}
           training={Boolean(modules?.has("training"))} />
