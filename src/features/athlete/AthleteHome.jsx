@@ -58,7 +58,7 @@ function NowCard({ item }) {
 }
 
 // Home dell'atleta: il momento della giornata in primo piano, poi la giornata intera con gli orari.
-export default function AthleteHome() {
+export default function AthleteHome({ embedded = false }) {
   const actor = useActor();
   const { loading, day, links = [], modules, plan, logs = [], reload } = useAthleteDay(actor.id);
   const [busy, setBusy] = useState(null);
@@ -89,10 +89,10 @@ export default function AthleteHome() {
 
   return (
     <section className="stack" style={{ maxWidth: 560, margin: "0 auto", gap: "1.75rem" }}>
-      <div className="page-head">
+      {!embedded && <div className="page-head">
         <span className="eyebrow">{dateLabel}{dayLabel}</span>
         <h1>{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
-      </div>
+      </div>}
 
       {loading ? <p className="muted">Caricamento…</p> : <NowCard item={now} />}
       {!loading && plan && <TonightCard athleteId={actor.id} content={plan.content} />}
