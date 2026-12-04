@@ -1076,3 +1076,18 @@ input[type="file"]::file-selector-button:hover { border-color: var(--border-stro
 .rep-range-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
 .history-ex-note { margin: 0.25rem 0 0; font-size: 0.9rem; }
 .ex-tools { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.5rem; }
+
+/* Nutrizione: scorciatoie, PDF e menu della settimana */
+.plan-shortcuts { display: grid; gap: 0.5rem; }
+@media (min-width: 700px) { .plan-shortcuts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.plan-pdfs summary { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; min-height: 32px; }
+.plan-pdfs ul { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.plan-pdfs li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.plan-pdfs .badge { margin-left: 0.4rem; }
+.menu-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.menu-day { display: grid; gap: 0.6rem; }
+.menu-meal ul { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
+.menu-pick, .menu-option { font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0.35rem 0; cursor: pointer; border-bottom: 1px dashed var(--border-strong); min-height: 40px; width: 100%; }
+.menu-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.menu-option { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-height: 48px; }
+.menu-option[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

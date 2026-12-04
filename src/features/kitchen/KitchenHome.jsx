@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChefHat, ChevronLeft, ChevronRight, CookingPot, Droplets, Luggage, Package, Scale, ShoppingBasket, Snowflake, Wheat } from "lucide-react";
+import { CalendarDays, ChefHat, ChevronLeft, ChevronRight, CookingPot, Droplets, Luggage, Package, Scale, ShoppingBasket, Snowflake, Wheat } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, shortDay } from "../../lib/kitchen/planDays.js";
 import { prepStatus } from "../../lib/kitchen/mealPrep.js";
@@ -107,6 +107,7 @@ export default function KitchenHome() {
           <Tile to="/cucina/prep" icon={Package} title="Meal prep" detail="Cucina in una volta i pranzi e le cene dei prossimi giorni" />
         )}
         {prep && <Tile to="/cucina/prep" icon={CookingPot} title="Nuovo meal prep" detail="Prepara un altro blocco di giorni" />}
+        <Tile to="/cucina/menu" icon={CalendarDays} title="Menu della settimana" detail="Le scelte del piano che ripetono gli stessi alimenti: spesa più corta" />
         <Tile to="/cucina/spesa" icon={ShoppingBasket} title="Lista della spesa"
           detail={list ? (open ? `${open} ${open === 1 ? "cosa" : "cose"} da prendere · dal ${shortDay(list.start_day)}` : "Tutto preso. Crea quella della prossima settimana") : "Tutto quello che serve per i prossimi giorni, per reparto"} />
         <Tile to="/cucina/crudo-cotto" icon={Scale} title="Crudo e cotto"
