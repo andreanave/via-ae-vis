@@ -10,6 +10,7 @@ import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLo
 import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
+import Band from "../../ui/Band.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -138,12 +139,8 @@ export default function MealPage() {
 
   const p = macros;
   return (
-    <section className="stack" style={{ maxWidth: 560, margin: "0 auto", gap: "1.5rem" }}>
-      <Link to={from} className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />{backLabel}</Link>
-      <div className="page-head">
-        <span className="eyebrow">Giorno {dayType.key} · {dayShortLabel(dayType).toLowerCase()} · {mealTime(meal, data.times)}</span>
-        <h1>{meal.name}</h1>
-      </div>
+    <section className="hf-page hf-flow">
+      <Band back={{ to: from, label: backLabel }} eyebrow={`Giorno ${dayType.key} · ${dayShortLabel(dayType).toLowerCase()} · ${mealTime(meal, data.times)}`} title={meal.name} />
       <div className="day-macros">
         {[["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]].map(([k, l]) => (
           <div key={k}><span className="num">{p[k] ?? "—"}</span><small>{l}</small></div>

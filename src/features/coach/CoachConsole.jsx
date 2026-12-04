@@ -5,6 +5,7 @@ import { useActor } from "../../lib/assist.jsx";
 import InviteForm from "./InviteForm.jsx";
 import CoachToday from "./CoachToday.jsx";
 import AthleteList, { useCoachAthletes } from "./AthleteList.jsx";
+import Band from "../../ui/Band.jsx";
 
 // All'apertura: l'elenco degli atleti, con il numero di cose che aspettano il coach.
 // Su schermo largo è la colonna di sinistra della console (come nel design), la scheda si apre accanto.
@@ -21,14 +22,9 @@ export default function CoachConsole() {
         <AthleteList athletes={athletes} onInvite={canInvite ? () => setInviting(true) : undefined} />
       </aside>
       <div className="coach-main">
-        <div className="page-head coach-phone-head" style={{ marginBottom: "1.5rem" }}>
-          <span className="eyebrow">{athletes ? `${athletes.length} ${athletes.length === 1 ? "atleta" : "atleti"}` : "Atleti"}</span>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem" }}>
-            <h1>I tuoi atleti</h1>
-            {canInvite && (
-              <button className="btn ghost" type="button" onClick={() => setInviting(true)}><UserPlus strokeWidth={1.5} aria-hidden="true" />Invita</button>
-            )}
-          </div>
+        <div className="coach-phone-head">
+          <Band eyebrow={athletes ? `${athletes.length} ${athletes.length === 1 ? "atleta" : "atleti"}` : "Atleti"} title="I tuoi atleti"
+            actions={canInvite && <button className="btn sm on-band" type="button" onClick={() => setInviting(true)}><UserPlus strokeWidth={1.5} aria-hidden="true" />Invita</button>} />
         </div>
         {inviting && <div className="card" style={{ marginBottom: "1.5rem" }}><InviteForm onDone={() => setInviting(false)} /></div>}
         {error && <div className="notice error">{error}</div>}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ChefHat, ChevronLeft, ChevronRight, CookingPot, Droplets, Luggage, Package, Scale, ShoppingBasket, Snowflake, Wheat } from "lucide-react";
+import { CalendarDays, ChefHat, ChevronRight, CookingPot, Droplets, Luggage, Package, Scale, ShoppingBasket, Snowflake, Wheat } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, shortDay } from "../../lib/kitchen/planDays.js";
 import { prepStatus } from "../../lib/kitchen/mealPrep.js";
@@ -8,6 +8,7 @@ import { tomorrowTips } from "../../lib/kitchen/tomorrow.js";
 import { loadLatestList } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
 import { awayKey, readAway, writeAway } from "./away.js";
+import Band from "../../ui/Band.jsx";
 
 const TIP_ICON = { thaw: Snowflake, soak: Droplets, prep: Package, cook: CookingPot, pack: Luggage, oats: Wheat };
 
@@ -78,16 +79,10 @@ export default function KitchenHome() {
   useEffect(() => { loadLatestList(actor.id).then(setList).catch(() => setList(null)); }, [actor.id]);
 
   const head = (
-    <div>
-      <Link to="/alimentazione" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Alimentazione</Link>
-      <div className="page-head" style={{ marginTop: "0.5rem" }}>
-        <span className="eyebrow">Il tuo assistente</span>
-        <h1>Cucina</h1>
-      </div>
-    </div>
+    <Band back={{ to: "/alimentazione", label: "Alimentazione" }} eyebrow="Il tuo assistente" title="Cucina" />
   );
-  if (k.loading) return <section className="stack kitchen">{head}<p className="muted">Caricamento…</p></section>;
-  if (!k.content) return <section className="stack kitchen">{head}<p className="muted">Quando il coach attiva il tuo piano alimentare, qui trovi meal prep, lista della spesa e pesi da cotto.</p><Tile to="/cucina/crudo-cotto" icon={Scale} title="Crudo e cotto" detail="Converti un peso crudo in cotto e viceversa" /></section>;
+  if (k.loading) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
+  if (!k.content) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Quando il coach attiva il tuo piano alimentare, qui trovi meal prep, lista della spesa e pesi da cotto.</p><Tile to="/cucina/crudo-cotto" icon={Scale} title="Crudo e cotto" detail="Converti un peso crudo in cotto e viceversa" /></section>;
 
   const tomorrow = addDays(k.today, 1);
   const prep = k.preps[0];
@@ -95,7 +90,7 @@ export default function KitchenHome() {
   const open = list?.items?.filter(i => !i.checked).length;
 
   return (
-    <section className="stack kitchen">
+    <section className="hf-page hf-flow kitchen">
       {head}
       <TomorrowPanel content={k.content} habits={k.habits} yields={k.yields} preps={k.preps} day={tomorrow} />
 

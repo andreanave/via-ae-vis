@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ChevronLeft, Minus, Plus, RefreshCw, Share2, Trash2 } from "lucide-react";
+import { Minus, Plus, RefreshCw, Share2, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, shortDay } from "../../lib/kitchen/planDays.js";
 import { AISLES, buildShopping, manualItem, mergeShopping, portionHint, shoppingText } from "../../lib/kitchen/shopping.js";
 import { createList, loadLatestList, updateList } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
 import { readMenuResult } from "./MenuPage.jsx";
+import Band from "../../ui/Band.jsx";
 
 // Lista della spesa: dai pasti del piano dei prossimi giorni, per reparto, da spuntare al supermercato.
 export default function ShoppingPage() {
@@ -59,16 +59,10 @@ export default function ShoppingPage() {
   };
 
   const head = (
-    <div>
-      <Link to="/cucina" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Cucina</Link>
-      <div className="page-head" style={{ marginTop: "0.5rem" }}>
-        <span className="eyebrow">{list ? `Dal ${shortDay(list.start_day)} · ${list.days} giorni` : "Dal tuo piano"}</span>
-        <h1>Lista della spesa</h1>
-      </div>
-    </div>
+    <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow={list ? `Dal ${shortDay(list.start_day)} · ${list.days} giorni` : "Dal tuo piano"} title="Lista della spesa" />
   );
-  if (k.loading || list === undefined) return <section className="stack kitchen">{head}<p className="muted">Caricamento…</p></section>;
-  if (!k.content) return <section className="stack kitchen">{head}<p className="muted">Serve un piano alimentare attivo.</p></section>;
+  if (k.loading || list === undefined) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
+  if (!k.content) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Serve un piano alimentare attivo.</p></section>;
 
   const left = list?.items.filter(i => !i.checked).length || 0;
   const setup = (
@@ -104,7 +98,7 @@ export default function ShoppingPage() {
   );
 
   return (
-    <section className="stack kitchen">
+    <section className="hf-page hf-flow kitchen">
       {head}
       {error && <div className="notice error" role="alert">{error}</div>}
       {!list ? setup : (

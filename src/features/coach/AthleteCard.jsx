@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
-import { MODULE_LABELS } from "../../lib/format.js";
+import { MODULE_LABELS, initials } from "../../lib/format.js";
 import TaskList from "./TaskList.jsx";
 import NextCheck from "./NextCheck.jsx";
 import AthleteList, { useCoachAthletes } from "./AthleteList.jsx";
@@ -106,12 +106,13 @@ export default function AthleteCard() {
       <AthleteList athletes={athletes} current={id} />
     </aside>
     <section className="stack coach-main" style={{ gap: "1.25rem" }}>
-      <div>
-        <Link to="/" className="back coach-phone-only"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Atleti</Link>
+      <div className="hf-band athlete-band">
+        <Link to="/" className="hf-back coach-phone-only"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Atleti</Link>
         <div className="athlete-head">
-          <div className="page-head" style={{ flex: 1, minWidth: 220, marginBottom: 0 }}>
-            <span className="eyebrow">{link.modules.map(m => MODULE_LABELS[m]).join(" · ")}</span>
-            <h1 style={{ fontSize: "2.25rem" }}>{athlete.full_name || "Atleta"}</h1>
+          <span className="avatar xl" aria-hidden="true">{initials(athlete.full_name)}</span>
+          <div className="page-head" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
+            <span className="hf-date">{link.modules.map(m => MODULE_LABELS[m]).join(" · ")}</span>
+            <h1>{athlete.full_name || "Atleta"}</h1>
           </div>
           <div className="athlete-head-actions">
             <button type="button" className="btn ghost" onClick={() => setSheet("note")}>

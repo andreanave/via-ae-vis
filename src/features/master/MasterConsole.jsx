@@ -10,6 +10,7 @@ import { UserPlus } from "lucide-react";
 import FoodReview from "./FoodReview.jsx";
 import StudioManager from "./StudioManager.jsx";
 import MasterOverview from "./MasterOverview.jsx";
+import Band from "../../ui/Band.jsx";
 
 const ROLE_LABEL = { athlete: "Atleta", professional: "Professionista" };
 
@@ -40,18 +41,13 @@ export default function MasterConsole() {
   const visible = (people || []).filter(p => p.id !== user.id && (!q || (p.full_name || "").toLowerCase().includes(q)));
 
   return (
-    <section className="page">
-      <div className="section-head">
-        <div className="page-head">
-          <span className="eyebrow">{people ? `${people.length} account` : "Account"}</span>
-          <h1>Gestione</h1>
-        </div>
-        {!inviting && (
-          <button className="btn ghost" type="button" onClick={() => setInviting(true)}>
+    <section className="hf-page hf-flow wide">
+      <Band eyebrow={people ? `${people.length} account` : "Account"} title="Gestione"
+        actions={!inviting && (
+          <button className="btn sm on-band" type="button" onClick={() => setInviting(true)}>
             <UserPlus size={18} strokeWidth={1.5} aria-hidden="true" />Invita professionista
           </button>
-        )}
-      </div>
+        )} />
       {inviting && <div className="card flat"><InviteForm kind="professional" onDone={() => setInviting(false)} /></div>}
       {error && <div className="notice error" role="alert">{error}</div>}
       <MasterOverview profiles={people} onAssist={assist} />

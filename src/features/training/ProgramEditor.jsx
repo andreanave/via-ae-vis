@@ -7,7 +7,8 @@ import { WEEKDAYS } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
-import { ArrowDown, ArrowUp, ChevronLeft, X } from "lucide-react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
+import Band from "../../ui/Band.jsx";
 
 // Approcci più usati (vocale 4/12): si sceglie dall'elenco o si scrive liberamente.
 const APPROACHES = ["Carico fisso", "Target set", "Back off", "Top set + back off", "Piramidale", "Rest-pause", "Myo-reps", "Drop set", "Cluster", "Corpo libero"];
@@ -112,9 +113,8 @@ export default function ProgramEditor({ embedded = false }) {
   };
 
   return (
-    <section className={embedded ? "editor" : "page editor"}>
-      {!embedded && <Link to={`/atleti/${athleteId}`} className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />{athlete?.full_name || "Atleta"}</Link>}
-      {!embedded && <h1>Allenamento</h1>}
+    <section className={embedded ? "editor" : "hf-page hf-flow wide editor"}>
+      {!embedded && <Band back={{ to: `/atleti/${athleteId}`, label: athlete?.full_name || "Atleta" }} eyebrow="Scheda e sedute" title="Allenamento" />}
 
       <div role="tablist" className="seg">
         <button type="button" role="tab" aria-selected={tab === "program"} className="seg-btn" onClick={() => setTab("program")}>Scheda</button>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, RotateCcw, ShoppingBasket } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { RotateCcw, ShoppingBasket } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, planDays, shortDay } from "../../lib/kitchen/planDays.js";
 import { distinctFoods, weeklyMenu } from "../../lib/kitchen/weeklyMenu.js";
@@ -9,6 +9,7 @@ import { formatQty } from "../../lib/fiber/planDay.js";
 import { loadDietNotes } from "../nutrition/nutritionApi.js";
 import { useKitchen } from "./useKitchen.js";
 import Sheet from "../../ui/Sheet.jsx";
+import Band from "../../ui/Band.jsx";
 
 // Scelte del menu fatte a mano, sul telefono: la lista della spesa le usa.
 export const MENU_KEY = athleteId => `app.kitchen.menu.${athleteId}`;
@@ -44,16 +45,10 @@ export default function MenuPage() {
   };
 
   const head = (
-    <div>
-      <Link to="/cucina" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Cucina</Link>
-      <div className="page-head" style={{ marginTop: "0.5rem" }}>
-        <span className="eyebrow">{start ? `Da ${shortDay(start)} · 7 giorni` : "Dal tuo piano"}</span>
-        <h1>Menu della settimana</h1>
-      </div>
-    </div>
+    <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow={start ? `Da ${shortDay(start)} · 7 giorni` : "Dal tuo piano"} title="Menu della settimana" />
   );
-  if (k.loading) return <section className="stack kitchen">{head}<p className="muted">Caricamento…</p></section>;
-  if (!k.content) return <section className="stack kitchen">{head}<p className="muted">Serve un piano alimentare attivo.</p></section>;
+  if (k.loading) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
+  if (!k.content) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Serve un piano alimentare attivo.</p></section>;
 
   const optionOf = group => group.options.find(o => o.key === menu.get(group.key)) || group.options[0];
   return (

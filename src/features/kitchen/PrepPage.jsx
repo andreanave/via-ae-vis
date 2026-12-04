@@ -8,6 +8,7 @@ import { buildPrep, cookableMeals, itemFactor, portionCooked, prepStatus } from 
 import { cookedFromRaw, formatFactor, learnYield, METHODS } from "../../lib/kitchen/yields.js";
 import { createPrep, deletePrep, loadPrep, saveYield, updatePrep } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
+import Band from "../../ui/Band.jsx";
 
 const fmt = g => Number(g).toLocaleString("it-IT");
 
@@ -96,10 +97,7 @@ function NewPrep({ k, actor }) {
 
   return (
     <>
-      <div className="page-head">
-        <span className="eyebrow">Meal prep</span>
-        <h1>Cucina per più giorni</h1>
-      </div>
+      <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Meal prep" title="Cucina per più giorni" />
       <section className="panel stack" aria-label="Periodo">
         <div className="seg" role="tablist" aria-label="Da quando">
           <button type="button" role="tab" className="seg-btn" aria-selected={!fromTomorrow} onClick={() => setFromTomorrow(false)}>Da oggi</button>
@@ -183,10 +181,7 @@ function SavedPrep({ id, k, actor }) {
 
   return (
     <>
-      <div className="page-head">
-        <span className="eyebrow">Meal prep · cucinato {shortDay(prep.cooked_on)}</span>
-        <h1>{prep.title}</h1>
-      </div>
+      <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow={`Meal prep · cucinato ${shortDay(prep.cooked_on)}`} title={prep.title} />
       <div className="day-macros">
         <div><span className="num">{status.left}</span><small>rimaste</small></div>
         <div><span className="num">{status.total - status.left}</span><small>mangiate</small></div>
@@ -233,7 +228,7 @@ export default function PrepPage() {
   const actor = useActor();
   const k = useKitchen(actor.id);
   return (
-    <section className="stack kitchen">
+    <section className="hf-page hf-flow kitchen">
       <Link to="/cucina" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Cucina</Link>
       {k.loading ? <p className="muted">Caricamento…</p>
         : !k.content ? <p className="muted">Serve un piano alimentare attivo.</p>
