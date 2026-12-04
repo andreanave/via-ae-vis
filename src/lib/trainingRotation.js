@@ -91,8 +91,40 @@ export const setTarget = (exercise, index) => {
   };
 };
 
+// Valori proposti per una serie: quelli della stessa serie nell'ultima seduta, altrimenti dell'ultima serie fatta.
+// Senza storico non propone nulla (l'atleta scrive a mano). Corpo libero senza storico: zavorra 0.
+export const suggestedSet = (prev, index, { bodyweight = false } = {}) => {
+  const s = prev?.sets?.find(x => x.set_index === index) || prev?.sets?.[prev.sets.length - 1];
+  return {
+    load: s?.load ?? (bodyweight ? 0 : null),
+    reps: s?.reps ?? null,
+  };
+};
+
+// Intervallo di ripetizioni prescritto: "10", "8-12", "8–12", "8 - 12", "8/12". Testo libero (AMRAP, "max") = nessun intervallo.
+export const parseRepRange = text => {
+  const m = String(text ?? "").trim().match(/^(\d{1,3})(?:\s*[-–—/]\s*(\d{1,3}))?$/);
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = m[2] === undefined ? a : Number(m[2]);
+  return { min: Math.min(a, b), max: Math.max(a, b) };
+};
+
+// Ripetizioni fuori dall'intervallo: "low", "high" oppure null. Il valore resta comunque quello scritto.
+export const repsOutOfRange = (reps, rangeText) => {
+  const range = parseRepRange(rangeText);
+  if (!range || reps === null || reps === undefined || reps === "") return null;
+  const n = Number(reps);
+  if (!Number.isFinite(n)) return null;
+  if (n < range.min) return "low";
+  if (n > range.max) return "high";
+  return null;
+};
+
 // Timer di recupero basato sull'orario di fine: resta corretto anche se il telefono sospende la pagina.
 export const restRemaining = (endsAt, now = Date.now()) => Math.max(0, Math.ceil((endsAt - now) / 1000));
+// Senza recupero prescritto il timer conta in avanti dall'orario di partenza.
+export const restElapsed = (startedAt, now = Date.now()) => Math.max(0, Math.floor((now - startedAt) / 1000));
 export const formatClock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 // Raggruppa gli esercizi in blocchi: quelli con la stessa lettera (A1, A2) formano un jump set.
