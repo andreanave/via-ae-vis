@@ -10,6 +10,7 @@ import { useTrainingData } from "./useTrainingData.js";
 import RestTimer, { readRest, writeRest } from "./RestTimer.jsx";
 import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
+import AskCoach from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
 import { setGymMode } from "../../ui/theme.js";
@@ -300,12 +301,20 @@ export default function GymSession() {
                 {(() => {
                   const note = w.exercise_notes?.[ex.id] || "";
                   const nid = `exnote-${ex.id}`;
-                  if (readOnly && !note) return null;
+                  if (actor.assisting && !note) return null;
+                  const setsText = Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)).filter(x => x?.done_at)
+                    .map(x => `${num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
+                  const ask = !actor.assisting && <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />;
                   if (!note && !noteOpen[nid]) {
                     return (
-                      <button type="button" className="set-note-btn ex-note-btn" onClick={() => setNoteOpen({ ...noteOpen, [nid]: true })}>
-                        <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />Nota sull'esercizio
-                      </button>
+                      <div className="ex-tools">
+                        {!readOnly && (
+                          <button type="button" className="set-note-btn ex-note-btn" onClick={() => setNoteOpen({ ...noteOpen, [nid]: true })}>
+                            <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />Nota sull'esercizio
+                          </button>
+                        )}
+                        {ask}
+                      </div>
                     );
                   }
                   return (
@@ -314,6 +323,7 @@ export default function GymSession() {
                       <textarea id={nid} className="input" rows={2} readOnly={readOnly} autoFocus={!note}
                         placeholder="Sensazioni, dolori, tecnica: vale per tutto l'esercizio"
                         value={note} onChange={e => saveExerciseNote(ex.id, e.target.value)} />
+                      {ask}
                     </div>
                   );
                 })()}

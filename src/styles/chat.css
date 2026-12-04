@@ -14,3 +14,26 @@
 .schedule-row label { font-size: 0.85rem; color: var(--text-2); white-space: nowrap; }
 .schedule-row .input { width: 100%; min-width: 0; }
 .schedule-row .btn.sm { width: auto; padding: 0 0.75rem; }
+
+/* Risposte citate, vista a post (4/12) */
+.chat-tabs { justify-self: start; }
+.dot-new { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3b5f8a; margin-left: 0.4rem; vertical-align: middle; }
+.msg-quote { display: block; margin-bottom: 0.35rem; padding: 0.3rem 0.6rem; border-left: 2px solid currentColor; opacity: 0.75; font-size: 0.85rem;
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.reply-row { flex-basis: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.6rem; border-left: 2px solid var(--accent); background: var(--surface-2); border-radius: 8px; }
+.reply-row > span { flex: 1; min-width: 0; display: grid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg.flash, .post.flash, .post-replies li.flash { animation: msg-flash 1.6s ease-out; }
+@keyframes msg-flash { 0%, 40% { box-shadow: 0 0 0 3px #3b5f8a; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.posts { display: grid; gap: 0.9rem; }
+.post-new { display: grid; gap: 0.5rem; }
+.post-new .btn { justify-self: end; }
+.post { display: grid; gap: 0.6rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.post-head { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.9rem; }
+.post-context { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.75rem; border-radius: var(--radius); background: var(--surface-2); }
+.post-context > span { display: grid; gap: 0.15rem; }
+.post-sets { font-size: 0.9rem; }
+.post-body { margin: 0; }
+.post-replies { list-style: none; margin: 0; padding: 0 0 0 0.75rem; border-left: 1px solid var(--border); display: grid; gap: 0.45rem; font-size: 0.95rem; }
+.post-replies li.pending { opacity: 0.6; }
+.post-reply { display: flex; gap: 0.5rem; }
+.post-reply .input { flex: 1; min-width: 0; }
