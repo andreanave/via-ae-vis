@@ -2,6 +2,22 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-04 (sera): rifacimento grafico e nuovo riferimento di stile
+
+`main` @ `15987bc`, allineato su `ai/review` con questo aggiornamento.
+
+| PR | Area | Cosa cambia | Da guardare |
+|---|---|---|---|
+| #73 | Grafica e agenda | Nuovo strato grafico `src/styles/v2.css`, caricato per ultimo, con la stessa palette. Contiene: barra laterale verde bosco su computer; menu a comparsa su telefono per il coach; titoli grandi; schede con profondità leggera; pulsanti a pillola; segmenti scuri; tendine con freccia; movimento all'apertura delle pagine. `AppShell` ha la barra laterale al posto della vecchia barra in alto. Il Report dell'atleta si apre con il saluto e il blocco «Adesso»; l'Allenamento con il blocco «Oggi». Agenda completa: calendario Giorno/Settimana/Mese, attività ricorrenti, «questa e le successive» per gli appuntamenti (migrazione `20261204000400`), «Da riprendere al check» nella scheda atleta. | Coerenza fra `v2.css` e i fogli precedenti (regole duplicate o in conflitto), contrasto e focus della barra laterale, movimento con `prefers-reduced-motion`, tap su telefono, RLS e notifiche delle serie di appuntamenti |
+| #74 | Video | «Ho mandato il video» dalla seduta crea un post con il contesto. Il coach vede un badge «video» separato dalla chat, nell'elenco atleti e in agenda. In seduta, toccare il nome dell'esercizio apre il video della tecnica. | Conteggio dei video da guardare, accessibilità del badge, nome dell'esercizio come link |
+
+**Riferimento di stile (Nave, 4/12):** https://hubfit.com/ è lo stile grafico a cui Nave vuole arrivare. Valgono ancora la palette approvata (carta calda, verde bosco #1C3D32) e i font Plus Jakarta Sans e JetBrains Mono. Il riferimento serve per composizione delle pagine, gerarchia, densità delle informazioni, componenti e navigazione.
+
+**Cosa ti chiediamo in più per questo giro**
+
+5. **Confronto con hubfit.com.** Per ciascuna area (Report, Allenamento, Nutrizione, Chat, scheda atleta e Agenda del coach) indica cosa ci separa ancora da quel riferimento. Una proposta per area, con schermata, differenza concreta (layout, gerarchia, componenti, spaziature, navigazione) e intervento suggerito, restando nella palette e nei font del progetto. Niente immagini o testi copiati dal sito.
+6. **Revisione di `v2.css`.** Segnala regole che si annullano a vicenda con `base.css`, elementi che sembrano ancora «generici», problemi di contrasto o di tap.
+
 ## 2026-12-04: rifacimento dai vocali di Nave (30/11 e 4/12)
 
 `main` @ `7165e22`, allineato su `ai/review` con questo aggiornamento.

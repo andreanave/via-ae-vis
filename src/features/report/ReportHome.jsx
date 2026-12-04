@@ -15,6 +15,7 @@ const MOMENTS = [
   { key: "morning", label: "Mattino", hint: "Sonno, energia, peso, intestino", icon: Sunrise },
   { key: "evening", label: "Fine giornata", hint: "Stress, stanchezza, fame e il resto", icon: Moon },
 ];
+const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
 // Valore compatto della cella del giorno.
 const cell = (v, field) => {
@@ -53,8 +54,8 @@ export default function ReportHome() {
   return (
     <section className="stack report-home">
       <div className="page-head">
-        <span className="eyebrow">{dateLabel}</span>
-        <h1>Report</h1>
+        <span className="eyebrow">Report · {dateLabel}</span>
+        <h1>{greeting()}{actor.fullName ? `, ${actor.fullName.split(" ")[0]}` : ""}</h1>
       </div>
       <NextAppointment athleteId={actor.id} />
 
@@ -63,16 +64,17 @@ export default function ReportHome() {
 
       {data && (
         <div className="report-moments">
-          {MOMENTS.filter(m => data.config[m.key].length > 0).map(m => {
+          {MOMENTS.filter(m => data.config[m.key].length > 0).map((m, i, list) => {
             const row = todayRow(m.key);
+            const firstOpen = list.findIndex(x => todayRow(x.key)?.status !== "done");
             const answered = Object.keys(row?.values || {}).length;
             const total = data.config[m.key].length;
             const done = row?.status === "done";
             const Icon = m.icon;
             return (
-              <Link key={m.key} to={`/checkin/${m.key}`} className={`moment-card${done ? " done" : ""}`}>
+              <Link key={m.key} to={`/checkin/${m.key}`} className={`moment-card${done ? " done" : ""}${i === firstOpen ? " next" : ""}`}>
                 <span className="row-icon" aria-hidden="true"><Icon size={20} strokeWidth={1.5} /></span>
-                <span className="what"><strong>{m.label}</strong><small>{done ? `Inviato · ${answered} su ${total}` : answered ? `In corso · ${answered} su ${total}` : m.hint}</small></span>
+                <span className="what">{i === firstOpen && <span className="next-label">Adesso</span>}<strong>{m.label}</strong><small>{done ? `Inviato · ${answered} su ${total}` : answered ? `In corso · ${answered} su ${total}` : m.hint}</small></span>
                 {done ? <Check size={20} strokeWidth={1.5} color="var(--success)" aria-label="Inviato" role="img" /> : <ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" />}
               </Link>
             );
