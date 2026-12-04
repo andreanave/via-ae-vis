@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
+import Band from "../../ui/Band.jsx";
 
 const when = iso => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -26,14 +27,9 @@ export default function NotificationsPage() {
   const unread = (items || []).filter(n => !n.read_at).length;
 
   return (
-    <section className="page narrow">
-      <div className="section-head">
-        <div className="page-head">
-          <span className="eyebrow">{unread ? `${unread} da leggere` : "Tutto letto"}</span>
-          <h1>Notifiche</h1>
-        </div>
-        {unread > 0 && !actor.assisting && <button type="button" className="btn link" onClick={readAll}>Segna come lette</button>}
-      </div>
+    <section className="hf-page hf-flow">
+      <Band eyebrow={unread ? `${unread} da leggere` : "Tutto letto"} title="Notifiche"
+        actions={unread > 0 && !actor.assisting && <button type="button" className="btn sm on-band" onClick={readAll}>Segna come lette</button>} />
       {items === null && <p className="muted">Caricamento…</p>}
       {items?.length === 0 && <div className="notice">Nessuna notifica.</div>}
       {items?.length > 0 && (

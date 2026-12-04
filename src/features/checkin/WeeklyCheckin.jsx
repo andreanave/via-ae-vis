@@ -165,8 +165,8 @@ export default function WeeklyCheckin() {
 
   return (
     <div className="form-page" style={{ gap: "2.5rem" }}>
-    <form onSubmit={confirm} noValidate className="form-page" style={{ maxWidth: "none" }}>
-      <div className="wizard-head">
+    <form onSubmit={confirm} noValidate className="form-page hf-form" style={{ maxWidth: "none" }}>
+      <div className="wizard-head hf-band">
         <div className="wizard-top">
           <Link to="/" className="round-btn" aria-label="Chiudi, la bozza resta salvata"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
           {!readOnly && <span className="num muted">{step + 1} / {steps.length}</span>}

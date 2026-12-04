@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { loadCatalog } from "./trainingApi.js";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
+import Band from "../../ui/Band.jsx";
 
 const blank = { name: "", instructions: "", video_url: "", bodyweight: false };
 
@@ -43,13 +44,9 @@ export default function ExerciseCatalog() {
   const shown = (list || []).filter(e => e.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <section className="page narrow editor">
-      <Link to="/" className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />Atleti</Link>
-      <div className="page-head">
-        <span className="eyebrow">{list ? `${list.length} esercizi` : "Libreria"}</span>
-        <h1>Catalogo esercizi</h1>
-      </div>
-      <p className="muted">Gli esercizi che crei qui si scelgono velocemente quando scrivi una scheda. Gli atleti che segui vedono istruzioni e video.</p>
+    <section className="hf-page hf-flow editor">
+      <Band eyebrow={list ? `${list.length} esercizi` : "Libreria"} title="Catalogo esercizi"
+        sub="Gli esercizi che crei qui si scelgono velocemente quando scrivi una scheda. Gli atleti che segui vedono istruzioni e video." />
       <div className="actions">
         <input className="input" data-grow type="search" placeholder="Cerca" aria-label="Cerca un esercizio" value={query} onChange={e => setQuery(e.target.value)} />
         {!readOnly && <button className="btn ghost" type="button" onClick={() => open(null)}><Plus size={18} strokeWidth={1.5} aria-hidden="true" />Nuovo esercizio</button>}

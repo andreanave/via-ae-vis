@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { formatDay, todayIso } from "../../lib/format.js";
+import Band from "../../ui/Band.jsx";
 
 // Su schermo largo, al posto del riquadro vuoto: la giornata del coach a colpo d'occhio.
 // Numeri dello studio, chi guardare prima e i promemoria in ritardo o di oggi.
@@ -27,17 +28,14 @@ export default function CoachToday({ professionalId, athletes }) {
   const hello = hour < 12 ? "Buongiorno" : hour < 18 ? "Buon pomeriggio" : "Buonasera";
 
   return (
-    <div className="coach-today">
-      <div className="page-head">
-        <span className="eyebrow">{new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}</span>
-        <h1>{hello}</h1>
-      </div>
-
-      <dl className="coach-stats">
-        <div><dt>Atleti</dt><dd className="num">{athletes.length}</dd></div>
-        <div><dt>Da leggere</dt><dd className="num">{toRead}</dd><small>{waiting.length} {waiting.length === 1 ? "atleta" : "atleti"}</small></div>
-        <div className={late ? "warn" : ""}><dt>Promemoria</dt><dd className="num">{tasks ? tasks.length : "—"}</dd><small>{late ? `${late} in ritardo` : "per oggi"}</small></div>
-      </dl>
+    <div className="coach-today hf-flow">
+      <Band eyebrow={new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })} title={hello}>
+        <dl className="coach-stats">
+          <div><dt>Atleti</dt><dd className="num">{athletes.length}</dd></div>
+          <div><dt>Da leggere</dt><dd className="num">{toRead}</dd><small>{waiting.length} {waiting.length === 1 ? "atleta" : "atleti"}</small></div>
+          <div className={late ? "warn" : ""}><dt>Promemoria</dt><dd className="num">{tasks ? tasks.length : "—"}</dd><small>{late ? `${late} in ritardo` : "per oggi"}</small></div>
+        </dl>
+      </Band>
 
       <div className="overview-cols">
         <section className="panel">

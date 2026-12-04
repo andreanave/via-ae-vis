@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeftRight, ChevronLeft, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { componentGrams } from "../../lib/substitution.js";
 import { cookedFromRaw, foodKey, formatFactor, learnYield, METHODS, rawFromCooked, yieldFor, yieldInfo } from "../../lib/kitchen/yields.js";
 import { deleteYield, saveYield } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
+import Band from "../../ui/Band.jsx";
 
 const num = v => Number(String(v).replace(",", "."));
 
@@ -59,14 +59,8 @@ export default function RawCookedPage() {
   };
 
   return (
-    <section className="stack kitchen">
-      <div>
-        <Link to="/cucina" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Cucina</Link>
-        <div className="page-head" style={{ marginTop: "0.5rem" }}>
-          <span className="eyebrow">Pesi in cucina</span>
-          <h1>Crudo e cotto</h1>
-        </div>
-      </div>
+    <section className="hf-page hf-flow kitchen">
+      <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Pesi in cucina" title="Crudo e cotto" />
       <p className="meal-hint">Il piano indica i pesi da crudo. Se hai già cucinato, scrivi quanto pesa il cotto e ti dico a quanto crudo corrisponde.</p>
 
       {foods.length > 0 && (

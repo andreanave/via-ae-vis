@@ -1,15 +1,16 @@
 import { useActor } from "../../lib/assist.jsx";
 import ProgressView from "./ProgressView.jsx";
+import Band from "../../ui/Band.jsx";
 
 // Andamento visto dall'atleta (voce "Andamento" della barra in basso).
 export default function ProgressPage() {
   const actor = useActor();
   return (
-    <section className="stack" style={{ maxWidth: 640, margin: "0 auto", gap: "1.5rem" }}>
-      <div className="page-head">
-        <h1>Andamento</h1>
+    <section className="hf-page">
+      <Band eyebrow="Peso, sonno e passi" title="Andamento" />
+      <div className="hf-cards">
+        <ProgressView athleteId={actor.id} />
       </div>
-      <ProgressView athleteId={actor.id} />
     </section>
   );
 }

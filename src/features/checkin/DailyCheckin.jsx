@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useActor } from "../../lib/assist.jsx";
 import { FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import FieldInput, { parseNumber } from "./FieldInput.jsx";
 import { loadEntries, loadSettings, saveEntry } from "./checkinApi.js";
+import Band from "../../ui/Band.jsx";
 
 const TITLES = { morning: "Check-in del mattino", evening: "Check-out della sera" };
 
@@ -100,20 +100,11 @@ export default function DailyCheckin() {
 
   const isToday = day === todayIso();
   return (
-    <form onSubmit={finish} noValidate className="form-page">
-      <div>
-        <Link to="/" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Report</Link>
-        <div className="page-head" style={{ marginTop: "0.5rem" }}>
-          <span className="eyebrow">
-            {isToday ? "Oggi" : formatDay(day)}
-            <span role="status">
-              {saveState === "saving" ? " · Salvataggio…" : saveState === "saved" ? " · Bozza salvata" : saveState === "error" ? " · Non salvato, riprova" : ""}
-            </span>
-          </span>
-          <h1>{TITLES[moment]}</h1>
-          <p className="muted" style={{ margin: 0 }}>Tutti i campi sono facoltativi.</p>
-        </div>
-      </div>
+    <form onSubmit={finish} noValidate className="form-page hf-form">
+      <Band back={{ to: "/", label: "Report" }} title={TITLES[moment]} sub="Tutti i campi sono facoltativi."
+        eyebrow={<>{isToday ? "Oggi" : formatDay(day)}<span role="status">
+          {saveState === "saving" ? " · Salvataggio…" : saveState === "saved" ? " · Bozza salvata" : saveState === "error" ? " · Non salvato, riprova" : ""}
+        </span></>} />
       {keys.length === 0 && (
         <div className="notice">Il tuo coach non ha ancora scelto cosa chiederti per il {MOMENT_LABELS[moment].toLowerCase()}.</div>
       )}
