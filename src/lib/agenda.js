@@ -56,3 +56,36 @@ export function postponeOptions(today) {
   const toMonday = ((8 - d.getDay()) % 7) || 7;
   return [["Domani", add(1)], ["Lunedì", add(toMonday)], ["Tra una settimana", add(7)]];
 }
+
+// Giorni (YYYY-MM-DD) a partire da day, aggiungendo n giorni di calendario.
+export const shiftDay = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return localDay(d); };
+// Lunedì della settimana di day.
+export const weekStart = day => { const d = new Date(`${day}T12:00:00`); return shiftDay(day, -((d.getDay() + 6) % 7)); };
+// Le 6 settimane (42 giorni, da lunedì) che mostrano il mese di day.
+export function monthGrid(day) {
+  const first = `${day.slice(0, 7)}-01`;
+  const start = weekStart(first);
+  return Array.from({ length: 42 }, (_, i) => shiftDay(start, i));
+}
+export const shiftMonth = (day, n) => { const d = new Date(`${day.slice(0, 7)}-01T12:00:00`); d.setMonth(d.getMonth() + n); return localDay(d); };
+
+// Prossima scadenza di un'attività ricorrente (come il trigger coach_task_next).
+export function taskStep(day, repeat) {
+  if (repeat === "monthly") { const d = new Date(`${day}T12:00:00`); d.setMonth(d.getMonth() + 1); return localDay(d); }
+  return shiftDay(day, repeat === "biweekly" ? 14 : 7);
+}
+// Giorni in cui un'attività cade tra from e to: la scadenza e, se si ripete, le prossime (previste, non ancora create).
+export function taskDays(task, from, to) {
+  if (!task.due_on) return [];
+  const out = [];
+  for (let d = task.due_on, k = 0; d <= to && k < 200; d = taskStep(d, task.repeat), k++) {
+    if (d >= from) out.push({ day: d, planned: k > 0 });
+    if (!task.repeat) break;
+  }
+  return out;
+}
+
+export const REPEAT_LABEL = { weekly: "ogni settimana", biweekly: "ogni due settimane", monthly: "ogni mese" };
+export const TASK_KINDS = [
+  ["task", "Attività"], ["payment", "Pagamento da verificare"], ["nutrition", "Rinnovo dell'alimentazione"], ["note", "Appunto"],
+];

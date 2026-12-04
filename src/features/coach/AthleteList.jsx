@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChartColumn, MessageCircle, NotebookPen, Search } from "lucide-react";
+import { ChartColumn, MessageCircle, NotebookPen, Search, Video } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { MODULE_LABELS } from "../../lib/format.js";
 import { loadAttention } from "../../lib/attention.js";
@@ -40,7 +40,7 @@ export function useCoachAthletes(professionalId) {
   return { athletes, error };
 }
 
-const ORIGIN_ICONS = { chat: MessageCircle, note: NotebookPen, report: ChartColumn };
+const ORIGIN_ICONS = { video: Video, chat: MessageCircle, note: NotebookPen, report: ChartColumn };
 
 const reason = a => a.attention?.reason || (a.pending > 0
   ? `${a.pending} ${a.pending === 1 ? "cosa da fare" : "cose da fare"}`

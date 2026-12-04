@@ -5,7 +5,9 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Bell, ChartColumn, Dumbbell, LogOut, MessageCircle, Moon, Sun, SunMoon, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, LogOut, Menu, MessageCircle, Moon, ShieldCheck, Sun, SunMoon, Users, UtensilsCrossed } from "lucide-react";
+import Sheet from "../ui/Sheet.jsx";
+import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { applyTheme, loadThemePreference, nextTheme, setStudioAccent, themeLabel } from "../ui/theme.js";
@@ -53,43 +55,76 @@ export default function AppShell() {
   const showTabs = !isProfessional && !focused;
   const tabs = TABS.filter(t => !t.module || !modules || modules.has(t.module));
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  // Sezioni del professionista: barra laterale su computer, pannello a comparsa su telefono.
+  const proNav = [
+    { to: "/", label: "Atleti", icon: Users, end: true },
+    { to: "/agenda", label: "Agenda", icon: CalendarDays },
+    { to: "/messaggi", label: "Chat", icon: MessageCircle },
+    { to: "/esercizi", label: "Esercizi", icon: Dumbbell },
+    { to: "/catalogo", label: "Alimenti", icon: Apple },
+    ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
+  ];
+  const athleteExtra = [
+    { to: "/andamento", label: "Andamento", icon: ChartLine },
+    { to: "/cucina", label: "Cucina", icon: CookingPot },
+  ];
+  const nav = isProfessional ? proNav : [...tabs, ...athleteExtra];
+  const Theme = ThemeIcon[theme];
+  const navLinks = (
+    <>
+      {nav.map(({ to, label, icon: Icon, end }) => (
+        <NavLink key={to} to={to} end={end} className="side-link">
+          <Icon strokeWidth={1.6} aria-hidden="true" /><span>{label}</span>
+        </NavLink>
+      ))}
+    </>
+  );
+  const utilities = (
+    <>
+      <NavLink className="side-link" to="/notifiche">
+        <Bell strokeWidth={1.6} aria-hidden="true" /><span>Notifiche</span>
+        {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
+      </NavLink>
+      <button type="button" className="side-link" onClick={cycleTheme}><Theme strokeWidth={1.6} aria-hidden="true" /><span>{themeLabel[theme]}</span></button>
+      <button type="button" className="side-link" onClick={signOut}><LogOut strokeWidth={1.6} aria-hidden="true" /><span>Esci</span></button>
+    </>
+  );
+
   return (
-    <div className="shell">
+    <div className={`shell${isProfessional ? " pro" : " athlete"}${focused ? " focused" : ""}`}>
       {profile?.is_master && viewAs && (
         <div className="assist-banner" role="status">
           <span>Modalità assistenza: stai vedendo l'app come {viewAs.full_name || "utente"} (sola lettura)</span>
           <button className="btn secondary" type="button" onClick={exitAssist}>Esci dall'assistenza</button>
         </div>
       )}
-      <header className={isProfessional ? "topbar" : "topbar athlete-topbar"}>
-        <BrandMark brand={brand} />
-        {isProfessional && (
-          <nav aria-label="Sezioni" className="topnav">
-            <NavLink to="/" end>Atleti</NavLink>
-            <NavLink to="/agenda">Agenda</NavLink>
-            <NavLink to="/messaggi">Chat</NavLink>
-            <NavLink to="/esercizi">Esercizi</NavLink>
-            <NavLink to="/catalogo">Alimenti</NavLink>
-            {profile?.is_master && !viewAs && <NavLink to="/gestione">Gestione</NavLink>}
-          </nav>
-        )}
-        <div style={{ display: "flex", gap: "0.25rem" }}>
-          <NavLink className="icon-btn" to="/notifiche" aria-label={unread ? `Notifiche, ${unread} da leggere` : "Notifiche"} title="Notifiche">
+      <aside className="sidebar" aria-label="Menu">
+        <div className="sidebar-brand"><BrandMark brand={brand} /></div>
+        <nav aria-label="Sezioni" className="side-nav">{navLinks}</nav>
+        <div className="side-nav side-bottom">
+          {utilities}
+          <div className="side-user"><span className="avatar sm" aria-hidden="true">{initials(actor.fullName) || "·"}</span><span>{actor.fullName}</span></div>
+        </div>
+      </aside>
+      {isProfessional && (
+        <header className="mobile-bar">
+          <button type="button" className="icon-btn" aria-label="Apri il menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu strokeWidth={1.5} /></button>
+          <BrandMark brand={brand} />
+          <NavLink className="icon-btn" to="/notifiche" aria-label={unread ? `Notifiche, ${unread} da leggere` : "Notifiche"}>
             <Bell strokeWidth={1.5} aria-hidden="true" />
             {unread > 0 && <span className="badge icon-badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
           </NavLink>
-          <button className="icon-btn" type="button" onClick={cycleTheme} aria-label={themeLabel[theme]} title={themeLabel[theme]}>
-            {(() => { const I = ThemeIcon[theme]; return <I strokeWidth={1.5} aria-hidden="true" />; })()}
-          </button>
-          <button className="icon-btn" type="button" onClick={signOut} aria-label="Esci" title="Esci">
-            <LogOut strokeWidth={1.5} aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+        </header>
+      )}
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
+        <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}</nav>
+      </Sheet>
       <main className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
-        {/* Su telefono l'atleta non ha la barra in alto: notifiche, tema ed esci stanno nel cerchio della Home. */}
+        {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {!isProfessional && TAB_ROOTS.includes(pathname) && <div className="home-profile"><ProfileMenu unread={unread} /></div>}
-        <Outlet />
+        <div className="route" key={pathname.split("/").slice(0, 2).join("/")}><Outlet /></div>
       </main>
       {showTabs && (
         <nav aria-label="Navigazione principale" className="tabbar">

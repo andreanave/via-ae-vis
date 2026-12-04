@@ -5,6 +5,7 @@ import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS } from "../../lib/format.js";
 import TaskList from "./TaskList.jsx";
+import NextCheck from "./NextCheck.jsx";
 import AthleteList, { useCoachAthletes } from "./AthleteList.jsx";
 import CheckinSummary from "../checkin/CheckinSummary.jsx";
 import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
@@ -40,8 +41,11 @@ export default function AthleteCard() {
   const savedNote = useRef("");
   const readOnly = actor.assisting;
   const [sheet, setSheet] = useState(null); // null | "note" | "ask"
+  // /atleti/ID?apri=note (dall'agenda): apre subito note e promemoria.
   const [checkinVersion, setCheckinVersion] = useState(0);
   const [params, setParams] = useSearchParams();
+  const askedOpen = params.get("apri");
+  useEffect(() => { if (askedOpen === "note") setSheet("note"); }, [id, askedOpen]);
   const { athletes } = useCoachAthletes(actor.id);
 
   useEffect(() => {
@@ -128,6 +132,7 @@ export default function AthleteCard() {
 
       {current === "report" && (
         <div className="stack" style={{ gap: "1.25rem" }}>
+          <NextCheck athleteId={id} professionalId={actor.id} readOnly={readOnly} onAdd={() => setSheet("note")} refreshKey={sheet} />
           <section className="panel" aria-labelledby="p-cross">
             <h2 id="p-cross" className="panel-title">Settimana per settimana</h2>
             <CrossChart athleteId={id} />

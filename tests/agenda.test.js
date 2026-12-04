@@ -23,3 +23,18 @@ describe("agenda", () => {
     expect(postponeOptions("2026-12-04")).toEqual([["Domani", "2026-12-05"], ["Lunedì", "2026-12-07"], ["Tra una settimana", "2026-12-11"]]);
   });
 });
+
+import { monthGrid, taskDays, weekStart } from "../src/lib/agenda.js";
+describe("calendario", () => {
+  it("la griglia del mese parte di lunedì e ha 42 giorni", () => {
+    const g = monthGrid("2026-12-17");
+    expect(g[0]).toBe("2026-11-30");
+    expect(g).toHaveLength(42);
+    expect(weekStart("2026-12-06")).toBe("2026-11-30");
+  });
+  it("un'attività mensile cade anche nei mesi dopo, segnata come prevista", () => {
+    expect(taskDays({ due_on: "2026-12-05", repeat: "monthly" }, "2026-12-01", "2027-02-28"))
+      .toEqual([{ day: "2026-12-05", planned: false }, { day: "2027-01-05", planned: true }, { day: "2027-02-05", planned: true }]);
+    expect(taskDays({ due_on: "2026-12-05", repeat: null }, "2026-12-06", "2026-12-31")).toEqual([]);
+  });
+});

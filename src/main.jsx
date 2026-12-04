@@ -6,6 +6,7 @@ import "./styles/base.css";
 import "./styles/giornata.css";
 import "./styles/chat.css";
 import "./styles/cucina.css";
+import "./styles/v2.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import { BRAND } from "./config/brand.js";
