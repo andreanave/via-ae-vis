@@ -4,10 +4,13 @@ name: Solo documenti su ai/review
 # deve essere identico a main (allineamento con un merge di main).
 # - Rami codex/*: solo ai-collaboration/chatgpt-to-claude/.
 # - Questo file si cambia solo da rami claude/*.
-# Gira con pull_request_target: GitHub usa la versione di questo file su main, non quella della PR.
-# Il codice della PR non viene eseguito: si leggono solo i nomi e il contenuto dei file con git.
+# Gira con pull_request: GitHub, sui repository pubblici, blocca pull_request_target per impostazione
+# predefinita. Il codice della PR non viene eseguito: si leggono solo nomi e contenuto
+# dei file con git, con permessi di sola lettura e senza segreti. Solo Nave e Claude possono scrivere
+# sul repository (Codex è in sola lettura), quindi una PR non può riscrivere il controllo di nascosto:
+# le modifiche a questo file restano comunque visibili nella PR e ammesse solo dai rami claude/*.
 on:
-  pull_request_target:
+  pull_request:
     branches: [ai/review]
 
 permissions:
