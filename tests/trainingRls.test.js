@@ -112,3 +112,29 @@ describe("sedute registrate", () => {
     expect(await rows("other", "select kind from schedule_overrides")).toHaveLength(0);
   });
 });
+
+describe("note per esercizio, macchinari e riscaldamento (4/12)", () => {
+  it("la seduta porta le note per esercizio e la scheda il numero di serie di riscaldamento", async () => {
+    const w = uuid(40);
+    await rows("athlete", `insert into workout_logs (id, athlete_id, performed_on, exercise_notes) values ('${w}', '${ids.athlete}', '2026-12-04', '{"x":"gomito ok"}')`);
+    expect((await rows("coach", `select exercise_notes from workout_logs where id = '${w}'`))[0].exercise_notes).toEqual({ x: "gomito ok" });
+    await expect(rows("athlete", `update workout_logs set exercise_notes = '[]' where id = '${w}'`)).rejects.toThrow();
+    await rows("coach", `update session_exercises set warmup_sets = 2 where id = '${exerciseRowId}'`);
+    expect((await rows("athlete", `select warmup_sets from session_exercises where id = '${exerciseRowId}'`))[0].warmup_sets).toBe(2);
+    await expect(rows("coach", `update session_exercises set warmup_sets = 9 where id = '${exerciseRowId}'`)).rejects.toThrow();
+  });
+
+  it("regolazioni macchinari: atleta e coach dell'allenamento scrivono, il nutrizionista e gli estranei no", async () => {
+    await rows("athlete", `insert into machine_settings (athlete_id, exercise_key, exercise_name, body) values ('${ids.athlete}', 'leg press', 'Leg press', 'Schienale 3, piedi alti')`);
+    await rows("coach", `update machine_settings set body = 'Schienale 4', updated_by = '${ids.coach}' where athlete_id = '${ids.athlete}'`);
+    expect(await rows("athlete", "select body from machine_settings")).toEqual([{ body: "Schienale 4" }]);
+    expect(await rows("nutri", "select body from machine_settings")).toHaveLength(0);
+    expect(await rows("other", "select body from machine_settings")).toHaveLength(0);
+    await expect(rows("nutri", `insert into machine_settings (athlete_id, exercise_key, body) values ('${ids.athlete}', 'panca', 'x')`)).rejects.toThrow();
+    await expect(rows("other", `insert into machine_settings (athlete_id, exercise_key, body) values ('${ids.athlete}', 'panca', 'x')`)).rejects.toThrow();
+    await rows("other", `update machine_settings set body = 'hack' where athlete_id = '${ids.athlete}'`);
+    expect(await rows("athlete", "select body from machine_settings")).toEqual([{ body: "Schienale 4" }]);
+    // Chi scrive non può fingersi un altro.
+    await expect(rows("athlete", `insert into machine_settings (athlete_id, exercise_key, body, updated_by) values ('${ids.athlete}', 'panca', 'x', '${ids.coach}')`)).rejects.toThrow();
+  });
+});
