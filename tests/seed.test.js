@@ -47,7 +47,7 @@ const freshDb = async () => {
   return db;
 };
 
-beforeAll(async () => { db = await freshDb(); });
+beforeAll(async () => { db = await freshDb(); }, 60_000);
 
 const totals = async () => ({
   athletes: await count("select count(*) n from care_links"),
@@ -145,5 +145,6 @@ describe("diario dei pasti del seed in date diverse", () => {
       expect(r.item_key.split(".")[0]).toBe(["A", "B", "A", "B", "A", "B", "B"][dow]);
     }
     await local.close();
-  });
+  // Ogni caso crea un database da zero con tutte le migrazioni: su GitHub Actions supera i 5 s di default.
+  }, 60_000);
 });
