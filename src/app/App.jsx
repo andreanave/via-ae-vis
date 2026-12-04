@@ -9,7 +9,7 @@ import AppShell from "./AppShell.jsx";
 import CoachConsole from "../features/coach/CoachConsole.jsx";
 import AthleteCard from "../features/coach/AthleteCard.jsx";
 import Agenda from "../features/coach/Agenda.jsx";
-import AthleteHome from "../features/athlete/AthleteHome.jsx";
+import ReportHome from "../features/report/ReportHome.jsx";
 import MasterConsole from "../features/master/MasterConsole.jsx";
 import DailyCheckin from "../features/checkin/DailyCheckin.jsx";
 import WeeklyCheckin from "../features/checkin/WeeklyCheckin.jsx";
@@ -33,7 +33,7 @@ import RawCookedPage from "../features/kitchen/RawCookedPage.jsx";
 
 function Home() {
   const actor = useActor();
-  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <AthleteHome />;
+  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <ReportHome />;
 }
 
 function Routed() {

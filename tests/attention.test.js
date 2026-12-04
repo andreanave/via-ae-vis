@@ -13,5 +13,6 @@ describe("motivo dell'attenzione", () => {
     expect(attentionFor({ lastCheckinDaysAgo: 5 })).toMatchObject({ reason: "Nessun check-in da 5 giorni", count: 0, urgent: true });
     expect(attentionFor({ lastCheckinDaysAgo: 5, hasCheckin: false, tasks: 2 }).reason).toBe("2 promemoria aperti");
     expect(attentionFor({ lastCheckinDaysAgo: 0 })).toMatchObject({ reason: "", urgent: false });
+    expect(attentionFor({ unread: 2, toAnswer: 1, weeklyDaysAgo: 0 }).origins.map(o => o.key)).toEqual(["chat", "note", "report"]);
   });
 });

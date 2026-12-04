@@ -5,7 +5,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Bell, ChartLine, Dumbbell, House, LogOut, MessageCircle, Moon, Sun, SunMoon, UtensilsCrossed } from "lucide-react";
+import { Bell, ChartColumn, Dumbbell, LogOut, MessageCircle, Moon, Sun, SunMoon, UtensilsCrossed } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { applyTheme, loadThemePreference, nextTheme, setStudioAccent, themeLabel } from "../ui/theme.js";
@@ -25,13 +25,14 @@ function useAthleteModules(athleteId, enabled) {
   return modules;
 }
 
+// Le quattro schede dell'atleta, da sinistra a destra come nel vocale del 30/11.
 const TABS = [
-  { to: "/", label: "Oggi", icon: House, end: true },
+  { to: "/", label: "Report", icon: ChartColumn, end: true },
   { to: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training" },
-  { to: "/alimentazione", label: "Pasti", icon: UtensilsCrossed, module: "nutrition" },
-  { to: "/andamento", label: "Andamento", icon: ChartLine },
+  { to: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition" },
   { to: "/messaggi", label: "Chat", icon: MessageCircle },
 ];
+const TAB_ROOTS = ["/", "/allenamento", "/alimentazione", "/messaggi"];
 
 export default function AppShell() {
   const { signOut, profile } = useAuth();
@@ -87,7 +88,7 @@ export default function AppShell() {
       </header>
       <main className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta non ha la barra in alto: notifiche, tema ed esci stanno nel cerchio della Home. */}
-        {!isProfessional && pathname === "/" && <div className="home-profile"><ProfileMenu unread={unread} /></div>}
+        {!isProfessional && TAB_ROOTS.includes(pathname) && <div className="home-profile"><ProfileMenu unread={unread} /></div>}
         <Outlet />
       </main>
       {showTabs && (
