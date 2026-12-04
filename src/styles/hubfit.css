@@ -25,7 +25,7 @@
 /* Schede: bianche, piatte, compatte */
 .panel, .card, .agenda-side, .hf-card {
   border: 0; border-radius: var(--card-radius); background: var(--surface);
-  box-shadow: 0 1px 2px rgb(20 20 19 / 0.05);
+  box-shadow: var(--shadow-card);
 }
 .panel { padding: 1.1rem 1.15rem; gap: 0.85rem; }
 .panel-title { font-size: 1rem; }
@@ -92,14 +92,14 @@
 .hf-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 .hf-tile {
   display: grid; gap: 0.15rem; justify-items: start; align-content: start; min-height: 108px; padding: 1rem; border: 0; border-radius: var(--card-radius);
-  background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+  background: var(--surface); box-shadow: var(--shadow-card); color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
   transition: transform 140ms var(--spring);
 }
 .hf-tile:active { transform: scale(0.97); }
 .hf-tile .hf-head-icon { margin-bottom: 0.4rem; }
 .hf-tile strong { font-weight: 600; font-size: 0.95rem; }
 .hf-tile small { font-size: 0.78rem; color: var(--text-2); }
-.hf-page .next-appt { border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); padding: 0.9rem 1.1rem; }
+.hf-page .next-appt { border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); padding: 0.9rem 1.1rem; }
 .hf-page .next-appt > svg { background: var(--tint-2); }
 .hf-page .week-row { min-height: 44px; }
 @media (min-width: 481px) and (max-width: 899px) { .hf-band { margin-left: -1.5rem; margin-right: -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; } }
@@ -134,21 +134,21 @@
 .macro.protein .macro-track { background: color-mix(in srgb, var(--c-protein) 20%, var(--surface)); }
 .macro.protein .macro-track > span { background: var(--c-protein); }
 .hf-page .plan-meals { gap: 0.75rem; }
-.hf-page .plan-meal { border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
+.hf-page .plan-meal { border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .hf-page .plan-meal-head strong { font-weight: 600; }
 .hf-page .plan-meal-head .time { padding: 2px 8px; border-radius: 999px; background: var(--tint-2); color: var(--text); font-size: 0.75rem; font-weight: 600; }
-.hf-page .plan-shortcuts .kitchen-tile { border: 0; box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); border-radius: var(--card-radius); }
+.hf-page .plan-shortcuts .kitchen-tile { border: 0; box-shadow: var(--shadow-card); border-radius: var(--card-radius); }
 .hf-page .plan-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 /* ------------------------------------------------------------------ Allenamento */
-.training-home .hf-cards > .now { border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); padding: 1.2rem; }
+.training-home .hf-cards > .now { border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); padding: 1.2rem; }
 .training-home .hf-cards > .now h2 { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.025em; }
-.training-home .hf-cards > :not(.now):not(.notice):not(.row-link) { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
+.training-home .hf-cards > :not(.now):not(.notice):not(.row-link) { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .training-home .row-link { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 1.1rem; color: var(--text); font-weight: 600; text-decoration: none; }
 
 /* ------------------------------------------------------------------ Coach */
 .athlete-items { gap: 6px; }
-.athlete-items a { margin: 0; padding: 0.75rem 0.85rem; gap: 0.75rem; align-items: flex-start; background: var(--surface); border: 0; border-radius: 16px; box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
+.athlete-items a { margin: 0; padding: 0.75rem 0.85rem; gap: 0.75rem; align-items: flex-start; background: var(--surface); border: 0; border-radius: 16px; box-shadow: var(--shadow-card); }
 .athlete-items li + li a { border-top: 0; border-radius: 16px; }
 .athlete-items a:hover { background: var(--surface); box-shadow: 0 4px 14px -8px rgb(20 20 19 / 0.25); }
 .athlete-items a[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -163,7 +163,7 @@
 .status-pill.ok::after { content: "✓"; }
 .origin-badges { align-self: center; }
 .athlete-head h1 { font-weight: 700 !important; }
-.kpis .kpi, .overview .kpi, .week-kpis { border: 0 !important; box-shadow: 0 1px 2px rgb(20 20 19 / 0.05) !important; border-radius: var(--card-radius) !important; }
+.kpis .kpi, .overview .kpi, .week-kpis { border: 0 !important; box-shadow: var(--shadow-card) !important; border-radius: var(--card-radius) !important; }
 .coach-queue li, .coach-today li { border-color: var(--border); }
 /* Chat: bolle più morbide e campo a pillola */
 .bubble, .msg { border-radius: 20px; }
@@ -196,7 +196,7 @@
 .hf-flow > :not(.hf-band) { position: relative; min-width: 0; }
 .hf-cards > .lines, .hf-flow > .lines, .hf-flow > .meal-hint, .hf-flow > p.muted, .hf-flow > .editor-card,
 .hf-flow > .day-macros, .hf-flow > .actions, .hf-flow > form:not(.hf-form), .hf-flow > .hf-box {
-  margin: 0; padding: 0.35rem 1.1rem; border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05);
+  margin: 0; padding: 0.35rem 1.1rem; border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card);
 }
 .hf-flow > p.muted, .hf-flow > .meal-hint, .hf-flow > .actions, .hf-flow > form:not(.hf-form), .hf-flow > .editor-card { padding: 1rem 1.1rem; }
 .hf-flow > .day-macros { padding: 1rem 1.1rem; }
@@ -224,10 +224,10 @@
 /* Check-in: intestazione verde, ogni domanda in una scheda */
 .hf-form { gap: 0.75rem; }
 .hf-form > .hf-band:first-child { margin-bottom: -1.5rem; }
-.hf-form .qfield { position: relative; padding: 1.1rem 1.15rem; border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
+.hf-form .qfield { position: relative; padding: 1.1rem 1.15rem; border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .hf-form .qgroup-title { margin: 0.75rem 0.25rem 0; }
 .hf-form > p.muted, .hf-form > .notice { position: relative; margin: 0; }
-.hf-form > p.muted { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
+.hf-form > p.muted { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .hf-form .stack:has(> .qfield) { position: relative; }
 .wizard-head.hf-band { gap: 0.85rem; padding-bottom: 3rem; }
 .wizard-head.hf-band + * { position: relative; }
@@ -241,7 +241,7 @@
 .wizard-head.hf-band .page-head { margin: 0; }
 .wizard-head.hf-band .eyebrow { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
 .wizard-head.hf-band h1 { padding-right: 0; }
-.form-page:has(> .wizard-head.hf-band) .qfield { padding: 1.1rem 1.15rem; border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
+.form-page:has(> .wizard-head.hf-band) .qfield { padding: 1.1rem 1.15rem; border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); }
 
 /* Chat */
 .chat-page { gap: 0.75rem; max-width: 720px; }
@@ -254,7 +254,7 @@
 
 /* Andamento */
 .hf-cards > .stack { gap: 0.75rem !important; }
-.hf-cards > .stack > section:not(.card) { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
+.hf-cards > .stack > section:not(.card) { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); }
 .hf-cards > .stack > .period-bar { padding: 0.25rem 0.25rem 0; }
 .hf-cards .stat-grid .num-lg { font-weight: 700; }
 
@@ -282,6 +282,6 @@
   .athlete-band { padding: 1.5rem 1.75rem; }
 }
 .hf-cards .chart-grid { gap: 0.75rem; }
-.hf-cards .chart-grid > section { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
-.hf-flow > .split > .stack:first-child { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); align-self: start; }
-.hf-flow > .split > .editor-card { border: 0; border-radius: var(--card-radius); box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); }
+.hf-cards .chart-grid > section { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); }
+.hf-flow > .split > .stack:first-child { padding: 1rem 1.1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); align-self: start; }
+.hf-flow > .split > .editor-card { border: 0; border-radius: var(--card-radius); box-shadow: var(--shadow-card); }
