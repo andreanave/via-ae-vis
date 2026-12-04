@@ -1019,7 +1019,9 @@ input[type="file"]::file-selector-button:hover { border-color: var(--border-stro
 .athlete-head-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .origin-badges { display: flex; gap: 0.3rem; flex: none; }
 .origin-badge { display: inline-flex; align-items: center; gap: 0.2rem; height: 24px; padding: 0 0.45rem; border-radius: 12px; font-size: 0.75rem; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-.origin-badge.chat { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+/* Colori per provenienza, come chiesto nel vocale del 4/12: report rosso, chat e video blu (toni smorzati). */
+.origin-badge.chat { background: #3b5f8a; color: #fff; border-color: transparent; }
+.origin-badge.report { background: #b4533c; color: #fff; border-color: transparent; }
 .coach-chat { display: grid; gap: 1.25rem; }
 @media (min-width: 1100px) { .coach-chat { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; } }
 .chat-embedded { display: grid; gap: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: 0 1rem; }
@@ -1032,3 +1034,86 @@ input[type="file"]::file-selector-button:hover { border-color: var(--border-stro
   .week-row .week-label small { text-align: right; }
   .week-row.head > span:first-child { display: none; }
 }
+
+/* Report: durata del sonno, Bristol per evacuazione, gruppi per argomento */
+.num-field.duration .input { width: 4.2rem; text-align: center; }
+.bristol { display: grid; gap: 0.6rem; }
+.bristol-episodes, .bristol-guide { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.bristol-episodes li, .bristol-guide li { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.bristol-episodes li > span, .bristol-guide li > span { flex: 1; display: grid; }
+.bristol-episodes .icon-btn { margin-left: auto; }
+.bristol-pick { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.bristol-pick button { display: grid; justify-items: center; gap: 2px; padding: 6px 0; min-height: 64px; }
+.bristol-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.bristol-foot .btn.link { display: inline-flex; align-items: center; gap: 0.35rem; }
+.qgroup-title { margin: 1rem 0 -0.25rem; }
+
+/* Incrocio settimanale del coach */
+.cross { display: grid; gap: 0.75rem; }
+.cross-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.8rem; color: var(--text-2); }
+.cross-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.cross-legend .sw { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--accent); }
+.cross-legend .sw.kcal { border-top: 2px dashed var(--text-2); }
+.cross-legend .sw.work { height: 10px; width: 8px; border: 0; background: var(--text-2); opacity: 0.5; border-radius: 2px; }
+.cross-legend .sw.report { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--report, #b4533c); }
+.cross-chart .plan-line { fill: none; stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.cross-chart .work-bar { fill: var(--text-2); opacity: 0.45; }
+.cross-chart .report-dot { fill: var(--report, #b4533c); }
+.cross-chart .kcal-label { text-anchor: start; fill: var(--text-2); }
+.cross-table th, .cross-table td { white-space: nowrap; }
+.cross-chart { min-width: 560px; }
+
+/* Seduta: riscaldamento calcolato, regolazioni macchinario, nota per esercizio */
+.warmup { display: grid; gap: 0.35rem; padding: 0.75rem 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); }
+.warmup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 1.05rem; }
+.warmup-list li::before { content: "↗ "; color: var(--text-2); }
+.machine { display: grid; gap: 0.35rem; }
+.machine label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.machine-btn, .ex-note-btn { justify-self: start; display: inline-flex; align-items: center; gap: 0.35rem; }
+.ex-note { display: grid; gap: 0.35rem; margin-top: 0.5rem; }
+.ex-note textarea { width: 100%; padding: 0.75rem; resize: vertical; }
+.ex-grid .approach { grid-column: span 2; }
+.rep-range-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
+.history-ex-note { margin: 0.25rem 0 0; font-size: 0.9rem; }
+.ex-tools { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.5rem; }
+
+/* Nutrizione: scorciatoie, PDF e menu della settimana */
+.plan-shortcuts { display: grid; gap: 0.5rem; }
+@media (min-width: 700px) { .plan-shortcuts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.plan-pdfs summary { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; min-height: 32px; }
+.plan-pdfs ul { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.plan-pdfs li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.plan-pdfs .badge { margin-left: 0.4rem; }
+.menu-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.menu-day { display: grid; gap: 0.6rem; }
+.menu-meal ul { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
+.menu-pick, .menu-option { font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0.35rem 0; cursor: pointer; border-bottom: 1px dashed var(--border-strong); min-height: 40px; width: 100%; }
+.menu-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.menu-option { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-height: 48px; }
+.menu-option[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* Agenda del coach: colonna principale e colonna "Atleti da seguire" */
+.agenda-split { display: grid; gap: 1.5rem; }
+@media (min-width: 1024px) { .agenda-split { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .agenda-side { position: sticky; top: 1rem; } }
+.agenda-main { display: grid; min-width: 0; }
+.agenda-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
+.agenda-late { border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); }
+.agenda-late .lines > .task { gap: 0.75rem; }
+.agenda-side { display: grid; gap: 0.75rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.agenda-side .panel-title { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.agenda-day { display: grid; gap: 0.25rem; padding: 0.5rem 0; border-top: 1px solid var(--border); }
+.agenda-day:first-of-type { border-top: 0; }
+.agenda-day > .btn.link { justify-self: start; min-height: 32px; padding: 0; }
+.appts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.appt { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 1rem; padding: 0.6rem 0.9rem; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.appt:hover { background: var(--surface-2); }
+.appt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.appt-time { font-size: 1.05rem; min-width: 3.2rem; }
+.appt-main { flex: 1; display: grid; gap: 0.1rem; min-width: 0; }
+.appt-main small { font-size: 0.8rem; }
+.appt-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.appt-when > :first-child { grid-column: 1 / -1; }
+.appt-when .input { width: 100%; min-width: 0; }
+.appt-form .inline-check { display: flex; gap: 0.75rem; align-items: flex-start; font-size: 0.9rem; }
+.next-appt { display: flex; align-items: center; gap: 1rem; }
+.next-appt .appt-main strong { font-size: 1rem; }

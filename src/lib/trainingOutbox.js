@@ -1,7 +1,7 @@
 // Coda locale delle sedute: tutto viene salvato prima sul telefono e inviato quando c'è rete.
 // Gli id sono generati qui, quindi reinviare gli stessi dati aggiorna le righe invece di duplicarle.
 
-const WORKOUT_COLUMNS = ["id", "athlete_id", "program_id", "session_id", "session_name", "performed_on", "status", "notes", "started_at", "finished_at", "client_updated_at"];
+const WORKOUT_COLUMNS = ["id", "athlete_id", "program_id", "session_id", "session_name", "performed_on", "status", "notes", "exercise_notes", "started_at", "finished_at", "client_updated_at"];
 const SET_COLUMNS = ["id", "workout_id", "session_exercise_id", "exercise_name", "set_index", "load", "reps", "note", "done_at", "client_updated_at"];
 const pick = (row, cols) => Object.fromEntries(cols.filter(c => row[c] !== undefined).map(c => [c, row[c]]));
 

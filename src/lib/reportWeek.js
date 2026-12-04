@@ -22,9 +22,11 @@ export function weekTable(config, entries, weekEnd) {
 export function averageText(row, format) {
   const { field, value, count } = row;
   const noun = field.countLabel || "giorni";
-  const one = noun === "pesate" ? "pesata" : noun === "giorni" ? "giorno" : noun;
-  if (field.type === "text" || field.agg === "none") return count ? `${count} ${count === 1 ? "nota" : "note"}` : "Nessuna nota";
+  const one = { pesate: "pesata", giorni: "giorno", evacuazioni: "evacuazione" }[noun] || noun;
+  if (field.type === "text") return count ? `${count} ${count === 1 ? "nota" : "note"}` : "Nessuna nota";
+  if (field.type === "choice") return count ? `${count} ${count === 1 ? "giorno segnato" : "giorni segnati"}` : "Niente da segnalare";
   if (value === null || value === undefined) return field.key === "weight" ? "Nessuna pesata questa settimana" : "Nessun dato questa settimana";
+  if (field.agg === "none") return count ? `${count} ${count === 1 ? "giorno" : "giorni"}` : "Nessun dato";
   const unit = field.unit && field.type !== "scale" ? ` ${field.unit}` : field.type === "scale" ? ` / ${field.max}` : "";
   const verb = field.agg === "sum" ? "in totale" : "di media";
   return `${format(value, field)}${unit} ${verb} · ${count} ${count === 1 ? one : noun}`;

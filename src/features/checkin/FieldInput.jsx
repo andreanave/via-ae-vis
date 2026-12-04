@@ -1,4 +1,8 @@
-import { BRISTOL_TYPES } from "../../lib/checkinFields.js";
+import { useState } from "react";
+import { BookOpen, X } from "lucide-react";
+import { BRISTOL_NONE, BRISTOL_TYPES, bristolList } from "../../lib/checkinFields.js";
+import BristolIcon from "../../ui/BristolIcon.jsx";
+import Sheet from "../../ui/Sheet.jsx";
 
 // Converte "72,4" in 72.4. Restituisce "" per un campo vuoto (diverso da zero).
 export const parseNumber = text => {
@@ -34,28 +38,21 @@ export default function FieldInput({ field, value, onChange, id, invalid, descri
       </div>
     );
   }
-  if (field.type === "bristol") {
-    const options = [];
-    for (let n = field.min; n <= field.max; n += 1) options.push(n);
+  if (field.type === "bristol") return <BristolInput id={id} value={value} onChange={onChange} readOnly={readOnly} describedBy={describedBy} />;
+  if (field.type === "choice") {
     return (
-      <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
-        <div className="seg-scale" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-          {options.map(n => (
-            <button key={n} type="button" role="radio" aria-checked={value === n} disabled={readOnly}
-              title={BRISTOL_TYPES[n]} onClick={() => onChange(value === n ? "" : n)}>
-              {n}
-            </button>
-          ))}
-        </div>
-        {value !== "" && value !== undefined && value !== null && (
-          <div className="muted" style={{ fontSize: "0.9rem", marginTop: 4 }}>Tipo {value}: {BRISTOL_TYPES[value]}</div>
-        )}
+      <div className="chips" role="radiogroup" aria-labelledby={`${id}-label`}>
+        {Object.entries(field.options).map(([k, label]) => (
+          <button key={k} type="button" role="radio" className="chip" aria-checked={value === k} aria-pressed={value === k} disabled={readOnly}
+            onClick={() => onChange(value === k ? "" : k)}>{label}</button>
+        ))}
       </div>
     );
   }
+  if (field.format === "duration") return <DurationInput id={id} value={value} onChange={onChange} readOnly={readOnly} invalid={invalid} describedBy={describedBy} />;
   if (field.type === "text") {
     return (
-      <textarea id={id} className="input" rows={3} readOnly={readOnly} aria-invalid={invalid || undefined} aria-describedby={describedBy}
+      <textarea id={id} className="input" rows={3} readOnly={readOnly} placeholder={field.placeholder} aria-invalid={invalid || undefined} aria-describedby={describedBy}
         style={{ width: "100%", padding: "0.75rem", resize: "vertical" }}
         value={value ?? ""} onChange={e => onChange(e.target.value)} />
     );
@@ -80,6 +77,86 @@ export default function FieldInput({ field, value, onChange, id, invalid, descri
       {fine && <button type="button" className="step-btn" aria-label={`Più ${String(field.step).replace(".", ",")} ${field.unit || ""}`}
         disabled={empty && STEP_START[field.key] === undefined} onClick={() => stepBy(1)}>+</button>}
       {field.unit && <span className="muted unit">{field.unit}</span>}
+    </div>
+  );
+}
+
+// Ore e minuti in due campi; il valore salvato resta in ore decimali (7 h 30 min = 7,5).
+function DurationInput({ id, value, onChange, readOnly, invalid, describedBy }) {
+  const n = parseNumber(value);
+  const has = n !== "" && !Number.isNaN(n);
+  let h = has ? Math.floor(n) : ""; let m = has ? Math.round((n - Math.floor(n)) * 60) : "";
+  if (m === 60) { h += 1; m = 0; }
+  const emit = (hh, mm) => {
+    if (hh === "" && mm === "") { onChange(""); return; }
+    const total = (Number(hh) || 0) + (Number(mm) || 0) / 60;
+    onChange(Math.round(total * 100) / 100);
+  };
+  const step = dir => { const base = has ? n : 7; emit(Math.max(0, Math.min(24, base + dir * 0.25)), ""); };
+  const clean = t => t.replace(/[^0-9]/g, "").slice(0, 2);
+  return (
+    <div className="num-field stepper duration">
+      {!readOnly && <button type="button" className="step-btn" aria-label="Meno 15 minuti" onClick={() => step(-1)}>−</button>}
+      <input id={id} className="input num" inputMode="numeric" autoComplete="off" readOnly={readOnly} aria-label="Ore"
+        aria-invalid={invalid || undefined} aria-describedby={describedBy} value={h}
+        onChange={e => emit(clean(e.target.value), m)} />
+      <span className="muted unit">h</span>
+      <input className="input num" inputMode="numeric" autoComplete="off" readOnly={readOnly} aria-label="Minuti" value={m}
+        onChange={e => { const t = clean(e.target.value); emit(h, t === "" ? "" : Math.min(59, Number(t))); }} />
+      <span className="muted unit">min</span>
+      {!readOnly && <button type="button" className="step-btn" aria-label="Più 15 minuti" onClick={() => step(1)}>+</button>}
+    </div>
+  );
+}
+
+// Bristol: ogni tocco aggiunge un'evacuazione; "Nessuna evacuazione" è una risposta, diversa dal non rispondere.
+function BristolInput({ id, value, onChange, readOnly, describedBy }) {
+  const [guide, setGuide] = useState(false);
+  const list = bristolList(value);
+  const none = value === BRISTOL_NONE;
+  const add = n => onChange([...list, n]);
+  const remove = i => { const next = list.filter((_, j) => j !== i); onChange(next.length ? next : ""); };
+  return (
+    <div className="bristol" aria-describedby={describedBy}>
+      {list.length > 0 && (
+        <ul className="bristol-episodes" aria-label="Evacuazioni segnate">
+          {list.map((n, i) => (
+            <li key={i}>
+              <BristolIcon type={n} size={36} />
+              <span><strong className="num">Tipo {n}</strong><small className="muted">{BRISTOL_TYPES[n]}</small></span>
+              {!readOnly && <button type="button" className="icon-btn" aria-label={`Togli l'evacuazione ${i + 1}`} onClick={() => remove(i)}><X size={18} strokeWidth={1.5} /></button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!readOnly && (
+        <>
+          <span className="muted hint" id={`${id}-how`}>{list.length ? "Un'altra? Tocca il tipo." : "Tocca il tipo per ogni evacuazione di oggi."}</span>
+          <div className="seg-scale bristol-pick" role="group" aria-labelledby={`${id}-label`}>
+            {[1, 2, 3, 4, 5, 6, 7].map(n => (
+              <button key={n} type="button" title={BRISTOL_TYPES[n]} aria-label={`Tipo ${n}: ${BRISTOL_TYPES[n]}`} onClick={() => add(n)}>
+                <BristolIcon type={n} size={30} /><span className="num">{n}</span>
+              </button>
+            ))}
+          </div>
+          <div className="bristol-foot">
+            <button type="button" className="chip" aria-pressed={none} onClick={() => onChange(none ? "" : BRISTOL_NONE)}>Nessuna evacuazione</button>
+            <button type="button" className="btn link" onClick={() => setGuide(true)}><BookOpen size={16} strokeWidth={1.5} aria-hidden="true" />Guida ai tipi</button>
+          </div>
+        </>
+      )}
+      {readOnly && none && <span className="muted">Nessuna evacuazione</span>}
+      <Sheet open={guide} onClose={() => setGuide(false)} title="Scala di Bristol">
+        <p className="muted" style={{ marginTop: 0 }}>Scegli il disegno che somiglia di più. 3 e 4 sono i tipi ideali; 1-2 indicano stitichezza, 6-7 feci troppo molli.</p>
+        <ul className="bristol-guide">
+          {[1, 2, 3, 4, 5, 6, 7].map(n => (
+            <li key={n}>
+              <BristolIcon type={n} size={64} />
+              <span><strong className="num">Tipo {n}</strong><small className="muted">{BRISTOL_TYPES[n]}</small></span>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
     </div>
   );
 }

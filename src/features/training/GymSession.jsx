@@ -9,6 +9,9 @@ import { parseNumber } from "../checkin/FieldInput.jsx";
 import { useTrainingData } from "./useTrainingData.js";
 import RestTimer, { readRest, writeRest } from "./RestTimer.jsx";
 import SyncNotice from "./SyncNotice.jsx";
+import MachineSettings from "./MachineSettings.jsx";
+import AskCoach from "./AskCoach.jsx";
+import { warmupSets } from "../../lib/warmup.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
 import { setGymMode } from "../../ui/theme.js";
 
@@ -124,6 +127,16 @@ export default function GymSession() {
     scheduleSync();
   };
 
+  // Una nota per esercizio (non per serie): resta con la seduta e la vede il coach.
+  const saveExerciseNote = (exId, text) => {
+    const notes = { ...(outbox.get(workoutId)?.workout?.exercise_notes || {}), [exId]: text };
+    if (!text) delete notes[exId];
+    outbox.putWorkout({ id: workoutId, exercise_notes: notes });
+    setEntry(outbox.get(workoutId));
+    data.setPending(outbox.pendingCount());
+    scheduleSync();
+  };
+
   const doneCount = Object.values(entry.sets).filter(s => !s.deleted && s.done_at).length;
   const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0);
 
@@ -200,7 +213,7 @@ export default function GymSession() {
                 {infoOpen[ex.id] && <p className="pre muted">{info.instructions}</p>}
                 <dl className="gym-spec">
                   <div><dt>Serie</dt><dd className="num">{ex.sets}×{ex.reps || "—"}</dd></div>
-                  <div><dt>{ex.load ? "Carico" : "Tempo"}</dt><dd className="num">{ex.load || ex.tempo || "—"}</dd></div>
+                  <div><dt>{ex.load ? "Approccio" : "TUT"}</dt><dd className="num">{ex.load || ex.tempo || "—"}</dd></div>
                   <div><dt>RIR</dt><dd className="num">{ex.rir || "—"}</dd></div>
                   <div><dt>Recupero</dt><dd className="num">{restLabel(ex)}</dd></div>
                 </dl>
@@ -210,6 +223,23 @@ export default function GymSession() {
                     <p className="pre">{ex.film && <strong>Filma: {ex.film}. </strong>}{ex.notes}</p>
                   </div>
                 )}
+
+                <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.assisting} />
+
+                {ex.warmup_sets > 0 && !ex.bodyweight && (() => {
+                  // Carico allenante: quello scritto nella prima serie, altrimenti quello proposto dall'ultima seduta.
+                  const first = findSet(ex, 0);
+                  const work = first?.load ?? suggestedSet(prev, 0, { bodyweight: ex.bodyweight }).load;
+                  const ramp = warmupSets(work, ex.warmup_sets);
+                  return (
+                    <div className="warmup" aria-label="Riscaldamento">
+                      <span className="eyebrow">Riscaldamento{work ? ` · da ${num(work)} kg` : ""}</span>
+                      {ramp.length
+                        ? <ol className="warmup-list">{ramp.map((r, k) => <li key={k} className="num">{num(r.load)} kg × {r.reps}</li>)}</ol>
+                        : <span className="muted hint">Scrivi il carico della prima serie: calcolo io le {ex.warmup_sets} serie di riscaldamento.</span>}
+                    </div>
+                  );
+                })()}
 
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
                   <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
@@ -255,25 +285,48 @@ export default function GymSession() {
                             {outOfRange === "low" ? `Sotto il minimo prescritto (${target.reps}).` : `Sopra il massimo prescritto (${target.reps}).`} Resta salvato il numero che hai scritto.
                           </p>
                         )}
-                        {(target.rir || target.note || s?.note || noteOpen[id] || !readOnly) && (
+                        {(target.rir || target.note || s?.note) && (
                           <div className="set-sub">
                             <span className="set-sub-line">
                               {(target.rir || target.note) && <span className="muted">{[target.rir && `RIR ${target.rir}`, target.note].filter(Boolean).join(" · ")}</span>}
-                              {!readOnly && !noteOpen[id] && !s?.note && (
-                                <button type="button" className="set-note-btn" aria-label={`Aggiungi una nota alla serie ${i + 1}`}
-                                  onClick={() => setNoteOpen({ ...noteOpen, [id]: true })}><Pencil size={14} strokeWidth={1.5} aria-hidden="true" />Nota</button>
-                              )}
                             </span>
-                            {(noteOpen[id] || s?.note) && (
-                              <input className="input set-note" aria-label={`Nota serie ${i + 1}`} placeholder="Nota sulla serie" readOnly={readOnly}
-                                value={s?.note || ""} onChange={e => writeSet(ex, i, { note: e.target.value })} />
-                            )}
+                            {s?.note && <span className="muted hint">Nota: {s.note}</span>}
                           </div>
                         )}
                       </div>
                     );
                   })}
                 </div>
+
+                {(() => {
+                  const note = w.exercise_notes?.[ex.id] || "";
+                  const nid = `exnote-${ex.id}`;
+                  if (actor.assisting && !note) return null;
+                  const setsText = Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)).filter(x => x?.done_at)
+                    .map(x => `${num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
+                  const ask = !actor.assisting && <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />;
+                  if (!note && !noteOpen[nid]) {
+                    return (
+                      <div className="ex-tools">
+                        {!readOnly && (
+                          <button type="button" className="set-note-btn ex-note-btn" onClick={() => setNoteOpen({ ...noteOpen, [nid]: true })}>
+                            <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />Nota sull'esercizio
+                          </button>
+                        )}
+                        {ask}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="ex-note">
+                      <label htmlFor={nid} className="eyebrow">Nota sull'esercizio</label>
+                      <textarea id={nid} className="input" rows={2} readOnly={readOnly} autoFocus={!note}
+                        placeholder="Sensazioni, dolori, tecnica: vale per tutto l'esercizio"
+                        value={note} onChange={e => saveExerciseNote(ex.id, e.target.value)} />
+                      {ask}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}
