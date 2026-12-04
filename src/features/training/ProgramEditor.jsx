@@ -9,6 +9,8 @@ import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } fr
 import WorkoutHistory from "./WorkoutHistory.jsx";
 import { ArrowDown, ArrowUp, ChevronLeft, X } from "lucide-react";
 
+// Approcci più usati (vocale 4/12): si sceglie dall'elenco o si scrive liberamente.
+const APPROACHES = ["Carico fisso", "Target set", "Back off", "Top set + back off", "Piramidale", "Rest-pause", "Myo-reps", "Drop set", "Cluster", "Corpo libero"];
 const STATUS = { draft: "Bozza", active: "Attiva", archived: "Archiviata" };
 const LETTERS = "ABCDEFGHIJ";
 // Lunedì primo nella scelta dei giorni.
@@ -72,7 +74,7 @@ export default function ProgramEditor({ embedded = false }) {
   const setName = (si, ei, name) => {
     const hit = byName[name.trim().toLowerCase()];
     updateEx(si, ei, hit
-      ? { name: hit.name, exercise_id: hit.id, video_url: hit.video_url || "", bodyweight: hit.bodyweight, load: hit.bodyweight && !draft.sessions[si].exercises[ei].load ? "Corpo libero" : draft.sessions[si].exercises[ei].load }
+      ? { name: hit.name, exercise_id: hit.id, video_url: "", bodyweight: hit.bodyweight, load: hit.bodyweight && !draft.sessions[si].exercises[ei].load ? "Corpo libero" : draft.sessions[si].exercises[ei].load }
       : { name, exercise_id: null });
   };
 
@@ -180,6 +182,7 @@ export default function ProgramEditor({ embedded = false }) {
               </div>
 
               <datalist id="catalog-names">{catalog.map(c => <option key={c.id} value={c.name} />)}</datalist>
+              <datalist id="approach-list">{APPROACHES.map(a => <option key={a} value={a} />)}</datalist>
 
               {draft.sessions.map((s, si) => (
                 <div key={s.id} className="editor-card">
@@ -215,20 +218,61 @@ export default function ProgramEditor({ embedded = false }) {
                           )}
                         </div>
                         <div className="ex-grid">
-                          {[["sets", "Serie", "numeric"], ["reps", "Ripetizioni", "text"], ["load", "Carico", "text"], ["tempo", "Tempo (TUT)", "text"], ["rir", "RIR", "text"], ["rest_seconds", "Recupero (s)", "numeric"]].map(([f, label, mode]) => (
+                          <div className="set-field approach">
+                            <label htmlFor={fid("load")}>Approccio</label>
+                            <input id={fid("load")} className="input" list="approach-list" placeholder="Scegli o scrivi" readOnly={readOnly}
+                              value={ex.load ?? ""} onChange={e => updateEx(si, ei, { load: e.target.value })} />
+                          </div>
+                          <div className="set-field">
+                            <label htmlFor={fid("sets")}>Serie</label>
+                            <input id={fid("sets")} className="input num" inputMode="numeric" readOnly={readOnly} value={ex.sets ?? ""}
+                              onChange={e => updateEx(si, ei, { sets: e.target.value.replace(/[^\d]/g, "") })} />
+                          </div>
+                          {(() => {
+                            // Range di ripetizioni come minimo e massimo; resta salvato come "6-8" (o "10" se uguali).
+                            const m = String(ex.reps || "").match(/^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/);
+                            const free = ex.reps && !m;
+                            const lo = m ? m[1] : "", hi = m ? (m[2] || m[1]) : "";
+                            const setRange = (a, b) => updateEx(si, ei, { reps: !a && !b ? "" : !b || a === b ? a || b : !a ? b : `${a}-${b}` });
+                            return free ? (
+                              <div className="set-field">
+                                <label htmlFor={fid("reps")}>Ripetizioni</label>
+                                <input id={fid("reps")} className="input num" readOnly={readOnly} value={ex.reps} onChange={e => updateEx(si, ei, { reps: e.target.value })} />
+                              </div>
+                            ) : (
+                              <div className="set-field rep-range">
+                                <label htmlFor={fid("reps")}>Rip. min – max</label>
+                                <span className="rep-range-inputs">
+                                  <input id={fid("reps")} className="input num" inputMode="numeric" aria-label="Ripetizioni minime" readOnly={readOnly} value={lo}
+                                    onChange={e => setRange(e.target.value.replace(/[^\d]/g, ""), hi)} />
+                                  <input className="input num" inputMode="numeric" aria-label="Ripetizioni massime" readOnly={readOnly} value={hi === lo && !m?.[2] ? "" : hi}
+                                    placeholder={lo || ""} onChange={e => setRange(lo, e.target.value.replace(/[^\d]/g, ""))} />
+                                </span>
+                              </div>
+                            );
+                          })()}
+                          {[["rir", "RIR", "text"], ["tempo", "TUT", "text"], ["rest_seconds", "Recupero (s)", "numeric"]].map(([f, label, mode]) => (
                             <div key={f} className="set-field">
                               <label htmlFor={fid(f)}>{label}</label>
                               <input id={fid(f)} className="input num" inputMode={mode} readOnly={readOnly} value={ex[f] ?? ""}
                                 onChange={e => updateEx(si, ei, { [f]: mode === "numeric" ? e.target.value.replace(/[^\d]/g, "") : e.target.value })} />
                             </div>
                           ))}
+                          <div className="set-field">
+                            <label htmlFor={fid("warmup")}>Riscaldamento</label>
+                            <select id={fid("warmup")} className="input" disabled={readOnly || ex.bodyweight} value={ex.warmup_sets ?? 0}
+                              onChange={e => updateEx(si, ei, { warmup_sets: Number(e.target.value) })}>
+                              <option value={0}>Nessuna serie</option>
+                              {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} {n === 1 ? "serie" : "serie"} calcolate</option>)}
+                            </select>
+                          </div>
                         </div>
                         <div className="ex-grid wide">
                           <input className="input" aria-label="Note dell'esercizio" placeholder="Note (tecnica, varianti…)" readOnly={readOnly}
                             value={ex.notes} onChange={e => updateEx(si, ei, { notes: e.target.value })} />
                           <input className="input" aria-label="Cosa filmare" placeholder="Da filmare (es. ultima serie di lato)" readOnly={readOnly}
                             value={ex.film} onChange={e => updateEx(si, ei, { film: e.target.value })} />
-                          <input className="input" aria-label="Link al video" placeholder="Link al video https://" inputMode="url" readOnly={readOnly}
+                          <input className="input" aria-label="Link al video" placeholder={ex.exercise_id && catalog.find(c => c.id === ex.exercise_id)?.video_url ? "Video dalla libreria (scrivi qui per cambiarlo)" : "Link al video https://"} inputMode="url" readOnly={readOnly}
                             value={ex.video_url || ""} onChange={e => updateEx(si, ei, { video_url: e.target.value })} />
                         </div>
                         <div className="actions">
