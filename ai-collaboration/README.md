@@ -33,6 +33,7 @@ email personali, percorsi locali del PC. Vedi `SECURITY.md`.
 | File | Contenuto | Chi lo aggiorna |
 | --- | --- | --- |
 | `PROJECT_CONTEXT.md` | Onboarding: prodotto, ruoli, architettura, regole | Claude |
+| `AGGIORNAMENTI.md` | Cosa è entrato su main, PR per PR, e cosa rivedere nel giro corrente | Claude |
 | `PROJECT_STATUS.md` | Stato al commit esaminato | Claude, a ogni giro |
 | `ROADMAP.md` | Prossimi passi | Claude |
 | `BACKLOG.md` | Idee aperte, con chi le ha proposte | Entrambi |
