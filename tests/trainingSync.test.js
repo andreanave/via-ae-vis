@@ -38,6 +38,16 @@ const makeClient = gate => ({
         return { error: null };
       } catch (error) { return { error }; }
     },
+    // Lettura dopo l'invio: select(colonne).eq(colonna, valore).
+    select: cols => ({
+      eq: async (col, value) => {
+        await gate?.promise;
+        try {
+          const { rows } = await db.query(`select ${cols} from ${table} where ${col} = $1`, [value]);
+          return { data: rows.map(r => ({ ...r, client_updated_at: r.client_updated_at?.toISOString?.() ?? r.client_updated_at, load: r.load == null ? r.load : Number(r.load) })), error: null };
+        } catch (error) { return { data: null, error }; }
+      },
+    }),
     delete: () => ({
       in: async (col, ids) => {
         await gate?.promise;
@@ -161,5 +171,43 @@ describe("due dispositivi indipendenti sulla stessa seduta", () => {
     ctx.gateB.open(); expect((await pb).failed).toBe(0);
     ctx.gateA.open(); expect((await pa).failed).toBe(0);
     await expectNewest(ctx);
+  });
+});
+
+describe("dopo uno scarto del server la copia locale si allinea", () => {
+  it("server a 10, telefono a 8: dopo l'invio il telefono mostra 10 e una nota non riporta il server a 8", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const w = uuid(), s = uuid();
+    const a = createOutbox(ATHLETE, memory()), b = createOutbox(ATHLETE, memory());
+    at("2026-11-30T10:00:01Z");
+    a.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-11-30", status: "in_progress" });
+    a.putSet(w, { id: s, set_index: 0, load: 80, reps: 8 });
+    at("2026-11-30T10:00:02Z");
+    b.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-11-30", status: "in_progress" });
+    b.putSet(w, { id: s, set_index: 0, load: 80, reps: 10 });
+    await b.flush(makeClient());
+    expect((await a.flush(makeClient())).failed).toBe(0); // il server scarta A senza errore
+    expect((await serverSet(s)).reps).toBe(10);
+    expect(a.pendingCount()).toBe(0);
+    expect(a.get(w).sets[s].reps).toBe(10); // prima della correzione restava 8
+    // A modifica solo la nota: il server deve restare a 10.
+    at("2026-11-30T10:00:05Z");
+    a.putSet(w, { ...a.get(w).sets[s], note: "presa larga" });
+    await a.flush(makeClient());
+    const row = (await db.query("select reps, note from set_logs where id = $1", [s])).rows[0];
+    expect(row).toEqual({ reps: 10, note: "presa larga" });
+  });
+
+  it("se la rilettura non riesce la seduta resta da inviare", async () => {
+    const w = uuid(), s = uuid();
+    const box = createOutbox(ATHLETE, memory());
+    box.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-11-30", status: "in_progress" });
+    box.putSet(w, { id: s, set_index: 0, reps: 7 });
+    const real = makeClient();
+    const noRead = { from: t => ({ ...real.from(t), select: () => ({ eq: async () => ({ data: null, error: new Error("rete") }) }) }) };
+    expect((await box.flush(noRead)).failed).toBe(1);
+    expect(box.pendingCount()).toBe(1);
+    await box.flush(makeClient());
+    expect(box.pendingCount()).toBe(0);
   });
 });
