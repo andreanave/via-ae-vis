@@ -10,7 +10,7 @@ import { useTrainingData } from "./useTrainingData.js";
 import RestTimer, { readRest, writeRest } from "./RestTimer.jsx";
 import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
-import AskCoach from "./AskCoach.jsx";
+import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
 import { setGymMode } from "../../ui/theme.js";
@@ -198,7 +198,8 @@ export default function GymSession() {
               <div key={ex.id} className="gym-ex">
                 <div className="gym-ex-head">
                   {ex.group_label && <span className="num tag">{ex.group_label}</span>}
-                  <h1>{ex.name}</h1>
+                  {/* Vocale 30/11: il video si apre toccando il nome dell'esercizio. */}
+                  <h1>{video ? <a className="ex-name-link" href={video} target="_blank" rel="noreferrer">{ex.name}<PlayCircle strokeWidth={1.5} aria-label="Guarda il video" /></a> : ex.name}</h1>
                   {(video || info?.instructions) && (
                     <div className="gym-links">
                       {video && <a href={video} target="_blank" rel="noreferrer"><PlayCircle size={16} strokeWidth={1.5} aria-hidden="true" />Guarda la tecnica</a>}
@@ -304,7 +305,10 @@ export default function GymSession() {
                   if (actor.assisting && !note) return null;
                   const setsText = Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)).filter(x => x?.done_at)
                     .map(x => `${num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
-                  const ask = !actor.assisting && <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />;
+                  const ask = !actor.assisting && (<>
+                    <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />
+                    {ex.film && <VideoSent athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />}
+                  </>);
                   if (!note && !noteOpen[nid]) {
                     return (
                       <div className="ex-tools">

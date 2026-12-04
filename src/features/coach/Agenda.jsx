@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlarmClock, CalendarClock, CalendarDays, CalendarPlus, ChartColumn, ChevronLeft, ChevronRight, ListPlus, ListTodo,
-  MessageCircle, NotebookPen, Repeat, Search, StickyNote, UserRound, UtensilsCrossed, Wallet,
+  MessageCircle, NotebookPen, Repeat, Search, StickyNote, UserRound, UtensilsCrossed, Video, Wallet,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
@@ -20,6 +20,7 @@ const VIEWS = [["giorno", "Giorno"], ["settimana", "Settimana"], ["mese", "Mese"
 const KIND_ICON = { task: ListTodo, payment: Wallet, nutrition: UtensilsCrossed, note: StickyNote };
 const KIND_LABEL = Object.fromEntries(TASK_KINDS);
 const ORIGIN = {
+  video: { icon: Video, to: id => `/atleti/${id}?sezione=chat`, text: n => `${n} video da guardare` },
   chat: { icon: MessageCircle, to: id => `/atleti/${id}?sezione=chat`, text: n => `${n} ${n === 1 ? "messaggio" : "messaggi"}` },
   note: { icon: NotebookPen, to: id => `/atleti/${id}`, text: n => `${n} ${n === 1 ? "nota" : "note"} da leggere` },
   report: { icon: ChartColumn, to: id => `/atleti/${id}`, text: () => "report completo" },

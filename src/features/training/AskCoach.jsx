@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageSquarePlus, Send } from "lucide-react";
+import { Check, MessageSquarePlus, Send, Video } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import Sheet from "../../ui/Sheet.jsx";
@@ -57,5 +57,29 @@ export default function AskCoach({ athleteId, ex, workout, setsText }) {
         )}
       </Sheet>
     </>
+  );
+}
+
+// "Ho mandato il video" (Consegna 2/12, conferma manuale del caricamento): un post con context.type = video,
+// così il coach vede il badge video sull'atleta e sa esercizio, seduta e serie senza cercarlo su Telegram.
+export function VideoSent({ athleteId, ex, workout, setsText }) {
+  const [state, setState] = useState("idle"); // idle | sending | sent | error
+  const send = async () => {
+    setState("sending");
+    const { data: link } = await supabase.from("care_links").select("id").eq("athlete_id", athleteId)
+      .eq("status", "active").contains("modules", ["training"]).limit(1).maybeSingle();
+    if (!link) { setState("error"); return; }
+    const context = { type: "video", exercise: ex.name, session: workout.session_name || "", day: workout.performed_on, sets: setsText || "" };
+    const { error } = await supabase.from("messages").insert({
+      id: newId(), care_link_id: link.id, sender_id: athleteId, kind: "post", context,
+      body: `Ho mandato su Telegram il video di ${ex.name}.`,
+    });
+    setState(error ? "error" : "sent");
+  };
+  if (state === "sent") return <span className="set-note-btn ex-note-btn" role="status"><Check size={14} strokeWidth={1.75} aria-hidden="true" />Video segnalato al coach</span>;
+  return (
+    <button type="button" className="set-note-btn ex-note-btn" onClick={send} disabled={state === "sending"}>
+      <Video size={14} strokeWidth={1.5} aria-hidden="true" />{state === "error" ? "Non inviato, riprova" : "Ho mandato il video"}
+    </button>
   );
 }
