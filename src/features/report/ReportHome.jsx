@@ -63,7 +63,7 @@ export default function ReportHome() {
   const firstOpen = moments.findIndex(x => todayRow(x.key)?.status !== "done");
 
   return (
-    <section className="hf-home report-home">
+    <section className="hf-page report-home">
       <header className="hf-band">
         <span className="hf-date">{dateLabel}</span>
         <h1>{greeting()}{actor.fullName ? `, ${actor.fullName.split(" ")[0]}` : ""}</h1>

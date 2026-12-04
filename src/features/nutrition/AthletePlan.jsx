@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Band from "../../ui/Band.jsx";
 import { Link } from "react-router-dom";
 import { CalendarDays, Check, ChefHat, ChevronRight, FileText, ScanBarcode, Search, ShoppingBasket } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
@@ -12,12 +13,40 @@ const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"]
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 
-function DayMacros({ values }) {
+// Stile HubFit: anello delle kcal (fatte / obiettivo del giorno) e una barra colorata per macro.
+// Fatte = somma dei pasti segnati come fatti oggi, con i valori del piano.
+const MACRO_BARS = [["carbs", "Carboidrati", "carbs"], ["fat", "Grassi", "fat"], ["protein", "Proteine", "protein"]];
+function DayMacros({ values, eaten }) {
   if (!values) return null;
+  const goal = Number(values.kcal) || 0;
+  const done = eaten ? Math.round(eaten.kcal) : null;
+  const ratio = goal && done !== null ? Math.min(done / goal, 1) : 0;
+  const R = 52, C = 2 * Math.PI * R, ARC = 0.75; // anello aperto in basso
   return (
-    <div className="day-macros">
-      {MACROS.map(([k, l]) => <div key={k}><span className="num">{values[k] ?? "—"}</span><small>{l}</small></div>)}
-    </div>
+    <section className="hf-card kcal-card" aria-label="Calorie e macro del giorno">
+      <div className="kcal-row">
+        <div className="kcal-side"><span className="num">{done ?? "—"}</span><small>fatte</small></div>
+        <div className="kcal-gauge">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r={R} className="track" strokeDasharray={`${C * ARC} ${C}`} transform="rotate(135 60 60)" />
+            {ratio > 0 && <circle cx="60" cy="60" r={R} className="bar" strokeDasharray={`${C * ARC * ratio} ${C}`} transform="rotate(135 60 60)" />}
+          </svg>
+          <span className="kcal-center"><span className="num">{goal ? goal - (done || 0) : "—"}</span><small>{done ? "restano" : "kcal"}</small></span>
+        </div>
+        <div className="kcal-side"><span className="num">{goal || "—"}</span><small>obiettivo</small></div>
+      </div>
+      <div className="macro-bars">
+        {MACRO_BARS.map(([k, l, c]) => {
+          const g = Number(values[k]) || 0, e = eaten ? Math.round(eaten[k]) : null;
+          return (
+            <div key={k} className={`macro ${c}`}>
+              <span className="macro-label">{l} <small className="num">{e !== null ? `${e}/` : ""}{g} g</small></span>
+              <span className="macro-track"><span style={{ width: `${g && e !== null ? Math.min(100, (e / g) * 100) : 0}%` }} /></span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -78,16 +107,9 @@ export default function AthletePlan() {
       <Link to="/catalogo" className="btn ghost"><Search strokeWidth={1.5} aria-hidden="true" />Cerca un alimento</Link>
     </div>
   );
-  const head = (
-    <div>
-      <div className="page-head">
-        <span className="eyebrow">Nutrizione</span>
-        <h1>Il tuo piano</h1>
-      </div>
-    </div>
-  );
+  const head = <Band eyebrow="Nutrizione" title="Il tuo piano" />;
 
-  if (data === undefined) return <section className="stack plan-page">{head}<p className="muted">Caricamento…</p></section>;
+  if (data === undefined) return <section className="hf-page plan-page">{head}<div className="hf-cards"><div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div></div></section>;
   // Scorciatoie della settimana (vocale 30/11): menu che ripete gli alimenti, spesa da quel menu, cucina.
   const kitchen = (
     <div className="plan-shortcuts">
@@ -118,7 +140,7 @@ export default function AthletePlan() {
       </ul>
     </details>
   );
-  if (!data.plan) return <section className="stack plan-page">{head}<p className="muted">Non hai ancora un piano alimentare attivo.</p>{tools}</section>;
+  if (!data.plan) return <section className="hf-page plan-page">{head}<div className="hf-cards"><div className="hf-card"><p style={{ margin: 0 }}>Non hai ancora un piano alimentare attivo.</p></div>{tools}</div></section>;
 
   const { content } = data.plan;
   const days = content.dayTypes || [];
@@ -128,9 +150,13 @@ export default function AthletePlan() {
   const supplements = supplementsFor(content, new Date());
   const logFor = key => data.logs.find(l => l.kind === "meal" && l.item_key === key && l.day === today);
 
+  const eaten = isToday && day ? day.meals.filter(m => logFor(m.key)?.status === "done" && m.printed)
+    .reduce((t, m) => ({ kcal: t.kcal + (+m.printed.kcal || 0), carbs: t.carbs + (+m.printed.carbs || 0), protein: t.protein + (+m.printed.protein || 0), fat: t.fat + (+m.printed.fat || 0) }),
+      { kcal: 0, carbs: 0, protein: 0, fat: 0 }) : null;
+
   return (
-    <section className="stack plan-page">
-      {head}
+    <section className="hf-page plan-page">
+      <Band eyebrow={`Nutrizione · ${isToday ? "oggi" : "altro giorno"}`} title="Il tuo piano">
       {days.length > 1 && (
         <div className="plan-days">
           <div className="seg" role="tablist" aria-label="Tipo di giorno">
@@ -140,10 +166,12 @@ export default function AthletePlan() {
               </button>
             ))}
           </div>
-          {!isToday && <p className="muted plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}). Oggi segui il giorno {todayType.key}: apri un pasto per consultarlo o per farlo oggi al posto del tuo.</p>}
         </div>
       )}
-      {day && <DayMacros values={day.printed} />}
+      </Band>
+      <div className="hf-cards">
+      {!isToday && <p className="notice plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}). Oggi segui il giorno {todayType.key}: apri un pasto per consultarlo o per farlo oggi al posto del tuo.</p>}
+      {day && <DayMacros values={day.printed} eaten={eaten} />}
       {kitchen}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
@@ -187,6 +215,7 @@ export default function AthletePlan() {
       {pdfs}
       {tools}
       {(content.notes || []).map(n => <p key={n} className="muted" style={{ fontSize: "0.9rem", margin: 0 }}>{n}</p>)}
+      </div>
     </section>
   );
 }
