@@ -9,6 +9,7 @@ import { averageText, weekTable } from "../../lib/reportWeek.js";
 import { loadEntries, loadSettings, loadWeekly } from "../checkin/checkinApi.js";
 import Sheet from "../../ui/Sheet.jsx";
 import AthleteHome from "../athlete/AthleteHome.jsx";
+import NextAppointment from "./NextAppointment.jsx";
 
 const MOMENTS = [
   { key: "morning", label: "Mattino", hint: "Sonno, energia, peso, intestino", icon: Sunrise },
@@ -55,6 +56,7 @@ export default function ReportHome() {
         <span className="eyebrow">{dateLabel}</span>
         <h1>Report</h1>
       </div>
+      <NextAppointment athleteId={actor.id} />
 
       {data === undefined && <p className="muted">Caricamento…</p>}
       {data === null && <div className="notice">Il tuo coach non ha ancora scelto le domande del Report.</div>}
