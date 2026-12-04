@@ -13,6 +13,25 @@ const read = (storage, key, fallback) => {
 };
 const write = (storage, key, value) => { try { storage.setItem(key, JSON.stringify(value)); } catch { /* spazio pieno */ } };
 
+const time = v => { const t = Date.parse(v || ""); return Number.isNaN(t) ? -Infinity : t; };
+// La versione del server è più recente di quella locale (l'ha scritta un altro dispositivo).
+const serverNewer = (server, local) => time(server?.client_updated_at) > time(local?.client_updated_at);
+
+// Dopo un invio: il server può aver scartato una versione più vecchia della sua. Qui la copia locale
+// prende le righe più recenti del server (e quelle che mancano), così una modifica successiva parte
+// dai valori davvero salvati e non reinvia quelli vecchi con un orario nuovo.
+export function reconcile(entry, serverWorkout, serverSets = []) {
+  const out = { ...entry, sets: { ...entry.sets } };
+  if (serverWorkout && serverNewer(serverWorkout, entry.workout)) out.workout = { ...entry.workout, ...pick(serverWorkout, WORKOUT_COLUMNS) };
+  for (const row of serverSets) {
+    const local = out.sets[row.id];
+    if (local && !serverNewer(row, local)) continue;
+    const { loadText: _ignored, ...rest } = local || {};
+    out.sets[row.id] = { ...rest, ...pick(row, SET_COLUMNS) };
+  }
+  return out;
+}
+
 export const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
   : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
     const r = (Math.random() * 16) | 0;
@@ -52,10 +71,18 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
           const { error } = await client.from("set_logs").delete().in("id", gone);
           if (error) throw error;
         }
+        // Rilegge ciò che il server ha davvero tenuto. Se la lettura non riesce, la seduta resta da inviare:
+        // reinviarla con gli stessi orari non fa danni, perché il server scarta le versioni più vecchie.
+        const [{ data: sw, error: re1 }, { data: ss, error: re2 }] = await Promise.all([
+          client.from("workout_logs").select(WORKOUT_COLUMNS.join(", ")).eq("id", id),
+          client.from("set_logs").select(SET_COLUMNS.join(", ")).eq("workout_id", id),
+        ]);
+        if (re1 || re2) throw re1 || re2;
         const now = load();
         if (JSON.stringify(now[id]) === JSON.stringify(entry)) {
           if (entry.workout.status === "in_progress") {
-            now[id] = { ...entry, dirty: false, sets: Object.fromEntries(Object.entries(entry.sets).filter(([, s]) => !s.deleted)) };
+            const kept = { ...entry, sets: Object.fromEntries(Object.entries(entry.sets).filter(([, s]) => !s.deleted)) };
+            now[id] = { ...reconcile(kept, sw?.[0], ss || []), dirty: false };
           } else delete now[id];
           save(now);
         }

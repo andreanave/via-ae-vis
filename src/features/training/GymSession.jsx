@@ -51,7 +51,8 @@ export default function GymSession() {
 
   const scheduleSync = () => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => data.sync(), 800);
+    // Dopo l'invio la coda può aver preso valori più recenti dal server: la schermata li rilegge.
+    timer.current = setTimeout(() => data.sync().then(() => { const fresh = outbox.get(workoutId); if (fresh) setEntry(fresh); }), 800);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => { setGymMode(true); return () => setGymMode(false); }, []);
@@ -66,11 +67,13 @@ export default function GymSession() {
   if (entry === null) return <div className="notice">Seduta non trovata. <Link to="/allenamento">Torna all'allenamento</Link></div>;
 
   const w = entry.workout;
-  const findSet = (ex, i) => Object.values(entry.sets).find(s => !s.deleted && s.session_exercise_id === ex.id && s.set_index === i);
+  const findIn = (sets, ex, i) => Object.values(sets || {}).find(s => !s.deleted && s.session_exercise_id === ex.id && s.set_index === i);
+  const findSet = (ex, i) => findIn(entry.sets, ex, i);
 
   const writeSet = (ex, i, patch) => {
     if (readOnly) return;
-    const current = findSet(ex, i);
+    // Parte dalla copia in coda, non da quella sullo schermo: può essere stata allineata al server.
+    const current = findIn(outbox.get(workoutId)?.sets, ex, i);
     outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
     setEntry(outbox.get(workoutId));
     data.setPending(outbox.pendingCount());
@@ -88,8 +91,9 @@ export default function GymSession() {
       unlockAudio();
       const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
       const suggested = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
-      if (current?.load == null || current?.load === "") patch.load = suggested.load;
-      if (current?.reps == null || current?.reps === "") patch.reps = suggested.reps;
+      // Un campo svuotato di proposito resta vuoto: la proposta vale solo per i campi mai toccati.
+      if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
+      if (!current?.repsTouched && (current?.reps == null || current?.reps === "")) patch.reps = suggested.reps;
     }
     writeSet(ex, i, patch);
     if (wasDone) {
@@ -219,8 +223,8 @@ export default function GymSession() {
                     const isNext = nextSet && nextSet.ex.id === ex.id && nextSet.i === i;
                     // Finché l'atleta non scrive, i campi mostrano i valori proposti dall'ultima seduta.
                     const loadSaved = s?.loadText ?? num(s?.load);
-                    const loadSuggested = !done && !readOnly && loadSaved === "" && sug.load != null;
-                    const repsSuggested = !done && !readOnly && (s?.reps == null) && sug.reps != null;
+                    const loadSuggested = !done && !readOnly && !s?.loadTouched && loadSaved === "" && sug.load != null;
+                    const repsSuggested = !done && !readOnly && !s?.repsTouched && s?.reps == null && sug.reps != null;
                     const outOfRange = repsOutOfRange(s?.reps, target.reps);
                     return (
                       <div key={i} className={`set${done ? " done" : ""}${isNext ? " next" : ""}`}>
@@ -232,14 +236,14 @@ export default function GymSession() {
                             placeholder={ex.bodyweight ? "0" : target.load || "–"}
                             value={loadSuggested ? num(sug.load) : loadSaved}
                             onFocus={e => e.target.select()}
-                            onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }); }} />
+                            onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
                           <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
                             aria-label={`Ripetizioni serie ${i + 1}${target.reps ? `, obiettivo ${target.reps}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
                             aria-describedby={outOfRange ? `${id}-warn` : undefined}
                             placeholder={target.reps || "–"}
                             value={repsSuggested ? String(sug.reps) : s?.reps ?? ""}
                             onFocus={e => e.target.select()}
-                            onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { reps: v === "" ? null : Number(v) }); }} />
+                            onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { repsTouched: true, reps: v === "" ? null : Number(v) }); }} />
                           <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}
                             aria-label={`Serie ${i + 1} ${done ? "fatta, tocca per annullare" : "da fare, segna come fatta"}`}
                             onClick={() => complete(ex, i, block.items)}>
