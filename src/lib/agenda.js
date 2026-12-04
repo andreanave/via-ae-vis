@@ -1,0 +1,58 @@
+// Agenda: dalle righe di appointments alle occorrenze di un periodo (serie ricorrenti ed eccezioni comprese).
+const DAY = 864e5;
+const iso = t => new Date(t).toISOString();
+
+// Occorrenze di una serie tra from e to (Date o ISO). monthly = stesso giorno del mese.
+function seriesStarts(a, from, to) {
+  const out = [];
+  const start = new Date(a.starts_at);
+  const until = a.repeat_until ? new Date(`${a.repeat_until}T23:59:59`) : null;
+  const end = until && until < to ? until : to;
+  for (let k = 0, t = new Date(start); t <= end && k < 1000; k++) {
+    if (t >= from) out.push(new Date(t));
+    if (a.repeat === "monthly") { t = new Date(start); t.setMonth(start.getMonth() + k + 1); }
+    else t = new Date(start.getTime() + (k + 1) * (a.repeat === "biweekly" ? 14 : 7) * DAY);
+  }
+  return out;
+}
+
+/**
+ * rows: righe di appointments. Ritorna [{ ...riga, start: ISO, occurrence: ISO originale, seriesId }] ordinate,
+ * senza annullati. Un'eccezione (series_id) sostituisce l'occorrenza con lo stesso original_start.
+ */
+export function occurrences(rows, from, to) {
+  const f = new Date(from), t = new Date(to);
+  const exceptions = rows.filter(r => r.series_id);
+  const replaced = new Set(exceptions.map(r => `${r.series_id}|${iso(r.original_start)}`));
+  const out = [];
+  for (const r of rows) {
+    if (r.series_id) {
+      const s = new Date(r.starts_at);
+      if (r.status === "scheduled" && s >= f && s <= t) out.push({ ...r, start: iso(s), occurrence: iso(r.original_start), seriesId: r.series_id });
+      continue;
+    }
+    if (r.status !== "scheduled") continue;
+    if (!r.repeat) {
+      const s = new Date(r.starts_at);
+      if (s >= f && s <= t) out.push({ ...r, start: iso(s), occurrence: iso(s), seriesId: null });
+      continue;
+    }
+    for (const s of seriesStarts(r, f, t)) {
+      if (replaced.has(`${r.id}|${iso(s)}`)) continue;
+      out.push({ ...r, start: iso(s), occurrence: iso(s), seriesId: r.id });
+    }
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+// Giorno locale YYYY-MM-DD di un istante.
+export const localDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const timeOf = t => new Date(t).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+
+// Nuova scadenza proposta per "Posticipa": domani, lunedì prossimo, tra una settimana.
+export function postponeOptions(today) {
+  const d = new Date(`${today}T12:00:00`);
+  const add = n => { const x = new Date(d); x.setDate(x.getDate() + n); return localDay(x); };
+  const toMonday = ((8 - d.getDay()) % 7) || 7;
+  return [["Domani", add(1)], ["Lunedì", add(toMonday)], ["Tra una settimana", add(7)]];
+}
