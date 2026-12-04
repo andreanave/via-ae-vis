@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChefHat, ChevronLeft, ChevronRight, ScanBarcode, Search } from "lucide-react";
+import { CalendarDays, Check, ChefHat, ChevronRight, FileText, ScanBarcode, Search, ShoppingBasket } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { mealTime } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
-import { loadActivePlan } from "./nutritionApi.js";
+import { listPlans, pdfUrl } from "./nutritionApi.js";
 import { loadDayTimes, loadMealLogs } from "./mealLogApi.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
@@ -59,13 +59,14 @@ export default function AthletePlan() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const [plan, logs, times] = await Promise.all([
-        loadActivePlan(actor.id),
+      const [plans, logs, times] = await Promise.all([
+        listPlans(actor.id),
         loadMealLogs(actor.id, today).catch(() => []),
         loadDayTimes(actor.id).catch(() => ({})),
       ]);
       if (!active) return;
-      setData({ plan, logs, times });
+      const plan = plans.find(p => p.status === "active") || null;
+      setData({ plan, plans: plans.filter(p => p.source_path), logs, times });
       setDayKey(plan ? dayTypeFor(plan.content, new Date())?.key : null);
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
@@ -79,21 +80,43 @@ export default function AthletePlan() {
   );
   const head = (
     <div>
-      <Link to="/" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Oggi</Link>
-      <div className="page-head" style={{ marginTop: "0.5rem" }}>
-        <span className="eyebrow">Alimentazione</span>
+      <div className="page-head">
+        <span className="eyebrow">Nutrizione</span>
         <h1>Il tuo piano</h1>
       </div>
     </div>
   );
 
   if (data === undefined) return <section className="stack plan-page">{head}<p className="muted">Caricamento…</p></section>;
+  // Scorciatoie della settimana (vocale 30/11): menu che ripete gli alimenti, spesa da quel menu, cucina.
   const kitchen = (
-    <Link to="/cucina" className="kitchen-tile">
-      <span className="row-icon" aria-hidden="true"><ChefHat size={18} strokeWidth={1.5} /></span>
-      <span className="kitchen-tile-text"><strong>Cucina</strong><small>Meal prep, lista della spesa, pesi da crudo e da cotto</small></span>
-      <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
-    </Link>
+    <div className="plan-shortcuts">
+      {[["/cucina/menu", CalendarDays, "Menu della settimana", "Meno alimenti, spesa più corta"],
+        ["/cucina/spesa", ShoppingBasket, "Lista della spesa", "Per reparto, da spuntare"],
+        ["/cucina", ChefHat, "Cucina", "Meal prep, crudo e cotto"]].map(([to, Icon, title, detail]) => (
+        <Link key={to} to={to} className="kitchen-tile">
+          <span className="row-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.5} /></span>
+          <span className="kitchen-tile-text"><strong>{title}</strong><small>{detail}</small></span>
+          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+        </Link>
+      ))}
+    </div>
+  );
+  // PDF originali del nutrizionista: il piano attivo e quelli precedenti (storico).
+  const openPdf = async plan => { const url = await pdfUrl(plan.source_path); if (url) window.open(url, "_blank", "noopener"); };
+  const pdfs = (data.plans || []).length > 0 && (
+    <details className="panel plan-pdfs">
+      <summary><FileText size={16} strokeWidth={1.5} aria-hidden="true" /> PDF del piano e storico</summary>
+      <ul>
+        {data.plans.map(p => (
+          <li key={p.id}>
+            <span>{p.title || "Piano"} · v{p.version}{p.valid_from ? <small className="muted"> · dal {new Date(`${p.valid_from}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" })}</small> : null}
+              {p.status === "active" && <span className="badge">in uso</span>}</span>
+            <button type="button" className="btn ghost sm" onClick={() => openPdf(p)}>Apri</button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
   if (!data.plan) return <section className="stack plan-page">{head}<p className="muted">Non hai ancora un piano alimentare attivo.</p>{tools}</section>;
 
@@ -161,6 +184,7 @@ export default function AthletePlan() {
         </details>
       ))}
 
+      {pdfs}
       {tools}
       {(content.notes || []).map(n => <p key={n} className="muted" style={{ fontSize: "0.9rem", margin: 0 }}>{n}</p>)}
     </section>
