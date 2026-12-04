@@ -80,6 +80,11 @@ begin
         {"key":"stress","required":true,"locked":false},{"key":"fatigue","required":true,"locked":false},
         {"key":"hunger","required":true,"locked":false}]}'::jsonb, coach)
     on conflict (athlete_id) do nothing;
+    -- Report del 4/12 (vocali): mattino sonno → energia → peso → Bristol; sera con food focus e piacere di allenarsi.
+    -- Solo se la configurazione è ancora quella vecchia di partenza: le scelte del coach restano.
+    update public.checkin_settings set config = config
+      || '{"morning":["sleep_hours","sleep_quality","sleep_notes","energy","weight","bristol"],"evening":["steps","stress","fatigue","hunger","food_focus","training_enjoyment"]}'::jsonb
+    where athlete_id = a and config->'morning' = '["weight","sleep_hours","sleep_quality"]'::jsonb;
 
     -- Check-in giornalieri delle ultime 6 settimane (oggi solo il mattino).
     for i in 0..41 loop
@@ -102,6 +107,18 @@ begin
         'done', d + time '22:15')
       on conflict (athlete_id, day, moment) do nothing;
     end loop;
+
+    -- Nuovi campi del Report sui giorni già caricati (una volta sola: solo dove mancano).
+    update public.daily_entries set "values" = "values" || jsonb_build_object(
+        'energy', jsonb_build_object('v', 5 + floor(random() * 5)::int),
+        'bristol', jsonb_build_object('v', case when random() < 0.12 then to_jsonb('none'::text)
+          when random() < 0.3 then to_jsonb(array[3 + floor(random() * 2)::int, 4 + floor(random() * 3)::int])
+          else to_jsonb(array[3 + floor(random() * 3)::int]) end))
+    where athlete_id = a and moment = 'morning' and not ("values" ? 'energy');
+    update public.daily_entries set "values" = "values" || jsonb_build_object(
+        'food_focus', jsonb_build_object('v', 2 + floor(random() * 6)::int),
+        'training_enjoyment', jsonb_build_object('v', 5 + floor(random() * 5)::int))
+    where athlete_id = a and moment = 'evening' and not ("values" ? 'food_focus');
 
     -- Scheda: copia di quella attiva di Nave Test, per gli altri atleti che si allenano.
     if 'training' = any (ath.modules) then

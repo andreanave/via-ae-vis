@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CalendarCheck, ChartLine, Check, ChevronRight, ListTodo, Moon, Sunrise } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
+import { bristolList } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
 import { averageText, weekTable } from "../../lib/reportWeek.js";
 import { loadEntries, loadSettings, loadWeekly } from "../checkin/checkinApi.js";
@@ -14,7 +15,15 @@ const MOMENTS = [
   { key: "evening", label: "Fine giornata", hint: "Stress, stanchezza, fame e il resto", icon: Moon },
 ];
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
-const cell = (v, field) => (v === null || v === undefined ? "·" : field.type === "text" ? "✓" : formatNumber(v, field));
+// Valore compatto della cella del giorno.
+const cell = (v, field) => {
+  if (v === null || v === undefined) return "·";
+  if (field.type === "text") return "✓";
+  if (field.type === "choice") return "●";
+  if (field.format === "duration") { const h = Math.floor(v); const m = Math.round((v - h) * 60); return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`; }
+  if (field.type === "bristol") { const list = bristolList(v); return list.length ? list.join("·") : "0"; }
+  return formatNumber(v, field);
+};
 
 // Scheda Report dell'atleta: si parte la mattina, la sera si aggiunge il resto, la media la fa l'app.
 export default function ReportHome() {
