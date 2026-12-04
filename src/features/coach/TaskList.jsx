@@ -26,12 +26,13 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
   const [title, setTitle] = useState("");
   // La scadenza parte da domani, così si vede subito che è un campo data (si può cambiare o togliere).
   const [due, setDue] = useState(() => addDays(todayIso(), 1));
+  const [nextCheck, setNextCheck] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState([]);
   const [showDone, setShowDone] = useState(false);
 
   const load = async () => {
-    let q = supabase.from("coach_tasks").select("id, title, due_on, done_at, athlete_id")
+    let q = supabase.from("coach_tasks").select("*")
       .eq("professional_id", professionalId).is("done_at", null)
       .order("due_on", { ascending: true, nullsFirst: false }).order("created_at");
     if (athleteId) q = q.eq("athlete_id", athleteId);
@@ -52,9 +53,9 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
     event.preventDefault();
     if (!title.trim()) return;
     const { error: err } = await supabase.from("coach_tasks")
-      .insert({ professional_id: user.id, athlete_id: athleteId || null, title: title.trim(), due_on: due || null });
+      .insert({ professional_id: user.id, athlete_id: athleteId || null, title: title.trim(), due_on: due || null, next_check: Boolean(athleteId && nextCheck) });
     if (err) { setError("Non riesco a salvare il promemoria."); return; }
-    setTitle(""); setDue(addDays(todayIso(), 1)); setError(""); load();
+    setTitle(""); setDue(addDays(todayIso(), 1)); setNextCheck(false); setError(""); load();
   };
 
   const complete = async id => {
@@ -83,6 +84,12 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
             <input className="input num" type="date" value={due} min={todayIso()} onChange={e => setDue(e.target.value)} />
           </label>
           <button className="btn secondary" type="submit" disabled={!title.trim()}>Aggiungi</button>
+          {athleteId && (
+            <label className="inline-check" style={{ flexBasis: "100%" }}>
+              <input type="checkbox" className="check" checked={nextCheck} onChange={e => setNextCheck(e.target.checked)} />
+              Riprendi al prossimo check
+            </label>
+          )}
         </form>
       )}
       {tasks === null && <p className="muted">Caricamento…</p>}
@@ -98,6 +105,7 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
             )}
             <span style={{ flex: 1 }}>
               {t.title}
+              {t.next_check && <span className="pill-tag">al check</span>}
               {!athleteId && t.athlete_id && <span className="muted"> · {athleteNames[t.athlete_id] || "Atleta"}</span>}
             </span>
             {t.due_on && (
