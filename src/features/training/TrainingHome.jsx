@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Band from "../../ui/Band.jsx";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
@@ -71,11 +72,9 @@ export default function TrainingHome() {
   const exCount = s => (s.exercises || []).length;
 
   return (
-    <section className="page narrow training-home">
-      <div className="page-head">
-        <span className="eyebrow">{program.name}</span>
-        <h1>Allenamento</h1>
-      </div>
+    <section className="hf-page training-home">
+      <Band eyebrow={program.name} title="Allenamento" />
+      <div className="hf-cards">
       <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync().then(data.reload)} />
 
       <section className="now" aria-labelledby="today-title">
@@ -149,7 +148,8 @@ export default function TrainingHome() {
         </ul>
       </section>
 
-      <Link to="/allenamento/storico" className="row-link">Le mie sedute<ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
+      <Link to="/allenamento/storico" className="row-link hf-card">Le mie sedute<ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
+      </div>
     </section>
   );
 }
