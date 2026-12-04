@@ -618,6 +618,12 @@ input[type="file"]::file-selector-button:hover { border-color: var(--border-stro
 .set-prev { font-size: 0.8rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-table .gym-input { min-height: 52px; font-size: 1.25rem; padding: 0 0.25rem; }
 .set-table .set.next .gym-input:placeholder-shown { border-color: var(--accent); border-width: 1.5px; }
+.set-table .set.next .gym-input.suggested { border-color: var(--accent); border-width: 1.5px; }
+/* Valori proposti dall'ultima seduta: si leggono, ma restano più tenui finché l'atleta non conferma. */
+.gym-input.suggested { color: var(--text-2); }
+.set-warn { margin: 0.35rem 0 0 32px; font-size: 0.85rem; color: var(--warning); }
+.rest-next { flex-basis: 100%; font-size: 0.85rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rest-next .eyebrow { margin-right: 0.35rem; }
 .set-table .set.done .gym-input { border-color: transparent; background: transparent; }
 .set-table .set-sub { margin-left: 32px; display: grid; gap: 0.35rem; font-size: 0.8rem; }
 .set-table .set-note { width: 100%; }
