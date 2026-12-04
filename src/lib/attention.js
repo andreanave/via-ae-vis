@@ -17,7 +17,12 @@ export function attentionFor({ unread = 0, lastMessage = "", toAnswer = 0, first
   else if (hasCheckin && lastCheckinDaysAgo === null) reason = "Nessun check-in ancora";
   else if (hasCheckin && lastCheckinDaysAgo >= 3) reason = `Nessun check-in da ${lastCheckinDaysAgo} giorni`;
   else if (tasks) reason = plural(tasks, "promemoria aperto", "promemoria aperti");
-  return { count, reason, urgent: count > 0 || (hasCheckin && (lastCheckinDaysAgo === null || lastCheckinDaysAgo >= 3)) };
+  // Provenienza delle notifiche (vocale 30/11): il coach vede subito se arrivano dalla chat, dalle note o dal report.
+  const origins = [];
+  if (unread) origins.push({ key: "chat", label: "Chat", count: unread });
+  if (toAnswer) origins.push({ key: "note", label: "Note", count: toAnswer });
+  if (weeklyDaysAgo !== null && weeklyDaysAgo <= 2) origins.push({ key: "report", label: "Report", count: 1 });
+  return { count, reason, origins, urgent: count > 0 || (hasCheckin && (lastCheckinDaysAgo === null || lastCheckinDaysAgo >= 3)) };
 }
 
 const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 864e5);
