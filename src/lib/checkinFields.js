@@ -65,7 +65,7 @@ export const WEEKDAYS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giove
 // Configurazione di partenza, ispirata al modulo Google usato oggi dal coach.
 export const DEFAULT_CONFIG = {
   morning: ["sleep_hours", "sleep_quality", "sleep_notes", "energy", "weight", "bristol"],
-  evening: ["steps", "stress", "fatigue", "hunger", "food_focus", "training_enjoyment"],
+  evening: ["steps", "stress", "fatigue", "hunger", "food_focus", "training_enjoyment", "gut_notes", "nutrition_notes"],
   weekly: [
     { key: "weight", required: true, locked: false },
     { key: "sleep_hours", required: true, locked: false },

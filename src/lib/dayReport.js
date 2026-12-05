@@ -1,0 +1,83 @@
+// Report della giornata a raccolta (vocale Nave 5/12): niente check-in di mattina e di sera da inviare,
+// ma un elenco di voci che si riempie durante il giorno.
+// - Voci a numero (peso, sonno, passi, scale): un valore al giorno, si corregge quando si vuole.
+// - Voci a parole (note): si aggiungono più volte, ognuna con la sua ora.
+// I dati restano nelle righe di daily_entries (mattino/sera), così medie, settimanale e coach non cambiano:
+// ogni voce si salva nella riga del momento in cui il coach l'ha messa.
+import { FIELD_BY_KEY, bristolList, formatDuration } from "./checkinFields.js";
+import { dailyKeys } from "./reportWeek.js";
+
+export const isMulti = field => field?.type === "text";
+
+// Voci del giorno, con il momento (riga) in cui si salvano.
+export const dayFields = config => dailyKeys(config).map(key => ({
+  key,
+  field: FIELD_BY_KEY[key],
+  moment: (config?.morning || []).includes(key) ? "morning" : "evening",
+}));
+
+const present = v => !(v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0));
+
+// Cella della voce oggi (dalla riga del suo momento, o dall'altra se il coach ha spostato la voce).
+export const cellOf = (rows, key, moment) => {
+  const own = rows.find(r => r.moment === moment)?.values?.[key];
+  if (own) return own;
+  return rows.find(r => r.moment !== moment)?.values?.[key] || null;
+};
+
+// Note di una voce a parole: dal registro se c'è, altrimenti il testo vecchio come nota senza ora.
+export const notesOf = cell => {
+  if (!cell) return [];
+  if (Array.isArray(cell.log)) return cell.log;
+  return present(cell.v) ? [{ at: null, text: String(cell.v) }] : [];
+};
+
+const joinNotes = log => log.map(n => (n.at ? `${n.at} · ${n.text}` : n.text)).join("\n");
+
+// Aggiunge una nota; at = "HH:MM".
+export const addNote = (cell, text, at) => {
+  const t = String(text || "").trim();
+  if (!t) return cell;
+  const log = [...notesOf(cell), { at, text: t }];
+  return { ...(cell || {}), v: joinNotes(log), log, source: cell?.source || "manual" };
+};
+
+export const removeNote = (cell, index) => {
+  const log = notesOf(cell).filter((_, i) => i !== index);
+  return log.length ? { ...cell, v: joinNotes(log), log } : null;
+};
+
+// Valore singolo; null toglie la risposta.
+export const setValue = (cell, v) => {
+  if (!present(v)) return null;
+  const changed = cell && JSON.stringify(cell.v) !== JSON.stringify(v);
+  return { v, source: cell?.source || "manual", edited: Boolean(cell?.edited || (changed && cell?.source && cell.source !== "manual")) };
+};
+
+// Valori aggiornati della riga del momento dopo aver cambiato una voce.
+export const nextRowValues = (rowValues, key, cell) => {
+  const out = { ...(rowValues || {}) };
+  if (cell) out[key] = cell; else delete out[key];
+  return out;
+};
+
+// Quante voci hanno una risposta: per i giorni della settimana (percentuale) e per il riepilogo.
+export const dayProgress = (config, rows) => {
+  const fields = dayFields(config);
+  const answered = fields.filter(f => present(cellOf(rows, f.key, f.moment)?.v)).length;
+  return { answered, total: fields.length, pct: fields.length ? Math.round((answered / fields.length) * 100) : 0 };
+};
+
+// Testo breve del valore per la riga dell'elenco.
+export const shortValue = (field, cell, format) => {
+  if (!cell || !present(cell.v)) return null;
+  if (isMulti(field)) { const n = notesOf(cell).length; return `${n} ${n === 1 ? "nota" : "note"}`; }
+  if (field.type === "choice") return field.options?.[cell.v] || String(cell.v);
+  if (field.type === "bristol") { const l = bristolList(cell.v); return l.length ? `Tipo ${l.join(", ")}` : "Nessuna"; }
+  if (field.type === "scale") return `${cell.v} / ${field.max}`;
+  if (field.format === "duration") return formatDuration(cell.v);
+  const text = format ? format(cell.v, field) : String(cell.v);
+  return field.unit ? `${text} ${field.unit}` : text;
+};
+
+export const nowHm = (d = new Date()) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
