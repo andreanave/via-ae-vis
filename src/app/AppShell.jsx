@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useSwipe } from "../ui/useSwipe.js";
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
@@ -55,6 +56,15 @@ export default function AppShell() {
   const showTabs = !isProfessional && !focused;
   const tabs = TABS.filter(t => !t.module || !modules || modules.has(t.module));
 
+  // Scorrimento col dito: sulle schede dell'atleta si passa alla scheda accanto; dal bordo sinistro si torna indietro.
+  const mainRef = useRef(null);
+  const tabIndex = tabs.findIndex(t => t.to === pathname);
+  const goTab = dir => { if (!isProfessional && tabIndex >= 0 && tabs[tabIndex + dir]) navigate(tabs[tabIndex + dir].to); };
+  useSwipe(mainRef, {
+    onLeft: () => goTab(1),
+    onRight: () => goTab(-1),
+    onEdgeBack: () => { if (!TAB_ROOTS.includes(pathname) && window.history.length > 1) navigate(-1); },
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
   // Sezioni del professionista: barra laterale su computer, pannello a comparsa su telefono.
@@ -121,7 +131,7 @@ export default function AppShell() {
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
         <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}</nav>
       </Sheet>
-      <main className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
+      <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {!isProfessional && TAB_ROOTS.includes(pathname) && <div className="home-profile"><ProfileMenu unread={unread} /></div>}
         <div className="route" key={pathname.split("/").slice(0, 2).join("/")}><Outlet /></div>

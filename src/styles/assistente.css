@@ -226,3 +226,10 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .mp-food .stepper-ios button { width: 34px; min-width: 34px; height: 36px; }
 .mp-food .stepper-ios input { width: 2.6rem; }
 .mp-food .stepper-suffix { font-size: 0.75rem; }
+.sheet-body .invite-form > h2:first-child { display: none; }
+.plan-page .hf-quick { margin-inline: 0; padding-inline: 0; }
+.sheet .plan-pdfs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.sheet .plan-pdfs li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+.coach-chat.single { grid-template-columns: minmax(0, 1fr) !important; gap: 0.75rem; }
+.plan-meal .time, .timeline .time, .supp-time { white-space: nowrap; }
+.athlete-content:has(> .home-profile) .hf-band .hf-actions { margin-right: 3.25rem; }

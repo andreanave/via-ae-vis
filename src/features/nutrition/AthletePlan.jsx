@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import Band from "../../ui/Band.jsx";
-import { Link } from "react-router-dom";
-import { CalendarDays, Check, ChefHat, ChevronRight, FileText, ScanBarcode, Search, ShoppingBasket } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import Menu from "../../ui/Menu.jsx";
+import Sheet from "../../ui/Sheet.jsx";
+import { CalendarDays, Check, ChefHat, ChevronRight, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { mealTime, toMinutes } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
@@ -85,6 +87,8 @@ export default function AthletePlan() {
   const today = todayIso();
   const [data, setData] = useState(undefined);
   const [dayKey, setDayKey] = useState(null);
+  const [panel, setPanel] = useState(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
@@ -113,23 +117,22 @@ export default function AthletePlan() {
   if (data === undefined) return <section className="hf-page plan-page">{head}<div className="hf-cards"><div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div></div></section>;
   // Scorciatoie della settimana (vocale 30/11): menu che ripete gli alimenti, spesa da quel menu, cucina.
   const kitchen = (
-    <div className="plan-shortcuts">
-      {[["/cucina/prep", CalendarDays, "Meal prep", "Scegli pasti e alimenti, cucina in una volta"],
-        ["/cucina/spesa", ShoppingBasket, "Lista della spesa", "Scegli pasti e quantità, poi spunta"],
-        ["/cucina", ChefHat, "Cucina", "Meal prep, crudo e cotto"]].map(([to, Icon, title, detail]) => (
-        <Link key={to} to={to} className="kitchen-tile">
-          <span className="row-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.5} /></span>
-          <span className="kitchen-tile-text"><strong>{title}</strong><small>{detail}</small></span>
-          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+    <nav className="hf-quick" aria-label="Cucina">
+      {[["/cucina/prep", CalendarDays, "Meal prep", "Cucina più giorni in una volta"],
+        ["/cucina/spesa", ShoppingBasket, "Spesa", "Dai pasti che scegli"],
+        ["/cucina/crudo-cotto", ChefHat, "Crudo e cotto", "Le tue pesate"],
+        ["/catalogo", Search, "Alimenti", "Cerca o leggi un codice"]].map(([to, Icon, title, detail]) => (
+        <Link key={to} to={to} className="hf-q">
+          <span className="hf-head-icon" aria-hidden="true"><Icon size={16} strokeWidth={2} /></span>
+          <strong>{title}</strong><small>{detail}</small>
         </Link>
       ))}
-    </div>
+    </nav>
   );
   // PDF originali del nutrizionista: il piano attivo e quelli precedenti (storico).
   const openPdf = async plan => { const url = await pdfUrl(plan.source_path); if (url) window.open(url, "_blank", "noopener"); };
   const pdfs = (data.plans || []).length > 0 && (
-    <details className="panel plan-pdfs">
-      <summary><FileText size={16} strokeWidth={1.5} aria-hidden="true" /> PDF del piano e storico</summary>
+    <div className="plan-pdfs">
       <ul>
         {data.plans.map(p => (
           <li key={p.id}>
@@ -139,7 +142,7 @@ export default function AthletePlan() {
           </li>
         ))}
       </ul>
-    </details>
+    </div>
   );
   if (!data.plan) return <section className="hf-page plan-page">{head}<div className="hf-cards"><div className="hf-card"><p style={{ margin: 0 }}>Non hai ancora un piano alimentare attivo.</p></div>{tools}</div></section>;
 
@@ -160,7 +163,16 @@ export default function AthletePlan() {
 
   return (
     <section className="hf-page plan-page">
-      <Band eyebrow={`Nutrizione · ${isToday ? "oggi" : "altro giorno"}`} title="Il tuo piano">
+      <Band eyebrow={`Nutrizione · ${isToday ? "oggi" : "altro giorno"}`} title="Il tuo piano"
+        actions={<Menu label="Altro del piano" buttonClass="icon-btn on-band" items={[
+          ...(supplements.length ? [{ label: "Integrazione", icon: Pill, onSelect: () => setPanel("supps") }] : []),
+          ...(content.portionTables || []).map(t => ({ label: t.title, icon: Table2, onSelect: () => setPanel(`table:${t.key}`) })),
+          ...((content.notes || []).length ? [{ label: "Note del nutrizionista", icon: Info, onSelect: () => setPanel("notes") }] : []),
+          ...(pdfs ? [{ label: "PDF del piano e storico", icon: FileText, onSelect: () => setPanel("pdf") }] : []),
+          "-",
+          { label: "Leggi un codice a barre", icon: ScanBarcode, onSelect: () => navigate("/catalogo?scan=1") },
+          { label: "Cerca un alimento", icon: Search, onSelect: () => navigate("/catalogo") },
+        ]} />}>
       {days.length > 1 && (
         <div className="plan-days">
           <div className="seg" role="tablist" aria-label="Tipo di giorno">
@@ -187,38 +199,39 @@ export default function AthletePlan() {
       )}
 
       {supplements.length > 0 && (
-        <section className="panel">
-          <h2 className="panel-title">Integrazione</h2>
-          <ul className="plan-supps">
-            {supplements.map(s => (
-              <li key={s.raw} className={s.today ? "" : "off"}>
-                <div>
-                  <strong>{s.name}</strong>
-                  {s.schedule === "alternate" && <span className="badge">{s.today ? "oggi sì" : "oggi no"}</span>}
-                  <small>{[s.moment, [s.product, s.brand].filter(Boolean).join(" – "), s.instructions].filter(Boolean).join(" · ")}</small>
-                </div>
-                <span className="qty">{s.dose ? formatQty(s.dose) : ""}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <button type="button" className="hf-card tomorrow-card" onClick={() => setPanel("supps")}>
+          <span className="hf-head-icon" aria-hidden="true"><Pill size={16} strokeWidth={2} /></span>
+          <span className="ios-label"><strong>Integrazione</strong><small>{supplements.filter(x => x.today).map(x => x.name).join(", ")}</small></span>
+          <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
+        </button>
       )}
-
-      {(content.portionTables || []).map(t => (
-        <details key={t.key} className="panel plan-portions">
-          <summary>{t.title}</summary>
-          {t.rule && <p className="muted" style={{ fontSize: "0.9rem" }}>{t.rule}</p>}
-          <ul>
-            {t.entries.map(e => (
-              <li key={e.name}><span>{e.name}{e.household ? <small> · {e.household.raw}</small> : null}</span><span className="qty">{e.qty} {e.unit}</span></li>
+      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
+        : (content.portionTables || []).find(t => `table:${t.key}` === panel)?.title || ""}>
+        {panel === "supps" && (
+          <div className="ios-group">
+            {supplements.map(x => (
+              <div key={x.raw} className={`ios-row${x.today ? "" : " muted"}`}>
+                <span className="ios-label"><strong>{x.name}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
+                  <small>{[x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
+                <span className="ios-value num">{x.dose ? formatQty(x.dose) : ""}</span>
+              </div>
             ))}
-          </ul>
-        </details>
-      ))}
-
-      {pdfs}
-      {tools}
-      {(content.notes || []).map(n => <p key={n} className="muted" style={{ fontSize: "0.9rem", margin: 0 }}>{n}</p>)}
+          </div>
+        )}
+        {panel === "pdf" && pdfs}
+        {panel === "notes" && <div className="stack">{(content.notes || []).map(n => <p key={n} style={{ margin: 0 }}>{n}</p>)}</div>}
+        {(content.portionTables || []).filter(t => `table:${t.key}` === panel).map(t => (
+          <div key={t.key} className="stack">
+            {t.rule && <p className="muted" style={{ margin: 0 }}>{t.rule}</p>}
+            <div className="ios-group">
+              {t.entries.map(e => (
+                <div key={e.name} className="ios-row"><span className="ios-label">{e.name}{e.household ? <small>{e.household.raw}</small> : null}</span>
+                  <span className="ios-value num">{e.qty} {e.unit}</span></div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </Sheet>
       </div>
     </section>
   );

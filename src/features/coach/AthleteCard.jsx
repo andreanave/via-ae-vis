@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageSquareText, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials } from "../../lib/format.js";
@@ -158,13 +158,19 @@ export default function AthleteCard() {
       {current === "nutrizione" && <NutritionPanel athleteId={id} actorId={actor.id} readOnly={readOnly} />}
 
       {current === "chat" && (
-        <div className="coach-chat">
-          <section className="panel" aria-labelledby="p-answer">
-            <h2 id="p-answer" className="panel-title">Note su pasti ed esercizi</h2>
-            <ToAnswer athleteId={id} professionalId={actor.id} chatLinkId={link.id} readOnly={readOnly} />
-          </section>
+        <div className="coach-chat single">
+          <button type="button" className="hf-card tomorrow-card" onClick={() => setSheet("answer")}>
+            <span className="hf-head-icon" aria-hidden="true"><MessageSquareText size={16} strokeWidth={2} /></span>
+            <span className="ios-label"><strong>Note su pasti ed esercizi</strong><small>Le note dell'atleta da leggere e a cui rispondere</small></span>
+            <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
+          </button>
           <Chat linkId={link.id} embedded />
         </div>
+      )}
+      {current === "chat" && (
+        <Sheet open={sheet === "answer"} onClose={() => setSheet(null)} title="Note su pasti ed esercizi" wide>
+          <ToAnswer athleteId={id} professionalId={actor.id} chatLinkId={link.id} readOnly={readOnly} />
+        </Sheet>
       )}
 
       <Sheet open={sheet === "ask"} onClose={() => setSheet(null)} title="Cosa chiedere nei report" wide>
