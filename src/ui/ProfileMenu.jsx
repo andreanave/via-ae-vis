@@ -25,9 +25,19 @@ export default function ProfileMenu({ unread = 0 }) {
   const cycleTheme = () => { const next = nextTheme(theme); applyTheme(next); setTheme(next); };
   const Theme = ThemeIcon[theme];
   const close = () => setOpen(false);
+  // Aggiornamento sicuro: se il telefono resta sulla versione vecchia (service worker bloccato),
+  // tolgo il service worker e la sua cache e ricarico dalla rete. Il login resta (sta nel localStorage).
+  const [updating, setUpdating] = useState(false);
   const reload = async () => {
-    try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch { /* */ }
-    window.location.reload();
+    setUpdating(true);
+    try {
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+      await Promise.all(regs.map(r => r.unregister().catch(() => false)));
+      if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k).catch(() => false)));
+    } catch { /* si ricarica comunque */ }
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", Date.now().toString(36));
+    window.location.replace(url.toString());
   };
 
   return (
@@ -46,7 +56,7 @@ export default function ProfileMenu({ unread = 0 }) {
           <li><Link to="/orari" onClick={close}><Clock strokeWidth={1.5} aria-hidden="true" /><span>Orari della giornata</span></Link></li>
           <li><Link to="/cucina" onClick={close}><CookingPot strokeWidth={1.5} aria-hidden="true" /><span>Cucina<small>Meal prep, spesa, crudo e cotto</small></span></Link></li>
           <li><button type="button" onClick={cycleTheme}><Theme strokeWidth={1.5} aria-hidden="true" /><span>{themeLabel[theme]}</span></button></li>
-          <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.5} aria-hidden="true" /><span>Cerca aggiornamenti<small>Versione del {buildLabel()}</small></span></button></li>
+          <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.5} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
           <li><button type="button" onClick={signOut}><LogOut strokeWidth={1.5} aria-hidden="true" /><span>Esci</span></button></li>
         </ul>
       </Sheet>
