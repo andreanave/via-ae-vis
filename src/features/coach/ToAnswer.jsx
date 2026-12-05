@@ -5,6 +5,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
+import { useDraft } from "../../lib/useDraft.js";
 
 const DAYS = 14;
 
@@ -45,7 +46,7 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
   const [items, setItems] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [replying, setReplying] = useState(null);
-  const [reply, setReply] = useState("");
+  const [reply, setReply] = useDraft(replying ? `reply.${replying}` : null);
   const [state, setState] = useState("");
   useEffect(() => {
     let active = true;
@@ -87,7 +88,7 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
               <div style={{ display: "flex", gap: 4, flex: "none" }}>
                 {chatLinkId && (
                   <button type="button" className="icon-btn" aria-expanded={replying === keyOf(item)}
-                    onClick={() => { setReplying(replying === keyOf(item) ? null : keyOf(item)); setReply(""); setState(""); }}
+                    onClick={() => { setReplying(replying === keyOf(item) ? null : keyOf(item)); setState(""); }}
                     aria-label="Rispondi a questa nota" title="Rispondi a questa nota"><MessageCircle strokeWidth={1.5} aria-hidden="true" /></button>
                 )}
                 <button type="button" className="icon-btn" onClick={() => markSeen(item)} aria-label="Segna come vista" title="Segna come vista"><Check strokeWidth={1.5} aria-hidden="true" /></button>

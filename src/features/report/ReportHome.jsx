@@ -12,6 +12,7 @@ import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import NextAppointment from "./NextAppointment.jsx";
 import { useAthleteDay } from "../athlete/useAthleteDay.js";
+import { useDraft } from "../../lib/useDraft.js";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
@@ -21,11 +22,10 @@ function FieldSheet({ item, current, readOnly, onSave, onClose }) {
   const field = item?.field;
   const multi = isMulti(field);
   const [value, setVal] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(item ? `report.${item.key}` : null);
   const [error, setError] = useState(null);
   useEffect(() => {
     setVal(current?.v ?? "");
-    setText("");
     setError(null);
   }, [item?.key, current]);
   if (!item) return <Sheet open={false} onClose={onClose} title="" />;
