@@ -70,6 +70,6 @@ export function useAthleteDay(athleteId) {
     };
   }
 
-  const day = state ? buildDay({ content: state.plan?.content || null, times: state.times, training: trainingItem, checkin: state.checkin, logs: state.logs }) : null;
+  const day = state ? buildDay({ content: state.plan?.content || null, times: state.times, training: trainingItem, checkin: state.checkin, logs: state.logs, overrides: training?.overrides || [] }) : null;
   return { loading: !state, ...state, day, reload };
 }

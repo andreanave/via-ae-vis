@@ -100,7 +100,7 @@ describe("Telegram", () => {
 });
 
 describe("calendario in abbonamento", () => {
-  it("il coach vede i propri appuntamenti con il nome dell'atleta; l'atleta solo quelli condivisi", async () => {
+  it("il coach vede i propri appuntamenti senza nomi né note; l'atleta solo quelli condivisi", async () => {
     const [{ id: series }] = await rows("coach", `insert into appointments (athlete_id, title, starts_at, shared, repeat, remind_min)
       values ('${ids.athlete}', 'Check, settimanale', '2026-12-07 17:00+01', true, 'weekly', 30) returning id`);
     await rows("coach", `insert into appointments (athlete_id, title, starts_at, shared, series_id, original_start, status)
@@ -115,8 +115,10 @@ describe("calendario in abbonamento", () => {
     const athIcs = (await service("select calendar_feed($1) f", [athTok]))[0].f;
 
     expect(coachIcs).toMatch(/^BEGIN:VCALENDAR\r\n/);
-    expect(coachIcs).toContain("SUMMARY:Check\\, settimanale · athlete");
-    expect(coachIcs).toContain("SUMMARY:Preparare la scheda · athlete");
+    expect(coachIcs).toContain("SUMMARY:Check\\, settimanale\r\n");
+    expect(coachIcs).toContain("SUMMARY:Preparare la scheda\r\n");
+    expect(coachIcs).not.toContain("athlete");
+    expect(coachIcs).not.toMatch(/DESCRIPTION:(?!Promemoria)/);
     expect(coachIcs).toContain("RRULE:FREQ=WEEKLY");
     expect(coachIcs).toContain("EXDATE:20261214T160000Z");
     expect(coachIcs).toContain("EXDATE:20261221T160000Z");
@@ -182,5 +184,14 @@ describe("dati delle app salute", () => {
     expect((await service("select health_ingest('sbagliata', '[]') n"))[0].n).toBeNull();
     await fails("athlete", `insert into health_samples (athlete_id, metric, source, recorded_at, day, value)
       values ('${ids.athlete}', 'steps', 'x', now(), current_date, 1)`);
+  });
+
+  // Revisione 5/12 sera: al massimo 120 invii l'ora per chiave.
+  it("una chiave che manda troppo viene fermata", async () => {
+    const [{ connection_token: t2 }] = await rows("athlete", "select connection_token('health')");
+    for (let i = 0; i < 120; i++) await service("select health_ingest($1, '[]')", [t2]);
+    let error = null;
+    try { await service("select health_ingest($1, '[]')", [t2]); } catch (e) { error = e; }
+    expect(String(error?.message)).toMatch(/Troppi invii/);
   });
 });

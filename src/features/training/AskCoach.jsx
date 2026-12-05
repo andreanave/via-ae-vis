@@ -3,12 +3,13 @@ import { Check, MessageSquarePlus, Send, Video } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import Sheet from "../../ui/Sheet.jsx";
+import { useDraft } from "../../lib/useDraft.js";
 
 // "Chiedi un parere" dall'esercizio (vocale 4/12): un post nella chat con esercizio, seduta e serie già scritti,
 // così il coach sa subito di cosa si parla. Il video si manda su Telegram, se il coach ha dato il link.
 export default function AskCoach({ athleteId, ex, workout, setsText }) {
   const [open, setOpen] = useState(false);
-  const [body, setBody] = useState("");
+  const [body, setBody] = useDraft(`ask.${ex?.id || "x"}`);
   const [state, setState] = useState("idle"); // idle | sending | sent | error
   const [link, setLink] = useState(null);
 

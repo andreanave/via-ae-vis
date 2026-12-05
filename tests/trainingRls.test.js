@@ -111,6 +111,12 @@ describe("sedute registrate", () => {
     expect(await rows("nutri", "select kind from schedule_overrides")).toHaveLength(1);
     expect(await rows("other", "select kind from schedule_overrides")).toHaveLength(0);
   });
+
+  it("giorno spostato: tipo di giorno alimentare e data di riferimento, scritti solo dall'atleta", async () => {
+    await rows("athlete", `insert into schedule_overrides (athlete_id, day, kind, day_type, like_day, source) values ('${ids.athlete}', '2026-12-02', 'training', 'A', '2026-12-01', 'shift')`);
+    expect(await rows("nutri", "select day_type, like_day from schedule_overrides where day = '2026-12-02'")).toHaveLength(1);
+    await expect(rows("coach", `insert into schedule_overrides (athlete_id, day, kind) values ('${ids.athlete}', '2026-12-03', 'rest')`)).rejects.toThrow();
+  });
 });
 
 describe("note per esercizio, macchinari e riscaldamento (4/12)", () => {

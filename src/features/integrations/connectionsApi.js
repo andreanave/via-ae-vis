@@ -48,7 +48,7 @@ export async function loadAthleteGroups(coachId) {
   const [{ data: links, error }, { data: groups, error: e2 }] = await Promise.all([
     supabase.from("care_links").select("id, athlete:profiles!care_links_athlete_id_fkey(id, full_name)")
       .eq("professional_id", coachId).eq("status", "active"),
-    supabase.from("telegram_groups").select("care_link_id, title, linked_at, pair_expires"),
+    supabase.from("telegram_groups").select("care_link_id, title, linked_at, confirmed_at, pair_expires"),
   ]);
   if (error || e2) throw error || e2;
   const byLink = Object.fromEntries((groups || []).map(g => [g.care_link_id, g]));
@@ -60,6 +60,21 @@ export async function groupCode(linkId) {
   const { data, error } = await supabase.rpc("telegram_group_code", { link: linkId });
   if (error) throw error;
   return data;
+}
+
+export async function confirmGroup(linkId) {
+  const { error } = await supabase.rpc("telegram_group_confirm", { link: linkId });
+  if (error) throw error;
+}
+
+// Atleta: i gruppi Telegram collegati ai suoi percorsi (li vede e li può scollegare).
+export async function loadMyGroups(athleteId) {
+  const { data, error } = await supabase.from("care_links")
+    .select("id, professional:profiles!care_links_professional_id_fkey(full_name), telegram_groups(title, linked_at, confirmed_at)")
+    .eq("athlete_id", athleteId).eq("status", "active");
+  if (error) throw error;
+  return (data || []).map(l => ({ linkId: l.id, coach: l.professional?.full_name || "Coach", group: [].concat(l.telegram_groups || [])[0] || null }))
+    .filter(r => r.group?.linked_at);
 }
 
 export async function unlinkGroup(linkId) {

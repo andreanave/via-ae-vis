@@ -1,11 +1,33 @@
 // Quale tipo di giorno (A, B...) vale in una data, secondo la distribuzione settimanale del piano.
 export const weekdayIndex = date => (date.getDay() + 6) % 7; // lunedì = 0
 
-export const dayTypeFor = (content, date = new Date()) => {
-  const pattern = content?.weekPattern || [];
-  const key = pattern.length === 7 ? pattern[weekdayIndex(date)] : null;
+const isoOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const asDate = d => (typeof d === "string" ? new Date(`${d}T12:00:00`) : d);
+
+// Con overrides (righe di schedule_overrides) vale quello che l'atleta ha deciso per quel giorno:
+// il tipo scelto, oppure il giorno della settimana normale da cui è stato spostato, oppure riposo/allenamento.
+export const dayTypeFor = (content, date = new Date(), overrides = []) => {
   const types = content?.dayTypes || [];
-  return types.find(d => d.key === key) || types[0] || null;
+  const pattern = content?.weekPattern || [];
+  const base = d => {
+    const key = pattern.length === 7 ? pattern[weekdayIndex(asDate(d))] : null;
+    return types.find(t => t.key === key) || types[0] || null;
+  };
+  const o = overrides?.length ? overrides.find(x => x.day === isoOf(asDate(date))) : null;
+  if (o) {
+    const chosen = o.day_type && types.find(t => t.key === o.day_type);
+    if (chosen) return chosen;
+    if (o.like_day) return base(o.like_day);
+    const want = o.kind === "rest" ? false : o.kind === "training" ? true : null;
+    const planned = base(date);
+    const isTraining = t => (t.training ?? (/allenament/i.test(t.label || "") ? true : /ripos/i.test(t.label || "") ? false : null));
+    if (want !== null && isTraining(planned || {}) !== want) {
+      const match = types.find(t => isTraining(t) === want);
+      if (match) return match;
+    }
+    return planned;
+  }
+  return base(date);
 };
 
 // Integratori del giorno: quelli a giorni alterni si alternano contando i giorni dall'inizio del piano.

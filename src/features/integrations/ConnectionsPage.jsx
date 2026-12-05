@@ -11,7 +11,8 @@ import {
   currentSubscription, disablePush, enablePush, loadDevices, pushNeedsInstall, pushSupported, removeDevice, sendTestPush,
 } from "../../lib/push.js";
 import {
-  groupCode, loadAthleteGroups, loadConnections, loadHealthDays, newToken, removeConnection, telegramCode, telegramInfo, unlinkGroup,
+  confirmGroup, groupCode, loadAthleteGroups, loadConnections, loadHealthDays, loadMyGroups, newToken, removeConnection, telegramCode,
+  telegramInfo, unlinkGroup,
 } from "./connectionsApi.js";
 
 const when = t => (t ? new Date(t).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null);
@@ -129,7 +130,7 @@ function GroupsCard({ coachId, bot, tgLinked }) {
     try { await fn(); } catch { setError("Operazione non riuscita. Riprova."); }
     await refresh(); setBusy("");
   };
-  const linked = (rows || []).filter(r => r.group?.linked_at).length;
+  const linked = (rows || []).filter(r => r.group?.confirmed_at).length;
   return (
     <section className="hf-card conn-card" aria-labelledby="conn-groups">
       <div className="conn-head">
@@ -137,14 +138,15 @@ function GroupsCard({ coachId, bot, tgLinked }) {
         <h2 id="conn-groups" className="hf-card-title">Gruppi Telegram degli atleti</h2>
         <span className={`conn-state${linked ? " on" : ""}`}>{rows ? `${linked} di ${rows.length}` : "…"}</span>
       </div>
-      <p className="muted">Nel gruppo che hai con ogni atleta il bot scrive gli avvisi del suo percorso (solo titolo e link all'app).</p>
+      <p className="muted">Nel gruppo che hai con ogni atleta il bot avvisa che c'è qualcosa di nuovo nell'app, senza titoli né dati. Vale solo per gli atleti seguiti solo da te.</p>
       {!tgLinked && <div className="notice warning">Prima collega il tuo Telegram qui sopra: il bot accetta /collega solo da te.</div>}
       <details className="conn-help">
         <summary>Come si collega un gruppo</summary>
         <ol>
           <li>Nel gruppo con l'atleta: aggiungi <strong>@{bot?.bot || "il bot"}</strong> e nominalo amministratore.</li>
           <li>Qui sotto tocca «Collega gruppo» accanto all'atleta: esce un codice valido 30 minuti.</li>
-          <li>Nel gruppo scrivi <code className="num">/collega CODICE</code>. Il bot risponde con il nome dell'atleta.</li>
+          <li>Nel gruppo scrivi <code className="num">/collega CODICE</code>.</li>
+          <li>Torna qui e tocca «Conferma» accanto all'atleta, controllando il nome del gruppo: solo dopo arrivano gli avvisi.</li>
         </ol>
       </details>
       {error && <div className="notice error" role="alert">{error}</div>}
@@ -155,11 +157,17 @@ function GroupsCard({ coachId, bot, tgLinked }) {
               <span className="conn-group-name">
                 <strong>{r.name}</strong>
                 <small className="muted">
-                  {r.group?.linked_at ? `Gruppo «${r.group.title || "senza nome"}» dal ${when(r.group.linked_at)}`
+                  {r.group?.confirmed_at ? `Gruppo «${r.group.title || "senza nome"}» dal ${when(r.group.confirmed_at)}`
+                    : r.group?.linked_at ? `Gruppo «${r.group.title || "senza nome"}» da confermare`
                     : codes[r.linkId] ? <>Nel gruppo scrivi <code className="num">/collega {codes[r.linkId]}</code></> : "Nessun gruppo collegato"}
                 </small>
               </span>
-              {r.group?.linked_at ? (
+              {r.group?.linked_at && !r.group?.confirmed_at ? (
+                <span className="conn-group-actions">
+                  <button type="button" className="btn sm" disabled={busy === r.linkId} onClick={() => act(r.linkId, () => confirmGroup(r.linkId))}>Conferma</button>
+                  <button type="button" className="btn ghost sm" disabled={busy === r.linkId} onClick={() => act(r.linkId, () => unlinkGroup(r.linkId))}>Non è lui</button>
+                </span>
+              ) : r.group?.linked_at ? (
                 <button type="button" className="btn ghost" disabled={busy === r.linkId} onClick={() => act(r.linkId, async () => { await unlinkGroup(r.linkId); })}>Scollega</button>
               ) : (
                 <button type="button" className="btn ghost" disabled={busy === r.linkId || !tgLinked}
@@ -177,6 +185,34 @@ function GroupsCard({ coachId, bot, tgLinked }) {
 
 // Collegamenti con l'esterno (fase di prova): avvisi su Telegram, appuntamenti nel calendario del telefono
 // o di Google, dati dalle app salute. Ogni segreto si vede una volta sola, appena creato.
+// Atleta: i gruppi Telegram in cui il coach riceve i suoi avvisi. Li vede e li può scollegare quando vuole.
+function MyGroupsCard({ athleteId }) {
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState("");
+  const refresh = useCallback(() => loadMyGroups(athleteId).then(setRows).catch(() => setRows([])), [athleteId]);
+  useEffect(() => { refresh(); }, [refresh]);
+  if (!rows?.length) return null;
+  return (
+    <section className="hf-card conn-card" aria-labelledby="conn-mygroups">
+      <div className="conn-head">
+        <Users strokeWidth={1.6} aria-hidden="true" />
+        <h2 id="conn-mygroups" className="hf-card-title">Gruppi Telegram con il coach</h2>
+      </div>
+      <p className="muted">Qui il bot scrive solo che c'è un avviso nuovo nell'app, senza titoli né dati. Puoi scollegarlo quando vuoi.</p>
+      <ul className="lines">
+        {rows.map(r => (
+          <li key={r.linkId} className="conn-group">
+            <span className="conn-group-name"><strong>{r.group.title || "Gruppo"}</strong>
+              <small className="muted">Con {r.coach}{r.group.confirmed_at ? "" : " · non ancora confermato dal coach"}</small></span>
+            <button type="button" className="btn ghost" disabled={busy === r.linkId}
+              onClick={async () => { setBusy(r.linkId); try { await unlinkGroup(r.linkId); } catch { /* */ } await refresh(); setBusy(""); }}>Scollega</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function ConnectionsPage() {
   const actor = useActor();
   const isPro = actor.role === "professional" || actor.isMaster;
@@ -270,6 +306,7 @@ export default function ConnectionsPage() {
           </section>
 
           {isPro && <GroupsCard coachId={actor.id} bot={bot} tgLinked={tgLinked} />}
+          {!isPro && !actor.assisting && <MyGroupsCard athleteId={actor.id} />}
 
           {/* ---------------------------------------------------------------- Calendario */}
           <section className="hf-card conn-card" aria-labelledby="conn-cal">
@@ -279,7 +316,7 @@ export default function ConnectionsPage() {
               <span className={`conn-state${cal || calToken ? " on" : ""}`}>{cal || calToken ? "Attivo" : "Non attivo"}</span>
             </div>
             <p className="muted">
-              {isPro ? "Gli appuntamenti dell'agenda compaiono in Google Calendar, nel Calendario di iPhone o in Outlook, con il nome dell'atleta."
+              {isPro ? "Gli appuntamenti dell'agenda compaiono in Google Calendar, nel Calendario di iPhone o in Outlook: solo orario e titolo, senza nomi degli atleti né note."
                 : "Gli appuntamenti con il coach compaiono in Google Calendar o nel Calendario di iPhone."}
               {" "}Il calendario si aggiorna da solo (Google ogni qualche ora). Le modifiche si fanno qui nell'app.
             </p>
@@ -288,7 +325,7 @@ export default function ConnectionsPage() {
                 <a className="btn lg block" href={googleCalendarUrl(calToken)} target="_blank" rel="noopener noreferrer">Aggiungi a Google Calendar</a>
                 <a className="btn ghost block" href={webcalUrl(calToken)}>Aggiungi al Calendario di iPhone o Mac</a>
                 <CopyField label="Indirizzo del calendario" value={calendarUrl(calToken)} />
-                <p className="muted small">Su Google da computer: Altri calendari, +, Da URL, incolla l'indirizzo. Tienilo per te: chi lo ha vede i tuoi appuntamenti.</p>
+                <p className="muted small">Su Google da computer: Altri calendari, +, Da URL, incolla l'indirizzo. Tienilo per te: chi lo ha vede orari e titoli. È in sola lettura; con «Disattiva» smette di aggiornarsi, ma il calendario può tenere gli eventi già scaricati.</p>
               </>
             ) : cal ? (
               <p>Link creato il {when(cal.created_at)}.{cal.last_used_at ? ` Ultima lettura del calendario: ${when(cal.last_used_at)}.` : " Il calendario non l'ha ancora letto."}</p>

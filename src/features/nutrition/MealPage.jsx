@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Minus, MessageSquare, Pencil, Plus, Repeat, RotateCcw } from "lucide-react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeftRight, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Minus, MessageSquare, Pencil, Plus, RotateCcw } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { OTHER_DAY, counterpart, effectiveMeal, mealTime, timesChosen, weekStart } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
+import { loadDayOverrides } from "../../lib/dayOverrides.js";
 import { loadActivePlan } from "./nutritionApi.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta } from "../../lib/substitution.js";
@@ -34,7 +35,6 @@ const swappable = o => o && !o.custom && o.components.length === 1 && componentG
 export default function MealPage() {
   const { mealKey } = useParams();
   const actor = useActor();
-  const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
   const otherDay = params.get("giorno");
@@ -56,12 +56,13 @@ export default function MealPage() {
     let active = true;
     (async () => {
       // Ultime 4 settimane: la settimana serve per i limiti di frequenza, il resto per riproporre le sostituzioni.
-      const [plan, logs, times] = await Promise.all([
+      const [plan, logs, times, overrides] = await Promise.all([
         loadActivePlan(actor.id),
         loadMealLogs(actor.id, daysAgo(today, 28), today).catch(() => []),
         loadDayTimes(actor.id).catch(() => ({})),
+        loadDayOverrides(actor.id).catch(() => []),
       ]);
-      const todayType = plan ? dayTypeFor(plan.content, new Date()) : null;
+      const todayType = plan ? dayTypeFor(plan.content, new Date(), overrides) : null;
       const dayType = (otherDay && plan?.content.dayTypes?.find(d => d.key === otherDay)) || todayType;
       const shown = dayType?.meals.find(m => m.key === mealKey) || null;
       const readOnly = dayType?.key !== todayType?.key;
@@ -94,12 +95,6 @@ export default function MealPage() {
   }
   const { meal, dayType, log, readOnly, target, todayType } = data;
   const swappedIn = Boolean(choices[OTHER_DAY]) && meal !== target;
-  // Fare oggi questo pasto dell'altro giorno: diventa modificabile e si registra sotto il pasto di oggi.
-  const useToday = () => {
-    const next = { ...data, readOnly: false, log: data.targetLog };
-    setData(next);
-    persist({ [OTHER_DAY]: dayType.key }, note, "done", next);
-  };
   const backToPlan = () => {
     const next = { ...data, meal: target, dayType: todayType };
     setData(next);
@@ -165,14 +160,11 @@ export default function MealPage() {
     : edited || swappedIn
       ? { icon: Pencil, tone: "edit", text: "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
       : { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}. Spunta l\u2019alternativa che hai mangiato.`, action: null };
-  const otherDays = !readOnly && !swappedIn ? (data.plan.content.dayTypes || []).filter(d => d.key !== dayType.key && d.meals.some(m => m.name === meal.name)) : [];
   const menuItems = actor.assisting || readOnly ? [] : [
     skipped ? { label: "L'ho fatto", icon: CircleCheck, onSelect: () => persist(choices, note, "done") }
       : { label: "Ho saltato questo pasto", icon: CircleSlash, onSelect: () => persist(choices, note, "skipped") },
     { label: note ? "Modifica la nota" : "Nota per il coach", icon: MessageSquare, onSelect: () => { setDraftNote(note); setNoteOpen(true); } },
     ...(edited ? [{ label: "Torna al piano", icon: RotateCcw, onSelect: resetChoices }] : []),
-    ...otherDays.map(d => ({ label: `${meal.name} del giorno ${d.key}`, icon: Repeat,
-      onSelect: () => navigate(`/alimentazione/pasto/${encodeURIComponent(d.meals.find(m => m.name === meal.name).key)}?giorno=${encodeURIComponent(d.key)}`, { state: { from } }) })),
   ];
   const components = meal.groups.flatMap(g => chosen(g).components);
   const ideas = recipeIdeas(components);
@@ -199,16 +191,7 @@ export default function MealPage() {
       {readOnly && (
         <div className="notice" role="status">
           Questo è il pasto del giorno {dayType.key} ({dayShortLabel(dayType).toLowerCase()}); oggi segui il giorno {todayType?.key}.
-          {target && !actor.assisting ? (
-            <>
-              {" "}Puoi farlo oggi al posto del tuo {target.name.toLowerCase()}.
-              <div style={{ marginTop: "0.6rem" }}>
-                <button type="button" className="btn secondary" onClick={useToday}>
-                  <Repeat size={16} strokeWidth={1.5} aria-hidden="true" />Lo faccio oggi
-                </button>
-              </div>
-            </>
-          ) : " Qui puoi solo consultarlo."}
+          {" "}Qui puoi solo consultarlo: se oggi segui un altro tipo di giorno, cambialo da Nutrizione.
         </div>
       )}
       {swappedIn && (
