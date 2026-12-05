@@ -231,3 +231,4 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 .hf-flow > .lines .swipe-row, .hf-cards > .lines .swipe-row { margin: 0 -1.1rem; }
 .hf-flow > .lines .swipe-row .swipe-front, .hf-cards > .lines .swipe-row .swipe-front { margin: 0; }
 .sheet .swipe-li .swipe-front { background: var(--bg); }
+.ios-chips .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: none; }
