@@ -54,7 +54,7 @@ export function useAthleteDay(athleteId) {
   let trainingItem = null;
   if (training.program) {
     const p = planForDay({ day: todayIso(), program: training.program, sessions: training.program.sessions, logs: training.workouts, overrides: training.overrides || [] });
-    const name = p.workout?.session_name || p.session?.name || "";
+    const name = p.workouts?.length > 1 ? p.workouts.map(w => w.session_name).join(" + ") : p.workout?.session_name || p.session?.name || "";
     trainingItem = {
       kind: p.kind,
       label: `Allenamento${name ? ` · ${name}` : ""}`,

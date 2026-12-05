@@ -13,6 +13,7 @@ import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { setStudioAccent } from "../ui/theme.js";
 import ThemePicker from "../ui/ThemePicker.jsx";
+import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
@@ -53,6 +54,8 @@ export default function AppShell() {
   const focused = ["/allenamento/seduta/", "/checkin/", "/settimanale"].some(p => pathname.startsWith(p));
   const showTabs = !isProfessional && !focused;
   const tabs = TABS.filter(t => !t.module || !modules || modules.has(t.module));
+  // Pallino sulla scheda Nutrizione quando c'è un integratore da prendere.
+  const suppsDue = useSupplementDue(actor.id, !isProfessional && !actor.assisting, pathname);
 
   // Scorrimento col dito: sulle schede dell'atleta si passa alla scheda accanto; dal bordo sinistro si torna indietro.
   const mainRef = useRef(null);
@@ -139,7 +142,8 @@ export default function AppShell() {
           {tabs.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
-              <span>{label}</span>
+              <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}</span>
+              {to === "/alimentazione" && suppsDue > 0 && <i className="tab-badge num" aria-hidden="true">{suppsDue}</i>}
             </NavLink>
           ))}
         </nav>
