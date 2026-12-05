@@ -9,11 +9,21 @@ import { BarChart, LineChart, Sparkline } from "./Charts.jsx";
 
 // Periodi tra cui scegliere; i dati si caricano una volta per l'anno intero.
 export const PERIODS = [
-  { key: "1m", label: "1 mese", title: "Ultimo mese", weeks: 4 },
-  { key: "3m", label: "3 mesi", title: "Ultimi 3 mesi", weeks: 13 },
-  { key: "6m", label: "6 mesi", title: "Ultimi 6 mesi", weeks: 26 },
-  { key: "1a", label: "1 anno", title: "Ultimo anno", weeks: 52 },
+  { key: "1m", label: "1M", title: "Ultimo mese", weeks: 4 },
+  { key: "3m", label: "3M", title: "Ultimi 3 mesi", weeks: 13 },
+  { key: "6m", label: "6M", title: "Ultimi 6 mesi", weeks: 26 },
+  { key: "1a", label: "1A", title: "Ultimo anno", weeks: 52 },
+  { key: "mesi", label: "Da… a…", title: "Mesi scelti", weeks: null },
 ];
+// Ultimi 12 mesi come "YYYY-MM", dal più recente.
+const monthList = today => Array.from({ length: 12 }, (_, i) => {
+  const d = new Date(`${today.slice(0, 7)}-15T12:00:00`); d.setMonth(d.getMonth() - i);
+  return d.toISOString().slice(0, 7);
+});
+const monthLabel = ym => new Date(`${ym}-15T12:00:00`).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+const lastDayOf = ym => { const d = new Date(`${ym}-15T12:00:00`); d.setMonth(d.getMonth() + 1, 0); return d.toISOString().slice(0, 10); };
+const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000);
+const meanOf = list => { const v = list.filter(p => p.value !== null); return v.length ? v.reduce((n, p) => n + p.value, 0) / v.length : null; };
 const MAX_WEEKS = 52;
 const int = n => Math.round(n).toLocaleString("it-IT", { useGrouping: "always" });
 const fmt = (n, d = 1) => (n === null || n === undefined ? "—" : n.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -26,7 +36,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
   const [editing, setEditing] = useState(false);
   const [saveState, setSaveState] = useState("");
   const [period, setPeriod] = useState("3m");
-  const weeks = PERIODS.find(p => p.key === period).weeks;
+  const [range, setRange] = useState(null); // { from: "YYYY-MM", to: "YYYY-MM" } per "Mesi"
 
   useEffect(() => {
     let active = true;
@@ -50,20 +60,35 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
 
   const view = useMemo(() => {
     if (!data) return null;
-    const opts = { today: data.today, weekday: data.weekday, weeks };
+    // Periodo: le ultime N settimane, oppure dal primo giorno del mese "da" all'ultimo del mese "a".
+    const months = monthList(data.today);
+    const r = range || { from: months[2], to: months[0] };
+    const custom = period === "mesi";
+    const end = custom ? (lastDayOf(r.to) < data.today ? lastDayOf(r.to) : data.today) : data.today;
+    const start = custom ? `${r.from}-01` : null;
+    const weeks = custom ? Math.max(1, Math.ceil((daysBetween(start, end) + 1) / 7)) : PERIODS.find(p => p.key === period).weeks;
+    const opts = { today: end, weekday: data.weekday, weeks };
     const weight = weeklySeries(data.entries, "weight", opts);
     const steps = weeklySeries(data.entries, "steps", opts);
     const sleep = weeklySeries(data.entries, "sleep_hours", opts);
     const workouts = workoutsPerWeek(data.workouts, opts);
-    const since = addDays(data.today, -7 * weeks);
-    const lifts = liftProgress(data.sets, data.workouts.filter(w => w.performed_on > since));
+    const since = start || addDays(end, -7 * weeks);
+    const inRange = w => w.performed_on >= since && w.performed_on <= end;
+    const lifts = liftProgress(data.sets, data.workouts.filter(inRange));
+    // Riepilogo del periodo scelto.
+    const wv = weight.filter(p => p.value !== null);
+    const summary = {
+      weightFirst: wv[0]?.value ?? null, weightLast: wv.at(-1)?.value ?? null,
+      steps: meanOf(steps), sleep: meanOf(sleep),
+      done: workouts.reduce((n, w) => n + w.done, 0), skipped: workouts.reduce((n, w) => n + w.skipped, 0), weeks,
+    };
     // Il testo "In breve" guarda sempre le ultime quattro settimane, qualunque sia il periodo dei grafici.
-    const four = { ...opts, weeks: 5 };
+    const four = { today: data.today, weekday: data.weekday, weeks: 5 };
     const auto = progressText({ weight: weeklySeries(data.entries, "weight", four), steps: weeklySeries(data.entries, "steps", four),
       sleep: weeklySeries(data.entries, "sleep_hours", four), workouts: workoutsPerWeek(data.workouts, four),
       lifts: liftProgress(data.sets, data.workouts.filter(w => w.performed_on > addDays(data.today, -28))) });
-    return { weight, steps, sleep, workouts, lifts, auto };
-  }, [data, weeks]);
+    return { weight, steps, sleep, workouts, lifts, auto, summary, months, range: r, start, end };
+  }, [data, period, range]);
 
   if (!view) return <p className="muted">Caricamento…</p>;
   const empty = !data.entries.length && !data.workouts.length;
@@ -135,13 +160,35 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
       </section>
 
       <div className="period-bar">
-        <h2 className="eyebrow" style={{ margin: 0 }}>{PERIODS.find(p => p.key === period).title}</h2>
+        <h2 className="eyebrow" style={{ margin: 0 }}>{period === "mesi" ? `${monthLabel(view.range.from)} – ${monthLabel(view.range.to)}` : PERIODS.find(p => p.key === period).title}</h2>
         <div className="seg" role="tablist" aria-label="Periodo dei grafici">
           {PERIODS.map(p => (
             <button key={p.key} type="button" role="tab" className="seg-btn" aria-selected={p.key === period} onClick={() => setPeriod(p.key)}>{p.label}</button>
           ))}
         </div>
+        {period === "mesi" && (
+          <div className="pv-range">
+            <label>Da
+              <select value={view.range.from} onChange={e => { const from = e.target.value; setRange({ from, to: view.range.to < from ? from : view.range.to }); }}>
+                {[...view.months].reverse().map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              </select>
+            </label>
+            <label>A
+              <select value={view.range.to} onChange={e => { const to = e.target.value; setRange({ from: view.range.from > to ? to : view.range.from, to }); }}>
+                {[...view.months].reverse().map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
       </div>
+      <section className="card pv-summary" aria-label="Riepilogo del periodo">
+        <div><small>Peso</small><strong className="num">{view.summary.weightLast === null ? "—" : `${fmt(view.summary.weightLast)} kg`}</strong>
+          <span className="muted">{view.summary.weightFirst !== null && view.summary.weightLast !== null && view.summary.weightFirst !== view.summary.weightLast
+            ? `${view.summary.weightLast > view.summary.weightFirst ? "+" : "−"}${fmt(Math.abs(view.summary.weightLast - view.summary.weightFirst))} kg nel periodo` : "nel periodo"}</span></div>
+        <div><small>Passi</small><strong className="num">{view.summary.steps === null ? "—" : int(view.summary.steps)}</strong><span className="muted">media al giorno</span></div>
+        <div><small>Sonno</small><strong className="num">{view.summary.sleep === null ? "—" : `${fmt(view.summary.sleep)} h`}</strong><span className="muted">a notte</span></div>
+        <div><small>Sedute</small><strong className="num">{view.summary.done}</strong><span className="muted">{`${fmt(view.summary.done / view.summary.weeks)} a settimana`}</span></div>
+      </section>
       <div className="chart-grid">
       <section aria-label="Peso">
         <h2 className="eyebrow" style={{ margin: "0 0 0.5rem" }}>Peso medio settimanale (kg)</h2>
