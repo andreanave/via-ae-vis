@@ -3,7 +3,7 @@ import Band from "../../ui/Band.jsx";
 import { Link } from "react-router-dom";
 import { CalendarDays, Check, ChefHat, ChevronRight, FileText, ScanBarcode, Search, ShoppingBasket } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { mealTime } from "../../lib/dayPlan.js";
+import { mealTime, toMinutes } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
@@ -51,16 +51,17 @@ function DayMacros({ values, eaten }) {
 }
 
 // Un pasto come scheda: orario, nome, alimenti con grammature in colonna, e si apre sulla pagina del pasto.
-function MealCard({ meal, time, to, log }) {
+function MealCard({ meal, time, to, log, done }) {
   const alts = meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
   const p = meal.printed;
   return (
     <li>
-      <Link to={to} state={{ from: "/alimentazione" }} className={`plan-meal${log?.status === "done" ? " done" : ""}`}>
+      <Link to={to} state={{ from: "/alimentazione" }} className={`plan-meal${done ? " done" : ""}`}>
         <div className="plan-meal-head">
           <span className="time">{time}</span>
           <strong>{meal.name}</strong>
-          {log?.status === "done" && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
+          {log && log.status !== "skipped" && (log.note || Object.keys(log.choices || {}).length > 0) && <span className="badge soft">Modificato</span>}
+          {done && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
           {log?.status === "skipped" && <span className="badge">Saltato</span>}
           <ChevronRight size={18} strokeWidth={1.5} className="plan-meal-go" aria-hidden="true" />
         </div>
@@ -150,7 +151,10 @@ export default function AthletePlan() {
   const supplements = supplementsFor(content, new Date());
   const logFor = key => data.logs.find(l => l.kind === "meal" && l.item_key === key && l.day === today);
 
-  const eaten = isToday && day ? day.meals.filter(m => logFor(m.key)?.status === "done" && m.printed)
+  // I pasti si danno per fatti: passato l'orario contano, a meno che siano segnati saltati.
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const isDone = m => isToday && logFor(m.key)?.status !== "skipped" && (logFor(m.key)?.status === "done" || toMinutes(mealTime(m, data.times)) <= nowMin);
+  const eaten = isToday && day ? day.meals.filter(m => isDone(m) && m.printed)
     .reduce((t, m) => ({ kcal: t.kcal + (+m.printed.kcal || 0), carbs: t.carbs + (+m.printed.carbs || 0), protein: t.protein + (+m.printed.protein || 0), fat: t.fat + (+m.printed.fat || 0) }),
       { kcal: 0, carbs: 0, protein: 0, fat: 0 }) : null;
 
@@ -176,7 +180,7 @@ export default function AthletePlan() {
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
           {day.meals.map(meal => (
-            <MealCard key={meal.key} meal={meal} time={mealTime(meal, data.times)} log={isToday ? logFor(meal.key) : null}
+            <MealCard key={meal.key} meal={meal} time={mealTime(meal, data.times)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
               to={`/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}`}`} />
           ))}
         </ol>

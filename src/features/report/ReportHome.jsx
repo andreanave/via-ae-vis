@@ -1,15 +1,38 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarCheck, ChartLine, Check, ChevronRight, ListTodo, Moon, Sunrise } from "lucide-react";
+import { ArrowRight, CalendarCheck, CalendarDays, ChartLine, Check, ChefHat, ChevronRight, Dumbbell, ListTodo, Moon, Sunrise, Utensils } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { bristolList } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
 import { averageText, weekTable } from "../../lib/reportWeek.js";
+import { pickNow } from "../../lib/dayPlan.js";
 import { loadEntries, loadSettings, loadWeekly } from "../checkin/checkinApi.js";
 import Sheet from "../../ui/Sheet.jsx";
 import AthleteHome from "../athlete/AthleteHome.jsx";
 import NextAppointment from "./NextAppointment.jsx";
+import SupplementReminder from "../athlete/SupplementReminder.jsx";
+import { useAthleteDay } from "../athlete/useAthleteDay.js";
+
+const NOW_BUTTON = { meal: "Vedi il pasto", training: "Vai all'allenamento", checkin: "Compila" };
+const NOW_ICON = { meal: Utensils, training: Dumbbell, checkin: ListTodo };
+
+// "Adesso": la prossima cosa della giornata, in una riga sola con il pulsante.
+function NowCard({ item }) {
+  if (!item) return null;
+  const Icon = NOW_ICON[item.kind] || ListTodo;
+  return (
+    <Link to={item.to} className="hf-card now-card">
+      <span className="now-icon" aria-hidden="true"><Icon size={20} strokeWidth={1.75} /></span>
+      <span className="now-text">
+        <span className="now-eyebrow">Adesso · <span className="num">{item.time}</span></span>
+        <strong>{item.title}</strong>
+        {item.detail && <small>{item.detail}</small>}
+      </span>
+      <span className="now-go" aria-label={NOW_BUTTON[item.kind] || "Apri"}><ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></span>
+    </Link>
+  );
+}
 
 const MOMENTS = [
   { key: "morning", label: "Mattino", hint: "Sonno, energia, peso, intestino", icon: Sunrise },
@@ -32,7 +55,16 @@ export default function ReportHome() {
   const actor = useActor();
   const [data, setData] = useState(undefined);
   const [dayOpen, setDayOpen] = useState(false);
+  const [weekOpen, setWeekOpen] = useState(false);
   const today = todayIso();
+  const athleteDay = useAthleteDay(actor.id);
+  const items = athleteDay.day?.items || [];
+  const now = pickNow(items);
+  const meals = items.filter(i => i.kind === "meal");
+  const planKcal = Math.round(athleteDay.day?.dayType?.printed?.kcal || meals.reduce((n, i) => n + (i.macros?.kcal || 0), 0));
+  const eatenKcal = Math.round(meals.filter(i => i.done).reduce((n, i) => n + (i.macros?.kcal || 0), 0));
+  const training = items.find(i => i.kind === "training");
+  const nextMeal = meals.find(i => !i.done && !i.skipped);
 
   useEffect(() => {
     let active = true;
@@ -80,10 +112,56 @@ export default function ReportHome() {
       </header>
 
       <div className="hf-cards">
-        <NextAppointment athleteId={actor.id} />
+        <SupplementReminder items={items} actor={actor} plan={athleteDay.plan} logs={athleteDay.logs || []} reload={athleteDay.reload} />
+        {!athleteDay.loading && <NowCard item={now} />}
+
+        <section className="hf-card today-stats" aria-label="Oggi in numeri">
+          <div>
+            <span className="num">{planKcal ? eatenKcal : "—"}</span>
+            <small>{planKcal ? <>di <span className="num">{planKcal}</span> kcal</> : "kcal"}</small>
+            {planKcal > 0 && <span className="stat-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (eatenKcal / planKcal) * 100)}%` }} /></span>}
+          </div>
+          <div>
+            <span className="stat-word">{training ? (training.skipped ? "Saltato" : training.done ? "Fatto" : /^In corso/.test(training.detail) ? "In corso" : "Da fare") : "Riposo"}</span>
+            <small>allenamento</small>
+          </div>
+          <div>
+            <span className="num">{data ? `${doneCount}/${totalCount}` : "—"}</span>
+            <small>report</small>
+          </div>
+        </section>
+
+        <nav className="hf-quick" aria-label="Vai a">
+          <button type="button" className="hf-q" onClick={() => setDayOpen(true)}>
+            <span className="hf-head-icon" aria-hidden="true"><ListTodo size={16} strokeWidth={2} /></span>
+            <strong>Giornata</strong><small>{items.length ? `${items.filter(i => i.done).length} di ${items.length} fatte` : "Orari di oggi"}</small>
+          </button>
+          <Link to="/allenamento" className="hf-q">
+            <span className="hf-head-icon" aria-hidden="true"><Dumbbell size={16} strokeWidth={2} /></span>
+            <strong>Allenamento</strong><small>{training ? training.title.replace(/^Allenamento · /, "") : "Oggi riposo"}</small>
+          </Link>
+          <Link to="/alimentazione" className="hf-q">
+            <span className="hf-head-icon alt" aria-hidden="true"><Utensils size={16} strokeWidth={2} /></span>
+            <strong>Pasti</strong><small>{nextMeal ? `Prossimo: ${nextMeal.title}` : "Piano di oggi"}</small>
+          </Link>
+          <Link to="/cucina" className="hf-q">
+            <span className="hf-head-icon alt" aria-hidden="true"><ChefHat size={16} strokeWidth={2} /></span>
+            <strong>Cucina</strong><small>Meal prep e spesa</small>
+          </Link>
+          {week && week.rows.length > 0 && (
+            <button type="button" className="hf-q" onClick={() => setWeekOpen(true)}>
+              <span className="hf-head-icon" aria-hidden="true"><CalendarDays size={16} strokeWidth={2} /></span>
+              <strong>Settimana</strong><small>Valori e medie</small>
+            </button>
+          )}
+          <Link to="/andamento" className="hf-q">
+            <span className="hf-head-icon" aria-hidden="true"><ChartLine size={16} strokeWidth={2} /></span>
+            <strong>Andamento</strong><small>Peso, sonno, passi</small>
+          </Link>
+        </nav>
+
         {data === undefined && <div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div>}
         {data === null && <div className="hf-card"><p style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le domande del Report.</p></div>}
-
         {data && (
           <section className="hf-card" aria-labelledby="r-today">
             <div className="hf-head">
@@ -121,24 +199,12 @@ export default function ReportHome() {
           </section>
         )}
 
-        <div className="hf-tiles">
-          <button type="button" className="hf-tile" onClick={() => setDayOpen(true)}>
-            <span className="hf-head-icon" aria-hidden="true"><ListTodo size={16} strokeWidth={2} /></span>
-            <strong>Programma di oggi</strong><small>Pasti, allenamento, integratori</small>
-          </button>
-          <Link to="/andamento" className="hf-tile">
-            <span className="hf-head-icon alt" aria-hidden="true"><ChartLine size={16} strokeWidth={2} /></span>
-            <strong>Andamento</strong><small>Peso, sonno e passi nel tempo</small>
-          </Link>
-        </div>
+        <NextAppointment athleteId={actor.id} />
+      </div>
 
-        {week && week.rows.length > 0 && (
-          <section className="hf-card" aria-labelledby="r-week">
-            <div className="hf-head">
-              <span className="hf-head-icon" aria-hidden="true"><ChartLine size={16} strokeWidth={2} /></span>
-              <h2 id="r-week">Questa settimana</h2>
-              <Link to="/andamento" className="hf-meta link">Andamento<ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></Link>
-            </div>
+      <Sheet open={weekOpen} onClose={() => setWeekOpen(false)} title="Questa settimana">
+        {week && (
+          <div className="stack">
             <div className="week-grid" role="table" aria-label="Valori della settimana">
               <div className="week-row head" role="row">
                 <span role="columnheader" />
@@ -152,11 +218,12 @@ export default function ReportHome() {
               ))}
             </div>
             <p className="muted hint" style={{ margin: 0 }}>Le medie si aggiornano da sole con quello che inserisci ogni giorno.</p>
-          </section>
+            <Link to="/andamento" className="btn secondary">Apri l'andamento<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></Link>
+          </div>
         )}
-      </div>
+      </Sheet>
 
-      <Sheet open={dayOpen} onClose={() => setDayOpen(false)} title="Programma di oggi">
+      <Sheet open={dayOpen} onClose={() => setDayOpen(false)} title="La giornata">
         <AthleteHome embedded />
       </Sheet>
     </section>
