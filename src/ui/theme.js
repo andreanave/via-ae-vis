@@ -28,6 +28,10 @@ const luminance = hex => {
   const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
 };
+// Testo sul colore dello studio: tra inchiostro e carta, quello con il contrasto più alto (revisione 5/12 sera:
+// la soglia fissa sulla luminanza lasciava alcune tinte medie sotto 4,5:1).
+export const contrastRatio = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+export const onAccentFor = accent => (contrastRatio(accent, "#141413") >= contrastRatio(accent, "#f8f7f4") ? "#141413" : "#f8f7f4");
 const accentFor = theme => {
   const m = studioAccent && HEX.exec(studioAccent);
   if (!m) return BRAND.accent[theme];
@@ -40,8 +44,7 @@ export const applyTheme = pref => {
   root.dataset.theme = theme;
   const accent = accentFor(theme);
   root.style.setProperty("--accent", accent);
-  // Testo sul colore: scuro se il colore è chiaro, carta se è scuro.
-  root.style.setProperty("--on-accent", luminance(accent) > 0.35 ? "#141413" : "#f8f7f4");
+  root.style.setProperty("--on-accent", onAccentFor(accent));
   try { localStorage.setItem(KEY, pref); } catch { /* storage non disponibile */ }
   return theme;
 };

@@ -10,6 +10,11 @@ const scrollsX = el => {
   return false;
 };
 
+// Nel browser (non installata) Safari e Chrome hanno già il loro "indietro" dal bordo: il nostro farebbe
+// tornare indietro due volte, quindi lo usiamo solo nell'app installata.
+const installed = () => typeof window !== "undefined" && (window.navigator.standalone === true
+  || window.matchMedia?.("(display-mode: standalone)").matches || window.matchMedia?.("(display-mode: fullscreen)").matches);
+
 export function useSwipe(ref, handlers = {}) {
   const h = useRef(handlers);
   h.current = handlers;
@@ -29,7 +34,7 @@ export function useSwipe(ref, handlers = {}) {
       const dx = t.clientX - start.x, dy = t.clientY - start.y;
       const s = start; start = null;
       if (Math.abs(dx) < min || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - s.at > 700) return;
-      if (s.edge && dx > 0 && h.current.onEdgeBack) { h.current.onEdgeBack(); return; }
+      if (s.edge && dx > 0) { if (h.current.onEdgeBack && installed()) h.current.onEdgeBack(); return; }
       if (s.scroller) return;
       if (dx < 0) h.current.onLeft?.(); else h.current.onRight?.();
     };

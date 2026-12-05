@@ -359,3 +359,21 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .mp-blocked .mp-fixed small { color: var(--muted); font-weight: 400; }
 .mp-blocked .btn { min-height: 44px; white-space: nowrap; }
 .kcal-note { display: block; text-align: center; margin-top: 0.25rem; font-size: 0.8rem; }
+
+/* Revisione 5/12 sera: contrasto delle etichette piccole (almeno 4,5:1) e aree di tocco da 48 px
+   senza ingrandire le icone (l'area attiva si allarga con un ::after trasparente). */
+.swipe-act { color: #fff; }
+.swipe-act.neutral { background: #5d5d62; }
+.swipe-act.danger { background: #b3261e; }
+.swipe-act.accent { background: var(--accent); color: var(--on-accent); }
+:root[data-theme="dark"] .status-pill.todo { color: #f2a65a; }
+.hf-back { min-height: 48px; }
+.pe-grip { width: 48px; }
+.stepper-ios button, .rt-icon { position: relative; }
+.stepper-ios button::after { content: ""; position: absolute; inset: -6px -1px; }
+.rt-icon::after { content: ""; position: absolute; inset: -4px; }
+/* Pulsante "⋯" sulle righe che si scorrono: le stesse azioni senza il gesto */
+.swipe-front.has-menu { display: flex; align-items: center; }
+.swipe-front.has-menu > :first-child { flex: 1; min-width: 0; }
+.swipe-menu { flex: none; display: grid; place-items: center; padding-right: 0.25rem; }
+.swipe-menu .icon-btn { width: 48px; height: 48px; color: var(--text-2); }
