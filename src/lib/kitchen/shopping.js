@@ -53,7 +53,7 @@ const itemId = (name, unit) => `${foodKey(name)}|${unit || ""}`;
  * Voci della spesa per i giorni [start, start+days). skip: Set di nomi di pasto (minuscoli) da non contare
  * (es. pasti fuori casa). Ritorna [{ id, name, qty, unit, size, aisle, uses, text }], con uses = quante volte compare.
  */
-export function buildShopping({ content, start, days, picks = new Map(), habits = new Map(), skip = new Set(), supplements = true }) {
+export function buildShopping({ content, start, days, picks = new Map(), habits = new Map(), skip = new Set(), supplements = true, avoid = null }) {
   const byId = new Map();
   const add = (name, qty, unit, size = null, aisle = null) => {
     if (!name || !(Number(qty) > 0)) return;
@@ -67,7 +67,7 @@ export function buildShopping({ content, start, days, picks = new Map(), habits 
     for (const meal of meals) {
       if (skip.has(meal.name.trim().toLowerCase())) continue;
       for (const group of meal.groups) {
-        for (const c of chosenComponents(group, picks, habits).components) add(c.name, c.qty, c.unit, c.size || null);
+        for (const c of chosenComponents(group, picks, habits, avoid).components) add(c.name, c.qty, c.unit, c.size || null);
       }
     }
     if (supplements) for (const s of supps) if (s.dose) add(s.name, s.dose.qty, s.dose.unit, null, "integratori");

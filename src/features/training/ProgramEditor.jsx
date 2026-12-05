@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
@@ -9,7 +9,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 import { WEEKDAYS } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
-import { exerciseSummary, moveItem, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
+import { exerciseSummary, moveExercise, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
 import ExercisePicker from "./ExercisePicker.jsx";
@@ -80,10 +80,24 @@ export default function ProgramEditor({ embedded = false }) {
   const editIndex = exList.findIndex(e => e.id === editing);
 
   const updateExercises = fn => update(d => { d.sessions[sIndex].exercises = fn(d.sessions[sIndex].exercises); });
-  const reorder = useReorder((from, to) => updateExercises(list => {
-    const l = supersetLinks(list);
-    return relabel(moveItem(list, from, to), moveItem(l, from, to).map((v, i) => i > 0 && v));
-  }));
+  // Dopo uno spostamento si annuncia la nuova posizione (lettori di schermo) con il superset se c'è.
+  const [moved, setMoved] = useState("");
+  const exRef = useRef(exList);
+  exRef.current = exList;
+  const moveTo = (from, to) => {
+    const list = exRef.current;
+    const id = list[from]?.id;
+    const next = moveExercise(list, from, to);
+    if (next === list) return from;
+    exRef.current = next;
+    updateExercises(() => next);
+    const at = next.findIndex(e => e.id === id);
+    const ex = next[at];
+    setMoved(`${ex.name || "Esercizio"} ora è ${at + 1}° di ${next.length}${ex.group_label ? `, superset ${ex.group_label}` : ""}.`);
+    return at;
+  };
+  // Spostare non cambia mai i superset: il gruppo si muove come blocco (vedi moveExercise).
+  const reorder = useReorder((from, to) => moveTo(from, to));
 
   const save = async () => {
     setState("saving"); setMessage("");
@@ -146,8 +160,8 @@ export default function ProgramEditor({ embedded = false }) {
     { label: "Modifica", icon: Pencil, onSelect: () => setEditing(ex.id) },
     { label: "Duplica", icon: Copy, onSelect: () => duplicateEx(ex.id) },
     i > 0 && { label: links[i] ? "Togli dal superset" : "Superset con il precedente", icon: links[i] ? Link2Off : Link2, onSelect: () => updateExercises(list => toggleSuperset(list, i)) },
-    { label: "Sposta su", icon: ArrowUp, disabled: i === 0, onSelect: () => updateExercises(list => relabel(moveItem(list, i, i - 1), moveItem(supersetLinks(list), i, i - 1).map((v, k) => k > 0 && v))) },
-    { label: "Sposta giù", icon: ArrowDown, disabled: i === exList.length - 1, onSelect: () => updateExercises(list => relabel(moveItem(list, i, i + 1), moveItem(supersetLinks(list), i, i + 1).map((v, k) => k > 0 && v))) },
+    { label: "Sposta su", icon: ArrowUp, disabled: i === 0, onSelect: () => moveTo(i, i - 1) },
+    { label: "Sposta giù", icon: ArrowDown, disabled: i === exList.length - 1, onSelect: () => moveTo(i, i + 1) },
     "-",
     { label: "Elimina", icon: Trash2, danger: true, onSelect: () => deleteEx(ex.id) },
   ];
@@ -211,6 +225,7 @@ export default function ProgramEditor({ embedded = false }) {
       {tab === "program" && draft && (
         <>
           {message && <div className={`notice${state === "error" ? " error" : ""}`} role="status">{message}</div>}
+          <p className="sr-only" aria-live="polite">{moved}</p>
 
           <ul className="ios-group">
             <li className="ios-row">

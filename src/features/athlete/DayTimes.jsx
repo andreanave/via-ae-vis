@@ -32,7 +32,7 @@ export default function DayTimes() {
         { key: "checkin:evening", label: "Check-out serale", def: CHECKIN_TIMES.evening },
       ]);
       setTimes(saved);
-    });
+    }).catch(() => active && setState("load-error"));
     return () => { active = false; };
   }, [actor.id]);
 
@@ -64,6 +64,7 @@ export default function DayTimes() {
       )}
       {state === "saved" && <div className="notice success" role="status">Orari salvati.</div>}
       {state === "error" && <div className="notice error" role="alert">Non sono riuscito a salvare. Riprova.</div>}
+      {state === "load-error" && <div className="notice error" role="alert">Non riesco a leggere i tuoi orari. Controlla la connessione e riapri la pagina.</div>}
     </section>
   );
 }

@@ -352,3 +352,10 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .tabbar a { position: relative; }
 .tab-badge { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center; font-style: normal; font-size: 0.68rem; font-weight: 700; line-height: 1; background: #d9534f; color: #fff; box-shadow: 0 0 0 2px var(--surface); }
 .rc-ask { display: grid; gap: 0.6rem; } .rc-ask .btn svg { margin-right: 0.35rem; }
+
+/* Revisione 5/12 sera: riga senza alternative compatibili e totale presunto */
+.mp-blocked { align-items: center; gap: 0.75rem; }
+.mp-blocked .mp-fixed { display: grid; gap: 0.15rem; }
+.mp-blocked .mp-fixed small { color: var(--muted); font-weight: 400; }
+.mp-blocked .btn { min-height: 44px; white-space: nowrap; }
+.kcal-note { display: block; text-align: center; margin-top: 0.25rem; font-size: 0.8rem; }

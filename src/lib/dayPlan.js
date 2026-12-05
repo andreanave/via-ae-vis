@@ -94,6 +94,7 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
       // Il pasto si dà per fatto: passato il suo orario conta come mangiato, a meno che l'atleta lo segni saltato.
       done: log?.status !== "skipped" && (log?.status === "done" || toMinutes(time) <= nowMin), skipped: log?.status === "skipped",
       edited: Boolean(log && (log.note || Object.keys(log.choices || {}).length)), note: log?.note || "",
+      logged: Boolean(log), // con una riga nel diario il pasto è registrato, altrimenti solo presunto dall'orario
       to: `/alimentazione/pasto/${encodeURIComponent(meal.key)}`, meal,
     });
   }
@@ -127,6 +128,15 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
   }
 
   return { dayType, items: items.sort((a, b) => toMinutes(a.time) - toMinutes(b.time) || a.id.localeCompare(b.id)) };
+}
+
+// Totali dei pasti dati per fatti (presunti dopo l'orario o registrati), con sostituzioni e pasto dell'altro giorno;
+// i saltati valgono 0. Unico calcolo per Home e Nutrizione (revisione 5/12 sera). assumed = quanti sono solo presunti.
+export function eatenTotals(items) {
+  const meals = items.filter(i => i.kind === "meal" && i.done && !i.skipped);
+  const sum = k => meals.reduce((n, i) => n + (Number(i.macros?.[k]) || 0), 0);
+  return { kcal: sum("kcal"), carbs: sum("carbs"), protein: sum("protein"), fat: sum("fat"),
+    meals: meals.length, assumed: meals.filter(i => !i.logged).length };
 }
 
 // Cosa proporre "adesso": la prima cosa non fatta dall'ora corrente (con un'ora di tolleranza all'indietro),
