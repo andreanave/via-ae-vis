@@ -110,3 +110,20 @@ div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr);
   .content.athlete-content:has(> .home-profile) .hf-band .hf-actions .icon-btn { width: 44px; height: 44px; }
   .content.athlete-content:has(> .home-profile) .hf-band:has(.hf-actions) h1 { padding-right: 0; }
 }
+
+/* Integratori: dose divisa e integrazione per l'allenamento nella seduta */
+.supp-sheet .supp-block { margin: 0; }
+.supp-head .ios-label { flex: 1; min-width: 0; }
+.supp-split select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; padding: 0 0.5rem; }
+.supp-row { gap: 0.75rem; }
+.supp-row .ios-label { flex: 1; min-width: 0; }
+.supp-time { flex: none; min-width: 4.5rem; font-weight: 600; }
+input.supp-time { width: 6.75rem; min-height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 16px; padding: 0 0.4rem; }
+.gym-supps { display: grid; gap: 0.4rem; padding: 0.7rem 0.85rem; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); }
+.gym-supps-title { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-2); }
+.gym-supps ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.gym-supp { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 48px; padding: 0.3rem 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gym-supp .ios-tick.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.gym-supp-text { display: grid; min-width: 0; }
+.gym-supp-text small { font-size: 0.78rem; color: var(--text-2); }
+.gym-supp.on strong { text-decoration: line-through; color: var(--text-2); }

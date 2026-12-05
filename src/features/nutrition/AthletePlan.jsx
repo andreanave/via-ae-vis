@@ -8,13 +8,13 @@ import { CalendarDays, Check, ChefHat, ChevronRight, Droplet, Drumstick, FileTex
 import { useDayOverrides, saveOverrides, clearDay } from "../../lib/dayOverrides.js";
 import { dayTypeRow } from "../../lib/dayShift.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, eatenTotals, mealTime } from "../../lib/dayPlan.js";
+import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, splitKey, splitTimes, suggestSplit } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { supabase } from "../../lib/supabase.js";
-import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
+import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog } from "./mealLogApi.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -171,8 +171,23 @@ export default function AthletePlan() {
   const isToday = day?.key === todayType?.key;
   const supplements = supplementsFor(content, new Date());
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello.
-  const suppToday = Object.fromEntries(buildDay({ content, times: data.times, logs: data.logs, overrides }).items
-    .filter(i => i.kind === "supplement").map(i => [i.supplementKey, i]));
+  // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello. Una dose divisa ha più righe.
+  const suppItems = buildDay({ content, times: data.times, logs: data.logs, overrides }).items.filter(i => i.kind === "supplement");
+  const suppToday = Object.fromEntries(suppItems.map(i => [i.supplementKey, i]));
+  const mealTimesToday = (todayType?.meals || []).map(m => ({ name: m.name, time: mealTime(m, data.times) }));
+  const setSplit = async (x, n) => {
+    if (actor.assisting) return;
+    const times = { ...data.times };
+    if (n > 1) times[splitKey(x.name)] = suggestSplit(n, mealTimesToday); else delete times[splitKey(x.name)];
+    setData(d => ({ ...d, times }));
+    try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
+  };
+  const setSplitTime = async (x, i, value) => {
+    const list = [...(data.times[splitKey(x.name)] || [])]; list[i] = value;
+    const times = { ...data.times, [splitKey(x.name)]: list };
+    setData(d => ({ ...d, times }));
+    try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
+  };
   const takenCount = Object.values(suppToday).filter(i => i.done).length;
   const markSupp = async (item, done) => {
     if (actor.assisting) return;
@@ -258,21 +273,43 @@ export default function AthletePlan() {
       <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "daytype" ? "Che giorno è oggi" : panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
         : (content.portionTables || []).find(t => `table:${t.key}` === panel)?.title || ""}>
         {panel === "supps" && (
-          <div className="ios-group">
-            {supplements.map(x => (
-              <div key={x.raw} className={`ios-row${x.today ? "" : " muted"}`}>
-                <span className="ios-label"><strong>{x.name}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
-                  <small>{[x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
-                <span className="ios-value num">{[suppToday[x.name]?.time, x.dose ? formatQty(x.dose) : ""].filter(Boolean).join(" · ")}</span>
-                {x.today && suppToday[x.name] && (suppToday[x.name].done ? (
-                  <button type="button" className="supp-done" disabled={Boolean(busy) || actor.assisting} onClick={() => markSupp(suppToday[x.name], false)}
-                    aria-label={`${x.name} preso: tocca per annullare`}><Check size={14} strokeWidth={3} aria-hidden="true" /></button>
-                ) : (
-                  <button type="button" className="btn sm" disabled={Boolean(busy) || actor.assisting} onClick={() => markSupp(suppToday[x.name], true)}>
-                    <Check size={16} strokeWidth={2.25} aria-hidden="true" />Preso</button>
-                ))}
-              </div>
-            ))}
+          <div className="stack supp-sheet">
+            {supplements.map(x => {
+              const rows = suppItems.filter(i => i.name === x.name);
+              const split = splitTimes(data.times, x.name);
+              const canSplit = !actor.assisting && x.today && !isWorkoutSupplement(x) && x.dose?.qty > 1;
+              return (
+                <section key={x.raw || x.name} className={`ios-group supp-block${x.today ? "" : " muted"}`} aria-label={x.name}>
+                  <div className="ios-row supp-head">
+                    <span className="ios-label"><strong>{x.name}{x.dose ? ` · ${formatQty(x.dose)}` : ""}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
+                      <small>{[isWorkoutSupplement(x) ? "Si spunta nella seduta" : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
+                    {canSplit && (
+                      <label className="supp-split">
+                        <span className="sr-only">In quante volte</span>
+                        <select value={split ? split.length : 1} onChange={e => setSplit(x, Number(e.target.value))}>
+                          {[1, 2, 3, 4].filter(n => n <= x.dose.qty).map(n => <option key={n} value={n}>{n === 1 ? "Tutto insieme" : `In ${n} volte`}</option>)}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                  {rows.map((r, i) => (
+                    <div key={r.supplementKey} className="ios-row supp-row">
+                      {split && !actor.assisting ? (
+                        <input type="time" className="supp-time num" value={r.time} aria-label={`Orario ${i + 1} di ${split.length}`} onChange={e => e.target.value && setSplitTime(x, i, e.target.value)} />
+                      ) : <span className="supp-time num">{r.time}</span>}
+                      <span className="ios-label">{r.dose || x.name}{r.part ? <small>{r.part} di {r.parts}</small> : null}</span>
+                      {r.done ? (
+                        <button type="button" className="supp-done" disabled={Boolean(busy) || actor.assisting} onClick={() => markSupp(r, false)}
+                          aria-label={`${x.name} preso: tocca per annullare`}><Check size={14} strokeWidth={3} aria-hidden="true" /></button>
+                      ) : (
+                        <button type="button" className="btn sm" disabled={Boolean(busy) || actor.assisting} onClick={() => markSupp(r, true)}>
+                          <Check size={16} strokeWidth={2.25} aria-hidden="true" />Preso</button>
+                      )}
+                    </div>
+                  ))}
+                </section>
+              );
+            })}
           </div>
         )}
         {panel === "daytype" && (
