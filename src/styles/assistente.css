@@ -334,3 +334,16 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .rc-sheet .btn svg { margin-right: 0.35rem; }
 .training-home.rc.rc .hf-cards > .rc-section.rc-section.rc-section { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .training-home.rc .hf-cards > .rc-resume { padding: 0.9rem 1rem; }
+
+/* ------------------------------------------------ Pasto da spuntare (5/12) */
+.meal-check { display: grid; gap: 0.25rem; }
+.meal-check-group .ios-header { display: flex; align-items: baseline; gap: 0.5rem; }
+.meal-check-group .ios-header .qty, .meal-check-hint { margin-left: auto; font-size: 0.75rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+.meal-other { width: 100%; gap: 0.6rem; border: 0; background: none; font: inherit; color: var(--accent); text-align: left; cursor: pointer; min-height: 48px; }
+.meal-other > span { flex: 1; font-weight: 500; }
+.meal-free { gap: 0.6rem; min-height: 52px; }
+.meal-free input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--text); padding: 0.6rem 0; outline: none; }
+.meal-free input::placeholder { color: var(--text-2); }
+.alt-row.single { grid-template-columns: minmax(0, 1fr) auto; }
+.meal-check { gap: 0.6rem; }
+:root[data-theme="dark"] .ios-tick:not(.on) { border-color: rgb(235 235 245 / 0.3); }

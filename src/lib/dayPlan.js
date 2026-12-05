@@ -61,6 +61,8 @@ export const mealSummary = (meal, choices = {}) =>
   (meal?.groups || []).map(g => {
     const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
     if (sw) return `${sw.name} ${sw.grams} g`;
+    const text = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].text : null;
+    if (text) return text;
     const option = g.options.find(o => o.key === choices[g.key]) || g.options[0];
     return option?.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
   }).filter(Boolean).join(", ");
