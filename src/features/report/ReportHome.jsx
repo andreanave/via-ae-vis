@@ -140,14 +140,16 @@ export default function ReportHome() {
   // Salva una voce nella riga del suo momento; la riga è "inviata" appena ha almeno un valore.
   const save = async (item, nextCell, close) => {
     const row = dayRows.find(r => r.moment === item.moment);
-    const values = nextRowValues(row?.values, item.key, nextCell);
+    // Le sedute contate dall'allenamento (source "training") restano solo in memoria.
+    const own = v => Object.fromEntries(Object.entries(v || {}).filter(([, c]) => c?.source !== "training"));
+    const values = nextRowValues(own(row?.values), item.key, nextCell);
     // Se la voce stava nell'altra riga (il coach l'ha spostata), la tolgo da lì per non contarla due volte.
     const other = dayRows.find(r => r.moment !== item.moment && r.values?.[item.key]);
     setSaveState("saving");
     const status = Object.keys(values).length ? "done" : "draft";
     const { data: saved, error } = await saveEntry(actor.id, day, item.moment, values, status);
     if (!error && other) {
-      const ov = nextRowValues(other.values, item.key, null);
+      const ov = nextRowValues(own(other.values), item.key, null);
       await saveEntry(actor.id, day, other.moment, ov, Object.keys(ov).length ? "done" : "draft");
     }
     if (error) { setSaveState("error"); return; }

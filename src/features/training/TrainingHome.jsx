@@ -29,12 +29,25 @@ export default function TrainingHome() {
   if (data.loading && !program) return <p className="muted">Caricamento…</p>;
 
   const workouts = [...(data.workouts || [])].sort((a, b) => (b.performed_on || "").localeCompare(a.performed_on || "") || (b.started_at || "").localeCompare(a.started_at || ""));
-  const open = workouts.find(w => w.status === "in_progress" && w.performed_on === today) || null;
+  // Seduta lasciata aperta (anche di un altro giorno): si riprende, oppure si chiude iniziandone un'altra.
+  const open = workouts.find(w => w.status === "in_progress") || null;
   const suggested = program ? nextSession(sessions, data.workouts, program.id) : null;
   const lastOf = s => workouts.find(w => w.session_id === s.id && w.status === "done");
   const openSession = sessions.find(s => s.id === openId) || null;
 
+  // Più sedute nello stesso giorno: se ne resta una aperta, la chiudo prima di iniziare la nuova.
+  // Fatta se ha almeno una serie spuntata, altrimenti saltata (così non fa avanzare la rotazione).
+  const closeOpen = () => {
+    if (!open) return;
+    const local = Object.values(data.outbox.get(open.id)?.sets || {});
+    const remote = (data.sets || []).filter(x => x.workout_id === open.id);
+    const anyDone = [...local, ...remote].some(x => !x.deleted && x.done_at);
+    // Riga completa: se la seduta era aperta su un altro telefono non è nella coda locale.
+    const { synthetic: _s, ...row } = open;
+    data.outbox.putWorkout({ ...row, status: anyDone ? "done" : "skipped", finished_at: new Date().toISOString() });
+  };
   const start = session => {
+    closeOpen();
     const id = newId();
     data.outbox.putWorkout({
       id, athlete_id: actor.id, program_id: program.id, session_id: session.id, session_name: session.name,
@@ -46,7 +59,7 @@ export default function TrainingHome() {
 
   return (
     <section className="hf-page training-home rc">
-      <Band eyebrow={formatDay(today)} title="Allenamento" />
+      <Band title="Allenamento" />
       <div className="hf-cards">
         <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync().then(data.reload)} />
 
@@ -124,13 +137,15 @@ export default function TrainingHome() {
                 </li>
               ))}
             </ul>
-            {!readOnly && !open && (
-              <button type="button" className="btn lg block" onClick={() => start(openSession)}>
-                <Play size={18} strokeWidth={2} aria-hidden="true" />Inizia
-              </button>
-            )}
-            {!readOnly && open && (
-              <Link to={`/allenamento/seduta/${open.id}`} className="btn lg block">Riprendi {open.session_name}<ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></Link>
+            {!readOnly && open?.session_id === openSession.id ? (
+              <Link to={`/allenamento/seduta/${open.id}`} className="btn lg block">Riprendi la seduta<ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></Link>
+            ) : !readOnly && (
+              <>
+                <button type="button" className="btn lg block" onClick={() => start(openSession)}>
+                  <Play size={18} strokeWidth={2} aria-hidden="true" />Inizia {openSession.name}
+                </button>
+                {open && <p className="muted hint" style={{ margin: 0 }}>{open.session_name} è ancora aperta: iniziando questa la chiudo e resta nel registro.</p>}
+              </>
             )}
           </div>
         </Sheet>

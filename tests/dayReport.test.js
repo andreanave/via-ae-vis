@@ -37,3 +37,30 @@ describe("report a raccolta", () => {
     expect(shortValue(FIELD_BY_KEY.weight, null)).toBeNull();
   });
 });
+
+import { withWorkouts } from "../src/lib/checkinMath.js";
+import { planForDay } from "../src/lib/trainingRotation.js";
+
+describe("sedute nel report", () => {
+  it("conta le sedute fatte per giorno senza toccare le altre voci", () => {
+    const rows = [{ day: "2026-12-05", moment: "evening", values: { steps: { v: 8000 } } }];
+    const out = withWorkouts(rows, [
+      { performed_on: "2026-12-05", status: "done" }, { performed_on: "2026-12-05", status: "done" },
+      { performed_on: "2026-12-04", status: "done" }, { performed_on: "2026-12-04", status: "skipped" },
+    ]);
+    expect(out.find(r => r.day === "2026-12-05").values).toEqual({ steps: { v: 8000 }, workouts_done: { v: 2, source: "training" } });
+    expect(out.find(r => r.day === "2026-12-04").values.workouts_done.v).toBe(1);
+  });
+  it("due sedute nello stesso giorno: tutte e due nella giornata", () => {
+    const program = { id: "p", training_weekdays: [] };
+    const sessions = [{ id: "a", name: "A", position: 0 }, { id: "b", name: "B", position: 1 }];
+    const logs = [
+      { id: "1", program_id: "p", session_id: "a", session_name: "A", performed_on: "2026-12-05", status: "done", finished_at: "2026-12-05T09:00:00Z" },
+      { id: "2", program_id: "p", session_id: "b", session_name: "B", performed_on: "2026-12-05", status: "done", finished_at: "2026-12-05T18:00:00Z" },
+    ];
+    const p = planForDay({ day: "2026-12-05", program, sessions, logs, overrides: [] });
+    expect(p.kind).toBe("done");
+    expect(p.workout.session_name).toBe("B");
+    expect(p.workouts.map(w => w.session_name)).toEqual(["A", "B"]);
+  });
+});
