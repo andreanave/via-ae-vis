@@ -1,6 +1,6 @@
 // Bot Telegram dell'app.
 //  - POST dal webhook di Telegram (intestazione segreta): /start CODICE abbina la chat, /stop la scollega.
-//  - ?azione=invia (pg_cron ogni minuto): inoltra gli avvisi arrivati. Solo titolo e link, mai il testo.
+//  - Gli avvisi li inoltra la function "avvisi" (push e Telegram insieme).
 //  - ?azione=info: nome del bot, per il pulsante "Apri Telegram" nell'app.
 // Segreti (li imposta la GitHub Action functions.yml): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET.
 import { json, rpc } from "../_shared/rpc.ts";
@@ -17,8 +17,6 @@ async function tg(method: string, body: Record<string, unknown>) {
   return await res.json();
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const appLink = (link: string) => `${APP_URL}#${link.startsWith("/") ? link : "/" + link}`;
 
 async function onUpdate(update: any) {
   const msg = update.message;
@@ -50,23 +48,6 @@ async function onUpdate(update: any) {
   });
 }
 
-async function sendDue() {
-  const due = await rpc<{ id: string; chat_id: number; title: string; link: string }[]>("telegram_due", { lim: 50 });
-  const sent: string[] = [];
-  for (const n of due) {
-    const r = await tg("sendMessage", {
-      chat_id: n.chat_id,
-      text: `<b>${escapeHtml(n.title)}</b>`,
-      parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [[{ text: "Apri nell'app", url: appLink(n.link) }]] },
-    });
-    // Chat bloccata o cancellata: si segna comunque, per non riprovare all'infinito.
-    if (r.ok || r.error_code === 403 || r.error_code === 400) sent.push(n.id);
-  }
-  if (sent.length) await rpc("telegram_mark_sent", { ids: sent });
-  return sent.length;
-}
-
 let botName: string | null = null;
 
 Deno.serve(async req => {
@@ -78,7 +59,6 @@ Deno.serve(async req => {
       if (!botName) botName = (await tg("getMe", {})).result?.username || null;
       return new Response(JSON.stringify({ configured: true, bot: botName }), { headers: { ...cors, "Content-Type": "application/json" } });
     }
-    if (action === "invia") return json({ sent: await sendDue() });
     if (req.method === "POST") {
       if (!SECRET || req.headers.get("x-telegram-bot-api-secret-token") !== SECRET) return json({ error: "Non autorizzato" }, 401);
       await onUpdate(await req.json());

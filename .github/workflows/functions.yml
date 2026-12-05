@@ -1,6 +1,7 @@
 name: Pubblica le edge functions
 
-# Pubblica supabase/functions (telegram, calendario, salute) sul progetto Supabase.
+# Pubblica supabase/functions (telegram, calendario, salute, avvisi) sul progetto Supabase.
+# Le chiavi VAPID delle notifiche push le crea la action la prima volta e restano solo tra i segreti di Supabase.
 # Usa il segreto SUPABASE_ACCESS_TOKEN dell'ambiente "produzione" (solo dal branch main).
 # Facoltativo, per il bot: TELEGRAM_BOT_TOKEN (il token che dà @BotFather). Se c'è, la action lo passa
 # alle functions, crea un segreto nuovo per il webhook e dice a Telegram dove mandare i messaggi.
@@ -31,9 +32,26 @@ jobs:
           version: 3.5.0
       - name: Pubblica le functions
         run: |
-          for f in telegram calendario salute; do
+          for f in telegram calendario salute avvisi; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --use-api --yes
           done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Chiavi delle notifiche push (solo la prima volta)
+        run: |
+          # Se l'elenco non si legge la action si ferma: rigenerare le chiavi spegnerebbe tutte le iscrizioni.
+          LIST=$(supabase secrets list --project-ref "$PROJECT_REF")
+          if grep -q VAPID_PRIVATE_KEY <<< "$LIST"; then
+            echo "Chiavi già presenti."
+          else
+            KEYS=$(node scripts/vapid-keys.mjs)
+            PUB=$(echo "$KEYS" | sed -n 's/^VAPID_PUBLIC_KEY=//p')
+            PRIV=$(echo "$KEYS" | sed -n 's/^VAPID_PRIVATE_KEY=//p')
+            echo "::add-mask::$PRIV"
+            supabase secrets set --yes --project-ref "$PROJECT_REF" VAPID_PUBLIC_KEY="$PUB" VAPID_PRIVATE_KEY="$PRIV" > /dev/null
+            echo "Chiavi create."
+          fi
       - name: Collega il bot Telegram
         if: env.TELEGRAM_BOT_TOKEN != ''
         run: |

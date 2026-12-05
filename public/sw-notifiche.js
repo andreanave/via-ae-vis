@@ -13,3 +13,20 @@ self.addEventListener("notificationclick", event => {
     await self.clients.openWindow(self.registration.scope + hash);
   })());
 });
+
+// Notifiche push dal server (function "avvisi"): titolo, testo breve, link nell'app e tag
+// (lo stesso tag sostituisce la notifica precedente, per esempio la fine del recupero mostrata dall'app).
+self.addEventListener("push", event => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch { msg = { title: event.data?.text() || "" }; }
+  const title = msg.title || "Nuovo avviso";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: msg.body || "",
+    tag: msg.tag || undefined,
+    renotify: Boolean(msg.tag),
+    icon: "brand/icona-512.png",
+    badge: "brand/icona-512.png",
+    vibrate: [300, 120, 300],
+    data: { url: msg.url || "" },
+  }));
+});

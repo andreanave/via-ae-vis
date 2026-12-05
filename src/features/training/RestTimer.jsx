@@ -4,6 +4,7 @@ import { Bell, ChevronDown, ChevronUp, Play, Settings2 } from "lucide-react";
 import { formatClock, restElapsed, restRemaining } from "../../lib/trainingRotation.js";
 import { readSoundPrefs, restOverSignal } from "../../lib/gymSignals.js";
 import TimerSettings from "./TimerSettings.jsx";
+import { cancelRestPush, scheduleRestPush } from "../../lib/push.js";
 
 const KEY = "app.training.rest";
 const MIN_KEY = "app.training.rest-min";
@@ -37,6 +38,14 @@ export default function RestTimer({ rest, onChange, next }) {
       onChange({ ...rest, notified: true });
     }
   }, [over, rest, onChange, next]);
+  // Con le notifiche push attive, la fine del recupero la manda anche il server: arriva con il telefono bloccato
+  // (e su Apple Watch). Si riprogramma a ogni +15/-15 e si annulla con "Salta" o quando suona nell'app.
+  const endsAt = rest?.endsAt;
+  const pending = Boolean(endsAt && !rest?.notified && endsAt > Date.now());
+  useEffect(() => {
+    if (pending) scheduleRestPush(endsAt, next ? `Tocca a te: ${next}` : "", location.hash.slice(1));
+    else cancelRestPush();
+  }, [pending, endsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleMini = () => setMini(v => { const n = !v; try { localStorage.setItem(MIN_KEY, n ? "1" : "0"); } catch { /* */ } return n; });
 
   if (!rest) return settings ? <TimerSettings open onClose={() => setSettings(false)} /> : null;
