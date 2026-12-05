@@ -1,0 +1,83 @@
+// Notifiche push della web app: iscrizione del dispositivo e fine recupero programmata sul server.
+// Su iPhone funzionano solo con l'app aggiunta alla schermata Home (iOS 16.4 o successivo);
+// le notifiche dell'iPhone arrivano anche su Apple Watch.
+import { supabase } from "./supabase.js";
+import { FUNCTIONS_URL } from "./connections.js";
+import { b64u } from "../../supabase/functions/_shared/webpush.js";
+
+const FLAG = "app.push.on";
+
+export const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+export const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+// Su iPhone dentro Safari (non installata) il push non esiste: serve "Aggiungi a Home".
+export const pushNeedsInstall = () => isIos() && !isStandalone();
+export const pushOnHere = () => { try { return localStorage.getItem(FLAG) === "1"; } catch { return false; } };
+const setFlag = on => { try { on ? localStorage.setItem(FLAG, "1") : localStorage.removeItem(FLAG); } catch { /* */ } };
+
+async function registration() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) throw new Error("Service worker non attivo: ricarica l'app");
+  return reg;
+}
+
+export async function currentSubscription() {
+  if (!pushSupported()) return null;
+  try { return await (await registration()).pushManager.getSubscription(); } catch { return null; }
+}
+
+// Chiede il permesso (deve partire da un tocco), iscrive il dispositivo e lo salva per l'utente.
+export async function enablePush() {
+  if (!pushSupported()) throw new Error("unsupported");
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error(permission === "denied" ? "denied" : "dismissed");
+  const res = await fetch(`${FUNCTIONS_URL}/avvisi?azione=chiave`);
+  const { key } = await res.json();
+  if (!key) throw new Error("nokey");
+  const reg = await registration();
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && b64u.encode(sub.options?.applicationServerKey || new Uint8Array()) !== key) { await sub.unsubscribe(); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u.decode(key) });
+  const json = sub.toJSON();
+  const { error } = await supabase.rpc("push_subscribe", { ep: json.endpoint, key: json.keys.p256dh, secret: json.keys.auth, ua: deviceName() });
+  if (error) throw error;
+  setFlag(true);
+}
+
+export async function disablePush() {
+  const sub = await currentSubscription();
+  if (sub) {
+    await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+    await sub.unsubscribe().catch(() => false);
+  }
+  setFlag(false);
+}
+
+export async function loadDevices() {
+  const { data, error } = await supabase.from("push_subscriptions").select("id, endpoint, user_agent, created_at, last_ok_at").order("created_at");
+  if (error) throw error;
+  return data || [];
+}
+
+export const removeDevice = async id => { const { error } = await supabase.from("push_subscriptions").delete().eq("id", id); if (error) throw error; };
+
+export function deviceName(ua = navigator.userAgent) {
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/Android/.test(ua)) return "Android";
+  if (/Macintosh/.test(ua)) return "Mac";
+  if (/Windows/.test(ua)) return "Windows";
+  return "Browser";
+}
+
+// Fine recupero anche con il telefono bloccato: il server manda la push all'ora di fine.
+// Solo se il push è attivo su questo dispositivo; gli errori non fermano la seduta.
+export function scheduleRestPush(endsAt, body, url) {
+  if (!pushOnHere() || !endsAt) return;
+  supabase.rpc("rest_push_schedule", { due: new Date(endsAt).toISOString(), t: "Recupero finito", b: body || "Riprendi con la prossima serie", u: url || "/" })
+    .then(() => {}, () => {});
+}
+export function cancelRestPush() {
+  if (!pushOnHere()) return;
+  supabase.rpc("rest_push_cancel").then(() => {}, () => {});
+}

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Check, Copy, HeartPulse, Send } from "lucide-react";
+import { BellRing, CalendarDays, Check, Copy, HeartPulse, Send, Share, SquarePlus } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import {
   calendarUrl, googleCalendarUrl, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
 } from "../../lib/connections.js";
 import Band from "../../ui/Band.jsx";
+import {
+  currentSubscription, disablePush, enablePush, loadDevices, pushNeedsInstall, pushSupported, removeDevice,
+} from "../../lib/push.js";
 import {
   loadConnections, loadHealthDays, newToken, removeConnection, telegramCode, telegramInfo,
 } from "./connectionsApi.js";
@@ -26,6 +29,69 @@ function CopyField({ label, value }) {
         </button>
       </div>
     </div>
+  );
+}
+
+const PUSH_ERRORS = {
+  denied: "Le notifiche sono bloccate per questa app. Riattivale nelle impostazioni del telefono (Notifiche) e riprova.",
+  dismissed: "Non hai dato il permesso. Riprova e tocca «Consenti».",
+  unsupported: "Questo browser non riceve notifiche push.",
+  nokey: "Le notifiche push non sono ancora pronte sul server. Riprova tra qualche minuto.",
+};
+
+// Notifiche push di questo dispositivo, più l'elenco degli altri dispositivi iscritti.
+function PushCard() {
+  const [devices, setDevices] = useState(null);
+  const [here, setHere] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const refresh = useCallback(async () => {
+    const [list, sub] = await Promise.all([loadDevices().catch(() => []), currentSubscription()]);
+    setDevices(list);
+    setHere(sub && list.some(d => d.endpoint === sub.endpoint) ? sub.endpoint : null);
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+  const act = async fn => {
+    setBusy(true); setError("");
+    try { await fn(); } catch (e) { setError(PUSH_ERRORS[e?.message] || "Non sono riuscito ad attivarle. Riprova."); }
+    await refresh(); setBusy(false);
+  };
+  const others = (devices || []).filter(d => d.endpoint !== here);
+  return (
+    <section className="hf-card conn-card" aria-labelledby="conn-push">
+      <div className="conn-head">
+        <BellRing strokeWidth={1.6} aria-hidden="true" />
+        <h2 id="conn-push" className="hf-card-title">Notifiche sul telefono</h2>
+        <span className={`conn-state${here ? " on" : ""}`}>{here ? "Attive qui" : "Non attive qui"}</span>
+      </div>
+      <p className="muted">Messaggi, appuntamenti e fine del recupero anche con l'app chiusa o il telefono bloccato. Con un iPhone arrivano anche su Apple Watch.</p>
+      {pushNeedsInstall() ? (
+        <div className="notice">
+          Su iPhone le notifiche arrivano solo all'app installata: in Safari tocca <Share size={16} aria-label="Condividi" />, poi
+          <strong> Aggiungi alla schermata Home</strong> <SquarePlus size={16} aria-hidden="true" />, apri l'app dall'icona e torna qui.
+        </div>
+      ) : !pushSupported() ? (
+        <div className="notice warning">{PUSH_ERRORS.unsupported}</div>
+      ) : here ? (
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => act(disablePush)}>Disattiva su questo dispositivo</button>
+      ) : (
+        <button type="button" className="btn lg block" disabled={busy} onClick={() => act(enablePush)}>{busy ? "Attivo…" : "Attiva su questo dispositivo"}</button>
+      )}
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {others.length > 0 && (
+        <div className="conn-health">
+          <span className="eyebrow">Altri dispositivi</span>
+          <ul className="lines">
+            {others.map(d => (
+              <li key={d.id}>
+                <span style={{ flex: 1 }}>{d.user_agent || "Dispositivo"} <small className="muted">dal {when(d.created_at)}</small></span>
+                <button type="button" className="btn ghost" disabled={busy} onClick={() => act(() => removeDevice(d.id))}>Togli</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -94,10 +160,11 @@ export default function ConnectionsPage() {
   return (
     <section className="hf-page hf-flow conn-page">
       <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni · in prova" title="Collegamenti"
-        sub="Avvisi su Telegram, appuntamenti nel tuo calendario e dati dalle app salute del telefono." />
+        sub="Notifiche sul telefono e su Telegram, appuntamenti nel tuo calendario, dati dalle app salute." />
       {error && <div className="notice error" role="alert">{error}</div>}
       {!conns ? <p className="muted">Caricamento…</p> : (
         <div className="hf-cards">
+          <PushCard />
           {/* ---------------------------------------------------------------- Telegram */}
           <section className="hf-card conn-card" aria-labelledby="conn-tg">
             <div className="conn-head">

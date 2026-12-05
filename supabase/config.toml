@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.salute]
 verify_jwt = false
+
+[functions.avvisi]
+verify_jwt = false
