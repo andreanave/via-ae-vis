@@ -5,8 +5,9 @@ import { useActor } from "../../lib/assist.jsx";
 import { loadCatalog } from "./trainingApi.js";
 import { ChevronRight, Plus } from "lucide-react";
 import Band from "../../ui/Band.jsx";
+import { MUSCLE_GROUPS } from "../../lib/programEdit.js";
 
-const blank = { name: "", instructions: "", video_url: "", bodyweight: false };
+const blank = { name: "", instructions: "", video_url: "", bodyweight: false, muscle_group: "" };
 
 // Catalogo esercizi del professionista: si riusa in tutte le schede.
 export default function ExerciseCatalog() {
@@ -28,7 +29,7 @@ export default function ExerciseCatalog() {
     event.preventDefault();
     if (!form.name.trim()) { setError("Scrivi il nome dell'esercizio."); return; }
     if (!urlOk) { setError("Il link al video deve iniziare con https://"); return; }
-    const row = { owner_id: actor.id, name: form.name.trim(), instructions: form.instructions, video_url: form.video_url.trim() || null, bodyweight: form.bodyweight };
+    const row = { owner_id: actor.id, name: form.name.trim(), instructions: form.instructions, video_url: form.video_url.trim() || null, bodyweight: form.bodyweight, muscle_group: form.muscle_group || null };
     const { error: err } = editing === "new"
       ? await supabase.from("exercises").insert(row)
       : await supabase.from("exercises").update(row).eq("id", editing);
@@ -61,6 +62,13 @@ export default function ExerciseCatalog() {
             <input id="ex-name" className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
           </div>
           <div className="field">
+            <label htmlFor="ex-group">Gruppo muscolare</label>
+            <select id="ex-group" className="input" value={form.muscle_group || ""} onChange={e => setForm({ ...form, muscle_group: e.target.value })}>
+              <option value="">Nessuno</option>
+              {MUSCLE_GROUPS.map(g => <option key={g} value={g}>{g}</option>)}
+            </select>
+          </div>
+          <div className="field">
             <label htmlFor="ex-instr">Istruzioni</label>
             <textarea id="ex-instr" className="input" rows={4} value={form.instructions}
               onChange={e => setForm({ ...form, instructions: e.target.value })} />
@@ -90,7 +98,7 @@ export default function ExerciseCatalog() {
             <li key={ex.id} className="day-row">
               <button type="button" onClick={() => !readOnly && open(ex)} disabled={readOnly}>
                 <span className="day-name">{ex.name}</span>
-                {ex.bodyweight && <span className="muted hint">Corpo libero</span>}
+                {(ex.muscle_group || ex.bodyweight) && <span className="muted hint">{[ex.muscle_group, ex.bodyweight && "Corpo libero"].filter(Boolean).join(" · ")}</span>}
                 {ex.video_url && <span className="muted hint">Video</span>}
                 {!readOnly && <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />}
               </button>
