@@ -85,6 +85,9 @@ begin
     update public.checkin_settings set config = config
       || '{"morning":["sleep_hours","sleep_quality","sleep_notes","energy","weight","bristol"],"evening":["steps","stress","fatigue","hunger","food_focus","training_enjoyment"]}'::jsonb
     where athlete_id = a and config->'morning' = '["weight","sleep_hours","sleep_quality"]'::jsonb;
+    -- Report a raccolta (5/12): note su intestino e nutrizione, aggiungibili più volte al giorno.
+    update public.checkin_settings set config = jsonb_set(config, '{evening}', coalesce(config->'evening', '[]'::jsonb) || '["gut_notes","nutrition_notes"]'::jsonb)
+    where athlete_id = a and not coalesce(config->'evening', '[]'::jsonb) ? 'nutrition_notes';
 
     -- Check-in giornalieri delle ultime 6 settimane (oggi solo il mattino).
     for i in 0..41 loop
