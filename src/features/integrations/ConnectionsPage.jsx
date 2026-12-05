@@ -1,0 +1,233 @@
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Check, Copy, HeartPulse, Send } from "lucide-react";
+import { useActor } from "../../lib/assist.jsx";
+import {
+  calendarUrl, googleCalendarUrl, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
+} from "../../lib/connections.js";
+import Band from "../../ui/Band.jsx";
+import {
+  loadConnections, loadHealthDays, newToken, removeConnection, telegramCode, telegramInfo,
+} from "./connectionsApi.js";
+
+const when = t => (t ? new Date(t).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null);
+
+function CopyField({ label, value }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); }
+  };
+  return (
+    <div className="conn-copy">
+      <span className="eyebrow">{label}</span>
+      <div className="conn-copy-row">
+        <code className="num">{value}</code>
+        <button type="button" className="btn ghost" onClick={copy} aria-label={`Copia ${label}`}>
+          {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}{copied ? "Copiato" : "Copia"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Collegamenti con l'esterno (fase di prova): avvisi su Telegram, appuntamenti nel calendario del telefono
+// o di Google, dati dalle app salute. Ogni segreto si vede una volta sola, appena creato.
+export default function ConnectionsPage() {
+  const actor = useActor();
+  const isPro = actor.role === "professional" || actor.isMaster;
+  const [conns, setConns] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [bot, setBot] = useState(undefined);
+  const [code, setCode] = useState(null);
+  const [calToken, setCalToken] = useState(null);
+  const [healthToken, setHealthToken] = useState(null);
+  const [health, setHealth] = useState([]);
+
+  const refresh = useCallback(async () => {
+    try {
+      setConns(await loadConnections());
+      if (!isPro) setHealth(await loadHealthDays(actor.id));
+    } catch { setError("Non riesco a caricare i collegamenti. Riprova tra poco."); setConns({}); }
+  }, [actor.id, isPro]);
+
+  useEffect(() => { refresh(); telegramInfo().then(setBot); }, [refresh]);
+
+  // Mentre il codice Telegram è valido controllo ogni pochi secondi se l'abbinamento è arrivato.
+  useEffect(() => {
+    if (!code || conns?.telegram?.linked_at) return undefined;
+    const id = setInterval(refresh, 4000);
+    return () => clearInterval(id);
+  }, [code, conns?.telegram?.linked_at, refresh]);
+
+  const run = async (key, fn) => {
+    setBusy(key); setError("");
+    try { await fn(); await refresh(); } catch { setError("Operazione non riuscita. Riprova."); } finally { setBusy(""); }
+  };
+
+  const linkTelegram = () => run("telegram", async () => {
+    const c = await telegramCode();
+    setCode(c);
+    if (bot?.bot) window.open(telegramStartUrl(bot.bot, c), "_blank", "noopener");
+  });
+  const unlink = kind => run(kind, async () => {
+    await removeConnection(kind);
+    if (kind === "telegram") setCode(null);
+    if (kind === "calendar") setCalToken(null);
+    if (kind === "health") setHealthToken(null);
+  });
+
+  if (actor.assisting) {
+    return (
+      <section className="hf-page hf-flow">
+        <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni" title="Collegamenti" />
+        <div className="notice">I collegamenti sono personali: in modalità assistenza non si vedono.</div>
+      </section>
+    );
+  }
+
+  const tg = conns?.telegram;
+  const tgLinked = Boolean(tg?.linked_at);
+  const cal = conns?.calendar;
+  const hc = conns?.health;
+  const healthByDay = health.reduce((acc, r) => { (acc[r.day] ||= {})[r.metric] = r; return acc; }, {});
+
+  return (
+    <section className="hf-page hf-flow conn-page">
+      <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni · in prova" title="Collegamenti"
+        sub="Avvisi su Telegram, appuntamenti nel tuo calendario e dati dalle app salute del telefono." />
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {!conns ? <p className="muted">Caricamento…</p> : (
+        <div className="hf-cards">
+          {/* ---------------------------------------------------------------- Telegram */}
+          <section className="hf-card conn-card" aria-labelledby="conn-tg">
+            <div className="conn-head">
+              <Send strokeWidth={1.6} aria-hidden="true" />
+              <h2 id="conn-tg" className="hf-card-title">Avvisi su Telegram</h2>
+              <span className={`conn-state${tgLinked ? " on" : ""}`}>{tgLinked ? "Collegato" : "Non collegato"}</span>
+            </div>
+            <p className="muted">Ricevi su Telegram un avviso per messaggi, appuntamenti e check-in. Arriva solo il titolo con il link: il testo resta nell'app.</p>
+            {tgLinked ? (
+              <>
+                <p>Collegato {tg.label ? <>a <strong>{tg.label}</strong></> : ""} dal {when(tg.linked_at)}.{tg.last_used_at ? ` Ultimo avviso: ${when(tg.last_used_at)}.` : ""}</p>
+                <button type="button" className="btn ghost" disabled={busy === "telegram"} onClick={() => unlink("telegram")}>Scollega Telegram</button>
+              </>
+            ) : bot === undefined ? <p className="muted">Controllo il bot…</p> : !bot.configured ? (
+              <div className="notice warning">Il bot non è ancora attivo: manca il token di @BotFather nella configurazione.</div>
+            ) : (
+              <>
+                <button type="button" className="btn lg block" disabled={busy === "telegram"} onClick={linkTelegram}>
+                  {busy === "telegram" ? "Preparo il codice…" : "Collega Telegram"}
+                </button>
+                {code && (
+                  <div className="notice" role="status">
+                    Si apre Telegram: tocca <strong>Avvia</strong>. Se non si apre, cerca <strong>@{bot.bot}</strong> e scrivi
+                    <code className="num"> /start {code}</code>. Il codice vale 15 minuti.
+                    <p><a href={telegramStartUrl(bot.bot, code)} target="_blank" rel="noopener noreferrer">Apri Telegram</a></p>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* ---------------------------------------------------------------- Calendario */}
+          <section className="hf-card conn-card" aria-labelledby="conn-cal">
+            <div className="conn-head">
+              <CalendarDays strokeWidth={1.6} aria-hidden="true" />
+              <h2 id="conn-cal" className="hf-card-title">{isPro ? "La tua agenda nel calendario" : "Appuntamenti nel calendario"}</h2>
+              <span className={`conn-state${cal || calToken ? " on" : ""}`}>{cal || calToken ? "Attivo" : "Non attivo"}</span>
+            </div>
+            <p className="muted">
+              {isPro ? "Gli appuntamenti dell'agenda compaiono in Google Calendar, nel Calendario di iPhone o in Outlook, con il nome dell'atleta."
+                : "Gli appuntamenti con il coach compaiono in Google Calendar o nel Calendario di iPhone."}
+              {" "}Il calendario si aggiorna da solo (Google ogni qualche ora). Le modifiche si fanno qui nell'app.
+            </p>
+            {calToken ? (
+              <>
+                <a className="btn lg block" href={googleCalendarUrl(calToken)} target="_blank" rel="noopener noreferrer">Aggiungi a Google Calendar</a>
+                <a className="btn ghost block" href={webcalUrl(calToken)}>Aggiungi al Calendario di iPhone o Mac</a>
+                <CopyField label="Indirizzo del calendario" value={calendarUrl(calToken)} />
+                <p className="muted small">Su Google da computer: Altri calendari, +, Da URL, incolla l'indirizzo. Tienilo per te: chi lo ha vede i tuoi appuntamenti.</p>
+              </>
+            ) : cal ? (
+              <p>Link creato il {when(cal.created_at)}.{cal.last_used_at ? ` Ultima lettura del calendario: ${when(cal.last_used_at)}.` : " Il calendario non l'ha ancora letto."}</p>
+            ) : null}
+            <div className="conn-actions">
+              <button type="button" className={calToken || cal ? "btn ghost" : "btn lg block"} disabled={busy === "calendar"}
+                onClick={() => run("calendar", async () => setCalToken(await newToken("calendar")))}>
+                {cal || calToken ? "Crea un link nuovo" : "Crea il link del calendario"}
+              </button>
+              {cal && <button type="button" className="btn ghost" disabled={busy === "calendar"} onClick={() => unlink("calendar")}>Disattiva</button>}
+            </div>
+            {cal && !calToken && <p className="muted small">Il link si vede solo appena creato. Crearne uno nuovo disattiva quello vecchio.</p>}
+          </section>
+
+          {/* ---------------------------------------------------------------- App salute (solo atleti) */}
+          {!isPro && (
+            <section className="hf-card conn-card" aria-labelledby="conn-health">
+              <div className="conn-head">
+                <HeartPulse strokeWidth={1.6} aria-hidden="true" />
+                <h2 id="conn-health" className="hf-card-title">Dati dalle app salute</h2>
+                <span className={`conn-state${hc || healthToken ? " on" : ""}`}>{hc || healthToken ? "Attivo" : "Non attivo"}</span>
+              </div>
+              <p className="muted">Passi, peso e sonno arrivano da soli nel check-in; battito a riposo, variabilità cardiaca e calorie attive restano per il coach. Quello che scrivi a mano vale sempre di più.</p>
+              {healthToken && (
+                <>
+                  <CopyField label="Indirizzo per l'app (contiene la tua chiave)" value={healthUrl(healthToken)} />
+                  <details className="conn-help" open>
+                    <summary>iPhone (Apple Salute)</summary>
+                    <ol>
+                      <li>Installa <strong>Health Auto Export</strong> dall'App Store e dagli l'accesso a Salute.</li>
+                      <li>Automazioni, nuova automazione di tipo <strong>REST API</strong>.</li>
+                      <li>URL: incolla l'indirizzo qui sopra. Formato <strong>JSON</strong>, metodo POST.</li>
+                      <li>Metriche: Passi, Peso, Analisi del sonno, Frequenza a riposo, Variabilità della frequenza, Energia attiva. Raggruppa per giorno.</li>
+                      <li>Attivala e tocca «Esporta ora» per la prima prova.</li>
+                    </ol>
+                  </details>
+                  <details className="conn-help">
+                    <summary>Android (Health Connect)</summary>
+                    <ol>
+                      <li>Collega orologio o app (Samsung Health, Google Fit, Garmin…) a <strong>Health Connect</strong>.</li>
+                      <li>Installa <strong>Health Connect Webhook</strong> dal Play Store e concedi i permessi in lettura.</li>
+                      <li>Aggiungi un webhook con l'indirizzo qui sopra; scegli passi, peso, sonno, battito a riposo, HRV e calorie attive.</li>
+                      <li>Imposta la sincronizzazione automatica e fai «Sincronizza ora» per la prima prova.</li>
+                    </ol>
+                  </details>
+                  <p className="muted small">La chiave è solo tua: non condividerla. Se la perdi, creane una nuova.</p>
+                </>
+              )}
+              {hc && !healthToken && (
+                <p>Chiave creata il {when(hc.created_at)}.{hc.last_used_at ? ` Ultimi dati ricevuti: ${when(hc.last_used_at)}.` : " Nessun dato ricevuto per ora."}</p>
+              )}
+              <div className="conn-actions">
+                <button type="button" className={hc || healthToken ? "btn ghost" : "btn lg block"} disabled={busy === "health"}
+                  onClick={() => run("health", async () => setHealthToken(await newToken("health")))}>
+                  {hc || healthToken ? "Crea una chiave nuova" : "Collega un'app salute"}
+                </button>
+                {hc && <button type="button" className="btn ghost" disabled={busy === "health"} onClick={() => unlink("health")}>Disattiva</button>}
+              </div>
+              {Object.keys(healthByDay).length > 0 && (
+                <div className="conn-health">
+                  <span className="eyebrow">Ultimi giorni ricevuti</span>
+                  <ul className="lines">
+                    {Object.entries(healthByDay).slice(0, 7).map(([day, m]) => (
+                      <li key={day}>
+                        <span className="conn-day">{new Date(`${day}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" })}</span>
+                        <span className="conn-values">
+                          {Object.keys(HEALTH_LABELS).filter(k => m[k]).map(k => (
+                            <span key={k} title={`${HEALTH_LABELS[k].label} · ${SOURCE_LABELS[m[k].source] || m[k].source}`}>
+                              <small>{HEALTH_LABELS[k].label}</small> <span className="num">{Number(m[k].value).toLocaleString("it-IT")}{HEALTH_LABELS[k].unit ? ` ${HEALTH_LABELS[k].unit}` : ""}</span>
+                            </span>
+                          ))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

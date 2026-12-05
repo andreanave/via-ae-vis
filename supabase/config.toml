@@ -1,2 +1,13 @@
 # Configurazione minima per la CLI di Supabase (usata dal workflow database.yml).
 project_id = "eizgzpfkumigvfzjaudu"
+
+# Edge functions dei collegamenti: le chiamano Telegram, i calendari e le app salute, che non hanno
+# l'accesso di Supabase. Ognuna controlla da sé il proprio segreto (intestazione del webhook, link o chiave).
+[functions.telegram]
+verify_jwt = false
+
+[functions.calendario]
+verify_jwt = false
+
+[functions.salute]
+verify_jwt = false

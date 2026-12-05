@@ -1,0 +1,24 @@
+// Collegamenti esterni: indirizzi delle edge functions e link per i calendari.
+import { SUPABASE_URL } from "../config/supabase.js";
+
+export const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
+
+export const calendarUrl = token => `${FUNCTIONS_URL}/calendario?t=${token}`;
+export const webcalUrl = token => calendarUrl(token).replace(/^https?:/, "webcal:");
+// Google Calendar apre la schermata "Aggiungi calendario" con l'indirizzo già scritto.
+export const googleCalendarUrl = token => `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalUrl(token))}`;
+
+export const healthUrl = token => `${FUNCTIONS_URL}/salute?t=${token}`;
+
+export const telegramStartUrl = (bot, code) => `https://t.me/${bot}?start=${code}`;
+
+export const HEALTH_LABELS = {
+  steps: { label: "Passi", unit: "" },
+  weight: { label: "Peso", unit: "kg" },
+  sleep_hours: { label: "Sonno", unit: "h" },
+  resting_hr: { label: "Battito a riposo", unit: "bpm" },
+  hrv: { label: "Variabilità cardiaca", unit: "ms" },
+  active_kcal: { label: "Calorie attive", unit: "kcal" },
+};
+
+export const SOURCE_LABELS = { apple_health: "Apple Salute", health_connect: "Health Connect", comandi: "Comandi rapidi" };

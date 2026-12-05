@@ -1,0 +1,27 @@
+/* Collegamenti (Telegram, calendario, app salute). Usa solo i token esistenti. */
+.conn-card { gap: 0.75rem; }
+.conn-head { display: flex; align-items: center; gap: 0.6rem; }
+.conn-head svg { width: 22px; height: 22px; color: var(--accent); flex: none; }
+.conn-head .hf-card-title { flex: 1; }
+.conn-state { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2);
+  padding: 0.2rem 0.55rem; border-radius: 999px; background: var(--surface-2); white-space: nowrap; }
+.conn-state.on { color: var(--success); background: var(--success-bg); }
+.conn-card p { margin: 0; }
+.conn-card .small { font-size: 0.85rem; }
+.conn-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.conn-actions .btn { min-height: 48px; }
+.conn-card .btn.block { width: 100%; justify-content: center; text-align: center; }
+.conn-copy { display: grid; gap: 0.35rem; }
+.conn-copy-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.conn-copy-row code { flex: 1; min-width: 0; padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2);
+  font-size: 0.78rem; overflow-wrap: anywhere; word-break: break-all; }
+.conn-copy-row .btn { min-height: 48px; flex: none; }
+.conn-help { border-top: 1px solid var(--border); padding-top: 0.5rem; }
+.conn-help summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.conn-help ol { margin: 0 0 0.5rem; padding-left: 1.25rem; display: grid; gap: 0.35rem; line-height: 1.45; }
+.conn-health { display: grid; gap: 0.35rem; }
+.conn-health .lines > li { align-items: flex-start; }
+.conn-day { width: 6.5rem; flex: none; color: var(--text-2); font-size: 0.9rem; text-transform: capitalize; }
+.conn-values { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.9rem; }
+.conn-values small { color: var(--text-2); }
+.conn-page > .hf-cards { margin-top: 0; }

@@ -1,0 +1,50 @@
+name: Pubblica le edge functions
+
+# Pubblica supabase/functions (telegram, calendario, salute) sul progetto Supabase.
+# Usa il segreto SUPABASE_ACCESS_TOKEN dell'ambiente "produzione" (solo dal branch main).
+# Facoltativo, per il bot: TELEGRAM_BOT_TOKEN (il token che dà @BotFather). Se c'è, la action lo passa
+# alle functions, crea un segreto nuovo per il webhook e dice a Telegram dove mandare i messaggi.
+on:
+  push:
+    branches: [main]
+    paths: [supabase/functions/**, supabase/config.toml, .github/workflows/functions.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: functions
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: produzione
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      PROJECT_REF: eizgzpfkumigvfzjaudu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Pubblica le functions
+        run: |
+          for f in telegram calendario salute; do
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --use-api
+          done
+      - name: Collega il bot Telegram
+        if: env.TELEGRAM_BOT_TOKEN != ''
+        run: |
+          SECRET=$(openssl rand -hex 32)
+          echo "::add-mask::$SECRET"
+          supabase secrets set --project-ref "$PROJECT_REF" TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" TELEGRAM_WEBHOOK_SECRET="$SECRET" > /dev/null
+          RES=$(curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+            --data-urlencode "url=https://${PROJECT_REF}.supabase.co/functions/v1/telegram" \
+            --data-urlencode "secret_token=${SECRET}" \
+            --data-urlencode 'allowed_updates=["message"]')
+          echo "$RES" | grep -q '"ok":true' || { echo "::error::Telegram non ha accettato il webhook"; echo "$RES" | sed 's/bot[0-9]*:[A-Za-z0-9_-]*/bot***/g'; exit 1; }
+          curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setMyCommands" \
+            --data-urlencode 'commands=[{"command":"stop","description":"Smetti di ricevere gli avvisi"}]' > /dev/null
+          echo "Bot collegato."
