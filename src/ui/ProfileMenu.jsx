@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, ChartLine, Clock, CookingPot, LogOut, Moon, RefreshCw, Sun, SunMoon } from "lucide-react";
+import { Bell, ChartLine, Clock, CookingPot, Link2, LogOut, Moon, RefreshCw, Sun, SunMoon } from "lucide-react";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor } from "../lib/assist.jsx";
 import { initials } from "../lib/format.js";
@@ -55,6 +55,7 @@ export default function ProfileMenu({ unread = 0 }) {
           <li><Link to="/andamento" onClick={close}><ChartLine strokeWidth={1.5} aria-hidden="true" /><span>Andamento<small>Peso, sonno, passi e carichi nel tempo</small></span></Link></li>
           <li><Link to="/orari" onClick={close}><Clock strokeWidth={1.5} aria-hidden="true" /><span>Orari della giornata</span></Link></li>
           <li><Link to="/cucina" onClick={close}><CookingPot strokeWidth={1.5} aria-hidden="true" /><span>Cucina<small>Meal prep, spesa, crudo e cotto</small></span></Link></li>
+          <li><Link to="/collegamenti" onClick={close}><Link2 strokeWidth={1.5} aria-hidden="true" /><span>Collegamenti<small>Telegram, calendario, app salute</small></span></Link></li>
           <li><button type="button" onClick={cycleTheme}><Theme strokeWidth={1.5} aria-hidden="true" /><span>{themeLabel[theme]}</span></button></li>
           <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.5} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
           <li><button type="button" onClick={signOut}><LogOut strokeWidth={1.5} aria-hidden="true" /><span>Esci</span></button></li>

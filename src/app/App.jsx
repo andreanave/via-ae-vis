@@ -30,6 +30,7 @@ import KitchenHome from "../features/kitchen/KitchenHome.jsx";
 import PrepPage from "../features/kitchen/PrepPage.jsx";
 import ShoppingPage from "../features/kitchen/ShoppingPage.jsx";
 import RawCookedPage from "../features/kitchen/RawCookedPage.jsx";
+import ConnectionsPage from "../features/integrations/ConnectionsPage.jsx";
 
 function Home() {
   const actor = useActor();
@@ -70,6 +71,7 @@ function Routed() {
         <Route path="/alimentazione" element={<AthletePlan />} />
         <Route path="/alimentazione/pasto/:mealKey" element={<MealPage />} />
         <Route path="/orari" element={<DayTimes />} />
+        <Route path="/collegamenti" element={<ConnectionsPage />} />
         <Route path="/andamento" element={<ProgressPage />} />
         <Route path="/cucina" element={<KitchenHome />} />
         <Route path="/cucina/prep" element={<PrepPage />} />

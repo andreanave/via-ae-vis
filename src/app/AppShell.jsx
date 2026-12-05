@@ -6,7 +6,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, LogOut, Menu, MessageCircle, Moon, ShieldCheck, Sun, SunMoon, Users, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, Moon, ShieldCheck, Sun, SunMoon, Users, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -97,6 +97,7 @@ export default function AppShell() {
         <Bell strokeWidth={1.6} aria-hidden="true" /><span>Notifiche</span>
         {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
       </NavLink>
+      <NavLink className="side-link" to="/collegamenti"><Link2 strokeWidth={1.6} aria-hidden="true" /><span>Collegamenti</span></NavLink>
       <button type="button" className="side-link" onClick={cycleTheme}><Theme strokeWidth={1.6} aria-hidden="true" /><span>{themeLabel[theme]}</span></button>
       <button type="button" className="side-link" onClick={signOut}><LogOut strokeWidth={1.6} aria-hidden="true" /><span>Esci</span></button>
     </>
