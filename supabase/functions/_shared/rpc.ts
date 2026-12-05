@@ -24,7 +24,9 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
     try { code = String((await res.json())?.code || ""); } catch { /* */ }
     throw new Error(`${fn}: ${res.status}${code ? ` ${code}` : ""}`);
   }
-  return await res.json() as T;
+  // Le funzioni che non restituiscono nulla rispondono con il corpo vuoto (prima: "Unexpected end of JSON input").
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 export const json = (body: unknown, status = 200) =>
