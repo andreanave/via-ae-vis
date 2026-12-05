@@ -61,8 +61,11 @@ jobs:
           RES=$(curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
             --data-urlencode "url=https://${PROJECT_REF}.supabase.co/functions/v1/telegram" \
             --data-urlencode "secret_token=${SECRET}" \
-            --data-urlencode 'allowed_updates=["message"]')
+            --data-urlencode 'allowed_updates=["message","my_chat_member"]')
           echo "$RES" | grep -q '"ok":true' || { echo "::error::Telegram non ha accettato il webhook"; echo "$RES" | sed 's/bot[0-9]*:[A-Za-z0-9_-]*/bot***/g'; exit 1; }
           curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setMyCommands" \
             --data-urlencode 'commands=[{"command":"stop","description":"Smetti di ricevere gli avvisi"}]' > /dev/null
+          curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setMyCommands" \
+            --data-urlencode 'commands=[{"command":"collega","description":"Collega il gruppo a un atleta (codice dall app)"},{"command":"scollega","description":"Scollega il gruppo"}]' \
+            --data-urlencode 'scope={"type":"all_group_chats"}' > /dev/null
           echo "Bot collegato."

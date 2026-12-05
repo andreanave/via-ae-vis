@@ -1,5 +1,6 @@
 // Bot Telegram dell'app.
 //  - POST dal webhook di Telegram (intestazione segreta): /start CODICE abbina la chat, /stop la scollega.
+//    Nei gruppi coach-atleta: /collega CODICE (solo dal coach), /scollega.
 //  - Gli avvisi li inoltra la function "avvisi" (push e Telegram insieme).
 //  - ?azione=info: nome del bot, per il pulsante "Apri Telegram" nell'app.
 // Segreti (li imposta la GitHub Action functions.yml): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET.
@@ -18,9 +19,48 @@ async function tg(method: string, body: Record<string, unknown>) {
 }
 
 
+// Gruppi coach-atleta: /collega CODICE (dal coach), /scollega, bot tolto, gruppo diventato supergruppo.
+async function onGroup(msg: any) {
+  const chat = msg.chat.id;
+  if (msg.migrate_to_chat_id) {
+    await rpc("telegram_group_migrate", { old_chat: chat, new_chat: msg.migrate_to_chat_id });
+    return;
+  }
+  const text = String(msg.text || "").trim();
+  const cmd = text.match(/^\/(collega|scollega)(?:@\w+)?(?:\s+([A-Za-z0-9]{6,12}))?$/i);
+  if (!cmd) return;
+  const from = msg.from?.id;
+  if (cmd[1].toLowerCase() === "collega") {
+    if (!cmd[2]) {
+      await tg("sendMessage", { chat_id: chat, text: "Scrivi /collega seguito dal codice che trovi nell'app, in Collegamenti > Gruppi Telegram degli atleti." });
+      return;
+    }
+    const r = await rpc<string>("telegram_group_link", { code: cmd[2], chat, chat_title: msg.chat.title || "", from_user: from });
+    const text = r.startsWith("ok:")
+      ? `Gruppo collegato a ${r.slice(3)}. Qui arriveranno gli avvisi dell'app per questo percorso. Il coach può scollegarlo con /scollega.`
+      : r === "coach"
+        ? "Solo il coach dell'atleta può collegare il gruppo, dopo aver collegato il proprio Telegram all'app (Collegamenti > Collega Telegram)."
+        : "Codice non valido o scaduto: creane uno nuovo dall'app.";
+    await tg("sendMessage", { chat_id: chat, text });
+    return;
+  }
+  if (await rpc<boolean>("telegram_group_is_coach", { chat, from_user: from })) {
+    await rpc("telegram_group_unlink", { chat });
+    await tg("sendMessage", { chat_id: chat, text: "Gruppo scollegato: il bot non scriverà più qui." });
+  }
+}
+
 async function onUpdate(update: any) {
+  // Bot tolto dal gruppo: il collegamento con l'atleta si chiude.
+  const member = update.my_chat_member;
+  if (member && ["left", "kicked"].includes(member.new_chat_member?.status)) {
+    await rpc("telegram_group_unlink", { chat: member.chat.id });
+    return;
+  }
   const msg = update.message;
-  if (!msg?.chat?.id || msg.chat.type !== "private") return;
+  if (!msg?.chat?.id) return;
+  if (msg.chat.type === "group" || msg.chat.type === "supergroup") return await onGroup(msg);
+  if (msg.chat.type !== "private") return;
   const chat = msg.chat.id;
   const text = String(msg.text || "").trim();
   const start = text.match(/^\/start(?:\s+([A-Za-z0-9]{6,12}))?$/);

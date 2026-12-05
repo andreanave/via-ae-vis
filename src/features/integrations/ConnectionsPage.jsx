@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, CalendarDays, Check, Copy, HeartPulse, Send, Share, SquarePlus } from "lucide-react";
+import { BellRing, CalendarDays, Check, Copy, HeartPulse, Send, Share, SquarePlus, Users } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import {
   calendarUrl, googleCalendarUrl, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
@@ -9,7 +9,7 @@ import {
   currentSubscription, disablePush, enablePush, loadDevices, pushNeedsInstall, pushSupported, removeDevice,
 } from "../../lib/push.js";
 import {
-  loadConnections, loadHealthDays, newToken, removeConnection, telegramCode, telegramInfo,
+  groupCode, loadAthleteGroups, loadConnections, loadHealthDays, newToken, removeConnection, telegramCode, telegramInfo, unlinkGroup,
 } from "./connectionsApi.js";
 
 const when = t => (t ? new Date(t).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null);
@@ -90,6 +90,72 @@ function PushCard() {
             ))}
           </ul>
         </div>
+      )}
+    </section>
+  );
+}
+
+// Gruppi Telegram coach-atleta: il coach aggiunge il bot al gruppo, lo nomina amministratore e scrive /collega CODICE.
+function GroupsCard({ coachId, bot, tgLinked }) {
+  const [rows, setRows] = useState(null);
+  const [codes, setCodes] = useState({});
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const refresh = useCallback(() => loadAthleteGroups(coachId).then(setRows).catch(() => setRows([])), [coachId]);
+  useEffect(() => { refresh(); }, [refresh]);
+  // Mentre c'è un codice aperto controllo ogni pochi secondi se il gruppo si è collegato.
+  const open = Object.keys(codes).length > 0;
+  useEffect(() => {
+    if (!open) return undefined;
+    const id = setInterval(refresh, 4000);
+    return () => clearInterval(id);
+  }, [open, refresh]);
+  const act = async (key, fn) => {
+    setBusy(key); setError("");
+    try { await fn(); } catch { setError("Operazione non riuscita. Riprova."); }
+    await refresh(); setBusy("");
+  };
+  const linked = (rows || []).filter(r => r.group?.linked_at).length;
+  return (
+    <section className="hf-card conn-card" aria-labelledby="conn-groups">
+      <div className="conn-head">
+        <Users strokeWidth={1.6} aria-hidden="true" />
+        <h2 id="conn-groups" className="hf-card-title">Gruppi Telegram degli atleti</h2>
+        <span className={`conn-state${linked ? " on" : ""}`}>{rows ? `${linked} di ${rows.length}` : "…"}</span>
+      </div>
+      <p className="muted">Nel gruppo che hai con ogni atleta il bot scrive gli avvisi del suo percorso (solo titolo e link all'app).</p>
+      {!tgLinked && <div className="notice warning">Prima collega il tuo Telegram qui sopra: il bot accetta /collega solo da te.</div>}
+      <details className="conn-help">
+        <summary>Come si collega un gruppo</summary>
+        <ol>
+          <li>Nel gruppo con l'atleta: aggiungi <strong>@{bot?.bot || "il bot"}</strong> e nominalo amministratore.</li>
+          <li>Qui sotto tocca «Collega gruppo» accanto all'atleta: esce un codice valido 30 minuti.</li>
+          <li>Nel gruppo scrivi <code className="num">/collega CODICE</code>. Il bot risponde con il nome dell'atleta.</li>
+        </ol>
+      </details>
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {!rows ? <p className="muted">Caricamento…</p> : rows.length === 0 ? <p className="muted">Nessun atleta attivo.</p> : (
+        <ul className="lines">
+          {rows.map(r => (
+            <li key={r.linkId} className="conn-group">
+              <span className="conn-group-name">
+                <strong>{r.name}</strong>
+                <small className="muted">
+                  {r.group?.linked_at ? `Gruppo «${r.group.title || "senza nome"}» dal ${when(r.group.linked_at)}`
+                    : codes[r.linkId] ? <>Nel gruppo scrivi <code className="num">/collega {codes[r.linkId]}</code></> : "Nessun gruppo collegato"}
+                </small>
+              </span>
+              {r.group?.linked_at ? (
+                <button type="button" className="btn ghost" disabled={busy === r.linkId} onClick={() => act(r.linkId, async () => { await unlinkGroup(r.linkId); })}>Scollega</button>
+              ) : (
+                <button type="button" className="btn ghost" disabled={busy === r.linkId || !tgLinked}
+                  onClick={() => act(r.linkId, async () => { const c = await groupCode(r.linkId); setCodes(prev => ({ ...prev, [r.linkId]: c })); })}>
+                  {codes[r.linkId] ? "Nuovo codice" : "Collega gruppo"}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
@@ -195,6 +261,8 @@ export default function ConnectionsPage() {
               </>
             )}
           </section>
+
+          {isPro && <GroupsCard coachId={actor.id} bot={bot} tgLinked={tgLinked} />}
 
           {/* ---------------------------------------------------------------- Calendario */}
           <section className="hf-card conn-card" aria-labelledby="conn-cal">

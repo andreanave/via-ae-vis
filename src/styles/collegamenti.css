@@ -25,3 +25,6 @@
 .conn-values { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.9rem; }
 .conn-values small { color: var(--text-2); }
 .conn-page > .hf-cards { margin-top: 0; }
+.conn-group { flex-wrap: wrap; }
+.conn-group-name { flex: 1; min-width: 12rem; display: grid; gap: 0.15rem; }
+.conn-group-name small { font-size: 0.85rem; }
