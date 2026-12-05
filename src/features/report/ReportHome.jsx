@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarCheck, CalendarDays, ChartLine, Check, ChevronRight, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
@@ -46,11 +46,12 @@ function FieldSheet({ item, current, readOnly, onSave, onClose }) {
       v = parseNumber(value);
       if (Number.isNaN(v) || (v !== "" && (v < field.min || v > field.max))) { setError(`Inserisci un numero tra ${field.min} e ${field.max}.`); return; }
     }
-    onSave(setValue(current, v), true);
+    onSave(c => setValue(c, v), true);
   };
   const add = () => {
     if (!text.trim()) return;
-    onSave(addNote(current, text, nowHm()), false);
+    const t = text; const at = nowHm();
+    onSave(c => addNote(c, t, at), false);
     setText("");
   };
 
@@ -67,7 +68,7 @@ function FieldSheet({ item, current, readOnly, onSave, onClose }) {
                     <span className="day-note-at num">{n.at || "—"}</span>
                     <span className="day-note-text">{n.text}</span>
                     {!readOnly && (
-                      <button type="button" className="icon-btn" aria-label="Togli la nota" onClick={() => onSave(removeNote(current, i), false)}>
+                      <button type="button" className="icon-btn" aria-label="Togli la nota" onClick={() => { const n = notes[i]; onSave(c => removeNote(c, notesOf(c).findIndex(x => x.at === n.at && x.text === n.text)), false); }}>
                         <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     )}
@@ -93,7 +94,7 @@ function FieldSheet({ item, current, readOnly, onSave, onClose }) {
               {error && <span className="error">{error}</span>}
             </div>
             {!readOnly && <button type="button" className="btn block" onClick={saveSingle}>Salva</button>}
-            {!readOnly && current && <button type="button" className="btn ghost block" onClick={() => onSave(null, true)}>Togli la risposta</button>}
+            {!readOnly && current && <button type="button" className="btn ghost block" onClick={() => onSave(() => null, true)}>Togli la risposta</button>}
           </>
         )}
       </div>
@@ -112,6 +113,9 @@ export default function ReportHome() {
   const [saveState, setSaveState] = useState(null);
   const today = todayIso();
   const [day, setDay] = useState(today);
+  const entriesRef = useRef(null);
+  const queue = useRef(Promise.resolve());
+  const pending = useRef(0);
   // Resta chiamato anche senza mostrare la giornata: sincronizza gli orari delle notifiche degli integratori.
   useAthleteDay(actor.id);
 
@@ -122,7 +126,7 @@ export default function ReportHome() {
       if (!config) { if (active) setData(null); return; }
       const end = weekEndFor(today, config.weekday);
       const [entries, weekly] = await Promise.all([loadEntries(actor.id, addDays(end, -6), end), loadWeekly(actor.id, end)]);
-      if (active) setData({ config, end, entries, weekly });
+      if (active) { entriesRef.current = entries; setData({ config, end, entries, weekly }); }
     })().catch(() => active && setData(null));
     return () => { active = false; };
   }, [actor.id, today]);
@@ -138,29 +142,39 @@ export default function ReportHome() {
   const openItem = fields.find(f => f.key === openKey) || null;
 
   // Salva una voce nella riga del suo momento; la riga è "inviata" appena ha almeno un valore.
-  const save = async (item, nextCell, close) => {
-    const row = dayRows.find(r => r.moment === item.moment);
-    // Le sedute contate dall'allenamento (source "training") restano solo in memoria.
-    const own = v => Object.fromEntries(Object.entries(v || {}).filter(([, c]) => c?.source !== "training"));
-    const values = nextRowValues(own(row?.values), item.key, nextCell);
+  // update riceve la cella più recente e restituisce quella nuova: due note aggiunte di fila, anche
+  // con la rete lenta, partono una dall'altra. La schermata si aggiorna subito; gli invii vanno in coda
+  // e ognuno manda la riga com'è in quel momento, così l'ultimo salvataggio contiene tutto.
+  const own = v => Object.fromEntries(Object.entries(v || {}).filter(([, c]) => c?.source !== "training"));
+  const save = (item, update, close) => {
+    const entries = entriesRef.current || [];
+    const rowsNow = entries.filter(e => e.day === day);
+    const cur = cellOf(rowsNow, item.key, item.moment);
+    const nextCell = update(cur);
+    const row = rowsNow.find(r => r.moment === item.moment);
+    const values = nextRowValues(row?.values, item.key, nextCell);
     // Se la voce stava nell'altra riga (il coach l'ha spostata), la tolgo da lì per non contarla due volte.
-    const other = dayRows.find(r => r.moment !== item.moment && r.values?.[item.key]);
-    setSaveState("saving");
-    const status = Object.keys(values).length ? "done" : "draft";
-    const { data: saved, error } = await saveEntry(actor.id, day, item.moment, values, status);
-    if (!error && other) {
-      const ov = nextRowValues(own(other.values), item.key, null);
-      await saveEntry(actor.id, day, other.moment, ov, Object.keys(ov).length ? "done" : "draft");
-    }
-    if (error) { setSaveState("error"); return; }
-    setData(prev => {
-      const rest = prev.entries.filter(e => !(e.day === day && (e.moment === item.moment || (other && e.moment === other.moment))));
-      const next = [...rest, { id: saved?.id, day, moment: item.moment, values, status }];
-      if (other) { const ov = nextRowValues(other.values, item.key, null); next.push({ ...other, values: ov }); }
-      return { ...prev, entries: next };
-    });
-    setSaveState("saved");
+    const other = rowsNow.find(r => r.moment !== item.moment && r.values?.[item.key]);
+    const touched = [item.moment, ...(other ? [other.moment] : [])];
+    const next = entries.filter(e => !(e.day === day && touched.includes(e.moment)));
+    next.push({ ...(row || {}), day, moment: item.moment, values, status: Object.keys(own(values)).length ? "done" : "draft" });
+    if (other) { const ov = nextRowValues(other.values, item.key, null); next.push({ ...other, values: ov, status: Object.keys(own(ov)).length ? "done" : "draft" }); }
+    entriesRef.current = next;
+    setData(prev => ({ ...prev, entries: next }));
     if (close) setOpenKey(null);
+    setSaveState("saving");
+    const send = async moment => {
+      const r = (entriesRef.current || []).find(e => e.day === day && e.moment === moment);
+      const vals = own(r?.values);
+      const { error } = await saveEntry(actor.id, day, moment, vals, Object.keys(vals).length ? "done" : "draft");
+      if (error) throw error;
+    };
+    pending.current += 1;
+    queue.current = queue.current.catch(() => {}).then(async () => {
+      try { for (const m of touched) await send(m); if (pending.current === 1) setSaveState("saved"); }
+      catch { setSaveState("error"); }
+      finally { pending.current -= 1; }
+    });
   };
 
   return (
