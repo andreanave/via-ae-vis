@@ -70,8 +70,8 @@ function NewPrep({ k, actor }) {
       </div>
 
       <h3 className="ios-header">Pasti e porzioni</h3>
-      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
       <AvoidNote k={k} />
+      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
       {days > 3 && <p className="hint">Oltre i 3 giorni carne e cereali cotti è meglio congelarli: te lo segno sui contenitori.</p>}
 
       {prep.items.length > 0 && (
