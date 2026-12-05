@@ -88,3 +88,34 @@ describe("correzioni e obbligatori", () => {
     expect(missingRequired(cfg, { weight: { value: 72 }, stress: { value: 0 } }, { workouts_comment: "ok" })).toEqual([]);
   });
 });
+
+// Revisione 5/12 sera: note contate per voce, zero sedute come valore vero, Bristol "nessuna" distinto dal vuoto.
+describe("riepilogo settimanale: note, sedute e Bristol", async () => {
+  const { aggregateField, groupEntries, weekDays, withWorkouts } = await import("../src/lib/checkinMath.js");
+  const { averageText, weekTable } = await import("../src/lib/reportWeek.js");
+  const days = weekDays("2027-03-07");
+  const fmt = v => String(v);
+
+  it("due note oggi e una domani fanno 3 note in 2 giorni", () => {
+    const rows = [
+      { day: days[0], moment: "evening", values: { nutrition_notes: { v: "a b", log: [{ at: "1", text: "a" }, { at: "2", text: "b" }] } } },
+      { day: days[1], moment: "evening", values: { nutrition_notes: { v: "storica" } } },
+    ];
+    const agg = aggregateField("nutrition_notes", days, groupEntries(rows));
+    expect(agg.count).toBe(3);
+    expect(agg.days).toBe(2);
+    const row = weekTable({ morning: [], evening: ["nutrition_notes"] }, rows, days[6]).rows[0];
+    expect(averageText(row, fmt)).toBe("3 note in 2 giorni");
+  });
+
+  it("registro sedute letto e vuoto = 0; lettura fallita = non disponibile", () => {
+    const ok = aggregateField("workouts_done", days, groupEntries(withWorkouts([], [])));
+    expect(ok.value).toBe(0);
+    const failed = aggregateField("workouts_done", days, groupEntries(withWorkouts([], null)));
+    expect(failed.value).toBeNull();
+    expect(failed.unavailable).toBe(true);
+    const two = aggregateField("workouts_done", days, groupEntries(withWorkouts([], [
+      { status: "done", performed_on: days[2] }, { status: "done", performed_on: days[2] }])));
+    expect(two.value).toBe(2);
+  });
+});

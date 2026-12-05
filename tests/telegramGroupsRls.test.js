@@ -55,9 +55,24 @@ describe("gruppi Telegram", () => {
   it("nel gruppo vale solo se lo scrive il coach giusto", async () => {
     expect((await service(`select telegram_group_link('ZZZZ0000', -100, 'Gruppo', 111) r`))[0].r).toBe("codice");
     expect((await service(`select telegram_group_link('${code}', -100, 'Gruppo', 222) r`))[0].r).toBe("coach");
-    expect((await service(`select telegram_group_link('${code}', -100, 'Gruppo', 333) r`))[0].r).toBe("coach");
-    expect((await service(`select telegram_group_link('${code}', -100, 'Atleta e coach', 111) r`))[0].r).toBe("ok:athlete");
+    // Il codice si consuma alla prima prova: dopo un tentativo sbagliato non vale più nemmeno per il coach.
+    expect((await service(`select telegram_group_link('${code}', -100, 'Gruppo', 111) r`))[0].r).toBe("codice");
+    [{ telegram_group_code: code }] = await rows("coach", `select telegram_group_code('${link}')`);
+    expect((await service(`select telegram_group_link('${code}', -100, 'Atleta e coach', 111) r`))[0].r).toBe("ok");
     expect((await service("select telegram_group_is_coach(-100, 111) a, telegram_group_is_coach(-100, 333) b"))[0]).toEqual({ a: true, b: false });
+  });
+
+  it("il gruppo riceve avvisi solo dopo la conferma del coach nell'app", async () => {
+    expect((await rows("coach", "select confirmed_at from telegram_groups"))[0].confirmed_at).toBeNull();
+    await fails("athlete", `select telegram_group_confirm('${link}')`);
+    await fails("other", `select telegram_group_confirm('${link}')`);
+    await rows("coach", `select telegram_group_confirm('${link}')`);
+    expect((await rows("coach", "select confirmed_at from telegram_groups"))[0].confirmed_at).not.toBeNull();
+  });
+
+  it("dopo 5 codici sbagliati il gruppo deve aspettare", async () => {
+    for (let i = 0; i < 5; i++) await service(`select telegram_group_link('BAD0000${i}', -900, 'X', 111)`);
+    expect((await service(`select telegram_group_link('BAD00009', -900, 'X', 111) r`))[0].r).toBe("troppi");
   });
 
   it("atleta e coach vedono il gruppo collegato, gli altri no; id e codici non si leggono", async () => {
@@ -75,8 +90,8 @@ describe("gruppi Telegram", () => {
       ('${ids.athlete}', 'program_active', 'Nuovo programma', '/allenamento', now() + interval '1 second'),
       ('${ids.coach}', 'message', 'Messaggio da athlete', '/messaggi', now() + interval '1 second');`);
     await new Promise(r => setTimeout(r, 1200));
-    const due = await service("select title, chat_id from notify_due() order by title");
-    expect(due.map(d => [d.title, Number(d.chat_id)])).toEqual([["Messaggio da athlete", 111], ["Nuovo programma", -100]]);
+    const due = await service("select title, chat_id, group_chat from notify_due() order by title");
+    expect(due.map(d => [d.title, Number(d.chat_id), d.group_chat])).toEqual([["Messaggio da athlete", 111, false], ["Nuovo programma", -100, true]]);
     expect((await service("select avvisi_pending() p"))[0].p).toBe(true);
   });
 
@@ -87,12 +102,24 @@ describe("gruppi Telegram", () => {
     expect(await rows("athlete", "select title from telegram_groups")).toHaveLength(0);
   });
 
-  it("il coach può scollegare il gruppo dall'app, l'atleta no", async () => {
+  it("coach e atleta possono scollegare il gruppo dall'app, gli altri no", async () => {
     [{ telegram_group_code: code }] = await rows("coach", `select telegram_group_code('${link}')`);
     await service(`select telegram_group_link('${code}', -200, 'Gruppo', 111)`);
-    await rows("athlete", "delete from telegram_groups");
+    await rows("other", "delete from telegram_groups");
     expect(await rows("coach", "select title from telegram_groups")).toHaveLength(1);
-    await rows("coach", "delete from telegram_groups");
+    await rows("athlete", "delete from telegram_groups");
     expect(await rows("coach", "select title from telegram_groups")).toHaveLength(0);
+  });
+
+  it("con due percorsi attivi gli avvisi non vanno in nessun gruppo", async () => {
+    [{ telegram_group_code: code }] = await rows("coach", `select telegram_group_code('${link}')`);
+    await service(`select telegram_group_link('${code}', -300, 'Gruppo', 111)`);
+    await rows("coach", `select telegram_group_confirm('${link}')`);
+    await db.exec(`insert into care_links (athlete_id, professional_id) values ('${ids.athlete}', '${ids.other}');
+      update notifications set pushed_at = now();
+      insert into notifications (recipient_id, kind, title, link, created_at) values ('${ids.athlete}', 'message', 'Da altro coach', '/messaggi', now() + interval '1 second');`);
+    await new Promise(r => setTimeout(r, 1200));
+    const due = await service("select chat_id, group_chat from notify_due()");
+    expect(due.map(d => [Number(d.chat_id), d.group_chat])).toEqual([[333, false]]);
   });
 });

@@ -12,6 +12,7 @@ import "./styles/dettagli.css";
 import "./styles/ios.css";
 import "./styles/assistente.css";
 import "./styles/collegamenti.css";
+import "./styles/prove-0512.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import { BRAND } from "./config/brand.js";

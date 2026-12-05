@@ -24,7 +24,7 @@ export function cookableMeals(content) {
  * methods: { foodKey: metodo } scelto dall'atleta. Ritorna { items, extras }:
  * items = alimenti da cuocere con le porzioni; extras = il resto dei pasti (da portare o aggiungere a crudo).
  */
-export function buildPrep({ content, start, days, meals, picks = new Map(), habits = new Map(), personal = [], methods = {} }) {
+export function buildPrep({ content, start, days, meals, picks = new Map(), habits = new Map(), personal = [], methods = {}, avoid = null }) {
   const wanted = new Set(meals.map(mealId));
   const items = new Map();
   const extras = new Map();
@@ -32,7 +32,7 @@ export function buildPrep({ content, start, days, meals, picks = new Map(), habi
     for (const meal of dayMeals) {
       if (!wanted.has(mealId(meal.name))) continue;
       for (const group of meal.groups) {
-        const chosen = chosenComponents(group, picks, habits);
+        const chosen = chosenComponents(group, picks, habits, avoid);
         for (const c of chosen.components) {
           const grams = componentGrams(c);
           const y = grams ? yieldFor(c.name, methods[foodKey(c.name)], personal) : null;

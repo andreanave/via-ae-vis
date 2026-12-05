@@ -19,6 +19,9 @@ export default function Conversations() {
   const actor = useActor();
   const [items, setItems] = useState(null);
   const isProfessional = actor.role === "professional" || actor.isMaster;
+  // Coach: filtro «Da leggere» e ricerca per nome, per trovare subito chi aspetta risposta (revisione 5/12 sera).
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -43,15 +46,33 @@ export default function Conversations() {
     return () => { active = false; };
   }, [actor.id, isProfessional]);
 
+  const unreadCount = (items || []).filter(c => c.unread > 0).length;
+  const q = query.trim().toLowerCase();
+  const shown = (items || []).filter(c => (filter !== "unread" || c.unread > 0) && (!q || (c.person?.full_name || "").toLowerCase().includes(q)));
+
   return (
     <section className="hf-page">
-      <Band eyebrow={items ? (items.length === 1 ? "1 conversazione" : `${items.length} conversazioni`) : "Chat"} title="Messaggi" />
+      <Band eyebrow={items ? (items.length === 1 ? "1 conversazione" : `${items.length} conversazioni`) : "Chat"} title="Messaggi">
+        {isProfessional && items?.length > 1 && (
+          <div className="convo-tools">
+          <div className="seg sm" role="tablist" aria-label="Quali conversazioni">
+            <button type="button" role="tab" className="seg-btn" aria-selected={filter === "all"} onClick={() => setFilter("all")}>Tutte</button>
+            <button type="button" role="tab" className="seg-btn" aria-selected={filter === "unread"} onClick={() => setFilter("unread")}>
+              Da leggere{unreadCount ? ` · ${unreadCount}` : ""}</button>
+          </div>
+          <input type="search" className="input" placeholder="Cerca un atleta" aria-label="Cerca un atleta" value={query} onChange={e => setQuery(e.target.value)} />
+        </div>
+        )}
+      </Band>
       <div className="hf-cards">
       {items === null && <p className="muted">Caricamento…</p>}
       {items?.length === 0 && <div className="notice">{isProfessional ? "Nessun atleta collegato." : "Nessun professionista collegato."}</div>}
-      {items?.length > 0 && (
+      {items?.length > 0 && shown.length === 0 && (
+        <p className="muted">{filter === "unread" && !query ? "Nessun messaggio da leggere." : "Nessun atleta con questo nome."}</p>
+      )}
+      {shown.length > 0 && (
         <ul className="lines">
-          {items.map(c => (
+          {shown.map(c => (
             <li key={c.id} className={`convo${c.unread ? " unread" : ""}`}>
               <Link to={`/messaggi/${c.id}`}>
                 <span className="avatar" aria-hidden="true">{initials(c.person?.full_name)}</span>

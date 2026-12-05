@@ -1,6 +1,6 @@
 // Avvisi fuori dall'app: notifiche push (iPhone, Android, computer; su Apple Watch arrivano dall'iPhone) e Telegram.
 //  - ?azione=chiave: chiave pubblica VAPID per iscrivere il dispositivo.
-//  - ?azione=invia: la chiama pg_cron solo quando c'è qualcosa da mandare (vedi avvisi_pending nel database).
+//  - ?azione=invia: la chiama solo pg_cron, con il gettone del database nell'intestazione x-avvisi.
 // Solo titolo e link: il testo degli avvisi resta nell'app (dati personali).
 // Segreti: VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY (li crea la action functions.yml), TELEGRAM_BOT_TOKEN.
 import { json, rpc } from "../_shared/rpc.ts";
@@ -33,14 +33,15 @@ async function pushAll(subs: Sub[], message: Record<string, unknown>, ok: string
   }));
 }
 
-async function telegram(chat: number, title: string, link: string) {
+// Nei gruppi coach-atleta legge anche il coach: testo neutro, i dettagli si aprono nell'app.
+async function telegram(chat: number, title: string, link: string, group = false) {
   if (!TG) return;
   await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       chat_id: chat,
-      text: `<b>${escapeHtml(title)}</b>`,
+      text: group ? "<b>Nuovo avviso nell'app</b>" : `<b>${escapeHtml(title)}</b>`,
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: [[{ text: "Apri nell'app", url: APP_URL + hashLink(link) }]] },
     }),
@@ -58,10 +59,10 @@ async function sendAll() {
   const supps = await rpc<{ title: string; body: string; url: string; tag: string; subs: Sub[] }[]>("supplement_push_due", {});
   await Promise.all(supps.map(t => pushAll(t.subs, { title: t.title, body: t.body, url: hashLink(t.url), tag: t.tag }, ok, gone, 1800)));
 
-  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; subs: Sub[] }[]>("notify_due", { lim: 50 });
+  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; group_chat: boolean; subs: Sub[] }[]>("notify_due", { lim: 50 });
   await Promise.all(due.map(async n => {
     await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id }, ok, gone);
-    if (n.chat_id) await telegram(n.chat_id, n.title, n.link);
+    if (n.chat_id) await telegram(n.chat_id, n.title, n.link, n.group_chat);
   }));
   if (due.length) await rpc("telegram_mark_sent", { ids: due.map(n => n.id) });
   if (ok.length || gone.length) await rpc("push_result", { ok, gone });
@@ -75,7 +76,11 @@ Deno.serve(async req => {
     if (action === "chiave") {
       return new Response(JSON.stringify({ key: VAPID.publicKey || null }), { headers: { ...cors, "Content-Type": "application/json" } });
     }
-    if (action === "invia") return json(await sendAll());
+    if (action === "invia") {
+      const t = req.headers.get("x-avvisi") || "";
+      if (!/^[0-9a-f]{64}$/.test(t) || !(await rpc<boolean>("avvisi_token_ok", { t }))) return json({ error: "Non autorizzato" }, 401);
+      return json(await sendAll());
+    }
     return json({ error: "Azione sconosciuta" }, 400);
   } catch (e) {
     console.error("avvisi", (e as Error).message.slice(0, 200));

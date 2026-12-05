@@ -22,7 +22,9 @@ export const deleteMealLog = async id => {
 };
 
 export const loadDayTimes = async athleteId => {
-  const { data } = await supabase.from("profiles").select("day_times").eq("id", athleteId).maybeSingle();
+  // Un errore di lettura non è "nessun orario": chi chiama decide (gli avvisi integratori non si riscrivono).
+  const { data, error } = await supabase.from("profiles").select("day_times").eq("id", athleteId).maybeSingle();
+  if (error) throw error;
   return data?.day_times || {};
 };
 

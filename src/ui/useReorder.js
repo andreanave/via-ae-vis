@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 
 // Riordino trascinando una maniglia: la riga segue il dito e scambia posto con le vicine
-// quando supera la loro metà. onMove(da, a) aggiorna l'elenco.
+// quando supera la loro metà. onMove(da, a) aggiorna l'elenco e può restituire l'indice finale della riga.
 export default function useReorder(onMove) {
   const [drag, setDrag] = useState(null); // { index, dy }
   const items = useRef([]);
@@ -23,11 +23,15 @@ export default function useReorder(onMove) {
       const h = cur?.offsetHeight || 0;
       const next = items.current[s.index + 1];
       const prev = items.current[s.index - 1];
-      if (next && dy > (next.offsetHeight + 8) / 2) {
-        s.offset -= next.offsetHeight + 8; onMove(s.index, s.index + 1); s.index += 1; dy -= next.offsetHeight + 8;
-      } else if (prev && dy < -(prev.offsetHeight + 8) / 2) {
-        s.offset += prev.offsetHeight + 8; onMove(s.index, s.index - 1); s.index -= 1; dy += prev.offsetHeight + 8;
-      }
+      // onMove può restituire dove è finita la riga (es. un superset che si sposta tutto insieme):
+      // se non è il vicino, la riga riparte da ferma nella nuova posizione.
+      const step = (to, shift) => {
+        const at = onMove(s.index, to);
+        if (typeof at === "number" && at !== to) { s.index = at; s.y = e.clientY; s.offset = 0; dy = 0; return; }
+        s.offset += shift; s.index = to; dy += shift;
+      };
+      if (next && dy > (next.offsetHeight + 8) / 2) step(s.index + 1, -(next.offsetHeight + 8));
+      else if (prev && dy < -(prev.offsetHeight + 8) / 2) step(s.index - 1, prev.offsetHeight + 8);
       setDrag({ index: s.index, dy, h });
     },
     onPointerUp: () => { st.current = null; setDrag(null); },

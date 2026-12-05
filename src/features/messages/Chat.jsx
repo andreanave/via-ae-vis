@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDraft } from "../../lib/useDraft.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Clock, CornerUpLeft, Dumbbell, Pin, PinOff, Send, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
@@ -28,7 +29,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const actor = useActor();
   const [link, setLink] = useState(undefined);
   const [messages, setMessages] = useState([]);
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(linkId ? `chat.${linkId}` : null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
   const [schedule, setSchedule] = useState(null); // valore datetime-local, o null per inviare subito
@@ -290,7 +291,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
 
 // Post: un argomento (domanda, video, esercizio con le serie) con il suo filo di risposte, come un social.
 function PostList({ posts, repliesOf, openPost, setOpenPost, name, canWrite, actorId, onPost, onReply }) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useDraft(`post.${actorId}`);
   const [replies, setReplies] = useState({});
   const publish = async e => { e.preventDefault(); if (await onPost(draft)) setDraft(""); };
   return (

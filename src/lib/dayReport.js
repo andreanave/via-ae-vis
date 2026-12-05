@@ -10,11 +10,19 @@ import { dailyKeys } from "./reportWeek.js";
 export const isMulti = field => field?.type === "text";
 
 // Voci del giorno, con il momento (riga) in cui si salvano.
-export const dayFields = config => dailyKeys(config).map(key => ({
-  key,
-  field: FIELD_BY_KEY[key],
-  moment: (config?.morning || []).includes(key) ? "morning" : "evening",
-}));
+// Le evacuazioni al giorno si contano dalle schede di Bristol: se c'è Bristol, la voce col numero non si chiede.
+export const dayFields = config => {
+  const keys = dailyKeys(config);
+  return keys
+    .filter(key => !(key === "bowel_frequency" && keys.includes("bristol")))
+    .map(key => ({
+      key,
+      field: FIELD_BY_KEY[key],
+      moment: (config?.morning || []).includes(key) ? "morning" : "evening",
+    }));
+};
+
+export const MOMENT_TITLES = { morning: "Mattino", evening: "Fine giornata" };
 
 const present = v => !(v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0));
 
@@ -73,7 +81,7 @@ export const shortValue = (field, cell, format) => {
   if (!cell || !present(cell.v)) return null;
   if (isMulti(field)) { const n = notesOf(cell).length; return `${n} ${n === 1 ? "nota" : "note"}`; }
   if (field.type === "choice") return field.options?.[cell.v] || String(cell.v);
-  if (field.type === "bristol") { const l = bristolList(cell.v); return l.length ? `Tipo ${l.join(", ")}` : "Nessuna"; }
+  if (field.type === "bristol") { const l = bristolList(cell.v); return l.length ? `${l.length} · tipo ${l.join(", ")}` : "Nessuna"; }
   if (field.type === "scale") return `${cell.v} / ${field.max}`;
   if (field.format === "duration") return formatDuration(cell.v);
   const text = format ? format(cell.v, field) : String(cell.v);

@@ -26,6 +26,7 @@ import AthletePlan from "../features/nutrition/AthletePlan.jsx";
 import MealPage from "../features/nutrition/MealPage.jsx";
 import DayTimes from "../features/athlete/DayTimes.jsx";
 import ProgressPage from "../features/progress/ProgressPage.jsx";
+import WeekValuesPage from "../features/report/WeekValuesPage.jsx";
 import KitchenHome from "../features/kitchen/KitchenHome.jsx";
 import PrepPage from "../features/kitchen/PrepPage.jsx";
 import ShoppingPage from "../features/kitchen/ShoppingPage.jsx";
@@ -73,6 +74,7 @@ function Routed() {
         <Route path="/orari" element={<DayTimes />} />
         <Route path="/collegamenti" element={<ConnectionsPage />} />
         <Route path="/andamento" element={<ProgressPage />} />
+        <Route path="/settimana" element={<WeekValuesPage />} />
         <Route path="/cucina" element={<KitchenHome />} />
         <Route path="/cucina/prep" element={<PrepPage />} />
         <Route path="/cucina/prep/:id" element={<PrepPage />} />
