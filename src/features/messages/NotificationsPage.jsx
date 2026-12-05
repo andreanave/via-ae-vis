@@ -43,7 +43,7 @@ export default function NotificationsPage() {
         <ul className="lines">
           {items.map(n => (
             <li key={n.id} className={`convo swipe-li${n.read_at ? "" : " unread"}`}>
-              <SwipeRow disabled={actor.assisting} actions={[
+              <SwipeRow disabled={actor.assisting} menuLabel={`Azioni per ${n.title}`} actions={[
                 { label: n.read_at ? "Da leggere" : "Letta", icon: n.read_at ? MailOpen : MailCheck, tone: "accent", onSelect: () => toggleRead(n) },
               ]}>
               <button type="button" onClick={() => open(n)}>

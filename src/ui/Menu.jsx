@@ -54,7 +54,7 @@ export default function Menu({ items, label = "Altre azioni", icon: Icon = MoreH
             ? <hr key={`s${i}`} />
             : (
               <button key={it.label} type="button" role="menuitem" disabled={it.disabled} className={it.danger ? "danger" : ""}
-                onClick={() => { setOpen(false); it.onSelect?.(); }}>
+                onClick={() => { setOpen(false); btn.current?.focus(); it.onSelect?.(); }}>
                 <span className="menu-text">{it.label}{it.hint && <small>{it.hint}</small>}</span>
                 {it.icon && <it.icon size={18} strokeWidth={1.75} aria-hidden="true" />}
               </button>

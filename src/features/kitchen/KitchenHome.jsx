@@ -13,11 +13,11 @@ import Sheet from "../../ui/Sheet.jsx";
 
 const TIP_ICON = { thaw: Snowflake, soak: Droplets, prep: Package, cook: CookingPot, pack: Luggage, oats: Wheat };
 
-export function TomorrowPanel({ content, habits, yields, preps, day, compact = false }) {
+export function TomorrowPanel({ content, habits, yields, preps, day, avoid = null, compact = false }) {
   const [away, setAway] = useState(() => readAway(day));
   useEffect(() => setAway(readAway(day)), [day]);
   const { tips, label, dayType } = useMemo(
-    () => tomorrowTips({ content, day, habits, personal: yields, preps, away }), [content, day, habits, yields, preps, away]);
+    () => tomorrowTips({ content, day, habits, personal: yields, preps, away, avoid }), [content, day, habits, yields, preps, away, avoid]);
   if (!dayType) return null;
   const meals = [...new Set(dayType.meals.map(m => m.name))];
   const toggle = name => {
@@ -110,7 +110,7 @@ export default function KitchenHome() {
         </button>
       )}
       <Sheet open={tomorrowOpen} onClose={() => setTomorrowOpen(false)} title="Stasera per domani">
-        {tomorrowOpen && <TomorrowPanel content={k.content} habits={k.habits} yields={k.yields} preps={k.preps} day={tomorrow} />}
+        {tomorrowOpen && <TomorrowPanel content={k.content} habits={k.habits} yields={k.yields} preps={k.preps} day={tomorrow} avoid={k.avoid} />}
       </Sheet>
     </section>
   );

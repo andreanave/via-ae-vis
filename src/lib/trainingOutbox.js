@@ -83,7 +83,19 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
           if (entry.workout.status === "in_progress") {
             const kept = { ...entry, sets: Object.fromEntries(Object.entries(entry.sets).filter(([, s]) => !s.deleted)) };
             now[id] = { ...reconcile(kept, sw?.[0], ss || []), dirty: false };
-          } else delete now[id];
+          } else {
+            delete now[id];
+            // Seduta chiusa e inviata: la copia sul telefono prende subito la versione finale, così il registro
+            // e "In corso" sono giusti anche prima che l'app riscarichi i dati dal server.
+            const cached = read(storage, CACHE(athleteId), null);
+            if (cached) {
+              const row = { ...entry.workout, ...(sw?.[0] || {}) };
+              const workouts = [row, ...(cached.workouts || []).filter(w => w.id !== id)]
+                .sort((a, b) => (b.performed_on || "").localeCompare(a.performed_on || ""));
+              const sets = [...(cached.sets || []).filter(x => x.workout_id !== id), ...(ss || [])];
+              write(storage, CACHE(athleteId), { ...cached, workouts, sets });
+            }
+          }
           save(now);
         }
         results.sent++;

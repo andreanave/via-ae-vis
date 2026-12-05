@@ -7,7 +7,9 @@ import { SOUNDS, askNotificationPermission, notificationPermission, playSound, r
 export default function TimerSettings({ open, onClose }) {
   const [prefs, setPrefs] = useState(readSoundPrefs);
   const [perm, setPerm] = useState(notificationPermission);
-  const update = patch => { const next = { ...prefs, ...patch }; setPrefs(next); writeSoundPrefs(next); return next; };
+  // Parte sempre dalle preferenze salvate più recenti: la richiesta del permesso arriva dopo la scelta del suono
+  // e non deve rimettere il suono di prima (era il motivo per cui "Suono delle notifiche" non restava spuntato).
+  const update = patch => { const next = { ...readSoundPrefs(), ...patch }; setPrefs(next); writeSoundPrefs(next); return next; };
   const pick = key => {
     const next = update({ sound: key });
     if (key === "telefono") enableNotify(true);
@@ -30,7 +32,7 @@ export default function TimerSettings({ open, onClose }) {
             <button key={s.key} type="button" role="radio" aria-checked={prefs.sound === s.key} className="ios-row" onClick={() => pick(s.key)}>
               <span className="ios-label">{s.label}{s.key === "telefono" && <small>Usa il suono e il volume delle notifiche del telefono</small>}</span>
               {s.notes.length > 0 && <Volume2 size={16} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />}
-              {prefs.sound === s.key && <Check size={18} strokeWidth={2.5} className="ios-check" aria-hidden="true" />}
+              <span className={`ios-tick${prefs.sound === s.key ? " on" : ""}`} aria-hidden="true">{prefs.sound === s.key && <Check size={14} strokeWidth={3} />}</span>
             </button>
           ))}
         </div>
@@ -46,7 +48,7 @@ export default function TimerSettings({ open, onClose }) {
               onChange={e => update({ volume: Number(e.target.value) })} onPointerUp={() => playSound(prefs.sound, prefs)} style={{ width: "45%" }} />
           </label>
           <label className="ios-row">
-            <span className="ios-label">Vibrazione<small>Dove il telefono la supporta (non su iPhone)</small></span>
+            <span className="ios-label">Vibrazione<small>Su iPhone solo un piccolo colpo e non sempre: Safari non lascia vibrare le app web</small></span>
             <input type="checkbox" className="ios-switch" checked={prefs.vibrate} onChange={e => update({ vibrate: e.target.checked })} />
           </label>
           <label className="ios-row">

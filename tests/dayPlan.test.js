@@ -146,3 +146,30 @@ describe("riassunto del pasto con una sostituzione", async () => {
     expect(mealSummary(meal, { g1: { custom: { name: "Pane integrale", grams: 95 } } })).toBe("Pane integrale 95 g");
   });
 });
+
+// Revisione 5/12 sera: Home e Nutrizione usano lo stesso totale (sostituzioni, saltati, presunti).
+describe("totale dei pasti dati per fatti", async () => {
+  const { eatenTotals } = await import("../src/lib/dayPlan.js");
+  const { dayType } = buildDay({ content, date: monday });
+  const pranzo = dayType.meals.find(m => m.name === "Pranzo");
+  const custom = { name: "Pane integrale", grams: 100, per100: { kcal: 350, carbs_g: 50, protein_g: 8, fat_g: 2 },
+    replaces: { name: "Pasta integrale", grams: 100, per100: { kcal: 250, carbs_g: 60, protein_g: 12, fat_g: 2 } } };
+  const total = (logs, h, m = 0) => eatenTotals(buildDay({ content, date: monday, now: at(h, m), logs }).items);
+
+  it("conta il pasto con la sostituzione, non il valore stampato", () => {
+    const base = total([], 13, 30).kcal;
+    const logs = [{ kind: "meal", item_key: pranzo.key, status: "done", choices: { [pranzo.groups[0].key]: { custom } } }];
+    expect(total(logs, 13, 30).kcal).toBe(base + 100);
+  });
+  it("un pasto saltato vale zero e uno non ancora passato non conta", () => {
+    const before = total([], 12, 59);
+    const after = total([], 13, 0);
+    expect(after.kcal - before.kcal).toBe(Number(pranzo.printed.kcal));
+    expect(total([{ kind: "meal", item_key: pranzo.key, status: "skipped", choices: {} }], 13, 30).kcal).toBe(before.kcal);
+  });
+  it("distingue i pasti presunti da quelli registrati", () => {
+    const t = total([{ kind: "meal", item_key: pranzo.key, status: "done", choices: {} }], 13, 30);
+    expect(t.meals).toBeGreaterThan(t.assumed);
+    expect(total([], 13, 30).assumed).toBe(total([], 13, 30).meals);
+  });
+});

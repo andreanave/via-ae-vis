@@ -25,16 +25,14 @@ export function weekGroups(content, start, days = 7) {
  */
 export function weeklyMenu(content, { start, days = 7, picks = new Map(), habits = new Map(), avoid = () => false } = {}) {
   const groups = weekGroups(content, start, days).filter(g => g.group.options?.length);
-  const allowed = g => {
-    const ok = g.group.options.filter(o => !(o.components || []).some(c => avoid(c.name)));
-    return ok.length ? ok : g.group.options;
-  };
+  // Le opzioni con un alimento escluso non si propongono mai: se nessuna va bene il gruppo resta senza scelta.
+  const allowed = g => g.group.options.filter(o => !(o.components || []).some(c => avoid(c.name)));
   const choice = new Map();
   for (const g of groups) {
     const manual = picks.get(g.group.key);
     const habit = habits.get(g.group.key);
     const first = allowed(g).find(o => o.key === manual) || allowed(g).find(o => o.key === habit) || allowed(g)[0];
-    choice.set(g.group.key, first.key);
+    if (first) choice.set(g.group.key, first.key);
   }
   // Ricerca locale: per ogni gruppo libero, l'opzione i cui alimenti sono già i più usati dalle altre scelte.
   for (let round = 0; round < 4; round++) {
@@ -49,6 +47,7 @@ export function weeklyMenu(content, { start, days = 7, picks = new Map(), habits
       }
       const score = o => namesOf(o).reduce((s, n) => s + (freq.get(n) || 0), 0) / Math.max(1, namesOf(o).length);
       const current = g.group.options.find(o => o.key === choice.get(g.group.key));
+      if (!current) continue;
       const best = allowed(g).reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a), current);
       if (best.key !== current.key) { choice.set(g.group.key, best.key); changed = true; }
     }

@@ -47,3 +47,51 @@ describe("pasti a scelta", () => {
     expect(list.find(i => i.name === "Creatina").aisle).toBe("integratori");
   });
 });
+
+// Revisione 5/12 sera: le esclusioni valgono anche per spesa e meal prep (prima ripartiva dalla prima riga).
+describe("esclusioni in spesa e meal prep", async () => {
+  const { makeAvoid } = await import("../src/lib/kitchen/avoid.js");
+  const slots = mealSlots(content, MON, 3);
+  const pranzoA = slots.find(s => s.name === "Pranzo" && s.dayKey === "A");
+  const pasta = pranzoA.meal.groups[0];
+
+  const avoid = name => /pasta/i.test(name);
+  it("riconosce gli alimenti da evitare dalle esclusioni dell'atleta", () => {
+    expect(makeAvoid({ allergens: ["glutine"] })("Pasta integrale")).toBe(true);
+    expect(makeAvoid({ lactose_intolerant: true, allergens: [] })("Yogurt bianco magro")).toBe(true);
+    expect(makeAvoid({ allergens: ["pesce"] })("Petto di pollo")).toBe(false);
+  });
+
+  it("senza scelta usa la prima opzione compatibile, mai quella esclusa", () => {
+    const choice = slotChoice(pasta, {}, avoid);
+    expect(choice.option.components[0].name).not.toMatch(/pasta/i);
+    expect(choice.blocked).toBe(false);
+    const names = selectedPortions(slots, defaultSelection(slots, ["Pranzo"]), avoid).flatMap(p => p.components.map(c => c.name));
+    expect(names.some(n => /pasta/i.test(n))).toBe(false);
+  });
+
+  it("una scelta salvata esclusa non entra, a meno che l'atleta la confermi", () => {
+    const picks = { [pasta.key]: pasta.options[0].key };
+    expect(slotChoice(pasta, { picks }, avoid).option.key).not.toBe(pasta.options[0].key);
+    const forced = slotChoice(pasta, { picks, allow: { [pasta.key]: true } }, avoid);
+    expect(forced.option.key).toBe(pasta.options[0].key);
+    expect(forced.avoided).toBe(true);
+  });
+
+  it("se nessuna opzione è compatibile la riga resta fuori e il pasto è incompleto", () => {
+    const avoid = makeAvoid({ allergens: ["glutine"] }); // pasta e farro
+    const choice = slotChoice(pasta, {}, avoid);
+    expect(choice.blocked).toBe(true);
+    expect(choice.components).toEqual([]);
+    const portions = selectedPortions(slots, defaultSelection(slots, ["Pranzo"]), avoid).filter(p => p.slot === pranzoA.key);
+    expect(portions.every(p => p.incomplete)).toBe(true);
+    const list = shoppingFromPortions(portions);
+    expect(list.some(i => /pasta|farro/i.test(i.name))).toBe(false);
+  });
+
+  it("senza esclusioni non cambia nulla", () => {
+    expect(makeAvoid(null)).toBeNull();
+    expect(makeAvoid({ lactose_intolerant: false, allergens: [] })).toBeNull();
+    expect(slotChoice(pasta, {}, null).option.key).toBe(pasta.options[0].key);
+  });
+});

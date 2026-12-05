@@ -4,6 +4,7 @@ import { componentGrams } from "../substitution.js";
 import { aisleOf, formatBuy, AISLES } from "./shopping.js";
 import { planDays } from "./planDays.js";
 import { foodKey, yieldInfo } from "./yields.js";
+import { optionAvoided } from "./avoid.js";
 
 const mealId = name => String(name || "").trim().toLowerCase();
 
@@ -28,12 +29,19 @@ export function mealSlots(content, start, days) {
 }
 
 // Il gruppo con l'opzione scelta e la quantità (grammi cambiati dall'atleta, solo per opzioni di un alimento in grammi).
-export function slotChoice(group, choice = {}) {
-  const option = group.options.find(o => o.key === choice.picks?.[group.key]) || group.options[0];
+// avoid(nome) segna gli alimenti esclusi: senza scelta vale la prima opzione compatibile, un'opzione esclusa vale
+// solo se l'atleta l'ha confermata (choice.allow[gruppo]). Se nessuna è compatibile il gruppo resta vuoto (blocked).
+export function slotChoice(group, choice = {}, avoid = null) {
+  const allowed = group.options.filter(o => !optionAvoided(o, avoid));
+  const forced = Boolean(choice.allow?.[group.key]);
+  const picked = group.options.find(o => o.key === choice.picks?.[group.key]);
+  const option = picked && (forced || !optionAvoided(picked, avoid)) ? picked : allowed[0] || (forced ? group.options[0] : null);
+  if (!option) return { option: null, components: [], editable: false, suggested: false, blocked: true, avoided: false };
   const grams = choice.grams?.[group.key];
-  const single = option?.components.length === 1 && componentGrams(option.components[0]) !== null;
-  const components = (option?.components || []).map(c => (single && grams > 0 ? { ...c, qty: grams } : c));
-  return { option, components, editable: single, suggested: option === group.options[0] };
+  const single = option.components.length === 1 && componentGrams(option.components[0]) !== null;
+  const components = option.components.map(c => (single && grams > 0 ? { ...c, qty: grams } : c));
+  return { option, components, editable: single, suggested: option === (allowed[0] || group.options[0]), blocked: false,
+    avoided: optionAvoided(option, avoid) };
 }
 
 // Selezione di partenza: i pasti indicati (o tutti) con una porzione per ogni giorno in cui capitano.
@@ -43,14 +51,15 @@ export function defaultSelection(slots, onlyMeals = null) {
 }
 
 // Le porzioni scelte, una per giorno (i primi N giorni dello slot), con gli alimenti scelti.
-export function selectedPortions(slots, selection) {
+export function selectedPortions(slots, selection, avoid = null) {
   const out = [];
   for (const s of slots) {
     const choice = selection[s.key];
     const count = Math.min(choice?.count || 0, s.days.length);
     for (let i = 0; i < count; i++) {
       out.push({ day: s.days[i], slot: s.key, mealKey: s.meal.key, mealName: s.name, order: s.order,
-        components: s.meal.groups.flatMap(g => slotChoice(g, choice).components) });
+        components: s.meal.groups.flatMap(g => slotChoice(g, choice, avoid).components),
+        incomplete: s.meal.groups.some(g => slotChoice(g, choice, avoid).blocked) });
     }
   }
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.order - b.order);

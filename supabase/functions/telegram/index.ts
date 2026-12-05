@@ -36,9 +36,11 @@ async function onGroup(msg: any) {
       return;
     }
     const r = await rpc<string>("telegram_group_link", { code: cmd[2], chat, chat_title: msg.chat.title || "", from_user: from });
-    const text = r.startsWith("ok:")
-      ? `Gruppo collegato a ${r.slice(3)}. Qui arriveranno gli avvisi dell'app per questo percorso. Il coach può scollegarlo con /scollega.`
-      : r === "coach"
+    const text = r === "ok"
+      ? "Gruppo collegato. Il coach deve confermarlo nell'app (Collegamenti) prima che arrivino gli avvisi. Si scollega con /scollega."
+      : r === "troppi"
+        ? "Troppi tentativi: riprova tra mezz'ora con un codice nuovo."
+        : r === "coach"
         ? "Solo il coach dell'atleta può collegare il gruppo, dopo aver collegato il proprio Telegram all'app (Collegamenti > Collega Telegram)."
         : "Codice non valido o scaduto: creane uno nuovo dall'app.";
     await tg("sendMessage", { chat_id: chat, text });

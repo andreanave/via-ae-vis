@@ -17,6 +17,37 @@ import ToAnswer from "./ToAnswer.jsx";
 import Chat from "../messages/Chat.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 
+const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+
+// In testa alla scheda (revisione 5/12 sera): al massimo due righe operative, ultimo Report e chat da leggere.
+function QuickRows({ athleteId, chatUnread, hasCheckin, onChat }) {
+  const [last, setLast] = useState(undefined);
+  useEffect(() => {
+    if (!hasCheckin) return;
+    supabase.from("daily_entries").select("day").eq("athlete_id", athleteId).eq("status", "done")
+      .order("day", { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => setLast(data?.day || null), () => setLast(null));
+  }, [athleteId, hasCheckin]);
+  const toReport = () => document.getElementById("coach-report")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!hasCheckin && !chatUnread) return null;
+  return (
+    <div className="ios-group quick-rows">
+      {hasCheckin && (
+        <button type="button" className="ios-row" onClick={toReport}>
+          <span className="ios-label">Ultimo Report<small>{last === undefined ? "…" : last ? dayLabel(last) : "Ancora nessuno"}</small></span>
+          <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
+        </button>
+      )}
+      {chatUnread > 0 && (
+        <button type="button" className="ios-row" onClick={onChat}>
+          <span className="ios-label">Chat<small>{chatUnread === 1 ? "1 messaggio da leggere" : `${chatUnread} messaggi da leggere`}</small></span>
+          <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
 // si aprono in pannelli a comparsa, senza cambiare pagina.
@@ -134,6 +165,8 @@ export default function AthleteCard() {
       {current === "report" && (
         <div className="stack" style={{ gap: "1.25rem" }}>
           <NextCheck athleteId={id} professionalId={actor.id} readOnly={readOnly} onAdd={() => setSheet("note")} refreshKey={sheet} />
+          <QuickRows athleteId={id} chatUnread={(athletes || []).find(a => a.id === id)?.attention?.origins?.find(o => o.key === "chat")?.count || 0}
+            hasCheckin={hasCheckin} onChat={() => open("chat")} />
           <section className="panel" aria-labelledby="p-cross">
             <h2 id="p-cross" className="panel-title">Settimana per settimana</h2>
             <CrossChart athleteId={id} />

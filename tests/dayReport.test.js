@@ -5,6 +5,10 @@ import { FIELD_BY_KEY } from "../src/lib/checkinFields.js";
 const config = { morning: ["weight", "sleep_hours"], evening: ["steps", "nutrition_notes"], weekly: [], weekday: 0 };
 
 describe("report a raccolta", () => {
+  it("con Bristol non chiede anche le evacuazioni al giorno", () => {
+    const keys = dayFields({ morning: ["bristol"], evening: ["bowel_frequency", "steps"] }).map(f => f.key);
+    expect(keys).toEqual(["bristol", "steps"]);
+  });
   it("ogni voce si salva nella riga del suo momento", () => {
     expect(dayFields(config).map(f => [f.key, f.moment])).toEqual([
       ["weight", "morning"], ["sleep_hours", "morning"], ["steps", "evening"], ["nutrition_notes", "evening"],

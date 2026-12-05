@@ -6,7 +6,7 @@ import { AISLES, manualItem, mergeShopping, portionHint, shoppingText } from "..
 import { defaultSelection, mealSlots, selectedPortions, shoppingFromPortions } from "../../lib/kitchen/selection.js";
 import { createList, loadLatestList, updateList } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
-import MealPicker from "./MealPicker.jsx";
+import MealPicker, { AvoidNote } from "./MealPicker.jsx";
 import Band from "../../ui/Band.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -28,7 +28,7 @@ function ListSetup({ k, list, onCreate, busy }) {
     });
   }, [slots]);
   if (!selection) return null;
-  const portions = selectedPortions(slots, selection);
+  const portions = selectedPortions(slots, selection, k.avoid);
   const create = () => {
     const supplements = supps ? planDays(k.content, start, days).flatMap(d => d.supplements) : [];
     onCreate({ start, days, items: shoppingFromPortions(portions, supplements),
@@ -54,7 +54,8 @@ function ListSetup({ k, list, onCreate, busy }) {
         </label>
       </div>
       <h3 className="ios-header">Pasti da comprare</h3>
-      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} />
+      <AvoidNote k={k} />
+      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
       <button type="button" className="btn lg" disabled={busy || !portions.length} onClick={create}>
         {list ? "Rifai la lista" : "Crea la lista"} · {portions.length} {portions.length === 1 ? "pasto" : "pasti"}
       </button>

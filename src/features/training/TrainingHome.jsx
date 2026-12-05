@@ -36,18 +36,21 @@ export default function TrainingHome() {
   const openSession = sessions.find(s => s.id === openId) || null;
 
   // Più sedute nello stesso giorno: se ne resta una aperta, la chiudo prima di iniziare la nuova.
-  // Fatta se ha almeno una serie spuntata, altrimenti saltata (così non fa avanzare la rotazione).
-  const closeOpen = () => {
-    if (!open) return;
+  // Con serie spuntate decide l'atleta se conta come svolta (scelta di Nave 5/12); senza serie è saltata.
+  const openSetsDone = (() => {
+    if (!open) return 0;
     const local = Object.values(data.outbox.get(open.id)?.sets || {});
-    const remote = (data.sets || []).filter(x => x.workout_id === open.id);
-    const anyDone = [...local, ...remote].some(x => !x.deleted && x.done_at);
+    const remote = (data.sets || []).filter(x => x.workout_id === open.id && !local.some(l => l.id === x.id));
+    return [...local, ...remote].filter(x => !x.deleted && x.done_at).length;
+  })();
+  const closeOpen = status => {
+    if (!open) return;
     // Riga completa: se la seduta era aperta su un altro telefono non è nella coda locale.
     const { synthetic: _s, ...row } = open;
-    data.outbox.putWorkout({ ...row, status: anyDone ? "done" : "skipped", finished_at: new Date().toISOString() });
+    data.outbox.putWorkout({ ...row, status, finished_at: new Date().toISOString() });
   };
-  const start = session => {
-    closeOpen();
+  const start = (session, openStatus = "skipped") => {
+    closeOpen(openStatus);
     const id = newId();
     data.outbox.putWorkout({
       id, athlete_id: actor.id, program_id: program.id, session_id: session.id, session_name: session.name,
@@ -141,10 +144,25 @@ export default function TrainingHome() {
               <Link to={`/allenamento/seduta/${open.id}`} className="btn lg block">Riprendi la seduta<ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></Link>
             ) : !readOnly && (
               <>
-                <button type="button" className="btn lg block" onClick={() => start(openSession)}>
-                  <Play size={18} strokeWidth={2} aria-hidden="true" />Inizia {openSession.name}
-                </button>
-                {open && <p className="muted hint" style={{ margin: 0 }}>{open.session_name} è ancora aperta: iniziando questa la chiudo e resta nel registro.</p>}
+                {open && openSetsDone > 0 ? (
+                  <div className="rc-ask" role="group" aria-label={`${open.session_name} è ancora aperta`}>
+                    <p style={{ margin: 0 }}><strong>{open.session_name}</strong> è ancora aperta con {openSetsDone} {openSetsDone === 1 ? "serie fatta" : "serie fatte"}. Come la conto?</p>
+                    <button type="button" className="btn lg block" onClick={() => start(openSession, "done")}>
+                      <Check size={18} strokeWidth={2} aria-hidden="true" />Svolta, inizia {openSession.name}
+                    </button>
+                    <button type="button" className="btn secondary lg block" onClick={() => start(openSession, "skipped")}>
+                      <SkipForward size={18} strokeWidth={2} aria-hidden="true" />Saltata, inizia {openSession.name}
+                    </button>
+                    <p className="muted hint" style={{ margin: 0 }}>Solo le sedute svolte contano nel Report. Restano tutte nel registro.</p>
+                  </div>
+                ) : (
+                  <>
+                    <button type="button" className="btn lg block" onClick={() => start(openSession, "skipped")}>
+                      <Play size={18} strokeWidth={2} aria-hidden="true" />Inizia {openSession.name}
+                    </button>
+                    {open && <p className="muted hint" style={{ margin: 0 }}>{open.session_name} è ancora aperta senza serie fatte: iniziando questa la segno come saltata.</p>}
+                  </>
+                )}
               </>
             )}
           </div>

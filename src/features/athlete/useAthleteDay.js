@@ -10,6 +10,8 @@ import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, loadMealLogs } from "../nutrition/mealLogApi.js";
 import { useTrainingData } from "../training/useTrainingData.js";
 
+const FAILED = Symbol("lettura fallita");
+
 // Tutto quello che serve alla giornata dell'atleta: piano, seduta, check-in, diario e orari.
 export function useAthleteDay(athleteId) {
   const training = useTrainingData(athleteId);
@@ -21,14 +23,19 @@ export function useAthleteDay(athleteId) {
     let active = true;
     (async () => {
       const day = todayIso();
-      const [links, plan, config, logs, times] = await Promise.all([
+      let [links, plan, config, logs, times] = await Promise.all([
         supabase.from("care_links").select("modules, professional:profiles!care_links_professional_id_fkey(id, full_name)")
           .eq("athlete_id", athleteId).eq("status", "active").then(r => r.data || []),
-        loadActivePlan(athleteId).catch(() => null),
+        loadActivePlan(athleteId).catch(() => FAILED),
         loadSettings(athleteId).catch(() => null),
         loadMealLogs(athleteId, day).catch(() => []),
-        loadDayTimes(athleteId).catch(() => ({})),
+        loadDayTimes(athleteId).catch(() => FAILED),
       ]);
+      // Gli avvisi degli integratori si riscrivono solo con piano e orari letti davvero: una lettura fallita
+      // non deve cancellarli (lista vuota) né spostarli sugli orari standard.
+      const trusted = plan !== FAILED && times !== FAILED;
+      if (plan === FAILED) plan = null;
+      if (times === FAILED) times = {};
       let checkin = null;
       if (config) {
         const end = weekEndFor(day, config.weekday);
@@ -43,7 +50,7 @@ export function useAthleteDay(athleteId) {
       }
       // Integratori all'ora giusta con una push: solo per il proprio account (non quando il coach assiste).
       const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.id === athleteId) {
+      if (trusted && session?.user?.id === athleteId) {
         try { syncSupplementPushes(athleteId, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ }
       }
       if (active) setState({ links, plan, checkin, logs, times, modules: new Set(links.flatMap(l => l.modules || [])) });

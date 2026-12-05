@@ -1,0 +1,55 @@
+/* Prove su iPhone del 5/12 sera (Report, Andamento, seduta, allenamento, nutrizione). */
+.day-moment { display: block; padding: 1.1rem 0.25rem 0.1rem; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+.day-fields > li:first-child .day-moment { padding-top: 0.25rem; }
+.day-fields > li:has(.day-moment)::before { display: none; }
+.day-missing { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 48px; padding: 0.6rem 0.85rem; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.day-missing .num { flex: none; font-weight: 700; color: var(--accent); }
+.day-missing > span:nth-child(2) { flex: 1; min-width: 0; font-size: 0.9rem; }
+.day-missing svg { flex: none; color: var(--accent); }
+
+/* Valori della settimana */
+.week-values .wv-nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.wv-item { display: grid; gap: 0.35rem; }
+.wv-card { display: grid; gap: 0.35rem; padding: 0.95rem 1rem 0.85rem; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
+.wv-head { display: flex; align-items: baseline; gap: 0.75rem; }
+.wv-label { flex: 1; min-width: 0; font-weight: 600; }
+.wv-big { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+.wv-big small { font-size: 0.8rem; font-weight: 500; color: var(--text-2); }
+.wv-avg { margin: 0; font-size: 0.8rem; color: var(--text-2); }
+.wv-strip { list-style: none; margin: 0.35rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wv-strip li { display: grid; justify-items: center; gap: 2px; padding: 0.35rem 0 0.4rem; border-radius: 10px; background: var(--surface-2); }
+.wv-strip li.on { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.wv-strip li.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.wv-dow { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; color: var(--text-2); }
+.wv-val { font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.wv-strip li.empty .wv-val { color: var(--text-2); }
+
+/* Andamento: periodo a mesi e riepilogo */
+.pv-range { display: flex; gap: 0.75rem; flex-wrap: wrap; width: 100%; }
+.pv-range label { display: grid; gap: 0.25rem; flex: 1; min-width: 140px; font-size: 0.8rem; color: var(--text-2); }
+.pv-range select { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.95rem; padding: 0 0.6rem; text-transform: capitalize; }
+.pv-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1rem; }
+@media (min-width: 700px) { .pv-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pv-summary > div { display: grid; gap: 2px; }
+.pv-summary small { font-size: 0.75rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+.pv-summary strong { font-size: 1.3rem; letter-spacing: -0.02em; }
+.pv-summary .muted { font-size: 0.78rem; }
+.period-bar { flex-wrap: wrap; }
+.hf-band .icon-btn.on-band:disabled { opacity: 0.35; }
+.pv-summary + * { margin-top: 0; }
+.week-values > .wv-item:first-of-type > .ios-header { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
+:root[data-theme="dark"] .week-values > .wv-item:first-of-type > .ios-header { color: #eef1ec; }
+
+/* Seduta: passi della seduta ed esercizio più leggibile */
+.gym-steps { list-style: none; margin: 0; padding: 0 0 0.25rem; display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; }
+.gym-steps::-webkit-scrollbar { display: none; }
+.gym-step { display: flex; align-items: center; gap: 0.45rem; min-height: 40px; max-width: 12rem; padding: 0 0.75rem 0 0.4rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 0.82rem; white-space: nowrap; cursor: pointer; }
+.gym-step.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
+.gym-step-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 0.75rem; font-weight: 700; color: var(--text); }
+.gym-step.done .gym-step-n { background: var(--accent); color: var(--on-accent); }
+.gym-step-name { overflow: hidden; text-overflow: ellipsis; }
+.gym-jump-head { display: grid; gap: 0.2rem; padding: 0.75rem 0.9rem; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.gym-jump-head strong { font-size: 1rem; }
+.gym-jump-head span { font-size: 0.82rem; color: var(--text-2); }
+.gym-block.jump .gym-ex { padding-left: 0.85rem; border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.timer-settings .ios-tick { margin-left: 0.5rem; }

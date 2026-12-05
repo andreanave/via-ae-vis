@@ -48,16 +48,26 @@ export const aggregateField = (key, days, entriesByDay) => {
     if (cell) sources.push({ day, value: cell.v, source: cell.source || "manual", edited: Boolean(cell.edited) });
   }
   if (!field || field.agg === "none" || field.type === "text") {
-    return { key, value: null, count: sources.length, sources };
+    // Le note di testo possono essere più d'una al giorno (cell.log): si contano le note, non i giorni.
+    const notes = field?.type === "text"
+      ? days.reduce((n, d) => { const c = dailyValue(entriesByDay[d], key); return n + (c ? Math.max(1, c.log?.length || 0) : 0); }, 0)
+      : undefined;
+    return { key, value: null, count: field?.type === "text" ? notes : sources.length, days: sources.length, sources };
   }
   // Bristol: ogni evacuazione conta (un giorno con tipi 4 e 6 vale due valori); "none" non entra nella media.
   const numbers = field.type === "bristol"
     ? sources.flatMap(s => bristolList(s.value))
     : sources.map(s => Number(s.value)).filter(n => Number.isFinite(n));
-  if (numbers.length === 0) return { key, value: null, count: 0, sources };
+  if (numbers.length === 0) {
+    // Sedute: se il registro è stato letto e non ce ne sono, è uno zero vero (non un dato mancante).
+    if (key === "workouts_done" && entriesByDay?.[WORKOUTS_OK]) return { key, value: 0, raw: 0, count: 0, days: 0, sources };
+    // Bristol "nessuna" segnata è una risposta: la media resta vuota ma si sa che i giorni sono compilati.
+    return { key, value: null, count: 0, days: sources.length, none: field.type === "bristol" ? sources.length : 0, sources,
+      unavailable: key === "workouts_done" && entriesByDay?.[WORKOUTS_FAILED] ? true : undefined };
+  }
   const total = numbers.reduce((a, b) => a + b, 0);
   const raw = field.agg === "sum" ? total : total / numbers.length;
-  return { key, value: round(raw, field.step ?? (field.type === "scale" ? 0.1 : 1)), raw, count: numbers.length, sources };
+  return { key, value: round(raw, field.step ?? (field.type === "scale" ? 0.1 : 1)), raw, count: numbers.length, days: sources.length, sources };
 };
 
 // Valore usato nel resoconto: la correzione dell'atleta se c'è, altrimenti quello calcolato.
@@ -85,9 +95,12 @@ export const missingRequired = (weeklyConfig, resolvedByKey, answers = {}) =>
 // Sedute fatte (workout_logs con status done) come valore giornaliero "workouts_done", così il
 // settimanale e il coach contano gli allenamenti senza che l'atleta li scriva (vocale Nave 5/12).
 // Il valore entra nella riga della sera solo in memoria: non si salva in daily_entries.
+// Segni sul risultato di loadEntries/groupEntries: registro sedute letto (assenza = 0) o lettura fallita.
+export const WORKOUTS_OK = Symbol("workoutsOk");
+export const WORKOUTS_FAILED = Symbol("workoutsFailed");
 export const withWorkouts = (rows, workouts = []) => {
   const perDay = {};
-  for (const w of workouts) if (w.status === "done" && w.performed_on) perDay[w.performed_on] = (perDay[w.performed_on] || 0) + 1;
+  for (const w of workouts || []) if (w.status === "done" && w.performed_on) perDay[w.performed_on] = (perDay[w.performed_on] || 0) + 1;
   const out = (rows || []).map(r => r);
   for (const [day, n] of Object.entries(perDay)) {
     const i = out.findIndex(r => r.day === day && r.moment === "evening");
@@ -95,12 +108,15 @@ export const withWorkouts = (rows, workouts = []) => {
     if (i >= 0) out[i] = { ...out[i], values: { ...(out[i].values || {}), workouts_done: cell } };
     else out.push({ day, moment: "evening", values: { workouts_done: cell }, status: "draft", synthetic: true });
   }
+  out[workouts === null ? WORKOUTS_FAILED : WORKOUTS_OK] = true;
   return out;
 };
 
 // Raggruppa le righe di daily_entries per giorno e momento.
 export const groupEntries = rows => {
   const out = {};
+  if (rows?.[WORKOUTS_OK]) out[WORKOUTS_OK] = true;
+  if (rows?.[WORKOUTS_FAILED]) out[WORKOUTS_FAILED] = true;
   for (const r of rows || []) {
     out[r.day] = out[r.day] || {};
     out[r.day][r.moment] = r;
