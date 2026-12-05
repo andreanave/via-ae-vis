@@ -1,155 +1,140 @@
 import { useState } from "react";
-import Band from "../../ui/Band.jsx";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "../../lib/supabase.js";
+import { ArrowRight, Check, ChevronRight, Dumbbell, History, Play, SkipForward } from "lucide-react";
+import Band from "../../ui/Band.jsx";
+import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { newId } from "../../lib/trainingOutbox.js";
-import { isTrainingDay, nextSession, planForDay, upcomingDays } from "../../lib/trainingRotation.js";
+import { nextSession } from "../../lib/trainingRotation.js";
 import { useTrainingData } from "./useTrainingData.js";
 import SyncNotice from "./SyncNotice.jsx";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, SkipForward } from "lucide-react";
 
-// Allenamento dell'atleta: seduta di oggi, calendario dei prossimi giorni, spostamenti.
+const restText = s => (!s ? null : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}"`);
+const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
+const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
+
+// Allenamento dell'atleta, minimo come Rep Count (vocale Nave 5/12): i Programmi da aprire e far partire,
+// il Registro delle sedute fatte. Niente calendario e niente indicazioni generali: quelle stanno sugli esercizi.
 export default function TrainingHome() {
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
-  const [choice, setChoice] = useState("");
-  const [calendarError, setCalendarError] = useState("");
-  const [overrides, setOverrides] = useState(null);
+  const [openId, setOpenId] = useState(null);
   const readOnly = actor.assisting;
   const today = todayIso();
   const program = data.program;
   const sessions = program?.sessions || [];
-  const ov = overrides || data.overrides || [];
 
   if (data.loading && !program) return <p className="muted">Caricamento…</p>;
-  if (!program) {
-    return (
-      <section className="page narrow">
-        <h1>Allenamento</h1>
-        <div className="notice">{data.offline ? "Sei offline e la scheda non è ancora salvata su questo telefono." : "Il tuo coach non ha ancora attivato una scheda."}</div>
-      </section>
-    );
-  }
 
-  const plan = planForDay({ day: today, program, sessions, logs: data.workouts, overrides: ov });
-  const days = upcomingDays({ from: today, days: 14, program, sessions, logs: data.workouts, overrides: ov });
+  const workouts = [...(data.workouts || [])].sort((a, b) => (b.performed_on || "").localeCompare(a.performed_on || "") || (b.started_at || "").localeCompare(a.started_at || ""));
+  const open = workouts.find(w => w.status === "in_progress" && w.performed_on === today) || null;
+  const suggested = program ? nextSession(sessions, data.workouts, program.id) : null;
+  const lastOf = s => workouts.find(w => w.session_id === s.id && w.status === "done");
+  const openSession = sessions.find(s => s.id === openId) || null;
 
-  const start = (session, status = "in_progress") => {
+  const start = session => {
     const id = newId();
-    const now = new Date().toISOString();
     data.outbox.putWorkout({
       id, athlete_id: actor.id, program_id: program.id, session_id: session.id, session_name: session.name,
-      performed_on: today, status, notes: "", started_at: now, finished_at: status === "skipped" ? now : null,
+      performed_on: today, status: "in_progress", notes: "", started_at: new Date().toISOString(), finished_at: null,
     });
     data.sync();
-    if (status === "in_progress") navigate(`/allenamento/seduta/${id}`);
-    else data.setPending(data.outbox.pendingCount());
+    navigate(`/allenamento/seduta/${id}`);
   };
-
-  // Giorno di allenamento o di riposo: lo decide l'atleta con una scelta esplicita, non un tocco che inverte.
-  const setDay = async (day, kind) => {
-    setCalendarError("");
-    if (isTrainingDay(day, program.training_weekdays, ov) === (kind === "training")) return;
-    const planned = program.training_weekdays.includes(new Date(`${day}T12:00:00`).getDay());
-    const next = ov.filter(o => o.day !== day);
-    const res = (kind === "training") === planned
-      ? await supabase.from("schedule_overrides").delete().eq("athlete_id", actor.id).eq("day", day)
-      : await supabase.from("schedule_overrides").upsert({ athlete_id: actor.id, day, kind }, { onConflict: "athlete_id,day" });
-    if (res.error) { setCalendarError("Per cambiare il calendario serve la connessione."); return; }
-    setOverrides((kind === "training") === planned ? next : [...next, { day, kind }]);
-  };
-
-  const todayLogs = data.workouts.filter(w => w.performed_on === today);
-  const finished = todayLogs.filter(w => w.status === "done" || w.status === "skipped");
-  const open = todayLogs.find(w => w.status === "in_progress");
-  const suggested = plan.session || nextSession(sessions, data.workouts, program.id);
-  const chosen = sessions.find(s => s.id === choice) || suggested || sessions[0];
-  const anyDone = finished.some(w => w.status === "done");
-  const startLabel = anyDone ? "Inizia un'altra seduta" : plan.kind === "rest" ? "Allenati oggi" : "Inizia la seduta";
-  const exCount = s => (s.exercises || []).length;
 
   return (
-    <section className="hf-page training-home">
-      <Band eyebrow={program.name} title="Allenamento" />
+    <section className="hf-page training-home rc">
+      <Band eyebrow={formatDay(today)} title="Allenamento" />
       <div className="hf-cards">
-      <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync().then(data.reload)} />
+        <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync().then(data.reload)} />
 
-      <section className="now" aria-labelledby="today-title">
-        <div className="now-head">
-          <span className="eyebrow" id="today-title">Oggi · {formatDay(today)}</span>
-          {!anyDone && !open && <span className="muted hint">{plan.kind === "rest" ? "Giorno di riposo" : plan.kind === "skipped" ? "Seduta saltata" : "Giorno di allenamento"}</span>}
-        </div>
-
-        {finished.length > 0 && (
-          <ul className="today-done">
-            {finished.map(w => (
-              <li key={w.id}>
-                {w.status === "done" ? <Check size={18} strokeWidth={1.5} aria-hidden="true" /> : <SkipForward size={18} strokeWidth={1.5} aria-hidden="true" />}
-                <span>{w.session_name}</span>
-                <span className="muted">{w.status === "done" ? "fatta" : "saltata"}</span>
-              </li>
-            ))}
-          </ul>
+        {open && (
+          <Link to={`/allenamento/seduta/${open.id}`} className="hf-card now-card rc-resume">
+            <span className="now-icon" aria-hidden="true"><Dumbbell size={20} strokeWidth={1.75} /></span>
+            <span className="now-text"><span className="now-eyebrow">In corso</span><strong>{open.session_name}</strong><small>Tocca per riprendere</small></span>
+            <span className="now-go" aria-label="Riprendi"><ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></span>
+          </Link>
         )}
 
-        {open ? (
-          <>
-            <h2>{open.session_name} in corso</h2>
-            <Link className="btn lg block" to={`/allenamento/seduta/${open.id}`}>Riprendi la seduta<ArrowRight size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
-          </>
-        ) : !readOnly && sessions.length > 0 && (
-          <>
-            <fieldset className="plain session-pick">
-              <legend>{anyDone ? "Vuoi fare un'altra seduta? Scegli quale" : "Scegli la seduta"}</legend>
-              {sessions.map(s => (
-                <button key={s.id} type="button" className="session-option" aria-pressed={chosen?.id === s.id} onClick={() => setChoice(s.id)}>
-                  <span className="session-name">{s.name}</span>
-                  <span className="muted">{exCount(s)} {exCount(s) === 1 ? "esercizio" : "esercizi"}{s.id === suggested?.id ? " · prossima nella scheda" : ""}</span>
-                </button>
+        <section aria-labelledby="rc-programs" className="rc-section">
+          <h2 id="rc-programs" className="rc-title">Programmi{program?.name && <small>{program.name}</small>}</h2>
+          {!program && (
+            <div className="hf-card"><p style={{ margin: 0 }}>{data.offline ? "Sei offline e la scheda non è ancora salvata su questo telefono." : "Il tuo coach non ha ancora attivato una scheda."}</p></div>
+          )}
+          {sessions.length > 0 && (
+            <ul className="rc-programs">
+              {sessions.map(s => {
+                const last = lastOf(s);
+                const names = (s.exercises || []).map(e => e.name).filter(Boolean);
+                return (
+                  <li key={s.id}>
+                    <button type="button" className="rc-program" onClick={() => setOpenId(s.id)}>
+                      <span className="rc-program-head">
+                        <strong>{s.name}</strong>
+                        {s.id === suggested?.id && <span className="rc-next">Prossimo</span>}
+                      </span>
+                      <span className="rc-program-ex">{names.slice(0, 4).join(" · ")}{names.length > 4 ? ` · +${names.length - 4}` : ""}</span>
+                      <span className="rc-program-meta">{exLabel(names.length)}{last ? ` · ultima ${formatDay(last.performed_on)}` : " · mai fatta"}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="rc-log" className="rc-section">
+          <h2 id="rc-log" className="rc-title">Registro</h2>
+          {workouts.length === 0 ? (
+            <div className="hf-card"><p className="muted" style={{ margin: 0 }}>Le sedute che fai finiscono qui e nel Report.</p></div>
+          ) : (
+            <ul className="ios-group rc-log">
+              {workouts.slice(0, 4).map(w => (
+                <li key={w.id}>
+                  <Link to={w.status === "in_progress" ? `/allenamento/seduta/${w.id}` : "/allenamento/storico"} className="ios-row">
+                    <span className="rc-log-date num"><strong>{Number((w.performed_on || "").slice(8))}</strong><small>{new Date(`${w.performed_on}T12:00:00`).toLocaleDateString("it-IT", { month: "short" })}</small></span>
+                    <span className="day-field-label">{w.session_name}<small>{STATUS[w.status] || w.status}</small></span>
+                    {w.status === "done" ? <Check size={16} strokeWidth={2.5} aria-hidden="true" className="rc-ok" /> : w.status === "skipped" ? <SkipForward size={16} strokeWidth={1.75} aria-hidden="true" /> : null}
+                  </Link>
+                </li>
               ))}
-            </fieldset>
-            <button className="btn lg block" type="button" onClick={() => start(chosen)}>
-              {startLabel}<ArrowRight size={20} strokeWidth={1.5} aria-hidden="true" />
-            </button>
-            {plan.kind === "training" && !finished.length && (
-              <button className="btn link" type="button" onClick={() => start(chosen, "skipped")}>Salta oggi, la seduta passa al prossimo allenamento</button>
-            )}
-          </>
-        )}
-      </section>
-
-      {program.notes && <div className="coach-note"><h2 className="eyebrow">Indicazioni del coach</h2><p className="pre">{program.notes}</p></div>}
-
-      <section className="stack" aria-labelledby="week-title">
-        <h2 className="eyebrow" id="week-title">Prossimi giorni</h2>
-        <p className="muted hint">Per ogni giorno scegli tu se allenarti o riposare. La seduta la scegli il giorno stesso.</p>
-        {calendarError && <div className="notice error" role="alert">{calendarError}</div>}
-        <ul className="lines plan-days">
-          {days.slice(1, 8).map(d => {
-            const training = d.kind === "training";
-            return (
-              <li key={d.day}>
-                <span className="plan-day-text">
-                  <span className="day-name">{formatDay(d.day)}</span>
-                  <span className="muted">{training ? `Prevista: ${d.session?.name || "seduta"}` : d.kind === "rest" ? "Riposo" : d.kind === "done" ? "Fatta" : "Saltata"}</span>
-                </span>
-                {(d.kind === "training" || d.kind === "rest") && (
-                  <span className="seg mini" role="group" aria-label={`${formatDay(d.day)}: allenamento o riposo`}>
-                    <button type="button" className="seg-btn" aria-pressed={training} disabled={readOnly} onClick={() => setDay(d.day, "training")}>Allenamento</button>
-                    <button type="button" className="seg-btn" aria-pressed={!training} disabled={readOnly} onClick={() => setDay(d.day, "rest")}>Riposo</button>
-                  </span>
-                )}
+              <li>
+                <Link to="/allenamento/storico" className="ios-row rc-all">
+                  <History size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="day-field-label">Tutte le sedute</span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                </Link>
               </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <Link to="/allenamento/storico" className="row-link hf-card">Le mie sedute<ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
+            </ul>
+          )}
+        </section>
       </div>
+
+      {openSession && (
+        <Sheet open onClose={() => setOpenId(null)} title={openSession.name}>
+          <div className="stack rc-sheet">
+            <ul className="ios-group rc-ex">
+              {(openSession.exercises || []).map(e => (
+                <li key={e.id} className="ios-row">
+                  <span className="day-field-label">{e.name}
+                    <small>{[e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, restText(e.rest_seconds) && `recupero ${restText(e.rest_seconds)}`].filter(Boolean).join(" · ")}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {!readOnly && !open && (
+              <button type="button" className="btn lg block" onClick={() => start(openSession)}>
+                <Play size={18} strokeWidth={2} aria-hidden="true" />Inizia
+              </button>
+            )}
+            {!readOnly && open && (
+              <Link to={`/allenamento/seduta/${open.id}`} className="btn lg block">Riprendi {open.session_name}<ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></Link>
+            )}
+          </div>
+        </Sheet>
+      )}
     </section>
   );
 }

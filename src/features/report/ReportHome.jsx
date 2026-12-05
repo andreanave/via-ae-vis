@@ -11,6 +11,7 @@ import { loadEntries, loadSettings, loadWeekly, saveEntry } from "../checkin/che
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import NextAppointment from "./NextAppointment.jsx";
+import { useAthleteDay } from "../athlete/useAthleteDay.js";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
@@ -111,6 +112,8 @@ export default function ReportHome() {
   const [saveState, setSaveState] = useState(null);
   const today = todayIso();
   const [day, setDay] = useState(today);
+  // Resta chiamato anche senza mostrare la giornata: sincronizza gli orari delle notifiche degli integratori.
+  useAthleteDay(actor.id);
 
   useEffect(() => {
     let active = true;
