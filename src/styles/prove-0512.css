@@ -39,3 +39,17 @@
 .pv-summary + * { margin-top: 0; }
 .week-values > .wv-item:first-of-type > .ios-header { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
 :root[data-theme="dark"] .week-values > .wv-item:first-of-type > .ios-header { color: #eef1ec; }
+
+/* Seduta: passi della seduta ed esercizio più leggibile */
+.gym-steps { list-style: none; margin: 0; padding: 0 0 0.25rem; display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; }
+.gym-steps::-webkit-scrollbar { display: none; }
+.gym-step { display: flex; align-items: center; gap: 0.45rem; min-height: 40px; max-width: 12rem; padding: 0 0.75rem 0 0.4rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 0.82rem; white-space: nowrap; cursor: pointer; }
+.gym-step.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
+.gym-step-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 0.75rem; font-weight: 700; color: var(--text); }
+.gym-step.done .gym-step-n { background: var(--accent); color: var(--on-accent); }
+.gym-step-name { overflow: hidden; text-overflow: ellipsis; }
+.gym-jump-head { display: grid; gap: 0.2rem; padding: 0.75rem 0.9rem; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.gym-jump-head strong { font-size: 1rem; }
+.gym-jump-head span { font-size: 0.82rem; color: var(--text-2); }
+.gym-block.jump .gym-ex { padding-left: 0.85rem; border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.timer-settings .ios-tick { margin-left: 0.5rem; }

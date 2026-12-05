@@ -4,13 +4,46 @@ import { useEffect } from "react";
 let ctx = null;
 
 // Safari attiva l'audio solo dentro un tocco: si chiama quando l'atleta conferma la serie.
+// Su iPhone Web Audio di base segue l'interruttore silenzioso: con audioSession "playback" (iOS 17+)
+// il suono del timer si sente anche con il telefono in silenzioso, come un'app di musica.
 export function unlockAudio() {
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback";
+  } catch { /* non supportato */ }
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!ctx) ctx = new AC();
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+    // Un suono muto brevissimo dentro il tocco "sblocca" davvero l'uscita audio su Safari.
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    gain.gain.value = 0.00001; osc.connect(gain).connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.02);
   } catch { /* audio non disponibile */ }
+}
+
+// Al ritorno in primo piano Safari può aver sospeso l'audio: lo riprendo.
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+  });
+}
+
+// Vibrazione: dove c'è navigator.vibrate (Android) si usa quella. Su iPhone Safari non la offre alle pagine:
+// da iOS 18 l'interruttore nativo (<input switch>) dà un piccolo colpo quando cambia, e lo uso come ripiego.
+// Non è garantito: funziona soprattutto subito dopo un tocco.
+export function haptic(pattern = [200, 100, 200]) {
+  try { if (navigator.vibrate && navigator.vibrate(pattern)) return; } catch { /* */ }
+  try {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox"; input.setAttribute("switch", "");
+    label.style.cssText = "position:fixed;left:-9999px;opacity:0;pointer-events:none";
+    label.appendChild(input); document.body.appendChild(label);
+    const pulses = Math.max(1, Math.ceil(pattern.length / 2));
+    for (let k = 0; k < pulses; k += 1) setTimeout(() => label.click(), k * 180);
+    setTimeout(() => label.remove(), pulses * 180 + 200);
+  } catch { /* */ }
 }
 
 // Suoni di fine recupero, fatti con Web Audio (niente file da scaricare). Ogni suono è una sequenza di note
@@ -36,6 +69,11 @@ export function playSound(key, { long = false, volume = 0.8 } = {}) {
   const sound = SOUNDS.find(x => x.key === key);
   if (!sound?.notes.length) return;
   unlockAudio();
+  if (ctx && ctx.state !== "running") { ctx.resume().then(() => play(sound, long, volume)).catch(() => {}); return; }
+  play(sound, long, volume);
+}
+
+function play(sound, long, volume) {
   try {
     if (!ctx || ctx.state !== "running") return;
     const len = span(sound.notes) + 0.25;
@@ -81,7 +119,7 @@ export async function showLocalNotification(title, { body = "", tag, silent = fa
 // Fine recupero: suono scelto (più lungo se richiesto), vibrazione e, con l'app in secondo piano
 // o con il suono del telefono, una notifica.
 export function restOverSignal(next = "", prefs = readSoundPrefs()) {
-  try { if (prefs.vibrate) navigator.vibrate?.(prefs.long ? [400, 150, 400, 150, 600] : [200, 100, 200]); } catch { /* */ }
+  if (prefs.vibrate) haptic(prefs.long ? [400, 150, 400, 150, 600] : [200, 100, 200]);
   const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
   if (!hidden && prefs.sound !== "telefono") playSound(prefs.sound, prefs);
   if (prefs.notify && (hidden || prefs.sound === "telefono")) {

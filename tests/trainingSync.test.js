@@ -211,3 +211,18 @@ describe("dopo uno scarto del server la copia locale si allinea", () => {
     expect(box.pendingCount()).toBe(0);
   });
 });
+
+describe("seduta chiusa: la copia sul telefono si aggiorna subito", () => {
+  it("dopo l'invio il registro in cache ha la seduta completata, non più in corso", async () => {
+    const storage = memory();
+    const outbox = createOutbox(ATHLETE, storage);
+    const w = uuid();
+    outbox.cache({ program: null, workouts: [{ id: w, athlete_id: ATHLETE, performed_on: "2026-12-05", status: "in_progress" }], sets: [], overrides: [], catalog: [] });
+    outbox.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-12-05", session_name: "A", status: "in_progress" });
+    outbox.putWorkout({ id: w, status: "done", finished_at: new Date().toISOString() });
+    await outbox.flush(makeClient());
+    expect(outbox.get(w)).toBeNull();
+    const cached = outbox.cache().workouts.find(x => x.id === w);
+    expect(cached.status).toBe("done");
+  });
+});

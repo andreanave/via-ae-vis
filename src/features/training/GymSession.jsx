@@ -97,6 +97,8 @@ export default function GymSession() {
       if (!current?.repsTouched && (current?.reps == null || current?.reps === "")) patch.reps = suggested.reps;
     }
     writeSet(ex, i, patch);
+    // Dopo l'ultima serie si resta sull'esercizio (note, parere del coach): si va avanti con "Prossimo esercizio".
+    if (!wasDone) { const at = blocks.findIndex(b => b.items.some(x => x.id === ex.id)); setStep(st => st ?? at); }
     if (wasDone) {
       if (rest?.setKey === key) setRest(null);
       return;
@@ -184,11 +186,31 @@ export default function GymSession() {
       <div className="progress thin" role="img" aria-label={`${doneCount} serie su ${totalSets}`}><span style={{ "--value": `${totalSets ? Math.round((doneCount / totalSets) * 100) : 0}%` }} /></div>
       {data.offline && <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync()} />}
       {!session && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
+      {blocks.length > 1 && (
+        <ol className="gym-steps" aria-label="Esercizi della seduta">
+          {blocks.map((b, k) => {
+            const done = blockDone(b);
+            return (
+              <li key={k}>
+                <button type="button" className={`gym-step${k === current ? " on" : ""}${done ? " done" : ""}`} aria-current={k === current ? "step" : undefined} onClick={() => goTo(k)}>
+                  <span className="gym-step-n num">{done ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : (b.letter || k + 1)}</span>
+                  <span className="gym-step-name">{b.items.length > 1 ? `${b.items.length} esercizi` : b.items[0].name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {current === 0 && session?.notes && <div className="notice pre">{session.notes}</div>}
 
       {block && (
         <div className={`gym-block${block.items.length > 1 ? " jump" : ""}`}>
-          {block.items.length > 1 && <span className="eyebrow">Jump set {block.letter} · alterna gli esercizi, recupera alla fine del giro</span>}
+          {block.items.length > 1 && (
+            <div className="gym-jump-head">
+              <strong>Jump set {block.letter} · {block.items.length} esercizi</strong>
+              <span>{block.items.map(x => x.group_label || x.name).join(" → ")} · alterna, recupera alla fine del giro</span>
+            </div>
+          )}
           {block.items.map(ex => {
             const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
             const info = catalog[ex.exercise_id];
