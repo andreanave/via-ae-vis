@@ -32,7 +32,7 @@ beforeAll(async () => {
     update profiles set is_master = true where id = '${ids.master}';`);
   [{ id: link }] = (await db.query(`insert into care_links (athlete_id, professional_id, modules) values ('${ids.athlete}', '${ids.coach}', array['training','nutrition']) returning id`)).rows;
   await rows("athlete", "select connection_token('calendar')");
-  await rows("athlete", `select push_subscribe('https://push.example/abc', '${"B".repeat(87)}', '${"a".repeat(22)}', 'iPhone')`);
+  await rows("athlete", `select push_subscribe('https://fcm.googleapis.com/fcm/send/abc', '${"B".repeat(87)}', '${"a".repeat(22)}', 'iPhone')`);
 });
 
 describe("console del master", () => {
