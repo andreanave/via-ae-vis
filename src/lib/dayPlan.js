@@ -72,11 +72,11 @@ export const mealSummary = (meal, choices = {}) =>
  * plan: piano attivo (content) o null; training: { kind, label, to, done } o null;
  * checkin: { morning, evening, weekly } con { enabled, done } ciascuno; logs: righe di meal_logs del giorno.
  */
-export function buildDay({ content = null, date = new Date(), now = date, times = {}, training = null, checkin = null, logs = [] }) {
+export function buildDay({ content = null, date = new Date(), now = date, times = {}, training = null, checkin = null, logs = [], overrides = [] }) {
   const items = [];
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const trainingTime = times.training || DEFAULT_TRAINING_TIME;
-  const dayType = content ? dayTypeFor(content, date) : null;
+  const dayType = content ? dayTypeFor(content, date, overrides) : null;
   const logFor = (kind, key) => logs.find(l => l.kind === kind && l.item_key === key);
 
   const meals = (dayType?.meals || []).map(meal => ({ meal, name: meal.name, time: mealTime(meal, times, trainingTime) }));
