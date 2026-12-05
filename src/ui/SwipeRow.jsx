@@ -1,11 +1,14 @@
 import { useRef, useState } from "react";
+import Menu from "./Menu.jsx";
 
 // Riga che si trascina verso sinistra per mostrare azioni rapide (come Mail o Promemoria su iPhone).
 // Le stesse azioni vanno offerte anche in un menu, per chi usa tastiera o lettore di schermo.
 // actions: [{ label, icon: Icona, onSelect, tone: "danger" | "accent" | "neutral" }]
+// menuLabel: se c'è, la riga mostra anche un pulsante "⋯" con le stesse azioni (un tocco, tastiera, VoiceOver),
+// per le righe che non offrono già un altro modo di farle (WCAG 2.5.7).
 const ACTION_W = 76;
 
-export default function SwipeRow({ actions = [], children, className = "", disabled = false }) {
+export default function SwipeRow({ actions = [], children, className = "", disabled = false, menuLabel = "" }) {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const start = useRef(null);
@@ -51,13 +54,18 @@ export default function SwipeRow({ actions = [], children, className = "", disab
           ))}
         </div>
       )}
-      <div className={`swipe-front${dragging ? " dragging" : ""}`} style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+      <div className={`swipe-front${dragging ? " dragging" : ""}${menuLabel && !disabled ? " has-menu" : ""}`} style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onClickCapture={e => {
           if (moved.current) { moved.current = false; e.preventDefault(); e.stopPropagation(); return; }
           if (dx < 0) { e.preventDefault(); e.stopPropagation(); setDx(0); }
         }}>
         {children}
+        {menuLabel && !disabled && actions.length > 0 && (
+          <span className="swipe-menu" data-no-swipe>
+            <Menu label={menuLabel} items={actions.map(a => ({ label: a.label, icon: a.icon, danger: a.tone === "danger", onSelect: a.onSelect }))} />
+          </span>
+        )}
       </div>
     </div>
   );

@@ -110,7 +110,7 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
       <ul className="lines">
         {g.items.map(t => (
           <li key={t.id} className="swipe-li">
-            <SwipeRow disabled={readOnly} actions={[
+            <SwipeRow disabled={readOnly} menuLabel={`Azioni per ${t.title}`} actions={[
               { label: "Domani", icon: CalendarClock, tone: "neutral", onSelect: () => postpone(t) },
               { label: "Fatto", icon: Check, tone: "accent", onSelect: () => complete(t.id) },
             ]}>
