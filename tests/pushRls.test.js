@@ -54,12 +54,27 @@ describe("iscrizioni push", () => {
     await subscribe("athlete", "https://web.push.apple.com/uno");
   });
 
+  // Revisione 5/12 sera: solo servizi di notifica veri, e il passaggio di account richiede le stesse chiavi.
+  it("rifiuta indirizzi che non sono servizi di notifica e il passaggio senza le chiavi del dispositivo", async () => {
+    await fails("athlete", "select push_subscribe('https://esempio.it/x', '" + KEY + "', '" + AUTH + "')");
+    await fails("athlete", "select push_subscribe('http://fcm.googleapis.com/x', '" + KEY + "', '" + AUTH + "')");
+    await fails("athlete", "select push_subscribe('https://fcm.googleapis.com.esempio.it/x', '" + KEY + "', '" + AUTH + "')");
+    await fails("coach", "select push_subscribe('https://web.push.apple.com/uno', '" + "C".repeat(87) + "', '" + AUTH + "')");
+    expect(await rows("athlete", "select endpoint from push_subscriptions")).toHaveLength(1);
+    await subscribe("athlete", "https://fcm.googleapis.com/fcm/send/due");
+    expect(await rows("athlete", "select endpoint from push_subscriptions")).toHaveLength(2);
+    await rows("athlete", "delete from push_subscriptions where endpoint like '%/due'");
+  });
+
   it("le funzioni di servizio non si chiamano dal browser", async () => {
     await fails("athlete", "select * from notify_due()");
     await fails("athlete", "select * from rest_push_due()");
     await fails("athlete", "select avvisi_pending()");
     await fails("athlete", "select push_result('{}', '{}')");
     await fails("athlete", "select * from scheduled_pushes");
+    await fails("athlete", "select * from service_tokens");
+    await fails("athlete", "select avvisi_token()");
+    await fails("athlete", "select avvisi_token_ok('x')");
   });
 });
 

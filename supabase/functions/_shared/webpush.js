@@ -82,6 +82,7 @@ export async function sendPush(subscription, message, vapid, { ttl = 3600, urgen
     Authorization: await vapidAuthorization(subscription.endpoint, vapid),
   };
   if (topic) headers.Topic = topic;
-  const res = await fetch(subscription.endpoint, { method: "POST", headers, body });
+  // Solo il servizio di notifica: niente redirect verso altri indirizzi (l'indirizzo è controllato anche all'iscrizione).
+  const res = await fetch(subscription.endpoint, { method: "POST", headers, body, redirect: "manual" });
   return res.status;
 }
