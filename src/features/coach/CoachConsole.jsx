@@ -6,6 +6,7 @@ import InviteForm from "./InviteForm.jsx";
 import CoachToday from "./CoachToday.jsx";
 import AthleteList, { useCoachAthletes } from "./AthleteList.jsx";
 import Band from "../../ui/Band.jsx";
+import Sheet from "../../ui/Sheet.jsx";
 
 // All'apertura: l'elenco degli atleti, con il numero di cose che aspettano il coach.
 // Su schermo largo è la colonna di sinistra della console (come nel design), la scheda si apre accanto.
@@ -26,7 +27,9 @@ export default function CoachConsole() {
           <Band eyebrow={athletes ? `${athletes.length} ${athletes.length === 1 ? "atleta" : "atleti"}` : "Atleti"} title="I tuoi atleti"
             actions={canInvite && <button className="btn sm on-band" type="button" onClick={() => setInviting(true)}><UserPlus strokeWidth={1.5} aria-hidden="true" />Invita</button>} />
         </div>
-        {inviting && <div className="card" style={{ marginBottom: "1.5rem" }}><InviteForm onDone={() => setInviting(false)} /></div>}
+        <Sheet open={inviting} onClose={() => setInviting(false)} title="Invita un atleta">
+          <InviteForm onDone={() => setInviting(false)} />
+        </Sheet>
         {error && <div className="notice error">{error}</div>}
         {athletes === null && <p className="muted coach-phone-only">Caricamento…</p>}
         {empty && !actor.isMaster && <p className="muted">Nessun atleta collegato. Invita il primo atleta per iniziare.</p>}
