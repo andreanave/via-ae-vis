@@ -1,26 +1,33 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Check, ChevronRight, Dumbbell, History, Play, SkipForward } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { newId } from "../../lib/trainingOutbox.js";
-import { nextSession } from "../../lib/trainingRotation.js";
+import { nextSession, planForDay, upcomingDays } from "../../lib/trainingRotation.js";
+import { isShifted, shiftRows } from "../../lib/dayShift.js";
+import { clearShift, saveOverrides } from "../../lib/dayOverrides.js";
 import { useTrainingData } from "./useTrainingData.js";
 import SyncNotice from "./SyncNotice.jsx";
 
 const restText = s => (!s ? null : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}"`);
+// "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
+const shortName = n => { const t = (n || "Seduta").replace(/^giorno\s+/i, "").split(/\s*[·\-–:]\s*/)[0]; return t.length > 6 ? t.slice(0, 5) + "…" : t; };
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
 
-// Allenamento dell'atleta, minimo come Rep Count (vocale Nave 5/12): i Programmi da aprire e far partire,
-// il Registro delle sedute fatte. Niente calendario e niente indicazioni generali: quelle stanno sugli esercizi.
+// Allenamento dell'atleta, minimo come Rep Count (vocale Nave 5/12): una sola azione per oggi, i prossimi giorni
+// con la seduta prevista dalla rotazione, i Programmi da aprire e il Registro delle sedute fatte.
+// "Oggi riposo" (prove iPhone 5/12 sera) fa di oggi un giorno off, anche per l'alimentazione, e sposta la settimana di un giorno.
 export default function TrainingHome() {
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
   const [openId, setOpenId] = useState(null);
+  const [dayBusy, setDayBusy] = useState(false);
+  const [dayError, setDayError] = useState("");
   const readOnly = actor.assisting;
   const today = todayIso();
   const program = data.program;
@@ -34,6 +41,16 @@ export default function TrainingHome() {
   const suggested = program ? nextSession(sessions, data.workouts, program.id) : null;
   const lastOf = s => workouts.find(w => w.session_id === s.id && w.status === "done");
   const openSession = sessions.find(s => s.id === openId) || null;
+  const overrides = data.overrides || [];
+  const plan = program ? planForDay({ day: today, program, sessions, logs: data.workouts, overrides }) : { kind: "none" };
+  const shifted = isShifted(overrides, today);
+  const days = program ? upcomingDays({ from: today, days: 7, program, sessions, logs: data.workouts, overrides }) : [];
+  const changeDay = async fn => {
+    setDayBusy(true); setDayError("");
+    try { await fn(); } catch { setDayError("Non sono riuscito a salvare: controlla la connessione e riprova."); } finally { setDayBusy(false); }
+  };
+  const restToday = () => changeDay(() => saveOverrides(shiftRows({ athleteId: actor.id, today, weekdays: program.training_weekdays, overrides })));
+  const undoRest = () => changeDay(() => clearShift(actor.id, today));
 
   // Più sedute nello stesso giorno: se ne resta una aperta, la chiudo prima di iniziare la nuova.
   // Con serie spuntate decide l'atleta se conta come svolta (scelta di Nave 5/12); senza serie è saltata.
@@ -66,12 +83,58 @@ export default function TrainingHome() {
       <div className="hf-cards">
         <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync().then(data.reload)} />
 
-        {open && (
+        {/* Una sola azione per oggi: riprendi, inizia la seduta prevista, oppure giorno di riposo. */}
+        {open ? (
           <Link to={`/allenamento/seduta/${open.id}`} className="hf-card now-card rc-resume">
             <span className="now-icon" aria-hidden="true"><Dumbbell size={20} strokeWidth={1.75} /></span>
             <span className="now-text"><span className="now-eyebrow">In corso</span><strong>{open.session_name}</strong><small>Tocca per riprendere</small></span>
             <span className="now-go" aria-label="Riprendi"><ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></span>
           </Link>
+        ) : plan.kind === "training" && plan.session ? (
+          <div className="hf-card rc-today">
+            <button type="button" className="rc-today-main" onClick={() => setOpenId(plan.session.id)}>
+              <span className="now-icon" aria-hidden="true"><Play size={20} strokeWidth={1.75} /></span>
+              <span className="now-text"><span className="now-eyebrow">Oggi</span><strong>{plan.session.name}</strong>
+                <small>{exLabel((plan.session.exercises || []).length)} · tocca per vedere e iniziare</small></span>
+              <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+            {!readOnly && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={restToday}><Moon size={16} strokeWidth={1.75} aria-hidden="true" />Oggi riposo</button>}
+          </div>
+        ) : plan.kind === "rest" ? (
+          <div className="hf-card rc-today rest">
+            <div className="rc-today-main">
+              <span className="now-icon" aria-hidden="true"><Moon size={20} strokeWidth={1.75} /></span>
+              <span className="now-text"><span className="now-eyebrow">Oggi</span><strong>Riposo</strong>
+                <small>{shifted ? "Hai spostato la settimana di un giorno: anche l'alimentazione segue il giorno di riposo." : plan.session ? `Prossima seduta: ${plan.session.name}` : "Goditi il recupero."}</small></span>
+            </div>
+            {!readOnly && shifted && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={undoRest}><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />Annulla, oggi mi alleno</button>}
+          </div>
+        ) : plan.kind === "done" ? (
+          <Link to={`/allenamento/seduta/${plan.workout.id}`} className="hf-card now-card rc-resume done">
+            <span className="now-icon" aria-hidden="true"><Check size={20} strokeWidth={2} /></span>
+            <span className="now-text"><span className="now-eyebrow">Oggi fatto</span><strong>{(plan.workouts || [plan.workout]).map(w => w.session_name).join(" + ")}</strong><small>Tocca per rivedere la seduta</small></span>
+            <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
+          </Link>
+        ) : null}
+        {dayError && <p className="error" role="alert" style={{ margin: 0 }}>{dayError}</p>}
+
+        {days.length > 0 && (
+          <section aria-labelledby="rc-next-days" className="rc-section">
+            <h2 id="rc-next-days" className="rc-title">Prossimi giorni</h2>
+            <ol className="rc-days">
+              {days.map(d => {
+                const wd = new Date(`${d.day}T12:00:00`);
+                return (
+                  <li key={d.day} className={`rc-day ${d.kind}${d.day === today ? " today" : ""}`}>
+                    <span className="rc-day-dow">{d.day === today ? "Oggi" : wd.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")}</span>
+                    <span className="rc-day-n num">{wd.getDate()}</span>
+                    <span className="rc-day-what">{d.kind === "training" || d.kind === "done" ? shortName(d.session?.name) : d.kind === "skipped" ? "Salt." : "Off"}</span>
+                    {d.kind === "done" && <Check size={12} strokeWidth={3} aria-label="fatta" className="rc-ok" />}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
         )}
 
         <section aria-labelledby="rc-programs" className="rc-section">
@@ -109,7 +172,7 @@ export default function TrainingHome() {
             <ul className="ios-group rc-log">
               {workouts.slice(0, 4).map(w => (
                 <li key={w.id}>
-                  <Link to={w.status === "in_progress" ? `/allenamento/seduta/${w.id}` : "/allenamento/storico"} className="ios-row">
+                  <Link to={w.status === "skipped" ? "/allenamento/storico" : `/allenamento/seduta/${w.id}`} className="ios-row">
                     <span className="rc-log-date num"><strong>{Number((w.performed_on || "").slice(8))}</strong><small>{new Date(`${w.performed_on}T12:00:00`).toLocaleDateString("it-IT", { month: "short" })}</small></span>
                     <span className="day-field-label">{w.session_name}<small>{STATUS[w.status] || w.status}</small></span>
                     {w.status === "done" ? <Check size={16} strokeWidth={2.5} aria-hidden="true" className="rc-ok" /> : w.status === "skipped" ? <SkipForward size={16} strokeWidth={1.75} aria-hidden="true" /> : null}

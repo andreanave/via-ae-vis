@@ -4,7 +4,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
-import { CalendarDays, Check, ChefHat, ChevronRight, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2 } from "lucide-react";
+import { CalendarDays, Check, ChefHat, ChevronRight, Droplet, Drumstick, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2, Wheat } from "lucide-react";
+import { useDayOverrides, saveOverrides, clearDay } from "../../lib/dayOverrides.js";
+import { dayTypeRow } from "../../lib/dayShift.js";
 import { useActor } from "../../lib/assist.jsx";
 import { buildDay, eatenTotals, mealTime } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
@@ -18,54 +20,49 @@ const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"]
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 
-// Stile HubFit: anello delle kcal (fatte / obiettivo del giorno) e una barra colorata per macro.
-// Fatte = somma dei pasti segnati come fatti oggi, con i valori del piano.
-const MACRO_BARS = [["carbs", "Carboidrati", "carbs"], ["fat", "Grassi", "fat"], ["protein", "Proteine", "protein"]];
+// Calorie e macro del giorno, compatte (prove iPhone 5/12 sera): una riga di kcal e tre colonne allineate
+// con icona, fatte/obiettivo e barra. Fatte = pasti dati per fatti oggi, con sostituzioni.
+const MACRO_COLS = [["carbs", "Carboidrati", Wheat], ["protein", "Proteine", Drumstick], ["fat", "Grassi", Droplet]];
 function DayMacros({ values, eaten }) {
   if (!values) return null;
   const goal = Number(values.kcal) || 0;
   const done = eaten ? Math.round(eaten.kcal) : null;
-  const ratio = goal && done !== null ? Math.min(done / goal, 1) : 0;
-  const R = 52, C = 2 * Math.PI * R, ARC = 0.75; // anello aperto in basso
+  const pct = goal && done !== null ? Math.min(100, (done / goal) * 100) : 0;
   return (
-    <section className="hf-card kcal-card" aria-label="Calorie e macro del giorno">
-      <div className="kcal-row">
-        <div className="kcal-side"><span className="num">{done ?? "—"}</span><small>fatte</small></div>
-        <div className="kcal-gauge">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r={R} className="track" strokeDasharray={`${C * ARC} ${C}`} transform="rotate(135 60 60)" />
-            {ratio > 0 && <circle cx="60" cy="60" r={R} className="bar" strokeDasharray={`${C * ARC * ratio} ${C}`} transform="rotate(135 60 60)" />}
-          </svg>
-          <span className="kcal-center"><span className="num">{goal ? goal - (done || 0) : "—"}</span><small>{done ? "restano" : "kcal"}</small></span>
-        </div>
-        <div className="kcal-side"><span className="num">{goal || "—"}</span><small>obiettivo</small></div>
+    <section className="hf-card kcal-compact" aria-label="Calorie e macro del giorno">
+      <div className="kc-top">
+        <span className="kc-big num">{done !== null ? done : goal}<small>{done !== null ? ` / ${goal} kcal` : " kcal"}</small></span>
+        {done !== null && goal > 0 && <span className="kc-left num">{Math.max(0, goal - done)} restano</span>}
       </div>
-      {eaten?.assumed > 0 && <small className="muted kcal-note">{eaten.assumed === eaten.meals ? "Pasti" : `${eaten.assumed} pasti su ${eaten.meals}`} dati per fatti dall'orario, non registrati.</small>}
-      <div className="macro-bars">
-        {MACRO_BARS.map(([k, l, c]) => {
-          const g = Number(values[k]) || 0, e = eaten ? Math.round(eaten[k]) : null;
+      {done !== null && <span className="kc-track" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>}
+      <div className="kc-cols">
+        {MACRO_COLS.map(([k, l, Icon]) => {
+          const g = Math.round(Number(values[k]) || 0), e = eaten ? Math.round(eaten[k]) : null;
           return (
-            <div key={k} className={`macro ${c}`}>
-              <span className="macro-label">{l} <small className="num">{e !== null ? `${e}/` : ""}{g} g</small></span>
-              <span className="macro-track"><span style={{ width: `${g && e !== null ? Math.min(100, (e / g) * 100) : 0}%` }} /></span>
+            <div key={k} className={`kc-col ${k}`}>
+              <span className="kc-label"><Icon size={14} strokeWidth={2} aria-hidden="true" />{l}</span>
+              <span className="kc-val num">{e !== null ? <>{e}<small>/{g} g</small></> : <>{g}<small> g</small></>}</span>
+              <span className="kc-bar" aria-hidden="true"><span style={{ width: `${g && e !== null ? Math.min(100, (e / g) * 100) : 0}%` }} /></span>
             </div>
           );
         })}
       </div>
+      {eaten?.assumed > 0 && <small className="muted kc-note">{eaten.assumed === eaten.meals ? "Pasti" : `${eaten.assumed} pasti su ${eaten.meals}`} dati per fatti dall'orario.</small>}
     </section>
   );
 }
 
 // Un pasto come scheda: orario, nome, alimenti con grammature in colonna, e si apre sulla pagina del pasto.
-function MealCard({ meal, time, to, log, done }) {
+function MealCard({ meal, time, to, log, done, next }) {
   const alts = meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
   const p = meal.printed;
   return (
     <li>
-      <Link to={to} state={{ from: "/alimentazione" }} className={`plan-meal${done ? " done" : ""}`}>
+      <Link to={to} state={{ from: "/alimentazione" }} className={`plan-meal${done ? " done" : ""}${next ? " next" : ""}`}>
         <div className="plan-meal-head">
           <span className="time">{time}</span>
           <strong>{meal.name}</strong>
+          {next && <span className="badge plan-next">Prossimo</span>}
           {log && log.status !== "skipped" && (log.note || Object.keys(log.choices || {}).length > 0) && <span className="badge soft">Modificato</span>}
           {done && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
           {log?.status === "skipped" && <span className="badge">Saltato</span>}
@@ -89,6 +86,7 @@ function MealCard({ meal, time, to, log, done }) {
 export default function AthletePlan() {
   const actor = useActor();
   useMinuteTick();
+  const overrides = useDayOverrides(actor.id);
   const today = todayIso();
   const [data, setData] = useState(undefined);
   const [dayKey, setDayKey] = useState(null);
@@ -119,7 +117,7 @@ export default function AthletePlan() {
       // Orari degli integratori per le notifiche push (anche da qui, oltre che dalla home); mai quando il coach assiste.
       const { data: { session } } = await supabase.auth.getSession();
       if (timesOk && session?.user?.id === actor.id) { try { syncSupplementPushes(actor.id, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ } }
-      setDayKey(plan ? dayTypeFor(plan.content, new Date())?.key : null);
+      setDayKey(null);
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
   }, [actor.id, today, version]);
@@ -166,12 +164,14 @@ export default function AthletePlan() {
 
   const { content } = data.plan;
   const days = content.dayTypes || [];
-  const todayType = dayTypeFor(content, new Date());
+  const todayType = dayTypeFor(content, new Date(), overrides);
+  const plannedType = dayTypeFor(content, new Date());
+  const todayRow = overrides.find(o => o.day === today);
   const day = days.find(d => d.key === dayKey) || todayType;
   const isToday = day?.key === todayType?.key;
   const supplements = supplementsFor(content, new Date());
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello.
-  const suppToday = Object.fromEntries(buildDay({ content, times: data.times, logs: data.logs }).items
+  const suppToday = Object.fromEntries(buildDay({ content, times: data.times, logs: data.logs, overrides }).items
     .filter(i => i.kind === "supplement").map(i => [i.supplementKey, i]));
   const takenCount = Object.values(suppToday).filter(i => i.done).length;
   const markSupp = async (item, done) => {
@@ -187,10 +187,21 @@ export default function AthletePlan() {
 
   // I pasti si danno per fatti: passato l'orario contano, a meno che siano segnati saltati. Stesso calcolo della Home
   // (buildDay + eatenTotals): sostituzioni e pasto dell'altro giorno cambiano il totale, un saltato vale 0.
-  const todayItems = isToday ? buildDay({ content, times: data.times, logs: data.logs.filter(l => l.day === today) }).items : [];
+  const todayItems = isToday ? buildDay({ content, times: data.times, logs: data.logs.filter(l => l.day === today), overrides }).items : [];
   const mealItem = key => todayItems.find(i => i.kind === "meal" && i.meal?.key === key);
   const isDone = m => Boolean(mealItem(m.key)?.done);
   const eaten = isToday && day ? eatenTotals(todayItems) : null;
+  const nextMeal = isToday ? todayItems.find(i => i.kind === "meal" && !i.done && !i.skipped)?.meal?.key : null;
+  // Tipo di giorno di oggi scelto dall'atleta (giorno on/off): vale anche per l'allenamento se il tipo lo dice.
+  const chooseToday = async d => {
+    setPanel(null);
+    if (actor.assisting) return;
+    try {
+      if (d === null || (d.key === plannedType?.key && todayRow?.source !== "shift")) { if (todayRow) await clearDay(actor.id, today); }
+      else await saveOverrides([dayTypeRow({ athleteId: actor.id, day: today, dayType: d, current: todayRow })]);
+      setDayKey(null);
+    } catch { /* resta com'era: la riga non è cambiata */ }
+  };
 
   return (
     <section className="hf-page plan-page">
@@ -217,13 +228,19 @@ export default function AthletePlan() {
       )}
       </Band>
       <div className="hf-cards">
-      {!isToday && <p className="notice plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}). Oggi segui il giorno {todayType.key}: apri un pasto per consultarlo o per farlo oggi al posto del tuo.</p>}
+      {!isToday && <p className="notice plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}), solo da consultare. Oggi segui il giorno {todayType.key}.</p>}
+      {days.length > 1 && (
+        <button type="button" className="hf-card plan-today-type" onClick={() => setPanel("daytype")} disabled={actor.assisting}>
+          <span className="ios-label"><small>Oggi segui · {todayRow ? (todayRow.source === "shift" ? "settimana spostata" : "scelto da te") : "come da piano"}</small><strong>{dayShortLabel(todayType)}</strong></span>
+          <span className="plan-today-why">{todayRow ? (todayRow.source === "shift" ? "settimana spostata" : "scelto da te") : "come da piano"}</span>
+          {!actor.assisting && <span className="btn secondary sm">Cambia</span>}
+        </button>
+      )}
       {day && <DayMacros values={day.printed} eaten={eaten} />}
-      {kitchen}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
           {day.meals.map(meal => (
-            <MealCard key={meal.key} meal={meal} time={mealTime(meal, data.times)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
+            <MealCard key={meal.key} meal={meal} time={mealTime(meal, data.times)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)} next={meal.key === nextMeal}
               to={`/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}`}`} />
           ))}
         </ol>
@@ -237,7 +254,8 @@ export default function AthletePlan() {
           <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
         </button>
       )}
-      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
+      {kitchen}
+      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "daytype" ? "Che giorno è oggi" : panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
         : (content.portionTables || []).find(t => `table:${t.key}` === panel)?.title || ""}>
         {panel === "supps" && (
           <div className="ios-group">
@@ -255,6 +273,20 @@ export default function AthletePlan() {
                 ))}
               </div>
             ))}
+          </div>
+        )}
+        {panel === "daytype" && (
+          <div className="stack">
+            <p className="muted hint" style={{ margin: 0 }}>Se oggi non ti alleni (o ti alleni in un giorno di riposo), scegli il giorno che segui davvero: pasti, macro e integratori cambiano di conseguenza.</p>
+            <div className="ios-group">
+              {days.map(d => (
+                <button key={d.key} type="button" className="ios-row" onClick={() => chooseToday(d)}>
+                  <span className={`ios-tick${d.key === todayType?.key ? " on" : ""}`} aria-hidden="true">{d.key === todayType?.key && <Check size={14} strokeWidth={3} />}</span>
+                  <span className="ios-label"><strong>{dayShortLabel(d)}</strong><small>Giorno {d.key}{d.printed?.kcal ? ` · ${d.printed.kcal} kcal` : ""}{d.key === plannedType?.key ? " · da piano" : ""}</small></span>
+                </button>
+              ))}
+            </div>
+            {todayRow && <button type="button" className="btn ghost block" onClick={() => chooseToday(null)}>Torna al giorno del piano</button>}
           </div>
         )}
         {panel === "pdf" && pdfs}
