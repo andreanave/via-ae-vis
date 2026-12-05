@@ -1,0 +1,98 @@
+// Gruppi Telegram coach-atleta: collegamento con codice solo dal coach giusto, avvisi dell'atleta nel gruppo.
+import { readFileSync, readdirSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+
+const ids = {
+  athlete: "00000000-0000-0000-0000-00000000000a",
+  coach: "00000000-0000-0000-0000-00000000000c",
+  other: "00000000-0000-0000-0000-00000000000f",
+  stranger: "00000000-0000-0000-0000-00000000000b",
+};
+let db, link;
+const as = async (key, fn) => {
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${ids[key]}', false);`);
+  try { return await fn(); } finally { await db.exec("reset role;"); }
+};
+const rows = async (key, sql, params) => as(key, async () => (await db.query(sql, params)).rows);
+const service = async (sql, params) => {
+  await db.exec("set role service_role; select set_config('request.jwt.claim.sub', '', false);");
+  try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role;"); }
+};
+const fails = async (key, sql) => {
+  let error = null;
+  try { await rows(key, sql); } catch (e) { error = e; }
+  expect(error).not.toBeNull();
+};
+const linkPrivate = async (key, chat) => {
+  const [{ telegram_pair_code: code }] = await rows(key, "select telegram_pair_code()");
+  await service(`select telegram_link('${code}', ${chat}, '${key}')`);
+};
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(readFileSync("tests/supabaseStub.sql", "utf8"));
+  for (const f of readdirSync("supabase/migrations").sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+  for (const [key, id] of Object.entries(ids)) {
+    await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [id, `${key}@test.local`, JSON.stringify({ full_name: key })]);
+  }
+  await db.exec(`update profiles set role = 'professional' where id in ('${ids.coach}', '${ids.other}');`);
+  [{ id: link }] = (await db.query(`insert into care_links (athlete_id, professional_id) values ('${ids.athlete}', '${ids.coach}') returning id`)).rows;
+  await linkPrivate("coach", 111);
+  await linkPrivate("other", 222);
+  await linkPrivate("athlete", 333);
+});
+
+describe("gruppi Telegram", () => {
+  let code;
+  it("il codice lo crea solo il coach dell'atleta", async () => {
+    await fails("athlete", `select telegram_group_code('${link}')`);
+    await fails("other", `select telegram_group_code('${link}')`);
+    [{ telegram_group_code: code }] = await rows("coach", `select telegram_group_code('${link}')`);
+    expect(code).toMatch(/^[0-9A-F]{8}$/);
+  });
+
+  it("nel gruppo vale solo se lo scrive il coach giusto", async () => {
+    expect((await service(`select telegram_group_link('ZZZZ0000', -100, 'Gruppo', 111) r`))[0].r).toBe("codice");
+    expect((await service(`select telegram_group_link('${code}', -100, 'Gruppo', 222) r`))[0].r).toBe("coach");
+    expect((await service(`select telegram_group_link('${code}', -100, 'Gruppo', 333) r`))[0].r).toBe("coach");
+    expect((await service(`select telegram_group_link('${code}', -100, 'Atleta e coach', 111) r`))[0].r).toBe("ok:athlete");
+    expect((await service("select telegram_group_is_coach(-100, 111) a, telegram_group_is_coach(-100, 333) b"))[0]).toEqual({ a: true, b: false });
+  });
+
+  it("atleta e coach vedono il gruppo collegato, gli altri no; id e codici non si leggono", async () => {
+    expect(await rows("athlete", "select title from telegram_groups")).toEqual([{ title: "Atleta e coach" }]);
+    expect(await rows("coach", "select title from telegram_groups")).toHaveLength(1);
+    expect(await rows("other", "select title from telegram_groups")).toHaveLength(0);
+    expect(await rows("stranger", "select title from telegram_groups")).toHaveLength(0);
+    await fails("coach", "select chat_id from telegram_groups");
+    await fails("coach", "select * from notify_due()");
+    await fails("coach", "select telegram_group_link('x', 1, 'x', 1)");
+  });
+
+  it("gli avvisi dell'atleta vanno nel gruppo al posto della chat privata; quelli del coach in privato", async () => {
+    await db.exec(`insert into notifications (recipient_id, kind, title, link, created_at) values
+      ('${ids.athlete}', 'program_active', 'Nuovo programma', '/allenamento', now() + interval '1 second'),
+      ('${ids.coach}', 'message', 'Messaggio da athlete', '/messaggi', now() + interval '1 second');`);
+    await new Promise(r => setTimeout(r, 1200));
+    const due = await service("select title, chat_id from notify_due() order by title");
+    expect(due.map(d => [d.title, Number(d.chat_id)])).toEqual([["Messaggio da athlete", 111], ["Nuovo programma", -100]]);
+    expect((await service("select avvisi_pending() p"))[0].p).toBe(true);
+  });
+
+  it("il gruppo diventato supergruppo cambia id; tolto il bot, si scollega", async () => {
+    await service("select telegram_group_migrate(-100, -100123)");
+    expect((await service("select telegram_group_is_coach(-100123, 111) a"))[0].a).toBe(true);
+    expect((await service("select telegram_group_unlink(-100123) n"))[0].n).toBe(1);
+    expect(await rows("athlete", "select title from telegram_groups")).toHaveLength(0);
+  });
+
+  it("il coach può scollegare il gruppo dall'app, l'atleta no", async () => {
+    [{ telegram_group_code: code }] = await rows("coach", `select telegram_group_code('${link}')`);
+    await service(`select telegram_group_link('${code}', -200, 'Gruppo', 111)`);
+    await rows("athlete", "delete from telegram_groups");
+    expect(await rows("coach", "select title from telegram_groups")).toHaveLength(1);
+    await rows("coach", "delete from telegram_groups");
+    expect(await rows("coach", "select title from telegram_groups")).toHaveLength(0);
+  });
+});

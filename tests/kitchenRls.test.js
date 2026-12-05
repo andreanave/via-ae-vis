@@ -22,6 +22,7 @@ const INSERT = {
   food_yields: `insert into food_yields (athlete_id, food_key, method, factor) values ($1, 'riso basmati', 'bollito', 2.6) returning athlete_id`,
   meal_preps: `insert into meal_preps (athlete_id, start_day, days, items) values ($1, current_date, 3, '[]') returning id`,
   shopping_lists: `insert into shopping_lists (athlete_id, start_day, days, items) values ($1, current_date, 7, '[]') returning id`,
+  cooking_logs: `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g, portions, notes) values ($1, 'Riso basmati', 320, 840, 4, 'pentola grande') returning id`,
 };
 
 beforeAll(async () => {
@@ -73,5 +74,10 @@ describe("controlli sui valori", () => {
   it("rifiuta rese assurde e metodi sconosciuti", async () => {
     await expect(rows("athlete", `insert into food_yields (athlete_id, food_key, method, factor) values ($1, 'riso', 'bollito', 9)`, [ids.athlete])).rejects.toThrow();
     await expect(rows("athlete", `insert into food_yields (athlete_id, food_key, method, factor) values ($1, 'riso', 'microonde', 2)`, [ids.athlete])).rejects.toThrow();
+  });
+  it("il diario delle cotture vuole pesi positivi e porzioni sensate", async () => {
+    await expect(rows("athlete", `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g) values ($1, 'Riso', 0, 200)`, [ids.athlete])).rejects.toThrow();
+    await expect(rows("athlete", `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g, portions) values ($1, 'Riso', 100, 250, 0)`, [ids.athlete])).rejects.toThrow();
+    await expect(rows("athlete", `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g) values ($1, '', 100, 250)`, [ids.athlete])).rejects.toThrow();
   });
 });

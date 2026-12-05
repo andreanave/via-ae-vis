@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, ChartLine, Clock, CookingPot, LogOut, Moon, RefreshCw, Sun, SunMoon } from "lucide-react";
+import { Bell, ChartLine, Clock, CookingPot, Link2, LogOut, RefreshCw } from "lucide-react";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor } from "../lib/assist.jsx";
 import { initials } from "../lib/format.js";
-import { applyTheme, loadThemePreference, nextTheme, themeLabel } from "./theme.js";
+import ThemePicker from "./ThemePicker.jsx";
 import Sheet from "./Sheet.jsx";
 
-const ThemeIcon = { dark: Moon, light: Sun, system: SunMoon };
 /* global __BUILD_TIME__ */
 const BUILD = typeof __BUILD_TIME__ === "string" ? __BUILD_TIME__ : null;
 export const buildLabel = () => (BUILD
@@ -21,13 +20,20 @@ export default function ProfileMenu({ unread = 0 }) {
   const { signOut } = useAuth();
   const actor = useActor();
   const [open, setOpen] = useState(false);
-  const [theme, setTheme] = useState(loadThemePreference());
-  const cycleTheme = () => { const next = nextTheme(theme); applyTheme(next); setTheme(next); };
-  const Theme = ThemeIcon[theme];
   const close = () => setOpen(false);
+  // Aggiornamento sicuro: se il telefono resta sulla versione vecchia (service worker bloccato),
+  // tolgo il service worker e la sua cache e ricarico dalla rete. Il login resta (sta nel localStorage).
+  const [updating, setUpdating] = useState(false);
   const reload = async () => {
-    try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch { /* */ }
-    window.location.reload();
+    setUpdating(true);
+    try {
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+      await Promise.all(regs.map(r => r.unregister().catch(() => false)));
+      if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k).catch(() => false)));
+    } catch { /* si ricarica comunque */ }
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", Date.now().toString(36));
+    window.location.replace(url.toString());
   };
 
   return (
@@ -45,8 +51,9 @@ export default function ProfileMenu({ unread = 0 }) {
           <li><Link to="/andamento" onClick={close}><ChartLine strokeWidth={1.5} aria-hidden="true" /><span>Andamento<small>Peso, sonno, passi e carichi nel tempo</small></span></Link></li>
           <li><Link to="/orari" onClick={close}><Clock strokeWidth={1.5} aria-hidden="true" /><span>Orari della giornata</span></Link></li>
           <li><Link to="/cucina" onClick={close}><CookingPot strokeWidth={1.5} aria-hidden="true" /><span>Cucina<small>Meal prep, spesa, crudo e cotto</small></span></Link></li>
-          <li><button type="button" onClick={cycleTheme}><Theme strokeWidth={1.5} aria-hidden="true" /><span>{themeLabel[theme]}</span></button></li>
-          <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.5} aria-hidden="true" /><span>Cerca aggiornamenti<small>Versione del {buildLabel()}</small></span></button></li>
+          <li><Link to="/collegamenti" onClick={close}><Link2 strokeWidth={1.5} aria-hidden="true" /><span>Collegamenti<small>Notifiche, Telegram, calendario, app salute</small></span></Link></li>
+          <li><ThemePicker /></li>
+          <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.5} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
           <li><button type="button" onClick={signOut}><LogOut strokeWidth={1.5} aria-hidden="true" /><span>Esci</span></button></li>
         </ul>
       </Sheet>

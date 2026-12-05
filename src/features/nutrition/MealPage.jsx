@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Check, ChevronDown, ChevronLeft, ChevronUp, Minus, Plus, Repeat } from "lucide-react";
+import { ArrowLeftRight, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Minus, MessageSquare, Pencil, Plus, Repeat, RotateCcw } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { OTHER_DAY, counterpart, effectiveMeal, mealTime, timesChosen, weekStart } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
-import { formatDay, todayIso } from "../../lib/format.js";
+import { todayIso } from "../../lib/format.js";
 import { loadActivePlan } from "./nutritionApi.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
+import Band from "../../ui/Band.jsx";
+import Sheet from "../../ui/Sheet.jsx";
+import Menu from "../../ui/Menu.jsx";
+import Stepper from "../../ui/Stepper.jsx";
+import { recipeIdeas, scaleMacros, scaleQty } from "../../lib/recipes.js";
+import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -23,7 +29,8 @@ const customOption = sw => ({ key: `custom:${sw.foodId}`, custom: sw, notes: [],
 // Sostituibile se l'opzione è un solo alimento in grammi.
 const swappable = o => o && !o.custom && o.components.length === 1 && componentGrams(o.components[0]) !== null;
 
-// Un pasto del giorno: alimenti con le alternative del coach, avviso di frequenza, nota e "Ho fatto il pasto".
+// Un pasto del giorno. Si dà per fatto: l'atleta tocca solo se cambia qualcosa (alternativa, altro alimento,
+// nota o pasto saltato) e ogni modifica si salva da sola.
 export default function MealPage() {
   const { mealKey } = useParams();
   const actor = useActor();
@@ -37,9 +44,11 @@ export default function MealPage() {
   const [data, setData] = useState(null);
   const [choices, setChoices] = useState({});
   const [open, setOpen] = useState(null);
-  const [subFor, setSubFor] = useState(null);
   const [note, setNote] = useState("");
-  const [showNote, setShowNote] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [draftNote, setDraftNote] = useState("");
+  const [recipe, setRecipe] = useState(null);
+  const [portions, setPortions] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -68,7 +77,6 @@ export default function MealPage() {
         others: mealLogs.filter(l => l.day >= weekStart(today)), older: mealLogs });
       setChoices(log?.choices || {});
       setNote(log?.note || "");
-      setShowNote(Boolean(log?.note));
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
   }, [actor.id, mealKey, today, otherDay]);
@@ -88,12 +96,14 @@ export default function MealPage() {
   const swappedIn = Boolean(choices[OTHER_DAY]) && meal !== target;
   // Fare oggi questo pasto dell'altro giorno: diventa modificabile e si registra sotto il pasto di oggi.
   const useToday = () => {
-    setData({ ...data, readOnly: false, log: data.targetLog });
-    setChoices({ [OTHER_DAY]: dayType.key });
+    const next = { ...data, readOnly: false, log: data.targetLog };
+    setData(next);
+    persist({ [OTHER_DAY]: dayType.key }, note, "done", next);
   };
   const backToPlan = () => {
-    setData({ ...data, meal: target, dayType: todayType });
-    setChoices({});
+    const next = { ...data, meal: target, dayType: todayType };
+    setData(next);
+    persist({}, note, "done", next);
   };
   const chosen = g => {
     const sw = customOf(choices[g.key]);
@@ -117,46 +127,72 @@ export default function MealPage() {
     return `Già scelto ${when}. Consigliato al massimo ${limit} ${limit === 1 ? "volta" : "volte"} a settimana.`;
   };
 
-  const save = async status => {
-    if (actor.assisting || readOnly) return;
+  // Salva subito ogni modifica. Senza modifiche né nota la riga del diario si toglie: vale il piano.
+  async function persist(nextChoices, nextNote = note, status = log?.status === "skipped" ? "skipped" : "done", base = data) {
+    setChoices(nextChoices); setNote(nextNote);
+    if (actor.assisting || base.readOnly || !base.target) return;
     setBusy(true); setError("");
     try {
-      const names = meal.groups.map(g => optionLabel(chosen(g)));
-      if (swappedIn) names.unshift(`Pasto del giorno ${choices[OTHER_DAY]}`);
-      const saved = await saveMealLog({ athleteId: actor.id, day: today, key: target.key, name: target.name, planId: data.plan.id,
-        status, choices, choiceNames: names, note });
-      setData({ ...data, log: saved });
-      if (status === "done" || status === "skipped") navigate(from);
+      const plain = status === "done" && !Object.keys(nextChoices).length && !nextNote.trim();
+      if (plain) {
+        if (base.log) await deleteMealLog(base.log.id);
+        setData({ ...base, log: null });
+      } else {
+        const m = effectiveMeal(base.plan.content, base.target, nextChoices);
+        const pick = g => { const sw = customOf(nextChoices[g.key]); return sw ? customOption(sw) : g.options.find(o => o.key === nextChoices[g.key]) || g.options[0]; };
+        const names = m.groups.map(g => textOf(nextChoices[g.key]) || optionLabel(pick(g)));
+        if (nextChoices[OTHER_DAY]) names.unshift(`Pasto del giorno ${nextChoices[OTHER_DAY]}`);
+        const saved = await saveMealLog({ athleteId: actor.id, day: today, key: base.target.key, name: base.target.name, planId: base.plan.id,
+          status, choices: nextChoices, choiceNames: names, note: nextNote });
+        setData({ ...base, log: saved });
+      }
     } catch { setError("Non sono riuscito a salvare. Controlla la connessione e riprova."); }
     setBusy(false);
+  }
+  const setChoice = (key, value) => {
+    const next = { ...choices };
+    if (value === undefined) delete next[key]; else next[key] = value;
+    return persist(next);
   };
-  const undo = async () => {
-    setBusy(true);
-    try { await deleteMealLog(log.id); setData({ ...data, log: null, ...(swappedIn ? { meal: target, dayType: todayType } : {}) }); setChoices({}); } catch { setError("Non sono riuscito ad annullare."); }
-    setBusy(false);
-  };
+  const resetChoices = () => persist(Object.fromEntries(Object.entries(choices).filter(([k]) => k === OTHER_DAY)));
 
   const p = macros;
+  const time = mealTime(meal, data.times);
+  const skipped = log?.status === "skipped";
+  const edited = Object.keys(choices).some(k => k !== OTHER_DAY);
+  const status = skipped
+    ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
+    : edited || swappedIn
+      ? { icon: Pencil, tone: "edit", text: "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
+      : { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}. Spunta l\u2019alternativa che hai mangiato.`, action: null };
+  const otherDays = !readOnly && !swappedIn ? (data.plan.content.dayTypes || []).filter(d => d.key !== dayType.key && d.meals.some(m => m.name === meal.name)) : [];
+  const menuItems = actor.assisting || readOnly ? [] : [
+    skipped ? { label: "L'ho fatto", icon: CircleCheck, onSelect: () => persist(choices, note, "done") }
+      : { label: "Ho saltato questo pasto", icon: CircleSlash, onSelect: () => persist(choices, note, "skipped") },
+    { label: note ? "Modifica la nota" : "Nota per il coach", icon: MessageSquare, onSelect: () => { setDraftNote(note); setNoteOpen(true); } },
+    ...(edited ? [{ label: "Torna al piano", icon: RotateCcw, onSelect: resetChoices }] : []),
+    ...otherDays.map(d => ({ label: `${meal.name} del giorno ${d.key}`, icon: Repeat,
+      onSelect: () => navigate(`/alimentazione/pasto/${encodeURIComponent(d.meals.find(m => m.name === meal.name).key)}?giorno=${encodeURIComponent(d.key)}`, { state: { from } }) })),
+  ];
+  const components = meal.groups.flatMap(g => chosen(g).components);
+  const ideas = recipeIdeas(components);
+  const group = meal.groups.find(g => g.key === open);
+
   return (
-    <section className="stack" style={{ maxWidth: 560, margin: "0 auto", gap: "1.5rem" }}>
-      <Link to={from} className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />{backLabel}</Link>
-      <div className="page-head">
-        <span className="eyebrow">Giorno {dayType.key} · {dayShortLabel(dayType).toLowerCase()} · {mealTime(meal, data.times)}</span>
-        <h1>{meal.name}</h1>
-      </div>
+    <section className="hf-page hf-flow meal-page">
+      <Band back={{ to: from, label: backLabel }} eyebrow={`Giorno ${dayType.key} · ${dayShortLabel(dayType).toLowerCase()} · ${time}`} title={meal.name}
+        actions={menuItems.length > 0 && <Menu items={menuItems} label="Altre azioni sul pasto" buttonClass="icon-btn on-band" />} />
       <div className="day-macros">
         {[["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]].map(([k, l]) => (
           <div key={k}><span className="num">{p[k] ?? "—"}</span><small>{l}</small></div>
         ))}
-        {macros.changed && <span className="recalc">Ricalcolati con le tue sostituzioni.</span>}
       </div>
-      {!readOnly && <PrepPortionHint athleteId={actor.id} day={today} mealKey={meal.key} />}
 
-      {log && (
-        <div className={`notice ${log.status === "done" ? "success" : "warning"}`} role="status">
-          {log.status === "done" ? "Pasto registrato" : "Pasto segnato come saltato"} il {formatDay(log.day)} alle{" "}
-          {new Date(log.updated_at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}.{" "}
-          <button type="button" className="btn link" onClick={undo} disabled={busy || actor.assisting}>Annulla</button>
+      {!readOnly && (
+        <div className={`meal-status ${status.tone}`} role="status">
+          <status.icon size={18} strokeWidth={2} aria-hidden="true" />
+          <span>{status.text}</span>
+          {status.action && !actor.assisting && <button type="button" className="btn link" disabled={busy} onClick={status.action[1]}>{status.action[0]}</button>}
         </div>
       )}
       {error && <div className="notice error" role="alert">{error}</div>}
@@ -165,8 +201,7 @@ export default function MealPage() {
           Questo è il pasto del giorno {dayType.key} ({dayShortLabel(dayType).toLowerCase()}); oggi segui il giorno {todayType?.key}.
           {target && !actor.assisting ? (
             <>
-              {" "}Se preferisci, puoi farlo oggi al posto del tuo {target.name.toLowerCase()}.
-              {data.targetLog && " Il pasto che hai già registrato verrà sostituito."}
+              {" "}Puoi farlo oggi al posto del tuo {target.name.toLowerCase()}.
               <div style={{ marginTop: "0.6rem" }}>
                 <button type="button" className="btn secondary" onClick={useToday}>
                   <Repeat size={16} strokeWidth={1.5} aria-hidden="true" />Lo faccio oggi
@@ -182,92 +217,200 @@ export default function MealPage() {
           <button type="button" className="btn link" onClick={backToPlan} disabled={busy}>Torna al pasto di oggi</button>
         </div>
       )}
-      {!readOnly && !swappedIn && !actor.assisting && (data.plan.content.dayTypes || []).filter(d => d.key !== dayType.key && d.meals.some(m => m.name === meal.name)).map(d => (
-        <Link key={d.key} className="btn link" style={{ justifySelf: "start" }}
-          to={`/alimentazione/pasto/${encodeURIComponent(d.meals.find(m => m.name === meal.name).key)}?giorno=${encodeURIComponent(d.key)}`}
-          state={{ from }}>
-          Preferisci il {meal.name.toLowerCase()} del giorno {d.key}?
-        </Link>
-      ))}
-      <p className="meal-hint">Tocca un alimento per vedere le alternative del coach o per sostituirlo con un altro del catalogo: la grammatura si ricalcola da sola.</p>
+      {!readOnly && <PrepPortionHint athleteId={actor.id} day={today} mealKey={meal.key} />}
 
-      <section aria-label="Alimenti" style={{ borderBottom: "1px solid var(--border)" }}>
+      <div className="meal-check">
         {meal.groups.map(g => {
           const current = chosen(g);
-          const hasAlts = g.options.length > 1;
-          const canSwap = !readOnly && swappable(planOption(g));
-          const openable = hasAlts || canSwap || Boolean(current.custom);
-          const isOpen = open === g.key;
+          const locked = readOnly || actor.assisting;
+          const canSwap = !locked && (swappable(planOption(g)) || Boolean(current.custom));
+          // Frutta e verdura: si scrive cosa si è mangiato (una mela, i fagiolini).
+          if (freeTextGroup(g)) {
+            return (
+              <section key={g.key} className="meal-check-group" aria-label={groupTitle(g)}>
+                <h3 className="ios-header">{groupTitle(g)}<span className="qty num">{optionQty(g.options[0])}</span></h3>
+                <div className="ios-group">
+                  <FreeText key={`${g.key}-${textOf(choices[g.key])}`} value={textOf(choices[g.key])} disabled={locked}
+                    placeholder={/verdur/i.test(optionLabel(g.options[0])) ? "Es. fagiolini, insalata" : "Es. una mela, un'arancia"}
+                    onSave={t => setChoice(g.key, t ? { text: t } : undefined)} />
+                </div>
+              </section>
+            );
+          }
+          // Lista da spuntare come nelle Note di iPhone: si spunta quello che si è mangiato.
+          const list = current.custom ? [...g.options, current] : g.options;
+          const single = list.length === 1;
           return (
-            <div key={g.key} className="meal-group">
-              <button type="button" className={openable ? "has-alts" : ""} aria-expanded={openable ? isOpen : undefined} disabled={!openable}
-                onClick={() => { setOpen(isOpen ? null : g.key); setSubFor(null); }}>
-                <span className="meal-food">
-                  <span style={{ fontWeight: isOpen ? 600 : 400 }}>{optionLabel(current)}</span>
-                  {current.notes?.[0] && <small>{current.notes[0]}</small>}
-                  {current.custom && <small>Al posto di {current.custom.replaces.name} {current.custom.replaces.grams} g</small>}
-                  {hasAlts && !isOpen && <span className="alt-chip">Cambia · {g.options.length - 1} {g.options.length === 2 ? "alternativa" : "alternative"}</span>}
-                </span>
-                <span className="qty">{optionQty(current)}</span>
-                <span className="meal-chev" aria-hidden="true">
-                  {openable && (isOpen ? <ChevronUp size={18} strokeWidth={1.5} /> : <ChevronDown size={18} strokeWidth={1.5} />)}
-                </span>
+            <section key={g.key} className="meal-check-group" aria-label={groupTitle(g)}>
+              <h3 className="ios-header">{groupTitle(g)}{!single && <span className="meal-check-hint">Spunta quello che hai mangiato</span>}</h3>
+              <div className="ios-group" role={single ? "list" : "radiogroup"} aria-label={groupTitle(g)}>
+                {list.map(o => {
+                  const selected = o.key === current.key;
+                  const warn = !o.custom && !single ? warning(o) : null;
+                  const body = (
+                    <>
+                      {!single && <span className={`ios-tick${selected ? " on" : ""}`} aria-hidden="true">{selected && <Check size={14} strokeWidth={3} />}</span>}
+                      <span className="meal-food">
+                        <strong>{optionLabel(o)}</strong>
+                        {o.custom ? <small>Al posto di {o.custom.replaces.name} {o.custom.replaces.grams} g</small>
+                          : o.notes?.[0] ? <small>{o.notes[0]}</small> : null}
+                        {warn && selected && <small className="freq-warn">{warn}</small>}
+                      </span>
+                      <span className="qty num">{optionQty(o)}</span>
+                    </>
+                  );
+                  if (single || locked) return <div key={o.key} role={single ? "listitem" : "radio"} aria-checked={single ? undefined : selected} className={`ios-row alt-row${single ? " single" : ""}`}>{body}</div>;
+                  return (
+                    <button key={o.key} type="button" role="radio" aria-checked={selected} className="ios-row alt-row"
+                      onClick={() => setChoice(g.key, o === g.options[0] && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key)}>{body}</button>
+                  );
+                })}
+                {canSwap && (
+                  <button type="button" className="ios-row meal-other" onClick={() => setOpen(g.key)}>
+                    <ArrowLeftRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{current.custom ? "Cambia la sostituzione" : "Un altro alimento"}</span>
+                    <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                  </button>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      {note && (
+        <button type="button" className="hf-card meal-note" onClick={() => { setDraftNote(note); setNoteOpen(true); }} disabled={actor.assisting || readOnly}>
+          <MessageSquare size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span><small>Nota per il coach</small>{note}</span>
+        </button>
+      )}
+
+      {ideas.length > 0 && (
+        <section className="hf-card recipes" aria-labelledby="ricette">
+          <div className="hf-head">
+            <span className="hf-head-icon alt" aria-hidden="true"><ChefHat size={16} strokeWidth={2} /></span>
+            <h2 id="ricette">Ricette e cotture</h2>
+          </div>
+          <div className="recipe-scroll">
+            {ideas.map(r => (
+              <button key={r.key} type="button" className="recipe-tile" onClick={() => { setRecipe(r); setPortions(1); }}>
+                <strong>{r.title}</strong>
+                <small>{r.method}</small>
+                <span className="recipe-time"><Clock size={13} strokeWidth={2} aria-hidden="true" />{r.minutes} min</span>
               </button>
-              {isOpen && current.custom && !readOnly && <AdjustSwap sw={current.custom} onChange={sw => setChoices({ ...choices, [g.key]: { custom: sw } })} />}
-              {isOpen && (
-                <div className="meal-alts" role="group" aria-label={`Alternative a ${optionLabel(g.options[0])}`}>
-                  {[...g.options, ...(current.custom ? [current] : []),
-                    ...recent(g).filter(sw => sw.foodId !== current.custom?.foodId).map(customOption)].map(o => {
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!actor.assisting && !readOnly && !note && (
+        <button type="button" className="btn secondary meal-note-btn" onClick={() => { setDraftNote(""); setNoteOpen(true); }}>
+          <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />Ho mangiato qualcosa di diverso
+        </button>
+      )}
+
+      <Sheet open={Boolean(group)} onClose={() => setOpen(null)} title={group ? `Cambia ${optionLabel(chosen(group)).toLowerCase()}` : ""}>
+        {group && (() => {
+          const current = chosen(group);
+          const list = [...group.options, ...recent(group).filter(sw => sw.foodId !== current.custom?.foodId).map(customOption)];
+          return (
+            <div className="stack food-sheet">
+              {current.custom && (
+                <div className="ios-group">
+                  <div className="ios-row"><span className="meal-food"><strong>{current.custom.name}</strong><small>Tua sostituzione</small></span></div>
+                  <div className="ios-row"><AdjustSwap sw={current.custom} onChange={sw => setChoice(group.key, { custom: sw })} /></div>
+                </div>
+              )}
+              {list.length > 1 && <h3 className="ios-header">Dal piano e usati di recente</h3>}
+              {list.length > 1 && (
+                <div className="ios-group" role="radiogroup" aria-label="Alternative">
+                  {list.map(o => {
                     const warn = o.custom ? null : warning(o);
                     const selected = o.key === current.key;
                     return (
-                      <button key={o.key} type="button" aria-pressed={selected}
-                        onClick={() => { setChoices({ ...choices, [g.key]: o.custom ? { custom: o.custom } : o.key }); setOpen(null); }}>
-                        <span className="line">
-                          <span>{selected && <Check size={14} strokeWidth={2} aria-hidden="true" style={{ marginRight: 6 }} />}{optionLabel(o)}</span>
-                          <span className="qty">{optionQty(o)}</span>
+                      <button key={o.key} type="button" role="radio" aria-checked={selected} className="ios-row alt-row"
+                        onClick={() => { setChoice(group.key, o === group.options[0] && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key); setOpen(null); }}>
+                        <span className={`ios-tick${selected ? " on" : ""}`} aria-hidden="true">{selected && <Check size={14} strokeWidth={3} />}</span>
+                        <span className="meal-food">
+                          <strong>{optionLabel(o)}</strong>
+                          {o.custom ? <small>Tua sostituzione recente</small> : o === group.options[0] ? <small>Prima scelta del piano</small> : null}
+                          {warn && <small className="freq-warn">{warn}</small>}
                         </span>
-                        {o.custom && <small className="muted">Tua sostituzione, al posto di {o.custom.replaces.name}</small>}
-                        {warn && <span className="freq-warn">{warn}</span>}
+                        <span className="qty num">{optionQty(o)}</span>
                       </button>
                     );
                   })}
-                  {canSwap && subFor !== g.key && (
-                    <button type="button" className="sub-open" onClick={() => setSubFor(g.key)}>
-                      <span className="line"><span><ArrowLeftRight size={14} strokeWidth={1.5} aria-hidden="true" style={{ marginRight: 6 }} />Sostituisci con un altro alimento</span></span>
-                    </button>
-                  )}
                 </div>
               )}
-              {isOpen && subFor === g.key && (
-                <SubstitutePanel component={planOption(g).components[0]} grams={componentGrams(planOption(g).components[0])}
-                  onClose={() => setSubFor(null)}
-                  onPick={sw => { setChoices({ ...choices, [g.key]: { custom: { ...sw, optionKey: planOption(g).key } } }); setSubFor(null); setOpen(null); }} />
+              {swappable(planOption(group)) && (
+                <>
+                  <h3 className="ios-header"><ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" /> Un altro alimento</h3>
+                  <SubstitutePanel inSheet component={planOption(group).components[0]} grams={componentGrams(planOption(group).components[0])}
+                    onClose={() => setOpen(null)}
+                    onPick={sw => { setChoice(group.key, { custom: { ...sw, optionKey: planOption(group).key } }); setOpen(null); }} />
+                </>
               )}
             </div>
           );
-        })}
-      </section>
+        })()}
+      </Sheet>
 
-      {showNote && (
-        <div className="field">
-          <label htmlFor="meal-note">Nota per il coach</label>
-          <textarea id="meal-note" className="input" rows={3} maxLength={1000} value={note} onChange={e => setNote(e.target.value)}
-            placeholder="Es. oggi ero fuori, a pranzo bistecca e patate al forno" />
-          <button type="button" className="btn link" style={{ justifySelf: "start" }} disabled={busy || actor.assisting}
-            onClick={() => save("skipped")}>Ho saltato questo pasto</button>
-        </div>
-      )}
+      <Sheet open={Boolean(recipe)} onClose={() => setRecipe(null)} title={recipe?.title || ""}>
+        {recipe && (() => {
+          const m = scaleMacros(p, portions);
+          return (
+            <div className="stack recipe-sheet">
+              <p className="muted" style={{ margin: 0 }}>{recipe.method} · {recipe.minutes} min. Usa gli alimenti del pasto con le loro grammature: i valori restano quelli del piano.</p>
+              <div className="ios-group">
+                <div className="ios-row"><span className="ios-label">Porzioni</span><Stepper value={portions} onChange={setPortions} min={1} max={8} label="Porzioni" /></div>
+              </div>
+              <div className="day-macros">
+                {[["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]].map(([k, l]) => (
+                  <div key={k}><span className="num">{m?.[k] ?? "—"}</span><small>{l}</small></div>
+                ))}
+              </div>
+              <h3 className="ios-header">Ingredienti{portions > 1 ? ` per ${portions} porzioni` : ""}</h3>
+              <div className="ios-group">
+                {recipe.ingredients.map((c, i) => (
+                  <div key={`${c.name}-${i}`} className="ios-row"><span className="meal-food"><strong>{c.name}</strong></span>
+                    <span className="qty num">{formatQty({ ...c, qty: scaleQty(c.qty, portions) })}</span></div>
+                ))}
+              </div>
+              <h3 className="ios-header">Come si fa</h3>
+              <ol className="recipe-steps">{recipe.steps.map(st => <li key={st}>{st}</li>)}</ol>
+              <p className="muted hint" style={{ margin: 0 }}>Spezie, erbe, aceto e limone sono liberi. Olio e condimenti solo quelli del pasto.</p>
+            </div>
+          );
+        })()}
+      </Sheet>
 
-      {!actor.assisting && !readOnly && (
-        <div className="sticky-actions">
-          {!showNote && <button type="button" className="btn secondary" onClick={() => setShowNote(true)}>Nota</button>}
-          <button type="button" className="btn lg" style={{ flex: 1 }} disabled={busy} onClick={() => save("done")}>
-            {log?.status === "done" ? "Aggiorna il pasto" : "Ho fatto il pasto"}
-          </button>
+      <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title="Nota per il coach">
+        <div className="stack">
+          <p className="muted" style={{ margin: 0 }}>Scrivi cosa hai cambiato o mangiato al posto del pasto. Il coach la vede nel tuo diario.</p>
+          <textarea className="input ios-area big" rows={5} maxLength={1000} value={draftNote} onChange={e => setDraftNote(e.target.value)}
+            placeholder="Es. oggi ero fuori, a pranzo bistecca e patate al forno" aria-label="Nota per il coach" />
+          <div className="actions">
+            {note && <button type="button" className="btn secondary" onClick={() => { persist(choices, ""); setNoteOpen(false); }}>Togli la nota</button>}
+            <button type="button" className="btn" style={{ flex: 1 }} disabled={busy} onClick={() => { persist(choices, draftNote); setNoteOpen(false); }}>Salva</button>
+          </div>
         </div>
-      )}
+      </Sheet>
     </section>
+  );
+}
+
+// Riga di testo libero (frutta, verdura): si salva quando si esce dal campo o con Invio.
+function FreeText({ value, onSave, placeholder, disabled }) {
+  const [text, setText] = useState(value || "");
+  const commit = () => { const t = text.trim(); if (t !== (value || "")) onSave(t); };
+  return (
+    <label className="ios-row meal-free">
+      <span className="sr-only">Cosa hai mangiato</span>
+      <input type="text" value={text} disabled={disabled} placeholder={placeholder} maxLength={200}
+        onChange={e => setText(e.target.value)} onBlur={commit}
+        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
+      {value && <Check size={16} strokeWidth={2.5} aria-label="Salvato" className="rc-ok" />}
+    </label>
   );
 }
 

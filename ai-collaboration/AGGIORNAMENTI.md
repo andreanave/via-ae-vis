@@ -2,6 +2,38 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-05: stile HubFit, assistente dell'atleta, notifiche push, allenamento rifatto (#76-#100)
+
+`main` @ `69621fd`, allineato su `ai/review` con questo aggiornamento.
+
+| PR | Area | Cosa cambia | Da guardare |
+|---|---|---|---|
+| #76-#80 | Stile HubFit | Base comune: fascia verde in cima a ogni pagina e contenuto in schede bianche. Report dell'atleta con giorni compatti. Nutrizione con anello delle kcal e barre dei macro. Elenco atleti del coach con avatar e stato. Pulsanti rettangolari, ombre morbide e barra laterale chiara. | Contrasto del testo sulla fascia verde (anche in tema scuro), coerenza fra `v2.css` e gli strati successivi, tap su telefono |
+| #81-#83, #87 | Pannelli e gesti | Creatore di schede del coach in stile iPhone, con sedute a schede e righe da trascinare e scorrere. Righe da scorrere su promemoria e notifiche. Scorrimento tra le schede e dal bordo. Più pannelli a comparsa (piano, inviti, note della chat). | Alternativa da tastiera e lettore di schermo per trascinamento e scorrimento, conflitti con il gesto Indietro di iOS |
+| #84, #86, #99 | Assistente pasti | Home dell'atleta più corta, con promemoria degli integratori. Pasti dati per fatti e cambio alimento in un pannello. Il pasto è una lista da spuntare. Cucina rifatta: meal prep e spesa a scelta di pasti, alimenti e quantità; diario crudo/cotto senza stime (migrazione `…000200_diario_cotture`). | Quando un pasto «dato per fatto» diventa registrato davvero, spunte parziali, RLS del diario cotture |
+| #85, #93, #94 | Timer di recupero | Timer sempre sopra la seduta e contenuto nello schermo. Suoni a scelta. Fine recupero programmata anche come notifica push. | Timer con schermo bloccato o app in secondo piano, doppia notifica (locale e push) |
+| #91, #93, #96 | Notifiche push | Iscrizione per dispositivo, avvisi e fine recupero inviati dal server, notifica di prova, integratori all'ora giusta (migrazioni `…000400_notifiche_push` e `…000600_integratori_push`). | Sicurezza degli endpoint di iscrizione, RLS delle iscrizioni, fusi orari degli orari degli integratori |
+| #89, #92 | Collegamenti | Telegram (gruppo coach-atleta collegato con un codice, avvisi nel gruppo), calendario `.ics` e app salute in prova (migrazioni `…000300_collegamenti`, `…000500_gruppi_telegram`). | Segretezza dei codici e dei link `.ics`, nessun dato sulla salute verso Telegram oltre al necessario |
+| #97 | Report | Report «a raccolta»: voci del giorno al posto dei check-in mattina e sera. | Salvataggi sovrapposti di più note (vedi le prove sotto) |
+| #98, #100 | Allenamento | Struttura come Rep Count, con Programmi e Registro. Più sedute nello stesso giorno, sedute nel Report, gruppo muscolare per esercizio (migrazione `…000100`). | Seduta lasciata a metà quando se ne avvia un'altra (vedi le prove sotto) |
+| #88, #90, #95 | Varie | «Cerca aggiornamenti» toglie service worker e cache bloccati. Action Supabase con conferma automatica e CLI fissata. Tema scelto dall'utente valido anche in palestra. | Il workflow del database resta limitato a `main` e all'ambiente `produzione` |
+
+**Prove già individuate da ChatGPT su `main` (5/12)**, girate al thread di sviluppo:
+1. **Report:** due note aggiunte di fila con rete lenta. Si salva l'intera voce, quindi se i salvataggi si sovrappongono una nota può andare persa.
+2. **Allenamento:** si spunta una sola serie in A e poi si avvia B. Oggi A viene chiusa come completata: va deciso se nel Report deve contare come svolta o come parziale.
+3. **iPhone:** nella PWA installata, prima «Manda una notifica di prova» a schermo bloccato, poi in un test separato un recupero da 90 secondi. Serve a distinguere un problema di consegna da uno del timer.
+
+**Riferimenti di stile aggiornati (Nave, 5/12):**
+- meno «stile IA», un aspetto unico e vicino alle app native di Apple;
+- uso intenso di pannelli, sovrapposizioni, menu e sottomenu, con trascinamento e scorrimento sulle righe;
+- per il creatore di schede del coach: Hevy, GymLife, SmartWorkout, Gymbook e Lyfta;
+- hubfit.com resta il riferimento per la composizione delle pagine.
+
+**Cosa ti chiediamo in più per questo giro**
+
+7. **Sicurezza delle novità lato server:** iscrizioni push, collegamento Telegram con codice, link `.ics`. Per ognuno: chi può leggere o scrivere cosa, e cosa succede se un codice o un link finisce in mano ad altri.
+8. **Gesti e accessibilità:** per ogni azione affidata a trascinamento o scorrimento, indica se esiste un'alternativa con un tocco o da tastiera.
+
 ## 2026-12-04 (sera): rifacimento grafico e nuovo riferimento di stile
 
 `main` @ `15987bc`, allineato su `ai/review` con questo aggiornamento.

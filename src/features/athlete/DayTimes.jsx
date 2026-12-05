@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useActor } from "../../lib/assist.jsx";
 import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, mealTime, mealTimeKey } from "../../lib/dayPlan.js";
 import { dayTypeFor } from "../../lib/fiber/planDay.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, saveDayTimes } from "../nutrition/mealLogApi.js";
+import Band from "../../ui/Band.jsx";
 
 // Fasce orarie dell'atleta: decidono l'ordine della giornata e cosa compare in "Adesso".
 export default function DayTimes() {
@@ -43,13 +43,9 @@ export default function DayTimes() {
   };
 
   return (
-    <section className="stack" style={{ maxWidth: 560, margin: "0 auto", gap: "1.5rem" }}>
-      <Link to="/" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Oggi</Link>
-      <div className="page-head">
-        <span className="eyebrow">Impostazioni</span>
-        <h1>Orari della giornata</h1>
-        <p className="muted">Servono a mettere in ordine la tua giornata e a proporti la cosa giusta al momento giusto. Puoi sempre aprire qualunque attività quando vuoi.</p>
-      </div>
+    <section className="hf-page hf-flow">
+      <Band back={{ to: "/", label: "Report" }} eyebrow="Impostazioni" title="Orari della giornata"
+        sub="Servono a mettere in ordine la tua giornata e a proporti la cosa giusta al momento giusto. Puoi sempre aprire qualunque attività quando vuoi." />
       {!rows ? <p className="muted">Caricamento…</p> : (
         <ul className="lines">
           {rows.map(r => (

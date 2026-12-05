@@ -28,9 +28,9 @@ import DayTimes from "../features/athlete/DayTimes.jsx";
 import ProgressPage from "../features/progress/ProgressPage.jsx";
 import KitchenHome from "../features/kitchen/KitchenHome.jsx";
 import PrepPage from "../features/kitchen/PrepPage.jsx";
-import MenuPage from "../features/kitchen/MenuPage.jsx";
 import ShoppingPage from "../features/kitchen/ShoppingPage.jsx";
 import RawCookedPage from "../features/kitchen/RawCookedPage.jsx";
+import ConnectionsPage from "../features/integrations/ConnectionsPage.jsx";
 
 function Home() {
   const actor = useActor();
@@ -71,12 +71,13 @@ function Routed() {
         <Route path="/alimentazione" element={<AthletePlan />} />
         <Route path="/alimentazione/pasto/:mealKey" element={<MealPage />} />
         <Route path="/orari" element={<DayTimes />} />
+        <Route path="/collegamenti" element={<ConnectionsPage />} />
         <Route path="/andamento" element={<ProgressPage />} />
         <Route path="/cucina" element={<KitchenHome />} />
         <Route path="/cucina/prep" element={<PrepPage />} />
         <Route path="/cucina/prep/:id" element={<PrepPage />} />
         <Route path="/cucina/spesa" element={<ShoppingPage />} />
-        <Route path="/cucina/menu" element={<MenuPage />} />
+        <Route path="/cucina/menu" element={<Navigate to="/cucina/spesa" replace />} />
         <Route path="/cucina/crudo-cotto" element={<RawCookedPage />} />
         {isProfessional && <Route path="/atleti/:id" element={<AthleteCard />} />}
         {isProfessional && <Route path="/atleti/:id/allenamento" element={<ProgramEditor />} />}

@@ -1,38 +1,88 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ChevronLeft, Minus, Plus, RefreshCw, Share2, Trash2 } from "lucide-react";
+import { Check, ListRestart, Plus, Share2, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { addDays, shortDay } from "../../lib/kitchen/planDays.js";
-import { AISLES, buildShopping, manualItem, mergeShopping, portionHint, shoppingText } from "../../lib/kitchen/shopping.js";
+import { addDays, planDays, shortDay } from "../../lib/kitchen/planDays.js";
+import { AISLES, manualItem, mergeShopping, portionHint, shoppingText } from "../../lib/kitchen/shopping.js";
+import { defaultSelection, mealSlots, selectedPortions, shoppingFromPortions } from "../../lib/kitchen/selection.js";
 import { createList, loadLatestList, updateList } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
-import { readMenuResult } from "./MenuPage.jsx";
+import MealPicker from "./MealPicker.jsx";
+import Band from "../../ui/Band.jsx";
+import Menu from "../../ui/Menu.jsx";
+import Sheet from "../../ui/Sheet.jsx";
+import Stepper from "../../ui/Stepper.jsx";
 
-// Lista della spesa: dai pasti del piano dei prossimi giorni, per reparto, da spuntare al supermercato.
+// Pannello "Nuova lista": periodo, pasti e porzioni, alimenti scelti; la lista segue le scelte.
+function ListSetup({ k, list, onCreate, busy }) {
+  const [fromTomorrow, setFromTomorrow] = useState(true);
+  const [days, setDays] = useState(7);
+  const [supps, setSupps] = useState(true);
+  const start = fromTomorrow ? addDays(k.today, 1) : k.today;
+  const slots = useMemo(() => mealSlots(k.content, start, days), [k.content, start, days]);
+  const [selection, setSelection] = useState(null);
+  useEffect(() => {
+    setSelection(prev => {
+      const base = defaultSelection(slots);
+      if (!prev) return base;
+      return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: prev[s.key].count === 0 ? 0 : s.days.length } : base[s.key]]));
+    });
+  }, [slots]);
+  if (!selection) return null;
+  const portions = selectedPortions(slots, selection);
+  const create = () => {
+    const supplements = supps ? planDays(k.content, start, days).flatMap(d => d.supplements) : [];
+    onCreate({ start, days, items: shoppingFromPortions(portions, supplements),
+      skip: slots.filter(s => !selection[s.key].count).map(s => s.name) });
+  };
+  return (
+    <div className="stack">
+      <div className="ios-group">
+        <div className="ios-row">
+          <span className="ios-label">Da</span>
+          <div className="seg sm" role="tablist" aria-label="Da quando">
+            <button type="button" role="tab" className="seg-btn" aria-selected={!fromTomorrow} onClick={() => setFromTomorrow(false)}>Oggi</button>
+            <button type="button" role="tab" className="seg-btn" aria-selected={fromTomorrow} onClick={() => setFromTomorrow(true)}>Domani</button>
+          </div>
+        </div>
+        <div className="ios-row">
+          <span className="ios-label">Giorni<small>{shortDay(start)} – {shortDay(addDays(start, days - 1))}</small></span>
+          <Stepper value={days} onChange={v => setDays(v || 1)} min={1} max={14} label="Giorni" />
+        </div>
+        <label className="ios-row">
+          <span className="ios-label">Integratori</span>
+          <input type="checkbox" className="ios-switch" checked={supps} onChange={e => setSupps(e.target.checked)} />
+        </label>
+      </div>
+      <h3 className="ios-header">Pasti da comprare</h3>
+      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} />
+      <button type="button" className="btn lg" disabled={busy || !portions.length} onClick={create}>
+        {list ? "Rifai la lista" : "Crea la lista"} · {portions.length} {portions.length === 1 ? "pasto" : "pasti"}
+      </button>
+      {list && <small className="muted">Tengo le spunte e le cose che hai aggiunto tu.</small>}
+    </div>
+  );
+}
+
+// Lista della spesa per reparto, da spuntare al supermercato.
 export default function ShoppingPage() {
   const actor = useActor();
   const k = useKitchen(actor.id);
   const [list, setList] = useState(undefined);
-  const [days, setDays] = useState(7);
-  const [fromTomorrow, setFromTomorrow] = useState(true);
-  const [skip, setSkip] = useState(new Set());
+  const [setupOpen, setSetupOpen] = useState(false);
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => { loadLatestList(actor.id).then(setList).catch(() => setList(null)); }, [actor.id]);
-  const mealNames = useMemo(() => [...new Set((k.content?.dayTypes || []).flatMap(d => d.meals.map(m => m.name)))], [k.content]);
   const readOnly = actor.assisting;
 
-  const generate = async () => {
+  const create = async ({ start, days, items: fresh, skip }) => {
     setBusy(true); setError("");
     try {
-      const start = fromTomorrow ? addDays(k.today, 1) : k.today;
-      // Se c'è un menu della settimana, la spesa segue le sue scelte.
-      const fresh = buildShopping({ content: k.content, start, days, picks: readMenuResult(actor.id), habits: k.habits, skip: new Set([...skip].map(s => s.toLowerCase())) });
-      const items = mergeShopping(list?.items || [], fresh);
-      const values = { start_day: start, days, skip_meals: [...skip], items };
-      setList(list && list.start_day === start ? await updateList(list.id, values) : await createList(actor.id, { ...values, items: mergeShopping([], fresh).concat((list?.items || []).filter(i => i.manual && !i.checked)) }));
+      // Rifacendo la lista tengo le spunte e le voci aggiunte a mano.
+      const values = { start_day: start, days, skip_meals: skip, items: mergeShopping(list?.items || [], fresh) };
+      setList(list ? await updateList(list.id, values) : await createList(actor.id, values));
+      setSetupOpen(false);
     } catch { setError("Non sono riuscito a creare la lista. Controlla la connessione e riprova."); }
     setBusy(false);
   };
@@ -49,7 +99,6 @@ export default function ShoppingPage() {
     setExtra("");
     save([...list.items, item]);
   };
-  const clearChecked = () => save(list.items.filter(i => !i.checked));
   const share = async () => {
     const text = shoppingText(list.items, `Spesa dal ${shortDay(list.start_day)} per ${list.days} giorni`);
     try {
@@ -58,101 +107,64 @@ export default function ShoppingPage() {
     } catch { /* condivisione annullata */ }
   };
 
-  const head = (
-    <div>
-      <Link to="/cucina" className="back"><ChevronLeft strokeWidth={1.5} aria-hidden="true" />Cucina</Link>
-      <div className="page-head" style={{ marginTop: "0.5rem" }}>
-        <span className="eyebrow">{list ? `Dal ${shortDay(list.start_day)} · ${list.days} giorni` : "Dal tuo piano"}</span>
-        <h1>Lista della spesa</h1>
-      </div>
-    </div>
-  );
-  if (k.loading || list === undefined) return <section className="stack kitchen">{head}<p className="muted">Caricamento…</p></section>;
-  if (!k.content) return <section className="stack kitchen">{head}<p className="muted">Serve un piano alimentare attivo.</p></section>;
-
   const left = list?.items.filter(i => !i.checked).length || 0;
-  const setup = (
-    <section className="panel stack" aria-label="Per quanti giorni">
-      <div className="seg" role="tablist" aria-label="Da quando">
-        <button type="button" role="tab" className="seg-btn" aria-selected={!fromTomorrow} onClick={() => setFromTomorrow(false)}>Da oggi</button>
-        <button type="button" role="tab" className="seg-btn" aria-selected={fromTomorrow} onClick={() => setFromTomorrow(true)}>Da domani</button>
-      </div>
-      <div className="kitchen-row">
-        <span>Per quanti giorni</span>
-        <div className="kitchen-stepper" role="group" aria-label="Giorni">
-          <button type="button" className="step-btn" aria-label="Meno" disabled={days <= 1} onClick={() => setDays(days - 1)}><Minus size={18} strokeWidth={1.5} /></button>
-          <span className="num">{days}</span>
-          <button type="button" className="step-btn" aria-label="Più" disabled={days >= 14} onClick={() => setDays(days + 1)}><Plus size={18} strokeWidth={1.5} /></button>
-        </div>
-      </div>
-      <div>
-        <span className="muted">Pasti che fai fuori casa (non li conto)</span>
-        <div className="chips">
-          {mealNames.map(m => (
-            <button key={m} type="button" className={`chip${skip.has(m) ? " on" : ""}`} aria-pressed={skip.has(m)}
-              onClick={() => { const s = new Set(skip); s.has(m) ? s.delete(m) : s.add(m); setSkip(s); }}>{m}</button>
-          ))}
-        </div>
-      </div>
-      {!readOnly && (
-        <button type="button" className="btn" disabled={busy} onClick={generate}>
-          <RefreshCw strokeWidth={1.5} aria-hidden="true" />{list ? "Aggiorna la lista" : "Crea la lista"}
-        </button>
-      )}
-      {list && <small className="muted">Aggiornando tengo le spunte e le cose che hai aggiunto tu.</small>}
-    </section>
+  const total = list?.items.length || 0;
+  const head = (
+    <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow={list ? `Dal ${shortDay(list.start_day)} · ${list.days} giorni` : "Dal tuo piano"} title="Lista della spesa"
+      actions={list && !readOnly && <Menu label="Azioni sulla lista" buttonClass="icon-btn on-band" items={[
+        { label: copied ? "Copiata" : "Condividi", icon: Share2, onSelect: share },
+        { label: "Nuova lista", icon: ListRestart, onSelect: () => setSetupOpen(true) },
+        ...(list.items.some(i => i.checked) ? [{ label: "Togli le voci spuntate", icon: Trash2, onSelect: () => save(list.items.filter(i => !i.checked)) }] : []),
+      ]} />} />
   );
+  if (k.loading || list === undefined) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
+  if (!k.content) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Serve un piano alimentare attivo.</p></section>;
 
   return (
-    <section className="stack kitchen">
+    <section className="hf-page hf-flow kitchen shopping">
       {head}
       {error && <div className="notice error" role="alert">{error}</div>}
-      {!list ? setup : (
+      {!list ? <ListSetup k={k} list={null} onCreate={create} busy={busy} /> : (
         <>
-          <div className="kitchen-row">
-            <span className="num">{left} da prendere</span>
-            <div className="kitchen-actions">
-              <button type="button" className="btn ghost sm" onClick={share}><Share2 strokeWidth={1.5} aria-hidden="true" />{copied ? "Copiata" : "Condividi"}</button>
-            </div>
+          <div className="shop-progress">
+            <span className="num"><strong>{total - left}</strong> di {total} presi</span>
+            <span className="stat-bar" aria-hidden="true"><span style={{ width: `${total ? ((total - left) / total) * 100 : 0}%` }} /></span>
           </div>
           {AISLES.map(([key, label]) => {
             const items = list.items.filter(i => i.aisle === key);
             if (!items.length) return null;
             return (
-              <section key={key} className="kitchen-aisle" aria-label={label}>
-                <h2 className="eyebrow">{label}</h2>
-                <ul>
+              <section key={key} aria-label={label} className="shop-aisle">
+                <h3 className="ios-header">{label}</h3>
+                <div className="ios-group">
                   {items.map(i => {
                     const hint = portionHint(k.content, i.name);
                     return (
-                      <li key={i.id} className={i.checked ? "done" : ""}>
-                        <label>
-                          <input type="checkbox" className="check round" checked={Boolean(i.checked)} disabled={readOnly} onChange={() => toggle(i.id)} />
-                          <span className="kitchen-item"><span>{i.name}</span>{hint && i.unit === "porzione" && <small>es. {hint}</small>}</span>
-                          <span className="qty num">{i.text}</span>
-                        </label>
-                      </li>
+                      <button key={i.id} type="button" className={`ios-row shop-row${i.checked ? " done" : ""}`} disabled={readOnly} aria-pressed={Boolean(i.checked)} onClick={() => toggle(i.id)}>
+                        <span className={`ios-tick${i.checked ? " on" : ""}`} aria-hidden="true">{i.checked && <Check size={14} strokeWidth={3} />}</span>
+                        <span className="ios-label">{i.name}{hint && i.unit === "porzione" && <small>es. {hint}</small>}</span>
+                        <span className="ios-value num">{i.text}</span>
+                      </button>
                     );
                   })}
-                </ul>
+                </div>
               </section>
             );
           })}
           {!readOnly && (
-            <form className="kitchen-add" onSubmit={addManual}>
-              <input className="input" placeholder="Aggiungi altro: caffè, detersivo…" value={extra} maxLength={120} onChange={e => setExtra(e.target.value)} aria-label="Aggiungi una voce" />
-              <button type="submit" className="btn secondary" disabled={!extra.trim()} aria-label="Aggiungi"><Plus strokeWidth={1.5} aria-hidden="true" /></button>
+            <form className="ios-group shop-add" onSubmit={addManual}>
+              <label className="ios-row">
+                <Plus size={18} strokeWidth={2} aria-hidden="true" />
+                <input className="ios-input" placeholder="Aggiungi altro: caffè, detersivo…" value={extra} maxLength={120} onChange={e => setExtra(e.target.value)} aria-label="Aggiungi una voce" />
+                {extra.trim() && <button type="submit" className="btn sm">Aggiungi</button>}
+              </label>
             </form>
           )}
-          {!readOnly && list.items.some(i => i.checked) && (
-            <button type="button" className="btn link" onClick={clearChecked}><Trash2 size={16} strokeWidth={1.5} aria-hidden="true" /> Togli le voci spuntate</button>
-          )}
-          <details className="panel">
-            <summary>Rifai la lista per altri giorni</summary>
-            {setup}
-          </details>
         </>
       )}
+      <Sheet open={setupOpen} onClose={() => setSetupOpen(false)} title="Nuova lista">
+        {setupOpen && <ListSetup k={k} list={list} onCreate={create} busy={busy} />}
+      </Sheet>
     </section>
   );
 }

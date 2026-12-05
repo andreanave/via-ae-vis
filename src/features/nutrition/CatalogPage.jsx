@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import FoodSearch from "./FoodSearch.jsx";
 import AddFoodForm from "./AddFoodForm.jsx";
 import FoodDetail from "./FoodDetail.jsx";
+import Band from "../../ui/Band.jsx";
 
 // Catalogo alimentare comune: cercare un prodotto, vederne i valori e la fonte, aggiungerne uno nuovo.
 export default function CatalogPage() {
@@ -13,12 +14,9 @@ export default function CatalogPage() {
   const [added, setAdded] = useState(false);
 
   return (
-    <section className="page">
-      <div className="page-head">
-        <span className="eyebrow">Tabelle CREA e prodotti di marca</span>
-        <h1>Catalogo alimenti</h1>
-        <p className="muted">Alimenti generici dalle tabelle CREA e prodotti di marca inseriti da atleti e coach.</p>
-      </div>
+    <section className="hf-page hf-flow wide">
+      <Band eyebrow="Tabelle CREA e prodotti di marca" title="Catalogo alimenti"
+        sub="Alimenti generici dalle tabelle CREA e prodotti di marca inseriti da atleti e coach." />
       {added && <div className="notice success" role="status">Prodotto aggiunto: puoi già usarlo.</div>}
       {adding !== null ? (
         <div className="editor-card narrow-card">

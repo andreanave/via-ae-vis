@@ -3,6 +3,8 @@ import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { addDays } from "../../lib/checkinMath.js";
+import { CalendarClock, Check } from "lucide-react";
+import SwipeRow from "../../ui/SwipeRow.jsx";
 
 // Agenda raggruppata per scadenza: prima quello che è in ritardo, poi oggi, domani, la settimana, più avanti.
 const groupTasks = (tasks, today) => {
@@ -65,6 +67,14 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
     load();
   };
 
+  const postpone = async t => {
+    const due = addDays(t.due_on && t.due_on > todayIso() ? t.due_on : todayIso(), 1);
+    setTasks(cur => cur.map(x => (x.id === t.id ? { ...x, due_on: due } : x)));
+    const { error: err } = await supabase.from("coach_tasks").update({ due_on: due }).eq("id", t.id);
+    if (err) setError("Non riesco a spostarlo.");
+    load();
+  };
+
   const reopen = async id => {
     const { error: err } = await supabase.from("coach_tasks").update({ done_at: null }).eq("id", id);
     if (err) setError("Non riesco a riaprirlo.");
@@ -99,7 +109,12 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
       {g.label && <h3 className={`eyebrow task-group-head${g.key === "late" ? " late" : ""}`}>{g.label} <span className="num">{g.items.length}</span></h3>}
       <ul className="lines">
         {g.items.map(t => (
-          <li key={t.id} className="task">
+          <li key={t.id} className="swipe-li">
+            <SwipeRow disabled={readOnly} actions={[
+              { label: "Domani", icon: CalendarClock, tone: "neutral", onSelect: () => postpone(t) },
+              { label: "Fatto", icon: Check, tone: "accent", onSelect: () => complete(t.id) },
+            ]}>
+            <div className="task task-inner">
             {!readOnly && (
               <input type="checkbox" className="check" aria-label={`Segna come fatto: ${t.title}`} onChange={() => complete(t.id)} />
             )}
@@ -113,6 +128,8 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
                 {t.due_on < today ? "Scaduto " : ""}{formatDay(t.due_on)}
               </span>
             )}
+            </div>
+            </SwipeRow>
           </li>
         ))}
       </ul>

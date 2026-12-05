@@ -46,3 +46,14 @@ export const createList = async (athleteId, list) =>
 
 export const updateList = async (id, values) =>
   check(await supabase.from("shopping_lists").update({ ...values, updated_at: new Date().toISOString() }).eq("id", id).select(LIST).single());
+
+// Diario delle cotture: pesi crudo e cotto registrati dall'atleta.
+const COOK = "id, athlete_id, food_name, raw_g, cooked_g, cooked_on, portions, method, notes, created_at, updated_at";
+export const loadCookingLogs = async athleteId =>
+  check(await supabase.from("cooking_logs").select(COOK).eq("athlete_id", athleteId).order("cooked_on", { ascending: false }).order("created_at", { ascending: false }).limit(200)) || [];
+export const saveCookingLog = async (athleteId, { id, ...values }) => {
+  const row = { ...values, updated_at: new Date().toISOString() };
+  if (id) return check(await supabase.from("cooking_logs").update(row).eq("id", id).select(COOK).single());
+  return check(await supabase.from("cooking_logs").insert({ athlete_id: athleteId, ...row }).select(COOK).single());
+};
+export const deleteCookingLog = async id => check(await supabase.from("cooking_logs").delete().eq("id", id));

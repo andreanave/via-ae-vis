@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials } from "../../lib/format.js";
+import Band from "../../ui/Band.jsx";
 
 const when = iso => {
   const d = new Date(iso);
@@ -43,11 +44,9 @@ export default function Conversations() {
   }, [actor.id, isProfessional]);
 
   return (
-    <section className="page narrow">
-      <div className="page-head">
-        <span className="eyebrow">{items ? (items.length === 1 ? "1 conversazione" : `${items.length} conversazioni`) : "Chat"}</span>
-        <h1>Messaggi</h1>
-      </div>
+    <section className="hf-page">
+      <Band eyebrow={items ? (items.length === 1 ? "1 conversazione" : `${items.length} conversazioni`) : "Chat"} title="Messaggi" />
+      <div className="hf-cards">
       {items === null && <p className="muted">Caricamento…</p>}
       {items?.length === 0 && <div className="notice">{isProfessional ? "Nessun atleta collegato." : "Nessun professionista collegato."}</div>}
       {items?.length > 0 && (
@@ -70,6 +69,7 @@ export default function Conversations() {
           ))}
         </ul>
       )}
+      </div>
     </section>
   );
 }

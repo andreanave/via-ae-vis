@@ -61,6 +61,8 @@ export const mealSummary = (meal, choices = {}) =>
   (meal?.groups || []).map(g => {
     const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
     if (sw) return `${sw.name} ${sw.grams} g`;
+    const text = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].text : null;
+    if (text) return text;
     const option = g.options.find(o => o.key === choices[g.key]) || g.options[0];
     return option?.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
   }).filter(Boolean).join(", ");
@@ -70,8 +72,9 @@ export const mealSummary = (meal, choices = {}) =>
  * plan: piano attivo (content) o null; training: { kind, label, to, done } o null;
  * checkin: { morning, evening, weekly } con { enabled, done } ciascuno; logs: righe di meal_logs del giorno.
  */
-export function buildDay({ content = null, date = new Date(), times = {}, training = null, checkin = null, logs = [] }) {
+export function buildDay({ content = null, date = new Date(), now = date, times = {}, training = null, checkin = null, logs = [] }) {
   const items = [];
+  const nowMin = now.getHours() * 60 + now.getMinutes();
   const trainingTime = times.training || DEFAULT_TRAINING_TIME;
   const dayType = content ? dayTypeFor(content, date) : null;
   const logFor = (kind, key) => logs.find(l => l.kind === kind && l.item_key === key);
@@ -88,7 +91,9 @@ export function buildDay({ content = null, date = new Date(), times = {}, traini
     items.push({
       id: `meal:${meal.key}`, kind: "meal", time, title: meal.name,
       detail: (eaten !== meal ? `Dal giorno ${log.choices[OTHER_DAY]}: ` : "") + mealSummary(eaten, log?.choices), macros,
-      done: log?.status === "done", skipped: log?.status === "skipped",
+      // Il pasto si dà per fatto: passato il suo orario conta come mangiato, a meno che l'atleta lo segni saltato.
+      done: log?.status !== "skipped" && (log?.status === "done" || toMinutes(time) <= nowMin), skipped: log?.status === "skipped",
+      edited: Boolean(log && (log.note || Object.keys(log.choices || {}).length)), note: log?.note || "",
       to: `/alimentazione/pasto/${encodeURIComponent(meal.key)}`, meal,
     });
   }
@@ -99,6 +104,7 @@ export function buildDay({ content = null, date = new Date(), times = {}, traini
       items.push({
         id: `supplement:${key}`, kind: "supplement", time: supplementTime(s, meals, trainingTime),
         title: [s.name, s.dose ? formatQty(s.dose) : ""].filter(Boolean).join(" "),
+        name: s.name, dose: s.dose ? formatQty(s.dose) : "", moment: s.moment || "",
         detail: [s.moment, s.instructions].filter(Boolean).join(" · "), done: logFor("supplement", key)?.status === "done",
         supplementKey: key,
       });
@@ -142,3 +148,17 @@ export const weekStart = iso => {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+
+// Integratori del giorno divisi per il promemoria: da prendere adesso (orario passato o entro 30 minuti),
+// più tardi e già presi. "late" = minuti di ritardo.
+export function supplementReminders(items, now = new Date()) {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const sups = items.filter(i => i.kind === "supplement");
+  const due = [], later = [], taken = [];
+  for (const s of sups) {
+    if (s.done) taken.push(s);
+    else if (toMinutes(s.time) <= minutes + 30) due.push({ ...s, late: Math.max(0, minutes - toMinutes(s.time)) });
+    else later.push(s);
+  }
+  return { due, later, taken, total: sups.length };
+}

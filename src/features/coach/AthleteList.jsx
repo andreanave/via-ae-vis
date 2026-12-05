@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChartColumn, MessageCircle, NotebookPen, Search, Video } from "lucide-react";
+import { initials } from "../../lib/format.js";
 import { supabase } from "../../lib/supabase.js";
 import { MODULE_LABELS } from "../../lib/format.js";
 import { loadAttention } from "../../lib/attention.js";
@@ -100,9 +101,14 @@ export default function AthleteList({ athletes, current, onInvite }) {
         {visible.map(a => (
           <li key={a.id}>
             <Link to={`/atleti/${a.id}`} aria-current={current === a.id ? "page" : undefined}>
+              <span className="avatar sm" aria-hidden="true">{initials(a.full_name) || "·"}</span>
               <span className="athlete-item-text">
                 <span className="athlete-item-name">{a.full_name || "Atleta"}</span>
                 <span className="muted">{reason(a)}</span>
+                {/* Stile HubFit: stato a pillola, "Da rivedere" se c'è qualcosa di nuovo. */}
+                {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0
+                  ? <span className="status-pill todo">Da rivedere</span>
+                  : <span className="status-pill ok">Tutto visto</span>)}
               </span>
               {a.attention?.origins?.length > 0 && (
                 <span className="origin-badges">

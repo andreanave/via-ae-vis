@@ -6,10 +6,12 @@ export const loadThemePreference = () => {
   try { return localStorage.getItem(KEY) || "system"; } catch { return "system"; }
 };
 
-// In palestra il tema è scuro caldo, salvo scelta esplicita del tema chiaro.
-let gym = false;
-const resolve = pref =>
-  gym && pref !== "light" ? "dark" : pref === "system" ? (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light") : pref;
+// Il tema è una scelta personale: chiaro, scuro o automatico (segue il telefono).
+// Vale ovunque, anche nella seduta in palestra.
+const darkQuery = typeof window !== "undefined" ? window.matchMedia?.("(prefers-color-scheme: dark)") : null;
+export const resolveTheme = (pref, systemDark = !!darkQuery?.matches) =>
+  pref === "dark" || pref === "light" ? pref : systemDark ? "dark" : "light";
+const resolve = pref => resolveTheme(pref);
 
 // Colore dello studio (uno solo, scelto per il tema chiaro). Nel tema scuro lo schiarisco verso la carta
 // perché resti leggibile sul fondo antracite. null = colore della piattaforma.
@@ -44,15 +46,20 @@ export const applyTheme = pref => {
   return theme;
 };
 
-export const nextTheme = pref => (pref === "system" ? "dark" : pref === "dark" ? "light" : "system");
-export const themeLabel = { system: "Tema: automatico", dark: "Tema: scuro", light: "Tema: chiaro" };
+export const THEME_OPTIONS = [
+  { value: "system", label: "Automatico" },
+  { value: "light", label: "Chiaro" },
+  { value: "dark", label: "Scuro" },
+];
+
+// In automatico l'app cambia insieme al telefono, anche mentre è aperta.
+darkQuery?.addEventListener?.("change", () => {
+  if (loadThemePreference() === "system") applyTheme("system");
+});
 
 export const setStudioAccent = hex => {
   studioAccent = hex || null;
   applyTheme(loadThemePreference());
 };
 
-export const setGymMode = on => {
-  gym = on;
-  applyTheme(loadThemePreference());
-};
+

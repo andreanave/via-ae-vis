@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, Clock, CornerUpLeft, Dumbbell, Pin, PinOff, Send, X } from "lucide-react";
+import { Clock, CornerUpLeft, Dumbbell, Pin, PinOff, Send, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
+import Band from "../../ui/Band.jsx";
 
 const dayLabel = iso => new Date(iso).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const time = iso => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -196,9 +197,8 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
 
   let lastDay = "";
   return (
-    <section className={`chat${embedded ? " chat-embedded" : " page narrow"}`}>
-      {!embedded && <Link to="/messaggi" className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />Messaggi</Link>}
-      {!embedded && <h1>{other?.full_name || "Conversazione"}</h1>}
+    <section className={`chat${embedded ? " chat-embedded" : " hf-page chat-page"}`}>
+      {!embedded && <Band flat back={{ to: "/messaggi", label: "Messaggi" }} eyebrow="Chat con" title={other?.full_name || "Conversazione"} />}
       <div role="tablist" className="seg chat-tabs" aria-label="Vista della conversazione">
         <button type="button" role="tab" className="seg-btn" aria-selected={view === "chat"} onClick={() => setView("chat")}>Chat</button>
         <button type="button" role="tab" className="seg-btn" aria-selected={view === "post"} onClick={() => setView("post")}>

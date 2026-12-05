@@ -55,7 +55,7 @@ describe("meal prep", () => {
     expect(pasta.portions.map(p => p.day)).toEqual(["2027-03-01", "2027-03-03"]);
     expect(items.find(i => i.name === "Quinoa").rawTotal).toBe(80);
     expect(extras.find(e => e.name === "Olio di oliva extra-vergine").qty).toBe(20);
-    expect(portionCooked(pasta, pasta.portions[0])).toBe(210);
+    expect(portionCooked(pasta, pasta.portions[0])).toBeNull(); // niente stime finché il cotto non è pesato
     pasta.cookedTotal = 450;
     expect(portionCooked(pasta, pasta.portions[0])).toBe(225);
     const prep = { start_day: MON, cooked_on: MON, items };
@@ -123,7 +123,7 @@ describe("stasera per domani", () => {
     expect(tips.find(t => t.kind === "oats")).toBeTruthy();
     const { items } = buildPrep({ content, start: MON, days: 1, meals: ["Pranzo"] });
     const withPrep = tomorrowTips({ content, day: MON, preps: [{ start_day: MON, items }], away: new Set(["cena"]) });
-    expect(withPrep.tips.find(t => t.kind === "prep").detail).toContain("Pasta integrale 210 g da cotto");
+    expect(withPrep.tips.find(t => t.kind === "prep").detail).toContain("Pasta integrale 100 g da crudo");
     expect(withPrep.tips.find(t => t.id === "cook:A.pranzo")).toBeUndefined();
     expect(withPrep.tips.find(t => t.id === "cook:A.cena").kind).toBe("pack");
   });

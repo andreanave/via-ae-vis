@@ -82,6 +82,22 @@ export const missingRequired = (weeklyConfig, resolvedByKey, answers = {}) =>
     })
     .map(w => w.key);
 
+// Sedute fatte (workout_logs con status done) come valore giornaliero "workouts_done", così il
+// settimanale e il coach contano gli allenamenti senza che l'atleta li scriva (vocale Nave 5/12).
+// Il valore entra nella riga della sera solo in memoria: non si salva in daily_entries.
+export const withWorkouts = (rows, workouts = []) => {
+  const perDay = {};
+  for (const w of workouts) if (w.status === "done" && w.performed_on) perDay[w.performed_on] = (perDay[w.performed_on] || 0) + 1;
+  const out = (rows || []).map(r => r);
+  for (const [day, n] of Object.entries(perDay)) {
+    const i = out.findIndex(r => r.day === day && r.moment === "evening");
+    const cell = { v: n, source: "training" };
+    if (i >= 0) out[i] = { ...out[i], values: { ...(out[i].values || {}), workouts_done: cell } };
+    else out.push({ day, moment: "evening", values: { workouts_done: cell }, status: "draft", synthetic: true });
+  }
+  return out;
+};
+
 // Raggruppa le righe di daily_entries per giorno e momento.
 export const groupEntries = rows => {
   const out = {};
