@@ -136,7 +136,7 @@ function GroupsCard({ coachId, bot, tgLinked }) {
         <h2 id="conn-groups" className="hf-card-title">Gruppi Telegram degli atleti</h2>
         <span className={`conn-state${linked ? " on" : ""}`}>{rows ? `${linked} di ${rows.length}` : "…"}</span>
       </div>
-      <p className="muted">Nel gruppo che hai con ogni atleta il bot avvisa che c'è qualcosa di nuovo nell'app, senza titoli né dati. Vale solo per gli atleti seguiti solo da te.</p>
+      <p className="muted">Il gruppo che hai con ogni atleta diventa uno specchio della chat dell'app: quello che scrivete nell'app arriva nel gruppo e quello che scrivete nel gruppo arriva nell'app. Passano solo i messaggi, mai check-in o altri dati. Gli altri avvisi arrivano nel gruppo senza titoli, solo per gli atleti seguiti solo da te.</p>
       {!tgLinked && <div className="notice warning">Prima collega il tuo Telegram qui sopra: il bot accetta /collega solo da te.</div>}
       <details className="conn-help">
         <summary>Come si collega un gruppo</summary>
@@ -144,7 +144,8 @@ function GroupsCard({ coachId, bot, tgLinked }) {
           <li>Nel gruppo con l'atleta: aggiungi <strong>@{bot?.bot || "il bot"}</strong> e nominalo amministratore.</li>
           <li>Qui sotto tocca «Collega gruppo» accanto all'atleta: esce un codice valido 30 minuti.</li>
           <li>Nel gruppo scrivi <code className="num">/collega CODICE</code>.</li>
-          <li>Torna qui e tocca «Conferma» accanto all'atleta, controllando il nome del gruppo: solo dopo arrivano gli avvisi.</li>
+          <li>Torna qui e tocca «Conferma» accanto all'atleta, controllando il nome del gruppo: solo dopo passano i messaggi.</li>
+          <li>Anche l'atleta collega il proprio Telegram in Collegamenti, così i suoi messaggi nel gruppo arrivano nell'app a suo nome.</li>
         </ol>
       </details>
       {error && <div className="notice error" role="alert">{error}</div>}
@@ -196,7 +197,7 @@ function MyGroupsCard({ athleteId }) {
         <Users strokeWidth={1.6} aria-hidden="true" />
         <h2 id="conn-mygroups" className="hf-card-title">Gruppi Telegram con il coach</h2>
       </div>
-      <p className="muted">Qui il bot scrive solo che c'è un avviso nuovo nell'app, senza titoli né dati. Puoi scollegarlo quando vuoi.</p>
+      <p className="muted">Il gruppo è uno specchio della chat con il coach: i messaggi passano nei due sensi, mai check-in o altri dati. Perché i tuoi messaggi nel gruppo arrivino nell'app, collega anche il tuo Telegram qui sopra. Puoi scollegare il gruppo quando vuoi.</p>
       <ul className="lines">
         {rows.map(r => (
           <li key={r.linkId} className="conn-group">
@@ -358,7 +359,18 @@ export default function ConnectionsPage() {
                 <>
                   <CopyField label="Indirizzo per l'app (contiene la tua chiave)" value={healthUrl(healthToken)} />
                   <details className="conn-help" open>
-                    <summary>iPhone (Apple Salute)</summary>
+                    <summary>iPhone, gratis con Comandi rapidi</summary>
+                    <ol>
+                      <li>Apri <strong>Comandi</strong>, scheda <strong>Automazione</strong>, tocca + e scegli <strong>Ora del giorno</strong>: 22:00, ogni giorno, <strong>Esegui immediatamente</strong>.</li>
+                      <li>Aggiungi <strong>Trova campioni di salute</strong>: tipo Passi, data di inizio «Oggi». Poi <strong>Calcola statistiche</strong>: Somma.</li>
+                      <li>Aggiungi di nuovo <strong>Trova campioni di salute</strong>: tipo Peso, ordina per data di inizio, «Più recente prima», limite 1.</li>
+                      <li>Aggiungi <strong>Ottieni contenuti dell'URL</strong>: incolla l'indirizzo qui sopra, metodo <strong>POST</strong>, corpo <strong>JSON</strong> con due campi: <code>steps</code> = Somma, <code>weight</code> = Campioni di salute.</li>
+                      <li>Tocca ▶ per la prima prova: qui sotto compaiono i valori di oggi. Se il peso non c'è quel giorno, arrivano solo i passi.</li>
+                    </ol>
+                    <p className="muted small">Il sonno con Comandi rapidi è scomodo da leggere: per ora scrivilo nel check-in.</p>
+                  </details>
+                  <details className="conn-help">
+                    <summary>iPhone con Health Auto Export (a pagamento)</summary>
                     <ol>
                       <li>Installa <strong>Health Auto Export</strong> dall'App Store e dagli l'accesso a Salute.</li>
                       <li>Automazioni, nuova automazione di tipo <strong>REST API</strong>.</li>

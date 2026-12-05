@@ -48,6 +48,28 @@ async function telegram(chat: number, title: string, link: string, group = false
   }).catch(e => console.error("telegram", (e as Error).message.slice(0, 120)));
 }
 
+async function mirrorToGroup(m: { message_id: string; chat_id: number; sender: string; body: string; kind: string; reply_msg: number | null }) {
+  if (!TG) return;
+  const head = m.kind === "post" ? `<b>${escapeHtml(m.sender)}</b> · nuovo post` : `<b>${escapeHtml(m.sender)}</b>`;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: m.chat_id,
+        text: `${head}\n${escapeHtml(m.body).slice(0, 3900)}`,
+        parse_mode: "HTML",
+        ...(m.reply_msg ? { reply_parameters: { message_id: m.reply_msg, allow_sending_without_reply: true } } : {}),
+      }),
+    });
+    const out = await res.json();
+    if (out?.ok) await rpc("telegram_outbox_done", { msg: m.message_id, tg: out.result.message_id });
+    else console.error("specchio", res.status, String(out?.description || "").slice(0, 80));
+  } catch (e) {
+    console.error("specchio", (e as Error).message.slice(0, 120));
+  }
+}
+
 async function sendAll() {
   const ok: string[] = [];
   const gone: string[] = [];
@@ -59,14 +81,19 @@ async function sendAll() {
   const supps = await rpc<{ title: string; body: string; url: string; tag: string; subs: Sub[] }[]>("supplement_push_due", {});
   await Promise.all(supps.map(t => pushAll(t.subs, { title: t.title, body: t.body, url: hashLink(t.url), tag: t.tag }, ok, gone, 1800)));
 
+  // Chat dell'app copiata nel gruppo coach-atleta (solo il testo scritto, con il nome di chi scrive).
+  const mirror = await rpc<{ message_id: string; chat_id: number; sender: string; body: string; kind: string; reply_msg: number | null }[]>("telegram_outbox_due", { lim: 30 });
+  for (const m of mirror) await mirrorToGroup(m);
+
   const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; group_chat: boolean; subs: Sub[] }[]>("notify_due", { lim: 50 });
   await Promise.all(due.map(async n => {
     await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id }, ok, gone);
-    if (n.chat_id) await telegram(n.chat_id, n.title, n.link, n.group_chat);
+    // Nel gruppo il messaggio arriva già per intero (specchio): niente avviso doppio.
+    if (n.chat_id && !(n.group_chat && n.link.startsWith("/messaggi/"))) await telegram(n.chat_id, n.title, n.link, n.group_chat);
   }));
   if (due.length) await rpc("telegram_mark_sent", { ids: due.map(n => n.id) });
   if (ok.length || gone.length) await rpc("push_result", { ok, gone });
-  return { timers: timers.length, supplements: supps.length, notifications: due.length, gone: gone.length };
+  return { timers: timers.length, supplements: supps.length, mirrored: mirror.length, notifications: due.length, gone: gone.length };
 }
 
 Deno.serve(async req => {

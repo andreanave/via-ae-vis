@@ -56,3 +56,15 @@ describe("formati", () => {
     expect(normalizeHealth({ steps: "tanti" })).toEqual([]);
   });
 });
+
+describe("Comandi rapidi: valori come testo", () => {
+  it("legge unità, virgola decimale e separatore delle migliaia", async () => {
+    const { looseNumber } = await import("../supabase/functions/_shared/health.js");
+    expect(looseNumber("weight", "81,2 kg")).toBe(81.2);
+    expect(looseNumber("steps", "8.123 passi")).toBe(8123);
+    expect(looseNumber("steps", "8123")).toBe(8123);
+    expect(looseNumber("steps", 9500)).toBe(9500);
+    expect(looseNumber("sleep_hours", "7.5")).toBe(7.5);
+    expect(looseNumber("weight", "kg")).toBeNull();
+  });
+});
