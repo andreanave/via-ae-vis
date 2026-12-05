@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import Band from "../../ui/Band.jsx";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { CalendarDays, Check, ChefHat, ChevronRight, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { mealTime, toMinutes } from "../../lib/dayPlan.js";
+import { buildDay, mealTime, toMinutes } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
-import { loadDayTimes, loadMealLogs } from "./mealLogApi.js";
+import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -89,6 +89,14 @@ export default function AthletePlan() {
   const [dayKey, setDayKey] = useState(null);
   const [panel, setPanel] = useState(null);
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [busy, setBusy] = useState(null);
+  const [version, setVersion] = useState(0);
+
+  // La notifica degli integratori apre direttamente il pannello, dove si segnano come presi.
+  useEffect(() => {
+    if (params.get("integratori") && data?.plan) { setPanel("supps"); setParams({}, { replace: true }); }
+  }, [params, data?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let active = true;
@@ -104,7 +112,7 @@ export default function AthletePlan() {
       setDayKey(plan ? dayTypeFor(plan.content, new Date())?.key : null);
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
-  }, [actor.id, today]);
+  }, [actor.id, today, version]);
 
   const tools = (
     <div className="plan-tools">
@@ -152,6 +160,19 @@ export default function AthletePlan() {
   const day = days.find(d => d.key === dayKey) || todayType;
   const isToday = day?.key === todayType?.key;
   const supplements = supplementsFor(content, new Date());
+  // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello.
+  const suppToday = Object.fromEntries(buildDay({ content, times: data.times, logs: data.logs }).items
+    .filter(i => i.kind === "supplement").map(i => [i.supplementKey, i]));
+  const takenCount = Object.values(suppToday).filter(i => i.done).length;
+  const markSupp = async (item, done) => {
+    if (actor.assisting) return;
+    setBusy(item.id);
+    try {
+      if (done) await saveMealLog({ athleteId: actor.id, day: today, kind: "supplement", key: item.supplementKey, name: item.title, planId: data.plan.id });
+      else { const log = data.logs.find(l => l.kind === "supplement" && l.item_key === item.supplementKey && l.day === today); if (log) await deleteMealLog(log.id); }
+      setVersion(v => v + 1);
+    } finally { setBusy(null); }
+  };
   const logFor = key => data.logs.find(l => l.kind === "meal" && l.item_key === key && l.day === today);
 
   // I pasti si danno per fatti: passato l'orario contano, a meno che siano segnati saltati.
@@ -202,6 +223,7 @@ export default function AthletePlan() {
         <button type="button" className="hf-card tomorrow-card" onClick={() => setPanel("supps")}>
           <span className="hf-head-icon" aria-hidden="true"><Pill size={16} strokeWidth={2} /></span>
           <span className="ios-label"><strong>Integrazione</strong><small>{supplements.filter(x => x.today).map(x => x.name).join(", ")}</small></span>
+          {Object.keys(suppToday).length > 0 && <span className="ios-value num">{takenCount}/{Object.keys(suppToday).length} presi</span>}
           <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
         </button>
       )}
@@ -213,7 +235,14 @@ export default function AthletePlan() {
               <div key={x.raw} className={`ios-row${x.today ? "" : " muted"}`}>
                 <span className="ios-label"><strong>{x.name}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
                   <small>{[x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
-                <span className="ios-value num">{x.dose ? formatQty(x.dose) : ""}</span>
+                <span className="ios-value num">{[suppToday[x.name]?.time, x.dose ? formatQty(x.dose) : ""].filter(Boolean).join(" · ")}</span>
+                {x.today && suppToday[x.name] && (suppToday[x.name].done ? (
+                  <button type="button" className="supp-done" disabled={Boolean(busy) || actor.assisting} onClick={() => markSupp(suppToday[x.name], false)}
+                    aria-label={`${x.name} preso: tocca per annullare`}><Check size={14} strokeWidth={3} aria-hidden="true" /></button>
+                ) : (
+                  <button type="button" className="btn sm" disabled={Boolean(busy) || actor.assisting} onClick={() => markSupp(suppToday[x.name], true)}>
+                    <Check size={16} strokeWidth={2.25} aria-hidden="true" />Preso</button>
+                ))}
               </div>
             ))}
           </div>

@@ -54,6 +54,10 @@ async function sendAll() {
   const timers = await rpc<{ title: string; body: string; url: string; tag: string; subs: Sub[] }[]>("rest_push_due", {});
   await Promise.all(timers.map(t => pushAll(t.subs, { title: t.title, body: t.body, url: hashLink(t.url), tag: t.tag }, ok, gone, 300)));
 
+  // Integratori all'ora: valgono per mezz'ora.
+  const supps = await rpc<{ title: string; body: string; url: string; tag: string; subs: Sub[] }[]>("supplement_push_due", {});
+  await Promise.all(supps.map(t => pushAll(t.subs, { title: t.title, body: t.body, url: hashLink(t.url), tag: t.tag }, ok, gone, 1800)));
+
   const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; subs: Sub[] }[]>("notify_due", { lim: 50 });
   await Promise.all(due.map(async n => {
     await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id }, ok, gone);
@@ -61,7 +65,7 @@ async function sendAll() {
   }));
   if (due.length) await rpc("telegram_mark_sent", { ids: due.map(n => n.id) });
   if (ok.length || gone.length) await rpc("push_result", { ok, gone });
-  return { timers: timers.length, notifications: due.length, gone: gone.length };
+  return { timers: timers.length, supplements: supps.length, notifications: due.length, gone: gone.length };
 }
 
 Deno.serve(async req => {
