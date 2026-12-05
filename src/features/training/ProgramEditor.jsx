@@ -1,39 +1,41 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
+  NotebookPen, Pencil, Plus, Trash2, Zap,
+} from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 import { WEEKDAYS } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
+import { exerciseSummary, moveItem, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import ExercisePicker from "./ExercisePicker.jsx";
+import ExerciseSheet from "./ExerciseSheet.jsx";
 import Band from "../../ui/Band.jsx";
+import Menu from "../../ui/Menu.jsx";
+import Sheet from "../../ui/Sheet.jsx";
+import SwipeRow from "../../ui/SwipeRow.jsx";
+import useReorder from "../../ui/useReorder.js";
 
-// Approcci più usati (vocale 4/12): si sceglie dall'elenco o si scrive liberamente.
-const APPROACHES = ["Carico fisso", "Target set", "Back off", "Top set + back off", "Piramidale", "Rest-pause", "Myo-reps", "Drop set", "Cluster", "Corpo libero"];
 const STATUS = { draft: "Bozza", active: "Attiva", archived: "Archiviata" };
 const LETTERS = "ABCDEFGHIJ";
-// Lunedì primo nella scelta dei giorni.
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 const newProgram = (athleteId, professionalId) => ({
-  id: newId(), athlete_id: athleteId, professional_id: professionalId, name: "Scheda", notes: "",
+  id: newId(), athlete_id: athleteId, professional_id: professionalId, name: "Nuova scheda", notes: "",
   training_weekdays: [1, 3, 5], status: "draft", starts_on: todayIso(),
-  sessions: [{ id: newId(), name: "Seduta A", notes: "", exercises: [emptyExercise()] }],
+  sessions: [{ id: newId(), name: "Seduta A", notes: "", exercises: [] }],
 });
 
-const move = (list, i, d) => {
-  const j = i + d;
-  if (j < 0 || j >= list.length) return list;
-  const out = [...list];
-  [out[i], out[j]] = [out[j], out[i]];
-  return out;
-};
-
-// Il professionista scrive la scheda: sedute in rotazione, esercizi, giorni di allenamento.
+// Creatore di schede, rifatto il 5/12 sul modello delle app di allenamento per iPhone:
+// le sedute sono schede in alto, gli esercizi righe compatte da trascinare o scorrere,
+// ogni dettaglio si apre in un pannello. La scheda si salva dalla barra in basso.
 export default function ProgramEditor({ embedded = false }) {
   const { id: athleteId } = useParams();
+  const navigate = useNavigate();
   const actor = useActor();
   const readOnly = actor.assisting;
   const [athlete, setAthlete] = useState(null);
@@ -44,7 +46,10 @@ export default function ProgramEditor({ embedded = false }) {
   const [tab, setTab] = useState("program");
   const [state, setState] = useState("idle"); // idle | dirty | saving | saved | error
   const [message, setMessage] = useState("");
-  const [openDetails, setOpenDetails] = useState({});
+  const [si, setSi] = useState(0);
+  const [editing, setEditing] = useState(null); // id dell'esercizio aperto
+  const [picker, setPicker] = useState(null); // null | "add" | "replace"
+  const [sheet, setSheet] = useState(null); // null | "notes" | "session-notes" | "programs"
 
   const loadList = async () => {
     const { data } = await supabase.from("programs").select("id, name, status, starts_on, updated_at")
@@ -52,10 +57,9 @@ export default function ProgramEditor({ embedded = false }) {
     setPrograms(data || []);
     return data || [];
   };
-
   const open = async programId => {
     const p = await loadProgram(programId);
-    setOriginal(p); setDraft(structuredClone(p)); setState("idle"); setMessage("");
+    setOriginal(p); setDraft(structuredClone(p)); setState("idle"); setMessage(""); setSi(0);
   };
 
   useEffect(() => {
@@ -65,19 +69,21 @@ export default function ProgramEditor({ embedded = false }) {
       const first = list.find(p => p.status === "active") || list[0];
       if (first) open(first.id);
     });
-  }, [athleteId, actor.id]);
-
-  const byName = useMemo(() => Object.fromEntries(catalog.map(c => [c.name.toLowerCase(), c])), [catalog]);
+  }, [athleteId, actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
-  const updateEx = (si, ei, patch) => update(d => { Object.assign(d.sessions[si].exercises[ei], patch); });
+  const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
+  const sIndex = draft ? Math.min(si, draft.sessions.length - 1) : 0;
+  const exList = session?.exercises || [];
+  const links = useMemo(() => supersetLinks(exList), [exList]);
+  const editingEx = exList.find(e => e.id === editing) || null;
+  const editIndex = exList.findIndex(e => e.id === editing);
 
-  const setName = (si, ei, name) => {
-    const hit = byName[name.trim().toLowerCase()];
-    updateEx(si, ei, hit
-      ? { name: hit.name, exercise_id: hit.id, video_url: "", bodyweight: hit.bodyweight, load: hit.bodyweight && !draft.sessions[si].exercises[ei].load ? "Corpo libero" : draft.sessions[si].exercises[ei].load }
-      : { name, exercise_id: null });
-  };
+  const updateExercises = fn => update(d => { d.sessions[sIndex].exercises = fn(d.sessions[sIndex].exercises); });
+  const reorder = useReorder((from, to) => updateExercises(list => {
+    const l = supersetLinks(list);
+    return relabel(moveItem(list, from, to), moveItem(l, from, to).map((v, i) => i > 0 && v));
+  }));
 
   const save = async () => {
     setState("saving"); setMessage("");
@@ -92,7 +98,6 @@ export default function ProgramEditor({ embedded = false }) {
       return false;
     }
   };
-
   const activate = async () => {
     if (state === "dirty" && !(await save())) return;
     const { error } = await supabase.rpc("activate_program", { program: draft.id });
@@ -100,241 +105,250 @@ export default function ProgramEditor({ embedded = false }) {
     await open(draft.id); await loadList();
     setMessage("Scheda attiva: l'atleta la vede da subito. La precedente è archiviata.");
   };
-
   const archive = async () => {
     const { error } = await supabase.from("programs").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", draft.id);
     if (!error) { await open(draft.id); await loadList(); }
   };
-
   const startNew = source => {
     const p = source ? cloneProgram(source) : newProgram(athleteId, actor.id);
     p.professional_id = actor.id;
-    setOriginal(null); setDraft(p); setState("dirty"); setTab("program"); setMessage("");
+    setOriginal(null); setDraft(p); setState("dirty"); setTab("program"); setMessage(""); setSi(0);
   };
+  const discard = () => { if (original) { setDraft(structuredClone(original)); setState("idle"); } };
+
+  const addPicked = (items, asSuperset) => updateExercises(list => {
+    const added = items.map(it => ({
+      ...emptyExercise(), name: it.name, exercise_id: it.exercise_id, bodyweight: Boolean(it.bodyweight),
+      load: it.bodyweight ? "Corpo libero" : "",
+    }));
+    const all = [...list, ...added];
+    const l = supersetLinks(list).concat(added.map((_, k) => asSuperset && k > 0));
+    return relabel(all, l);
+  });
+  const replaceWith = ([it]) => updateExercises(list => list.map(e => (e.id === editing
+    ? { ...e, name: it.name, exercise_id: it.exercise_id, bodyweight: Boolean(it.bodyweight), video_url: "" } : e)));
+  const duplicateEx = id => updateExercises(list => {
+    const i = list.findIndex(e => e.id === id);
+    const copy = { ...structuredClone(list[i]), id: newId() };
+    const l = supersetLinks(list);
+    const inSuperset = Boolean(l[i] || l[i + 1]);
+    return relabel([...list.slice(0, i + 1), copy, ...list.slice(i + 1)], [...l.slice(0, i + 1), inSuperset, ...l.slice(i + 1)]);
+  });
+  const deleteEx = id => {
+    updateExercises(list => {
+      const i = list.findIndex(e => e.id === id);
+      const l = supersetLinks(list);
+      return relabel(list.filter(e => e.id !== id), l.filter((_, k) => k !== i).map((v, k) => k > 0 && v));
+    });
+    if (editing === id) setEditing(null);
+  };
+  const exMenu = (ex, i) => [
+    { label: "Modifica", icon: Pencil, onSelect: () => setEditing(ex.id) },
+    { label: "Duplica", icon: Copy, onSelect: () => duplicateEx(ex.id) },
+    i > 0 && { label: links[i] ? "Togli dal superset" : "Superset con il precedente", icon: links[i] ? Link2Off : Link2, onSelect: () => updateExercises(list => toggleSuperset(list, i)) },
+    { label: "Sposta su", icon: ArrowUp, disabled: i === 0, onSelect: () => updateExercises(list => relabel(moveItem(list, i, i - 1), moveItem(supersetLinks(list), i, i - 1).map((v, k) => k > 0 && v))) },
+    { label: "Sposta giù", icon: ArrowDown, disabled: i === exList.length - 1, onSelect: () => updateExercises(list => relabel(moveItem(list, i, i + 1), moveItem(supersetLinks(list), i, i + 1).map((v, k) => k > 0 && v))) },
+    "-",
+    { label: "Elimina", icon: Trash2, danger: true, onSelect: () => deleteEx(ex.id) },
+  ];
+
+  const addSession = () => {
+    update(d => { d.sessions.push({ id: newId(), name: `Seduta ${LETTERS[d.sessions.length] || d.sessions.length + 1}`, notes: "", exercises: [] }); });
+    setSi(draft.sessions.length);
+  };
+  const sessionMenu = [
+    { label: "Note della seduta", icon: NotebookPen, onSelect: () => setSheet("session-notes") },
+    { label: "Duplica seduta", icon: Copy, onSelect: () => { update(d => { const s = structuredClone(d.sessions[sIndex]); s.id = newId(); s.name = `${s.name} (copia)`; s.exercises = s.exercises.map(e => ({ ...e, id: newId() })); d.sessions.splice(sIndex + 1, 0, s); }); setSi(sIndex + 1); } },
+    { label: "Sposta a sinistra", icon: ArrowUp, disabled: sIndex === 0, onSelect: () => { update(d => { d.sessions = moveItem(d.sessions, sIndex, sIndex - 1); }); setSi(sIndex - 1); } },
+    { label: "Sposta a destra", icon: ArrowDown, disabled: !draft || sIndex === draft.sessions.length - 1, onSelect: () => { update(d => { d.sessions = moveItem(d.sessions, sIndex, sIndex + 1); }); setSi(sIndex + 1); } },
+    "-",
+    { label: "Elimina seduta", icon: Trash2, danger: true, disabled: !draft || draft.sessions.length < 2, onSelect: () => { update(d => { d.sessions.splice(sIndex, 1); }); setSi(Math.max(0, sIndex - 1)); } },
+  ];
+  const programMenu = [
+    programs?.length > 0 && { label: "Tutte le schede", hint: `${programs.length} per questo atleta`, icon: ListChecks, onSelect: () => setSheet("programs") },
+    !readOnly && { label: "Nuova scheda", icon: FilePlus2, onSelect: () => startNew(null) },
+    !readOnly && original && { label: "Duplica scheda", hint: "Per il blocco successivo", icon: Copy, onSelect: () => startNew(original) },
+    { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate("/esercizi") },
+    !readOnly && draft && "-",
+    !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
+    !readOnly && draft && draft.status === "active" && { label: "Archivia", icon: Archive, onSelect: archive },
+  ];
+
+  const statusPill = draft && <span className={`status-chip ${draft.status || "draft"}`}>{STATUS[draft.status] || "Bozza"}</span>;
+  const head = embedded ? (
+    <div className="pe-head">
+      <div className="pe-title">
+        <span className="hf-date">Scheda</span>
+        <h2>{draft?.name || "Allenamento"}</h2>
+      </div>
+      {statusPill}
+      <Menu items={programMenu} label="Azioni della scheda" />
+    </div>
+  ) : (
+    <Band back={{ to: `/atleti/${athleteId}`, label: athlete?.full_name || "Atleta" }} eyebrow="Scheda" title={draft?.name || "Allenamento"} flat
+      actions={<>{statusPill}<Menu items={programMenu} label="Azioni della scheda" buttonClass="icon-btn on-band" /></>} />
+  );
 
   return (
-    <section className={embedded ? "editor" : "hf-page hf-flow wide editor"}>
-      {!embedded && <Band back={{ to: `/atleti/${athleteId}`, label: athlete?.full_name || "Atleta" }} eyebrow="Scheda e sedute" title="Allenamento" />}
+    <section className={embedded ? "pe pe-embedded" : "hf-page hf-flow pe"}>
+      {head}
 
-      <div role="tablist" className="seg">
+      <div role="tablist" className="seg pe-tabs">
         <button type="button" role="tab" aria-selected={tab === "program"} className="seg-btn" onClick={() => setTab("program")}>Scheda</button>
         <button type="button" role="tab" aria-selected={tab === "history"} className="seg-btn" onClick={() => setTab("history")}>Sedute svolte</button>
       </div>
 
-      {tab === "history" && <WorkoutHistory athleteId={athleteId} />}
+      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} /></div>}
 
-      {tab === "program" && (
+      {tab === "program" && programs === undefined && <p className="muted">Caricamento…</p>}
+      {tab === "program" && programs?.length === 0 && !draft && (
+        <div className="pe-empty">
+          <p>Nessuna scheda per {athlete?.full_name || "questo atleta"}.</p>
+          {!readOnly && <button type="button" className="btn" onClick={() => startNew(null)}><Plus size={18} strokeWidth={2} aria-hidden="true" />Crea la prima scheda</button>}
+        </div>
+      )}
+
+      {tab === "program" && draft && (
         <>
-          <div className="actions">
-            {programs?.length > 0 && (
-              <select className="input" aria-label="Scegli la scheda" value={draft && original ? draft.id : ""} data-grow
-                onChange={e => e.target.value && open(e.target.value)}>
-                {!original && <option value="">Nuova scheda (non salvata)</option>}
-                {programs.map(p => <option key={p.id} value={p.id}>{p.name} · {STATUS[p.status]}</option>)}
-              </select>
-            )}
-            {!readOnly && <button className="btn ghost" type="button" onClick={() => startNew(null)}>Nuova scheda</button>}
-            {!readOnly && original && <button className="btn ghost" type="button" onClick={() => startNew(original)}>Duplica</button>}
-            <Link className="btn ghost" to="/esercizi">Catalogo esercizi</Link>
+          {message && <div className={`notice${state === "error" ? " error" : ""}`} role="status">{message}</div>}
+
+          <ul className="ios-group">
+            <li className="ios-row">
+              <label className="ios-label" htmlFor="p-name">Nome</label>
+              <input id="p-name" className="ios-input strong" readOnly={readOnly} value={draft.name} onChange={e => update(d => { d.name = e.target.value; })} />
+            </li>
+            <li className="ios-row stacked">
+              <span className="ios-label">Giorni di allenamento<small>Le sedute si alternano in ordine; un giorno saltato slitta al successivo.</small></span>
+              <div className="pe-days" role="group" aria-label="Giorni di allenamento">
+                {WEEK_ORDER.map(d => {
+                  const on = draft.training_weekdays.includes(d);
+                  return (
+                    <button key={d} type="button" aria-pressed={on} aria-label={WEEKDAYS[d]} disabled={readOnly} className="pe-day"
+                      onClick={() => update(p => { p.training_weekdays = on ? p.training_weekdays.filter(x => x !== d) : [...p.training_weekdays, d].sort(); })}>
+                      {WEEKDAYS[d].slice(0, 1)}
+                    </button>
+                  );
+                })}
+              </div>
+            </li>
+            <li>
+              <button type="button" className="ios-row" onClick={() => setSheet("notes")}>
+                <span className="ios-label">Note per l'atleta<small>{draft.notes ? draft.notes.slice(0, 80) + (draft.notes.length > 80 ? "…" : "") : "Nessuna nota"}</small></span>
+                <ChevronRight size={18} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+
+          <div className="pe-sessions">
+            <div className="pe-session-tabs" role="tablist" aria-label="Sedute">
+              {draft.sessions.map((s, i) => (
+                <button key={s.id} type="button" role="tab" aria-selected={i === sIndex} className="pe-session-tab" onClick={() => setSi(i)}>
+                  <span className="pe-letter">{LETTERS[i] || i + 1}</span>
+                  <span className="pe-session-name">{s.name.replace(/^Seduta\s+[A-J]\s*[·-]?\s*/i, "") || s.name}</span>
+                  <small>{s.exercises.length}</small>
+                </button>
+              ))}
+              {!readOnly && <button type="button" className="pe-session-tab add" onClick={addSession} aria-label="Aggiungi seduta"><Plus size={18} strokeWidth={2} aria-hidden="true" /></button>}
+            </div>
           </div>
 
-          {programs?.length === 0 && !draft && (
-            <div className="notice">Nessuna scheda per questo atleta. {!readOnly && "Creane una con “Nuova scheda”."}</div>
-          )}
-          {programs === undefined && <p className="muted">Caricamento…</p>}
-
-          {draft && (
-            <div className="editor-body">
-              {message && <div className={`notice${state === "error" ? " error" : ""}`} role="status">{message}</div>}
-              <div className="editor-card">
-                <div className="actions">
-                  <span className="badge">{STATUS[draft.status] || "Bozza"}</span>
-                  <span className="muted hint">
-                    {state === "dirty" ? "Modifiche non salvate" : state === "saving" ? "Salvataggio…" : state === "saved" ? "Salvata" : ""}
-                  </span>
-                </div>
-                <div className="field">
-                  <label htmlFor="p-name">Nome della scheda</label>
-                  <input id="p-name" className="input" readOnly={readOnly} value={draft.name} onChange={e => update(d => { d.name = e.target.value; })} />
-                </div>
-                <fieldset className="field plain">
-                  <legend>Giorni di allenamento</legend>
-                  <div className="weekdays">
-                    {WEEK_ORDER.map(d => {
-                      const on = draft.training_weekdays.includes(d);
-                      return (
-                        <button key={d} type="button" aria-pressed={on} disabled={readOnly} className="day-chip"
-                          onClick={() => update(p => { p.training_weekdays = on ? p.training_weekdays.filter(x => x !== d) : [...p.training_weekdays, d].sort(); })}>
-                          {WEEKDAYS[d].slice(0, 3)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <span className="muted hint">
-                    Le sedute si alternano in ordine sui giorni scelti. Se l'atleta salta un giorno, la seduta non va persa: slitta al successivo.
-                  </span>
-                </fieldset>
-                <div className="field">
-                  <label htmlFor="p-notes">Note generali per l'atleta</label>
-                  <textarea id="p-notes" className="input" rows={3} readOnly={readOnly} value={draft.notes}
-                    onChange={e => update(d => { d.notes = e.target.value; })} />
-                </div>
+          {session && (
+            <div className="pe-session">
+              <div className="pe-session-head">
+                <input className="pe-session-input" aria-label="Nome della seduta" readOnly={readOnly} value={session.name}
+                  onChange={e => update(d => { d.sessions[sIndex].name = e.target.value; })} />
+                {!readOnly && <Menu items={sessionMenu} label="Azioni della seduta" />}
               </div>
+              {session.notes && <button type="button" className="pe-session-notes" onClick={() => setSheet("session-notes")}>{session.notes}</button>}
 
-              <datalist id="catalog-names">{catalog.map(c => <option key={c.id} value={c.name} />)}</datalist>
-              <datalist id="approach-list">{APPROACHES.map(a => <option key={a} value={a} />)}</datalist>
-
-              {draft.sessions.map((s, si) => (
-                <div key={s.id} className="editor-card">
-                  <div className="actions">
-                    <input className="input" aria-label="Nome della seduta" readOnly={readOnly} data-grow data-strong
-                      value={s.name} onChange={e => update(d => { d.sessions[si].name = e.target.value; })} />
-                    {!readOnly && (
-                      <>
-                        <button type="button" className="btn ghost" aria-label="Sposta la seduta prima" onClick={() => update(d => { d.sessions = move(d.sessions, si, -1); })}><ArrowUp size={18} strokeWidth={1.5} aria-hidden="true" /></button>
-                        <button type="button" className="btn ghost" aria-label="Sposta la seduta dopo" onClick={() => update(d => { d.sessions = move(d.sessions, si, 1); })}><ArrowDown size={18} strokeWidth={1.5} aria-hidden="true" /></button>
-                        <button type="button" className="btn ghost" onClick={() => update(d => { d.sessions.splice(si, 1); })}>Elimina seduta</button>
-                      </>
-                    )}
-                  </div>
-                  <textarea className="input" aria-label="Note della seduta" placeholder="Note della seduta (riscaldamento, indicazioni…)" rows={2} readOnly={readOnly} value={s.notes} onChange={e => update(d => { d.sessions[si].notes = e.target.value; })} />
-
-                  {s.exercises.map((ex, ei) => {
-                    const key = ex.id;
-                    const fid = f => `ex-${ex.id}-${f}`;
-                    return (
-                      <div key={key} className="editor-ex">
-                        <div className="actions">
-                          <input className="input" aria-label="Gruppo (es. A1)" placeholder="A1" readOnly={readOnly} data-w="xs"
-                            value={ex.group_label || ""} onChange={e => updateEx(si, ei, { group_label: e.target.value })} />
-                          <input className="input" list="catalog-names" aria-label="Esercizio" placeholder="Esercizio" readOnly={readOnly} data-grow
-                            value={ex.name} onChange={e => setName(si, ei, e.target.value)} />
-                          {!readOnly && (
-                            <>
-                              <button type="button" className="btn ghost" aria-label="Sposta l'esercizio prima" onClick={() => update(d => { d.sessions[si].exercises = move(d.sessions[si].exercises, ei, -1); })}><ArrowUp size={18} strokeWidth={1.5} aria-hidden="true" /></button>
-                              <button type="button" className="btn ghost" aria-label="Sposta l'esercizio dopo" onClick={() => update(d => { d.sessions[si].exercises = move(d.sessions[si].exercises, ei, 1); })}><ArrowDown size={18} strokeWidth={1.5} aria-hidden="true" /></button>
-                              <button type="button" className="btn ghost" aria-label="Togli l'esercizio" onClick={() => update(d => { d.sessions[si].exercises.splice(ei, 1); })}><X size={18} strokeWidth={1.5} aria-hidden="true" /></button>
-                            </>
-                          )}
-                        </div>
-                        <div className="ex-grid">
-                          <div className="set-field approach">
-                            <label htmlFor={fid("load")}>Approccio</label>
-                            <input id={fid("load")} className="input" list="approach-list" placeholder="Scegli o scrivi" readOnly={readOnly}
-                              value={ex.load ?? ""} onChange={e => updateEx(si, ei, { load: e.target.value })} />
-                          </div>
-                          <div className="set-field">
-                            <label htmlFor={fid("sets")}>Serie</label>
-                            <input id={fid("sets")} className="input num" inputMode="numeric" readOnly={readOnly} value={ex.sets ?? ""}
-                              onChange={e => updateEx(si, ei, { sets: e.target.value.replace(/[^\d]/g, "") })} />
-                          </div>
-                          {(() => {
-                            // Range di ripetizioni come minimo e massimo; resta salvato come "6-8" (o "10" se uguali).
-                            const m = String(ex.reps || "").match(/^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/);
-                            const free = ex.reps && !m;
-                            const lo = m ? m[1] : "", hi = m ? (m[2] || m[1]) : "";
-                            const setRange = (a, b) => updateEx(si, ei, { reps: !a && !b ? "" : !b || a === b ? a || b : !a ? b : `${a}-${b}` });
-                            return free ? (
-                              <div className="set-field">
-                                <label htmlFor={fid("reps")}>Ripetizioni</label>
-                                <input id={fid("reps")} className="input num" readOnly={readOnly} value={ex.reps} onChange={e => updateEx(si, ei, { reps: e.target.value })} />
-                              </div>
-                            ) : (
-                              <div className="set-field rep-range">
-                                <label htmlFor={fid("reps")}>Rip. min – max</label>
-                                <span className="rep-range-inputs">
-                                  <input id={fid("reps")} className="input num" inputMode="numeric" aria-label="Ripetizioni minime" readOnly={readOnly} value={lo}
-                                    onChange={e => setRange(e.target.value.replace(/[^\d]/g, ""), hi)} />
-                                  <input className="input num" inputMode="numeric" aria-label="Ripetizioni massime" readOnly={readOnly} value={hi === lo && !m?.[2] ? "" : hi}
-                                    placeholder={lo || ""} onChange={e => setRange(lo, e.target.value.replace(/[^\d]/g, ""))} />
-                                </span>
-                              </div>
-                            );
-                          })()}
-                          {[["rir", "RIR", "text"], ["tempo", "TUT", "text"], ["rest_seconds", "Recupero (s)", "numeric"]].map(([f, label, mode]) => (
-                            <div key={f} className="set-field">
-                              <label htmlFor={fid(f)}>{label}</label>
-                              <input id={fid(f)} className="input num" inputMode={mode} readOnly={readOnly} value={ex[f] ?? ""}
-                                onChange={e => updateEx(si, ei, { [f]: mode === "numeric" ? e.target.value.replace(/[^\d]/g, "") : e.target.value })} />
-                            </div>
-                          ))}
-                          <div className="set-field">
-                            <label htmlFor={fid("warmup")}>Riscaldamento</label>
-                            <select id={fid("warmup")} className="input" disabled={readOnly || ex.bodyweight} value={ex.warmup_sets ?? 0}
-                              onChange={e => updateEx(si, ei, { warmup_sets: Number(e.target.value) })}>
-                              <option value={0}>Nessuna serie</option>
-                              {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} {n === 1 ? "serie" : "serie"} calcolate</option>)}
-                            </select>
-                          </div>
-                        </div>
-                        <div className="ex-grid wide">
-                          <input className="input" aria-label="Note dell'esercizio" placeholder="Note (tecnica, varianti…)" readOnly={readOnly}
-                            value={ex.notes} onChange={e => updateEx(si, ei, { notes: e.target.value })} />
-                          <input className="input" aria-label="Cosa filmare" placeholder="Da filmare (es. ultima serie di lato)" readOnly={readOnly}
-                            value={ex.film} onChange={e => updateEx(si, ei, { film: e.target.value })} />
-                          <input className="input" aria-label="Link al video" placeholder={ex.exercise_id && catalog.find(c => c.id === ex.exercise_id)?.video_url ? "Video dalla libreria (scrivi qui per cambiarlo)" : "Link al video https://"} inputMode="url" readOnly={readOnly}
-                            value={ex.video_url || ""} onChange={e => updateEx(si, ei, { video_url: e.target.value })} />
-                        </div>
-                        <div className="actions">
-                          <label className="inline-check">
-                            <input type="checkbox" className="check" disabled={readOnly} checked={ex.bodyweight} onChange={e => updateEx(si, ei, { bodyweight: e.target.checked })} />
-                            Corpo libero
-                          </label>
-                          <button type="button" className="btn link" aria-expanded={Boolean(openDetails[key])}
-                            onClick={() => setOpenDetails({ ...openDetails, [key]: !openDetails[key] })}>
-                            {openDetails[key] ? "Nascondi serie per serie" : `Serie per serie${ex.set_details?.some(x => x && Object.values(x).some(Boolean)) ? " (impostate)" : ""}`}
+              <ol className={`pe-list${reorder.dragging ? " sorting" : ""}`}>
+                {exList.map((ex, i) => (
+                  <li key={ex.id} {...reorder.itemProps(i)} className={`pe-item${links[i] ? " linked" : ""}${links[i + 1] ? " link-next" : ""}`}>
+                    <SwipeRow disabled={readOnly || reorder.dragging} actions={[
+                      { label: "Duplica", icon: Copy, tone: "neutral", onSelect: () => duplicateEx(ex.id) },
+                      { label: "Elimina", icon: Trash2, tone: "danger", onSelect: () => deleteEx(ex.id) },
+                    ]}>
+                      <div className="pe-row">
+                        {!readOnly && (
+                          <button type="button" className="pe-grip" data-no-swipe aria-label={`Trascina per spostare ${ex.name || "l'esercizio"} (frecce su e giù)`} {...reorder.handleProps(i)}>
+                            <GripVertical size={18} strokeWidth={1.75} aria-hidden="true" />
                           </button>
-                        </div>
-                        {openDetails[key] && (
-                          <div className="set-details">
-                            <span className="muted hint">Lascia vuoto per usare i valori generali.</span>
-                            {Array.from({ length: Number(ex.sets) || 1 }, (_, i) => {
-                              const d = ex.set_details?.[i] || {};
-                              const set = (field, value) => {
-                                const details = Array.from({ length: Number(ex.sets) || 1 }, (_, k) => ({ ...(ex.set_details?.[k] || {}) }));
-                                details[i][field] = value;
-                                updateEx(si, ei, { set_details: details });
-                              };
-                              return (
-                                <div key={i} className="actions">
-                                  <span className="num set-label">Serie {i + 1}</span>
-                                  <input className="input" aria-label={`Ripetizioni serie ${i + 1}`} placeholder={ex.reps || "Rip."} data-w="s" readOnly={readOnly} value={d.reps || ""} onChange={e => set("reps", e.target.value)} />
-                                  <input className="input" aria-label={`Carico serie ${i + 1}`} placeholder={ex.load || "Carico"} data-w="m" readOnly={readOnly} value={d.load || ""} onChange={e => set("load", e.target.value)} />
-                                  <input className="input" aria-label={`RIR serie ${i + 1}`} placeholder={ex.rir || "RIR"} data-w="xs" readOnly={readOnly} value={d.rir || ""} onChange={e => set("rir", e.target.value)} />
-                                  <input className="input" aria-label={`Nota serie ${i + 1}`} placeholder="Nota" data-grow readOnly={readOnly} value={d.note || ""} onChange={e => set("note", e.target.value)} />
-                                </div>
-                              );
-                            })}
-                          </div>
                         )}
+                        <button type="button" className="pe-main" onClick={() => setEditing(ex.id)}>
+                          {ex.group_label && <span className="pe-group">{ex.group_label}</span>}
+                          <span className="pe-text">
+                            <strong>{ex.name || "Esercizio senza nome"}</strong>
+                            <small>{exerciseSummary(ex)}</small>
+                            {(ex.notes || ex.film) && <small className="pe-extra">{[ex.notes, ex.film && `Filmare: ${ex.film}`].filter(Boolean).join(" · ")}</small>}
+                          </span>
+                        </button>
+                        {!readOnly && <Menu items={exMenu(ex, i)} label={`Azioni per ${ex.name || "l'esercizio"}`} />}
                       </div>
-                    );
-                  })}
-                  {!readOnly && (
-                    <button type="button" className="btn link"
-                      onClick={() => update(d => { d.sessions[si].exercises.push(emptyExercise()); })}>Aggiungi esercizio</button>
-                  )}
-                </div>
-              ))}
-
+                    </SwipeRow>
+                  </li>
+                ))}
+              </ol>
+              {exList.length === 0 && <p className="pe-hint">Nessun esercizio in questa seduta.</p>}
               {!readOnly && (
-                <button type="button" className="btn link"
-                  onClick={() => update(d => { d.sessions.push({ id: newId(), name: `Seduta ${LETTERS[d.sessions.length] || d.sessions.length + 1}`, notes: "", exercises: [emptyExercise()] }); })}>
-                  Aggiungi seduta
+                <button type="button" className="pe-add" onClick={() => setPicker("add")}>
+                  <Plus size={20} strokeWidth={2} aria-hidden="true" />Aggiungi esercizio
                 </button>
               )}
+              {!readOnly && exList.length > 1 && <p className="pe-hint">Tieni premuta la maniglia per riordinare, scorri una riga a sinistra per duplicarla o eliminarla.</p>}
+            </div>
+          )}
 
-              {!readOnly && (
-                <div className="actions save-bar">
-                  <button className="btn" type="button" onClick={save} disabled={state === "saving" || !draft.sessions.length}>Salva</button>
-                  {draft.status !== "active" && <button className="btn secondary" type="button" onClick={activate} disabled={state === "saving" || !draft.sessions.length}>Salva e attiva</button>}
-                  {draft.status === "active" && <button className="btn ghost" type="button" onClick={archive}>Archivia</button>}
-                </div>
-              )}
+          {!readOnly && (state === "dirty" || state === "saving" || state === "error" || !original) && (
+            <div className="pe-savebar" role="region" aria-label="Salvataggio">
+              <span>{state === "saving" ? "Salvataggio…" : original ? "Modifiche non salvate" : "Scheda nuova, non ancora salvata"}</span>
+              {original && state !== "saving" && <button type="button" className="btn ghost sm" onClick={discard}>Annulla</button>}
+              <button type="button" className="btn sm" onClick={save} disabled={state === "saving" || !draft.sessions.length}><Check size={18} strokeWidth={2} aria-hidden="true" />Salva</button>
+            </div>
+          )}
+          {!readOnly && state === "saved" && draft.status !== "active" && (
+            <div className="pe-savebar ok" role="status">
+              <span>Scheda salvata come bozza</span>
+              <button type="button" className="btn sm" onClick={activate}><Zap size={18} strokeWidth={2} aria-hidden="true" />Attiva per l'atleta</button>
             </div>
           )}
         </>
       )}
+
+      <ExercisePicker open={picker !== null} catalog={catalog} multi={picker === "add"} title={picker === "replace" ? "Cambia esercizio" : "Aggiungi esercizi"}
+        onClose={() => setPicker(null)} onPick={(items, ss) => (picker === "replace" ? replaceWith(items) : addPicked(items, ss))} />
+
+      <ExerciseSheet key={editing || "none"} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
+        onChange={patch => updateExercises(list => list.map((e, k) => (k === editIndex ? { ...e, ...patch } : e)))}
+        onClose={() => setEditing(null)} onReplace={() => setPicker("replace")}
+        onDuplicate={() => { duplicateEx(editing); setEditing(null); }} onDelete={() => deleteEx(editing)} />
+
+      <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title="Note per l'atleta">
+        <div className="ios-form">
+          <textarea className="ios-area big" rows={8} autoFocus readOnly={readOnly} placeholder="Indicazioni generali sulla scheda" value={draft?.notes || ""}
+            onChange={e => update(d => { d.notes = e.target.value; })} />
+          <button type="button" className="btn block" onClick={() => setSheet(null)}>Fatto</button>
+        </div>
+      </Sheet>
+      <Sheet open={sheet === "session-notes"} onClose={() => setSheet(null)} title={session ? `Note · ${session.name}` : "Note della seduta"}>
+        <div className="ios-form">
+          <textarea className="ios-area big" rows={6} autoFocus readOnly={readOnly} placeholder="Riscaldamento, indicazioni…" value={session?.notes || ""}
+            onChange={e => update(d => { d.sessions[sIndex].notes = e.target.value; })} />
+          <button type="button" className="btn block" onClick={() => setSheet(null)}>Fatto</button>
+        </div>
+      </Sheet>
+      <Sheet open={sheet === "programs"} onClose={() => setSheet(null)} title="Schede dell'atleta">
+        <ul className="ios-group">
+          {(programs || []).map(p => (
+            <li key={p.id}>
+              <button type="button" className="ios-row" onClick={() => { setSheet(null); open(p.id); }}>
+                <span className="ios-label">{p.name}<small>Dal {p.starts_on ? new Date(p.starts_on).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) : "—"}</small></span>
+                <span className={`status-chip ${p.status}`}>{STATUS[p.status]}</span>
+                {draft?.id === p.id && <Check size={18} strokeWidth={2} className="ios-check" aria-label="Aperta" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
     </section>
   );
 }

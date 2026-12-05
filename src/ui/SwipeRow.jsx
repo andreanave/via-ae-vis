@@ -1,0 +1,64 @@
+import { useRef, useState } from "react";
+
+// Riga che si trascina verso sinistra per mostrare azioni rapide (come Mail o Promemoria su iPhone).
+// Le stesse azioni vanno offerte anche in un menu, per chi usa tastiera o lettore di schermo.
+// actions: [{ label, icon: Icona, onSelect, tone: "danger" | "accent" | "neutral" }]
+const ACTION_W = 76;
+
+export default function SwipeRow({ actions = [], children, className = "", disabled = false }) {
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const start = useRef(null);
+  const moved = useRef(false);
+  const max = actions.length * ACTION_W;
+
+  const down = e => {
+    moved.current = false;
+    if (disabled || !actions.length || e.button > 0) return;
+    if (e.target.closest("input, select, textarea, [data-no-swipe]")) return;
+    start.current = { x: e.clientX, y: e.clientY, base: dx, id: e.pointerId, decided: false };
+  };
+  const move = e => {
+    const s = start.current;
+    if (!s || s.id !== e.pointerId) return;
+    const mx = e.clientX - s.x, my = e.clientY - s.y;
+    if (!s.decided) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      if (Math.abs(my) > Math.abs(mx)) { start.current = null; return; }
+      s.decided = true; moved.current = true; setDragging(true);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    const next = Math.min(0, Math.max(-max - 40, s.base + mx));
+    setDx(next < -max ? -max + (next + max) / 3 : next);
+  };
+  const up = () => {
+    const s = start.current;
+    start.current = null;
+    if (!s?.decided) return;
+    setDragging(false);
+    setDx(d => (d < -max / 2 ? -max : 0));
+  };
+  const run = a => { setDx(0); a.onSelect?.(); };
+
+  return (
+    <div className={`swipe-row ${className}`.trim()} data-open={dx < 0 ? "true" : undefined}>
+      {actions.length > 0 && (
+        <div className="swipe-actions" style={{ width: max }} aria-hidden={dx === 0}>
+          {actions.map(a => (
+            <button key={a.label} type="button" tabIndex={dx === 0 ? -1 : 0} className={`swipe-act ${a.tone || "neutral"}`} onClick={() => run(a)}>
+              {a.icon && <a.icon size={20} strokeWidth={1.75} aria-hidden="true" />}<span>{a.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className={`swipe-front${dragging ? " dragging" : ""}`} style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onClickCapture={e => {
+          if (moved.current) { moved.current = false; e.preventDefault(); e.stopPropagation(); return; }
+          if (dx < 0) { e.preventDefault(); e.stopPropagation(); setDx(0); }
+        }}>
+        {children}
+      </div>
+    </div>
+  );
+}
