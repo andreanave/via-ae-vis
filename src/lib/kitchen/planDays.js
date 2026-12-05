@@ -35,12 +35,15 @@ export function habitChoices(logs = []) {
   return out;
 }
 
-// Componenti scelti per un gruppo: prima la scelta esplicita (picks), poi l'abitudine, poi la prima opzione del piano.
-export function chosenComponents(group, picks = new Map(), habits = new Map()) {
+// Componenti scelti per un gruppo: prima la scelta esplicita (picks), poi l'abitudine, poi la prima opzione del piano
+// che non contiene alimenti esclusi (avoid). Se nessuna è compatibile non propone nulla.
+export function chosenComponents(group, picks = new Map(), habits = new Map(), avoid = null) {
   const value = picks.has(group.key) ? picks.get(group.key) : habits.get(group.key);
   const sw = customOf(value);
   if (sw) return { optionKey: `custom:${sw.foodId}`, label: sw.name, components: [{ name: sw.name, qty: sw.grams, unit: "g" }], custom: true };
-  const option = group.options.find(o => o.key === value) || group.options[0];
+  const ok = o => !avoid || !(o.components || []).some(c => avoid(c.name));
+  const option = group.options.find(o => o.key === value && (picks.has(group.key) || ok(o))) || group.options.find(ok);
+  if (!option) return { optionKey: null, label: "", components: [], custom: false, blocked: true };
   return { optionKey: option?.key, label: option?.components.map(c => c.name).join(" + "), components: option?.components || [], custom: false };
 }
 

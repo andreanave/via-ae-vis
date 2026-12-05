@@ -9,14 +9,15 @@ export const loadSettings = async athleteId => {
 
 // Righe dei giorni, con le sedute fatte contate in "workouts_done" (solo in lettura).
 export const loadEntries = async (athleteId, fromDay, toDay) => {
-  const [{ data, error }, { data: workouts }] = await Promise.all([
+  const [{ data, error }, { data: workouts, error: wError }] = await Promise.all([
     supabase.from("daily_entries").select("id, day, moment, values, status, updated_at")
       .eq("athlete_id", athleteId).gte("day", fromDay).lte("day", toDay),
     supabase.from("workout_logs").select("performed_on, status")
       .eq("athlete_id", athleteId).eq("status", "done").gte("performed_on", fromDay).lte("performed_on", toDay),
   ]);
   if (error) throw error;
-  return withWorkouts(data || [], workouts || []);
+  // Registro sedute non letto: niente zeri finti, il settimanale lo mostra come "non disponibile".
+  return withWorkouts(data || [], wError ? null : workouts || []);
 };
 
 export const saveEntry = (athleteId, day, moment, values, status) =>

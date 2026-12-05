@@ -3,9 +3,10 @@ import Band from "../../ui/Band.jsx";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
+import useMinuteTick from "../../ui/useMinuteTick.js";
 import { CalendarDays, Check, ChefHat, ChevronRight, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, mealTime, toMinutes } from "../../lib/dayPlan.js";
+import { buildDay, eatenTotals, mealTime } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
@@ -39,6 +40,7 @@ function DayMacros({ values, eaten }) {
         </div>
         <div className="kcal-side"><span className="num">{goal || "—"}</span><small>obiettivo</small></div>
       </div>
+      {eaten?.assumed > 0 && <small className="muted kcal-note">{eaten.assumed === eaten.meals ? "Pasti" : `${eaten.assumed} pasti su ${eaten.meals}`} dati per fatti dall'orario, non registrati.</small>}
       <div className="macro-bars">
         {MACRO_BARS.map(([k, l, c]) => {
           const g = Number(values[k]) || 0, e = eaten ? Math.round(eaten[k]) : null;
@@ -86,6 +88,7 @@ function MealCard({ meal, time, to, log, done }) {
 // Il piano alimentare visto dall'atleta: si apre sul giorno di oggi (A/B), con l'altro giorno a un tocco.
 export default function AthletePlan() {
   const actor = useActor();
+  useMinuteTick();
   const today = todayIso();
   const [data, setData] = useState(undefined);
   const [dayKey, setDayKey] = useState(null);
@@ -103,17 +106,19 @@ export default function AthletePlan() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const [plans, logs, times] = await Promise.all([
+      let [plans, logs, times] = await Promise.all([
         listPlans(actor.id),
         loadMealLogs(actor.id, today).catch(() => []),
-        loadDayTimes(actor.id).catch(() => ({})),
+        loadDayTimes(actor.id).catch(() => null),
       ]);
       if (!active) return;
+      const timesOk = times !== null;
+      if (!timesOk) times = {};
       const plan = plans.find(p => p.status === "active") || null;
       setData({ plan, plans: plans.filter(p => p.source_path), logs, times });
       // Orari degli integratori per le notifiche push (anche da qui, oltre che dalla home); mai quando il coach assiste.
       const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.id === actor.id) { try { syncSupplementPushes(actor.id, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ } }
+      if (timesOk && session?.user?.id === actor.id) { try { syncSupplementPushes(actor.id, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ } }
       setDayKey(plan ? dayTypeFor(plan.content, new Date())?.key : null);
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
@@ -180,12 +185,12 @@ export default function AthletePlan() {
   };
   const logFor = key => data.logs.find(l => l.kind === "meal" && l.item_key === key && l.day === today);
 
-  // I pasti si danno per fatti: passato l'orario contano, a meno che siano segnati saltati.
-  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-  const isDone = m => isToday && logFor(m.key)?.status !== "skipped" && (logFor(m.key)?.status === "done" || toMinutes(mealTime(m, data.times)) <= nowMin);
-  const eaten = isToday && day ? day.meals.filter(m => isDone(m) && m.printed)
-    .reduce((t, m) => ({ kcal: t.kcal + (+m.printed.kcal || 0), carbs: t.carbs + (+m.printed.carbs || 0), protein: t.protein + (+m.printed.protein || 0), fat: t.fat + (+m.printed.fat || 0) }),
-      { kcal: 0, carbs: 0, protein: 0, fat: 0 }) : null;
+  // I pasti si danno per fatti: passato l'orario contano, a meno che siano segnati saltati. Stesso calcolo della Home
+  // (buildDay + eatenTotals): sostituzioni e pasto dell'altro giorno cambiano il totale, un saltato vale 0.
+  const todayItems = isToday ? buildDay({ content, times: data.times, logs: data.logs.filter(l => l.day === today) }).items : [];
+  const mealItem = key => todayItems.find(i => i.kind === "meal" && i.meal?.key === key);
+  const isDone = m => Boolean(mealItem(m.key)?.done);
+  const eaten = isToday && day ? eatenTotals(todayItems) : null;
 
   return (
     <section className="hf-page plan-page">

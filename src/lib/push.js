@@ -94,18 +94,39 @@ export async function sendTestPush() {
 // Integratori: orari dei prossimi 7 giorni dal piano alimentare, mandati al server che li notifica all'ora
 // (salta quelli già segnati come presi). Si riscrive solo quando cambiano; gli orari passati il server li ignora.
 const SUPP_FLAG = "app.push.supp";
-export function supplementSchedule({ content, times }, from = new Date(), days = 7) {
+// Fuso di riferimento del piano (revisione 5/12 sera): orari e giorni degli integratori sono quelli di Roma,
+// lo stesso fuso con cui il server scrive l'ora nella notifica. Un telefono in viaggio riceve l'avviso all'ora di
+// Roma e lo legge con quell'ora, senza giorni sfasati. L'orario di fine recupero (una durata) non c'entra.
+export const PLAN_TZ = "Europe/Rome";
+const tzParts = (date, timeZone) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone, hourCycle: "h23",
+  year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+  .formatToParts(date).filter(p => p.type !== "literal").map(p => [p.type, Number(p.value)]));
+// Istante UTC che a Roma è y-m-d h:min (ora legale compresa).
+export function zonedInstant(y, m, d, h, min, timeZone = PLAN_TZ) {
+  const want = Date.UTC(y, m - 1, d, h, min);
+  let t = want;
+  for (let i = 0; i < 3; i++) {
+    const p = tzParts(new Date(t), timeZone);
+    const diff = want - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+    if (!diff) break;
+    t += diff;
+  }
+  return new Date(t);
+}
+export function supplementSchedule({ content, times }, from = new Date(), days = 7, timeZone = PLAN_TZ) {
   const out = [];
+  const today = tzParts(from, timeZone);
   for (let i = 0; i < days; i++) {
-    const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, 12);
-    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    // Giorno di calendario a Roma; il Date a mezzogiorno serve solo a scegliere il tipo di giorno del piano.
+    const date = new Date(today.year, today.month - 1, today.day + i, 12);
+    const y = date.getFullYear(), mo = date.getMonth() + 1, d = date.getDate();
+    const day = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     // now = inizio giornata: nessun integratore risulta già passato.
-    const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0);
+    const start = new Date(y, mo - 1, d, 0, 0);
     for (const it of buildDay({ content, date, now: start, times }).items) {
       if (it.kind !== "supplement") continue;
       const [h, m] = it.time.split(":").map(Number);
-      const due = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
-      out.push({ day, key: it.supplementKey, due: due.toISOString() });
+      out.push({ day, key: it.supplementKey, due: zonedInstant(y, mo, d, h, m, timeZone).toISOString() });
     }
   }
   return out;

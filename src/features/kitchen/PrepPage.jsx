@@ -9,7 +9,7 @@ import { cookableMeals } from "../../lib/kitchen/mealPrep.js";
 import { defaultSelection, mealSlots, prepFromPortions, selectedPortions } from "../../lib/kitchen/selection.js";
 import { createPrep, deletePrep, loadPrep, saveCookingLog, updatePrep } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
-import MealPicker from "./MealPicker.jsx";
+import MealPicker, { AvoidNote } from "./MealPicker.jsx";
 import Band from "../../ui/Band.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -37,7 +37,7 @@ function NewPrep({ k, actor }) {
   }, [slots, cookable]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const portions = useMemo(() => (selection ? selectedPortions(slots, selection) : []), [slots, selection]);
+  const portions = useMemo(() => (selection ? selectedPortions(slots, selection, k.avoid) : []), [slots, selection, k.avoid]);
   const prep = useMemo(() => prepFromPortions(portions), [portions]);
   const end = addDays(start, days - 1);
 
@@ -70,7 +70,8 @@ function NewPrep({ k, actor }) {
       </div>
 
       <h3 className="ios-header">Pasti e porzioni</h3>
-      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} />
+      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
+      <AvoidNote k={k} />
       {days > 3 && <p className="hint">Oltre i 3 giorni carne e cereali cotti è meglio congelarli: te lo segno sui contenitori.</p>}
 
       {prep.items.length > 0 && (

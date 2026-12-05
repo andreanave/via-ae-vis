@@ -12,13 +12,13 @@ const SOFT = /yogurt|latte|skyr|kefir/i;
  * Ritorna { day, label, dayType, tips: [{ id, kind, title, detail }] } dove kind è
  * thaw (scongela), soak (ammollo), prep (porzione pronta), cook (da cucinare), pack (da portare), oats.
  */
-export function tomorrowTips({ content, day, picks = new Map(), habits = new Map(), personal = [], preps = [], away = new Set() }) {
+export function tomorrowTips({ content, day, picks = new Map(), habits = new Map(), personal = [], preps = [], away = new Set(), avoid = null }) {
   const [info] = planDays(content, day, 1);
   const tips = [];
   if (!info?.dayType) return { day, label: weekdayName(day), dayType: null, tips };
   const thaw = new Set(), soak = new Set();
   for (const meal of info.meals) {
-    const foods = meal.groups.flatMap(g => chosenComponents(g, picks, habits).components);
+    const foods = meal.groups.flatMap(g => chosenComponents(g, picks, habits, avoid).components);
     const ready = preps.flatMap(p => portionsFor(p, day, meal.key));
     if (ready.length) {
       tips.push({ id: `prep:${meal.key}`, kind: "prep", title: `${meal.name}: porzione pronta`,

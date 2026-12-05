@@ -5,6 +5,8 @@ import { todayIso } from "../../lib/format.js";
 import { addDays, habitChoices } from "../../lib/kitchen/planDays.js";
 import { tomorrowTips } from "../../lib/kitchen/tomorrow.js";
 import { loadMealLogs } from "../nutrition/mealLogApi.js";
+import { loadDietNotes } from "../nutrition/nutritionApi.js";
+import { makeAvoid } from "../../lib/kitchen/avoid.js";
 import { loadPreps, loadYields } from "./kitchenApi.js";
 import { readAway } from "./away.js";
 
@@ -20,9 +22,10 @@ export default function TonightCard({ athleteId, content }) {
       loadMealLogs(athleteId, addDays(today, -21), today).catch(() => []),
       loadYields(athleteId).catch(() => []),
       loadPreps(athleteId).catch(() => []),
-    ]).then(([logs, yields, preps]) => {
+      loadDietNotes(athleteId).catch(() => null),
+    ]).then(([logs, yields, preps, diet]) => {
       const day = addDays(today, 1);
-      if (active) setTips(tomorrowTips({ content, day, habits: habitChoices(logs), personal: yields, preps, away: readAway(day) }).tips);
+      if (active) setTips(tomorrowTips({ content, day, habits: habitChoices(logs), personal: yields, preps, away: readAway(day), avoid: makeAvoid(diet) }).tips);
     });
     return () => { active = false; };
   }, [athleteId, content, evening]);

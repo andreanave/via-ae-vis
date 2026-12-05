@@ -63,6 +63,35 @@ export function relabel(exercises, links) {
   return out;
 }
 
+// Blocchi dell'elenco: ogni superset è un blocco unico, ogni esercizio da solo è un blocco di uno. Indici nell'elenco.
+export function exerciseBlocks(exercises) {
+  const links = supersetLinks(exercises);
+  const blocks = [];
+  exercises.forEach((_, i) => (i > 0 && links[i] ? blocks[blocks.length - 1].push(i) : blocks.push([i])));
+  return blocks;
+}
+
+/**
+ * Sposta l'esercizio from verso la posizione to senza cambiare la composizione dei superset (revisione 5/12):
+ * dentro lo stesso superset scambia l'ordine dei membri; fuori, il superset si sposta tutto insieme e un esercizio
+ * da solo scavalca un superset intero invece di entrarci. Unire o separare resta un'azione esplicita (toggleSuperset).
+ * Vale per trascinamento, frecce e menu "Sposta su/giù".
+ */
+export function moveExercise(exercises, from, to) {
+  if (to < 0 || to >= exercises.length || from === to) return exercises;
+  const links = supersetLinks(exercises);
+  const blocks = exerciseBlocks(exercises);
+  const bFrom = blocks.findIndex(b => b.includes(from));
+  const bTo = blocks.findIndex(b => b.includes(to));
+  if (bFrom === bTo) return relabel(moveItem(exercises, from, to), links);
+  const out = [], outLinks = [];
+  for (const b of moveItem(blocks, bFrom, bTo)) b.forEach((idx, k) => { out.push(exercises[idx]); outLinks.push(k > 0); });
+  return relabel(out, outLinks);
+}
+
+// Dove finisce l'esercizio dopo moveExercise (per annunciarlo e per il focus).
+export const movedIndex = (before, after, id) => after.findIndex(e => e.id === (before.find(x => x.id === id) || {}).id);
+
 // Unisce (o separa) l'esercizio i al precedente.
 export function toggleSuperset(exercises, i) {
   if (i <= 0 || i >= exercises.length) return exercises;

@@ -13,17 +13,20 @@ export function weekTable(config, entries, weekEnd) {
     const field = FIELD_BY_KEY[key];
     const values = days.map(d => dailyValue(byDay[d], key)?.v ?? null);
     const agg = aggregateField(key, days, byDay);
-    return { key, field, values, value: agg.value, count: agg.count };
+    return { key, field, values, value: agg.value, count: agg.count, days: agg.days, none: agg.none, unavailable: agg.unavailable };
   });
   return { days, rows };
 }
 
 // Testo della media: "71 kg di media · 2 pesate", "Nessuna pesata questa settimana".
 export function averageText(row, format) {
-  const { field, value, count } = row;
+  const { field, value, count, days = count } = row;
   const noun = field.countLabel || "giorni";
   const one = { pesate: "pesata", giorni: "giorno", evacuazioni: "evacuazione" }[noun] || noun;
-  if (field.type === "text") return count ? `${count} ${count === 1 ? "nota" : "note"}` : "Nessuna nota";
+  if (field.type === "text") return count ? `${count} ${count === 1 ? "nota" : "note"}${days > 1 ? ` in ${days} giorni` : ""}` : "Nessuna nota";
+  if (row.unavailable) return "Sedute non disponibili: riapri per riprovare";
+  if (field.key === "workouts_done" && value === 0) return "Nessuna seduta questa settimana";
+  if (field.type === "bristol" && (value === null || value === undefined) && row.none) return `Nessuna evacuazione · ${row.none} ${row.none === 1 ? "giorno segnato" : "giorni segnati"}`;
   if (field.type === "choice") return count ? `${count} ${count === 1 ? "giorno segnato" : "giorni segnati"}` : "Niente da segnalare";
   if (value === null || value === undefined) return field.key === "weight" ? "Nessuna pesata questa settimana" : "Nessun dato questa settimana";
   if (field.agg === "none") return count ? `${count} ${count === 1 ? "giorno" : "giorni"}` : "Nessun dato";
