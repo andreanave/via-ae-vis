@@ -32,7 +32,7 @@ export default defineConfig({
           { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
         ],
       },
-      workbox: { navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"] },
+      workbox: { navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"], importScripts: ["sw-notifiche.js"] },
     }),
   ],
 });

@@ -1,21 +1,31 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Bell, ChevronDown, ChevronUp, Play, Settings2 } from "lucide-react";
 import { formatClock, restElapsed, restRemaining } from "../../lib/trainingRotation.js";
-import { restOverSignal } from "../../lib/gymSignals.js";
+import { readSoundPrefs, restOverSignal } from "../../lib/gymSignals.js";
+import TimerSettings from "./TimerSettings.jsx";
 
 const KEY = "app.training.rest";
+const MIN_KEY = "app.training.rest-min";
 export const readRest = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 export const writeRest = value => { try { value ? localStorage.setItem(KEY, JSON.stringify(value)) : localStorage.removeItem(KEY); } catch { /* */ } };
 
-// Barra del recupero: conta verso un orario di fine salvato, quindi sopravvive a blocco schermo e ricarica.
+// Timer del recupero sempre in sovrapposizione sulla seduta: grande in alto, oppure ridotto a pillola.
+// Conta verso un orario di fine salvato, quindi sopravvive a blocco schermo e ricarica.
 // Senza recupero prescritto (endsAt assente) conta in avanti da quando la serie è stata confermata.
 // next: la serie che viene dopo, con i valori indicativi.
 export default function RestTimer({ rest, onChange, next }) {
   const [now, setNow] = useState(Date.now());
+  const [mini, setMini] = useState(() => localStorage.getItem(MIN_KEY) === "1");
+  const [settings, setSettings] = useState(false);
   useEffect(() => {
     if (!rest) return undefined;
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
+    // Tornando in primo piano dopo la fine, il segnale parte subito.
+    const onVisible = () => setNow(Date.now());
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
   }, [rest]);
 
   const countdown = Boolean(rest?.endsAt);
@@ -23,28 +33,66 @@ export default function RestTimer({ rest, onChange, next }) {
   const over = countdown && left === 0;
   useEffect(() => {
     if (rest && over && !rest.notified) {
-      restOverSignal();
+      restOverSignal(next, readSoundPrefs());
       onChange({ ...rest, notified: true });
     }
-  }, [over, rest, onChange]);
+  }, [over, rest, onChange, next]);
+  const toggleMini = () => setMini(v => { const n = !v; try { localStorage.setItem(MIN_KEY, n ? "1" : "0"); } catch { /* */ } return n; });
 
-  if (!rest) return null;
+  if (!rest) return settings ? <TimerSettings open onClose={() => setSettings(false)} /> : null;
   const shift = s => onChange({ ...rest, endsAt: Math.max(Date.now(), rest.endsAt + s * 1000), notified: false });
   const clock = countdown ? left : restElapsed(rest.startedAt || now, now);
-  const label = over ? "Recupero finito" : countdown ? `Recupero · ${rest.label || ""}` : `Recupero libero · ${rest.label || ""}`;
-  return (
-    <div role="timer" aria-live={over ? "assertive" : "off"} className={`rest${over ? " over" : ""}`}>
-      <div className="rest-time">
-        <div className="muted rest-label">{label}</div>
-        <div className="num rest-clock">{formatClock(clock)}</div>
+  const progress = countdown && rest.total > 0 ? Math.min(1, 1 - left / rest.total) : 0;
+  const label = over ? "Recupero finito" : countdown ? "Recupero" : "Recupero libero";
+
+  const ring = size => (
+    <span className="rt-ring" style={{ "--p": `${Math.round(progress * 360)}deg`, width: size, height: size }} aria-hidden="true" />
+  );
+
+  const overlay = mini ? (
+    <button type="button" className={`rt-pill${over ? " over" : ""}`} onClick={toggleMini} aria-label={`${label} ${formatClock(clock)}: tocca per ingrandire`}>
+      {ring(22)}
+      <span className="num">{formatClock(clock)}</span>
+      {over ? <Play size={14} strokeWidth={2.5} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={2.5} aria-hidden="true" />}
+    </button>
+  ) : (
+    <div role="timer" aria-live={over ? "assertive" : "off"} className={`rt-card${over ? " over" : ""}`}>
+      <div className="rt-top">
+        <span className="rt-label">{label}{rest.label ? ` · ${rest.label}` : ""}</span>
+        <button type="button" className="rt-icon" onClick={() => setSettings(true)} aria-label="Suono e notifiche del timer"><Settings2 size={18} strokeWidth={2} /></button>
+        <button type="button" className="rt-icon" onClick={toggleMini} aria-label="Riduci il timer"><ChevronUp size={18} strokeWidth={2} /></button>
       </div>
-      {countdown && <button type="button" className="btn ghost num" onClick={() => shift(-15)} aria-label="Togli 15 secondi">−15 s</button>}
-      {countdown && <button type="button" className="btn ghost num" onClick={() => shift(15)} aria-label="Aggiungi 15 secondi">+15 s</button>}
-      <button type="button" className="btn ghost" onClick={() => onChange(null)}>{over ? "Chiudi" : "Salta"}</button>
-      {countdown && rest.total > 0 && (
-        <div className="rest-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.round((1 - left / rest.total) * 100))}%` }} /></div>
-      )}
-      {next && <div className="rest-next"><span className="eyebrow">Dopo</span> {next}</div>}
+      <div className="rt-main">
+        <div className="rt-dial">
+          {ring(108)}
+          <span className="num rt-clock">{formatClock(clock)}</span>
+        </div>
+        <div className="rt-side">
+          {next && <p className="rt-next"><span>{over ? "Tocca a te" : "Dopo"}</span>{next}</p>}
+          <div className="rt-actions">
+            {countdown && !over && <button type="button" className="rt-btn num" onClick={() => shift(-15)} aria-label="Togli 15 secondi">−15</button>}
+            {countdown && <button type="button" className="rt-btn num" onClick={() => shift(15)} aria-label="Aggiungi 15 secondi">+15</button>}
+            <button type="button" className="rt-btn strong" onClick={() => onChange(null)}>{over ? "Via" : "Salta"}</button>
+          </div>
+        </div>
+      </div>
     </div>
+  );
+
+  return (
+    <>
+      {createPortal(<div className="rt-layer">{overlay}</div>, document.body)}
+      <TimerSettings open={settings} onClose={() => setSettings(false)} />
+    </>
+  );
+}
+
+export function TimerSettingsButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="icon-btn" onClick={() => setOpen(true)} aria-label="Suono e notifiche del timer"><Bell size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+      <TimerSettings open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
