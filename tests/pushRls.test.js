@@ -106,3 +106,28 @@ describe("fine recupero", () => {
     await fails("athlete", "select rest_push_schedule(now() + interval '3 hours', 'x')");
   });
 });
+
+describe("integratori all'ora", () => {
+  const items = secs => JSON.stringify(secs.map(([key, s]) => ({ day: new Date().toISOString().slice(0, 10), key, due: new Date(Date.now() + s * 1000).toISOString() })));
+  it("si sincronizzano, partono all'ora raggruppati, saltano quelli presi, una volta sola", async () => {
+    await rows("athlete", `select supplement_push_sync('${items([["Omega 3", 1], ["Magnesio", 1], ["Creatina", 1], ["Vitamina D", 3600]])}'::jsonb)`);
+    // Riscrivere sostituisce gli orari futuri.
+    await rows("athlete", `select supplement_push_sync('${items([["Omega 3", 1], ["Magnesio", 1], ["Creatina", 1]])}'::jsonb)`);
+    expect(await rows("athlete", "select item_key from supplement_pushes order by item_key")).toHaveLength(3);
+    expect(await rows("stranger", "select item_key from supplement_pushes")).toHaveLength(0);
+    await fails("athlete", "select * from supplement_push_due()");
+    await fails("athlete", `insert into supplement_pushes (user_id, day, due_at, item_key) values ('${ids.athlete}', current_date, now(), 'x')`);
+    // La creatina è già presa.
+    await as("athlete", () => db.query("insert into meal_logs (athlete_id, day, kind, item_key, item_name) values ($1, current_date, 'supplement', 'Creatina', 'Creatina')", [ids.athlete]));
+    expect(await service("select * from supplement_push_due()")).toHaveLength(0);
+    await new Promise(r => setTimeout(r, 1200));
+    expect((await service("select avvisi_pending() p"))[0].p).toBe(true);
+    const due = await service("select * from supplement_push_due()");
+    expect(due).toHaveLength(1);
+    expect(due[0].title).toBe("2 integratori da prendere");
+    expect(due[0].body).not.toMatch(/Omega|Magnesio/);
+    expect(due[0].subs).toHaveLength(1);
+    expect(await service("select * from supplement_push_due()")).toHaveLength(0);
+    await fails("athlete", `select supplement_push_sync('"no"'::jsonb)`);
+  });
+});

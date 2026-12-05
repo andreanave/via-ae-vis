@@ -3,6 +3,7 @@
 // le notifiche dell'iPhone arrivano anche su Apple Watch.
 import { supabase } from "./supabase.js";
 import { FUNCTIONS_URL } from "./connections.js";
+import { buildDay } from "./dayPlan.js";
 import { b64u } from "../../supabase/functions/_shared/webpush.js";
 
 const FLAG = "app.push.on";
@@ -88,4 +89,31 @@ export async function sendTestPush() {
     due: new Date(Date.now() + 5000).toISOString(), t: "Notifica di prova", b: "Se la vedi a telefono bloccato, le notifiche funzionano.", u: "/collegamenti",
   });
   if (error) throw error;
+}
+
+// Integratori: orari dei prossimi 7 giorni dal piano alimentare, mandati al server che li notifica all'ora
+// (salta quelli già segnati come presi). Si riscrive solo quando cambiano; gli orari passati il server li ignora.
+const SUPP_FLAG = "app.push.supp";
+export function supplementSchedule({ content, times }, from = new Date(), days = 7) {
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, 12);
+    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    // now = inizio giornata: nessun integratore risulta già passato.
+    const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0);
+    for (const it of buildDay({ content, date, now: start, times }).items) {
+      if (it.kind !== "supplement") continue;
+      const [h, m] = it.time.split(":").map(Number);
+      const due = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
+      out.push({ day, key: it.supplementKey, due: due.toISOString() });
+    }
+  }
+  return out;
+}
+export function syncSupplementPushes(userId, items) {
+  const sig = JSON.stringify([userId, items]);
+  try { if (localStorage.getItem(SUPP_FLAG) === sig) return; } catch { /* */ }
+  supabase.rpc("supplement_push_sync", { items }).then(({ error }) => {
+    if (!error) try { localStorage.setItem(SUPP_FLAG, sig); } catch { /* */ }
+  }, () => {});
 }
