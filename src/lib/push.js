@@ -70,14 +70,22 @@ export function deviceName(ua = navigator.userAgent) {
   return "Browser";
 }
 
-// Fine recupero anche con il telefono bloccato: il server manda la push all'ora di fine.
-// Solo se il push è attivo su questo dispositivo; gli errori non fermano la seduta.
+// Fine recupero anche con il telefono bloccato: il server manda la push all'ora di fine a tutti i dispositivi
+// iscritti dell'account (anche se la seduta è aperta in un'altra finestra, per esempio Chrome invece dell'app
+// dalla Home). Senza dispositivi iscritti il server non manda niente. Gli errori non fermano la seduta.
 export function scheduleRestPush(endsAt, body, url) {
-  if (!pushOnHere() || !endsAt) return;
+  if (!endsAt) return;
   supabase.rpc("rest_push_schedule", { due: new Date(endsAt).toISOString(), t: "Recupero finito", b: body || "Riprendi con la prossima serie", u: url || "/" })
     .then(() => {}, () => {});
 }
 export function cancelRestPush() {
-  if (!pushOnHere()) return;
   supabase.rpc("rest_push_cancel").then(() => {}, () => {});
+}
+
+// Prova: il server manda una notifica a questo account tra pochi secondi (stessa strada della fine recupero).
+export async function sendTestPush() {
+  const { error } = await supabase.rpc("rest_push_schedule", {
+    due: new Date(Date.now() + 5000).toISOString(), t: "Notifica di prova", b: "Se la vedi a telefono bloccato, le notifiche funzionano.", u: "/collegamenti",
+  });
+  if (error) throw error;
 }

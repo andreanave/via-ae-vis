@@ -6,7 +6,7 @@ import {
 } from "../../lib/connections.js";
 import Band from "../../ui/Band.jsx";
 import {
-  currentSubscription, disablePush, enablePush, loadDevices, pushNeedsInstall, pushSupported, removeDevice,
+  currentSubscription, disablePush, enablePush, loadDevices, pushNeedsInstall, pushSupported, removeDevice, sendTestPush,
 } from "../../lib/push.js";
 import {
   groupCode, loadAthleteGroups, loadConnections, loadHealthDays, newToken, removeConnection, telegramCode, telegramInfo, unlinkGroup,
@@ -56,6 +56,11 @@ function PushCard() {
     try { await fn(); } catch (e) { setError(PUSH_ERRORS[e?.message] || "Non sono riuscito ad attivarle. Riprova."); }
     await refresh(); setBusy(false);
   };
+  const [test, setTest] = useState("");
+  const sendTest = async () => {
+    setError("");
+    try { await sendTestPush(); setTest("wait"); setTimeout(() => setTest(""), 20000); } catch { setError("Non sono riuscito a mandare la prova. Riprova."); }
+  };
   const others = (devices || []).filter(d => d.endpoint !== here);
   return (
     <section className="hf-card conn-card" aria-labelledby="conn-push">
@@ -67,13 +72,20 @@ function PushCard() {
       <p className="muted">Messaggi, appuntamenti e fine del recupero anche con l'app chiusa o il telefono bloccato. Con un iPhone arrivano anche su Apple Watch.</p>
       {pushNeedsInstall() ? (
         <div className="notice">
-          Su iPhone le notifiche arrivano solo all'app installata: in Safari tocca <Share size={16} aria-label="Condividi" />, poi
-          <strong> Aggiungi alla schermata Home</strong> <SquarePlus size={16} aria-hidden="true" />, apri l'app dall'icona e torna qui.
+          Su iPhone le notifiche arrivano solo all'app aggiunta alla schermata Home, da Chrome o da Safari:
+          tocca <Share size={16} aria-label="Condividi" /> (in Chrome è in alto a destra, nella barra dell'indirizzo; in Safari in basso),
+          poi <strong>Aggiungi alla schermata Home</strong> <SquarePlus size={16} aria-hidden="true" />. Apri l'app dall'icona e torna qui.
         </div>
       ) : !pushSupported() ? (
         <div className="notice warning">{PUSH_ERRORS.unsupported}</div>
       ) : here ? (
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => act(disablePush)}>Disattiva su questo dispositivo</button>
+        <>
+          <button type="button" className="btn lg block" disabled={busy || test === "wait"} onClick={sendTest}>
+            {test === "wait" ? "Arriva tra pochi secondi…" : "Manda una notifica di prova"}
+          </button>
+          {test === "wait" && <p className="muted small">Blocca il telefono adesso: la notifica arriva entro 15 secondi, anche sul Watch.</p>}
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => act(disablePush)}>Disattiva su questo dispositivo</button>
+        </>
       ) : (
         <button type="button" className="btn lg block" disabled={busy} onClick={() => act(enablePush)}>{busy ? "Attivo…" : "Attiva su questo dispositivo"}</button>
       )}
