@@ -114,8 +114,8 @@ export default function AthletePlan() {
   // Scorciatoie della settimana (vocale 30/11): menu che ripete gli alimenti, spesa da quel menu, cucina.
   const kitchen = (
     <div className="plan-shortcuts">
-      {[["/cucina/menu", CalendarDays, "Menu della settimana", "Meno alimenti, spesa più corta"],
-        ["/cucina/spesa", ShoppingBasket, "Lista della spesa", "Per reparto, da spuntare"],
+      {[["/cucina/prep", CalendarDays, "Meal prep", "Scegli pasti e alimenti, cucina in una volta"],
+        ["/cucina/spesa", ShoppingBasket, "Lista della spesa", "Scegli pasti e quantità, poi spunta"],
         ["/cucina", ChefHat, "Cucina", "Meal prep, crudo e cotto"]].map(([to, Icon, title, detail]) => (
         <Link key={to} to={to} className="kitchen-tile">
           <span className="row-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.5} /></span>

@@ -155,3 +155,74 @@
 html:has(.rt-card) .gym { padding-top: 205px; }
 html:has(.rt-pill) .gym { padding-top: 40px; }
 .timer-settings input[type="range"] { accent-color: var(--accent); }
+
+/* ------------------------------------------------------------------ Cucina rifatta (5/12): poche righe, tutto in liste iOS */
+.kitchen-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.kitchen-grid .hf-tile:first-child { grid-column: 1 / -1; min-height: 120px; }
+@media (min-width: 900px) { .kitchen-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kitchen-grid .hf-tile:first-child { grid-column: auto; } }
+.tomorrow-card { grid-template-columns: auto minmax(0, 1fr) auto; display: grid; align-items: center; gap: 0.75rem; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.tomorrow-card strong { font-weight: 600; }
+.sheet .kitchen-tomorrow { background: none !important; color: var(--text) !important; padding: 0; border: 0; box-shadow: none; }
+.sheet .kitchen-tomorrow .section-head h2 { display: none; }
+.sheet .kitchen-tomorrow .chip { color: var(--text) !important; }
+.hf-card-title { margin: 0; font-size: 1rem; font-weight: 600; }
+.rc-chips { display: flex; gap: 0.5rem; margin-inline: -1.1rem; padding: 0.25rem 1.1rem 0.15rem; }
+.rc-chips .chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; }
+.cook-row { align-items: flex-start !important; padding-block: 0.75rem !important; }
+.cook-row .ios-label strong { font-weight: 600; }
+.cook-note { color: var(--text) !important; opacity: 0.75; font-style: italic; }
+.cook-side { display: grid; justify-items: end; gap: 1px; text-align: right; white-space: nowrap; }
+.cook-side .num { font-size: 1.05rem; font-weight: 600; }
+.cook-side small { font-size: 0.75rem; color: var(--text-2); }
+.empty-state { display: grid; justify-items: center; gap: 0.35rem; padding: 2rem 1rem; text-align: center; color: var(--text-2); }
+.empty-state strong { color: var(--text); font-weight: 600; }
+.seg.sm { min-height: 36px; padding: 2px; }
+.seg.sm .seg-btn { min-height: 32px; padding: 0 0.85rem; font-size: 0.88rem; }
+.ios-details summary { cursor: pointer; padding: 0.5rem 0.25rem; color: var(--accent); font-weight: 600; font-size: 0.92rem; list-style: none; }
+.ios-details summary::-webkit-details-marker { display: none; }
+:root[data-theme="dark"] .ios-details summary { color: var(--text); }
+
+/* Scelta pasti (meal prep e spesa) */
+.mp { display: grid; gap: 0.6rem; }
+.mp-tools { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; }
+.mp-tools .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; min-height: 38px; background: var(--surface); }
+.mp-slot + .mp-slot { box-shadow: inset 0 1px 0 var(--ios-sep); }
+.mp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.55rem 0.75rem 0.55rem 1rem; }
+.mp-title { display: grid; gap: 1px; min-width: 0; padding: 0.2rem 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.mp-title:disabled { cursor: default; }
+.mp-title strong { font-weight: 600; font-size: 0.98rem; }
+.mp-title small { font-size: 0.8rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-slot.off .mp-title strong { color: var(--text-2); }
+.mp-edit { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 0.8rem; font-weight: 600; color: var(--accent); }
+.mp-edit .up { transform: rotate(180deg); }
+:root[data-theme="dark"] .mp-edit { color: var(--text); }
+.mp-foods { display: grid; gap: 0.5rem; padding: 0 1rem 0.9rem; }
+.mp-food { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.mp-select { position: relative; display: block; min-width: 0; }
+.mp-select select { width: 100%; min-height: 44px; padding: 0 2rem 0 0.75rem; border: 0; border-radius: 12px; background: var(--ios-fill, var(--surface-2)); color: var(--text);
+  font: 500 0.92rem var(--font); appearance: none; -webkit-appearance: none; text-overflow: ellipsis; }
+.mp-select svg { position: absolute; right: 0.6rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-2); }
+.mp-fixed { min-height: 44px; display: flex; align-items: center; padding: 0 0.75rem; font-size: 0.92rem; color: var(--text-2); }
+.mp-food .stepper-ios input { width: 3.2rem; }
+
+/* Spesa */
+.shop-progress { display: grid; gap: 0.35rem; padding: 0.85rem 1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); font-size: 0.9rem; color: var(--text-2); }
+.shop-progress strong { color: var(--text); font-size: 1.1rem; }
+.shop-row.done .ios-label { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.shop-add .ios-row { gap: 0.6rem; color: var(--text-2); }
+.shop-add .ios-input { text-align: left; }
+.shopping .ios-header { margin-top: 0.4rem; }
+
+/* Contenitori del meal prep */
+.boxes { list-style: none; padding: 0; }
+.box-row { display: grid; gap: 2px; padding: 0.7rem 1rem; }
+.box-row + .box-row { box-shadow: inset 0 1px 0 var(--ios-sep); }
+.box-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.box-head strong { font-weight: 600; font-size: 0.95rem; }
+.box-row small { font-size: 0.82rem; color: var(--text-2); line-height: 1.4; }
+.box-row.done { opacity: 0.55; }
+.cook-form .ios-label { flex: 1 0 auto; }
+.cook-form .ios-input { flex: 0 1 50%; min-width: 0; }
+.mp-food .stepper-ios button { width: 34px; min-width: 34px; height: 36px; }
+.mp-food .stepper-ios input { width: 2.6rem; }
+.mp-food .stepper-suffix { font-size: 0.75rem; }

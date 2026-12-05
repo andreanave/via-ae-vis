@@ -22,7 +22,7 @@ export function tomorrowTips({ content, day, picks = new Map(), habits = new Map
     const ready = preps.flatMap(p => portionsFor(p, day, meal.key));
     if (ready.length) {
       tips.push({ id: `prep:${meal.key}`, kind: "prep", title: `${meal.name}: porzione pronta`,
-        detail: ready.map(r => `${r.name} ${r.cooked} g da cotto`).join(", ") });
+        detail: ready.map(r => (r.cooked ? `${r.name} ${r.cooked} g da cotto` : `${r.name} ${r.raw} g da crudo`)).join(", ") });
     }
     const readyNames = new Set(ready.map(r => r.name));
     const toCook = [];
@@ -32,7 +32,7 @@ export function tomorrowTips({ content, day, picks = new Map(), habits = new Map
       if (!y) continue;
       if (y.thaw) thaw.add(c.name);
       if (y.soak) soak.add(c.name);
-      if (!readyNames.has(c.name)) toCook.push(`${c.name} ${grams} g crudi (circa ${cookedFromRaw(grams, y.factor)} g cotti)`);
+      if (!readyNames.has(c.name)) toCook.push(`${c.name} ${grams} g crudi`);
     }
     if (toCook.length) {
       const out = away.has(meal.name.trim().toLowerCase());
