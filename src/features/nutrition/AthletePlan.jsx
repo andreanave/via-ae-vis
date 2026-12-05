@@ -9,6 +9,8 @@ import { buildDay, mealTime, toMinutes } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
+import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
+import { supabase } from "../../lib/supabase.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
@@ -109,6 +111,9 @@ export default function AthletePlan() {
       if (!active) return;
       const plan = plans.find(p => p.status === "active") || null;
       setData({ plan, plans: plans.filter(p => p.source_path), logs, times });
+      // Orari degli integratori per le notifiche push (anche da qui, oltre che dalla home); mai quando il coach assiste.
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.id === actor.id) { try { syncSupplementPushes(actor.id, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ } }
       setDayKey(plan ? dayTypeFor(plan.content, new Date())?.key : null);
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
