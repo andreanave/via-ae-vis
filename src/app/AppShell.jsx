@@ -1,18 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useSwipe } from "../ui/useSwipe.js";
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, LogOut, Menu, MessageCircle, Moon, ShieldCheck, Sun, SunMoon, Users, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
-import { applyTheme, loadThemePreference, nextTheme, setStudioAccent, themeLabel } from "../ui/theme.js";
+import { setStudioAccent } from "../ui/theme.js";
+import ThemePicker from "../ui/ThemePicker.jsx";
+import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 
-const ThemeIcon = { dark: Moon, light: Sun, system: SunMoon };
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
 function useAthleteModules(athleteId, enabled) {
@@ -43,9 +45,7 @@ export default function AppShell() {
   const { brand } = useBrand();
   const unread = useUnreadCount(actor.id, !actor.assisting);
   const navigate = useNavigate();
-  const [theme, setTheme] = useState(loadThemePreference());
   useEffect(() => { setStudioAccent(brand?.accent); return () => setStudioAccent(null); }, [brand?.accent]);
-  const cycleTheme = () => { const next = nextTheme(theme); applyTheme(next); setTheme(next); };
   const isProfessional = actor.role === "professional" || actor.isMaster;
   const exitAssist = () => { stop(); navigate("/gestione"); };
   const modules = useAthleteModules(actor.id, !isProfessional);
@@ -54,7 +54,18 @@ export default function AppShell() {
   const focused = ["/allenamento/seduta/", "/checkin/", "/settimanale"].some(p => pathname.startsWith(p));
   const showTabs = !isProfessional && !focused;
   const tabs = TABS.filter(t => !t.module || !modules || modules.has(t.module));
+  // Pallino sulla scheda Nutrizione quando c'è un integratore da prendere.
+  const suppsDue = useSupplementDue(actor.id, !isProfessional && !actor.assisting, pathname);
 
+  // Scorrimento col dito: sulle schede dell'atleta si passa alla scheda accanto; dal bordo sinistro si torna indietro.
+  const mainRef = useRef(null);
+  const tabIndex = tabs.findIndex(t => t.to === pathname);
+  const goTab = dir => { if (!isProfessional && tabIndex >= 0 && tabs[tabIndex + dir]) navigate(tabs[tabIndex + dir].to); };
+  useSwipe(mainRef, {
+    onLeft: () => goTab(1),
+    onRight: () => goTab(-1),
+    onEdgeBack: () => { if (!TAB_ROOTS.includes(pathname) && window.history.length > 1) navigate(-1); },
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
   // Sezioni del professionista: barra laterale su computer, pannello a comparsa su telefono.
@@ -71,7 +82,6 @@ export default function AppShell() {
     { to: "/cucina", label: "Cucina", icon: CookingPot },
   ];
   const nav = isProfessional ? proNav : [...tabs, ...athleteExtra];
-  const Theme = ThemeIcon[theme];
   const navLinks = (
     <>
       {nav.map(({ to, label, icon: Icon, end }) => (
@@ -87,7 +97,8 @@ export default function AppShell() {
         <Bell strokeWidth={1.6} aria-hidden="true" /><span>Notifiche</span>
         {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
       </NavLink>
-      <button type="button" className="side-link" onClick={cycleTheme}><Theme strokeWidth={1.6} aria-hidden="true" /><span>{themeLabel[theme]}</span></button>
+      <NavLink className="side-link" to="/collegamenti"><Link2 strokeWidth={1.6} aria-hidden="true" /><span>Collegamenti</span></NavLink>
+      <ThemePicker className="side" />
       <button type="button" className="side-link" onClick={signOut}><LogOut strokeWidth={1.6} aria-hidden="true" /><span>Esci</span></button>
     </>
   );
@@ -121,7 +132,7 @@ export default function AppShell() {
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
         <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}</nav>
       </Sheet>
-      <main className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
+      <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {!isProfessional && TAB_ROOTS.includes(pathname) && <div className="home-profile"><ProfileMenu unread={unread} /></div>}
         <div className="route" key={pathname.split("/").slice(0, 2).join("/")}><Outlet /></div>
@@ -131,7 +142,8 @@ export default function AppShell() {
           {tabs.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
-              <span>{label}</span>
+              <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}</span>
+              {to === "/alimentazione" && suppsDue > 0 && <i className="tab-badge num" aria-hidden="true">{suppsDue}</i>}
             </NavLink>
           ))}
         </nav>

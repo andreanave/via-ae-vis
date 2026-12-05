@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseFiberPlan } from "../src/lib/fiber/parseFiber.js";
-import { OTHER_DAY, buildDay, counterpart, effectiveMeal, mealSummary, mealTime, mealTimeKey, pickNow, timesChosen, toMinutes, weekStart } from "../src/lib/dayPlan.js";
+import { OTHER_DAY, buildDay, counterpart, effectiveMeal, mealSummary, mealTime, mealTimeKey, pickNow, supplementReminders, timesChosen, toMinutes, weekStart } from "../src/lib/dayPlan.js";
 
 const content = parseFiberPlan(readFileSync("tests/fixtures/fiber-finto.txt", "utf8"), { fileName: "3-Prova-Alimentazione-da-2-Marzo-27.pdf" });
 const monday = new Date("2027-03-08T09:00:00"); // giorno A nel piano finto
@@ -75,6 +75,39 @@ describe("giornata", () => {
     const rest = buildDay({ content, date: monday, training: { kind: "rest" } }).items;
     expect(rest.some(i => /intra/i.test(i.title))).toBe(false);
     expect(rest.some(i => i.kind === "training")).toBe(false);
+  });
+});
+
+describe("pasti dati per fatti", () => {
+  it("passato l'orario il pasto conta come mangiato, se non è segnato saltato", () => {
+    const { items } = buildDay({ content, date: monday, now: at(14) });
+    const meals = items.filter(i => i.kind === "meal");
+    expect(meals.filter(i => toMinutes(i.time) <= 14 * 60).every(i => i.done)).toBe(true);
+    expect(meals.filter(i => toMinutes(i.time) > 14 * 60).some(i => i.done)).toBe(false);
+    const first = meals[0];
+    const logs = [{ kind: "meal", item_key: first.meal.key, status: "skipped", choices: {}, note: "fuori casa" }];
+    const again = buildDay({ content, date: monday, now: at(14), logs }).items.find(i => i.id === first.id);
+    expect(again.done).toBe(false);
+    expect(again.skipped).toBe(true);
+    expect(again.edited).toBe(true);
+  });
+});
+
+describe("promemoria integratori", () => {
+  it("divide gli integratori in da prendere, più tardi e presi", () => {
+    const sups = [
+      { kind: "supplement", id: "a", time: "08:00", done: false },
+      { kind: "supplement", id: "b", time: "12:20", done: false },
+      { kind: "supplement", id: "c", time: "23:00", done: false },
+      { kind: "supplement", id: "d", time: "07:30", done: true },
+      { kind: "meal", id: "m", time: "08:00", done: false },
+    ];
+    const r = supplementReminders(sups, at(12));
+    expect(r.due.map(s => s.id)).toEqual(["a", "b"]);
+    expect(r.due[0].late).toBe(240);
+    expect(r.later.map(s => s.id)).toEqual(["c"]);
+    expect(r.taken.map(s => s.id)).toEqual(["d"]);
+    expect(r.total).toBe(4);
   });
 });
 

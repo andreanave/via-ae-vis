@@ -1,0 +1,138 @@
+/* Dettagli come HubFit (Nave, 4/12 sera: "lo stile dei pulsanti, le ombre, le grafiche").
+   Stessa palette di Via ae Vis; cambiano forme e profondità:
+   - pulsanti rettangolari con angoli di 12px (non più a pillola), ombra sottile, bordo a filo;
+   - schede con un filo di contorno e un'ombra lunga e morbida che le stacca dal fondo;
+   - campi bianchi con bordo sottile e alone verde quando sono attivi;
+   - selettori a schede su fondo grigio chiaro, la voce scelta è una tessera bianca in rilievo;
+   - etichette e conteggi piccoli con angoli di 6px;
+   - barra laterale chiara su computer, voce attiva su grigio, icone sottili.
+   Caricato per ultimo. */
+:root {
+  --ring: 0 0 0 1px rgb(20 20 19 / 0.07);
+  --shadow-card: 0 0 0 1px rgb(20 20 19 / 0.06), 0 1px 2px rgb(20 20 19 / 0.04), 0 14px 30px -20px rgb(20 20 19 / 0.28);
+  --shadow-float: 0 0 0 1px rgb(20 20 19 / 0.07), 0 2px 4px rgb(20 20 19 / 0.04), 0 24px 50px -24px rgb(20 20 19 / 0.38);
+  --shadow-btn: 0 0 0 1px rgb(20 20 19 / 0.08), 0 1px 2px rgb(20 20 19 / 0.06);
+  --r-btn: 12px;
+  --card-radius: 18px;
+  --side-bg: var(--surface);
+  --side-fg: var(--text);
+  --side-hover: rgb(20 20 19 / 0.04);
+  --side-active: rgb(20 20 19 / 0.06);
+}
+:root[data-theme="dark"] {
+  --ring: 0 0 0 1px rgb(255 255 255 / 0.08);
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06), 0 14px 30px -20px rgb(0 0 0 / 0.8);
+  --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 50px -24px rgb(0 0 0 / 0.9);
+  --shadow-btn: 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ring: 0 0 0 1px rgb(255 255 255 / 0.08);
+    --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06), 0 14px 30px -20px rgb(0 0 0 / 0.8);
+    --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 50px -24px rgb(0 0 0 / 0.9);
+    --shadow-btn: 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+}
+
+/* ------------------------------------------------------------------ Pulsanti */
+.btn { border-radius: var(--r-btn); font-weight: 600; letter-spacing: -0.01em; gap: 0.45rem; }
+.btn.sm { border-radius: 10px; }
+.btn:not(.secondary):not(.ghost):not(.link):not(.on-band):not(.on-hero) {
+  border: 1px solid color-mix(in srgb, var(--accent) 80%, #000);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 3px rgb(20 20 19 / 0.16), 0 1px 2px -1px rgb(20 20 19 / 0.16);
+}
+.btn:not(.secondary):not(.ghost):not(.link):not(.on-band):not(.on-hero):hover { background: color-mix(in srgb, var(--accent) 90%, #000); }
+.btn.ghost { background: var(--surface); border: 0; box-shadow: var(--shadow-btn); }
+.btn.ghost:hover { background: var(--surface); box-shadow: 0 0 0 1px rgb(20 20 19 / 0.14), 0 2px 6px -2px rgb(20 20 19 / 0.14); }
+.btn.secondary { border: 0; background: rgb(20 20 19 / 0.05); box-shadow: none; }
+:root[data-theme="dark"] .btn.secondary { background: rgb(255 255 255 / 0.07); }
+.btn.secondary:hover { background: rgb(20 20 19 / 0.08); }
+.btn.on-band, .hf-band .btn.ghost { border-radius: var(--r-btn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-accent) 18%, transparent); }
+.btn.on-hero { border-radius: var(--r-btn); }
+.btn:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent) !important; }
+.icon-btn { border-radius: 10px; }
+.icon-btn:hover { background: var(--surface); border-color: transparent; box-shadow: var(--shadow-btn); }
+.step-btn { border-radius: var(--r-btn); border: 0; box-shadow: var(--shadow-btn); }
+.round-btn { border: 0; box-shadow: var(--shadow-btn); background: var(--surface); }
+
+/* ------------------------------------------------------------------ Campi */
+.input { border-radius: var(--r-btn); border: 1px solid var(--border); box-shadow: 0 1px 2px rgb(20 20 19 / 0.04); }
+.input:hover { border-color: var(--border-strong); }
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.search-pill { border-radius: var(--r-btn); background: var(--surface); box-shadow: var(--shadow-btn); }
+.search-pill.as-button { border: 0; border-radius: var(--r-btn); box-shadow: var(--shadow-btn); }
+.check { border-radius: 6px; }
+.check:checked { background: var(--accent); border-color: var(--accent); }
+.check:checked::after { border-color: var(--on-accent); }
+
+/* ------------------------------------------------------------------ Selettori a schede */
+.seg { padding: 3px; gap: 2px; border: 0; border-radius: 12px; background: rgb(20 20 19 / 0.05); }
+:root[data-theme="dark"] .seg { background: rgb(255 255 255 / 0.06); }
+.seg-btn { border-radius: 9px; color: var(--text-2); font-weight: 600; }
+.seg-btn:hover { color: var(--text); }
+.seg-btn[aria-selected="true"], .seg-btn[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px rgb(20 20 19 / 0.06), 0 1px 3px rgb(20 20 19 / 0.12); }
+.seg.seg-3 { border-radius: 14px; }
+.seg.seg-3 .seg-btn { border-radius: 11px; }
+.hf-band .seg { border-radius: 12px; }
+.hf-band .seg-btn { border-radius: 9px; }
+.seg-scale button { border-radius: 10px; }
+.seg-scale button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+
+/* ------------------------------------------------------------------ Etichette, conteggi, avvisi */
+.chip { border-radius: 10px; border: 0; box-shadow: var(--shadow-btn); }
+.chip.on, .chips .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.badge { border-radius: 6px; }
+.pill-tag, .status-pill, .origin-badge, .reason { border-radius: 6px; }
+.notice { border-radius: 12px; box-shadow: inset 0 0 0 1px rgb(20 20 19 / 0.05); }
+.hf-row.next .hf-row-text strong::after { border-radius: 6px; }
+
+/* ------------------------------------------------------------------ Schede e pannelli */
+.panel, .card, .hf-card, .hf-tile, .agenda-side, .editor-card, .plan-meal, .next-appt, .coach-stats > div, .week-kpis, .kpis .kpi { box-shadow: var(--shadow-card); border: 0; }
+.hf-tile:hover { box-shadow: var(--shadow-float); }
+.panel-title > svg:first-child, .hf-head-icon {
+  background: transparent !important; padding: 0; width: 22px; height: 22px; color: var(--accent);
+}
+.hf-head-icon svg { width: 20px; height: 20px; }
+.hf-head-icon.alt { color: var(--c-fat); }
+.hf-tile .hf-head-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--tint) !important; }
+.sheet { box-shadow: var(--shadow-float); }
+.athlete-items a { box-shadow: var(--shadow-card); border-radius: 14px; }
+.athlete-items li + li a { border-radius: 14px; }
+.athlete-items a:hover { box-shadow: var(--shadow-float); }
+.athlete-items a[aria-current="page"] { box-shadow: 0 0 0 1.5px var(--accent), 0 14px 30px -20px rgb(20 20 19 / 0.28); }
+.lines > a:hover, .lines > li > a:hover { background: rgb(20 20 19 / 0.025); }
+.hf-band .coach-stats > div { box-shadow: none; }
+
+/* ------------------------------------------------------------------ Barra in basso (telefono) */
+.tabbar { border-radius: 24px; padding: 6px; box-shadow: var(--shadow-float); }
+.tabbar a { border-radius: 18px; }
+.tabbar a.active { background: rgb(20 20 19 / 0.06); }
+:root[data-theme="dark"] .tabbar a.active { background: rgb(255 255 255 / 0.08); }
+
+/* ------------------------------------------------------------------ Barra laterale chiara (computer) */
+@media (min-width: 900px) {
+  .sidebar { border-right: 1px solid var(--border); gap: 1.25rem; }
+  .sidebar .brand-mark { background: var(--accent); color: var(--on-accent); }
+  .sidebar .side-link { min-height: 40px; border-radius: 10px; color: var(--text-2); font-size: 0.92rem; }
+  .sidebar .side-link svg { width: 18px; height: 18px; opacity: 1; }
+  .sidebar .side-link:hover { color: var(--text); }
+  .sidebar .side-link.active { color: var(--text); }
+  .sidebar .side-link.active svg { color: var(--accent); }
+  .sidebar .side-link.active::before { display: none; }
+  .sidebar .badge { background: var(--accent); color: var(--on-accent); border-radius: 6px; }
+  .side-bottom { border-top-color: var(--border); }
+  .side-user .avatar.sm { background: var(--tint-2); color: var(--text); }
+  :root[data-theme="dark"] .sidebar .side-link.active svg { color: var(--text); }
+}
+
+/* Altre scelte che erano su nero: ora tessera bianca su grigio o verde pieno */
+.subnav { gap: 2px; padding: 3px; border: 0; border-radius: 12px; background: rgb(20 20 19 / 0.05); }
+:root[data-theme="dark"] .subnav { background: rgb(255 255 255 / 0.06); }
+.subnav button { border-radius: 9px; color: var(--text-2); }
+.subnav button[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px rgb(20 20 19 / 0.06), 0 1px 3px rgb(20 20 19 / 0.12); }
+.week-tab { border-radius: 8px; }
+.week-tab[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px rgb(20 20 19 / 0.06), 0 1px 3px rgb(20 20 19 / 0.12); }
+.day-chip { border-radius: 10px; border: 0; background: var(--surface); box-shadow: var(--shadow-btn); font-family: var(--font); }
+.day-chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.brand-mark { background: var(--accent); color: var(--on-accent); }
+.progress.thin > span { background: var(--accent); }

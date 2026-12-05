@@ -138,3 +138,14 @@ describe("note per esercizio, macchinari e riscaldamento (4/12)", () => {
     await expect(rows("athlete", `insert into machine_settings (athlete_id, exercise_key, body, updated_by) values ('${ids.athlete}', 'panca', 'x', '${ids.coach}')`)).rejects.toThrow();
   });
 });
+
+describe("gruppo muscolare degli esercizi", () => {
+  it("il coach lo imposta, gli altri professionisti non vedono il suo catalogo", async () => {
+    const [ex] = await rows("coach", `insert into exercises (owner_id, name, muscle_group) values ('${ids.coach}', 'Croci ai cavi', 'Pettorali') returning id, muscle_group`);
+    expect(ex.muscle_group).toBe("Pettorali");
+    await rows("coach", `update exercises set muscle_group = 'Deltoidi' where id = '${ex.id}'`);
+    expect((await rows("coach", `select muscle_group from exercises where id = '${ex.id}'`))[0].muscle_group).toBe("Deltoidi");
+    expect(await rows("other", `select id from exercises where id = '${ex.id}'`)).toHaveLength(0);
+    await expect(rows("coach", `update exercises set muscle_group = '' where id = '${ex.id}'`)).rejects.toThrow();
+  });
+});

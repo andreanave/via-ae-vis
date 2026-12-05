@@ -41,8 +41,9 @@ export const planForDay = ({ day, program, sessions, logs, overrides }) => {
   const today = logs.filter(l => l.performed_on === day);
   const open = today.find(l => l.status === "in_progress");
   if (open) return { kind: "resume", workout: open, session: sessions.find(s => s.id === open.session_id) || null };
-  const finished = today.find(l => l.status === "done");
-  if (finished) return { kind: "done", workout: finished };
+  // Più sedute nello stesso giorno: tutte quelle fatte, l'ultima come riferimento.
+  const finished = today.filter(l => l.status === "done").sort((a, b) => (a.finished_at || "").localeCompare(b.finished_at || ""));
+  if (finished.length) return { kind: "done", workout: finished[finished.length - 1], workouts: finished };
   const skipped = today.find(l => l.status === "skipped");
   if (skipped) return { kind: "skipped", workout: skipped, session: nextSession(sessions, logs, program.id) };
   const training = isTrainingDay(day, program.training_weekdays, overrides);

@@ -1,0 +1,84 @@
+// Avvisi fuori dall'app: notifiche push (iPhone, Android, computer; su Apple Watch arrivano dall'iPhone) e Telegram.
+//  - ?azione=chiave: chiave pubblica VAPID per iscrivere il dispositivo.
+//  - ?azione=invia: la chiama pg_cron solo quando c'è qualcosa da mandare (vedi avvisi_pending nel database).
+// Solo titolo e link: il testo degli avvisi resta nell'app (dati personali).
+// Segreti: VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY (li crea la action functions.yml), TELEGRAM_BOT_TOKEN.
+import { json, rpc } from "../_shared/rpc.ts";
+import { sendPush } from "../_shared/webpush.js";
+
+const APP_URL = Deno.env.get("APP_URL") || "https://andreanave.github.io/via-ae-vis/";
+const VAPID = {
+  publicKey: Deno.env.get("VAPID_PUBLIC_KEY") || "",
+  privateKey: Deno.env.get("VAPID_PRIVATE_KEY") || "",
+  subject: APP_URL,
+};
+const TG = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" };
+
+type Sub = { endpoint: string; p256dh: string; auth: string };
+const hashLink = (link: string) => `#${link.startsWith("/") ? link : "/" + link}`;
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+async function pushAll(subs: Sub[], message: Record<string, unknown>, ok: string[], gone: string[], ttl = 3600) {
+  if (!VAPID.privateKey) return;
+  await Promise.all(subs.map(async s => {
+    try {
+      const status = await sendPush(s, message, VAPID, { ttl });
+      if (status === 404 || status === 410) gone.push(s.endpoint);
+      else if (status >= 200 && status < 300) ok.push(s.endpoint);
+      else console.error("push", status, new URL(s.endpoint).host);
+    } catch (e) {
+      console.error("push", (e as Error).message.slice(0, 120));
+    }
+  }));
+}
+
+async function telegram(chat: number, title: string, link: string) {
+  if (!TG) return;
+  await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chat,
+      text: `<b>${escapeHtml(title)}</b>`,
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: [[{ text: "Apri nell'app", url: APP_URL + hashLink(link) }]] },
+    }),
+  }).catch(e => console.error("telegram", (e as Error).message.slice(0, 120)));
+}
+
+async function sendAll() {
+  const ok: string[] = [];
+  const gone: string[] = [];
+  // Fine recupero: subito, scade dopo 5 minuti (non serve più).
+  const timers = await rpc<{ title: string; body: string; url: string; tag: string; subs: Sub[] }[]>("rest_push_due", {});
+  await Promise.all(timers.map(t => pushAll(t.subs, { title: t.title, body: t.body, url: hashLink(t.url), tag: t.tag }, ok, gone, 300)));
+
+  // Integratori all'ora: valgono per mezz'ora.
+  const supps = await rpc<{ title: string; body: string; url: string; tag: string; subs: Sub[] }[]>("supplement_push_due", {});
+  await Promise.all(supps.map(t => pushAll(t.subs, { title: t.title, body: t.body, url: hashLink(t.url), tag: t.tag }, ok, gone, 1800)));
+
+  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; subs: Sub[] }[]>("notify_due", { lim: 50 });
+  await Promise.all(due.map(async n => {
+    await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id }, ok, gone);
+    if (n.chat_id) await telegram(n.chat_id, n.title, n.link);
+  }));
+  if (due.length) await rpc("telegram_mark_sent", { ids: due.map(n => n.id) });
+  if (ok.length || gone.length) await rpc("push_result", { ok, gone });
+  return { timers: timers.length, supplements: supps.length, notifications: due.length, gone: gone.length };
+}
+
+Deno.serve(async req => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  const action = new URL(req.url).searchParams.get("azione");
+  try {
+    if (action === "chiave") {
+      return new Response(JSON.stringify({ key: VAPID.publicKey || null }), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
+    if (action === "invia") return json(await sendAll());
+    return json({ error: "Azione sconosciuta" }, 400);
+  } catch (e) {
+    console.error("avvisi", (e as Error).message.slice(0, 200));
+    return json({ ok: false }, 500);
+  }
+});

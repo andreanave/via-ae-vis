@@ -3,6 +3,7 @@ import { supabase } from "../../lib/supabase.js";
 import { buildDay } from "../../lib/dayPlan.js";
 import { weekEndFor } from "../../lib/checkinMath.js";
 import { todayIso } from "../../lib/format.js";
+import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { planForDay } from "../../lib/trainingRotation.js";
 import { loadEntries, loadSettings, loadWeekly } from "../checkin/checkinApi.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
@@ -40,6 +41,11 @@ export function useAthleteDay(athleteId) {
           weekly: { enabled: config.weekly.length > 0 && (end === day || weekly?.status === "draft"), done: weekly?.status === "confirmed" },
         };
       }
+      // Integratori all'ora giusta con una push: solo per il proprio account (non quando il coach assiste).
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.id === athleteId) {
+        try { syncSupplementPushes(athleteId, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ }
+      }
       if (active) setState({ links, plan, checkin, logs, times, modules: new Set(links.flatMap(l => l.modules || [])) });
     })().catch(() => active && setState(s => s || { links: [], plan: null, checkin: null, logs: [], times: {}, modules: new Set() }));
     return () => { active = false; };
@@ -48,7 +54,7 @@ export function useAthleteDay(athleteId) {
   let trainingItem = null;
   if (training.program) {
     const p = planForDay({ day: todayIso(), program: training.program, sessions: training.program.sessions, logs: training.workouts, overrides: training.overrides || [] });
-    const name = p.workout?.session_name || p.session?.name || "";
+    const name = p.workouts?.length > 1 ? p.workouts.map(w => w.session_name).join(" + ") : p.workout?.session_name || p.session?.name || "";
     trainingItem = {
       kind: p.kind,
       label: `Allenamento${name ? ` · ${name}` : ""}`,

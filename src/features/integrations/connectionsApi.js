@@ -1,0 +1,68 @@
+import { supabase } from "../../lib/supabase.js";
+import { FUNCTIONS_URL } from "../../lib/connections.js";
+
+export async function loadConnections() {
+  const { data, error } = await supabase.from("connections").select("id, kind, label, linked_at, created_at, last_used_at, pair_expires");
+  if (error) throw error;
+  return Object.fromEntries((data || []).map(c => [c.kind, c]));
+}
+
+export async function newToken(kind) {
+  const { data, error } = await supabase.rpc("connection_token", { k: kind });
+  if (error) throw error;
+  return data;
+}
+
+export async function telegramCode() {
+  const { data, error } = await supabase.rpc("telegram_pair_code");
+  if (error) throw error;
+  return data;
+}
+
+export async function removeConnection(kind) {
+  const { error } = await supabase.from("connections").delete().eq("kind", kind);
+  if (error) throw error;
+}
+
+// Nome del bot (o configured: false se il bot non è ancora attivo).
+export async function telegramInfo() {
+  try {
+    const res = await fetch(`${FUNCTIONS_URL}/telegram?azione=info`);
+    if (!res.ok) return { configured: false };
+    return await res.json();
+  } catch {
+    return { configured: false };
+  }
+}
+
+export async function loadHealthDays(athleteId, days = 14) {
+  const from = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const { data, error } = await supabase.from("health_daily").select("day, metric, value, source")
+    .eq("athlete_id", athleteId).gte("day", from).order("day", { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+// Atleti del coach con il loro gruppo Telegram (se collegato).
+export async function loadAthleteGroups(coachId) {
+  const [{ data: links, error }, { data: groups, error: e2 }] = await Promise.all([
+    supabase.from("care_links").select("id, athlete:profiles!care_links_athlete_id_fkey(id, full_name)")
+      .eq("professional_id", coachId).eq("status", "active"),
+    supabase.from("telegram_groups").select("care_link_id, title, linked_at, pair_expires"),
+  ]);
+  if (error || e2) throw error || e2;
+  const byLink = Object.fromEntries((groups || []).map(g => [g.care_link_id, g]));
+  return (links || []).map(l => ({ linkId: l.id, name: l.athlete?.full_name || "Atleta", group: byLink[l.id] || null }))
+    .sort((a, b) => a.name.localeCompare(b.name, "it"));
+}
+
+export async function groupCode(linkId) {
+  const { data, error } = await supabase.rpc("telegram_group_code", { link: linkId });
+  if (error) throw error;
+  return data;
+}
+
+export async function unlinkGroup(linkId) {
+  const { error } = await supabase.from("telegram_groups").delete().eq("care_link_id", linkId);
+  if (error) throw error;
+}

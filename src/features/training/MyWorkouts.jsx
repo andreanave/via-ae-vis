@@ -1,15 +1,15 @@
-import { Link } from "react-router-dom";
 import { useActor } from "../../lib/assist.jsx";
 import WorkoutHistory from "./WorkoutHistory.jsx";
-import { ChevronLeft } from "lucide-react";
+import Band from "../../ui/Band.jsx";
 
 export default function MyWorkouts() {
   const actor = useActor();
   return (
-    <section className="page narrow">
-      <Link to="/allenamento" className="back"><ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />Allenamento</Link>
-      <h1>Le mie sedute</h1>
-      <WorkoutHistory athleteId={actor.id} />
+    <section className="hf-page">
+      <Band back={{ to: "/allenamento", label: "Allenamento" }} eyebrow="Storico" title="Le mie sedute" />
+      <div className="hf-cards">
+        <div className="hf-card"><WorkoutHistory athleteId={actor.id} /></div>
+      </div>
     </section>
   );
 }

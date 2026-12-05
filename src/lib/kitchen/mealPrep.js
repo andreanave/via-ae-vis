@@ -1,7 +1,7 @@
 // Meal prep: cucinare in una volta gli alimenti di più giorni e sapere quanto pesa da cotto ogni porzione.
 import { componentGrams } from "../substitution.js";
 import { chosenComponents, planDays, addDays } from "./planDays.js";
-import { cookedFromRaw, foodKey, kitchenRound, yieldFor } from "./yields.js";
+import { foodKey, kitchenRound, yieldFor } from "./yields.js";
 
 const mealId = name => String(name || "").trim().toLowerCase();
 
@@ -56,10 +56,11 @@ export function buildPrep({ content, start, days, meals, picks = new Map(), habi
   return { items: [...items.values()], extras: [...extras.values()] };
 }
 
-// Peso da cotto di una porzione: dal peso cotto totale pesato dall'atleta, altrimenti dalla resa.
+// Peso da cotto di una porzione: si divide il cotto totale pesato dall'atleta in proporzione al crudo.
+// Finché il cotto non è pesato non c'è un numero (niente stime: richiesta di Nave del 5/12).
 export function portionCooked(item, portion) {
   if (item.cookedTotal > 0 && item.rawTotal > 0) return kitchenRound((portion.raw / item.rawTotal) * item.cookedTotal);
-  return cookedFromRaw(portion.raw, item.factor);
+  return null;
 }
 
 // Resa effettiva di un alimento della prep (pesata o stimata).
@@ -98,4 +99,4 @@ export function prepStatus(prep, logs = [], today) {
 }
 
 // Testo dei contenitori: "Mer · Pranzo: Riso basmati 250 g cotto, Petto di pollo 105 g cotto".
-export const containerLabel = m => m.foods.map(f => `${f.name} ${f.cooked} g`).join(", ");
+export const containerLabel = m => m.foods.map(f => (f.cooked ? `${f.name} ${f.cooked} g` : `${f.name} ${f.raw} g crudo`)).join(", ");

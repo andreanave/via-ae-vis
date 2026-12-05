@@ -50,7 +50,7 @@ const signed = v => (v === null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${M
 
 // Pannello "Sostituisci con un altro alimento": suggerimenti dello stesso gruppo e ricerca nel catalogo,
 // con la grammatura che dà lo stesso macronutriente principale dell'alimento del piano.
-export default function SubstitutePanel({ component, grams, onPick, onClose }) {
+export default function SubstitutePanel({ component, grams, onPick, onClose, inSheet = false }) {
   const [ref, setRef] = useState(undefined);
   const [suggestions, setSuggestions] = useState(null);
   const [q, setQ] = useState("");
@@ -118,7 +118,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose }) {
             Al posto di {component.name} {grams} g. La grammatura tiene uguali {MACRO_LABEL[mainBy(ref)]}
             {" "}(valori di riferimento: {ref.food.name}). Accanto vedi quanto cambiano le calorie del pasto.
           </p>
-          <input className="input" type="search" placeholder="Cerca un alimento nel catalogo" aria-label="Cerca un alimento nel catalogo"
+          <input className="input ios-search-input" type="search" placeholder="Cerca un alimento nel catalogo" aria-label="Cerca un alimento nel catalogo"
             value={q} onChange={e => setQ(e.target.value)} />
           {results !== null && (
             <ul className="sub-list" aria-label="Risultati">
@@ -135,7 +135,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose }) {
           )}
         </>
       )}
-      <button type="button" className="btn link" onClick={onClose}>Chiudi</button>
+      {!inSheet && <button type="button" className="btn link" onClick={onClose}>Chiudi</button>}
     </div>
   );
 }
