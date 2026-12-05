@@ -301,7 +301,7 @@ textarea.input { padding: 0.75rem 0.9rem; line-height: 1.5; resize: vertical; }
 .seg-btn { min-height: 40px; padding: 0 1rem; border: 0; border-radius: 999px; background: none; color: var(--text-2); font: 500 0.875rem var(--font); cursor: pointer; transition: background var(--ease), color var(--ease); }
 .seg-btn[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
 
-/* Palestra: tema scuro caldo (forzato da setGymMode), tap da 56px, numeri grandi in mono */
+/* Palestra: segue il tema scelto (chiaro, scuro o automatico), tap da 56px, numeri grandi in mono */
 .pre { white-space: pre-wrap; }
 .btn.sm { min-height: 44px; padding: 0 0.9rem; font-size: 0.9rem; }
 .gym { display: grid; gap: 1.75rem; max-width: 640px; margin: 0 auto; width: 100%; padding-bottom: 7rem; }
