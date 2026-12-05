@@ -15,6 +15,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import { recipeIdeas, scaleMacros, scaleQty } from "../../lib/recipes.js";
+import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -139,7 +140,7 @@ export default function MealPage() {
       } else {
         const m = effectiveMeal(base.plan.content, base.target, nextChoices);
         const pick = g => { const sw = customOf(nextChoices[g.key]); return sw ? customOption(sw) : g.options.find(o => o.key === nextChoices[g.key]) || g.options[0]; };
-        const names = m.groups.map(g => optionLabel(pick(g)));
+        const names = m.groups.map(g => textOf(nextChoices[g.key]) || optionLabel(pick(g)));
         if (nextChoices[OTHER_DAY]) names.unshift(`Pasto del giorno ${nextChoices[OTHER_DAY]}`);
         const saved = await saveMealLog({ athleteId: actor.id, day: today, key: base.target.key, name: base.target.name, planId: base.plan.id,
           status, choices: nextChoices, choiceNames: names, note: nextNote });
@@ -163,7 +164,7 @@ export default function MealPage() {
     ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
     : edited || swappedIn
       ? { icon: Pencil, tone: "edit", text: "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
-      : { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}. Tocca un alimento solo se cambi qualcosa.`, action: null };
+      : { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}. Spunta l\u2019alternativa che hai mangiato.`, action: null };
   const otherDays = !readOnly && !swappedIn ? (data.plan.content.dayTypes || []).filter(d => d.key !== dayType.key && d.meals.some(m => m.name === meal.name)) : [];
   const menuItems = actor.assisting || readOnly ? [] : [
     skipped ? { label: "L'ho fatto", icon: CircleCheck, onSelect: () => persist(choices, note, "done") }
@@ -218,25 +219,62 @@ export default function MealPage() {
       )}
       {!readOnly && <PrepPortionHint athleteId={actor.id} day={today} mealKey={meal.key} />}
 
-      <div className="ios-group meal-foods" role="list" aria-label="Alimenti">
+      <div className="meal-check">
         {meal.groups.map(g => {
           const current = chosen(g);
-          const alts = g.options.length - 1;
-          const canChange = !readOnly && !actor.assisting && (alts > 0 || swappable(planOption(g)) || Boolean(current.custom));
-          const body = (
-            <>
-              <span className="meal-food">
-                <strong>{optionLabel(current)}</strong>
-                {current.custom ? <small>Al posto di {current.custom.replaces.name} {current.custom.replaces.grams} g</small>
-                  : current.notes?.[0] ? <small>{current.notes[0]}</small> : null}
-              </span>
-              <span className="qty num">{optionQty(current)}</span>
-              {canChange && <span className="meal-change">{alts > 0 ? `${alts} alt.` : "Cambia"}<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></span>}
-            </>
+          const locked = readOnly || actor.assisting;
+          const canSwap = !locked && (swappable(planOption(g)) || Boolean(current.custom));
+          // Frutta e verdura: si scrive cosa si è mangiato (una mela, i fagiolini).
+          if (freeTextGroup(g)) {
+            return (
+              <section key={g.key} className="meal-check-group" aria-label={groupTitle(g)}>
+                <h3 className="ios-header">{groupTitle(g)}<span className="qty num">{optionQty(g.options[0])}</span></h3>
+                <div className="ios-group">
+                  <FreeText key={`${g.key}-${textOf(choices[g.key])}`} value={textOf(choices[g.key])} disabled={locked}
+                    placeholder={/verdur/i.test(optionLabel(g.options[0])) ? "Es. fagiolini, insalata" : "Es. una mela, un'arancia"}
+                    onSave={t => setChoice(g.key, t ? { text: t } : undefined)} />
+                </div>
+              </section>
+            );
+          }
+          // Lista da spuntare come nelle Note di iPhone: si spunta quello che si è mangiato.
+          const list = current.custom ? [...g.options, current] : g.options;
+          const single = list.length === 1;
+          return (
+            <section key={g.key} className="meal-check-group" aria-label={groupTitle(g)}>
+              <h3 className="ios-header">{groupTitle(g)}{!single && <span className="meal-check-hint">Spunta quello che hai mangiato</span>}</h3>
+              <div className="ios-group" role={single ? "list" : "radiogroup"} aria-label={groupTitle(g)}>
+                {list.map(o => {
+                  const selected = o.key === current.key;
+                  const warn = !o.custom && !single ? warning(o) : null;
+                  const body = (
+                    <>
+                      {!single && <span className={`ios-tick${selected ? " on" : ""}`} aria-hidden="true">{selected && <Check size={14} strokeWidth={3} />}</span>}
+                      <span className="meal-food">
+                        <strong>{optionLabel(o)}</strong>
+                        {o.custom ? <small>Al posto di {o.custom.replaces.name} {o.custom.replaces.grams} g</small>
+                          : o.notes?.[0] ? <small>{o.notes[0]}</small> : null}
+                        {warn && selected && <small className="freq-warn">{warn}</small>}
+                      </span>
+                      <span className="qty num">{optionQty(o)}</span>
+                    </>
+                  );
+                  if (single || locked) return <div key={o.key} role={single ? "listitem" : "radio"} aria-checked={single ? undefined : selected} className={`ios-row alt-row${single ? " single" : ""}`}>{body}</div>;
+                  return (
+                    <button key={o.key} type="button" role="radio" aria-checked={selected} className="ios-row alt-row"
+                      onClick={() => setChoice(g.key, o === g.options[0] && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key)}>{body}</button>
+                  );
+                })}
+                {canSwap && (
+                  <button type="button" className="ios-row meal-other" onClick={() => setOpen(g.key)}>
+                    <ArrowLeftRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{current.custom ? "Cambia la sostituzione" : "Un altro alimento"}</span>
+                    <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                  </button>
+                )}
+              </div>
+            </section>
           );
-          return canChange
-            ? <button key={g.key} type="button" role="listitem" className="ios-row meal-row" onClick={() => setOpen(g.key)}>{body}</button>
-            : <div key={g.key} role="listitem" className="ios-row meal-row">{body}</div>;
         })}
       </div>
 
@@ -358,6 +396,21 @@ export default function MealPage() {
         </div>
       </Sheet>
     </section>
+  );
+}
+
+// Riga di testo libero (frutta, verdura): si salva quando si esce dal campo o con Invio.
+function FreeText({ value, onSave, placeholder, disabled }) {
+  const [text, setText] = useState(value || "");
+  const commit = () => { const t = text.trim(); if (t !== (value || "")) onSave(t); };
+  return (
+    <label className="ios-row meal-free">
+      <span className="sr-only">Cosa hai mangiato</span>
+      <input type="text" value={text} disabled={disabled} placeholder={placeholder} maxLength={200}
+        onChange={e => setText(e.target.value)} onBlur={commit}
+        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
+      {value && <Check size={16} strokeWidth={2.5} aria-label="Salvato" className="rc-ok" />}
+    </label>
   );
 }
 
