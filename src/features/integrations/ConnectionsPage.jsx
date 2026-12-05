@@ -72,8 +72,9 @@ function PushCard() {
       <p className="muted">Messaggi, appuntamenti e fine del recupero anche con l'app chiusa o il telefono bloccato. Con un iPhone arrivano anche su Apple Watch.</p>
       {pushNeedsInstall() ? (
         <div className="notice">
-          Su iPhone le notifiche arrivano solo all'app installata: in Safari tocca <Share size={16} aria-label="Condividi" />, poi
-          <strong> Aggiungi alla schermata Home</strong> <SquarePlus size={16} aria-hidden="true" />, apri l'app dall'icona e torna qui.
+          Su iPhone le notifiche arrivano solo all'app aggiunta alla schermata Home, da Chrome o da Safari:
+          tocca <Share size={16} aria-label="Condividi" /> (in Chrome è in alto a destra, nella barra dell'indirizzo; in Safari in basso),
+          poi <strong>Aggiungi alla schermata Home</strong> <SquarePlus size={16} aria-hidden="true" />. Apri l'app dall'icona e torna qui.
         </div>
       ) : !pushSupported() ? (
         <div className="notice warning">{PUSH_ERRORS.unsupported}</div>
