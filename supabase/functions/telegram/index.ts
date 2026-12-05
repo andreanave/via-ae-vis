@@ -1,6 +1,6 @@
 // Bot Telegram dell'app.
 //  - POST dal webhook di Telegram (intestazione segreta): /start CODICE abbina la chat, /stop la scollega.
-//    Nei gruppi coach-atleta: /collega CODICE (solo dal coach), /scollega.
+//    Nei gruppi coach-atleta: /collega CODICE (solo dal coach), /scollega; gli altri messaggi entrano nella chat dell'app.
 //  - Gli avvisi li inoltra la function "avvisi" (push e Telegram insieme).
 //  - ?azione=info: nome del bot, per il pulsante "Apri Telegram" nell'app.
 // Segreti (li imposta la GitHub Action functions.yml): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET.
@@ -19,6 +19,26 @@ async function tg(method: string, body: Record<string, unknown>) {
 }
 
 
+// Messaggio scritto nel gruppo da coach o atleta: entra nella chat dell'app (le risposte restano risposte).
+// Solo testo (o didascalia); i video restano su Telegram. Chi non ha collegato il proprio Telegram riceve un avviso una volta.
+const warned = new Set<string>();
+async function groupToApp(msg: any, text: string) {
+  if (msg.from?.is_bot || text.startsWith("/")) return;
+  const body = text || String(msg.caption || "").trim();
+  if (!body) return;
+  const r = await rpc<string>("telegram_group_message", {
+    chat: msg.chat.id, from_user: msg.from?.id, txt: body, tg: msg.message_id, reply_tg: msg.reply_to_message?.message_id ?? null,
+  });
+  const key = `${msg.chat.id}:${msg.from?.id}`;
+  if (r === "sconosciuto" && !warned.has(key)) {
+    warned.add(key);
+    await tg("sendMessage", {
+      chat_id: msg.chat.id, reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+      text: "Questo messaggio non arriva nell'app: collega prima il tuo Telegram in Collegamenti > Collega Telegram.",
+    });
+  }
+}
+
 // Gruppi coach-atleta: /collega CODICE (dal coach), /scollega, bot tolto, gruppo diventato supergruppo.
 async function onGroup(msg: any) {
   const chat = msg.chat.id;
@@ -28,7 +48,7 @@ async function onGroup(msg: any) {
   }
   const text = String(msg.text || "").trim();
   const cmd = text.match(/^\/(collega|scollega)(?:@\w+)?(?:\s+([A-Za-z0-9]{6,12}))?$/i);
-  if (!cmd) return;
+  if (!cmd) return await groupToApp(msg, text);
   const from = msg.from?.id;
   if (cmd[1].toLowerCase() === "collega") {
     if (!cmd[2]) {
@@ -37,7 +57,7 @@ async function onGroup(msg: any) {
     }
     const r = await rpc<string>("telegram_group_link", { code: cmd[2], chat, chat_title: msg.chat.title || "", from_user: from });
     const text = r === "ok"
-      ? "Gruppo collegato. Il coach deve confermarlo nell'app (Collegamenti) prima che arrivino gli avvisi. Si scollega con /scollega."
+      ? "Gruppo collegato. Il coach deve confermarlo nell'app (Collegamenti): da lì in poi i messaggi della chat dell'app arrivano qui e quelli scritti qui arrivano nell'app. Il bot deve essere amministratore del gruppo per leggerli. Si scollega con /scollega."
       : r === "troppi"
         ? "Troppi tentativi: riprova tra mezz'ora con un codice nuovo."
         : r === "coach"
