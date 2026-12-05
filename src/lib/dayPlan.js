@@ -17,6 +17,30 @@ export const DEFAULT_TRAINING_TIME = "18:30";
 export const CHECKIN_TIMES = { morning: "07:00", evening: "22:30", weekly: "21:00" };
 
 const isIntra = name => /intra/i.test(name || "");
+// Integratori legati all'allenamento (pre/intra/post workout): si vedono e si spuntano nella seduta,
+// non come promemoria a orario, e nei giorni senza seduta non ci sono (prove iPhone 5/12 sera).
+export const isWorkoutSupplement = s => /allenament|workout|intra/i.test(`${s?.moment || ""} ${s?.instructions || ""}`);
+
+// Dose divisa in più momenti (es. creatina 3 capsule: una a colazione, una a pranzo, una a cena).
+// Gli orari scelti dall'atleta stanno in day_times sotto "split:<nome>" come elenco di HH:MM.
+export const splitKey = name => `split:${name}`;
+export const splitTimes = (times, name) => {
+  const t = times?.[splitKey(name)];
+  return Array.isArray(t) && t.length > 1 ? t : null;
+};
+const splitDose = (dose, n) => {
+  if (!dose || dose.qty == null) return dose;
+  const q = Math.round((Number(dose.qty) / n) * 100) / 100;
+  return { ...dose, qty: q };
+};
+// Orari proposti quando si divide: i pasti principali della giornata.
+export const suggestSplit = (n, mealTimes) => {
+  const at = (re, d) => mealTimes.find(m => re.test(m.name))?.time || d;
+  const breakfast = at(/colazione/i, "07:30"), lunch = at(/pranzo/i, "13:00"), dinner = at(/cena/i, "20:30");
+  if (n === 2) return [breakfast, dinner];
+  if (n === 3) return [breakfast, lunch, dinner];
+  return [breakfast, at(/spuntino/i, "10:30"), lunch, dinner].slice(0, n);
+};
 
 export const toMinutes = hhmm => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
@@ -100,15 +124,25 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
   }
 
   if (content) {
+    const trainingDay = !training || ["training", "resume", "done"].includes(training.kind);
     for (const s of supplementsFor(content, date).filter(x => x.today)) {
-      const key = s.name;
-      items.push({
-        id: `supplement:${key}`, kind: "supplement", time: supplementTime(s, meals, trainingTime),
-        title: [s.name, s.dose ? formatQty(s.dose) : ""].filter(Boolean).join(" "),
-        name: s.name, dose: s.dose ? formatQty(s.dose) : "", moment: s.moment || "",
-        detail: [s.moment, s.instructions].filter(Boolean).join(" · "), done: logFor("supplement", key)?.status === "done",
-        supplementKey: key,
-      });
+      const workout = isWorkoutSupplement(s);
+      if (workout && !trainingDay) continue;
+      const split = workout ? null : splitTimes(times, s.name);
+      const parts = split ? split.map((t, i) => ({ key: `${s.name}#${i + 1}`, time: t, dose: splitDose(s.dose, split.length), part: i + 1 }))
+        : [{ key: s.name, time: supplementTime(s, meals, trainingTime), dose: s.dose, part: null }];
+      for (const p of parts) {
+        const dose = p.dose ? formatQty(p.dose) : "";
+        items.push({
+          id: `supplement:${p.key}`, kind: "supplement", time: p.time,
+          title: [s.name, dose].filter(Boolean).join(" "),
+          name: s.name, dose, moment: s.moment || "", workout,
+          part: p.part, parts: split ? split.length : 1,
+          detail: [p.part ? `${p.part} di ${split.length}` : s.moment, s.instructions].filter(Boolean).join(" · "),
+          done: logFor("supplement", p.key)?.status === "done",
+          supplementKey: p.key,
+        });
+      }
     }
   }
 
@@ -163,7 +197,7 @@ export const weekStart = iso => {
 // più tardi e già presi. "late" = minuti di ritardo.
 export function supplementReminders(items, now = new Date()) {
   const minutes = now.getHours() * 60 + now.getMinutes();
-  const sups = items.filter(i => i.kind === "supplement");
+  const sups = items.filter(i => i.kind === "supplement" && !i.workout);
   const due = [], later = [], taken = [];
   for (const s of sups) {
     if (s.done) taken.push(s);
