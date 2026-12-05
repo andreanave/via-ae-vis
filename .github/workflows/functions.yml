@@ -32,14 +32,14 @@ jobs:
       - name: Pubblica le functions
         run: |
           for f in telegram calendario salute; do
-            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --use-api
+            supabase functions deploy "$f" --project-ref "$PROJECT_REF" --use-api --yes
           done
       - name: Collega il bot Telegram
         if: env.TELEGRAM_BOT_TOKEN != ''
         run: |
           SECRET=$(openssl rand -hex 32)
           echo "::add-mask::$SECRET"
-          supabase secrets set --project-ref "$PROJECT_REF" TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" TELEGRAM_WEBHOOK_SECRET="$SECRET" > /dev/null
+          supabase secrets set --yes --project-ref "$PROJECT_REF" TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" TELEGRAM_WEBHOOK_SECRET="$SECRET" > /dev/null
           RES=$(curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
             --data-urlencode "url=https://${PROJECT_REF}.supabase.co/functions/v1/telegram" \
             --data-urlencode "secret_token=${SECRET}" \
