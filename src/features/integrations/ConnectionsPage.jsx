@@ -6,7 +6,7 @@ import {
 } from "../../lib/connections.js";
 import Band from "../../ui/Band.jsx";
 import {
-  currentSubscription, disablePush, enablePush, loadDevices, pushNeedsInstall, pushSupported, removeDevice,
+  currentSubscription, disablePush, enablePush, loadDevices, pushNeedsInstall, pushSupported, removeDevice, sendTestPush,
 } from "../../lib/push.js";
 import {
   groupCode, loadAthleteGroups, loadConnections, loadHealthDays, newToken, removeConnection, telegramCode, telegramInfo, unlinkGroup,
@@ -56,6 +56,11 @@ function PushCard() {
     try { await fn(); } catch (e) { setError(PUSH_ERRORS[e?.message] || "Non sono riuscito ad attivarle. Riprova."); }
     await refresh(); setBusy(false);
   };
+  const [test, setTest] = useState("");
+  const sendTest = async () => {
+    setError("");
+    try { await sendTestPush(); setTest("wait"); setTimeout(() => setTest(""), 20000); } catch { setError("Non sono riuscito a mandare la prova. Riprova."); }
+  };
   const others = (devices || []).filter(d => d.endpoint !== here);
   return (
     <section className="hf-card conn-card" aria-labelledby="conn-push">
@@ -73,7 +78,13 @@ function PushCard() {
       ) : !pushSupported() ? (
         <div className="notice warning">{PUSH_ERRORS.unsupported}</div>
       ) : here ? (
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => act(disablePush)}>Disattiva su questo dispositivo</button>
+        <>
+          <button type="button" className="btn lg block" disabled={busy || test === "wait"} onClick={sendTest}>
+            {test === "wait" ? "Arriva tra pochi secondi…" : "Manda una notifica di prova"}
+          </button>
+          {test === "wait" && <p className="muted small">Blocca il telefono adesso: la notifica arriva entro 15 secondi, anche sul Watch.</p>}
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => act(disablePush)}>Disattiva su questo dispositivo</button>
+        </>
       ) : (
         <button type="button" className="btn lg block" disabled={busy} onClick={() => act(enablePush)}>{busy ? "Attivo…" : "Attiva su questo dispositivo"}</button>
       )}

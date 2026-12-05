@@ -81,3 +81,11 @@ export function cancelRestPush() {
   if (!pushOnHere()) return;
   supabase.rpc("rest_push_cancel").then(() => {}, () => {});
 }
+
+// Prova: il server manda una notifica a questo account tra pochi secondi (stessa strada della fine recupero).
+export async function sendTestPush() {
+  const { error } = await supabase.rpc("rest_push_schedule", {
+    due: new Date(Date.now() + 5000).toISOString(), t: "Notifica di prova", b: "Se la vedi a telefono bloccato, le notifiche funzionano.", u: "/collegamenti",
+  });
+  if (error) throw error;
+}
