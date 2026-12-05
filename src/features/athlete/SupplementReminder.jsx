@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Pill } from "lucide-react";
-import { supplementReminders } from "../../lib/dayPlan.js";
+import { supplementReminders, toMinutes } from "../../lib/dayPlan.js";
+import { askNotificationPermission, notificationPermission, showLocalNotification } from "../../lib/gymSignals.js";
 import { todayIso } from "../../lib/format.js";
 import { deleteMealLog, saveMealLog } from "../nutrition/mealLogApi.js";
 
@@ -10,7 +11,22 @@ const lateText = m => (m < 5 ? "adesso" : m < 60 ? `da ${m} min` : `da ${Math.fl
 export default function SupplementReminder({ items, actor, plan, logs, reload }) {
   const [busy, setBusy] = useState(null);
   const [showAll, setShowAll] = useState(false);
+  const [, setTick] = useState(0);
+  const [perm, setPerm] = useState(notificationPermission);
   const { due, later, taken, total } = supplementReminders(items);
+  // Quando arriva l'orario del prossimo integratore: la scheda si aggiorna e, con l'app in secondo piano, parte una notifica.
+  const nextTime = later[0]?.time;
+  useEffect(() => {
+    if (!nextTime) return undefined;
+    const d = new Date();
+    const wait = (toMinutes(nextTime) - 30) * 60000 - (d.getHours() * 60 + d.getMinutes()) * 60000 - d.getSeconds() * 1000;
+    const t = setTimeout(() => {
+      setTick(n => n + 1);
+      const list = later.filter(s => s.time === nextTime).map(s => s.title).join(", ");
+      showLocalNotification("Integratori da prendere", { body: `${nextTime} · ${list}`, tag: `supp-${nextTime}`, url: "#/" });
+    }, Math.max(1000, wait));
+    return () => clearTimeout(t);
+  }, [nextTime]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!total) return null;
 
   const mark = async (list, done = true) => {
@@ -59,6 +75,9 @@ export default function SupplementReminder({ items, actor, plan, logs, reload })
       )}
       {!due.length && (
         <p className="supp-lead">{later.length ? `Il prossimo alle ${later[0].time}: ${later[0].name || later[0].title}.` : "Hai preso tutto quello che c'era oggi."}</p>
+      )}
+      {perm === "default" && later.length > 0 && !actor.assisting && (
+        <button type="button" className="btn link supp-more" onClick={async () => setPerm(await askNotificationPermission())}>Avvisami con una notifica</button>
       )}
       {(later.length > 0 || taken.length > 0) && (
         <button type="button" className="btn link supp-more" aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
