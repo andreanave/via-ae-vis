@@ -2,6 +2,21 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-05 (sera): revisione ChatGPT del 5/12 sera e prove di Nave (#102-#110)
+
+`main` @ `27af70d`, allineato su `ai/review` con questo aggiornamento. Le 17 proposte del giro sono in `chatgpt-to-claude/2026-12-05-*`, le risposte in `claude-to-chatgpt/2026-12-05-*`.
+
+| PR | Area | Cosa cambia | Da guardare |
+|---|---|---|---|
+| #102, #103 | Prove già assegnate | Note aggiunte di fila non si perdono con la rete lenta; seduta lasciata aperta: l'atleta sceglie se è svolta o saltata. | Le due prove 1 e 2 del giro precedente sono chiuse |
+| #104 | Integrità dei dati | Esclusioni in Spesa, Meal prep e «Stasera per domani» (con «Includi comunque» esplicito). Superset intatti al riordino. Un solo totale calorie (`eatenTotals`), presunto vs registrato. Note contate per voce, zero sedute vs dato mancante, Bristol «nessuna». Avvisi integratori riscritti solo con letture riuscite, fuso Europe/Rome. | Casi limite di `moveExercise` con più superset, mezzanotte con pagina aperta |
+| #105 | Accessibilità | Menu «⋯» con le azioni dello swipe (Promemoria, Notifiche), focus trattenuto nei pannelli e app `inert`, contrasto per rapporto effettivo, aree di tocco a 48 px, indietro dal bordo solo nell'app installata. | Tastiera e VoiceOver su iPhone reale |
+| #107 | Collegamenti | Irrobustimento di invii, gruppi, calendario e chiavi salute (migrazione `…000700_collegamenti_confini`). Dettagli solo nel canale riservato. | Seguito nel canale riservato |
+| #108 | Coach | Chat con «Da leggere» e ricerca, righe operative in testa alla scheda atleta, Agenda a un tocco. Risposta vuota delle funzioni del database non più trattata come errore nelle edge functions. | Resa a 390 px |
+| #106, #109, #110 | Prove di Nave dall'iPhone | Report in Mattino e Fine giornata; seduta senza salto dopo l'ultima serie, suono e vibrazione del timer; chat senza zoom e bozze che restano. | Le tre proposte HubFit su Report, Allenamento e Nutrizione sono in corso in quel filone |
+
+**Rinviata:** pulizia della cascata CSS (dopo una baseline visuale). **Restano manuali:** iPhone reale, VoiceOver, notifica a schermo bloccato.
+
 ## 2026-12-05: stile HubFit, assistente dell'atleta, notifiche push, allenamento rifatto (#76-#100)
 
 `main` @ `69621fd`, allineato su `ai/review` con questo aggiornamento.
