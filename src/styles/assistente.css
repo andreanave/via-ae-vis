@@ -377,3 +377,4 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .swipe-front.has-menu > :first-child { flex: 1; min-width: 0; }
 .swipe-menu { flex: none; display: grid; place-items: center; padding-right: 0.25rem; }
 .swipe-menu .icon-btn { width: 48px; height: 48px; color: var(--text-2); }
+.conn-group-actions { display: inline-flex; gap: 0.4rem; flex: none; }
