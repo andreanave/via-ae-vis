@@ -1,0 +1,116 @@
+/* Assistente dell'atleta (5/12): home più corta, promemoria integratori, scorrimento orizzontale, pasti dati per fatti. */
+
+/* ------------------------------------------------------------------ Promemoria integratori */
+.supp-card.alert { box-shadow: 0 0 0 2px var(--accent), var(--shadow-float); }
+.supp-lead { margin: 0; font-size: 0.9rem; color: var(--text-2); line-height: 1.45; }
+.supp-card.alert .supp-lead { color: var(--text); }
+.supp-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.supp-list li + li { border-top: 1px solid var(--border); }
+.supp-row { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 56px; }
+.supp-time { font-size: 0.85rem; color: var(--text-2); }
+.supp-text { display: grid; min-width: 0; }
+.supp-text strong { color: var(--text); font-weight: 600; font-size: 0.97rem; overflow-wrap: anywhere; }
+.supp-text small { font-size: 0.8rem; color: var(--text-2); }
+.supp-row .btn.sm { min-height: 44px; padding-inline: 0.9rem; }
+.supp-row.taken .supp-text strong { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.supp-done { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; color: #fff; }
+.supp-done svg { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--c-ok); }
+.supp-later { font-size: 0.78rem; color: var(--text-2); }
+.supp-more { justify-self: start; min-height: 40px; padding: 0; }
+
+/* ------------------------------------------------------------------ Adesso (riga compatta) */
+.now-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.85rem; color: var(--text); text-decoration: none; min-height: 76px; }
+.now-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--accent); color: var(--on-accent); }
+.now-text { display: grid; min-width: 0; gap: 1px; }
+.now-eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); }
+:root[data-theme="dark"] .now-eyebrow { color: var(--text-2); }
+.now-text strong { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
+.now-text small { font-size: 0.82rem; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.now-go { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--surface-2); color: var(--text); }
+
+/* ------------------------------------------------------------------ Oggi in numeri */
+.today-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding-block: 0.9rem; }
+.today-stats > div { display: grid; align-content: start; gap: 2px; padding-inline: 0.75rem; min-width: 0; }
+.today-stats > div + div { border-left: 1px solid var(--border); }
+.today-stats > div:first-child { padding-left: 0; }
+.today-stats .num, .today-stats .stat-word { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.today-stats .stat-word { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-stats small { font-size: 0.75rem; color: var(--text-2); }
+.today-stats small .num { font-size: inherit; font-weight: 500; letter-spacing: 0; }
+.stat-bar { height: 4px; margin-top: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.stat-bar span { display: block; height: 100%; background: var(--c-carbs, var(--accent)); border-radius: inherit; }
+
+/* ------------------------------------------------------------------ Scorrimento orizzontale (scorciatoie, giorni, schede) */
+.hf-quick {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 38%); gap: 0.65rem;
+  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1rem; overscroll-behavior-x: contain;
+  margin-inline: -1rem; padding: 0.25rem 1rem 0.6rem; scrollbar-width: none;
+}
+.hf-quick::-webkit-scrollbar { display: none; }
+.hf-q {
+  scroll-snap-align: start; display: grid; gap: 0.1rem; justify-items: start; align-content: start; min-height: 104px; padding: 0.85rem;
+  border: 0; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card);
+  color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: transform 140ms var(--spring);
+}
+.hf-q:active { transform: scale(0.96); }
+.hf-q .hf-head-icon { margin-bottom: 0.45rem; width: 34px; height: 34px; }
+.hf-q strong { font-weight: 600; font-size: 0.93rem; }
+.hf-q small { font-size: 0.76rem; color: var(--text-2); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 900px) {
+  .hf-quick { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; margin: 0; padding: 0; }
+}
+
+/* Barre orizzontali generiche: seg, sotto-menu e giorni scorrono col dito invece di andare a capo. */
+.subnav, .plan-days, .pe-sessions, .chip-row { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.subnav::-webkit-scrollbar, .plan-days::-webkit-scrollbar, .pe-sessions::-webkit-scrollbar, .chip-row::-webkit-scrollbar { display: none; }
+.subnav > *, .plan-days > *, .chip-row > * { scroll-snap-align: start; flex: none; }
+
+/* ------------------------------------------------------------------ Griglia del testo */
+/* Testi lunghi: stessa colonna, stessa interlinea, niente parole che sfondano le schede. */
+.hf-page p, .hf-card p, .sheet-body p, .notice { line-height: 1.5; text-wrap: pretty; }
+.hf-page h1, .hf-page h2, .sheet-head h2 { text-wrap: balance; }
+.hf-card, .hf-row-text, .ios-row, .sheet-body, .meal-food, .plan-meal { overflow-wrap: anywhere; min-width: 0; }
+.hf-flow > p, .hf-flow > .muted, .hf-flow > .notice { margin: 0; }
+.hf-page .notice { border-radius: var(--card-radius); padding: 0.85rem 1rem; }
+
+/* ------------------------------------------------------------------ Pagina del pasto */
+.meal-status { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.75rem 1rem;
+  border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); font-size: 0.9rem; line-height: 1.4; }
+.meal-status.ok svg { color: var(--c-ok); }
+.meal-status.edit svg { color: var(--accent); }
+.meal-status.warn svg { color: var(--warning, #b7791f); }
+.meal-status .btn.link { padding: 0; min-height: 40px; white-space: nowrap; }
+.meal-foods { margin: 0; }
+.meal-row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.75rem; min-height: 60px; text-align: left; width: 100%; }
+.meal-row .meal-food, .alt-row .meal-food { display: grid; gap: 1px; min-width: 0; }
+.meal-row .meal-food strong, .alt-row .meal-food strong { font-weight: 500; font-size: 0.98rem; }
+.meal-row .meal-food small, .alt-row .meal-food small { font-size: 0.8rem; color: var(--text-2); }
+.meal-row .qty, .alt-row .qty { font-size: 0.9rem; color: var(--text-2); white-space: nowrap; }
+.meal-change { display: inline-flex; align-items: center; gap: 2px; font-size: 0.8rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
+:root[data-theme="dark"] .meal-change { color: var(--text); }
+.alt-row { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 56px; width: 100%; text-align: left; }
+.alt-row .freq-warn { color: var(--warning, #b7791f) !important; }
+.meal-note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.7rem; align-items: start; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.meal-note span { display: grid; gap: 2px; line-height: 1.45; }
+.meal-note small { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+.meal-note-btn { justify-self: stretch; }
+.food-sheet .substitute { display: grid; gap: 0.6rem; }
+.food-sheet .ios-header { display: flex; align-items: center; gap: 0.35rem; margin-inline: 0.25rem; }
+.food-sheet .sub-adjust { padding: 0.25rem 0; width: 100%; }
+
+/* Ricette */
+.recipe-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 46%); gap: 0.6rem; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 0.1rem 0 0.4rem; scrollbar-width: none; }
+.recipe-scroll::-webkit-scrollbar { display: none; }
+.recipe-tile { scroll-snap-align: start; display: grid; gap: 2px; align-content: start; justify-items: start; min-height: 96px; padding: 0.8rem;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--bg); font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.recipe-tile:active { transform: scale(0.97); }
+.recipe-tile strong { font-weight: 600; font-size: 0.92rem; line-height: 1.25; }
+.recipe-tile small { font-size: 0.78rem; color: var(--text-2); }
+.recipe-time { margin-top: auto; padding-top: 0.35rem; display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--text-2); }
+.recipe-steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.55rem; line-height: 1.5; }
+.recipe-sheet .day-macros { margin: 0; }
+.ios-group > .ios-row + .ios-row { box-shadow: inset 0 1px 0 var(--ios-sep); }
+.ios-row > .meal-food { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.recipe-sheet .meal-food strong { font-weight: 400; }
+.recipe-sheet .qty { color: var(--text-2); }

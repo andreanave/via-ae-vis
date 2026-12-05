@@ -94,8 +94,8 @@ export default function AthleteHome({ embedded = false }) {
         <h1>{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
       </div>}
 
-      {loading ? <p className="muted">Caricamento…</p> : <NowCard item={now} />}
-      {!loading && plan && <TonightCard athleteId={actor.id} content={plan.content} />}
+      {loading ? <p className="muted">Caricamento…</p> : !embedded && <NowCard item={now} />}
+      {!loading && plan && !embedded && <TonightCard athleteId={actor.id} content={plan.content} />}
 
       {!loading && (
         <section aria-label="La giornata">
@@ -106,7 +106,7 @@ export default function AthleteHome({ embedded = false }) {
           {planKcal > 0 && (
             <div className="kcal-sum" aria-label={`Piano ${planKcal} kcal, fatti ${doneKcal}, restano ${Math.max(planKcal - doneKcal, 0)}`}>
               <div><span className="num">{planKcal}</span><small>piano kcal</small></div>
-              <div><span className="num">{doneKcal}</span><small>fatti</small></div>
+              <div><span className="num">{doneKcal}</span><small>finora</small></div>
               <div><span className="num">{Math.max(planKcal - doneKcal, 0)}</span><small>restano</small></div>
               <div className="kcal-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (doneKcal / planKcal) * 100)}%` }} /></div>
             </div>
