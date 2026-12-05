@@ -13,7 +13,6 @@ import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
-import { setGymMode } from "../../ui/theme.js";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 
@@ -58,7 +57,6 @@ export default function GymSession() {
     timer.current = setTimeout(() => data.sync().then(() => { const fresh = outbox.get(workoutId); if (fresh) setEntry(fresh); }), 800);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => { setGymMode(true); return () => setGymMode(false); }, []);
   // Schermo acceso finché la seduta è aperta, così il recupero resta visibile e udibile.
   useWakeLock(Boolean(entry) && !readOnly);
 

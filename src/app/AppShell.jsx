@@ -6,14 +6,14 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, Moon, ShieldCheck, Sun, SunMoon, Users, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
-import { applyTheme, loadThemePreference, nextTheme, setStudioAccent, themeLabel } from "../ui/theme.js";
+import { setStudioAccent } from "../ui/theme.js";
+import ThemePicker from "../ui/ThemePicker.jsx";
 
-const ThemeIcon = { dark: Moon, light: Sun, system: SunMoon };
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
 function useAthleteModules(athleteId, enabled) {
@@ -44,9 +44,7 @@ export default function AppShell() {
   const { brand } = useBrand();
   const unread = useUnreadCount(actor.id, !actor.assisting);
   const navigate = useNavigate();
-  const [theme, setTheme] = useState(loadThemePreference());
   useEffect(() => { setStudioAccent(brand?.accent); return () => setStudioAccent(null); }, [brand?.accent]);
-  const cycleTheme = () => { const next = nextTheme(theme); applyTheme(next); setTheme(next); };
   const isProfessional = actor.role === "professional" || actor.isMaster;
   const exitAssist = () => { stop(); navigate("/gestione"); };
   const modules = useAthleteModules(actor.id, !isProfessional);
@@ -81,7 +79,6 @@ export default function AppShell() {
     { to: "/cucina", label: "Cucina", icon: CookingPot },
   ];
   const nav = isProfessional ? proNav : [...tabs, ...athleteExtra];
-  const Theme = ThemeIcon[theme];
   const navLinks = (
     <>
       {nav.map(({ to, label, icon: Icon, end }) => (
@@ -98,7 +95,7 @@ export default function AppShell() {
         {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
       </NavLink>
       <NavLink className="side-link" to="/collegamenti"><Link2 strokeWidth={1.6} aria-hidden="true" /><span>Collegamenti</span></NavLink>
-      <button type="button" className="side-link" onClick={cycleTheme}><Theme strokeWidth={1.6} aria-hidden="true" /><span>{themeLabel[theme]}</span></button>
+      <ThemePicker className="side" />
       <button type="button" className="side-link" onClick={signOut}><LogOut strokeWidth={1.6} aria-hidden="true" /><span>Esci</span></button>
     </>
   );
