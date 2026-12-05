@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { UserPlus } from "lucide-react";
+import { CalendarDays, UserPlus } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import InviteForm from "./InviteForm.jsx";
 import CoachToday from "./CoachToday.jsx";
@@ -25,7 +25,11 @@ export default function CoachConsole() {
       <div className="coach-main">
         <div className="coach-phone-head">
           <Band eyebrow={athletes ? `${athletes.length} ${athletes.length === 1 ? "atleta" : "atleti"}` : "Atleti"} title="I tuoi atleti"
-            actions={canInvite && <button className="btn sm on-band" type="button" onClick={() => setInviting(true)}><UserPlus strokeWidth={1.5} aria-hidden="true" />Invita</button>} />
+            actions={<>
+              {/* Agenda a un tocco anche da telefono, senza aprire il menu (revisione 5/12 sera). */}
+              <Link className="btn sm on-band" to="/agenda"><CalendarDays strokeWidth={1.5} aria-hidden="true" />Agenda</Link>
+              {canInvite && <button className="btn sm on-band" type="button" onClick={() => setInviting(true)}><UserPlus strokeWidth={1.5} aria-hidden="true" />Invita</button>}
+            </>} />
         </div>
         <Sheet open={inviting} onClose={() => setInviting(false)} title="Invita un atleta">
           <InviteForm onDone={() => setInviting(false)} />

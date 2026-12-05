@@ -54,8 +54,8 @@ function ListSetup({ k, list, onCreate, busy }) {
         </label>
       </div>
       <h3 className="ios-header">Pasti da comprare</h3>
-      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
       <AvoidNote k={k} />
+      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
       <button type="button" className="btn lg" disabled={busy || !portions.length} onClick={create}>
         {list ? "Rifai la lista" : "Crea la lista"} · {portions.length} {portions.length === 1 ? "pasto" : "pasti"}
       </button>
