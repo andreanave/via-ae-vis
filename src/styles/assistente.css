@@ -116,20 +116,20 @@
 .recipe-sheet .qty { color: var(--text-2); }
 
 /* ------------------------------------------------------------------ Timer di recupero in sovrapposizione */
-.rt-layer { position: fixed; z-index: 60; left: 0; right: 0; top: calc(0.5rem + env(safe-area-inset-top)); display: grid; justify-items: center; pointer-events: none; padding-inline: 0.75rem; }
+.rt-layer { position: fixed; z-index: 60; left: 0; right: 0; top: calc(0.5rem + env(safe-area-inset-top)); display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; pointer-events: none; padding-inline: 0.75rem; }
 .rt-layer > * { pointer-events: auto; }
 .rt-card {
-  width: min(560px, 100%); display: grid; gap: 0.5rem; padding: 0.85rem 1rem 1rem; border-radius: 26px;
+  box-sizing: border-box; width: 100%; max-width: 560px; min-width: 0; grid-template-columns: minmax(0, 1fr); display: grid; gap: 0.5rem; padding: 0.85rem 1rem 1rem; border-radius: 26px;
   background: rgb(20 20 19 / 0.88); color: #f4f3ef; backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: 0 18px 50px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.06); animation: rt-in 320ms var(--spring) both;
 }
-.rt-card.over { background: color-mix(in srgb, var(--accent) 92%, black); animation: rt-in 320ms var(--spring) both, rt-pulse 1.2s ease-in-out 3; }
+.rt-card.over { background: rgb(28 61 50 / 0.95); animation: rt-in 320ms var(--spring) both, rt-pulse 1.2s ease-in-out 3; }
 @keyframes rt-in { from { transform: translateY(-16px) scale(0.96); opacity: 0; } }
 @keyframes rt-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent), 0 18px 50px rgb(0 0 0 / 0.35); } }
 .rt-top { display: flex; align-items: center; gap: 0.25rem; }
 .rt-label { flex: 1; min-width: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: rgb(244 243 239 / 0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rt-icon { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 12px; background: rgb(255 255 255 / 0.08); color: inherit; cursor: pointer; }
-.rt-main { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem; }
+.rt-main { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem; }
 .rt-dial { position: relative; display: grid; place-items: center; }
 .rt-dial > * { grid-area: 1 / 1; }
 .rt-ring { --p: 0deg; display: block; border-radius: 50%;
@@ -140,17 +140,19 @@
 .rt-side { display: grid; gap: 0.6rem; min-width: 0; }
 .rt-next { margin: 0; display: grid; font-size: 0.92rem; line-height: 1.35; overflow-wrap: anywhere; }
 .rt-next span { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: rgb(244 243 239 / 0.6); }
-.rt-actions { display: flex; gap: 0.4rem; }
+.rt-actions { display: flex; gap: 0.4rem; min-width: 0; }
+.rt-btn { min-width: 0; }
+.rt-layer { box-sizing: border-box; }
 .rt-btn { flex: 1; min-height: 48px; border: 0; border-radius: 14px; background: rgb(255 255 255 / 0.12); color: inherit; font: 600 0.95rem var(--font); cursor: pointer; }
 .rt-btn:active { transform: scale(0.96); }
 .rt-btn.strong { background: #f4f3ef; color: #141413; }
 .rt-pill {
   display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.9rem 0 0.6rem; border: 0; border-radius: 999px;
   background: rgb(20 20 19 / 0.9); color: #f4f3ef; font: 600 1.05rem var(--font); cursor: pointer;
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); animation: rt-in 260ms var(--spring) both;
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); animation: rt-in 260ms var(--spring) both; justify-self: center;
 }
 .rt-pill .rt-ring { --ring: 4px; -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
-.rt-pill.over { background: var(--accent); }
+.rt-pill.over { background: #1c3d32; }
 .gym-top .icon-btn { margin-left: 0.25rem; }
 html:has(.rt-card) .gym { padding-top: 205px; }
 html:has(.rt-pill) .gym { padding-top: 40px; }
@@ -233,3 +235,21 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .coach-chat.single { grid-template-columns: minmax(0, 1fr) !important; gap: 0.75rem; }
 .plan-meal .time, .timeline .time, .supp-time { white-space: nowrap; }
 .athlete-content:has(> .home-profile) .hf-band .hf-actions { margin-right: 3.25rem; }
+
+/* ------------------------------------------------ Tema scuro: superfici piene
+   In scuro --accent diventa salvia chiaro: sulle fasce grandi (fascia verde,
+   hero, barra coach) darebbe un blocco chiaro con testo scuro dentro un'app
+   scura. Lì l'accento torna verde profondo e il testo chiaro, come nel tema
+   chiaro; pulsanti e chip dentro la fascia seguono le variabili locali. */
+:root[data-theme="dark"] :is(.hf-band, .athlete-band, .agenda-hero, .now.hero, .kitchen > .kitchen-tomorrow, .shell.pro .mobile-bar) {
+  --accent: #24493b; --on-accent: #eef1ec; --on-accent-soft: #eef1ec; --soft: #eef1ec;
+  background-color: #1f4033; color: #eef1ec;
+}
+:root[data-theme="dark"] .now.hero,
+:root[data-theme="dark"] .kitchen > .kitchen-tomorrow,
+:root[data-theme="dark"] .hf-band { background: #1f4033; }
+:root[data-theme="dark"] .now.hero h2,
+:root[data-theme="dark"] .now.hero .hero-detail { color: #eef1ec; }
+:root[data-theme="dark"] :is(.hf-band, .athlete-band, .agenda-hero, .now.hero, .kitchen > .kitchen-tomorrow) .btn:not(.ghost) {
+  background: #eef1ec; color: #1c3d32; border-color: transparent;
+}
