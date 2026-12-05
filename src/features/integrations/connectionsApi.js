@@ -42,3 +42,27 @@ export async function loadHealthDays(athleteId, days = 14) {
   if (error) throw error;
   return data || [];
 }
+
+// Atleti del coach con il loro gruppo Telegram (se collegato).
+export async function loadAthleteGroups(coachId) {
+  const [{ data: links, error }, { data: groups, error: e2 }] = await Promise.all([
+    supabase.from("care_links").select("id, athlete:profiles!care_links_athlete_id_fkey(id, full_name)")
+      .eq("professional_id", coachId).eq("status", "active"),
+    supabase.from("telegram_groups").select("care_link_id, title, linked_at, pair_expires"),
+  ]);
+  if (error || e2) throw error || e2;
+  const byLink = Object.fromEntries((groups || []).map(g => [g.care_link_id, g]));
+  return (links || []).map(l => ({ linkId: l.id, name: l.athlete?.full_name || "Atleta", group: byLink[l.id] || null }))
+    .sort((a, b) => a.name.localeCompare(b.name, "it"));
+}
+
+export async function groupCode(linkId) {
+  const { data, error } = await supabase.rpc("telegram_group_code", { link: linkId });
+  if (error) throw error;
+  return data;
+}
+
+export async function unlinkGroup(linkId) {
+  const { error } = await supabase.from("telegram_groups").delete().eq("care_link_id", linkId);
+  if (error) throw error;
+}
