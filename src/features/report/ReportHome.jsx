@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import { CalendarCheck, CalendarDays, ChartLine, Check, ChevronRight, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
-import { bristolList, GROUP_LABELS } from "../../lib/checkinFields.js";
+import { GROUP_LABELS } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
-import { averageText, weekTable } from "../../lib/reportWeek.js";
-import { addNote, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, setValue, shortValue } from "../../lib/dayReport.js";
+import { weekTable } from "../../lib/reportWeek.js";
+import { MOMENT_TITLES, addNote, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, setValue, shortValue } from "../../lib/dayReport.js";
 import { loadEntries, loadSettings, loadWeekly, saveEntry } from "../checkin/checkinApi.js";
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -15,15 +15,6 @@ import { useAthleteDay } from "../athlete/useAthleteDay.js";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
-// Valore compatto della cella del giorno nella tabella della settimana.
-const cell = (v, field) => {
-  if (v === null || v === undefined) return "·";
-  if (field.type === "text") return "✓";
-  if (field.type === "choice") return "●";
-  if (field.format === "duration") { const h = Math.floor(v); const m = Math.round((v - h) * 60); return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`; }
-  if (field.type === "bristol") { const list = bristolList(v); return list.length ? list.join("·") : "0"; }
-  return formatNumber(v, field);
-};
 
 // Pannello di una voce: numero (una volta al giorno) o note (quante se ne vuole, con l'ora).
 function FieldSheet({ item, current, readOnly, onSave, onClose }) {
@@ -108,7 +99,6 @@ export default function ReportHome() {
   const actor = useActor();
   const readOnly = actor.assisting;
   const [data, setData] = useState(undefined);
-  const [weekOpen, setWeekOpen] = useState(false);
   const [openKey, setOpenKey] = useState(null);
   const [saveState, setSaveState] = useState(null);
   const today = todayIso();
@@ -134,7 +124,7 @@ export default function ReportHome() {
   const dateLabel = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   const week = data ? weekTable(data.config, data.entries, data.end) : null;
   const rowsOf = d => (data?.entries || []).filter(e => e.day === d);
-  const fields = data ? dayFields(data.config) : [];
+  const fields = data ? [...dayFields(data.config)].sort((a, b) => (a.moment === b.moment ? 0 : a.moment === "morning" ? -1 : 1)) : [];
   const dayRows = rowsOf(day);
   const progress = data ? dayProgress(data.config, dayRows) : null;
   const weeklyOn = data && data.config.weekly.length > 0 && (data.end === today || data.weekly?.status === "draft");
@@ -213,13 +203,29 @@ export default function ReportHome() {
               </span>
             </div>
             {fields.length === 0 && <p className="muted" style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p>}
+            {(() => {
+              // Richiamo alla prima voce vuota del momento giusto (mattina prima delle 14, poi fine giornata).
+              const empty = fields.filter(f => !shortValue(f.field, cellOf(dayRows, f.key, f.moment)));
+              if (!empty.length || readOnly) return null;
+              const late = day < today || new Date().getHours() >= 14;
+              const first = empty.find(f => late || f.moment === "morning") || empty[0];
+              return (
+                <button type="button" className="day-missing" onClick={() => setOpenKey(first.key)}>
+                  <span className="num">Mancano {empty.length}</span>
+                  <span>Inizia da: <strong>{first.field.label}</strong></span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+                </button>
+              );
+            })()}
             <ul className="ios-group day-fields">
               {fields.map((f, i) => {
                 const c = cellOf(dayRows, f.key, f.moment);
                 const shown = shortValue(f.field, c, formatNumber);
-                const groupTitle = f.field.group !== fields[i - 1]?.field.group ? GROUP_LABELS[f.field.group] : null;
+                const newMoment = f.moment !== fields[i - 1]?.moment;
+                const groupTitle = newMoment || f.field.group !== fields[i - 1]?.field.group ? GROUP_LABELS[f.field.group] : null;
                 return (
                   <li key={f.key} className="day-field-li">
+                    {newMoment && <span className="day-moment">{MOMENT_TITLES[f.moment]}</span>}
                     {groupTitle && <span className="day-group">{groupTitle}</span>}
                     <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => setOpenKey(f.key)}>
                       <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
@@ -247,11 +253,11 @@ export default function ReportHome() {
             )}
             {week && week.rows.length > 0 && (
               <li>
-                <button type="button" className="ios-row" onClick={() => setWeekOpen(true)}>
+                <Link to="/settimana" className="ios-row">
                   <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" />
                   <span className="day-field-label">Valori della settimana<small>Medie calcolate da sole</small></span>
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
-                </button>
+                </Link>
               </li>
             )}
             <li>
@@ -272,25 +278,6 @@ export default function ReportHome() {
           onSave={(c, close) => save(openItem, c, close)} onClose={() => setOpenKey(null)} />
       )}
 
-      <Sheet open={weekOpen} onClose={() => setWeekOpen(false)} title="Questa settimana">
-        {week && (
-          <div className="stack">
-            <div className="week-grid" role="table" aria-label="Valori della settimana">
-              <div className="week-row head" role="row">
-                <span role="columnheader" />
-                {week.days.map(d => <span key={d} role="columnheader" className={d === today ? "today" : undefined}>{shortDay(d)}</span>)}
-              </div>
-              {week.rows.map(r => (
-                <div key={r.key} className="week-row" role="row">
-                  <span role="rowheader" className="week-label">{r.field.label}<small>{averageText(r, formatNumber)}</small></span>
-                  {r.values.map((v, i) => <span key={week.days[i]} role="cell" className={`num${v === null ? " empty" : ""}`}>{cell(v, r.field)}</span>)}
-                </div>
-              ))}
-            </div>
-            <p className="muted hint" style={{ margin: 0 }}>Le medie si aggiornano da sole con quello che inserisci ogni giorno.</p>
-          </div>
-        )}
-      </Sheet>
     </section>
   );
 }
