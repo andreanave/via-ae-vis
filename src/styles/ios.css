@@ -219,3 +219,15 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 .pe, .pe-session { grid-template-columns: minmax(0, 1fr); }
 .pe > *, .pe-session > * { min-width: 0; }
 .pe-days { max-width: 420px; }
+
+/* Righe da scorrere negli elenchi (promemoria, notifiche) */
+.lines > li.swipe-li { display: block; padding: 0; }
+.swipe-li .swipe-front { background: var(--surface); }
+.task-inner { display: flex; align-items: center; gap: 1rem; min-height: 56px; padding: 0.6rem 0; }
+.task-inner > span:not(.due) { flex: 1; }
+.task-inner > .check, .task-inner > .due { flex: none; }
+.convo.swipe-li .swipe-front > button { display: flex; align-items: center; gap: 0.9rem; width: 100%; min-width: 0; min-height: 68px; padding: 0.5rem 0; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.hf-flow > .lines .swipe-front, .hf-cards > .lines .swipe-front { margin: 0 -1.1rem; padding: 0 1.1rem; }
+.hf-flow > .lines .swipe-row, .hf-cards > .lines .swipe-row { margin: 0 -1.1rem; }
+.hf-flow > .lines .swipe-row .swipe-front, .hf-cards > .lines .swipe-row .swipe-front { margin: 0; }
+.sheet .swipe-li .swipe-front { background: var(--bg); }

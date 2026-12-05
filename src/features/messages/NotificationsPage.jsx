@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import Band from "../../ui/Band.jsx";
+import SwipeRow from "../../ui/SwipeRow.jsx";
+import { MailCheck, MailOpen } from "lucide-react";
 
 const when = iso => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -24,6 +26,11 @@ export default function NotificationsPage() {
     await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("recipient_id", actor.id).is("read_at", null);
     load();
   };
+  const toggleRead = async n => {
+    const read_at = n.read_at ? null : new Date().toISOString();
+    setItems(cur => cur.map(x => (x.id === n.id ? { ...x, read_at } : x)));
+    await supabase.from("notifications").update({ read_at }).eq("id", n.id);
+  };
   const unread = (items || []).filter(n => !n.read_at).length;
 
   return (
@@ -35,7 +42,10 @@ export default function NotificationsPage() {
       {items?.length > 0 && (
         <ul className="lines">
           {items.map(n => (
-            <li key={n.id} className={`convo${n.read_at ? "" : " unread"}`}>
+            <li key={n.id} className={`convo swipe-li${n.read_at ? "" : " unread"}`}>
+              <SwipeRow disabled={actor.assisting} actions={[
+                { label: n.read_at ? "Da leggere" : "Letta", icon: n.read_at ? MailOpen : MailCheck, tone: "accent", onSelect: () => toggleRead(n) },
+              ]}>
               <button type="button" onClick={() => open(n)}>
                 <span aria-hidden="true" className="unread-dot" />
                 <span className="convo-text">
@@ -44,6 +54,7 @@ export default function NotificationsPage() {
                 </span>
                 <span className="muted num convo-time">{when(n.created_at)}</span>
               </button>
+              </SwipeRow>
             </li>
           ))}
         </ul>
