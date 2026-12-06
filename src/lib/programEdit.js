@@ -1,8 +1,9 @@
 // Aiuti del creatore di schede (5/12): riepilogo di un esercizio in una riga,
 // superset (gruppi A1, A2...) e spostamenti nell'elenco.
 
-export const MUSCLE_GROUPS = ["Pettorali", "Dorsali", "Deltoidi", "Bicipiti", "Tricipiti", "Avambracci", "Quadricipiti",
-  "Femorali", "Glutei", "Adduttori", "Polpacci", "Addominali", "Lombari", "Cardio", "Altro"];
+// Gruppi muscolari del catalogo: la lista di Nave del 6/12, in quest'ordine.
+export const MUSCLE_GROUPS = ["Abduttori coscia", "Addominali", "Adduttori coscia", "Avambracci", "Bicipiti", "Core", "Deltoidi",
+  "Erettori spinali", "Glutei", "Dorsali", "Ischiocrurali", "Pettorali", "Polpacci", "Quadricipiti", "Tibiali", "Tricipiti", "Upper-back"];
 
 export const APPROACHES = ["Carico fisso", "Target set", "Back off", "Top set + back off", "Piramidale", "Rest-pause",
   "Myo-reps", "Drop set", "Cluster", "Corpo libero"];
@@ -18,12 +19,52 @@ export const restLabel = s => {
   return r ? `${m}:${String(r).padStart(2, "0")}` : `${m}'`;
 };
 
-// "3 × 6-8 · Carico fisso · RIR 2 · TUT 3-1-1 · 2:30"
+// Righe di serie (6/12): lo stesso esercizio può avere più righe, ciascuna con serie, ripetizioni, RIR e TUT propri,
+// es. 2 × 6-8 RIR 1 e poi 2 × 10-12 RIR 2. Si salvano nei dettagli per serie (set_details) con il numero di riga,
+// così l'app dell'atleta, che legge già la prescrizione serie per serie, non cambia formato.
+const ROW_FIELDS = ["reps", "rir", "tempo"];
+export function exerciseRows(ex) {
+  const sets = Math.max(1, Number(ex.sets) || 1);
+  const rows = [];
+  for (let i = 0; i < sets; i++) {
+    const d = (ex.set_details || [])[i] || {};
+    const v = { reps: d.reps || ex.reps || "", rir: d.rir || ex.rir || "", tempo: d.tempo || ex.tempo || "" };
+    const key = d.row ?? ROW_FIELDS.map(f => v[f]).join("|");
+    const last = rows.at(-1);
+    if (last && last.key === key) last.sets += 1;
+    else rows.push({ key, sets: 1, ...v });
+  }
+  return rows.map(({ key, ...r }) => r); // eslint-disable-line no-unused-vars
+}
+
+// Scrive le righe sull'esercizio: serie totali, valori generali = prima riga, dettagli per serie con la riga.
+// Carico e nota scritti serie per serie restano dove sono.
+export function applyRows(ex, rows) {
+  const clean = rows.map(r => ({ sets: Math.max(1, Number(r.sets) || 1), reps: r.reps || "", rir: r.rir || "", tempo: r.tempo || "" }));
+  const total = clean.reduce((n, r) => n + r.sets, 0);
+  const first = clean[0] || { reps: "", rir: "", tempo: "" };
+  const details = [];
+  clean.forEach((r, k) => {
+    for (let j = 0; j < r.sets; j++) {
+      const old = { ...((ex.set_details || [])[details.length] || {}) };
+      ROW_FIELDS.forEach(f => delete old[f]);
+      delete old.row;
+      details.push(clean.length > 1 ? { ...old, row: k, ...Object.fromEntries(ROW_FIELDS.map(f => [f, r[f]])) } : old);
+    }
+  });
+  const used = details.some(d => Object.values(d).some(v => v !== "" && v != null));
+  return { sets: total, reps: first.reps, rir: first.rir, tempo: first.tempo, set_details: used ? details : [] };
+}
+
+const rowText = r => [`${r.sets} × ${r.reps || "—"}`, r.rir && `RIR ${r.rir}`, r.tempo && `TUT ${r.tempo}`].filter(Boolean).join(" ");
+
+// "3 × 6-8 · Carico fisso · RIR 2 · TUT 3-1-1 · 2:30"; con più righe "2 × 6-8 RIR 1 + 2 × 10-12 RIR 2 · Carico fisso · 2:30"
 export function exerciseSummary(ex) {
-  const parts = [`${Number(ex.sets) || 1} × ${ex.reps || "—"}`];
+  const rows = exerciseRows(ex);
+  const parts = rows.length > 1 ? [rows.map(rowText).join(" + ")] : [`${Number(ex.sets) || 1} × ${ex.reps || "—"}`];
   if (ex.load) parts.push(ex.load);
-  if (ex.rir) parts.push(`RIR ${ex.rir}`);
-  if (ex.tempo) parts.push(`TUT ${ex.tempo}`);
+  if (rows.length === 1 && ex.rir) parts.push(`RIR ${ex.rir}`);
+  if (rows.length === 1 && ex.tempo) parts.push(`TUT ${ex.tempo}`);
   const rest = restLabel(ex.rest_seconds);
   if (rest) parts.push(rest);
   return parts.join(" · ");

@@ -1,8 +1,54 @@
 import { useState } from "react";
-import { ChevronRight, Copy, Trash2 } from "lucide-react";
+import { ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
-import { APPROACHES, REST_PRESETS, restLabel } from "../../lib/programEdit.js";
+import { APPROACHES, REST_PRESETS, applyRows, exerciseRows, restLabel } from "../../lib/programEdit.js";
+
+const RANGE = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/;
+// Ripetizioni come minimo e massimo; restano salvate come "6-8" (o "10" se uguali).
+const rangeText = (a, b) => (a === "" && b === "" ? "" : b === "" || a === b ? String(a === "" ? b : a) : a === "" ? String(b) : `${a}-${b}`);
+
+// Una riga di serie: serie, ripetizioni (minimo e massimo, o testo libero), RIR e TUT.
+function RowFields({ row, k, multi, freeReps, readOnly, onChange }) {
+  const m = String(row.reps || "").match(RANGE);
+  const lo = m ? Number(m[1]) : "";
+  const hi = m ? Number(m[2] || m[1]) : "";
+  const tag = multi ? ` riga ${k + 1}` : "";
+  const id = `ex-r${k}`;
+  return (
+    <>
+      <li className="ios-row">
+        <span className="ios-label">Serie</span>
+        <Stepper label={`Serie${tag}`} min={1} max={20} value={row.sets} disabled={readOnly} onChange={v => onChange({ sets: v === "" ? 1 : v })} />
+      </li>
+      {freeReps ? (
+        <li className="ios-row">
+          <label className="ios-label" htmlFor={`${id}-reps`}>Ripetizioni</label>
+          <input id={`${id}-reps`} className="ios-input" readOnly={readOnly} value={row.reps} onChange={e => onChange({ reps: e.target.value })} />
+        </li>
+      ) : (
+        <>
+          <li className="ios-row">
+            <span className="ios-label">Ripetizioni minime</span>
+            <Stepper label={`Ripetizioni minime${tag}`} min={1} max={100} value={lo} disabled={readOnly} placeholder="—" onChange={v => onChange({ reps: rangeText(v, hi === "" || (v !== "" && v > hi) ? v : hi) })} />
+          </li>
+          <li className="ios-row">
+            <span className="ios-label">Ripetizioni massime</span>
+            <Stepper label={`Ripetizioni massime${tag}`} min={1} max={100} value={hi} disabled={readOnly} placeholder="—" onChange={v => onChange({ reps: rangeText(lo === "" || (v !== "" && v < lo) ? v : lo, v) })} />
+          </li>
+        </>
+      )}
+      <li className="ios-row">
+        <label className="ios-label" htmlFor={`${id}-rir`}>RIR</label>
+        <input id={`${id}-rir`} className="ios-input num" placeholder="es. 2 o 1-0" readOnly={readOnly} value={row.rir || ""} onChange={e => onChange({ rir: e.target.value })} />
+      </li>
+      <li className="ios-row">
+        <label className="ios-label" htmlFor={`${id}-tut`}>TUT</label>
+        <input id={`${id}-tut`} className="ios-input num" placeholder="es. 3-1-1" readOnly={readOnly} value={row.tempo || ""} onChange={e => onChange({ tempo: e.target.value })} />
+      </li>
+    </>
+  );
+}
 
 // Pannello "Modifica esercizio" del creatore di schede: righe raggruppate come nelle Impostazioni di iPhone.
 // Le modifiche valgono subito sulla bozza; "Fatto" chiude.
@@ -12,12 +58,12 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
   if (!ex) return null;
   const set = patch => onChange(patch);
 
-  // Ripetizioni come minimo e massimo; restano salvate come "6-8" (o "10" se uguali). Testo libero se non numerico.
-  const m = String(ex.reps || "").match(/^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/);
-  const freeReps = freeMode ?? Boolean(ex.reps && !m);
-  const lo = m ? Number(m[1]) : "";
-  const hi = m ? Number(m[2] || m[1]) : "";
-  const setRange = (a, b) => set({ reps: a === "" && b === "" ? "" : b === "" || a === b ? String(a === "" ? b : a) : a === "" ? String(b) : `${a}-${b}` });
+  // Più righe di serie per lo stesso esercizio (6/12), ciascuna con serie, ripetizioni, RIR e TUT propri.
+  const rows = exerciseRows(ex);
+  const multi = rows.length > 1;
+  const setRows = next => set(applyRows(ex, next));
+  const editRow = (k, patch) => setRows(rows.map((r, j) => (j === k ? { ...r, ...patch } : r)));
+  const freeReps = freeMode ?? rows.some(r => r.reps && !RANGE.test(r.reps));
   const libVideo = ex.exercise_id && catalog.find(c => c.id === ex.exercise_id)?.video_url;
   const sets = Number(ex.sets) || 1;
   const details = Array.from({ length: sets }, (_, i) => ex.set_details?.[i] || {});
@@ -47,39 +93,31 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
         </ul>
 
         <h3 className="ios-header">Serie e ripetizioni</h3>
-        <ul className="ios-group">
-          <li className="ios-row">
-            <span className="ios-label">Serie</span>
-            <Stepper label="Serie" min={1} max={20} value={ex.sets} disabled={readOnly} onChange={v => set({ sets: v === "" ? 1 : v })} />
-          </li>
-          {freeReps ? (
-            <li className="ios-row">
-              <label className="ios-label" htmlFor="ex-reps">Ripetizioni</label>
-              <input id="ex-reps" className="ios-input" readOnly={readOnly} value={ex.reps} onChange={e => set({ reps: e.target.value })} />
-            </li>
-          ) : (
-            <>
-              <li className="ios-row">
-                <span className="ios-label">Ripetizioni minime</span>
-                <Stepper label="Ripetizioni minime" min={1} max={100} value={lo} disabled={readOnly} placeholder="—" onChange={v => setRange(v, hi === "" || (v !== "" && v > hi) ? v : hi)} />
-              </li>
-              <li className="ios-row">
-                <span className="ios-label">Ripetizioni massime</span>
-                <Stepper label="Ripetizioni massime" min={1} max={100} value={hi} disabled={readOnly} placeholder="—" onChange={v => setRange(lo === "" || (v !== "" && v < lo) ? v : lo, v)} />
-              </li>
-            </>
-          )}
-          <li className="ios-row">
-            <label className="ios-label" htmlFor="ex-rir">RIR</label>
-            <input id="ex-rir" className="ios-input num" placeholder="es. 2 o 1-0" readOnly={readOnly} value={ex.rir || ""} onChange={e => set({ rir: e.target.value })} />
-          </li>
-          <li className="ios-row">
-            <label className="ios-label" htmlFor="ex-tut">TUT</label>
-            <input id="ex-tut" className="ios-input num" placeholder="es. 3-1-1" readOnly={readOnly} value={ex.tempo || ""} onChange={e => set({ tempo: e.target.value })} />
-          </li>
-        </ul>
+        {rows.map((row, k) => (
+          <div key={k} className="ex-row-block">
+            {multi && (
+              <div className="ex-row-head">
+                <span className="ios-sub">Riga {k + 1}</span>
+                {!readOnly && (
+                  <button type="button" className="btn link danger" onClick={() => setRows(rows.filter((_, j) => j !== k))}>
+                    <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Togli la riga {k + 1}
+                  </button>
+                )}
+              </div>
+            )}
+            <ul className="ios-group">
+              <RowFields row={row} k={k} multi={multi} freeReps={freeReps} readOnly={readOnly} onChange={patch => editRow(k, patch)} />
+            </ul>
+          </div>
+        ))}
         {!readOnly && (
-          <button type="button" className="ios-foot-link" onClick={() => { if (freeReps) set({ reps: m ? ex.reps : "" }); setFreeMode(!freeReps); }}>
+          <button type="button" className="pe-add ex-row-add" onClick={() => setRows([...rows, { ...rows.at(-1), sets: 1 }])}>
+            <Plus size={18} strokeWidth={2} aria-hidden="true" />Aggiungi una riga di serie
+            <small>Per serie con ripetizioni, RIR o TUT diversi</small>
+          </button>
+        )}
+        {!readOnly && (
+          <button type="button" className="ios-foot-link" onClick={() => { if (freeReps) setRows(rows.map(r => ({ ...r, reps: RANGE.test(r.reps) ? r.reps : "" }))); setFreeMode(!freeReps); }}>
             {freeReps ? "Usa minimo e massimo" : "Scrivi le ripetizioni a testo libero (es. max, 30s)"}
           </button>
         )}
