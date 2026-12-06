@@ -17,6 +17,7 @@ import Menu from "../../ui/Menu.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import { recipeIdeas, scaleMacros, scaleQty } from "../../lib/recipes.js";
 import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
+import ProducePicker from "./ProducePicker.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -212,11 +213,10 @@ export default function MealPage() {
             return (
               <section key={g.key} className="meal-check-group" aria-label={groupTitle(g)}>
                 <h3 className="ios-header">{groupTitle(g)}<span className="qty num">{optionQty(g.options[0])}</span></h3>
-                <div className="ios-group">
-                  <FreeText key={`${g.key}-${textOf(choices[g.key])}`} value={textOf(choices[g.key])} disabled={locked}
-                    placeholder={/verdur/i.test(optionLabel(g.options[0])) ? "Es. fagiolini, insalata" : "Es. una mela, un'arancia"}
-                    onSave={t => setChoice(g.key, t ? { text: t } : undefined)} />
-                </div>
+                <ProducePicker kind={/verdur/i.test(optionLabel(g.options[0])) ? "veg" : "fruit"} value={choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key] : null}
+                  table={(data.plan.content.portionTables || []).find(t => t.key === g.options[0].components[0]?.portionRef) || (data.plan.content.portionTables || []).find(t => /frutt/i.test(t.key))}
+                  portions={g.options[0].components[0]?.unit === "porzione" ? Number(g.options[0].components[0].qty) || 1 : 1}
+                  disabled={locked} onSave={v => setChoice(g.key, v)} />
               </section>
             );
           }
@@ -379,21 +379,6 @@ export default function MealPage() {
         </div>
       </Sheet>
     </section>
-  );
-}
-
-// Riga di testo libero (frutta, verdura): si salva quando si esce dal campo o con Invio.
-function FreeText({ value, onSave, placeholder, disabled }) {
-  const [text, setText] = useState(value || "");
-  const commit = () => { const t = text.trim(); if (t !== (value || "")) onSave(t); };
-  return (
-    <label className="ios-row meal-free">
-      <span className="sr-only">Cosa hai mangiato</span>
-      <input type="text" value={text} disabled={disabled} placeholder={placeholder} maxLength={200}
-        onChange={e => setText(e.target.value)} onBlur={commit}
-        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
-      {value && <Check size={16} strokeWidth={2.5} aria-label="Salvato" className="rc-ok" />}
-    </label>
   );
 }
 

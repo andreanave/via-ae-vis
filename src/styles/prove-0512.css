@@ -127,3 +127,16 @@ input.supp-time { width: 6.75rem; min-height: 40px; border: 1px solid var(--bord
 .gym-supp-text { display: grid; min-width: 0; }
 .gym-supp-text small { font-size: 0.78rem; color: var(--text-2); }
 .gym-supp.on strong { text-decoration: line-through; color: var(--text-2); }
+
+/* Frutta e verdura di stagione */
+.produce { display: grid; gap: 0.5rem; }
+.produce-current { border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); gap: 0.6rem; }
+.produce-quick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.produce-quick .chip { min-height: 40px; font-size: 0.88rem; }
+.produce-quick .chip.more { border-style: dashed; color: var(--text-2); }
+.produce-sheet .seg { overflow-x: auto; }
+.produce-list .ios-row { width: 100%; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.produce-list .ios-row .ios-label { flex: 1; }
+.produce-list .ios-row:disabled { opacity: 0.4; }
+.produce-preview { margin: 0; font-weight: 600; text-align: center; }
+.produce-sheet .seg-btn { white-space: nowrap; font-size: 0.85rem; padding-inline: 0.4rem; }
