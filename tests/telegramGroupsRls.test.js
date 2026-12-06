@@ -123,3 +123,40 @@ describe("gruppi Telegram", () => {
     expect(due.map(d => [Number(d.chat_id), d.group_chat])).toEqual([[333, false]]);
   });
 });
+
+describe("gruppo in specchio con la chat", () => {
+  it("i messaggi passano nei due sensi solo con il gruppo confermato, senza contesto, con le risposte", async () => {
+    // Un solo percorso attivo e un gruppo nuovo.
+    await db.exec(`delete from care_links where professional_id = '${ids.other}'; delete from telegram_groups;`);
+    const [{ telegram_group_code: code }] = await rows("coach", `select telegram_group_code('${link}')`);
+    await service(`select telegram_group_link('${code}', -500, 'Specchio', 111)`);
+    // Non confermato: niente passa.
+    await rows("athlete", `insert into messages (care_link_id, sender_id, body) values ('${link}', '${ids.athlete}', 'prima della conferma')`);
+    expect(await service("select * from telegram_outbox_due()")).toHaveLength(0);
+    expect((await service("select telegram_group_message(-500, 333, 'ciao', 1) r"))[0].r).toBe("gruppo");
+    await rows("coach", `select telegram_group_confirm('${link}')`);
+
+    // App -> gruppo: anche un post, ma solo il testo; l'app non può fingersi Telegram.
+    await rows("athlete", `insert into messages (care_link_id, sender_id, body, source, telegram_msg) values ('${link}', '${ids.athlete}', 'Ho finito la panca', 'telegram', 99)`);
+    await rows("athlete", `insert into messages (care_link_id, sender_id, body, kind, context) values ('${link}', '${ids.athlete}', 'Guarda le serie', 'post', '{"type":"exercise","sets":"80x8"}')`);
+    expect(await rows("athlete", "select source, telegram_msg from messages where body = 'Ho finito la panca'")).toEqual([{ source: "app", telegram_msg: null }]);
+    await fails("athlete", "select * from telegram_outbox_due()");
+    await fails("athlete", "select * from telegram_outbox");
+    const out = await service("select * from telegram_outbox_due()");
+    expect(out.map(o => [o.body, o.kind, Number(o.chat_id), o.sender])).toEqual([["Ho finito la panca", "chat", -500, "athlete"], ["Guarda le serie", "post", -500, "athlete"]]);
+    expect(JSON.stringify(out)).not.toMatch(/80x8/);
+    expect(await service("select * from telegram_outbox_due()")).toHaveLength(0);
+    await service("select telegram_outbox_done($1, 7001)", [out[0].message_id]);
+
+    // Gruppo -> app: il coach risponde nel gruppo al messaggio dell'atleta.
+    await fails("coach", "select telegram_group_message(-500, 111, 'x', 2)");
+    expect((await service("select telegram_group_message(-500, 111, 'Bravo, aumenta di 2,5', 8001, 7001) r"))[0].r).toBe("ok");
+    expect((await service("select telegram_group_message(-500, 111, 'Bravo, aumenta di 2,5', 8001, 7001) r"))[0].r).toBe("ok"); // ripetuto: una volta sola
+    expect((await service("select telegram_group_message(-500, 999, 'chi sono?', 8002) r"))[0].r).toBe("sconosciuto");
+    const got = await rows("athlete", "select m.body, m.sender_id, m.source, p.body parent from messages m left join messages p on p.id = m.reply_to where m.source = 'telegram'");
+    expect(got).toEqual([{ body: "Bravo, aumenta di 2,5", sender_id: ids.coach, source: "telegram", parent: "Ho finito la panca" }]);
+    // Non torna indietro nel gruppo, e l'atleta non riceve un secondo avviso Telegram per lo stesso messaggio.
+    expect(await service("select * from telegram_outbox_due()")).toHaveLength(0);
+    expect(await rows("athlete", "select pushed_at is not null p from notifications where kind = 'message' and read_at is null order by created_at desc limit 1")).toEqual([{ p: true }]);
+  });
+});

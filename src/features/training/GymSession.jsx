@@ -12,6 +12,8 @@ import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
+import WorkoutSupplements from "./WorkoutSupplements.jsx";
+import { todayIso } from "../../lib/format.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
@@ -185,6 +187,7 @@ export default function GymSession() {
       </div>
       <div className="progress thin" role="img" aria-label={`${doneCount} serie su ${totalSets}`}><span style={{ "--value": `${totalSets ? Math.round((doneCount / totalSets) * 100) : 0}%` }} /></div>
       {data.offline && <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync()} />}
+      {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} />}
       {!session && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
       {blocks.length > 1 && (
         <ol className="gym-steps" aria-label="Esercizi della seduta">

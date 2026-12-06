@@ -110,17 +110,13 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 .swipe-row { position: relative; overflow: hidden; border-radius: inherit; }
 .swipe-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; }
 .swipe-act { flex: 1; display: grid; place-content: center; justify-items: center; gap: 0.2rem; border: 0; color: #fff; font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
-.swipe-act.danger { background: var(--ios-red); }
-.swipe-act.neutral { background: #8e8e93; }
-.swipe-act.accent { background: var(--accent); }
+/* Colori con contrasto almeno 4,5:1 sul testo bianco. */
+.swipe-act.danger { background: #b3261e; }
+.swipe-act.neutral { background: #5d5d62; }
+.swipe-act.accent { background: var(--accent); color: var(--on-accent); }
 .swipe-front { position: relative; background: var(--surface); transition: transform 300ms var(--spring); touch-action: pan-y; }
 .swipe-front.dragging { transition: none; }
 
-/* ------------------------------------------------------------------ Pannelli */
-.sheet { background: var(--bg); }
-.sheet-head h2 { font-size: 1.05rem; font-weight: 600; text-align: center; flex: 1; }
-.sheet-head { padding-left: 3.75rem; }
-.sheet-body { padding-top: 0.5rem; }
 
 /* ------------------------------------------------------------------ Creatore di schede */
 .pe { gap: 0.75rem; max-width: 760px; }

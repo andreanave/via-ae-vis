@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import FoodSearch from "./FoodSearch.jsx";
 import AddFoodForm from "./AddFoodForm.jsx";
 import FoodDetail from "./FoodDetail.jsx";
+import LinkToPlan from "./LinkToPlan.jsx";
 import Band from "../../ui/Band.jsx";
 
 // Catalogo alimentare comune: cercare un prodotto, vederne i valori e la fonte, aggiungerne uno nuovo.
@@ -28,7 +29,7 @@ export default function CatalogPage() {
       ) : (
         <div className="split">
           <FoodSearch startScanning={params.get("scan") === "1"} selectedId={selected} onPick={f => { setSelected(f.id); setAdded(false); }} onAdd={(name, data) => { setAdding(name); setPrefill(data || null); setAdded(false); }} />
-          {selected && <div className="editor-card split-detail"><FoodDetail id={selected} /></div>}
+          {selected && <div className="editor-card split-detail"><FoodDetail id={selected}><LinkToPlan foodId={selected} /></FoodDetail></div>}
         </div>
       )}
     </section>

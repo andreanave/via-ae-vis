@@ -4,6 +4,7 @@ import { createOutbox } from "../../lib/trainingOutbox.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { todayIso } from "../../lib/format.js";
 import { loadActiveProgram, loadOverrides, loadWorkouts } from "./trainingApi.js";
+import { onOverridesChange } from "../../lib/dayOverrides.js";
 
 // Dati dell'allenamento dell'atleta. Con la rete li scarica e ne tiene una copia sul telefono;
 // senza rete usa la copia. Le sedute ancora in coda hanno la precedenza su quelle del server.
@@ -41,6 +42,9 @@ export function useTrainingData(athleteId) {
     })();
     return () => { active = false; };
   }, [athleteId, version, outbox, sync]);
+
+  // Giornata spostata o tipo di giorno cambiato: ricarico.
+  useEffect(() => onOverridesChange(() => setVersion(v => v + 1)), []);
 
   useEffect(() => {
     const onOnline = () => { sync().then(() => setVersion(v => v + 1)); };

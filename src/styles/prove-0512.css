@@ -53,3 +53,110 @@
 .gym-jump-head span { font-size: 0.82rem; color: var(--text-2); }
 .gym-block.jump .gym-ex { padding-left: 0.85rem; border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); }
 .timer-settings .ios-tick { margin-left: 0.5rem; }
+
+/* Allenamento: una sola azione per oggi e prossimi giorni */
+.training-home.rc .hf-cards > .rc-today { display: grid; gap: 0.5rem; padding: 0.9rem 1rem; }
+.rc-today-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.85rem; width: 100%; min-height: 56px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr); }
+.rc-today-main .now-icon { background: var(--accent); color: var(--on-accent); }
+.rc-today.rest .rc-today-main .now-icon { background: var(--surface-2); color: var(--text); }
+.rc-today-rest { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text-2); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; padding-top: 0.5rem; }
+.rc-today-rest:disabled { opacity: 0.5; }
+.rc-resume.done .now-icon { background: var(--accent); color: var(--on-accent); }
+.rc-days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.rc-days > .rc-day { box-sizing: border-box; width: 100%; }
+.rc-day { position: relative; display: grid; justify-items: center; gap: 1px; padding: 0.5rem 0.1rem 0.55rem; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
+.rc-day-dow { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; color: var(--text-2); }
+.rc-day-n { font-size: 1rem; font-weight: 700; }
+.rc-day-what { font-size: 0.8rem !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.68rem; font-weight: 600; color: var(--accent); padding: 0 2px; }
+.rc-day.rest .rc-day-what, .rc-day.skipped .rc-day-what { color: var(--text-2); font-weight: 500; }
+.rc-day.rest { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.rc-days > .rc-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.rc-day .rc-ok { position: absolute; top: 4px; right: 4px; color: var(--accent); }
+:root[data-theme="dark"] .rc-day-what { color: #a9c7b6; }
+
+/* Nutrizione: macro compatte e allineate, giorno di oggi, prossimo pasto */
+.kcal-compact { display: grid; gap: 0.6rem; padding: 0.95rem 1rem; }
+.kc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.kc-big { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+.kc-big small { font-size: 0.85rem; font-weight: 500; color: var(--text-2); letter-spacing: 0; }
+.kc-left { font-size: 0.85rem; font-weight: 600; color: var(--accent); }
+:root[data-theme="dark"] .kc-left { color: #a9c7b6; }
+.kc-track, .kc-bar { display: block; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.kc-track > span, .kc-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.kc-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; padding-top: 0.15rem; }
+.kc-col { display: grid; gap: 0.3rem; min-width: 0; }
+.kc-label { display: flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-val { font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+.kc-val small { font-size: 0.75rem; font-weight: 500; color: var(--text-2); }
+.kc-col.carbs svg, .kc-col.carbs .kc-bar > span { color: var(--c-carbs); background-color: var(--c-carbs); }
+.kc-col.protein svg, .kc-col.protein .kc-bar > span { color: var(--c-protein); background-color: var(--c-protein); }
+.kc-col.fat svg, .kc-col.fat .kc-bar > span { color: var(--c-fat); background-color: var(--c-fat); }
+.kc-col svg { background: none !important; flex: none; }
+.kc-note { font-size: 0.75rem; }
+.plan-today-type { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.75rem 1rem; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.plan-today-type .ios-label { flex: 1; min-width: 0; display: grid; }
+.plan-today-type .ios-label small { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-2); }
+.plan-today-type .ios-label strong { font-size: 1.05rem; }
+.plan-today-why { display: none; }
+.plan-today-type:disabled { cursor: default; }
+.plan-meal.next { box-shadow: inset 0 0 0 1.5px var(--accent), var(--shadow-card); }
+.plan-next { background: var(--accent); color: var(--on-accent); }
+.plan-page .tomorrow-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.75rem; }
+
+/* Pulsante ⋯ della fascia allineato al cerchio del profilo, sul telefono */
+@media (max-width: 899px) {
+  .content.athlete-content:has(> .home-profile) .hf-band .hf-actions { position: absolute; top: calc(1.25rem + env(safe-area-inset-top)); right: calc(1.25rem + 44px + 0.5rem); margin: 0; height: 44px; }
+  .content.athlete-content:has(> .home-profile) .hf-band .hf-actions .icon-btn { width: 44px; height: 44px; }
+  .content.athlete-content:has(> .home-profile) .hf-band:has(.hf-actions) h1 { padding-right: 0; }
+}
+
+/* Integratori: dose divisa e integrazione per l'allenamento nella seduta */
+.supp-sheet .supp-block { margin: 0; }
+.supp-head .ios-label { flex: 1; min-width: 0; }
+.supp-split select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; padding: 0 0.5rem; }
+.supp-row { gap: 0.75rem; }
+.supp-row .ios-label { flex: 1; min-width: 0; }
+.supp-time { flex: none; min-width: 4.5rem; font-weight: 600; }
+input.supp-time { width: 6.75rem; min-height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 16px; padding: 0 0.4rem; }
+.gym-supps { display: grid; gap: 0.4rem; padding: 0.7rem 0.85rem; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); }
+.gym-supps-title { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-2); }
+.gym-supps ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.gym-supp { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 48px; padding: 0.3rem 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gym-supp .ios-tick.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.gym-supp-text { display: grid; min-width: 0; }
+.gym-supp-text small { font-size: 0.78rem; color: var(--text-2); }
+.gym-supp.on strong { text-decoration: line-through; color: var(--text-2); }
+
+/* Frutta e verdura di stagione */
+.produce { display: grid; gap: 0.5rem; }
+.produce-current { border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); gap: 0.6rem; }
+.produce-quick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.produce-quick .chip { min-height: 40px; font-size: 0.88rem; }
+.produce-quick .chip.more { border-style: dashed; color: var(--text-2); }
+.produce-sheet .seg { overflow-x: auto; }
+.produce-list .ios-row { width: 100%; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.produce-list .ios-row .ios-label { flex: 1; }
+.produce-list .ios-row:disabled { opacity: 0.4; }
+.produce-preview { margin: 0; font-weight: 600; text-align: center; }
+.produce-sheet .seg-btn { white-space: nowrap; font-size: 0.85rem; padding-inline: 0.4rem; }
+
+/* Catalogo: collega un prodotto come alternativa a un alimento del piano */
+.link-plan { display: grid; gap: 0.5rem; margin-top: 1rem; padding: 0.85rem 1rem; border-radius: 14px; background: var(--surface-2); }
+.link-plan select { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; padding: 0 0.6rem; }
+
+/* Crudo e cotto: tendina e porzioni prese */
+.cook-quick { display: grid; gap: 0.6rem; }
+.cook-quick-row { display: flex; gap: 0.5rem; }
+.cook-quick-row select { flex: 1; min-width: 0; min-height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; padding: 0 0.7rem; }
+.cook-item { display: grid; background: var(--surface); }
+.cook-portions { display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem 0.75rem; }
+.cook-portions .num { flex: 1; font-size: 0.85rem; color: var(--text-2); }
+select.ios-select { appearance: none; -webkit-appearance: none; text-align: right; text-align-last: right; background: transparent; border: 0; color: var(--text-2); font: inherit; font-size: 16px; max-width: 60%; cursor: pointer; }
+
+/* Meal prep e spesa: meno righe nella scelta degli alimenti */
+.mp-food.compact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.mp-grams { display: inline-flex; align-items: center; gap: 0.25rem; }
+.mp-grams input { width: 4.25rem; min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; padding: 0 0.4rem; }
+.mp-grams span { font-size: 0.85rem; color: var(--text-2); }
+.mp-fixed-line { margin: 0.25rem 0 0; font-size: 0.82rem; color: var(--text-2); }

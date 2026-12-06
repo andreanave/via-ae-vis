@@ -95,3 +95,11 @@ describe("esclusioni in spesa e meal prep", async () => {
     expect(slotChoice(pasta, {}, null).option.key).toBe(pasta.options[0].key);
   });
 });
+
+describe("spesa a confezioni (prove iPhone 5/12 sera)", () => {
+  it("yogurt sempre da 150 g: 4 vasetti, non 600 g sfusi", async () => {
+    const { buyText } = await import("../src/lib/kitchen/shopping.js");
+    expect(buyText({ name: "Yogurt greco 0%", qty: 600, unit: "g", uses: 4, each: new Set([150]) })).toBe("4 × 150 g (600 g)");
+    expect(buyText({ name: "Pasta integrale", qty: 200, unit: "g", uses: 2, each: new Set([100]) })).toBe("200 g");
+  });
+});
