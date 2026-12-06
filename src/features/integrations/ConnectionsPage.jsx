@@ -5,6 +5,8 @@ import {
   calendarUrl, googleCalendarUrl, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
 } from "../../lib/connections.js";
 import Band from "../../ui/Band.jsx";
+import { supabase } from "../../lib/supabase.js";
+import ConnectionStatus from "../master/ConnectionStatus.jsx";
 import {
   currentSubscription, disablePush, enablePush, loadDevices, pushNeedsInstall, pushSupported, removeDevice, sendTestPush,
 } from "../../lib/push.js";
@@ -316,14 +318,7 @@ export default function ConnectionsPage() {
     if (kind === "health") setHealthToken(null);
   });
 
-  if (actor.assisting) {
-    return (
-      <section className="hf-page hf-flow">
-        <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni" title="Collegamenti" />
-        <div className="notice">I collegamenti sono personali: in modalità assistenza non si vedono.</div>
-      </section>
-    );
-  }
+  if (actor.assisting) return <AssistConnections id={actor.id} />;
 
   const tg = conns?.telegram;
   const tgLinked = Boolean(tg?.linked_at);
@@ -485,6 +480,21 @@ export default function ConnectionsPage() {
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+// In modalità assistenza il master vede lo stato dei collegamenti della persona (sì/no e date), mai codici o token.
+function AssistConnections({ id }) {
+  const [conn, setConn] = useState(undefined);
+  useEffect(() => {
+    supabase.rpc("master_connections").then(({ data }) => setConn((data || []).find(c => c.user_id === id) || null));
+  }, [id]);
+  return (
+    <section className="hf-page hf-flow">
+      <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni" title="Collegamenti" />
+      <div className="notice">Stai vedendo lo stato dei suoi collegamenti. I codici restano personali: per collegare o scollegare serve il suo telefono.</div>
+      {conn === undefined ? <p className="muted">Caricamento…</p> : <ConnectionStatus connection={conn} />}
     </section>
   );
 }

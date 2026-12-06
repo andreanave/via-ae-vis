@@ -1,8 +1,10 @@
 import { createContext, useContext, useState } from "react";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
+import { setReadOnly } from "./supabase.js";
 
 // Modalità assistenza del master: mostra l'app come un coach o un atleta specifico.
-// Le letture usano i permessi completi del master; le scritture restano a nome del master.
+// Le letture usano i permessi completi del master. Le scritture sono tutte bloccate nel client (setReadOnly):
+// il master guarda, non modifica i dati della persona che sta aiutando.
 const AssistContext = createContext(null);
 const KEY = "app.assistAs";
 
@@ -11,12 +13,17 @@ const load = () => {
 };
 
 export function AssistProvider({ children }) {
+  const { profile } = useAuth();
   const [viewAs, setViewAs] = useState(load);
+  // Finché il profilo non è caricato si resta prudenti: con una persona scelta, sola lettura.
+  setReadOnly(Boolean(viewAs) && (!profile || profile.is_master));
   const start = target => {
+    setReadOnly(true);
     setViewAs(target);
     try { sessionStorage.setItem(KEY, JSON.stringify(target)); } catch { /* ignora */ }
   };
   const stop = () => {
+    setReadOnly(false);
     setViewAs(null);
     try { sessionStorage.removeItem(KEY); } catch { /* ignora */ }
   };
