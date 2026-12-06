@@ -200,7 +200,7 @@ export default function AthletePlan() {
   const setSplit = async (x, n) => {
     if (actor.assisting) return;
     const times = { ...data.times };
-    if (n > 1) times[splitKey(x.name)] = suggestSplit(n, mealTimesToday); else delete times[splitKey(x.name)];
+    if (n > 1) times[splitKey(x.name)] = suggestSplit(n, mealTimesToday, x, data.times?.training); else delete times[splitKey(x.name)];
     setData(d => ({ ...d, times }));
     try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
   };

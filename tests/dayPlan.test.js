@@ -205,5 +205,10 @@ describe("integratori divisi e per l'allenamento (prove iPhone 5/12 sera)", () =
   });
   it("orari proposti: colazione, pranzo e cena", () => {
     expect(suggestSplit(3, [{ name: "Colazione", time: "08:00" }, { name: "Pranzo", time: "13:30" }, { name: "Cena", time: "21:00" }])).toEqual(["08:00", "13:30", "21:00"]);
+    const meals = [{ name: "Colazione", time: "08:00" }, { name: "Pranzo", time: "13:30" }, { name: "Cena", time: "21:00" }];
+    // Le note del piano comandano: "dopo l'allenamento e prima di dormire".
+    expect(suggestSplit(2, meals, { name: "Creatina", instructions: "metà dopo l'allenamento e metà prima di dormire" }, "18:30")).toEqual(["18:30", "23:00"]);
+    expect(suggestSplit(3, meals, { name: "Creatina", moment: "a colazione e a cena" })).toEqual(["08:00", "13:30", "21:00"]);
+    expect(suggestSplit(2, meals, { name: "Creatina", moment: "pranzo" })).toEqual(["08:00", "13:30"]);
   });
 });

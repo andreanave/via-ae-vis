@@ -65,3 +65,13 @@ button.today-check { width: 44px; height: 44px; margin: -9px; border-width: 0; b
 button.hf-row { width: 100%; background: transparent; border: 0; border-radius: 0; font: inherit; text-align: left; color: var(--text); cursor: pointer; padding: 0.5rem 0; }
 .hf-row-text strong { font-weight: 600; }
 .hf-row-text small { font-size: 0.82rem; }
+
+/* Chat sul telefono (Nave 6/12): l'intestazione e la casella restano ferme, scorrono solo i messaggi. */
+@media (max-width: 899px) {
+  .content.with-tabs:has(> .route > .chat-page) { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
+  .chat-page { height: calc(100dvh - 2.5rem - env(safe-area-inset-top) - 5.6rem - env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.6rem; }
+  .chat-page > .hf-band, .chat-page > .chat-tabs, .chat-page > .pinned, .chat-page > .notice, .chat-page > .composer { flex: none; }
+  .chat-page > .chat-tabs { align-self: flex-start; }
+  .chat-page > .chat-log, .chat-page > .posts { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; align-content: start; }
+  .chat-page > .composer { position: static; padding-bottom: 0.25rem; }
+}

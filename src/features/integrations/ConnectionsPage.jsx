@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BellRing, CalendarDays, Check, Copy, HeartPulse, Send, Share, SquarePlus, Users } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import {
-  calendarUrl, googleCalendarUrl, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
+  calendarUrl, googleCalendarUrl, HEALTH_ENABLED, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
 } from "../../lib/connections.js";
 import Band from "../../ui/Band.jsx";
 import {
@@ -10,7 +10,7 @@ import {
 } from "../../lib/push.js";
 import {
   confirmGroup, groupCode, loadAthleteGroups, loadConnections, loadHealthDays, loadMyGroups, newToken, removeConnection, telegramCode,
-  telegramInfo, unlinkGroup, googleInfo, loadGoogle, removeGoogle, startGoogle,
+  telegramInfo, unlinkGroup, setGroupMirror, googleInfo, loadGoogle, removeGoogle, startGoogle,
 } from "./connectionsApi.js";
 import { useSearchParams } from "react-router-dom";
 
@@ -157,7 +157,7 @@ function GroupsCard({ coachId, bot, tgLinked }) {
               <span className="conn-group-name">
                 <strong>{r.name}</strong>
                 <small className="muted">
-                  {r.group?.confirmed_at ? `Gruppo «${r.group.title || "senza nome"}» dal ${when(r.group.confirmed_at)}`
+                  {r.group?.confirmed_at ? `Gruppo «${r.group.title || "senza nome"}» dal ${when(r.group.confirmed_at)}${r.group.mirror_ok_at ? "" : " · la chat si copia quando l'atleta lo permette"}`
                     : r.group?.linked_at ? `Gruppo «${r.group.title || "senza nome"}» da confermare`
                     : codes[r.linkId] ? <>Nel gruppo scrivi <code className="num">/collega {codes[r.linkId]}</code></> : "Nessun gruppo collegato"}
                 </small>
@@ -198,14 +198,23 @@ function MyGroupsCard({ athleteId }) {
         <Users strokeWidth={1.6} aria-hidden="true" />
         <h2 id="conn-mygroups" className="hf-card-title">Gruppi Telegram con il coach</h2>
       </div>
-      <p className="muted">Il gruppo è uno specchio della chat con il coach: i messaggi passano nei due sensi, mai check-in o altri dati. Perché i tuoi messaggi nel gruppo arrivino nell'app, collega anche il tuo Telegram qui sopra. Puoi scollegare il gruppo quando vuoi.</p>
+      <p className="muted">Il gruppo può fare da specchio alla chat con il coach: i messaggi passano nei due sensi solo dopo il tuo permesso, mai check-in o altri dati. Perché i tuoi messaggi nel gruppo arrivino nell'app, collega anche il tuo Telegram qui sopra. Puoi scollegare il gruppo quando vuoi.</p>
       <ul className="lines">
         {rows.map(r => (
           <li key={r.linkId} className="conn-group">
             <span className="conn-group-name"><strong>{r.group.title || "Gruppo"}</strong>
-              <small className="muted">Con {r.coach}{r.group.confirmed_at ? "" : " · non ancora confermato dal coach"}</small></span>
-            <button type="button" className="btn ghost" disabled={busy === r.linkId}
-              onClick={async () => { setBusy(r.linkId); try { await unlinkGroup(r.linkId); } catch { /* */ } await refresh(); setBusy(""); }}>Scollega</button>
+              <small className="muted">Con {r.coach}{r.group.confirmed_at ? "" : " · non ancora confermato dal coach"}
+                {r.group.confirmed_at ? (r.group.mirror_ok_at ? " · la chat si copia nel gruppo" : " · la chat non si copia finché non lo permetti") : ""}</small></span>
+            <span className="conn-group-actions">
+              {r.group.confirmed_at && (
+                <button type="button" className={r.group.mirror_ok_at ? "btn ghost" : "btn"} disabled={busy === r.linkId} aria-pressed={Boolean(r.group.mirror_ok_at)}
+                  onClick={async () => { setBusy(r.linkId); try { await setGroupMirror(r.linkId, !r.group.mirror_ok_at); } catch { /* */ } await refresh(); setBusy(""); }}>
+                  {r.group.mirror_ok_at ? "Smetti di copiare" : "Copia la chat nel gruppo"}
+                </button>
+              )}
+              <button type="button" className="btn ghost" disabled={busy === r.linkId}
+                onClick={async () => { setBusy(r.linkId); try { await unlinkGroup(r.linkId); } catch { /* */ } await refresh(); setBusy(""); }}>Scollega</button>
+            </span>
           </li>
         ))}
       </ul>
@@ -334,7 +343,7 @@ export default function ConnectionsPage() {
   return (
     <section className="hf-page hf-flow conn-page">
       <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni · in prova" title="Collegamenti"
-        sub="Notifiche sul telefono e su Telegram, appuntamenti nel tuo calendario, dati dalle app salute." />
+        sub={HEALTH_ENABLED ? "Notifiche sul telefono e su Telegram, appuntamenti nel tuo calendario, dati dalle app salute." : "Notifiche sul telefono e su Telegram, appuntamenti nel tuo calendario."} />
       {error && <div className="notice error" role="alert">{error}</div>}
       {!conns ? <p className="muted">Caricamento…</p> : (
         <div className="hf-cards">
@@ -408,13 +417,14 @@ export default function ConnectionsPage() {
           </section>
 
           {/* ---------------------------------------------------------------- App salute (solo atleti) */}
-          {!isPro && (
+          {!isPro && (HEALTH_ENABLED || hc) && (
             <section className="hf-card conn-card" aria-labelledby="conn-health">
               <div className="conn-head">
                 <HeartPulse strokeWidth={1.6} aria-hidden="true" />
                 <h2 id="conn-health" className="hf-card-title">Dati dalle app salute</h2>
                 <span className={`conn-state${hc || healthToken ? " on" : ""}`}>{hc || healthToken ? "Attivo" : "Non attivo"}</span>
               </div>
+              {!HEALTH_ENABLED && <p className="notice">Il collegamento con le app salute è sospeso: disattiva la chiave qui sotto e scrivi passi, peso e sonno nel check-in.</p>}
               <p className="muted">Passi, peso e sonno arrivano da soli nel check-in; battito a riposo, variabilità cardiaca e calorie attive restano per il coach. Quello che scrivi a mano vale sempre di più.</p>
               {healthToken && (
                 <>
@@ -456,10 +466,12 @@ export default function ConnectionsPage() {
                 <p>Chiave creata il {when(hc.created_at)}.{hc.last_used_at ? ` Ultimi dati ricevuti: ${when(hc.last_used_at)}.` : " Nessun dato ricevuto per ora."}</p>
               )}
               <div className="conn-actions">
-                <button type="button" className={hc || healthToken ? "btn ghost" : "btn lg block"} disabled={busy === "health"}
-                  onClick={() => run("health", async () => setHealthToken(await newToken("health")))}>
-                  {hc || healthToken ? "Crea una chiave nuova" : "Collega un'app salute"}
-                </button>
+                {HEALTH_ENABLED && (
+                  <button type="button" className={hc || healthToken ? "btn ghost" : "btn lg block"} disabled={busy === "health"}
+                    onClick={() => run("health", async () => setHealthToken(await newToken("health")))}>
+                    {hc || healthToken ? "Crea una chiave nuova" : "Collega un'app salute"}
+                  </button>
+                )}
                 {hc && <button type="button" className="btn ghost" disabled={busy === "health"} onClick={() => unlink("health")}>Disattiva</button>}
               </div>
               {Object.keys(healthByDay).length > 0 && (

@@ -8,7 +8,7 @@ import { todayIso } from "../../lib/format.js";
 import { loadDayOverrides } from "../../lib/dayOverrides.js";
 import { loadActivePlan } from "./nutritionApi.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
-import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta } from "../../lib/substitution.js";
+import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
 import Band from "../../ui/Band.jsx";
@@ -29,7 +29,7 @@ const signedKcal = v => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v)} kca
 const customOf = v => (v && typeof v === "object" ? v.custom : null);
 const customOption = sw => ({ key: `custom:${sw.foodId}`, custom: sw, notes: [], components: [{ name: sw.name, qty: sw.grams, unit: "g" }] });
 // Sostituibile se l'opzione è un solo alimento in grammi.
-const swappable = o => o && !o.custom && o.components.length === 1 && componentGrams(o.components[0]) !== null;
+const swappable = o => o && !o.custom && o.components.length === 1 && componentGrams(o.components[0]) !== null && !noSwap(o.components[0].name);
 
 // Un pasto del giorno. Si dà per fatto: l'atleta tocca solo se cambia qualcosa (alternativa, altro alimento,
 // nota o pasto saltato) e ogni modifica si salva da sola.

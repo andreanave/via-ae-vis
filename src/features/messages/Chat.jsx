@@ -89,7 +89,12 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     return () => { active = false; supabase.removeChannel(channel); };
   }, [linkId, actor.id]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [messages.length]);
+  // Solo l'elenco scorre fino in fondo: scrollIntoView sul telefono spostava tutta la pagina (Nave 6/12).
+  useEffect(() => {
+    const log = bottom.current?.parentElement;
+    if (log && log.scrollHeight > log.clientHeight) log.scrollTop = log.scrollHeight;
+    else bottom.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, view]);
 
   const send = async (event, opts = {}) => {
     event?.preventDefault();
@@ -131,7 +136,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     if (err) { setError("Non sono riuscito ad annullare il messaggio."); return; }
     setMessages(list => list.filter(x => x.id !== m.id));
   };
-  const jump = id => document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  const jump = id => document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
   // Dalla notifica (?m=id): apre la vista giusta (chat o post) e porta al messaggio.
   const focused = useRef(null);

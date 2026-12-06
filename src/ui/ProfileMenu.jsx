@@ -51,7 +51,7 @@ export default function ProfileMenu({ unread = 0 }) {
           <li><Link to="/andamento" onClick={close}><ChartLine strokeWidth={1.5} aria-hidden="true" /><span>Andamento<small>Peso, sonno, passi e carichi nel tempo</small></span></Link></li>
           <li><Link to="/orari" onClick={close}><Clock strokeWidth={1.5} aria-hidden="true" /><span>Orari della giornata</span></Link></li>
           <li><Link to="/cucina" onClick={close}><CookingPot strokeWidth={1.5} aria-hidden="true" /><span>Cucina<small>Meal prep, spesa, crudo e cotto</small></span></Link></li>
-          <li><Link to="/collegamenti" onClick={close}><Link2 strokeWidth={1.5} aria-hidden="true" /><span>Collegamenti<small>Notifiche, Telegram, calendario, app salute</small></span></Link></li>
+          <li><Link to="/collegamenti" onClick={close}><Link2 strokeWidth={1.5} aria-hidden="true" /><span>Collegamenti<small>Notifiche, Telegram, calendario</small></span></Link></li>
           <li><ThemePicker /></li>
           <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.5} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
           <li><button type="button" onClick={signOut}><LogOut strokeWidth={1.5} aria-hidden="true" /><span>Esci</span></button></li>

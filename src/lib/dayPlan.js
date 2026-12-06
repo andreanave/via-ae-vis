@@ -33,13 +33,26 @@ const splitDose = (dose, n) => {
   const q = Math.round((Number(dose.qty) / n) * 100) / 100;
   return { ...dose, qty: q };
 };
-// Orari proposti quando si divide: i pasti principali della giornata.
-export const suggestSplit = (n, mealTimes) => {
+// Orari proposti quando si divide: prima i momenti scritti nelle note del piano ("a colazione e a cena",
+// "dopo l'allenamento", "prima di dormire"), poi i pasti principali della giornata (Nave 6/12).
+const SPLIT_MOMENTS = [
+  [/colazion|risveglio|mattin/, m => m(/colazione/i, "07:30")],
+  [/spuntino|metà mattina/, m => m(/spuntino/i, "10:30")],
+  [/pranzo/, m => m(/pranzo/i, "13:00")],
+  [/merenda|pomerigg/, m => m(/(spuntino.*pomerig|merenda)/i, "16:30")],
+  [/allenament|workout/, (m, t) => t],
+  [/cena|sera\b/, m => m(/cena/i, "20:30")],
+  [/dormire|notte/, () => "23:00"],
+];
+export const suggestSplit = (n, mealTimes, supplement = null, trainingTime = DEFAULT_TRAINING_TIME) => {
   const at = (re, d) => mealTimes.find(m => re.test(m.name))?.time || d;
+  const text = `${supplement?.moment || ""} ${supplement?.instructions || ""} ${supplement?.notes || ""}`.toLowerCase();
+  const fromNotes = SPLIT_MOMENTS.filter(([re]) => re.test(text)).map(([, f]) => f(at, trainingTime));
   const breakfast = at(/colazione/i, "07:30"), lunch = at(/pranzo/i, "13:00"), dinner = at(/cena/i, "20:30");
-  if (n === 2) return [breakfast, dinner];
-  if (n === 3) return [breakfast, lunch, dinner];
-  return [breakfast, at(/spuntino/i, "10:30"), lunch, dinner].slice(0, n);
+  const base = n === 2 ? [breakfast, dinner] : n === 3 ? [breakfast, lunch, dinner] : [breakfast, at(/spuntino/i, "10:30"), lunch, dinner];
+  const out = [...new Set(fromNotes)].slice(0, n);
+  for (const t of [...base, at(/(spuntino.*pomerig|merenda)/i, "16:30"), "23:00"]) if (out.length < n && !out.includes(t)) out.push(t);
+  return out.sort((a, b) => toMinutes(a) - toMinutes(b));
 };
 
 export const toMinutes = hhmm => {

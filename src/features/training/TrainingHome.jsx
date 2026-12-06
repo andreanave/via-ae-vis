@@ -101,7 +101,7 @@ export default function TrainingHome() {
             {!readOnly && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={restToday}><Moon size={16} strokeWidth={1.75} aria-hidden="true" />Oggi riposo</button>}
           </div>
         ) : plan.kind === "rest" ? (
-          <div className="hf-card rc-today rest">
+          <div className="hf-card rc-today is-rest">
             <div className="rc-today-main">
               <span className="now-icon" aria-hidden="true"><Moon size={20} strokeWidth={1.75} /></span>
               <span className="now-text"><span className="now-eyebrow">Oggi</span><strong>Riposo</strong>
@@ -125,7 +125,7 @@ export default function TrainingHome() {
               {days.map(d => {
                 const wd = new Date(`${d.day}T12:00:00`);
                 return (
-                  <li key={d.day} className={`rc-day ${d.kind}${d.day === today ? " today" : ""}`}>
+                  <li key={d.day} className={`rc-day is-${d.kind}${d.day === today ? " today" : ""}`}>
                     <span className="rc-day-dow">{d.day === today ? "Oggi" : wd.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")}</span>
                     <span className="rc-day-n num">{wd.getDate()}</span>
                     <span className="rc-day-what">{d.kind === "training" || d.kind === "done" ? shortName(d.session?.name) : d.kind === "skipped" ? "Salt." : "Off"}</span>
