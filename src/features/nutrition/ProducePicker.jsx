@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ChevronUp, Search } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { SEASONS, allProduce, produceText, seasonOf, seasonal, splitPortion } from "../../lib/seasons.js";
 
@@ -33,7 +33,10 @@ export default function ProducePicker({ kind, value, table, portions = 1, planne
     const items = fruit ? splitPortion(names, table, portions, planned) : names.map(name => ({ name }));
     return { text: produceText(items), items };
   };
-  const pickOne = name => onSave(saved.length === 1 && saved[0] === name ? undefined : build([name]));
+  const [drop, setDrop] = useState(false);
+  // Grammi di una scelta: dalla tabella del nutrizionista, altrimenti dai grammi del piano per quel pasto.
+  const gramsOf = name => (fruit ? splitPortion([name], table, portions, planned)[0] : null)?.grams || (planned ? Math.round(planned) : null);
+  const pickOne = (name, keep = false) => onSave(!keep && saved.length === 1 && saved[0] === name ? undefined : build([name]));
   const start = () => { setPicked(saved); setFree(value?.items ? "" : text); setQuery(""); setSeason(seasonOf()); setOpen(true); };
   const toggle = name => setPicked(p => (p.includes(name) ? p.filter(x => x !== name) : p.length >= max ? p : [...p, name]));
   const done = () => {
@@ -48,20 +51,33 @@ export default function ProducePicker({ kind, value, table, portions = 1, planne
 
   return (
     <div className="produce">
-      {text && (
-        <div className="ios-row produce-current">
-          <Check size={16} strokeWidth={2.5} aria-hidden="true" className="rc-ok" />
-          <span className="ios-label">{text}</span>
-        </div>
-      )}
-      {!disabled && (
-        <div className="produce-quick" role="group" aria-label={fruit ? "Frutta di stagione" : "Verdura di stagione"}>
-          {quick.map(n => (
-            <button key={n} type="button" className={`chip${saved.length === 1 && saved[0] === n ? " on" : ""}`} aria-pressed={saved.length === 1 && saved[0] === n} onClick={() => pickOne(n)}>{n}</button>
-          ))}
-          <button type="button" className="chip more" onClick={start}>{fruit ? "Altra frutta, più frutti…" : "Altra verdura…"}</button>
-        </div>
-      )}
+      {/* Tendina (revisione 6/12): ogni scelta con i grammi accanto, così si legge subito quanto ne va. */}
+      <div className="produce-drop">
+        <button type="button" className="produce-drop-head" aria-expanded={drop} disabled={disabled && !text} onClick={() => setDrop(d => !d)}>
+          <span className="grow">{fruit ? "Che frutto" : "Che verdura"}</span>
+          <span className="pick">{text || (disabled ? "—" : "Scegli")}</span>
+          {!disabled && (drop ? <ChevronUp size={18} strokeWidth={2} aria-hidden="true" /> : <ChevronDown size={18} strokeWidth={2} aria-hidden="true" />)}
+        </button>
+        {drop && !disabled && (
+          <div role="radiogroup" aria-label={fruit ? "Frutta" : "Verdura"}>
+            {[...new Set([...saved, ...quick])].slice(0, 8).map(n => {
+              const on = saved.length === 1 && saved[0] === n;
+              const g = gramsOf(n);
+              return (
+                <button key={n} type="button" role="radio" aria-checked={on} className="produce-opt" onClick={() => { pickOne(n, true); setDrop(false); }}>
+                  <span className="radio" aria-hidden="true" />
+                  <span className="grow">{n}</span>
+                  {g ? <span className="num">{g} g</span> : null}
+                </button>
+              );
+            })}
+            <button type="button" className="produce-opt more" onClick={() => { setDrop(false); start(); }}>
+              <span className="grow">{fruit ? "Altra frutta o dividi tra più frutti…" : "Altra verdura…"}</span>
+              <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
       <Sheet open={open} onClose={() => setOpen(false)} title={fruit ? "Frutta" : "Verdura"}>
         <div className="stack produce-sheet">
           <div className="seg" role="tablist" aria-label="Stagione">

@@ -4,9 +4,12 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
-import { CalendarDays, Check, ChefHat, ChevronRight, Droplet, Drumstick, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2, Wheat } from "lucide-react";
-import { useDayOverrides, saveOverrides, clearDay } from "../../lib/dayOverrides.js";
-import { dayTypeRow } from "../../lib/dayShift.js";
+import { Apple, CalendarDays, Check, ChefHat, ChevronRight, Droplet, Drumstick, Eye, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2, Wheat } from "lucide-react";
+import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
+import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
+import { useTrainingData } from "../training/useTrainingData.js";
+import { addDays } from "../../lib/checkinMath.js";
+import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
 import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, splitKey, splitTimes, suggestSplit } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
@@ -53,29 +56,42 @@ function DayMacros({ values, eaten }) {
 }
 
 // Un pasto come scheda: orario, nome, alimenti con grammature in colonna, e si apre sulla pagina del pasto.
-function MealCard({ meal, time, to, log, done, next }) {
+// compact: pasto già fatto, solo la riga del titolo. next: il prossimo, con le alternative già nel piano
+// ("oppure") e la frutta o verdura scelta (revisione 6/12).
+function MealCard({ meal, time, to, log, done, next, compact }) {
   const alts = meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
   const p = meal.printed;
+  const picked = g => log?.choices?.[g.key];
   return (
     <li>
-      <Link to={to} state={{ from: "/alimentazione" }} className={`plan-meal${done ? " done" : ""}${next ? " next" : ""}`}>
+      <Link to={to} state={{ from: "/alimentazione" }} className={`plan-meal${done ? " done" : ""}${next ? " next" : ""}${compact ? " compact" : ""}`}>
         <div className="plan-meal-head">
           <span className="time">{time}</span>
           <strong>{meal.name}</strong>
           {next && <span className="badge plan-next">Prossimo</span>}
-          {log && log.status !== "skipped" && (log.note || Object.keys(log.choices || {}).length > 0) && <span className="badge soft">Modificato</span>}
+          {log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">Fuori piano</span>}
           {done && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
           {log?.status === "skipped" && <span className="badge">Saltato</span>}
           <ChevronRight size={18} strokeWidth={1.5} className="plan-meal-go" aria-hidden="true" />
         </div>
         <ul className="plan-meal-foods">
-          {meal.groups.map(g => (
-            <li key={g.key}><span>{optionLabel(g.options[0])}</span><span className="qty">{optionQty(g.options[0])}</span></li>
-          ))}
+          {meal.groups.map(g => {
+            if (freeTextGroup(g)) {
+              const text = textOf(picked(g));
+              return <li key={g.key}><span>{groupTitle(g)} · {optionQty(g.options[0])}</span><span className="plan-produce">{text || (next ? "Scegli" : "")}</span></li>;
+            }
+            const chosen = g.options.find(o => o.key === picked(g)) || g.options[0];
+            const others = next ? g.options.filter(o => o !== chosen) : [];
+            return [
+              <li key={g.key}><span>{optionLabel(chosen)}</span><span className="qty">{optionQty(chosen)}</span></li>,
+              ...(others.length ? [<li key={`${g.key}-or`} className="plan-or">oppure, già nel piano</li>] : []),
+              ...others.map(o => <li key={`${g.key}-${o.key}`} className="plan-alt"><span>{optionLabel(o)}</span><span className="qty">{optionQty(o)}</span></li>),
+            ];
+          })}
         </ul>
         <div className="plan-meal-foot">
           {p && <span className="num">{p.kcal} kcal · C {p.carbs} · P {p.protein} · G {p.fat}</span>}
-          {alts > 0 && <span>{alts} {alts === 1 ? "alternativa" : "alternative"}</span>}
+          {!next && alts > 0 && <span>{alts} {alts === 1 ? "alternativa" : "alternative"}</span>}
         </div>
       </Link>
     </li>
@@ -90,6 +106,9 @@ export default function AthletePlan() {
   const today = todayIso();
   const [data, setData] = useState(undefined);
   const [dayKey, setDayKey] = useState(null);
+  const [view, setView] = useState("today"); // today | tomorrow (Guarda domani: solo da consultare)
+  const [changing, setChanging] = useState(false);
+  const training = useTrainingData(actor.id);
   const [panel, setPanel] = useState(null);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -167,8 +186,11 @@ export default function AthletePlan() {
   const todayType = dayTypeFor(content, new Date(), overrides);
   const plannedType = dayTypeFor(content, new Date());
   const todayRow = overrides.find(o => o.day === today);
-  const day = days.find(d => d.key === dayKey) || todayType;
-  const isToday = day?.key === todayType?.key;
+  const tomorrow = addDays(today, 1);
+  const tomorrowType = dayTypeFor(content, new Date(`${tomorrow}T12:00:00`), overrides);
+  const day = view === "tomorrow" ? tomorrowType : days.find(d => d.key === dayKey) || todayType;
+  const isToday = view === "today" && day?.key === todayType?.key;
+  const fruitTable = (content.portionTables || []).find(t => /frutt/i.test(t.key) || /frutt/i.test(t.title || ""));
   const supplements = supplementsFor(content, new Date());
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello.
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello. Una dose divisa ha più righe.
@@ -207,70 +229,66 @@ export default function AthletePlan() {
   const isDone = m => Boolean(mealItem(m.key)?.done);
   const eaten = isToday && day ? eatenTotals(todayItems) : null;
   const nextMeal = isToday ? todayItems.find(i => i.kind === "meal" && !i.done && !i.skipped)?.meal?.key : null;
-  // Tipo di giorno di oggi scelto dall'atleta (giorno on/off): vale anche per l'allenamento se il tipo lo dice.
-  const chooseToday = async d => {
-    setPanel(null);
-    if (actor.assisting) return;
-    try {
-      if (d === null || (d.key === plannedType?.key && todayRow?.source !== "shift")) { if (todayRow) await clearDay(actor.id, today); }
-      else await saveOverrides([dayTypeRow({ athleteId: actor.id, day: today, dayType: d, current: todayRow })]);
-      setDayKey(null);
-    } catch { /* resta com'era: la riga non è cambiata */ }
-  };
-
   return (
     <section className="hf-page plan-page">
-      <Band eyebrow={`Nutrizione · ${isToday ? "oggi" : "altro giorno"}`} title="Il tuo piano"
+      <Band eyebrow={`Nutrizione · ${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano"
         actions={<Menu label="Altro del piano" buttonClass="icon-btn on-band" items={[
           ...(supplements.length ? [{ label: "Integrazione", icon: Pill, onSelect: () => setPanel("supps") }] : []),
           ...(content.portionTables || []).map(t => ({ label: t.title, icon: Table2, onSelect: () => setPanel(`table:${t.key}`) })),
           ...((content.notes || []).length ? [{ label: "Note del nutrizionista", icon: Info, onSelect: () => setPanel("notes") }] : []),
           ...(pdfs ? [{ label: "PDF del piano e storico", icon: FileText, onSelect: () => setPanel("pdf") }] : []),
+          ...(days.length > 1 ? ["-", ...days.map(d => ({ label: `Guarda il giorno ${d.key} · ${dayShortLabel(d).toLowerCase()}`, icon: Eye, onSelect: () => { setView("today"); setDayKey(d.key); } }))] : []),
           "-",
           { label: "Leggi un codice a barre", icon: ScanBarcode, onSelect: () => navigate("/catalogo?scan=1") },
           { label: "Cerca un alimento", icon: Search, onSelect: () => navigate("/catalogo") },
         ]} />}>
-      {days.length > 1 && (
-        <div className="plan-days">
-          <div className="seg" role="tablist" aria-label="Tipo di giorno">
-            {days.map(d => (
-              <button key={d.key} type="button" role="tab" className="seg-btn" aria-selected={d.key === day.key} onClick={() => setDayKey(d.key)}>
-                {dayShortLabel(d)}{d.key === todayType?.key && <span className="seg-today"> · oggi</span>}
-              </button>
-            ))}
-          </div>
+        <div className="seg plan-when" role="tablist" aria-label="Giorno">
+          <button type="button" role="tab" className="seg-btn" aria-selected={view === "today" && isToday} onClick={() => { setView("today"); setDayKey(null); }}>Oggi</button>
+          <button type="button" role="tab" className="seg-btn" aria-selected={view === "tomorrow"} onClick={() => setView("tomorrow")}><Eye size={16} strokeWidth={1.75} aria-hidden="true" />Guarda domani</button>
         </div>
-      )}
       </Band>
       <div className="hf-cards">
-      {!isToday && <p className="notice plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}), solo da consultare. Oggi segui il giorno {todayType.key}.</p>}
-      {days.length > 1 && (
-        <button type="button" className="hf-card plan-today-type" onClick={() => setPanel("daytype")} disabled={actor.assisting}>
+      {view === "tomorrow" && <p className="notice plan-other" role="status">Domani, {new Date(`${tomorrow}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric" })}: giorno {tomorrowType?.key} ({dayShortLabel(tomorrowType).toLowerCase()}). Solo da guardare: qui non si registra niente e oggi resta il giorno {todayType?.key}.</p>}
+      {view === "today" && !isToday && <p className="notice plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}), solo da consultare. Oggi segui il giorno {todayType.key}.</p>}
+      {view === "today" && (
+        <button type="button" className="hf-card plan-today-type" onClick={() => setChanging(true)} disabled={actor.assisting}>
           <span className="ios-label"><small>Oggi segui · {todayRow ? (todayRow.source === "shift" ? "settimana spostata" : "scelto da te") : "come da piano"}</small><strong>{dayShortLabel(todayType)}</strong></span>
-          <span className="plan-today-why">{todayRow ? (todayRow.source === "shift" ? "settimana spostata" : "scelto da te") : "come da piano"}</span>
-          {!actor.assisting && <span className="btn secondary sm">Cambia</span>}
+          {!actor.assisting && <span className="btn secondary sm">Cambia giornata</span>}
         </button>
       )}
       {day && <DayMacros values={day.printed} eaten={eaten} />}
+      {view === "today" && isToday && (fruitTable || supplements.length > 0) && (
+        <nav className="hf-card plan-quick" aria-label="Porzioni e integrazione">
+          <ul className="hf-rows">
+            {fruitTable && (
+              <li><button type="button" className="hf-row" onClick={() => setPanel(`table:${fruitTable.key}`)}>
+                <span className="hf-head-icon" aria-hidden="true"><Apple size={16} strokeWidth={2} /></span>
+                <span className="hf-row-text"><strong>Porzioni frutta</strong><small className="muted">Quanti grammi per ogni frutto</small></span>
+                <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
+              </button></li>
+            )}
+            {supplements.length > 0 && (
+              <li><button type="button" className="hf-row" onClick={() => setPanel("supps")}>
+                <span className="hf-head-icon" aria-hidden="true"><Pill size={16} strokeWidth={2} /></span>
+                <span className="hf-row-text"><strong>Integrazione</strong>
+                  <small className="muted">{Object.keys(suppToday).length ? <>Presi <span className="num">{takenCount}</span> di <span className="num">{Object.keys(suppToday).length}</span>{(() => { const n = suppItems.find(i => !i.done && !i.workout); return n ? <> · prossimo {n.name} alle <span className="num">{n.time}</span></> : null; })()}</> : supplements.filter(x => x.today).map(x => x.name).join(", ")}</small></span>
+                <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
+              </button></li>
+            )}
+          </ul>
+        </nav>
+      )}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
           {day.meals.map(meal => (
             <MealCard key={meal.key} meal={meal} time={mealTime(meal, data.times)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)} next={meal.key === nextMeal}
-              to={`/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}`}`} />
+              compact={isToday && isDone(meal) && meal.key !== nextMeal}
+              to={`/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`} />
           ))}
         </ol>
       )}
-
-      {supplements.length > 0 && (
-        <button type="button" className="hf-card tomorrow-card" onClick={() => setPanel("supps")}>
-          <span className="hf-head-icon" aria-hidden="true"><Pill size={16} strokeWidth={2} /></span>
-          <span className="ios-label"><strong>Integrazione</strong><small>{supplements.filter(x => x.today).map(x => x.name).join(", ")}</small></span>
-          {Object.keys(suppToday).length > 0 && <span className="ios-value num">{takenCount}/{Object.keys(suppToday).length} presi</span>}
-          <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
-        </button>
-      )}
       {kitchen}
-      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "daytype" ? "Che giorno è oggi" : panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
+      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
         : (content.portionTables || []).find(t => `table:${t.key}` === panel)?.title || ""}>
         {panel === "supps" && (
           <div className="stack supp-sheet">
@@ -312,20 +330,6 @@ export default function AthletePlan() {
             })}
           </div>
         )}
-        {panel === "daytype" && (
-          <div className="stack">
-            <p className="muted hint" style={{ margin: 0 }}>Se oggi non ti alleni (o ti alleni in un giorno di riposo), scegli il giorno che segui davvero: pasti, macro e integratori cambiano di conseguenza.</p>
-            <div className="ios-group">
-              {days.map(d => (
-                <button key={d.key} type="button" className="ios-row" onClick={() => chooseToday(d)}>
-                  <span className={`ios-tick${d.key === todayType?.key ? " on" : ""}`} aria-hidden="true">{d.key === todayType?.key && <Check size={14} strokeWidth={3} />}</span>
-                  <span className="ios-label"><strong>{dayShortLabel(d)}</strong><small>Giorno {d.key}{d.printed?.kcal ? ` · ${d.printed.kcal} kcal` : ""}{d.key === plannedType?.key ? " · da piano" : ""}</small></span>
-                </button>
-              ))}
-            </div>
-            {todayRow && <button type="button" className="btn ghost block" onClick={() => chooseToday(null)}>Torna al giorno del piano</button>}
-          </div>
-        )}
         {panel === "pdf" && pdfs}
         {panel === "notes" && <div className="stack">{(content.notes || []).map(n => <p key={n} style={{ margin: 0 }}>{n}</p>)}</div>}
         {(content.portionTables || []).filter(t => `table:${t.key}` === panel).map(t => (
@@ -340,6 +344,8 @@ export default function AthletePlan() {
           </div>
         ))}
       </Sheet>
+      <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={content}
+        weekdays={training.program?.training_weekdays || []} overrides={overrides} />
       </div>
     </section>
   );

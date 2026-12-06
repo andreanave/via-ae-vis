@@ -39,6 +39,7 @@ export default function MealPage() {
   const location = useLocation();
   const [params] = useSearchParams();
   const otherDay = params.get("giorno");
+  const onlyLook = params.get("sola") === "1"; // Guarda domani: solo da consultare, anche se è lo stesso tipo di giorno
   const from = location.state?.from || (otherDay ? "/alimentazione" : "/");
   const backLabel = from === "/alimentazione" ? "Alimentazione" : "Oggi";
   const today = todayIso();
@@ -66,7 +67,7 @@ export default function MealPage() {
       const todayType = plan ? dayTypeFor(plan.content, new Date(), overrides) : null;
       const dayType = (otherDay && plan?.content.dayTypes?.find(d => d.key === otherDay)) || todayType;
       const shown = dayType?.meals.find(m => m.key === mealKey) || null;
-      const readOnly = dayType?.key !== todayType?.key;
+      const readOnly = dayType?.key !== todayType?.key || onlyLook;
       // Il pasto di oggi a cui si registra: lo stesso, o quello con lo stesso nome se si guarda l'altro giorno.
       const target = readOnly ? counterpart(todayType, shown) : shown;
       const todayLog = key => logs.find(l => l.day === today && l.kind === "meal" && l.item_key === key) || null;
@@ -81,7 +82,7 @@ export default function MealPage() {
       setNote(log?.note || "");
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
-  }, [actor.id, mealKey, today, otherDay]);
+  }, [actor.id, mealKey, today, otherDay, onlyLook]);
 
   const rules = useMemo(() => new Map((data?.plan?.content.frequencyRules || []).flatMap(r => r.appliesTo.map(k => [k, r.maxPerWeek]))), [data]);
 
@@ -156,10 +157,15 @@ export default function MealPage() {
   const time = mealTime(meal, data.times);
   const skipped = log?.status === "skipped";
   const edited = Object.keys(choices).some(k => k !== OTHER_DAY);
+  // Alternative già nel piano, frutta e verdura: specificano cosa hai mangiato, niente ricalcolo né avviso
+  // (revisione 6/12). Solo un alimento fuori piano ricalcola i valori e lo segnala al coach.
+  const outOfPlan = Object.values(choices).some(v => customOf(v));
   const status = skipped
     ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
-    : edited || swappedIn
-      ? { icon: Pencil, tone: "edit", text: "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
+    : outOfPlan || swappedIn
+      ? { icon: Pencil, tone: "edit", text: outOfPlan ? "Alimento fuori piano: valori ricalcolati, il coach lo vede." : "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
+      : edited
+      ? { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}, con le scelte del piano.`, action: ["Torna alla prima riga", resetChoices] }
       : { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}. Spunta l\u2019alternativa che hai mangiato.`, action: null };
   const menuItems = actor.assisting || readOnly ? [] : [
     skipped ? { label: "L'ho fatto", icon: CircleCheck, onSelect: () => persist(choices, note, "done") }
@@ -191,8 +197,9 @@ export default function MealPage() {
       {error && <div className="notice error" role="alert">{error}</div>}
       {readOnly && (
         <div className="notice" role="status">
+          {onlyLook ? <>Pasto di domani (giorno {dayType.key}, {dayShortLabel(dayType).toLowerCase()}): solo da guardare, qui non si registra niente.</> : <>
           Questo è il pasto del giorno {dayType.key} ({dayShortLabel(dayType).toLowerCase()}); oggi segui il giorno {todayType?.key}.
-          {" "}Qui puoi solo consultarlo: se oggi segui un altro tipo di giorno, cambialo da Nutrizione.
+          {" "}Qui puoi solo consultarlo: se oggi segui un altro tipo di giorno, cambialo da Oggi › Cambia giornata.</>}
         </div>
       )}
       {swappedIn && (

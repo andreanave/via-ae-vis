@@ -1,0 +1,67 @@
+/* Oggi dell'atleta e Nutrizione di oggi (revisione 6/12, anteprime approvate da Nave).
+   Stessa palette e stessi componenti: fascia verde, schede bianche, righe hf-row. Caricato per ultimo. */
+
+/* Titoletti delle schede in maiuscoletto, come nelle anteprime */
+.eyebrow-title { font-size: 0.75rem !important; font-weight: 700 !important; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+
+/* Prossimo appuntamento in alto */
+.appt-hero { gap: 0.75rem; }
+.appt-hero-top { display: flex; gap: 0.75rem; align-items: flex-start; }
+.appt-hero-text { flex: 1; display: grid; gap: 0.15rem; min-width: 0; }
+.appt-hero-text .eyebrow { color: var(--text-2); text-transform: uppercase; }
+.appt-hero-text strong { font-size: 1.3rem; letter-spacing: -0.02em; line-height: 1.2; }
+.appt-hero-date { flex: none; width: 52px; min-height: 56px; display: grid; place-items: center; align-content: center; border-radius: 14px; background: var(--surface-2); }
+.appt-hero-date small { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--text-2); }
+.appt-hero-date .num { font-size: 1.25rem; font-weight: 700; line-height: 1.1; }
+.appt-ask { min-height: 48px; gap: 0.5rem; }
+
+/* La tua giornata: due colonne, allenamento e nutrizione */
+.today-day { padding-bottom: 0.5rem; }
+.today-day .hf-head .btn { min-height: 40px; gap: 0.4rem; }
+.today-day-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin: 0 -1.1rem; border-top: 1px solid var(--border); }
+.today-day-col { display: grid; gap: 0.15rem; align-content: start; padding: 0.85rem 1.1rem; color: var(--text); text-decoration: none; min-height: 88px; }
+.today-day-col + .today-day-col { border-left: 1px solid var(--border); }
+.today-day-col small { display: inline-flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; font-size: 0.82rem; }
+.today-day-col strong { font-size: 1.1rem; letter-spacing: -0.015em; line-height: 1.25; }
+
+/* Da fare oggi */
+.today-check { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border-strong); display: grid; place-items: center;
+  background: transparent; padding: 0; color: var(--on-accent); }
+button.today-check { width: 44px; height: 44px; margin: -9px; border-width: 0; background: radial-gradient(circle, transparent 11px, var(--border-strong) 11px, var(--border-strong) 13px, transparent 13px); cursor: pointer; }
+.today-check.on { background: var(--accent); border-color: var(--accent); }
+.today-todo .hf-row .btn { flex: none; min-height: 40px; }
+.today-hint { display: block; font-size: 0.8rem; }
+.today-links { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+
+/* Cambia giornata */
+.change-day .field { display: grid; gap: 0.35rem; }
+.change-day .field span { font-size: 0.85rem; font-weight: 600; }
+.change-day textarea { width: 100%; padding: 0.75rem; }
+
+/* Nutrizione: Oggi / Guarda domani nella fascia */
+.plan-when { margin-top: 0.75rem; }
+.plan-when .seg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; }
+.plan-quick { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+.plan-quick .hf-row { min-height: 60px; }
+.plan-meal.compact .plan-meal-foods, .plan-meal.compact .plan-meal-foot { display: none; }
+.plan-meal .plan-or { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); padding-top: 0.35rem; }
+.plan-meal .plan-alt span { color: var(--text-2); }
+.plan-meal .plan-produce { color: var(--accent); font-weight: 600; }
+:root[data-theme="dark"] .plan-meal .plan-produce { color: var(--text); }
+.plan-tomorrow { display: flex; gap: 0.5rem; align-items: flex-start; }
+
+/* Frutta e verdura a tendina con i grammi accanto a ogni scelta */
+.produce-drop { display: grid; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin: 0.25rem 0 0.5rem; }
+.produce-drop-head { display: flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 0.9rem; background: transparent; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.produce-drop-head .grow { flex: 1; min-width: 0; }
+.produce-drop-head .pick { color: var(--accent); font-weight: 600; }
+:root[data-theme="dark"] .produce-drop-head .pick { color: var(--text); }
+.produce-opt { display: flex; align-items: center; gap: 0.75rem; min-height: 48px; padding: 0 0.9rem; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.produce-opt[aria-checked="true"] { background: var(--tint-2); }
+.produce-opt .radio { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2px solid var(--border-strong); }
+.produce-opt[aria-checked="true"] .radio { border: 6px solid var(--accent); }
+.produce-opt .grow { flex: 1; min-width: 0; }
+.produce-opt.more { color: var(--text-2); }
+button.hf-row { width: 100%; background: transparent; border: 0; border-radius: 0; font: inherit; text-align: left; color: var(--text); cursor: pointer; padding: 0.5rem 0; }
+.hf-row-text strong { font-weight: 600; }
+.hf-row-text small { font-size: 0.82rem; }
