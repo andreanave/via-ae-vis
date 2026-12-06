@@ -135,6 +135,12 @@ describe("gruppo in specchio con la chat", () => {
     expect(await service("select * from telegram_outbox_due()")).toHaveLength(0);
     expect((await service("select telegram_group_message(-500, 333, 'ciao', 1) r"))[0].r).toBe("gruppo");
     await rows("coach", `select telegram_group_confirm('${link}')`);
+    // Confermato dal coach ma senza il consenso dell'atleta: ancora niente.
+    await rows("athlete", `insert into messages (care_link_id, sender_id, body) values ('${link}', '${ids.athlete}', 'prima del consenso')`);
+    expect(await service("select * from telegram_outbox_due()")).toHaveLength(0);
+    await fails("coach", `select telegram_group_mirror('${link}', true)`);
+    await fails("other", `select telegram_group_mirror('${link}', true)`);
+    await rows("athlete", `select telegram_group_mirror('${link}', true)`);
 
     // App -> gruppo: anche un post, ma solo il testo; l'app non può fingersi Telegram.
     await rows("athlete", `insert into messages (care_link_id, sender_id, body, source, telegram_msg) values ('${link}', '${ids.athlete}', 'Ho finito la panca', 'telegram', 99)`);
@@ -158,5 +164,22 @@ describe("gruppo in specchio con la chat", () => {
     // Non torna indietro nel gruppo, e l'atleta non riceve un secondo avviso Telegram per lo stesso messaggio.
     expect(await service("select * from telegram_outbox_due()")).toHaveLength(0);
     expect(await rows("athlete", "select pushed_at is not null p from notifications where kind = 'message' and read_at is null order by created_at desc limit 1")).toEqual([{ p: true }]);
+  });
+
+  it("tolto il consenso o cambiato il gruppo, quello in coda non parte", async () => {
+    await rows("athlete", `insert into messages (care_link_id, sender_id, body) values ('${link}', '${ids.athlete}', 'in coda')`);
+    await rows("athlete", `select telegram_group_mirror('${link}', false)`);
+    expect(await service("select * from telegram_outbox_due()")).toHaveLength(0);
+    await rows("athlete", `select telegram_group_mirror('${link}', true)`);
+    await rows("athlete", `insert into messages (care_link_id, sender_id, body) values ('${link}', '${ids.athlete}', 'poi cambia gruppo')`);
+    // Il gruppo viene ricollegato a un'altra chat prima dell'invio: il consenso non vale più per quella.
+    await db.exec("update telegram_groups set chat_id = -600 where chat_id = -500");
+    expect(await service("select * from telegram_outbox_due()")).toHaveLength(0);
+    expect((await service("select telegram_group_message(-600, 333, 'ciao', 9001) r"))[0].r).toBe("gruppo");
+    // Supergruppo (stesso gruppo, nuovo id): il consenso resta.
+    await rows("athlete", `select telegram_group_mirror('${link}', true)`);
+    await service("select telegram_group_migrate(-600, -700)");
+    await rows("athlete", `insert into messages (care_link_id, sender_id, body) values ('${link}', '${ids.athlete}', 'nel supergruppo')`);
+    expect((await service("select * from telegram_outbox_due()")).map(o => [o.body, Number(o.chat_id)])).toEqual([["nel supergruppo", -700]]);
   });
 });

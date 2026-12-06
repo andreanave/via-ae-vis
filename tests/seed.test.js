@@ -67,7 +67,7 @@ describe("seed dei dati di prova", () => {
   it("crea atleti, check-in, sedute, chat e agenda", async () => {
     await db.exec(SEED);
     const t = await totals();
-    expect(t.athletes).toBe(5);
+    expect(t.athletes).toBe(6);
     expect(t.daily).toBeGreaterThan(5 * 30);
     expect(t.weekly).toBeGreaterThanOrEqual(19);
     expect(t.workouts).toBeGreaterThan(30);
@@ -86,6 +86,23 @@ describe("seed dei dati di prova", () => {
     // I trigger delle notifiche tornano attivi.
     const triggers = await count(`select count(*) n from pg_trigger where tgname in ('weekly_notify','messages_notify','checkin_comment_notify','meal_note_notify') and tgenabled = 'O'`);
     expect(triggers).toBe(4);
+  });
+
+  it("Valentina Test: solo alimentazione e check-in, nessun dato finto", async () => {
+    const [v] = (await db.query(`select p.full_name, p.role, cl.modules, cl.studio_id, u.encrypted_password
+      from auth.users u join profiles p on p.id = u.id join care_links cl on cl.athlete_id = u.id where u.email = 'comune@test.it'`)).rows;
+    expect(v).toMatchObject({ full_name: "Valentina Test", role: "athlete", modules: ["nutrition", "checkin"] });
+    expect(v.studio_id).toBe("00000000-0000-0000-0000-0000000000d1");
+    // Nel file c'è solo l'impronta bcrypt, non la password.
+    expect(v.encrypted_password).toMatch(/^\$2a\$10\$/);
+    expect(SEED).not.toMatch(/Test123456Comune/);
+    const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'comune@test.it'`);
+    expect(await mine("checkin_settings")).toBe(1);
+    const [{ config }] = (await db.query(`select c.config from checkin_settings c join auth.users u on u.id = c.athlete_id where u.email = 'comune@test.it'`)).rows;
+    const asked = [...config.evening, ...config.weekly.map(w => w.key ?? w)];
+    for (const k of ["training_enjoyment", "workouts_done", "workouts_comment"]) expect(asked).not.toContain(k);
+    expect(asked).toContain("steps");
+    for (const t of ["nutrition_plans", "meal_logs", "daily_entries", "weekly_checkins", "programs"]) expect(await mine(t)).toBe(0);
   });
 
   it("rieseguito non crea doppioni", async () => {

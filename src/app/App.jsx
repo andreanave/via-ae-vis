@@ -10,6 +10,7 @@ import CoachConsole from "../features/coach/CoachConsole.jsx";
 import AthleteCard from "../features/coach/AthleteCard.jsx";
 import Agenda from "../features/coach/Agenda.jsx";
 import ReportHome from "../features/report/ReportHome.jsx";
+import TodayHome from "../features/athlete/TodayHome.jsx";
 import MasterConsole from "../features/master/MasterConsole.jsx";
 import DailyCheckin from "../features/checkin/DailyCheckin.jsx";
 import WeeklyCheckin from "../features/checkin/WeeklyCheckin.jsx";
@@ -35,7 +36,7 @@ import ConnectionsPage from "../features/integrations/ConnectionsPage.jsx";
 
 function Home() {
   const actor = useActor();
-  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <ReportHome />;
+  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <TodayHome />;
 }
 
 function Routed() {
@@ -75,6 +76,7 @@ function Routed() {
         <Route path="/collegamenti" element={<ConnectionsPage />} />
         <Route path="/andamento" element={<ProgressPage />} />
         <Route path="/settimana" element={<WeekValuesPage />} />
+        <Route path="/report" element={<ReportHome />} />
         <Route path="/cucina" element={<KitchenHome />} />
         <Route path="/cucina/prep" element={<PrepPage />} />
         <Route path="/cucina/prep/:id" element={<PrepPage />} />

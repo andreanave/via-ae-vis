@@ -45,12 +45,24 @@ export const portionGrams = (table, name) => {
 };
 
 // Porzione composta da più frutti: ognuno pesa la sua porzione divisa per quanti frutti sono (regola del nutrizionista).
-// portions = quante porzioni prevede il pasto. Senza grammi in tabella si usa la porzione standard (150 g).
+// portions = quante porzioni prevede il pasto; planned = grammi scritti nel piano per quel pasto (es. 200 g).
+// Senza grammi in tabella valgono i grammi del piano (revisione 6/12: 200 g divisi in due erano 75 + 75),
+// e solo se mancano anche quelli la porzione standard (150 g), segnata come stima.
 export const STANDARD_FRUIT = 150;
-export const splitPortion = (names, table, portions = 1) =>
-  names.map(name => {
-    const per = portionGrams(table, name) ?? STANDARD_FRUIT;
-    return { name, grams: Math.round(((per * portions) / names.length) / 5) * 5, fromTable: portionGrams(table, name) !== null };
+export const splitPortion = (names, table, portions = 1, planned = null) => {
+  const fromPlan = Number(planned) > 0 ? Number(planned) / (portions || 1) : null;
+  const parts = names.map(name => {
+    const inTable = portionGrams(table, name);
+    const per = inTable ?? fromPlan ?? STANDARD_FRUIT;
+    return { name, grams: Math.round(((per * portions) / names.length) / 5) * 5, fromTable: inTable !== null,
+      ...(inTable === null && fromPlan === null ? { estimate: true } : {}) };
   });
+  // Tutti dai grammi del piano: il totale resta quello prescritto (200 g in tre = 65 + 65 + 70).
+  if (fromPlan !== null && parts.length > 1 && parts.every(p => !p.fromTable)) {
+    const total = Math.round(fromPlan * portions);
+    parts[parts.length - 1].grams = total - parts.slice(0, -1).reduce((n, p) => n + p.grams, 0);
+  }
+  return parts;
+};
 
 export const produceText = list => list.map(f => (f.grams ? `${f.name} ${f.grams} g` : f.name)).join(", ");

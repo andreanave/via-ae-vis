@@ -59,7 +59,7 @@
 .rc-today-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.85rem; width: 100%; min-height: 56px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr); }
 .rc-today-main .now-icon { background: var(--accent); color: var(--on-accent); }
-.rc-today.rest .rc-today-main .now-icon { background: var(--surface-2); color: var(--text); }
+.rc-today.is-rest .rc-today-main .now-icon { background: var(--surface-2); color: var(--text); }
 .rc-today-rest { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text-2); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; padding-top: 0.5rem; }
 .rc-today-rest:disabled { opacity: 0.5; }
 .rc-resume.done .now-icon { background: var(--accent); color: var(--on-accent); }
@@ -69,8 +69,8 @@ div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr);
 .rc-day-dow { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; color: var(--text-2); }
 .rc-day-n { font-size: 1rem; font-weight: 700; }
 .rc-day-what { font-size: 0.8rem !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.68rem; font-weight: 600; color: var(--accent); padding: 0 2px; }
-.rc-day.rest .rc-day-what, .rc-day.skipped .rc-day-what { color: var(--text-2); font-weight: 500; }
-.rc-day.rest { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.rc-day.is-rest .rc-day-what, .rc-day.is-skipped .rc-day-what { color: var(--text-2); font-weight: 500; }
+.rc-day.is-rest { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
 .rc-days > .rc-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .rc-day .rc-ok { position: absolute; top: 4px; right: 4px; color: var(--accent); }
 :root[data-theme="dark"] .rc-day-what { color: #a9c7b6; }

@@ -5,6 +5,7 @@ import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, mealTime, mealTimeKey } from "../
 import { dayTypeFor } from "../../lib/fiber/planDay.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, saveDayTimes } from "../nutrition/mealLogApi.js";
+import { supabase } from "../../lib/supabase.js";
 import Band from "../../ui/Band.jsx";
 
 // Fasce orarie dell'atleta: decidono l'ordine della giornata e cosa compare in "Adesso".
@@ -17,7 +18,11 @@ export default function DayTimes() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadActivePlan(actor.id).catch(() => null), loadDayTimes(actor.id)]).then(([plan, saved]) => {
+    const links = supabase.from("care_links").select("modules").eq("athlete_id", actor.id).eq("status", "active")
+      .then(({ data }) => data || [], () => []);
+    Promise.all([loadActivePlan(actor.id).catch(() => null), loadDayTimes(actor.id), links]).then(([plan, saved, cares]) => {
+      // Senza il modulo allenamento (es. solo alimentazione) la fascia dell'allenamento non serve.
+      const training = !cares.length || cares.some(c => (c.modules || []).includes("training"));
       if (!active) return;
       const meals = new Map();
       // Un orario per nome di pasto, nell'ordine della giornata di oggi e poi degli altri tipi di giorno.
@@ -28,7 +33,7 @@ export default function DayTimes() {
         { key: "checkin:morning", label: "Check-in del mattino", def: CHECKIN_TIMES.morning },
         ...[...meals.values()].sort((a, b) => mealTime(a, {}).localeCompare(mealTime(b, {})))
           .map(m => ({ key: mealTimeKey(m), label: m.name, def: mealTime(m, {}) })),
-        { key: "training", label: "Allenamento", def: DEFAULT_TRAINING_TIME },
+        ...(training ? [{ key: "training", label: "Allenamento", def: DEFAULT_TRAINING_TIME }] : []),
         { key: "checkin:evening", label: "Check-out serale", def: CHECKIN_TIMES.evening },
       ]);
       setTimes(saved);

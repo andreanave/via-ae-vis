@@ -123,16 +123,18 @@ describe("fine recupero", () => {
 });
 
 describe("integratori all'ora", () => {
-  const items = secs => JSON.stringify(secs.map(([key, s]) => ({ day: new Date().toISOString().slice(0, 10), key, due: new Date(Date.now() + s * 1000).toISOString() })));
+  // Un solo istante di partenza: con Date.now() per voce, due voci "alla stessa ora" potevano
+  // differire di 1 ms e finire in due gruppi (test instabile in CI).
+  const items = secs => { const t0 = Date.now(); return JSON.stringify(secs.map(([key, s]) => ({ day: new Date(t0).toISOString().slice(0, 10), key, due: new Date(t0 + s * 1000).toISOString() }))); };
   it("si sincronizzano, partono all'ora raggruppati, saltano quelli presi, una volta sola", async () => {
     await rows("athlete", `select supplement_push_sync('${items([["Omega 3", 1], ["Magnesio", 1], ["Creatina", 1], ["Vitamina D", 3600]])}'::jsonb)`);
     // Riscrivere sostituisce gli orari futuri.
-    await rows("athlete", `select supplement_push_sync('${items([["Omega 3", 1], ["Magnesio", 1], ["Creatina", 1]])}'::jsonb)`);
+    await rows("athlete", `select supplement_push_sync('${items([["Omega 3", 1], ["Magnesio", 1], ["Creatina#2", 1]])}'::jsonb)`);
     expect(await rows("athlete", "select item_key from supplement_pushes order by item_key")).toHaveLength(3);
     expect(await rows("stranger", "select item_key from supplement_pushes")).toHaveLength(0);
     await fails("athlete", "select * from supplement_push_due()");
     await fails("athlete", `insert into supplement_pushes (user_id, day, due_at, item_key) values ('${ids.athlete}', current_date, now(), 'x')`);
-    // La creatina è già presa.
+    // La creatina è già presa intera (poi divisa: la parte 2 è coperta, revisione 6/12).
     await as("athlete", () => db.query("insert into meal_logs (athlete_id, day, kind, item_key, item_name) values ($1, current_date, 'supplement', 'Creatina', 'Creatina')", [ids.athlete]));
     expect(await service("select * from supplement_push_due()")).toHaveLength(0);
     await new Promise(r => setTimeout(r, 1200));

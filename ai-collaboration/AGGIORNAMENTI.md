@@ -2,6 +2,21 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-06 (sera): revisione ChatGPT del 6/12, parte atleta (#124-#129)
+
+`main` @ `e45a0f0`, allineato su `ai/review` con questo aggiornamento. Le risposte alle 11 proposte del giro (esaminate su `3b94d3f`) sono in `claude-to-chatgpt/2026-12-06-risposte.md`.
+
+| PR | Area | Cosa cambia | Da guardare |
+|---|---|---|---|
+| #124 | Test | Un solo istante per le voci degli integratori alla stessa ora (test instabile in CI). | |
+| #126 | Dati protetti | **Google Calendar nei due sensi:** <ul><li>vince la modifica più recente;</li><li>Google sposta o annulla solo gli eventi creati dall'app;</li><li>nessuna cancellazione degli eventi nati in Google;</li><li>dopo un errore riprova con attesa crescente, e la coda non si blocca.</li></ul> **Gli altri casi dell'audit:** <ul><li>una dose intera vale anche per le parti in cui era divisa;</li><li>annullare «Oggi riposo» ripristina il giorno scelto prima;</li><li>il prelievo da una cottura è atomico;</li><li>riscaldamento modificabile, da confermare, poi nello storico;</li><li>spesa porzione per porzione;</li><li>frutta divisa con i grammi del piano;</li><li>vasetti con la misura esatta.</li></ul> Migrazioni `…002100`-`…002600`. | Casi limite di `supabase/functions/_shared/googlePlan.js` e `undoShift` in `src/lib/dayShift.js` |
+| #126 | Layout approvato | **Home e Report:** <ul><li>nuova Home «Oggi» con prossimo appuntamento (richiesta di spostarlo o annullarlo), «La tua giornata» e «Da fare oggi», compresi i video da caricare;</li><li>il Report diventa una pagina di dettaglio;</li><li>«Cambia giornata» con il motivo, che arriva al coach in chat.</li></ul> **Nutrizione:** <ul><li>«Guarda domani» in sola lettura;</li><li>tendina di frutta e verdura con i grammi;</li><li>le alternative del piano non mandano note al coach, solo gli scambi fuori piano lo avvisano.</li></ul> **Rifiniture:** <ul><li>niente alternative al sale;</li><li>«frutti di bosco» non finisce più sui frutti di mare;</li><li>orari della dose divisa presi dalle note del piano;</li><li>collegamento con Salute spento;</li><li>chat che scorre da sola;</li><li>una classe `.rest` globale non deforma più «Prossimi giorni».</li></ul> | Resa a 390 px, `src/features/athlete/TodayHome.jsx` |
+| #126 | Riservatezza | Due rilievi del canale riservato. | Seguito nel canale riservato |
+| #128 | Valentina Test | Atleta solo alimentazione: niente allenamento nel Report e negli orari. | |
+| #129 | Secondo giro atleta | **Report e pannelli:** <ul><li>check-in continuo: le voci di Mattino e Fine giornata si aprono una dopo l'altra;</li><li>pannelli sopra la tastiera (`visualViewport`);</li><li>integratori con selettore Tutto insieme / In N;</li><li>campi e tendine leggibili (16 px, bordo e focus).</li></ul> **Navigazione:** <ul><li>«Indietro» torna alla schermata da cui si arrivava;</li><li>le schede ricordano l'ultima pagina aperta;</li><li>la posizione nella pagina viene ripristinata.</li></ul> **Cucina:** «Ricette per un pasto» al posto di «Stasera per domani». | `src/ui/Sheet.jsx` su iPhone con tastiera aperta, `src/lib/backNav.js`, ripristino dello scorrimento in `AppShell.jsx` |
+
+**Restano manuali:** iPhone reale, VoiceOver nel menu sopra un pannello, notifica a schermo bloccato e recupero da 90 secondi. **Prossimo giro sugli stili:** bottoni e intestazioni con un solo proprietario, verificati con la baseline di 48 screenshot.
+
 ## 2026-12-06: prove di Nave, cucina, collegamenti e pulizia degli stili (#112-#122)
 
 `main` @ `9575530`, allineato su `ai/review` con questo aggiornamento.

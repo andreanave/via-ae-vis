@@ -12,6 +12,7 @@ import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
+import { exerciseRows } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
@@ -139,6 +140,19 @@ export default function GymSession() {
     scheduleSync();
   };
 
+  // Riscaldamento effettivo: valori e conferma per riga, salvati nella seduta (non contano come serie allenanti).
+  const saveWarmup = (exId, k, patch, ramp) => {
+    if (readOnly) return;
+    const all = { ...(outbox.get(workoutId)?.workout?.warmups || {}) };
+    const rows = ramp.map((r, j) => ({ load: r.load, reps: r.reps, ...(all[exId]?.[j] || {}) }));
+    rows[k] = { ...rows[k], ...patch };
+    all[exId] = rows;
+    outbox.putWorkout({ id: workoutId, warmups: all });
+    setEntry(outbox.get(workoutId));
+    data.setPending(outbox.pendingCount());
+    scheduleSync();
+  };
+
   const doneCount = Object.values(entry.sets).filter(s => !s.deleted && s.done_at).length;
   const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0);
 
@@ -236,12 +250,20 @@ export default function GymSession() {
                   )}
                 </div>
                 {infoOpen[ex.id] && <p className="pre muted">{info.instructions}</p>}
+                {(() => {
+                  // Più righe di serie (6/12): ogni riga ha serie, ripetizioni, RIR e TUT propri.
+                  const rows = exerciseRows(ex);
+                  const multi = rows.length > 1;
+                  const join = f => rows.map(r => r[f] || "—").join(" / ");
+                  return (
                 <dl className="gym-spec">
-                  <div><dt>Serie</dt><dd className="num">{ex.sets}×{ex.reps || "—"}</dd></div>
-                  <div><dt>{ex.load ? "Approccio" : "TUT"}</dt><dd className="num">{ex.load || ex.tempo || "—"}</dd></div>
-                  <div><dt>RIR</dt><dd className="num">{ex.rir || "—"}</dd></div>
+                  <div><dt>Serie</dt><dd className="num">{multi ? rows.map(r => `${r.sets}×${r.reps || "—"}`).join(" + ") : `${ex.sets}×${ex.reps || "—"}`}</dd></div>
+                  <div><dt>{ex.load ? "Approccio" : "TUT"}</dt><dd className="num">{ex.load || (multi ? join("tempo") : ex.tempo) || "—"}</dd></div>
+                  <div><dt>RIR</dt><dd className="num">{(multi ? join("rir") : ex.rir) || "—"}</dd></div>
                   <div><dt>Recupero</dt><dd className="num">{restLabel(ex)}</dd></div>
                 </dl>
+                  );
+                })()}
                 {(ex.film || ex.notes) && (
                   <div className="coach-cue">
                     {ex.film ? <Video size={20} strokeWidth={1.5} aria-hidden="true" /> : <Info size={20} strokeWidth={1.5} aria-hidden="true" />}
@@ -255,13 +277,42 @@ export default function GymSession() {
                   // Carico allenante: quello scritto nella prima serie, altrimenti quello proposto dall'ultima seduta.
                   const first = findSet(ex, 0);
                   const work = first?.load ?? suggestedSet(prev, 0, { bodyweight: ex.bodyweight }).load;
+                  const saved = w.warmups?.[ex.id] || [];
                   const ramp = warmupSets(work, ex.warmup_sets);
+                  // Righe già toccate o confermate restano come le ha lasciate l'atleta, anche se il carico allenante cambia.
+                  const rows = Array.from({ length: Math.max(ramp.length, saved.length) }, (_, k) => ({ ...(ramp[k] || {}), ...(saved[k] || {}) }))
+                    .filter(r => r.load != null || r.reps != null);
                   return (
                     <div className="warmup" aria-label="Riscaldamento">
                       <span className="eyebrow">Riscaldamento{work ? ` · da ${num(work)} kg` : ""}</span>
-                      {ramp.length
-                        ? <ol className="warmup-list">{ramp.map((r, k) => <li key={k} className="num">{num(r.load)} kg × {r.reps}</li>)}</ol>
-                        : <span className="muted hint">Scrivi il carico della prima serie: calcolo io le {ex.warmup_sets} serie di riscaldamento.</span>}
+                      {rows.length ? (
+                        <div className="set-table warmup-table" role="group" aria-label={`Riscaldamento di ${ex.name}`}>
+                          {rows.map((r, k) => {
+                            const done = Boolean(r.done_at);
+                            const proposed = !saved[k];
+                            return (
+                              <div key={k} className={`set${done ? " done" : ""}`}>
+                                <div className="set-row warmup-row">
+                                  <span className="num set-n" aria-hidden="true">R{k + 1}</span>
+                                  <input className={`input gym-input${proposed ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
+                                    aria-label={`Carico riscaldamento ${k + 1} in kg${proposed ? ", proposto" : ""}`}
+                                    value={saved[k]?.loadText ?? num(r.load)} onFocus={e => e.target.select()}
+                                    onChange={e => { const v = parseNumber(e.target.value); saveWarmup(ex.id, k, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }, rows); }} />
+                                  <input className={`input gym-input${proposed ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
+                                    aria-label={`Ripetizioni riscaldamento ${k + 1}${proposed ? ", proposte" : ""}`}
+                                    value={r.reps ?? ""} onFocus={e => e.target.select()}
+                                    onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); saveWarmup(ex.id, k, { reps: v === "" ? null : Number(v) }, rows); }} />
+                                  <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}
+                                    aria-label={`Riscaldamento ${k + 1} ${done ? "fatto, tocca per annullare" : "da fare, conferma"}`}
+                                    onClick={() => saveWarmup(ex.id, k, { done_at: done ? null : new Date().toISOString() }, rows)}>
+                                    <Check size={22} strokeWidth={done ? 2 : 1.5} aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : <span className="muted hint">Scrivi il carico della prima serie: calcolo io le {ex.warmup_sets} serie di riscaldamento.</span>}
                     </div>
                   );
                 })()}
@@ -310,10 +361,10 @@ export default function GymSession() {
                             {outOfRange === "low" ? `Sotto il minimo prescritto (${target.reps}).` : `Sopra il massimo prescritto (${target.reps}).`} Resta salvato il numero che hai scritto.
                           </p>
                         )}
-                        {(target.rir || target.note || s?.note) && (
+                        {(target.rir || target.note || s?.note || (target.tempo && target.tempo !== ex.tempo)) && (
                           <div className="set-sub">
                             <span className="set-sub-line">
-                              {(target.rir || target.note) && <span className="muted">{[target.rir && `RIR ${target.rir}`, target.note].filter(Boolean).join(" · ")}</span>}
+                              {(target.rir || target.note || (target.tempo && target.tempo !== ex.tempo)) && <span className="muted">{[target.rir && `RIR ${target.rir}`, target.tempo && target.tempo !== ex.tempo && `TUT ${target.tempo}`, target.note].filter(Boolean).join(" · ")}</span>}
                             </span>
                             {s?.note && <span className="muted hint">Nota: {s.note}</span>}
                           </div>

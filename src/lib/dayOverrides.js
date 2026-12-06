@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
 import { addDays } from "./checkinMath.js";
 import { todayIso } from "./format.js";
-import { SHIFT_DAYS } from "./dayShift.js";
+import { SHIFT_DAYS, undoShift } from "./dayShift.js";
 
 // Giorni cambiati dall'atleta (riposo/allenamento, tipo di giorno alimentare, settimana spostata).
 // Una copia resta sul telefono, così anche offline il piano di oggi è quello giusto.
@@ -11,7 +11,7 @@ const cacheKey = id => `app.overrides.${id}`;
 const readCache = id => { try { return JSON.parse(localStorage.getItem(cacheKey(id)) || "[]"); } catch { return []; } };
 
 export async function loadDayOverrides(athleteId) {
-  const { data, error } = await supabase.from("schedule_overrides").select("day, kind, day_type, like_day, source")
+  const { data, error } = await supabase.from("schedule_overrides").select("day, kind, day_type, like_day, source, prev")
     .eq("athlete_id", athleteId).gte("day", addDays(todayIso(), -40));
   if (error) throw error;
   try { localStorage.setItem(cacheKey(athleteId), JSON.stringify(data || [])); } catch { /* niente copia */ }
@@ -40,11 +40,21 @@ export async function saveOverrides(rows) {
   changed();
 }
 
-// Annulla lo spostamento: tolgo le righe scritte da "Oggi riposo", le scelte a mano restano.
+// Annulla lo spostamento: le righe scritte da "Oggi riposo" tornano alla scelta di prima (o spariscono);
+// le scelte a mano fatte dopo restano.
 export async function clearShift(athleteId, today) {
-  const { error } = await supabase.from("schedule_overrides").delete().eq("athlete_id", athleteId).eq("source", "shift")
-    .gte("day", today).lte("day", addDays(today, SHIFT_DAYS));
+  const { data, error } = await supabase.from("schedule_overrides").select("athlete_id, day, prev")
+    .eq("athlete_id", athleteId).eq("source", "shift").gte("day", today).lte("day", addDays(today, SHIFT_DAYS));
   if (error) throw error;
+  const { restore, remove } = undoShift(data || []);
+  if (restore.length) {
+    const { error: e1 } = await supabase.from("schedule_overrides").upsert(restore, { onConflict: "athlete_id,day" });
+    if (e1) throw e1;
+  }
+  if (remove.length) {
+    const { error: e2 } = await supabase.from("schedule_overrides").delete().eq("athlete_id", athleteId).eq("source", "shift").in("day", remove);
+    if (e2) throw e2;
+  }
   changed();
 }
 
