@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Scale } from "lucide-react";
+import { Check, Plus, RotateCcw, Scale } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { componentGrams } from "../../lib/substitution.js";
 import { foodKey, yieldInfo } from "../../lib/kitchen/yields.js";
 import { shortDay } from "../../lib/kitchen/planDays.js";
-import { deleteCookingLog, loadCookingLogs, saveCookingLog } from "./kitchenApi.js";
+import { deleteCookingLog, loadCookingLogs, saveCookingLog, setPortionsTaken } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
 import CookingLogSheet from "./CookingLogSheet.jsx";
 import Band from "../../ui/Band.jsx";
@@ -32,6 +32,7 @@ export default function RawCookedPage() {
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [pick, setPick] = useState("");
   useEffect(() => { loadCookingLogs(actor.id).then(setLogs).catch(() => setLogs([])); }, [actor.id]);
   const readOnly = actor.assisting;
 
@@ -44,6 +45,13 @@ export default function RawCookedPage() {
     } catch { setError("Non sono riuscito a salvare. Controlla la connessione e riprova."); }
     setBusy(false);
   };
+  // "Porzione presa": scala dalle porzioni della cottura (vale anche per tornare indietro di una).
+  const take = async (log, delta) => {
+    const n = Math.max(0, Math.min(log.portions, (log.portions_taken || 0) + delta));
+    setLogs(ls => ls.map(l => (l.id === log.id ? { ...l, portions_taken: n } : l)));
+    try { const row = await setPortionsTaken(log.id, n); setLogs(ls => ls.map(l => (l.id === row.id ? row : l))); }
+    catch { setLogs(ls => ls.map(l => (l.id === log.id ? log : l))); setError("Non sono riuscito a segnare la porzione: riprova."); }
+  };
   const remove = async log => {
     setBusy(true);
     try { await deleteCookingLog(log.id); setLogs(logs.filter(l => l.id !== log.id)); setEditing(null); } catch { setError("Non sono riuscito a eliminarla."); }
@@ -55,13 +63,17 @@ export default function RawCookedPage() {
       <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Le tue pesate" title="Crudo e cotto"
         actions={!readOnly && <button type="button" className="icon-btn on-band" aria-label="Registra una cottura" onClick={() => setEditing({})}><Plus size={22} strokeWidth={2} /></button>} />
 
-      {!readOnly && foods.length > 0 && (
-        <section className="hf-card" aria-labelledby="rc-quick">
+      {!readOnly && (
+        <section className="hf-card cook-quick" aria-labelledby="rc-quick">
           <h2 id="rc-quick" className="hf-card-title">Hai cucinato?</h2>
-          <p className="muted" style={{ margin: 0 }}>Tocca l'alimento, scrivi il peso da crudo e da cotto e salva.</p>
-          <div className="chip-row rc-chips">
-            {foods.map(f => <button key={f.name} type="button" className="chip" onClick={() => setEditing({ food_name: f.name })}>{f.name}</button>)}
-            <button type="button" className="chip" onClick={() => setEditing({})}><Plus size={14} strokeWidth={2} aria-hidden="true" />Altro</button>
+          <div className="cook-quick-row">
+            <label className="sr-only" htmlFor="cook-pick">Alimento</label>
+            <select id="cook-pick" value={pick} onChange={e => setPick(e.target.value)}>
+              <option value="">Scegli l'alimento</option>
+              {foods.map(f => <option key={f.name} value={f.name}>{f.name}</option>)}
+              <option value="@altro">Un altro alimento…</option>
+            </select>
+            <button type="button" className="btn" disabled={!pick} onClick={() => { setEditing(pick === "@altro" ? {} : { food_name: pick }); setPick(""); }}>Pesa</button>
           </div>
         </section>
       )}
@@ -79,6 +91,7 @@ export default function RawCookedPage() {
             {logs.map(l => (
               <li key={l.id} className="swipe-li">
                 <SwipeRow disabled={readOnly} actions={[{ label: "Elimina", tone: "danger", onSelect: () => remove(l) }]}>
+                  <div className="cook-item">
                   <button type="button" className="ios-row cook-row" disabled={readOnly} onClick={() => setEditing(l)}>
                     <span className="ios-label">
                       <strong>{l.food_name}</strong>
@@ -91,6 +104,14 @@ export default function RawCookedPage() {
                       <small>{shortDay(l.cooked_on)}</small>
                     </span>
                   </button>
+                  {l.portions > 1 || (l.portions_taken || 0) > 0 ? (
+                    <div className="cook-portions">
+                      <span className="num">{l.portions - (l.portions_taken || 0) > 0 ? `${l.portions - (l.portions_taken || 0)} di ${l.portions} porzioni rimaste` : "Finita"}</span>
+                      {!readOnly && (l.portions_taken || 0) > 0 && <button type="button" className="icon-btn" aria-label="Togli una porzione presa" onClick={() => take(l, -1)}><RotateCcw size={16} strokeWidth={1.75} /></button>}
+                      {!readOnly && l.portions - (l.portions_taken || 0) > 0 && <button type="button" className="btn sm" onClick={() => take(l, 1)}><Check size={16} strokeWidth={2.25} aria-hidden="true" />Porzione presa</button>}
+                    </div>
+                  ) : null}
+                  </div>
                 </SwipeRow>
               </li>
             ))}
@@ -98,7 +119,8 @@ export default function RawCookedPage() {
         </>
       )}
 
-      <CookingLogSheet open={editing !== null} initial={editing} onClose={() => setEditing(null)} onSave={save} onDelete={remove} busy={busy} error={error} />
+      {error && <div className="notice error" role="alert">{error}</div>}
+      <CookingLogSheet foods={foods} open={editing !== null} initial={editing} onClose={() => setEditing(null)} onSave={save} onDelete={remove} busy={busy} error={error} />
     </section>
   );
 }

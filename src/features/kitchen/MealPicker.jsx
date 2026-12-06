@@ -5,7 +5,6 @@ import { shortDay } from "../../lib/kitchen/planDays.js";
 import { slotChoice } from "../../lib/kitchen/selection.js";
 import { avoidSummary, optionAvoided } from "../../lib/kitchen/avoid.js";
 import { weeklyMenu } from "../../lib/kitchen/weeklyMenu.js";
-import { stepGrams } from "../../lib/substitution.js";
 import Stepper from "../../ui/Stepper.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -58,7 +57,7 @@ export default function MealPicker({ content, start, days, slots, selection, onC
               {isOpen && (
                 <div className="mp-foods">
                   <small className="muted">{choice.count === s.days.length ? "Tutti i giorni" : "Per"}: {s.days.slice(0, choice.count).map(shortDay).join(", ")}</small>
-                  {s.meal.groups.map(g => {
+                  {s.meal.groups.filter(g => g.options.length > 1 || slotChoice(g, choice, avoid).blocked).map(g => {
                     const c = slotChoice(g, choice, avoid);
                     const grams = c.editable ? Number(c.components[0].qty) : null;
                     const forced = Boolean(choice.allow?.[g.key]);
@@ -71,26 +70,33 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                         </div>
                       );
                     }
+                    // Una riga sola: la tendina con l'alimento; i grammi del piano si cambiano solo se serve.
                     return (
-                      <div key={g.key} className="mp-food">
-                        {g.options.length > 1 ? (
-                          <label className="mp-select">
-                            <select value={c.option.key} onChange={e => setPick(s, g, e.target.value)} aria-label={`Alimento al posto di ${optionLabel(g.options[0])}`}>
-                              {g.options.map((o, i) => {
-                                const bad = optionAvoided(o, avoid);
-                                return <option key={o.key} value={o.key} disabled={bad && !forced}>{optionLabel(o)} · {optionQty(o)}{bad ? " (da evitare)" : i === 0 ? " (suggerito)" : ""}</option>;
-                              })}
-                            </select>
-                            <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+                      <div key={g.key} className="mp-food compact">
+                        <label className="mp-select">
+                          <select value={c.option.key} onChange={e => setPick(s, g, e.target.value)} aria-label={`Alimento al posto di ${optionLabel(g.options[0])}`}>
+                            {g.options.map((o, i) => {
+                              const bad = optionAvoided(o, avoid);
+                              return <option key={o.key} value={o.key} disabled={bad && !forced}>{optionLabel(o)}{bad ? " (da evitare)" : i === 0 ? " (dieta)" : ""}</option>;
+                            })}
+                          </select>
+                          <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+                        </label>
+                        {c.editable ? (
+                          <label className="mp-grams">
+                            <input type="number" inputMode="numeric" min={5} max={2000} step={5} value={grams} aria-label={`Grammi di ${c.components[0].name}`}
+                              onChange={e => { const v = Number(e.target.value); if (v > 0) setGrams(s, g, v); }} />
+                            <span>g</span>
                           </label>
-                        ) : <span className="mp-fixed">{optionLabel(c.option)}</span>}
-                        {c.editable
-                          ? <Stepper value={grams} onChange={v => setGrams(s, g, v)} min={5} max={2000} suffix=" g" label={`Grammi di ${c.components[0].name}`}
-                              stepFn={dir => stepGrams(grams, dir)} />
-                          : <span className="qty num">{optionQty({ components: c.components })}</span>}
+                        ) : <span className="qty num">{optionQty({ components: c.components })}</span>}
                       </div>
                     );
                   })}
+                  {(() => {
+                    // Righe senza alternative (verdura, olio...): una riga di riepilogo invece di una riga ciascuna.
+                    const fixed = s.meal.groups.filter(g => g.options.length === 1 && !slotChoice(g, choice, avoid).blocked).map(g => slotChoice(g, choice, avoid));
+                    return fixed.length > 0 && <p className="mp-fixed-line">Sempre: {fixed.map(c => `${c.components.map(x => x.name).join(" + ")} ${optionQty({ components: c.components })}`).join(" · ")}</p>;
+                  })()}
                 </div>
               )}
             </div>
