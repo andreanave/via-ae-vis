@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { equalKcalGrams, equivalentGrams, mainMacro, mealMacros, roundGrams, stepGrams, suggestionQueries, swapKcalDelta } from "../src/lib/substitution.js";
+import { equalKcalGrams, equivalentGrams, mainMacro, mealMacros, roundGrams, stepGrams, macroDistance, suggestionQueries, swapKcalDelta } from "../src/lib/substitution.js";
 
 const pasta = { kcal: 353, carbs_g: 79.1, protein_g: 10.9, fat_g: 1.4 };
 const pane = { kcal: 289, carbs_g: 67, protein_g: 8.1, fat_g: 0.5 };
@@ -61,5 +61,30 @@ describe("sostituzioni", () => {
     const sw = { name: "Pane", grams: 95, per100: pane, replaces: { name: "Pasta", grams: 80, per100: pasta } };
     // 95 × 2,89 − 80 × 3,53 = 274,6 − 282,4 = −7,9
     expect(swapKcalDelta(sw)).toBe(-8);
+  });
+});
+
+describe("alternative sensate: stessa famiglia e stesso pasto (prove iPhone 5/12 sera)", () => {
+  it("cornflakes: cereali da colazione, niente polenta o patate", () => {
+    const q = suggestionQueries({ carbs_g: 84, protein_g: 7, fat_g: 1 }, "", "Corn flakes", "Colazione");
+    expect(q).toContain("fiocchi di avena");
+    expect(q).toContain("farina di avena");
+    expect(q).not.toContain("polenta");
+    expect(q).not.toContain("patate");
+  });
+  it("crema di frutta secca: frutta secca o altre creme, niente carne", () => {
+    const q = suggestionQueries({ carbs_g: 10, protein_g: 25, fat_g: 50 }, "", "Crema di mandorle", "Spuntino");
+    expect(q).toEqual(expect.arrayContaining(["mandorle", "burro di arachidi"]));
+    expect(q.join(" ")).not.toMatch(/salsiccia|pollo/);
+  });
+  it("pollo: altre carni bianche", () => {
+    expect(suggestionQueries({ protein_g: 23, fat_g: 1 }, "", "Petto di pollo", "Pranzo")).toContain("fesa di tacchino");
+  });
+  it("carboidrato sconosciuto a colazione: cereali, non pasta", () => {
+    expect(suggestionQueries({ carbs_g: 70, protein_g: 10, fat_g: 3 }, "", "Pancake mix", "Colazione")).toContain("fiocchi di avena");
+  });
+  it("le alternative più simili per macro vengono prima", () => {
+    const avena = { carbs_g: 60, protein_g: 13, fat_g: 7 };
+    expect(macroDistance(avena, { carbs_g: 58, protein_g: 14, fat_g: 8 })).toBeLessThan(macroDistance(avena, { carbs_g: 2, protein_g: 20, fat_g: 20 }));
   });
 });

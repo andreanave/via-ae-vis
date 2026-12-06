@@ -80,9 +80,62 @@ const SUGGEST = {
   weight: ["zucchine", "spinaci", "insalata lattuga", "pomodori", "broccoli", "carote", "finocchi", "fagiolini", "peperoni"],
 };
 const FRUIT = /frutt/i;
-export function suggestionQueries(original, category = "") {
+
+// Famiglie di alimenti per proporre alternative sensate (prove iPhone 5/12 sera): stessa famiglia e stesso
+// contesto del pasto. Cornflakes → avena, farina d'avena, muesli (non polenta o patate); crema di frutta secca
+// → frutta secca o altre creme (non salsiccia). L'ordine conta: la prima famiglia che riconosce il nome vince.
+export const FAMILIES = [
+  { key: "cereali-colazione", re: /corn ?flakes|fiocchi d.?avena|\bavena\b|farina d.?avena|muesli|granola|crema di riso|riso soffiato|farro soffiato|cereali|porridge|fette biscottate/i,
+    queries: ["fiocchi di avena", "farina di avena", "corn flakes", "muesli", "crema di riso", "riso soffiato", "fette biscottate", "gallette di riso"] },
+  { key: "pane", re: /\bpane\b|piadina|crackers|grissini|gallette|wasa/i,
+    queries: ["pane di tipo 0", "pane integrale", "pane di segale", "piadina", "crackers", "gallette di riso", "fette biscottate"] },
+  { key: "carbo-pasto", re: /pasta|\briso\b|farro|orzo|quinoa|cous ?cous|gnocchi|polenta|patat|bulgur|grano saraceno|amaranto/i,
+    queries: ["pasta di semola", "riso basmati", "riso integrale", "farro", "orzo perlato", "quinoa", "cous cous", "patate", "gnocchi di patate", "grano saraceno"] },
+  { key: "creme-frutta-secca", re: /burro d.?arachidi|crema (di|alle|al) ?(mandorl|nocciol|arachid|anacard|pistacch|frutta secca)/i,
+    queries: ["burro di arachidi", "crema di mandorle", "crema di nocciole", "crema di anacardi", "mandorle", "noci", "nocciole"] },
+  { key: "frutta-secca", re: /mandorl|\bnoci\b|\bnoce\b|nocciol|anacard|pistacch|arachid|semi di/i,
+    queries: ["mandorle", "noci", "nocciole", "anacardi", "pistacchi", "arachidi tostate", "burro di arachidi", "semi di zucca"] },
+  { key: "olio", re: /\bolio\b|\bburro\b/i, queries: ["olio extravergine di oliva", "olio di semi di girasole", "avocado", "mandorle"] },
+  { key: "carne-bianca", re: /pollo|tacchino|coniglio/i, queries: ["pollo petto", "tacchino petto", "fesa di tacchino", "coniglio", "vitello magro"] },
+  { key: "affettati", re: /bresaola|prosciutto|speck|affettat/i, queries: ["bresaola", "prosciutto crudo sgrassato", "prosciutto cotto", "fesa di tacchino"] },
+  { key: "carne-rossa", re: /manzo|vitello|bovino|maiale|lonza|hamburger|macinat|cavallo/i, queries: ["manzo magro", "vitello", "lonza di maiale", "macinato di manzo magro", "bresaola"] },
+  { key: "pesce-magro", re: /merluzzo|nasello|platessa|orata|spigola|branzino|sogliola|baccal|gamber|seppi|polpo|calamar|halibut/i,
+    queries: ["merluzzo", "nasello", "platessa", "orata", "spigola", "gamberi", "seppia", "polpo"] },
+  { key: "pesce-grasso", re: /salmone|sgombro|tonno|pesce spada|sardin|alici|acciughe|trota/i, queries: ["salmone", "tonno al naturale", "sgombro", "pesce spada", "trota", "sardine"] },
+  { key: "latticini", re: /yogurt|skyr|fiocchi di latte|ricotta|quark|kefir/i, queries: ["yogurt greco 0%", "skyr", "fiocchi di latte", "ricotta di vacca", "kefir", "yogurt bianco"] },
+  { key: "uova", re: /\buov|albume/i, queries: ["uova di gallina", "albume", "fiocchi di latte"] },
+  { key: "legumi", re: /\bceci\b|lenticch|fagioli\b|fagioli (borlotti|cannellini|neri|rossi)|piselli|\bfave\b|edamame|\bsoia\b|tofu/i,
+    queries: ["ceci", "lenticchie", "fagioli borlotti", "fagioli cannellini", "piselli", "edamame", "tofu"] },
+  { key: "formaggi", re: /parmigian|grana|mozzarell|formaggio|feta|scamorza|emmental/i, queries: ["parmigiano reggiano", "grana padano", "mozzarella light", "feta", "scamorza"] },
+  { key: "dolce", re: /marmellata|confettura|miele|cioccolat|sciroppo d.?acero/i, queries: ["marmellata", "miele", "confettura extra", "cioccolato fondente"] },
+  { key: "proteine-polvere", re: /whey|proteine in polvere|protein powder|isolat/i, queries: ["proteine whey", "proteine isolate", "proteine vegetali"] },
+];
+export const familyOf = name => FAMILIES.find(f => f.re.test(name || "")) || null;
+
+// Colazione e spuntini: per un carboidrato senza famiglia riconosciuta si propongono cereali da colazione, non pasta.
+const lightMeal = mealName => /colazion|spuntin|merend|pre.?(work|allen)/i.test(mealName || "");
+
+export function suggestionQueries(original, category = "", name = "", mealName = "") {
+  const fam = familyOf(name);
+  if (fam) {
+    const own = (name || "").toLowerCase();
+    return fam.queries.filter(q => q !== own && !q.includes(own));
+  }
   const by = FRUIT.test(category) ? "fruit" : mainMacro(original);
+  if (by === "carbs_g" && lightMeal(mealName)) return FAMILIES[0].queries;
   return SUGGEST[by] || [];
+}
+
+// Quanto due alimenti si somigliano per macro: distanza fra le quote di calorie da carboidrati, proteine e grassi
+// (0 = identici). Serve a mettere prima le alternative più simili.
+export function macroDistance(a, b) {
+  const share = p => {
+    const c = (Number(p?.carbs_g) || 0) * 4, pr = (Number(p?.protein_g) || 0) * 4, f = (Number(p?.fat_g) || 0) * 9;
+    const t = c + pr + f;
+    return t ? [c / t, pr / t, f / t] : [0, 0, 0];
+  };
+  const x = share(a), y = share(b);
+  return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2]);
 }
 
 // Grammi del nuovo alimento che danno le stesse calorie (per "pareggiare" il pasto).

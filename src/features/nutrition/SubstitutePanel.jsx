@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getFood, searchFoods } from "../../lib/foodApi.js";
 import { contentWords, matchFood, scoreCandidate } from "../../lib/foodMatch.js";
-import { MACRO_LABEL, equivalentGrams, macroDelta, mainMacro, suggestionQueries } from "../../lib/substitution.js";
+import { linkAlternative, loadAlternatives } from "../../lib/foodAlternatives.js";
+import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, mainMacro, suggestionQueries } from "../../lib/substitution.js";
 
 const per100Of = f => ({ kcal: f.kcal, carbs_g: f.carbs_g, protein_g: f.protein_g, fat_g: f.fat_g });
 const foodLabel = f => [f.name, f.brand].filter(Boolean).join(" · ");
@@ -50,7 +51,8 @@ const signed = v => (v === null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${M
 
 // Pannello "Sostituisci con un altro alimento": suggerimenti dello stesso gruppo e ricerca nel catalogo,
 // con la grammatura che dà lo stesso macronutriente principale dell'alimento del piano.
-export default function SubstitutePanel({ component, grams, onPick, onClose, inSheet = false }) {
+export default function SubstitutePanel({ component, grams, onPick, onClose, inSheet = false, mealName = "", athleteId = null }) {
+  const [linked, setLinked] = useState([]);
   const [ref, setRef] = useState(undefined);
   const [suggestions, setSuggestions] = useState(null);
   const [q, setQ] = useState("");
@@ -63,16 +65,27 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
       if (!active) return;
       setRef(r);
       if (!r) { setSuggestions([]); return; }
-      const rows = await Promise.all(suggestionQueries(r.per100, r.category).map(bestFor));
+      const rows = await Promise.all(suggestionQueries(r.per100, r.category, component.name, mealName).map(bestFor));
       const seen = new Set([r.food.id]);
       const by = mainMacro(r.per100);
+      // Stessa famiglia, stesso macro principale, e prima quelli con il profilo di macro più simile.
       const list = rows.filter(f => f && !seen.has(f.id) && seen.add(f.id))
         .filter(f => by === "weight" || mainMacro(per100Of(f)) === by)
-        .map(f => option(r, f)).filter(Boolean);
+        .filter(f => macroDistance(r.per100, per100Of(f)) <= 0.6)
+        .sort((a, b) => macroDistance(r.per100, per100Of(a)) - macroDistance(r.per100, per100Of(b)))
+        .map(f => option(r, f)).filter(o => o.food);
       if (active) setSuggestions(list);
     });
     return () => { active = false; };
-  }, [component.name, tick]);
+  }, [component.name, tick, mealName]);
+
+  // Alternative condivise con il nutrizionista per questo alimento del piano: per prime.
+  useEffect(() => {
+    if (!athleteId || !ref) { setLinked([]); return undefined; }
+    let active = true;
+    loadAlternatives(athleteId, component.name).then(rows => active && setLinked(rows.map(r => ({ ...option(ref, r.food), linkId: r.linkId })).filter(o => o.food))).catch(() => {});
+    return () => { active = false; };
+  }, [athleteId, ref, component.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!ref || q.trim().length < 2) { setResults(null); return; }
@@ -86,12 +99,17 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
 
   function option(r, f) {
     const eq = equivalentGrams(r.per100, grams, per100Of(f));
-    if (!eq) return null;
+    if (!eq) return { food: null };
     const delta = macroDelta(r.per100, grams, per100Of(f), eq.grams);
     return { food: f, grams: eq.grams, by: eq.by, delta };
   }
 
-  const pick = o => onPick({
+  // Un alimento cercato o scansionato scelto come sostituto resta legato a quello del piano, anche per il nutrizionista.
+  const pick = o => {
+    if (athleteId && !o.linkId && !(suggestions || []).some(x => x.food.id === o.food.id)) linkAlternative(athleteId, component.name, o.food.id).catch(() => {});
+    choose(o);
+  };
+  const choose = o => onPick({
     foodId: o.food.id, versionId: o.food.version_id || null, name: foodLabel(o.food), grams: o.grams, unit: "g", by: o.by,
     per100: per100Of(o.food), replaces: { name: component.name, grams, per100: ref.per100, refName: ref.food.name },
   });
@@ -122,11 +140,17 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
             value={q} onChange={e => setQ(e.target.value)} />
           {results !== null && (
             <ul className="sub-list" aria-label="Risultati">
-              {results.length ? results.map(row) : <li className="muted">Nessun alimento adatto: prova un altro nome.</li>}
+              {results.filter(o => o.food).length ? results.filter(o => o.food).map(row) : <li className="muted">Nessun alimento adatto: prova un altro nome.</li>}
             </ul>
           )}
           {results === null && (
             <>
+              {linked.length > 0 && (
+                <>
+                  <h3 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>Le tue alternative</h3>
+                  <ul className="sub-list">{linked.map(row)}</ul>
+                </>
+              )}
               <h3 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>Suggeriti</h3>
               {suggestions === null ? <p className="muted">Calcolo…</p> : (
                 <ul className="sub-list">{suggestions.length ? suggestions.map(row) : <li className="muted">Nessun suggerimento: cerca un alimento.</li>}</ul>
