@@ -10,6 +10,10 @@
 // - "Note": integratori (tutti i giorni / giorni alterni, per momento) e tabelle porzioni ("PORZIONI FRUTTA").
 // I gruppi continuano oltre il salto pagina, perché il parser legge le righe di seguito.
 //
+// Variante "giorno unico" (piano uguale tutti i giorni): al posto di "A Giorni..." c'è "TUTTI I GIORNI",
+// senza distribuzione settimanale; i pasti possono chiamarsi "Pranzo / Cena" e "Cena / Pranzo" (si scambiano).
+// A volte Fiber stampa il nome del pasto da solo e i totali in fondo alla riga dopo, attaccati a una nota del pasto.
+//
 // Il parser non inventa valori: conserva i totali stampati, calcola la somma dei pasti e segnala le differenze.
 
 import { parseFoodText, parseHousehold, parseQuantity, toNumber } from "./quantity.js";
@@ -27,7 +31,13 @@ const MEAL_HEADER = new RegExp(`^(?![+]|oppure\\b)(.+?)\\s+${NUM}\\s+${NUM}\\s+$
 const DAY_HEADER = new RegExp(`^([A-Z])\\s+(giorn[io]\\b.*?)(?:\\s+${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM})?$`, "i");
 const MACRO_LABELS = /^carb\s+prot\s+grassi\s+calorie$/i;
 const NOISE = [/^\[pagina \d+\]$/i, /^powered by tcpdf/i];
-const FREQUENCY = /^frequenza\s+consumo\s+settimanale\s*:\s*massimo\s+(\d+)\s+volt[ae]\.?$/i;
+const FREQUENCY = /frequenza\s+consumo\s+settimanale\s*:\s*massimo\s+(\d+)\s+volt[ae]\.?/i;
+const EVERY_DAY = /^tutti\s+i\s+giorni$/i;
+// Nome di pasto stampato da solo (i totali arrivano nella riga dopo).
+const MEAL_NAME = /^(colazione|pranzo|cena|spuntino|merenda|pre|post|intra)\b[^\d+]*$/i;
+const TRAILING_FOUR = new RegExp(`^(.*?)\\s*${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM}$`);
+const QTY_ONLY = /^\d+(?:[.,]\d+)?\s*(?:g|gr|ml|kg)\.?$/i;
+const URL_AT_END = /https?:\/\/\S*$/i;
 const OPTION = /^oppure\s+(.+)$/i;
 const GROUP = /^\+\s*(.+)$/;
 const PORTION_TITLE = /^porzioni\s+(.+)$/i;
@@ -134,6 +144,15 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
 
     if (/^note$/i.test(line)) { section = "notes"; meal = group = option = null; continue; }
 
+    if (EVERY_DAY.test(line) && section !== "notes" && !plan.dayTypes.length) {
+      section = "days";
+      day = { key: "A", label: "Tutti i giorni", training: null, everyDay: true, printed: null, meals: [] };
+      plan.dayTypes.push(day);
+      pendingDayTotals = true;
+      meal = group = option = null;
+      continue;
+    }
+
     const dayMatch = line.match(DAY_HEADER);
     if (dayMatch && section !== "notes") {
       section = "days";
@@ -170,7 +189,24 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
         group = option = null;
         continue;
       }
+      // Nome del pasto da solo: i totali sono in fondo alla riga successiva, preceduti da una nota del pasto.
+      const split = MEAL_NAME.test(line) && lines[i + 1]?.match(TRAILING_FOUR);
+      if (split && !/^(\+|oppure\b)/i.test(lines[i + 1])) {
+        let key = `${day.key}.${slug(line)}`;
+        if (day.meals.some(m => m.key === key)) key = `${key}-${day.meals.length + 1}`;
+        meal = { key, name: line.trim(), printed: macrosFrom(split.slice(2, 6)), groups: [] };
+        if (split[1].trim()) meal.notes = [split[1].trim()];
+        day.meals.push(meal);
+        group = option = null;
+        i += 1;
+        continue;
+      }
       if (!meal) { warn("riga_ignorata", `Riga fuori da un pasto: "${line}"`, day.key); continue; }
+      // Nota del pasto che continua sulla riga dopo ("... 20g avocado, 20g olive nere").
+      if (!group && meal.notes?.length && /^[a-zà-ÿ]/.test(line)) {
+        meal.notes[meal.notes.length - 1] = appendText(meal.notes[meal.notes.length - 1], line);
+        continue;
+      }
 
       const optionMatch = line.match(OPTION);
       const groupMatch = line.match(GROUP);
@@ -181,14 +217,31 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
       }
       if (groupMatch || !group) { startGroup(groupMatch ? groupMatch[1] : line); continue; }
 
-      const freq = line.match(FREQUENCY);
-      if (freq) { option.maxPerWeek = Number(freq[1]); continue; }
+      // Quantità andata a capo: "Pesce bianco magro (cernia, ...)" + "160g".
+      const lastComponent = option.components[option.components.length - 1];
+      if (QTY_ONLY.test(line) && lastComponent?.needsReview && !option.notes.length) {
+        option.components[option.components.length - 1] = parseFoodText(`${lastComponent.raw} ${line}`);
+        continue;
+      }
+      // La frequenza può stare in mezzo a una nota ("Peso sgocciolato. Frequenza ...: massimo 2 volte.").
+      let text = line;
+      const freq = text.match(FREQUENCY);
+      if (freq) {
+        option.maxPerWeek = Number(freq[1]);
+        text = text.replace(FREQUENCY, " ").replace(/\s+/g, " ").trim();
+        if (!text) continue;
+      }
       const last = option.notes.length - 1;
-      // Una nota che continua sulla riga successiva inizia in minuscolo o segue un URL spezzato.
-      if (last >= 0 && (/^[a-zà-ÿ]/.test(line) || /https?:\/\/\S*$/i.test(option.notes[last])) && !/[.!?]$/.test(option.notes[last])) {
-        option.notes[last] = appendText(option.notes[last], line);
+      const prev = last >= 0 ? option.notes[last] : "";
+      // Una nota che continua sulla riga successiva inizia in minuscolo o segue un URL spezzato
+      // (anche se l'URL finisce con "?"); "/ https://..." è un secondo indirizzo sulla stessa nota.
+      const urlGoesOn = URL_AT_END.test(prev) && !/^[A-ZÀ-Þ][a-zà-ÿ]+\s/.test(text);
+      if (last >= 0 && /^\/\s/.test(text) && URL_AT_END.test(prev)) {
+        option.notes[last] = `${prev} ${text}`;
+      } else if (last >= 0 && (urlGoesOn || (/^[a-zà-ÿ]/.test(text) && !/[.!?]$/.test(prev)))) {
+        option.notes[last] = appendText(prev, text);
       } else {
-        option.notes.push(line);
+        option.notes.push(text);
       }
       continue;
     }
@@ -331,6 +384,19 @@ const finalize = (plan, warn) => {
     if (/suddivid|met[àa]\s+dose|un\s+terzo/i.test(table.rule)) table.mixRule = "dividi_per_numero_di_frutti";
   }
 
+  // Piano uguale tutti i giorni: la settimana è fatta solo di quel giorno.
+  if (plan.weekPattern.length !== 7 && plan.dayTypes.length === 1 && plan.dayTypes[0].everyDay) {
+    plan.weekPattern = Array(7).fill(plan.dayTypes[0].key);
+  }
+  // Pasti che si scambiano ("Pranzo / Cena" e "Cena / Pranzo"): ciascuno sa qual è l'altro.
+  for (const day of plan.dayTypes) {
+    for (const meal of day.meals) {
+      const parts = meal.name.split(/\s*\/\s*/);
+      if (parts.length !== 2) continue;
+      const other = day.meals.find(m => m !== meal && m.name.split(/\s*\/\s*/).join("/").toLowerCase() === [parts[1], parts[0]].join("/").toLowerCase());
+      if (other) meal.swapWith = other.key;
+    }
+  }
   if (plan.weekPattern.length !== 7) warn("settimana_mancante", "Distribuzione settimanale dei giorni non trovata.");
   else {
     const missing = [...new Set(plan.weekPattern)].filter(k => !plan.dayTypes.some(d => d.key === k));

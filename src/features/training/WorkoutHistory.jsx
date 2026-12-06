@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { formatDay } from "../../lib/format.js";
 import { loadWorkouts } from "./trainingApi.js";
+import { setTrends } from "../../lib/workoutTrend.js";
+
+const TREND = { up: "aumentato", down: "diminuito" };
+const trendLabel = (t, what) => (t ? `, ${what} ${TREND[t]} rispetto alla volta prima` : "");
 
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
 export const formatLoad = (load, bodyweight) => {
@@ -17,6 +21,8 @@ export default function WorkoutHistory({ athleteId }) {
   const [open, setOpen] = useState({});
 
   useEffect(() => { loadWorkouts(athleteId).then(setData).catch(() => setData({ workouts: [], sets: [] })); }, [athleteId]);
+  // Verde se carico o ripetizioni sono saliti rispetto alla volta precedente, rosso se sono scesi (6/12).
+  const trends = useMemo(() => (data ? setTrends(data.workouts, data.sets) : new Map()), [data]);
 
   if (data === undefined) return <p className="muted">Caricamento…</p>;
   if (!data.workouts.length) return <div className="notice">Nessuna seduta registrata finora.</div>;
@@ -32,6 +38,11 @@ export default function WorkoutHistory({ athleteId }) {
 
   return (
     <div className="history">
+      {trends.size > 0 && (
+        <p className="muted hint history-legend">
+          <span className="trend up">verde</span> carico o ripetizioni in aumento, <span className="trend down">rosso</span> in calo, rispetto alla volta precedente con lo stesso esercizio.
+        </p>
+      )}
       {months.map(m => (
         <section key={m.key} className="history-month" aria-label={m.label}>
           <h2 className="eyebrow">{m.label} · {m.items.filter(w => w.status === "done").length} sedute</h2>
@@ -74,7 +85,18 @@ export default function WorkoutHistory({ athleteId }) {
                           <ol className="history-sets">
                             {g.sets.map(s => (
                               <li key={s.id} className={s.done_at ? "" : "muted"}>
-                                <span className="num">{formatLoad(s.load, false)} × {s.reps ?? "—"}</span>{s.note ? <span className="muted"> · {s.note}</span> : ""}{!s.done_at ? " · non completata" : ""}
+                                {(() => {
+                                  const t = trends.get(s.id);
+                                  const p = t?.prev;
+                                  return (
+                                    <span className="num" title={p ? `Volta prima: ${formatLoad(p.load, false)} × ${p.reps ?? "—"}` : undefined}>
+                                      <span className={t?.load ? `trend ${t.load}` : undefined}>{formatLoad(s.load, false)}</span>
+                                      {" × "}
+                                      <span className={t?.reps ? `trend ${t.reps}` : undefined}>{s.reps ?? "—"}</span>
+                                      {(t?.load || t?.reps) && <span className="sr-only">{trendLabel(t.load, "carico")}{trendLabel(t.reps, "ripetizioni")}</span>}
+                                    </span>
+                                  );
+                                })()}{s.note ? <span className="muted"> · {s.note}</span> : ""}{!s.done_at ? " · non completata" : ""}
                               </li>
                             ))}
                           </ol>

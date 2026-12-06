@@ -91,6 +91,7 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
           <div className="section-head" style={{ alignItems: "baseline" }}>
             <h3 style={{ margin: 0 }}>{meal.name}</h3>
             <Macros values={meal.printed} />
+            {(meal.notes || []).map(n => <p key={n} className="muted" style={{ fontSize: "0.85rem", margin: "0.25rem 0 0" }}>{n}</p>)}
           </div>
           <ul className="list" style={{ gap: 0, marginTop: "0.5rem" }}>
             {meal.groups.map(g => <Group key={g.key} group={g} rules={rules} content={content} onEdit={onEdit} />)}

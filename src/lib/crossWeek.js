@@ -31,6 +31,8 @@ export function crossWeeks({ entries = [], workouts = [], weeklies = [], plans =
   const weight = weeklySeries(entries, "weight", opts);
   const sleep = weeklySeries(entries, "sleep_hours", opts);
   const steps = weeklySeries(entries, "steps", opts);
+  const stress = weeklySeries(entries, "stress", opts);
+  const fatigue = weeklySeries(entries, "fatigue", opts);
   const done = workoutsPerWeek(workouts, opts);
   return weight.map((w, i) => {
     const end = w.weekEnd;
@@ -40,6 +42,7 @@ export function crossWeeks({ entries = [], workouts = [], weeklies = [], plans =
       weekEnd: end,
       reportAt: report?.confirmed_at || null,
       weight: w.value, sleep: sleep[i].value, steps: steps[i].value, workouts: done[i].done,
+      stress: stress[i].value, fatigue: fatigue[i].value,
       plan: plan ? plannedWeek(plan.content, end) : null,
       planTitle: plan ? `${plan.title || "Piano"} v${plan.version ?? ""}`.trim() : null,
     };

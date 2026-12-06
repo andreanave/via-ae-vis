@@ -12,6 +12,7 @@ import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
+import { exerciseRows } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
@@ -249,12 +250,20 @@ export default function GymSession() {
                   )}
                 </div>
                 {infoOpen[ex.id] && <p className="pre muted">{info.instructions}</p>}
+                {(() => {
+                  // Più righe di serie (6/12): ogni riga ha serie, ripetizioni, RIR e TUT propri.
+                  const rows = exerciseRows(ex);
+                  const multi = rows.length > 1;
+                  const join = f => rows.map(r => r[f] || "—").join(" / ");
+                  return (
                 <dl className="gym-spec">
-                  <div><dt>Serie</dt><dd className="num">{ex.sets}×{ex.reps || "—"}</dd></div>
-                  <div><dt>{ex.load ? "Approccio" : "TUT"}</dt><dd className="num">{ex.load || ex.tempo || "—"}</dd></div>
-                  <div><dt>RIR</dt><dd className="num">{ex.rir || "—"}</dd></div>
+                  <div><dt>Serie</dt><dd className="num">{multi ? rows.map(r => `${r.sets}×${r.reps || "—"}`).join(" + ") : `${ex.sets}×${ex.reps || "—"}`}</dd></div>
+                  <div><dt>{ex.load ? "Approccio" : "TUT"}</dt><dd className="num">{ex.load || (multi ? join("tempo") : ex.tempo) || "—"}</dd></div>
+                  <div><dt>RIR</dt><dd className="num">{(multi ? join("rir") : ex.rir) || "—"}</dd></div>
                   <div><dt>Recupero</dt><dd className="num">{restLabel(ex)}</dd></div>
                 </dl>
+                  );
+                })()}
                 {(ex.film || ex.notes) && (
                   <div className="coach-cue">
                     {ex.film ? <Video size={20} strokeWidth={1.5} aria-hidden="true" /> : <Info size={20} strokeWidth={1.5} aria-hidden="true" />}
@@ -352,10 +361,10 @@ export default function GymSession() {
                             {outOfRange === "low" ? `Sotto il minimo prescritto (${target.reps}).` : `Sopra il massimo prescritto (${target.reps}).`} Resta salvato il numero che hai scritto.
                           </p>
                         )}
-                        {(target.rir || target.note || s?.note) && (
+                        {(target.rir || target.note || s?.note || (target.tempo && target.tempo !== ex.tempo)) && (
                           <div className="set-sub">
                             <span className="set-sub-line">
-                              {(target.rir || target.note) && <span className="muted">{[target.rir && `RIR ${target.rir}`, target.note].filter(Boolean).join(" · ")}</span>}
+                              {(target.rir || target.note || (target.tempo && target.tempo !== ex.tempo)) && <span className="muted">{[target.rir && `RIR ${target.rir}`, target.tempo && target.tempo !== ex.tempo && `TUT ${target.tempo}`, target.note].filter(Boolean).join(" · ")}</span>}
                             </span>
                             {s?.note && <span className="muted hint">Nota: {s.note}</span>}
                           </div>

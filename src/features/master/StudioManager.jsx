@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { ChevronRight, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { useBrand } from "../../lib/brand.jsx";
+import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import BrandMark from "../../ui/BrandMark.jsx";
+import Sheet from "../../ui/Sheet.jsx";
+import { addMember, deleteStudio, removeMember } from "./masterApi.js";
 
 const LOGOS = [
   ["logo_light_url", "Logo per tema chiaro"],
@@ -10,28 +14,22 @@ const LOGOS = [
   ["icon_url", "Icona quadrata"],
 ];
 
-// Studi e marchi: il master crea lo studio, sceglie il titolare e carica logo e colore.
-export default function StudioManager({ professionals }) {
+// Studi e marchi: il master crea lo studio, sceglie titolare e coach, carica logo e colore.
+// Gli atleti di uno studio sono quelli seguiti dai suoi coach.
+export default function StudioManager({ data, onChanged, onOpen }) {
   const { user } = useAuth();
   const { refresh } = useBrand();
-  const [studios, setStudios] = useState(null);
-  const [members, setMembers] = useState([]);
+  const { studios, members, people, links } = data;
+  const professionals = people.filter(p => p.role === "professional");
   const [openId, setOpenId] = useState(null);
   const [form, setForm] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const load = async () => {
-    const [s, m] = await Promise.all([
-      supabase.from("studios").select("*").order("name"),
-      supabase.from("studio_members").select("studio_id, profile_id, role"),
-    ]);
-    setStudios(s.data || []); setMembers(m.data || []);
-  };
-  useEffect(() => { load(); }, []);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const load = onChanged;
 
   const open = studio => {
-    setOpenId(studio?.id || "new"); setMessage("");
+    setOpenId(studio?.id || "new"); setMessage(""); setConfirmDelete(false);
     setForm(studio
       ? { ...studio, owner: members.find(m => m.studio_id === studio.id && m.role === "owner")?.profile_id || "" }
       : { name: "", brand_name: "", tagline: "", accent: "", owner: "" });
@@ -77,31 +75,52 @@ export default function StudioManager({ professionals }) {
     await load(); refresh();
   };
 
-  const nameOf = id => professionals.find(p => p.id === id)?.full_name || "—";
+  const nameOf = id => people.find(p => p.id === id)?.full_name || "—";
+  const coachesOf = id => members.filter(m => m.studio_id === id);
+  const athletesOf = id => {
+    const coachIds = new Set(coachesOf(id).map(m => m.profile_id));
+    return [...new Set(links.filter(l => l.status === "active" && (coachIds.has(l.professional_id) || l.studio_id === id)).map(l => l.athlete_id))];
+  };
+  const memberAction = async (fn, ok) => {
+    setBusy(true); setMessage("");
+    try { await fn(); await load(); refresh(); setMessage(ok); } catch (err) { setMessage(rpcErrorMessage(err)); }
+    setBusy(false);
+  };
+  const close = () => { setOpenId(null); setForm(null); setConfirmDelete(false); };
 
   return (
-    <div className="stack master-section">
+    <div className="stack">
+      <section className="stack">
       <div className="section-head">
-        <h2>Studi e marchi</h2>
-        {openId !== "new" && <button className="btn ghost sm" type="button" onClick={() => open(null)}>Nuovo studio</button>}
+        <h2 className="eyebrow">Studi e marchi</h2>
+        <button className="btn ghost sm" type="button" onClick={() => open(null)}>Nuovo studio</button>
       </div>
-      <p className="muted hint">Il titolare dello studio e i suoi atleti vedono nome, logo e colore dello studio. Chi non ha uno studio vede il marchio della piattaforma.</p>
-      {studios === null && <p className="muted">Caricamento…</p>}
-      {studios?.length > 0 && (
+      <p className="muted hint">I coach di uno studio e i loro atleti vedono nome, logo e colore dello studio. Chi non ha uno studio vede il marchio della piattaforma.</p>
+      {studios.length === 0 && <p className="muted hint">Nessuno studio.</p>}
+      {studios.length > 0 && (
         <ul className="lines">
-          {studios.map(s => (
-            <li key={s.id} className="day-row">
-              <button type="button" onClick={() => open(s)} aria-expanded={openId === s.id}>
-                <span className="day-name">{s.brand_name || s.name}</span>
-                <span className="muted">{nameOf(members.find(m => m.studio_id === s.id && m.role === "owner")?.profile_id)}</span>
-              </button>
-            </li>
-          ))}
+          {studios.map(s => {
+            const coaches = coachesOf(s.id).length;
+            const athletes = athletesOf(s.id).length;
+            return (
+              <li key={s.id}>
+                <button type="button" className="person person-row" onClick={() => open(s)}>
+                  <span className="person-name">
+                    <span>{s.brand_name || s.name}</span>
+                    <span className="muted hint">Titolare {nameOf(members.find(m => m.studio_id === s.id && m.role === "owner")?.profile_id)} · {coaches} {coaches === 1 ? "coach" : "coach"} · {athletes} {athletes === 1 ? "atleta" : "atleti"}</span>
+                  </span>
+                  <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 
+      </section>
+      <Sheet open={Boolean(form && openId)} onClose={close} title={openId === "new" ? "Nuovo studio" : (form?.brand_name || form?.name || "Studio")} wide>
       {form && openId && (
-        <form className="editor-card" onSubmit={save} noValidate>
+        <form className="stack" onSubmit={save} noValidate>
           {message && <div className="notice" role="status">{message}</div>}
           <div className="field">
             <label htmlFor="st-name">Nome dello studio</label>
@@ -146,10 +165,53 @@ export default function StudioManager({ professionals }) {
           )}
           <div className="actions">
             <button className="btn" type="submit" disabled={busy}>{busy ? "Attendi…" : "Salva"}</button>
-            <button className="btn ghost" type="button" onClick={() => { setOpenId(null); setForm(null); }}>Chiudi</button>
+            <button className="btn ghost" type="button" onClick={close}>Chiudi</button>
           </div>
+          {form.id && (
+            <section className="stack master-sub">
+              <h3 className="eyebrow">Coach dello studio</h3>
+              <ul className="lines">
+                {coachesOf(form.id).map(m => (
+                  <li key={m.profile_id} className="invite-row">
+                    <button type="button" className="btn link" onClick={() => onOpen(m.profile_id)}>{nameOf(m.profile_id)}</button>
+                    <span className="muted hint">{m.role === "owner" ? "Titolare" : "Coach"}</span>
+                    {m.role !== "owner" && (
+                      <button type="button" className="icon-btn" aria-label={`Togli ${nameOf(m.profile_id)} dallo studio`} disabled={busy}
+                        onClick={() => memberAction(() => removeMember(form.id, m.profile_id), "Coach tolto dallo studio.")}><X size={18} strokeWidth={1.5} /></button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <label className="field">
+                <span>Aggiungi un coach allo studio</span>
+                <select className="input" value="" disabled={busy}
+                  onChange={e => e.target.value && memberAction(() => addMember(form.id, e.target.value), "Coach aggiunto allo studio.")}>
+                  <option value="">Scegli…</option>
+                  {professionals.filter(p => !coachesOf(form.id).some(m => m.profile_id === p.id)).map(p => <option key={p.id} value={p.id}>{p.full_name || "Senza nome"}</option>)}
+                </select>
+              </label>
+              <h3 className="eyebrow">Atleti ({athletesOf(form.id).length})</h3>
+              <p className="muted hint">{athletesOf(form.id).map(nameOf).join(", ") || "Nessun atleta."}</p>
+              <div className="master-danger">
+                {!confirmDelete ? (
+                  <button type="button" className="btn ghost sm danger" onClick={() => setConfirmDelete(true)}>Elimina lo studio</button>
+                ) : (
+                  <div className="notice warning" role="alertdialog" aria-label="Conferma eliminazione">
+                    <p>Eliminare {form.brand_name || form.name}? Coach e atleti restano e tornano a vedere il marchio della piattaforma. Loghi e colore dello studio si perdono.</p>
+                    <div className="actions">
+                      <button type="button" className="btn sm" disabled={busy}
+                        onClick={async () => { await memberAction(() => deleteStudio(form.id), "Studio eliminato."); close(); }}>Elimina</button>
+                      <button type="button" className="btn ghost sm" onClick={() => setConfirmDelete(false)}>Annulla</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
         </form>
       )}
+      </Sheet>
+      {message && !form && <div className="notice" role="status">{message}</div>}
     </div>
   );
 }
