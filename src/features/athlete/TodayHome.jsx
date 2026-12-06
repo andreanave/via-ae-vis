@@ -87,8 +87,8 @@ export default function TodayHome() {
   const morning = a.checkin?.morning;
   const weekly = a.checkin?.weekly;
   const todo = [
-    morning?.enabled && { key: "m", done: morning.done, title: "Mattino", detail: morning.done ? morningSummary : `Peso, sonno · ${morning.answered}/${morning.total}`, to: "/report" },
-    evening?.enabled && { key: "e", done: evening.done, title: "Fine giornata", detail: evening.done ? "Fatto" : `Passi, stress, stanchezza, fame · ${evening.answered}/${evening.total}`, to: "/report" },
+    morning?.enabled && { key: "m", done: morning.done, title: "Mattino", detail: morning.done ? morningSummary : `Peso, sonno · ${morning.answered}/${morning.total}`, to: morning.done ? "/report" : "/report?flusso=mattino" },
+    evening?.enabled && { key: "e", done: evening.done, title: "Fine giornata", detail: evening.done ? "Fatto" : `Passi, stress, stanchezza, fame · ${evening.answered}/${evening.total}`, to: evening.done ? "/report" : "/report?flusso=sera" },
     weekly?.enabled && { key: "w", done: weekly.done, title: "Check settimanale", detail: weekly.done ? "Inviato al coach" : "Le medie sono pronte: controlla e invia", to: "/settimanale" },
   ].filter(Boolean);
   const doneCount = todo.filter(x => x.done).length;
