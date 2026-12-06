@@ -437,5 +437,14 @@ begin
   insert into public.checkin_settings (athlete_id, config, updated_by)
   select a, config, coach from public.checkin_settings where athlete_id = luca
   on conflict (athlete_id) do nothing;
+  -- Niente domande sull'allenamento: non ha il modulo (piacere di allenarsi, sedute svolte e commento).
+  update public.checkin_settings set config = config
+    || jsonb_build_object('evening', coalesce((select jsonb_agg(k) from jsonb_array_elements(config->'evening') k
+         where k #>> '{}' <> 'training_enjoyment'), '[]'::jsonb))
+    || jsonb_build_object('weekly', coalesce((select jsonb_agg(w) from jsonb_array_elements(config->'weekly') w
+         where coalesce(w->>'key', w #>> '{}') not in ('training_enjoyment', 'workouts_done', 'workouts_comment')), '[]'::jsonb))
+  where athlete_id = a and (config->'evening' ? 'training_enjoyment'
+    or exists (select 1 from jsonb_array_elements(config->'weekly') w
+      where coalesce(w->>'key', w #>> '{}') in ('training_enjoyment', 'workouts_done', 'workouts_comment')));
 end;
 $valentina$;
