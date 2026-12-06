@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, ChevronDown, ChevronUp, Play, Settings2 } from "lucide-react";
+import { Bell, ChevronDown, ChevronUp, Play, Settings2, Timer } from "lucide-react";
+import Sheet from "../../ui/Sheet.jsx";
 import { formatClock, restElapsed, restRemaining } from "../../lib/trainingRotation.js";
 import { readSoundPrefs, restOverSignal } from "../../lib/gymSignals.js";
 import TimerSettings from "./TimerSettings.jsx";
@@ -52,7 +53,7 @@ export default function RestTimer({ rest, onChange, next }) {
   const shift = s => onChange({ ...rest, endsAt: Math.max(Date.now(), rest.endsAt + s * 1000), notified: false });
   const clock = countdown ? left : restElapsed(rest.startedAt || now, now);
   const progress = countdown && rest.total > 0 ? Math.min(1, 1 - left / rest.total) : 0;
-  const label = over ? "Recupero finito" : countdown ? "Recupero" : "Recupero libero";
+  const label = rest.free ? (over ? "Tempo finito" : rest.label) : over ? "Recupero finito" : countdown ? "Recupero" : "Recupero libero";
 
   const ring = size => (
     <span className="rt-ring" style={{ "--p": `${Math.round(progress * 360)}deg`, width: size, height: size }} aria-hidden="true" />
@@ -67,7 +68,7 @@ export default function RestTimer({ rest, onChange, next }) {
   ) : (
     <div role="timer" aria-live={over ? "assertive" : "off"} className={`rt-card${over ? " over" : ""}`}>
       <div className="rt-top">
-        <span className="rt-label">{label}{rest.label ? ` · ${rest.label}` : ""}</span>
+        <span className="rt-label">{label}{rest.label && !rest.free ? ` · ${rest.label}` : ""}</span>
         <button type="button" className="rt-icon" onClick={() => setSettings(true)} aria-label="Suono e notifiche del timer"><Settings2 size={18} strokeWidth={2} /></button>
         <button type="button" className="rt-icon" onClick={toggleMini} aria-label="Riduci il timer"><ChevronUp size={18} strokeWidth={2} /></button>
       </div>
@@ -102,6 +103,46 @@ export function TimerSettingsButton() {
     <>
       <button type="button" className="icon-btn" onClick={() => setOpen(true)} aria-label="Suono e notifiche del timer"><Bell size={20} strokeWidth={1.75} aria-hidden="true" /></button>
       <TimerSettings open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+// Timer libero (Nave 6/12): dall'icona in alto nella seduta si fa partire quando si vuole, con il tempo che si vuole,
+// oppure come cronometro. Usa lo stesso timer del recupero, quindi suona, vibra e manda la notifica allo stesso modo.
+const PRESETS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
+const LAST_KEY = "app.training.free-timer";
+const clockOf = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+export function FreeTimerButton({ onStart, running }) {
+  const [open, setOpen] = useState(false);
+  const [secs, setSecs] = useState(() => Number(localStorage.getItem(LAST_KEY)) || 90);
+  const start = s => {
+    const now = Date.now();
+    if (s) { try { localStorage.setItem(LAST_KEY, String(s)); } catch { /* */ } }
+    onStart(s ? { endsAt: now + s * 1000, startedAt: now, label: "Timer", total: s, free: true } : { startedAt: now, label: "Cronometro", free: true });
+    setOpen(false);
+  };
+  const step = d => setSecs(v => Math.min(3600, Math.max(5, v + d)));
+  return (
+    <>
+      <button type="button" className={`icon-btn${running ? " on" : ""}`} onClick={() => setOpen(true)} aria-label="Timer: fai partire un conto alla rovescia"><Timer size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Timer">
+        <div className="stack free-timer">
+          {running && <p className="notice" style={{ margin: 0 }}>C'è già un timer in corso: se ne fai partire uno nuovo, prende il suo posto.</p>}
+          <div className="ft-presets" role="group" aria-label="Tempi pronti">
+            {PRESETS.map(s => <button key={s} type="button" className="ft-preset num" onClick={() => start(s)}>{s < 60 ? `${s} s` : clockOf(s)}</button>)}
+          </div>
+          <div className="ft-custom" role="group" aria-label="Tempo a scelta">
+            <button type="button" className="rt-btn num" onClick={() => step(-15)} aria-label="Togli 15 secondi">−15</button>
+            <span className="num ft-clock" aria-live="polite">{clockOf(secs)}</span>
+            <button type="button" className="rt-btn num" onClick={() => step(15)} aria-label="Aggiungi 15 secondi">+15</button>
+          </div>
+          <div className="ft-fine" role="group" aria-label="Minuti">
+            {[-60, 60, 300].map(d => <button key={d} type="button" className="btn ghost sm num" onClick={() => step(d)}>{d > 0 ? "+" : "−"}{Math.abs(d) / 60} min</button>)}
+          </div>
+          <button type="button" className="btn lg" onClick={() => start(secs)}><Play size={18} strokeWidth={2} aria-hidden="true" />Avvia {clockOf(secs)}</button>
+          <button type="button" className="btn secondary" onClick={() => start(0)}>Cronometro (conta in avanti)</button>
+        </div>
+      </Sheet>
     </>
   );
 }

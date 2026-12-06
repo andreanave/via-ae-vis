@@ -128,8 +128,7 @@ export default function TrainingHome() {
                   <li key={d.day} className={`rc-day is-${d.kind}${d.day === today ? " today" : ""}`}>
                     <span className="rc-day-dow">{d.day === today ? "Oggi" : wd.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")}</span>
                     <span className="rc-day-n num">{wd.getDate()}</span>
-                    <span className="rc-day-what">{d.kind === "training" || d.kind === "done" ? shortName(d.session?.name) : d.kind === "skipped" ? "Salt." : "Off"}</span>
-                    {d.kind === "done" && <Check size={12} strokeWidth={3} aria-label="fatta" className="rc-ok" />}
+                    <span className="rc-day-what">{d.kind === "done" && <Check size={11} strokeWidth={3} aria-label="fatta" className="rc-ok" />}{d.kind === "training" || d.kind === "done" ? shortName(d.session?.name) : d.kind === "skipped" ? "Salt." : "Off"}</span>
                   </li>
                 );
               })}

@@ -6,7 +6,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, CalendarDays, ChartLine, ClipboardList, House, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, CalendarDays, ClipboardList, House, CookingPot, LayoutDashboard, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -29,14 +29,15 @@ function useAthleteModules(athleteId, enabled) {
   return modules;
 }
 
-// Le quattro schede dell'atleta, da sinistra a destra come nel vocale del 30/11.
+// Le cinque schede (la Dashboard aggiunta il 6/12 su richiesta di Nave) dell'atleta, da sinistra a destra come nel vocale del 30/11.
 const TABS = [
   { to: "/", label: "Oggi", icon: House, end: true },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training" },
   { to: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition" },
   { to: "/messaggi", label: "Chat", icon: MessageCircle },
 ];
-const TAB_ROOTS = ["/", "/allenamento", "/alimentazione", "/messaggi"];
+const TAB_ROOTS = ["/", "/dashboard", "/allenamento", "/alimentazione", "/messaggi"];
 
 export default function AppShell() {
   const { signOut, profile } = useAuth();
@@ -74,7 +75,8 @@ export default function AppShell() {
   // Ogni scheda ricorda dove eri (es. dentro un pasto o un esercizio): toccandola si torna lì,
   // toccandola di nuovo quando è già aperta si va al suo inizio (Nave 6/12: "non tiene l'attività").
   const tabOf = p => (p.startsWith("/allenamento") ? "/allenamento" : p.startsWith("/alimentazione") || p.startsWith("/cucina") ? "/alimentazione"
-    : p.startsWith("/messaggi") ? "/messaggi" : ["/report", "/settimana", "/andamento"].some(x => p.startsWith(x)) || p === "/" ? "/" : null);
+    : p.startsWith("/messaggi") ? "/messaggi" : ["/dashboard", "/andamento"].some(x => p.startsWith(x)) ? "/dashboard"
+    : ["/report", "/settimana"].some(x => p.startsWith(x)) || p === "/" ? "/" : null);
   const [lastIn, setLastIn] = useState(() => { try { return JSON.parse(sessionStorage.getItem("tab-last") || "{}"); } catch { return {}; } });
   useEffect(() => {
     const t = tabOf(pathname);
@@ -111,7 +113,6 @@ export default function AppShell() {
   ];
   const athleteExtra = [
     { to: "/report", label: "Report", icon: ClipboardList },
-    { to: "/andamento", label: "Andamento", icon: ChartLine },
     { to: "/cucina", label: "Cucina", icon: CookingPot },
   ];
   const nav = isProfessional ? proNav : [...tabs, ...athleteExtra];

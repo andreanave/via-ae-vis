@@ -7,6 +7,7 @@ import useMinuteTick from "../../ui/useMinuteTick.js";
 import { Apple, CalendarDays, Check, ChefHat, ChevronRight, Droplet, Drumstick, Eye, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2, Wheat } from "lucide-react";
 import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
 import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
+import SeasonalPortions from "./SeasonalPortions.jsx";
 import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
@@ -194,6 +195,7 @@ export default function AthletePlan() {
   const day = view === "tomorrow" ? tomorrowType : days.find(d => d.key === dayKey) || todayType;
   const isToday = view === "today" && day?.key === todayType?.key;
   const fruitTable = (content.portionTables || []).find(t => /frutt/i.test(t.key) || /frutt/i.test(t.title || ""));
+  const vegTable = (content.portionTables || []).find(t => /verdur|ortagg/i.test(t.key) || /verdur|ortagg/i.test(t.title || ""));
   const supplements = supplementsFor(content, new Date());
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello.
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello. Una dose divisa ha più righe.
@@ -237,7 +239,7 @@ export default function AthletePlan() {
       <Band eyebrow={`Nutrizione · ${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano"
         actions={<Menu label="Altro del piano" buttonClass="icon-btn on-band" items={[
           ...(supplements.length ? [{ label: "Integrazione", icon: Pill, onSelect: () => setPanel("supps") }] : []),
-          ...(content.portionTables || []).map(t => ({ label: t.title, icon: Table2, onSelect: () => setPanel(`table:${t.key}`) })),
+          ...(content.portionTables || []).map(t => ({ label: t.title, icon: Table2, onSelect: () => setPanel(t === fruitTable || t === vegTable ? "season" : `table:${t.key}`) })),
           ...((content.notes || []).length ? [{ label: "Note del nutrizionista", icon: Info, onSelect: () => setPanel("notes") }] : []),
           ...(pdfs ? [{ label: "PDF del piano e storico", icon: FileText, onSelect: () => setPanel("pdf") }] : []),
           ...(days.length > 1 ? ["-", ...days.map(d => ({ label: `Guarda il giorno ${d.key} · ${dayShortLabel(d).toLowerCase()}`, icon: Eye, onSelect: () => setParams(prev => { const n = new URLSearchParams(prev); n.delete("vista"); n.set("guarda", d.key); return n; }, { replace: true }) }))] : []),
@@ -260,13 +262,13 @@ export default function AthletePlan() {
         </button>
       )}
       {day && <DayMacros values={day.printed} eaten={eaten} />}
-      {view === "today" && isToday && (fruitTable || supplements.length > 0) && (
+      {view === "today" && isToday && (
         <nav className="hf-card plan-quick" aria-label="Porzioni e integrazione">
           <ul className="hf-rows">
-            {fruitTable && (
-              <li><button type="button" className="hf-row" onClick={() => setPanel(`table:${fruitTable.key}`)}>
+            {(
+              <li><button type="button" className="hf-row" onClick={() => setPanel("season")}>
                 <span className="hf-head-icon" aria-hidden="true"><Apple size={16} strokeWidth={2} /></span>
-                <span className="hf-row-text"><strong>Porzioni frutta</strong><small className="muted">Quanti grammi per ogni frutto</small></span>
+                <span className="hf-row-text"><strong>Frutta e verdura di stagione</strong><small className="muted">{fruitTable ? "Porzioni del piano e calcolo del mix" : "Cosa scegliere in questo periodo"}</small></span>
                 <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
               </button></li>
             )}
@@ -291,7 +293,7 @@ export default function AthletePlan() {
         </ol>
       )}
       {kitchen}
-      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
+      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "season" ? "Frutta e verdura" : panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
         : (content.portionTables || []).find(t => `table:${t.key}` === panel)?.title || ""}>
         {panel === "supps" && (
           <div className="stack supp-sheet">
@@ -336,6 +338,7 @@ export default function AthletePlan() {
             })}
           </div>
         )}
+        {panel === "season" && <SeasonalPortions fruitTable={fruitTable} vegTable={vegTable} />}
         {panel === "pdf" && pdfs}
         {panel === "notes" && <div className="stack">{(content.notes || []).map(n => <p key={n} style={{ margin: 0 }}>{n}</p>)}</div>}
         {(content.portionTables || []).filter(t => `table:${t.key}` === panel).map(t => (
