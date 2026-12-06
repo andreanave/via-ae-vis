@@ -51,6 +51,7 @@ describe("orari dei pasti che si scambiano", () => {
   it("conta la prima parola: Pranzo / Cena a pranzo, Cena / Pranzo a cena", () => {
     expect(mealTime(meal("Pranzo / Cena"))).toBe("13:00");
     expect(mealTime(meal("Cena / Pranzo"))).toBe("20:30");
+    expect(mealTime({ name: "Spuntino mattutino o pomeridiano" })).toBe("10:30");
   });
 
   it("gli integratori dopo pranzo e dopo cena seguono i pasti giusti", () => {

@@ -5,7 +5,7 @@ import { mealMacros } from "./substitution.js";
 
 const MEAL_DEFAULTS = [
   [/colazione/i, "07:30"],
-  [/spuntino.*(mattin|metà)|spuntino$/i, "10:30"],
+  [/spuntino.*(mattin|mattut|metà)|spuntino$/i, "10:30"],
   [/pranzo/i, "13:00"],
   [/(spuntino.*pomerig|merenda)/i, "16:30"],
   [/pre.?workout|pre.?allenamento/i, "17:45"],

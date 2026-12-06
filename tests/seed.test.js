@@ -98,6 +98,10 @@ describe("seed dei dati di prova", () => {
     expect(SEED).not.toMatch(/Test123456Comune/);
     const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'comune@test.it'`);
     expect(await mine("checkin_settings")).toBe(1);
+    const [{ config }] = (await db.query(`select c.config from checkin_settings c join auth.users u on u.id = c.athlete_id where u.email = 'comune@test.it'`)).rows;
+    const asked = [...config.evening, ...config.weekly.map(w => w.key ?? w)];
+    for (const k of ["training_enjoyment", "workouts_done", "workouts_comment"]) expect(asked).not.toContain(k);
+    expect(asked).toContain("steps");
     for (const t of ["nutrition_plans", "meal_logs", "daily_entries", "weekly_checkins", "programs"]) expect(await mine(t)).toBe(0);
   });
 
