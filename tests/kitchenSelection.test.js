@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseFiberPlan } from "../src/lib/fiber/parseFiber.js";
-import { defaultSelection, mealSlots, prepFromPortions, selectedPortions, shoppingFromPortions, slotChoice } from "../src/lib/kitchen/selection.js";
+import { defaultSelection, mealSlots, moveOne, prepFromPortions, selectedPortions, shoppingFromPortions, slotChoice, splitPlan } from "../src/lib/kitchen/selection.js";
 
 const content = parseFiberPlan(readFileSync("tests/fixtures/fiber-finto.txt", "utf8"), { fileName: "3-Prova-Alimentazione-da-2-Marzo-27.pdf" });
 const MON = "2027-03-01"; // lun A, mar B, mer A
@@ -24,6 +24,28 @@ describe("pasti a scelta", () => {
     const portions = selectedPortions(slots, sel);
     expect(portions).toHaveLength(3);
     expect(portions[0].components[0].name).toBe("Pasta integrale");
+  });
+
+  it("le alternative si distribuiscono porzione per porzione: due tocchi sulla seconda danno 1 + 2 (revisione 6/12)", () => {
+    // Tre pranzi finti dello stesso tipo: si riusa lo slot del giorno A con tre giorni.
+    const slot = { ...pranzoA, days: ["2027-03-01", "2027-03-03", "2027-03-05"] };
+    const group = slot.meal.groups[0];
+    const [first, second] = group.options;
+    let choice = { count: 3, picks: {}, grams: {} };
+    choice = { ...choice, split: { [group.key]: moveOne(group, choice, 3, second.key) } };
+    choice = { ...choice, split: { [group.key]: moveOne(group, choice, 3, second.key) } };
+    expect(splitPlan(group, choice, 3).map(x => [x.option.key, x.count])).toEqual([[first.key, 1], [second.key, 2]]);
+    const portions = selectedPortions([slot], { [slot.key]: choice });
+    const names = portions.map(p => p.components[0].name);
+    expect(names).toEqual([first.components[0].name, second.components[0].name, second.components[0].name]);
+    const list = shoppingFromPortions(portions);
+    const qty = o => list.find(i => i.name === o.components[0].name).qty;
+    expect(qty(first)).toBe(Number(first.components[0].qty));
+    expect(qty(second)).toBe(2 * Number(second.components[0].qty));
+    // Il terzo tocco le passa anche l'ultima, il quarto (non ne restano) la azzera.
+    choice = { ...choice, split: { [group.key]: moveOne(group, choice, 3, second.key) } };
+    choice = { ...choice, split: { [group.key]: moveOne(group, choice, 3, second.key) } };
+    expect(splitPlan(group, choice, 3).map(x => x.count)).toEqual([3]);
   });
 
   it("l'atleta sceglie l'alternativa, la quantità e quante porzioni", () => {

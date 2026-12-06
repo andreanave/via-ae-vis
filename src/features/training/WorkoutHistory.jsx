@@ -68,6 +68,9 @@ export default function WorkoutHistory({ athleteId }) {
                       {byExercise.map(g => (
                         <div key={g.key} className="history-ex-block">
                           <div className="history-ex">{g.name}</div>
+                          {(w.warmups?.[g.key] || []).some(r => r.done_at) && (
+                            <p className="muted history-ex-note">Riscaldamento: <span className="num">{w.warmups[g.key].filter(r => r.done_at).map(r => `${formatLoad(r.load, false)} × ${r.reps ?? "—"}`).join(", ")}</span></p>
+                          )}
                           <ol className="history-sets">
                             {g.sets.map(s => (
                               <li key={s.id} className={s.done_at ? "" : "muted"}>

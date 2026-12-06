@@ -380,3 +380,8 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .convo-tools .input { min-height: 48px; }
 @media (min-width: 700px) { .convo-tools { grid-template-columns: auto minmax(0, 1fr); align-items: center; } }
 .hf-band .convo-tools { margin-top: 0.75rem; margin-bottom: 0; }
+
+/* Spesa e meal prep: alternative distribuite sulle singole porzioni (6/12). */
+.mp-split { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.mp-split .chip { min-height: 44px; gap: 0.3rem; }
+.mp-split .chip small { color: var(--text-2); font-size: 0.75rem; }
