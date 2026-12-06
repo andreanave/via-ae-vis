@@ -105,19 +105,23 @@ export default function AthletePlan() {
   const overrides = useDayOverrides(actor.id);
   const today = todayIso();
   const [data, setData] = useState(undefined);
-  const [dayKey, setDayKey] = useState(null);
-  const [view, setView] = useState("today"); // today | tomorrow (Guarda domani: solo da consultare)
   const [changing, setChanging] = useState(false);
   const training = useTrainingData(actor.id);
   const [panel, setPanel] = useState(null);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  // Vista e giorno guardato stanno nell'indirizzo: tornando indietro da un pasto si ritrova la stessa vista (Nave 6/12).
+  const view = params.get("vista") === "domani" ? "tomorrow" : "today"; // today | tomorrow (Guarda domani: solo da consultare)
+  const dayKey = params.get("guarda") || null;
+  const setParam = (k, v) => setParams(prev => { const n = new URLSearchParams(prev); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
+  const setView = v => setParam("vista", v === "tomorrow" ? "domani" : null);
+  const setDayKey = k => setParam("guarda", k);
   const [busy, setBusy] = useState(null);
   const [version, setVersion] = useState(0);
 
   // La notifica degli integratori apre direttamente il pannello, dove si segnano come presi.
   useEffect(() => {
-    if (params.get("integratori") && data?.plan) { setPanel("supps"); setParams({}, { replace: true }); }
+    if (params.get("integratori") && data?.plan) { setPanel("supps"); setParam("integratori", null); }
   }, [params, data?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -136,7 +140,6 @@ export default function AthletePlan() {
       // Orari degli integratori per le notifiche push (anche da qui, oltre che dalla home); mai quando il coach assiste.
       const { data: { session } } = await supabase.auth.getSession();
       if (timesOk && session?.user?.id === actor.id) { try { syncSupplementPushes(actor.id, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ } }
-      setDayKey(null);
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
   }, [actor.id, today, version]);
@@ -237,13 +240,13 @@ export default function AthletePlan() {
           ...(content.portionTables || []).map(t => ({ label: t.title, icon: Table2, onSelect: () => setPanel(`table:${t.key}`) })),
           ...((content.notes || []).length ? [{ label: "Note del nutrizionista", icon: Info, onSelect: () => setPanel("notes") }] : []),
           ...(pdfs ? [{ label: "PDF del piano e storico", icon: FileText, onSelect: () => setPanel("pdf") }] : []),
-          ...(days.length > 1 ? ["-", ...days.map(d => ({ label: `Guarda il giorno ${d.key} · ${dayShortLabel(d).toLowerCase()}`, icon: Eye, onSelect: () => { setView("today"); setDayKey(d.key); } }))] : []),
+          ...(days.length > 1 ? ["-", ...days.map(d => ({ label: `Guarda il giorno ${d.key} · ${dayShortLabel(d).toLowerCase()}`, icon: Eye, onSelect: () => setParams(prev => { const n = new URLSearchParams(prev); n.delete("vista"); n.set("guarda", d.key); return n; }, { replace: true }) }))] : []),
           "-",
           { label: "Leggi un codice a barre", icon: ScanBarcode, onSelect: () => navigate("/catalogo?scan=1") },
           { label: "Cerca un alimento", icon: Search, onSelect: () => navigate("/catalogo") },
         ]} />}>
         <div className="seg plan-when" role="tablist" aria-label="Giorno">
-          <button type="button" role="tab" className="seg-btn" aria-selected={view === "today" && isToday} onClick={() => { setView("today"); setDayKey(null); }}>Oggi</button>
+          <button type="button" role="tab" className="seg-btn" aria-selected={view === "today" && isToday} onClick={() => setParams(prev => { const n = new URLSearchParams(prev); n.delete("vista"); n.delete("guarda"); return n; }, { replace: true })}>Oggi</button>
           <button type="button" role="tab" className="seg-btn" aria-selected={view === "tomorrow"} onClick={() => setView("tomorrow")}><Eye size={16} strokeWidth={1.75} aria-hidden="true" />Guarda domani</button>
         </div>
       </Band>
@@ -252,7 +255,7 @@ export default function AthletePlan() {
       {view === "today" && !isToday && <p className="notice plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}), solo da consultare. Oggi segui il giorno {todayType.key}.</p>}
       {view === "today" && (
         <button type="button" className="hf-card plan-today-type" onClick={() => setChanging(true)} disabled={actor.assisting}>
-          <span className="ios-label"><small>Oggi segui · {todayRow ? (todayRow.source === "shift" ? "settimana spostata" : "scelto da te") : "come da piano"}</small><strong>{dayShortLabel(todayType)}</strong></span>
+          <span className="ios-label"><small>{todayRow ? (todayRow.source === "shift" ? "Oggi · settimana spostata" : "Oggi · scelto da te") : "Oggi · come da piano"}</small><strong>{dayShortLabel(todayType)}</strong></span>
           {!actor.assisting && <span className="btn secondary sm">Cambia giornata</span>}
         </button>
       )}
@@ -301,15 +304,18 @@ export default function AthletePlan() {
                   <div className="ios-row supp-head">
                     <span className="ios-label"><strong>{x.name}{x.dose ? ` · ${formatQty(x.dose)}` : ""}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
                       <small>{[isWorkoutSupplement(x) ? "Si spunta nella seduta" : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
-                    {canSplit && (
-                      <label className="supp-split">
-                        <span className="sr-only">In quante volte</span>
-                        <select value={split ? split.length : 1} onChange={e => setSplit(x, Number(e.target.value))}>
-                          {[1, 2, 3, 4].filter(n => n <= x.dose.qty).map(n => <option key={n} value={n}>{n === 1 ? "Tutto insieme" : `In ${n} volte`}</option>)}
-                        </select>
-                      </label>
-                    )}
                   </div>
+                  {canSplit && (
+                    <div className="ios-row supp-split-row">
+                      <span className="supp-split-label">Quando lo prendi</span>
+                      <div className="seg supp-split" role="radiogroup" aria-label={`${x.name}: in quante volte`}>
+                        {[1, 2, 3, 4].filter(n => n <= x.dose.qty).map(n => (
+                          <button key={n} type="button" role="radio" className="seg-btn" aria-checked={(split ? split.length : 1) === n}
+                            aria-selected={(split ? split.length : 1) === n} onClick={() => setSplit(x, n)}>{n === 1 ? "Tutto insieme" : `In ${n}`}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {rows.map((r, i) => (
                     <div key={r.supplementKey} className="ios-row supp-row">
                       {split && !actor.assisting ? (

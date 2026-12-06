@@ -10,6 +10,7 @@ import { useKitchen } from "./useKitchen.js";
 import { awayKey, readAway, writeAway } from "./away.js";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
+import RecipeIdeas from "./RecipeIdeas.jsx";
 
 const TIP_ICON = { thaw: Snowflake, soak: Droplets, prep: Package, cook: CookingPot, pack: Luggage, oats: Wheat };
 
@@ -105,12 +106,12 @@ export default function KitchenHome() {
       {k.content && (
         <button type="button" className="hf-card tomorrow-card" onClick={() => setTomorrowOpen(true)}>
           <span className="hf-head-icon" aria-hidden="true"><ChefHat size={16} strokeWidth={2} /></span>
-          <span className="ios-label"><strong>Stasera per domani</strong><small>Cosa scongelare, mettere in ammollo o preparare · {shortDay(tomorrow)}</small></span>
+          <span className="ios-label"><strong>Ricette per un pasto</strong><small>Scegli oggi o domani e il pasto: idee con gli alimenti e i grammi del piano · {shortDay(tomorrow)}</small></span>
           <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
         </button>
       )}
-      <Sheet open={tomorrowOpen} onClose={() => setTomorrowOpen(false)} title="Stasera per domani">
-        {tomorrowOpen && <TomorrowPanel content={k.content} habits={k.habits} yields={k.yields} preps={k.preps} day={tomorrow} avoid={k.avoid} />}
+      <Sheet open={tomorrowOpen} onClose={() => setTomorrowOpen(false)} title="Ricette per un pasto">
+        {tomorrowOpen && <RecipeIdeas k={k} />}
       </Sheet>
     </section>
   );

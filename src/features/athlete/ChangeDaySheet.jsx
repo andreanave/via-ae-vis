@@ -22,9 +22,11 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
   const row = overrides.find(o => o.day === today);
   const shifted = isShifted(overrides, today);
   const options = [
-    ...days.map(d => ({ key: `type:${d.key}`, label: dayShortLabel(d), sub: `Giorno ${d.key}${d.training === true ? " · con allenamento" : d.training === false ? " · senza allenamento" : ""}${d.key === planned?.key ? " · da piano" : ""}`, type: d })),
+    // Etichetta = il giorno del piano ("Giorno A"); sotto, cosa comporta. Due "Riposo" uguali confondevano (Nave 6/12).
+    ...days.map(d => ({ key: `type:${d.key}`, label: dayShortLabel(d) === d.key ? `Giorno ${d.key}` : `Giorno ${d.key} · ${dayShortLabel(d)}`,
+      sub: [d.training === true ? `seduta e pasti del giorno ${d.key}` : d.training === false ? `niente seduta, pasti del giorno ${d.key}` : `pasti del giorno ${d.key}`, d.key === planned?.key ? "da piano" : ""].filter(Boolean).join(" · "), type: d })),
     ...(!days.length ? [{ key: "training", label: "Allenamento", sub: "Faccio la seduta prevista" }] : []),
-    { key: "rest", label: "Riposo", sub: "Niente allenamento oggi: la settimana scala di un giorno", rest: true },
+    { key: "rest", label: "Salto l'allenamento", sub: "Oggi riposo: le sedute scalano di un giorno", rest: true },
   ];
   const currentKey = shifted ? "rest" : row?.day_type ? `type:${row.day_type}` : current ? `type:${current.key}` : null;
   const chosen = options.find(o => o.key === (pick || currentKey));
