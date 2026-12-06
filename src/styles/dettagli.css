@@ -87,7 +87,7 @@
 .hf-row.next .hf-row-text strong::after { border-radius: 6px; }
 
 /* ------------------------------------------------------------------ Schede e pannelli */
-.panel, .card, .hf-card, .hf-tile, .agenda-side, .editor-card, .plan-meal, .next-appt, .coach-stats > div, .week-kpis, .kpis .kpi { box-shadow: var(--shadow-card); border: 0; }
+.card, .hf-card, .hf-tile, .agenda-side, .editor-card, .plan-meal, .next-appt, .coach-stats > div, .week-kpis, .kpis .kpi { box-shadow: var(--shadow-card); border: 0; }
 .hf-tile:hover { box-shadow: var(--shadow-float); }
 .panel-title > svg:first-child, .hf-head-icon {
   background: transparent !important; padding: 0; width: 22px; height: 22px; color: var(--accent);
@@ -95,7 +95,6 @@
 .hf-head-icon svg { width: 20px; height: 20px; }
 .hf-head-icon.alt { color: var(--c-fat); }
 .hf-tile .hf-head-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--tint) !important; }
-.sheet { box-shadow: var(--shadow-float); }
 .athlete-items a { box-shadow: var(--shadow-card); border-radius: 14px; }
 .athlete-items li + li a { border-radius: 14px; }
 .athlete-items a:hover { box-shadow: var(--shadow-float); }

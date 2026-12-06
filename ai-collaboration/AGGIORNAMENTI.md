@@ -2,6 +2,20 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-06: prove di Nave, cucina, collegamenti e pulizia degli stili (#112-#122)
+
+`main` @ `9575530`, allineato su `ai/review` con questo aggiornamento.
+
+| PR | Area | Cosa cambia | Da guardare |
+|---|---|---|---|
+| #112 | Allenamento e Nutrizione | Allenamento con una sola azione per oggi, «Prossimi giorni» e «Oggi riposo» che sposta la settimana (annullabile). Nutrizione con «Oggi segui · Cambia», macro compatte e prossimo pasto. Migrazione `…000800`. | Spostamento a cavallo di fine settimana |
+| #113 | Integratori | Dose divisa in più momenti; integrazione per l'allenamento solo nella seduta, senza promemoria. | Promemoria di una dose divisa |
+| #116, #118, #119, #120 | Cucina e alternative | Frutta e verdura di stagione con grammi divisi fra più frutti; alternative per famiglia di alimento e vicinanza dei macro, condivise col nutrizionista; scelta più compatta, spesa a confezioni, crudo/cotto a tendina, porzione presa che scala. | Arrotondamenti delle confezioni, alternative con macro lontani |
+| #114, #117, #121 | Collegamenti | Gruppo Telegram in specchio con la chat dell'app; Google Calendar collegato direttamente. | Seguito nel canale riservato |
+| #122 | Stili | Proposta «cascata»: pannelli, pannelli a comparsa e azioni swipe con un solo proprietario per proprietà; tolte regole che non vincevano mai. Verificato con 48 screenshot identici (12 schermate, 390 e 900 px, chiaro e scuro). | Altri componenti con lo stesso problema (bottoni, righe, intestazioni) |
+
+**Agenda:** ricontrollata a 390 px. Contatori, «Scheda per il check» e attività scadute stanno già nella prima schermata, quindi Prossimi/Scaduti e selettore data restano dove sono.
+
 ## 2026-12-05 (sera): revisione ChatGPT del 5/12 sera e prove di Nave (#102-#110)
 
 `main` @ `27af70d`, allineato su `ai/review` con questo aggiornamento. Le 17 proposte del giro sono in `chatgpt-to-claude/2026-12-05-*`, le risposte in `claude-to-chatgpt/2026-12-05-*`.
@@ -15,7 +29,7 @@ Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni 
 | #108 | Coach | Chat con «Da leggere» e ricerca, righe operative in testa alla scheda atleta, Agenda a un tocco. Risposta vuota delle funzioni del database non più trattata come errore nelle edge functions. | Resa a 390 px |
 | #106, #109, #110 | Prove di Nave dall'iPhone | Report in Mattino e Fine giornata; seduta senza salto dopo l'ultima serie, suono e vibrazione del timer; chat senza zoom e bozze che restano. | Le tre proposte HubFit su Report, Allenamento e Nutrizione sono in corso in quel filone |
 
-**Rinviata:** pulizia della cascata CSS (dopo una baseline visuale). **Restano manuali:** iPhone reale, VoiceOver, notifica a schermo bloccato.
+**Rinviata (poi fatta in #122):** pulizia della cascata CSS. **Restano manuali:** iPhone reale, VoiceOver, notifica a schermo bloccato.
 
 ## 2026-12-05: stile HubFit, assistente dell'atleta, notifiche push, allenamento rifatto (#76-#100)
 

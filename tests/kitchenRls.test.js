@@ -80,4 +80,10 @@ describe("controlli sui valori", () => {
     await expect(rows("athlete", `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g, portions) values ($1, 'Riso', 100, 250, 0)`, [ids.athlete])).rejects.toThrow();
     await expect(rows("athlete", `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g) values ($1, '', 100, 250)`, [ids.athlete])).rejects.toThrow();
   });
+  it("porzioni prese: le segna l'atleta, mai più di quelle fatte; il nutrizionista no", async () => {
+    const [{ id }] = await rows("athlete", `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g, portions) values ($1, 'Pasta', 300, 700, 3) returning id`, [ids.athlete]);
+    expect(await rows("athlete", `update cooking_logs set portions_taken = 2 where id = $1 returning portions_taken`, [id])).toEqual([{ portions_taken: 2 }]);
+    await expect(rows("athlete", `update cooking_logs set portions_taken = 4 where id = $1`, [id])).rejects.toThrow();
+    expect(await rows("nutri", `update cooking_logs set portions_taken = 0 where id = $1 returning id`, [id])).toHaveLength(0);
+  });
 });
