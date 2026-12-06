@@ -28,7 +28,9 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
     ...(!days.length ? [{ key: "training", label: "Allenamento", sub: "Faccio la seduta prevista" }] : []),
     { key: "rest", label: "Salto l'allenamento", sub: "Oggi riposo: le sedute scalano di un giorno", rest: true },
   ];
-  const currentKey = shifted ? "rest" : row?.day_type ? `type:${row.day_type}` : current ? `type:${current.key}` : null;
+  // Un giorno solo traslato dallo spostamento (source "shift" ma kind "training") non è un riposo scelto oggi (Codex, #130).
+  const restToday = shifted && row?.kind === "rest";
+  const currentKey = restToday ? "rest" : row?.day_type ? `type:${row.day_type}` : current ? `type:${current.key}` : row?.kind === "training" ? "training" : null;
   const chosen = options.find(o => o.key === (pick || currentKey));
 
   const confirm = async e => {
@@ -36,11 +38,12 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
     if (!chosen || !reason.trim() || chosen.key === currentKey) return;
     setState("saving");
     try {
-      if (shifted && !chosen.rest) await clearShift(athleteId, today);
-      const fresh = shifted && !chosen.rest ? overrides.filter(o => !(o.source === "shift" && o.day >= today)) : overrides;
+      if (restToday && !chosen.rest) await clearShift(athleteId, today);
+      const fresh = restToday && !chosen.rest ? overrides.filter(o => !(o.source === "shift" && o.day >= today)) : overrides;
       if (chosen.rest) await saveOverrides(shiftRows({ athleteId, today, weekdays, overrides: fresh }));
       else if (chosen.type) await saveOverrides([dayTypeRow({ athleteId, day: today, dayType: chosen.type, current: fresh.find(o => o.day === today) })]);
-      else if (row) await clearDay(athleteId, today);
+      // Senza piano alimentare: "Allenamento" va salvato esplicitamente, anche se il programma oggi dice riposo.
+      else await saveOverrides([{ athlete_id: athleteId, day: today, kind: "training", day_type: null, like_day: null, source: "manual" }]);
       await postToCoach(athleteId, `Ho cambiato la giornata di oggi (${formatDay(today)}): ${chosen.label}.\nMotivo: ${reason.trim()}`,
         { type: "day_change", day: today, choice: chosen.label }).catch(() => {});
       setReason(""); setPick(null); setState("idle");
