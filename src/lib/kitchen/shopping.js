@@ -47,6 +47,16 @@ export function formatBuy(qty, unit, size = null) {
   return formatQty({ qty: Math.ceil(qty * 10) / 10, unit, size });
 }
 
+// Latticini e simili si comprano a vasetti/confezioni della porzione: "4 × 150 g" invece di "600 g"
+// (prove iPhone 5/12 sera: lo yogurt greco è sempre 150 g a porzione). Vale quando ogni uso ha la stessa quantità.
+const BY_PORTION = /yogurt|skyr|fiocchi di latte|kefir|ricotta|mozzarell|albume|budino|quark|hummus/;
+export function buyText(e) {
+  const base = formatBuy(e.qty, e.unit, e.size);
+  const each = e.each && e.each.size === 1 ? [...e.each][0] : null;
+  if (each && e.uses > 1 && (e.unit === "g" || e.unit === "ml") && BY_PORTION.test(foodKey(e.name))) return `${e.uses} × ${formatBuy(each, e.unit)} (${base})`;
+  return base;
+}
+
 const itemId = (name, unit) => `${foodKey(name)}|${unit || ""}`;
 
 /**
@@ -58,9 +68,10 @@ export function buildShopping({ content, start, days, picks = new Map(), habits 
   const add = (name, qty, unit, size = null, aisle = null) => {
     if (!name || !(Number(qty) > 0)) return;
     const id = itemId(name, `${unit}${size ? `:${size}` : ""}`);
-    const e = byId.get(id) || { id, name, qty: 0, unit, size, aisle: aisle || aisleOf(name), uses: 0 };
+    const e = byId.get(id) || { id, name, qty: 0, unit, size, aisle: aisle || aisleOf(name), uses: 0, each: new Set() };
     e.qty += Number(qty);
     e.uses += 1;
+    e.each.add(Number(qty));
     byId.set(id, e);
   };
   for (const { meals, supplements: supps } of planDays(content, start, days)) {
@@ -74,7 +85,7 @@ export function buildShopping({ content, start, days, picks = new Map(), habits 
   }
   const order = Object.fromEntries(AISLES.map(([k], i) => [k, i]));
   return [...byId.values()]
-    .map(e => ({ ...e, text: formatBuy(e.qty, e.unit, e.size) }))
+    .map(({ each, ...e }) => ({ ...e, text: buyText({ ...e, each }) }))
     .sort((a, b) => order[a.aisle] - order[b.aisle] || a.name.localeCompare(b.name, "it"));
 }
 
