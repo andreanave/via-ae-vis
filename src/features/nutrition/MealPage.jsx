@@ -173,7 +173,7 @@ export default function MealPage() {
 
   return (
     <section className="hf-page hf-flow meal-page">
-      <Band back={{ to: from, label: backLabel }} eyebrow={`Giorno ${dayType.key} · ${dayShortLabel(dayType).toLowerCase()} · ${time}`} title={meal.name}
+      <Band back={{ to: from, label: backLabel }} eyebrow={`${data.plan?.content.dayTypes?.length > 1 ? `Giorno ${dayType.key} · ${dayShortLabel(dayType).toLowerCase()}` : dayShortLabel(dayType)} · ${time}`} title={meal.name}
         actions={menuItems.length > 0 && <Menu items={menuItems} label="Altre azioni sul pasto" buttonClass="icon-btn on-band" />} />
       <div className="day-macros">
         {[["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]].map(([k, l]) => (
@@ -201,6 +201,15 @@ export default function MealPage() {
           <button type="button" className="btn link" onClick={backToPlan} disabled={busy}>Torna al pasto di oggi</button>
         </div>
       )}
+      {(meal.notes || []).map(n => <p key={n} className="muted hint" style={{ margin: 0 }}>{n}</p>)}
+      {meal.swapWith && !readOnly && (() => {
+        const other = dayType.meals.find(m => m.key === meal.swapWith);
+        return other ? (
+          <p className="muted hint" style={{ margin: 0 }}>
+            Si scambia con «{other.name}»: se li fai sempre al contrario, inverti gli orari in <Link to="/orari">Orari della giornata</Link>.
+          </p>
+        ) : null;
+      })()}
       {!readOnly && <PrepPortionHint athleteId={actor.id} day={today} mealKey={meal.key} />}
 
       <div className="meal-check">

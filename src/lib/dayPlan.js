@@ -13,6 +13,9 @@ const MEAL_DEFAULTS = [
   [/cena/i, "20:30"],
   [/(spuntino.*ser|prima di dormire)/i, "22:30"],
 ];
+// Ruolo di un pasto per l'orario: la prima parte del nome. "Pranzo / Cena" è un pranzo, "Cena / Pranzo" una cena
+// (piani con i due pasti che si scambiano: l'atleta inverte gli orari nelle sue fasce se le va).
+export const mealRole = name => String(name || "").split("/")[0].trim();
 export const DEFAULT_TRAINING_TIME = "18:30";
 export const CHECKIN_TIMES = { morning: "07:00", evening: "22:30", weekly: "21:00" };
 
@@ -35,12 +38,16 @@ const splitDose = (dose, n) => {
 };
 // Orari proposti quando si divide: i pasti principali della giornata.
 export const suggestSplit = (n, mealTimes) => {
-  const at = (re, d) => mealTimes.find(m => re.test(m.name))?.time || d;
+  const at = (re, d) => [...mealTimes].sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
+    .find(m => re.test(m.name.includes("/") ? slotOf(m.time) : m.name))?.time || d;
   const breakfast = at(/colazione/i, "07:30"), lunch = at(/pranzo/i, "13:00"), dinner = at(/cena/i, "20:30");
   if (n === 2) return [breakfast, dinner];
   if (n === 3) return [breakfast, lunch, dinner];
   return [breakfast, at(/spuntino/i, "10:30"), lunch, dinner].slice(0, n);
 };
+
+// Fascia di un orario, per i pasti che si scambiano: prima delle 16 è pranzo, dopo è cena.
+const slotOf = time => ((toMinutes(time) ?? 0) < 16 * 60 ? "pranzo" : "cena");
 
 export const toMinutes = hhmm => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
@@ -53,13 +60,14 @@ export const mealTimeKey = meal => `meal:${(meal.name || meal.key).trim().toLowe
 export const mealTime = (meal, times = {}, trainingTime = DEFAULT_TRAINING_TIME) => {
   if (times[mealTimeKey(meal)]) return times[mealTimeKey(meal)];
   if (isIntra(meal.name)) return times.training || trainingTime;
-  return MEAL_DEFAULTS.find(([re]) => re.test(meal.name))?.[1] || "12:00";
+  return MEAL_DEFAULTS.find(([re]) => re.test(mealRole(meal.name)))?.[1] || "12:00";
 };
 
 // Orario di un integratore dal testo del momento ("dopo cena", "prima di dormire"...).
 export const supplementTime = (supplement, mealTimes, trainingTime) => {
   const text = `${supplement.moment || ""} ${supplement.instructions || ""}`.toLowerCase();
-  const near = (re, fallback) => mealTimes.find(m => re.test(m.name))?.time || fallback;
+  // Un pasto che si scambia ("Pranzo / Cena") vale per la fascia in cui l'atleta lo fa.
+  const near = (re, fallback) => mealTimes.find(m => re.test(m.name.includes("/") ? slotOf(m.time) : m.name))?.time || fallback;
   if (/dormire|notte/.test(text)) return "23:00";
   if (/cena/.test(text)) return near(/cena/i, "20:30");
   if (/pranzo/.test(text)) return near(/pranzo/i, "13:00");

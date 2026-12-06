@@ -324,7 +324,7 @@ select cl.athlete_id, cl.professional_id, 'Piano alimentare (prova)', 1, current
 from public.care_links cl
 join auth.users u on u.id = cl.athlete_id
 where cl.status = 'active' and 'nutrition' = any(cl.modules)
-  and u.email like '%@test.it' and u.email <> 'atleta@test.it'
+  and u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it')
   and not exists (select 1 from public.nutrition_plans np where np.athlete_id = cl.athlete_id);
 
 
@@ -337,7 +337,7 @@ alter table public.meal_logs disable trigger meal_note_notify;
 with ath as (
   select np.athlete_id, np.id plan_id, np.content
   from public.nutrition_plans np join auth.users u on u.id = np.athlete_id
-  where np.status = 'active' and u.email like '%@test.it'
+  where np.status = 'active' and u.email like '%@test.it' and u.email <> 'comune@test.it'
 ), days as (
   select a.*, d::date as day,
     coalesce(
@@ -379,7 +379,7 @@ from public.nutrition_plans np
 join auth.users u on u.id = np.athlete_id
 cross join generate_series(current_date - 6, current_date - 1, interval '1 day') d
 cross join lateral jsonb_array_elements(coalesce(np.content->'supplements', '[]')) s
-where np.status = 'active' and u.email like '%@test.it'
+where np.status = 'active' and u.email like '%@test.it' and u.email <> 'comune@test.it'
   and abs(hashtext(np.athlete_id::text || d::text || (s->>'name'))) % 6 <> 0
 on conflict (athlete_id, day, kind, item_key) do nothing;
 
@@ -395,8 +395,47 @@ begin
     select u.id, y.food_key, y.method, y.factor, y.samples, y.raw, y.cooked, now() - interval '3 days'
     from auth.users u
     cross join (values ('riso basmati', 'bollito', 2.65, 2, 270, 715), ('petto pollo', 'piastra', 0.72, 3, 450, 324)) y(food_key, method, factor, samples, raw, cooked)
-    where u.email like '%@test.it' and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
+    where u.email like '%@test.it' and u.email <> 'comune@test.it' and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
     on conflict (athlete_id, food_key, method) do nothing
   $q$;
 end;
 $kitchen$;
+
+
+-- Valentina Test (comune@test.it), seguita da Rugge solo per alimentazione e check-in: niente Allenamento.
+-- Account per le prove di Nave: parte vuoto (nessuno storico finto, nessun piano finto); il piano alimentare
+-- lo importa il coach dall'app. Qui c'è solo l'impronta bcrypt della password, mai la password in chiaro.
+do $valentina$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  luca uuid := (select id from auth.users where email = 'luca.ferri@test.it');
+  a uuid := md5('seed:user:comune@test.it')::uuid;
+  s uuid;
+begin
+  if coach is null then return; end if;
+  select studio_id into s from public.studio_members where profile_id = coach and role = 'owner' limit 1;
+  if not exists (select 1 from auth.users where email = 'comune@test.it') then
+    insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
+      email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+    values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', 'comune@test.it',
+      '$2a$10$VNOccZwMfkDaDeHl/piueuW42nLSm1t3spgERAN.bQfjIqnEvgE3a', now(), '{"provider":"email","providers":["email"]}'::jsonb,
+      jsonb_build_object('full_name', 'Valentina Test'), now(), now(), '', '', '', '', '', '', '', '');
+    insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    values (a::text, a, jsonb_build_object('sub', a::text, 'email', 'comune@test.it', 'email_verified', true), 'email', now(), now(), now());
+    insert into public.profiles (id, full_name) values (a, 'Valentina Test') on conflict (id) do nothing;
+    update public.profiles set full_name = 'Valentina Test', role = 'athlete' where id = a;
+  end if;
+  select id into a from auth.users where email = 'comune@test.it';
+  if s is not null then
+    insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
+  end if;
+  insert into public.care_links (athlete_id, professional_id, studio_id, modules)
+  values (a, coach, s, array['nutrition', 'checkin'])
+  on conflict (athlete_id, professional_id) do nothing;
+  -- Report come gli altri atleti di Rugge senza allenamento (stessa configurazione di Luca Ferri).
+  insert into public.checkin_settings (athlete_id, config, updated_by)
+  select a, config, coach from public.checkin_settings where athlete_id = luca
+  on conflict (athlete_id) do nothing;
+end;
+$valentina$;
