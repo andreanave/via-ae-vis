@@ -4,7 +4,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { componentGrams } from "../../lib/substitution.js";
 import { foodKey, yieldInfo } from "../../lib/kitchen/yields.js";
 import { shortDay } from "../../lib/kitchen/planDays.js";
-import { deleteCookingLog, loadCookingLogs, saveCookingLog, setPortionsTaken } from "./kitchenApi.js";
+import { deleteCookingLog, loadCookingLogs, saveCookingLog, takePortion } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
 import CookingLogSheet from "./CookingLogSheet.jsx";
 import Band from "../../ui/Band.jsx";
@@ -49,8 +49,15 @@ export default function RawCookedPage() {
   const take = async (log, delta) => {
     const n = Math.max(0, Math.min(log.portions, (log.portions_taken || 0) + delta));
     setLogs(ls => ls.map(l => (l.id === log.id ? { ...l, portions_taken: n } : l)));
-    try { const row = await setPortionsTaken(log.id, n); setLogs(ls => ls.map(l => (l.id === row.id ? row : l))); }
-    catch { setLogs(ls => ls.map(l => (l.id === log.id ? log : l))); setError("Non sono riuscito a segnare la porzione: riprova."); }
+    const op = crypto.randomUUID();
+    let taken;
+    try { taken = await takePortion(log.id, delta, op); }
+    catch {
+      try { taken = await takePortion(log.id, delta, op); } // un secondo tentativo con lo stesso codice non conta doppio
+      catch { setLogs(ls => ls.map(l => (l.id === log.id ? log : l))); setError("Non sono riuscito a segnare la porzione: riprova."); return; }
+    }
+    // Il totale vero (anche se un altro dispositivo ha preso una porzione nel frattempo).
+    setLogs(ls => ls.map(l => (l.id === log.id ? { ...l, portions_taken: taken } : l)));
   };
   const remove = async log => {
     setBusy(true);
@@ -104,13 +111,12 @@ export default function RawCookedPage() {
                       <small>{shortDay(l.cooked_on)}</small>
                     </span>
                   </button>
-                  {l.portions > 1 || (l.portions_taken || 0) > 0 ? (
-                    <div className="cook-portions">
-                      <span className="num">{l.portions - (l.portions_taken || 0) > 0 ? `${l.portions - (l.portions_taken || 0)} di ${l.portions} porzioni rimaste` : "Finita"}</span>
+                  {/* Anche con una sola porzione (revisione 6/12): il primo tocco la segna finita. */}
+                  <div className="cook-portions">
+                      <span className="num">{l.portions - (l.portions_taken || 0) <= 0 ? "Finita" : l.portions === 1 ? "1 porzione da prendere" : `${l.portions - (l.portions_taken || 0)} di ${l.portions} porzioni rimaste`}</span>
                       {!readOnly && (l.portions_taken || 0) > 0 && <button type="button" className="icon-btn" aria-label="Togli una porzione presa" onClick={() => take(l, -1)}><RotateCcw size={16} strokeWidth={1.75} /></button>}
                       {!readOnly && l.portions - (l.portions_taken || 0) > 0 && <button type="button" className="btn sm" onClick={() => take(l, 1)}><Check size={16} strokeWidth={2.25} aria-hidden="true" />Porzione presa</button>}
-                    </div>
-                  ) : null}
+                  </div>
                   </div>
                 </SwipeRow>
               </li>

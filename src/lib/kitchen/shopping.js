@@ -53,7 +53,10 @@ const BY_PORTION = /yogurt|skyr|fiocchi di latte|kefir|ricotta|mozzarell|albume|
 export function buyText(e) {
   const base = formatBuy(e.qty, e.unit, e.size);
   const each = e.each && e.each.size === 1 ? [...e.each][0] : null;
-  if (each && e.uses > 1 && (e.unit === "g" || e.unit === "ml") && BY_PORTION.test(foodKey(e.name))) return `${e.uses} × ${formatBuy(each, e.unit)} (${base})`;
+  // Il singolo vasetto è esatto (125 g, non 130): si arrotonda solo il totale da comprare (revisione 6/12).
+  if (each && e.uses > 1 && (e.unit === "g" || e.unit === "ml") && BY_PORTION.test(foodKey(e.name))) {
+    return `${e.uses} × ${(Math.round(each * 10) / 10).toLocaleString("it-IT")} ${e.unit} (${base})`;
+  }
   return base;
 }
 

@@ -194,7 +194,7 @@ export default function AthletePlan() {
     setBusy(item.id);
     try {
       if (done) await saveMealLog({ athleteId: actor.id, day: today, kind: "supplement", key: item.supplementKey, name: item.title, planId: data.plan.id });
-      else { const log = data.logs.find(l => l.kind === "supplement" && l.item_key === item.supplementKey && l.day === today); if (log) await deleteMealLog(log.id); }
+      else { const log = data.logs.find(l => l.kind === "supplement" && l.item_key === (item.logKey || item.supplementKey) && l.day === today); if (log) await deleteMealLog(log.id); }
       setVersion(v => v + 1);
     } finally { setBusy(null); }
   };

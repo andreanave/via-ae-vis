@@ -131,16 +131,23 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
       const split = workout ? null : splitTimes(times, s.name);
       const parts = split ? split.map((t, i) => ({ key: `${s.name}#${i + 1}`, time: t, dose: splitDose(s.dose, split.length), part: i + 1 }))
         : [{ key: s.name, time: supplementTime(s, meals, trainingTime), dose: s.dose, part: null }];
+      // Dose già presa intera e poi divisa in più momenti (o il contrario): la spunta resta (revisione 6/12).
+      const whole = logFor("supplement", s.name)?.status === "done";
+      const partsTaken = split ? 0 : logs.filter(l => l.kind === "supplement" && l.status === "done" && l.item_key?.startsWith(`${s.name}#`)).length;
       for (const p of parts) {
         const dose = p.dose ? formatQty(p.dose) : "";
+        const own = logFor("supplement", p.key)?.status === "done";
+        const byWhole = Boolean(split) && !own && whole;
         items.push({
           id: `supplement:${p.key}`, kind: "supplement", time: p.time,
           title: [s.name, dose].filter(Boolean).join(" "),
           name: s.name, dose, moment: s.moment || "", workout,
           part: p.part, parts: split ? split.length : 1,
-          detail: [p.part ? `${p.part} di ${split.length}` : s.moment, s.instructions].filter(Boolean).join(" · "),
-          done: logFor("supplement", p.key)?.status === "done",
+          detail: [p.part ? `${p.part} di ${split.length}` : s.moment, byWhole ? "dose già presa intera" : "",
+            partsTaken ? `${partsTaken === 1 ? "una parte già presa" : `${partsTaken} parti già prese`}` : "", s.instructions].filter(Boolean).join(" · "),
+          done: own || byWhole,
           supplementKey: p.key,
+          logKey: byWhole ? s.name : p.key, // la riga del diario da togliere se l'atleta toglie la spunta
         });
       }
     }

@@ -101,5 +101,7 @@ describe("spesa a confezioni (prove iPhone 5/12 sera)", () => {
     const { buyText } = await import("../src/lib/kitchen/shopping.js");
     expect(buyText({ name: "Yogurt greco 0%", qty: 600, unit: "g", uses: 4, each: new Set([150]) })).toBe("4 × 150 g (600 g)");
     expect(buyText({ name: "Pasta integrale", qty: 200, unit: "g", uses: 2, each: new Set([100]) })).toBe("200 g");
+    expect(buyText({ name: "Yogurt greco 0%", qty: 500, unit: "g", uses: 4, each: new Set([125]) })).toBe("4 × 125 g (500 g)"); // vasetto esatto
+    expect(buyText({ name: "Yogurt greco 0%", qty: 275, unit: "g", uses: 2, each: new Set([125, 150]) })).toBe("280 g"); // porzioni diverse: niente vasetto
   });
 });

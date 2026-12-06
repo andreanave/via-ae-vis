@@ -6,7 +6,7 @@ import { SEASONS, allProduce, produceText, seasonOf, seasonal, splitPortion } fr
 // Frutta e verdura del pasto (prove iPhone 5/12 sera): suggerimenti di stagione a un tocco, e un pannello con
 // le stagioni (quella di adesso al centro), la ricerca e più frutti insieme. Con più frutti la porzione si divide
 // in grammi secondo la tabella del nutrizionista. Il valore resta { text } (leggibile ovunque) + { items }.
-export default function ProducePicker({ kind, value, table, portions = 1, onSave, disabled }) {
+export default function ProducePicker({ kind, value, table, portions = 1, planned = null, onSave, disabled }) {
   const [open, setOpen] = useState(false);
   const [season, setSeason] = useState(seasonOf());
   const [query, setQuery] = useState("");
@@ -30,7 +30,7 @@ export default function ProducePicker({ kind, value, table, portions = 1, onSave
 
   const build = names => {
     if (!names.length) return undefined;
-    const items = fruit ? splitPortion(names, table, portions) : names.map(name => ({ name }));
+    const items = fruit ? splitPortion(names, table, portions, planned) : names.map(name => ({ name }));
     return { text: produceText(items), items };
   };
   const pickOne = name => onSave(saved.length === 1 && saved[0] === name ? undefined : build([name]));
@@ -41,7 +41,7 @@ export default function ProducePicker({ kind, value, table, portions = 1, onSave
     onSave(picked.length ? build(picked) : t ? { text: t } : undefined);
     setOpen(false);
   };
-  const preview = fruit && picked.length ? splitPortion(picked, table, portions) : null;
+  const preview = fruit && picked.length ? splitPortion(picked, table, portions, planned) : null;
   const seasonIndex = SEASONS.findIndex(s => s.key === seasonOf());
   // Stagione di adesso al centro: quella prima, adesso, quella dopo, poi l'ultima.
   const ordered = [-1, 0, 1, 2].map(d => SEASONS[(seasonIndex + d + 4) % 4]);

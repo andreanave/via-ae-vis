@@ -56,6 +56,8 @@ export const saveCookingLog = async (athleteId, { id, ...values }) => {
   if (id) return check(await supabase.from("cooking_logs").update(row).eq("id", id).select(COOK).single());
   return check(await supabase.from("cooking_logs").insert({ athlete_id: athleteId, ...row }).select(COOK).single());
 };
-export const setPortionsTaken = async (id, n) =>
-  check(await supabase.from("cooking_logs").update({ portions_taken: n }).eq("id", id).select(COOK).single());
+// Un tocco = +1 o -1 applicato dal database (due dispositivi insieme contano entrambi); op = codice del tocco,
+// lo stesso se si riprova, così non conta due volte.
+export const takePortion = async (id, delta, op = crypto.randomUUID()) =>
+  check(await supabase.rpc("cooking_take", { p_log: id, p_delta: delta, p_op: op }));
 export const deleteCookingLog = async id => check(await supabase.from("cooking_logs").delete().eq("id", id));

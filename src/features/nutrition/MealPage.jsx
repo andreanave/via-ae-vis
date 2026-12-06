@@ -216,6 +216,7 @@ export default function MealPage() {
                 <ProducePicker kind={/verdur/i.test(optionLabel(g.options[0])) ? "veg" : "fruit"} value={choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key] : null}
                   table={(data.plan.content.portionTables || []).find(t => t.key === g.options[0].components[0]?.portionRef) || (data.plan.content.portionTables || []).find(t => /frutt/i.test(t.key))}
                   portions={g.options[0].components[0]?.unit === "porzione" ? Number(g.options[0].components[0].qty) || 1 : 1}
+                  planned={g.options[0].components[0]?.unit === "g" ? Number(g.options[0].components[0].qty) || null : null}
                   disabled={locked} onSave={v => setChoice(g.key, v)} />
               </section>
             );
