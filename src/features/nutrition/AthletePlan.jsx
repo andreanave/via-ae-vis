@@ -8,7 +8,7 @@ import { CalendarDays, Check, ChefHat, ChevronRight, Droplet, Drumstick, FileTex
 import { useDayOverrides, saveOverrides, clearDay } from "../../lib/dayOverrides.js";
 import { dayTypeRow } from "../../lib/dayShift.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, splitKey, splitTimes, suggestSplit } from "../../lib/dayPlan.js";
+import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
@@ -254,7 +254,7 @@ export default function AthletePlan() {
       {day && <DayMacros values={day.printed} eaten={eaten} />}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
-          {day.meals.map(meal => (
+          {[...day.meals].sort((a, b) => toMinutes(mealTime(a, data.times)) - toMinutes(mealTime(b, data.times))).map(meal => (
             <MealCard key={meal.key} meal={meal} time={mealTime(meal, data.times)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)} next={meal.key === nextMeal}
               to={`/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}`}`} />
           ))}
