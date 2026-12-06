@@ -129,6 +129,28 @@ describe("calendario in abbonamento", () => {
     expect((await service("select calendar_feed('sbagliato') f"))[0].f).toBeNull();
   });
 
+  it("un'occorrenza resa privata sparisce dal calendario dell'atleta, una condivisa di una serie privata compare", async () => {
+    const [{ id: series }] = await rows("coach", `insert into appointments (athlete_id, title, starts_at, shared, repeat)
+      values ('${ids.athlete}', 'Serie condivisa', '2026-12-08 09:00+01', true, 'weekly') returning id`);
+    await rows("coach", `insert into appointments (athlete_id, title, starts_at, shared, series_id, original_start)
+      values ('${ids.athlete}', 'Occorrenza privata', '2026-12-15 09:00+01', false, '${series}', '2026-12-15 09:00+01')`);
+    const [{ id: priv }] = await rows("coach", `insert into appointments (athlete_id, title, starts_at, shared, repeat)
+      values ('${ids.athlete}', 'Serie privata', '2026-12-09 10:00+01', false, 'weekly') returning id`);
+    await rows("coach", `insert into appointments (athlete_id, title, starts_at, shared, series_id, original_start)
+      values ('${ids.athlete}', 'Occorrenza condivisa', '2026-12-16 11:00+01', true, '${priv}', '2026-12-16 10:00+01')`);
+    const [{ connection_token: athTok }] = await rows("athlete", "select connection_token('calendar')");
+    const [{ connection_token: coachTok }] = await rows("coach", "select connection_token('calendar')");
+    const ath = (await service("select calendar_feed($1) f", [athTok]))[0].f;
+    const coach = (await service("select calendar_feed($1) f", [coachTok]))[0].f;
+    expect(ath).toContain("SUMMARY:Serie condivisa");
+    expect(ath).toContain("EXDATE:20261215T080000Z");
+    expect(ath).not.toContain("Occorrenza privata");
+    expect(ath).not.toContain("Serie privata");
+    expect(ath).toContain("SUMMARY:Occorrenza condivisa");
+    expect(coach).toContain("Occorrenza privata");
+    expect(coach).toContain("Serie privata");
+  });
+
   it("rigenerare il link spegne quello vecchio", async () => {
     const [{ connection_token: a }] = await rows("athlete", "select connection_token('calendar')");
     const [{ connection_token: b }] = await rows("athlete", "select connection_token('calendar')");

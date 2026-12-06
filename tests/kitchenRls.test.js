@@ -86,4 +86,23 @@ describe("controlli sui valori", () => {
     await expect(rows("athlete", `update cooking_logs set portions_taken = 4 where id = $1`, [id])).rejects.toThrow();
     expect(await rows("nutri", `update cooking_logs set portions_taken = 0 where id = $1 returning id`, [id])).toHaveLength(0);
   });
+  it("due prelievi distinti dalla stessa cottura contano entrambi; lo stesso tocco ripetuto conta una volta (revisione 6/12)", async () => {
+    const [{ id }] = await rows("athlete", `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g, portions) values ($1, 'Riso', 300, 780, 3) returning id`, [ids.athlete]);
+    const op1 = "11111111-1111-1111-1111-111111111111", op2 = "22222222-2222-2222-2222-222222222222";
+    await rows("athlete", "select cooking_take($1, 1, $2)", [id, op1]); // telefono
+    await rows("athlete", "select cooking_take($1, 1, $2)", [id, op2]); // computer, stessa lettura di partenza
+    expect(await rows("athlete", "select cooking_take($1, 1, $2) n", [id, op2])).toEqual([{ n: 2 }]); // ripetuto
+    expect(await rows("athlete", "select portions - portions_taken r from cooking_logs where id = $1", [id])).toEqual([{ r: 1 }]);
+    // Mai oltre le porzioni fatte, mai sotto zero; il nutrizionista e gli estranei no.
+    await rows("athlete", "select cooking_take($1, 1, gen_random_uuid())", [id]);
+    expect(await rows("athlete", "select cooking_take($1, 1, gen_random_uuid()) n", [id])).toEqual([{ n: 3 }]);
+    await expect(rows("nutri", "select cooking_take($1, -1, gen_random_uuid())", [id])).rejects.toThrow();
+    await expect(rows("athlete2", "select cooking_take($1, -1, gen_random_uuid())", [id])).rejects.toThrow();
+    await expect(rows("athlete", "select * from cooking_take_ops")).rejects.toThrow();
+  });
+  it("una cottura da una porzione: il primo tocco la finisce, annulla la ripristina", async () => {
+    const [{ id }] = await rows("athlete", `insert into cooking_logs (athlete_id, food_name, raw_g, cooked_g, portions) values ($1, 'Pollo', 200, 150, 1) returning id`, [ids.athlete]);
+    expect(await rows("athlete", "select cooking_take($1, 1, gen_random_uuid()) n", [id])).toEqual([{ n: 1 }]);
+    expect(await rows("athlete", "select cooking_take($1, -1, gen_random_uuid()) n", [id])).toEqual([{ n: 0 }]);
+  });
 });

@@ -36,14 +36,28 @@ const splitDose = (dose, n) => {
   const q = Math.round((Number(dose.qty) / n) * 100) / 100;
   return { ...dose, qty: q };
 };
-// Orari proposti quando si divide: i pasti principali della giornata.
-export const suggestSplit = (n, mealTimes) => {
+// Orari proposti quando si divide: prima i momenti scritti nelle note del piano ("a colazione e a cena",
+// "dopo l'allenamento", "prima di dormire"), poi i pasti principali della giornata (Nave 6/12).
+const SPLIT_MOMENTS = [
+  [/colazion|risveglio|mattin/, m => m(/colazione/i, "07:30")],
+  [/spuntino|metà mattina/, m => m(/spuntino/i, "10:30")],
+  [/pranzo/, m => m(/pranzo/i, "13:00")],
+  [/merenda|pomerigg/, m => m(/(spuntino.*pomerig|merenda)/i, "16:30")],
+  [/allenament|workout/, (m, t) => t],
+  [/cena|sera\b/, m => m(/cena/i, "20:30")],
+  [/dormire|notte/, () => "23:00"],
+];
+export const suggestSplit = (n, mealTimes, supplement = null, trainingTime = DEFAULT_TRAINING_TIME) => {
+  // Pasti con nomi tipo "Spuntino / Colazione" (piani uguali tutti i giorni): conta la fascia dell'orario.
   const at = (re, d) => [...mealTimes].sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
     .find(m => re.test(m.name.includes("/") ? slotOf(m.time) : m.name))?.time || d;
+  const text = `${supplement?.moment || ""} ${supplement?.instructions || ""} ${supplement?.notes || ""}`.toLowerCase();
+  const fromNotes = SPLIT_MOMENTS.filter(([re]) => re.test(text)).map(([, f]) => f(at, trainingTime));
   const breakfast = at(/colazione/i, "07:30"), lunch = at(/pranzo/i, "13:00"), dinner = at(/cena/i, "20:30");
-  if (n === 2) return [breakfast, dinner];
-  if (n === 3) return [breakfast, lunch, dinner];
-  return [breakfast, at(/spuntino/i, "10:30"), lunch, dinner].slice(0, n);
+  const base = n === 2 ? [breakfast, dinner] : n === 3 ? [breakfast, lunch, dinner] : [breakfast, at(/spuntino/i, "10:30"), lunch, dinner];
+  const out = [...new Set(fromNotes)].slice(0, n);
+  for (const t of [...base, at(/(spuntino.*pomerig|merenda)/i, "16:30"), "23:00"]) if (out.length < n && !out.includes(t)) out.push(t);
+  return out.sort((a, b) => toMinutes(a) - toMinutes(b));
 };
 
 // Fascia di un orario, per i pasti che si scambiano: prima delle 16 è pranzo, dopo è cena.
@@ -139,16 +153,23 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
       const split = workout ? null : splitTimes(times, s.name);
       const parts = split ? split.map((t, i) => ({ key: `${s.name}#${i + 1}`, time: t, dose: splitDose(s.dose, split.length), part: i + 1 }))
         : [{ key: s.name, time: supplementTime(s, meals, trainingTime), dose: s.dose, part: null }];
+      // Dose già presa intera e poi divisa in più momenti (o il contrario): la spunta resta (revisione 6/12).
+      const whole = logFor("supplement", s.name)?.status === "done";
+      const partsTaken = split ? 0 : logs.filter(l => l.kind === "supplement" && l.status === "done" && l.item_key?.startsWith(`${s.name}#`)).length;
       for (const p of parts) {
         const dose = p.dose ? formatQty(p.dose) : "";
+        const own = logFor("supplement", p.key)?.status === "done";
+        const byWhole = Boolean(split) && !own && whole;
         items.push({
           id: `supplement:${p.key}`, kind: "supplement", time: p.time,
           title: [s.name, dose].filter(Boolean).join(" "),
           name: s.name, dose, moment: s.moment || "", workout,
           part: p.part, parts: split ? split.length : 1,
-          detail: [p.part ? `${p.part} di ${split.length}` : s.moment, s.instructions].filter(Boolean).join(" · "),
-          done: logFor("supplement", p.key)?.status === "done",
+          detail: [p.part ? `${p.part} di ${split.length}` : s.moment, byWhole ? "dose già presa intera" : "",
+            partsTaken ? `${partsTaken === 1 ? "una parte già presa" : `${partsTaken} parti già prese`}` : "", s.instructions].filter(Boolean).join(" · "),
+          done: own || byWhole,
           supplementKey: p.key,
+          logKey: byWhole ? s.name : p.key, // la riga del diario da togliere se l'atleta toglie la spunta
         });
       }
     }

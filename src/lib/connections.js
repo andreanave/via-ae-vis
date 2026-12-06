@@ -8,6 +8,8 @@ export const webcalUrl = token => calendarUrl(token).replace(/^https?:/, "webcal
 // Google Calendar apre la schermata "Aggiungi calendario" con l'indirizzo già scritto.
 export const googleCalendarUrl = token => `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalUrl(token))}`;
 
+// Collegamento con le app salute spento (Nave 6/12): si vede solo per disattivare una chiave già creata.
+export const HEALTH_ENABLED = false;
 export const healthUrl = token => `${FUNCTIONS_URL}/salute?t=${token}`;
 
 export const telegramStartUrl = (bot, code) => `https://t.me/${bot}?start=${code}`;
