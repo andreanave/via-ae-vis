@@ -77,4 +77,67 @@ describe("Google Calendar", () => {
     await service("select google_sync_result($1, 'revocato', null)", [ids.athlete]);
     expect(await rows("athlete", "select user_id from google_accounts")).toHaveLength(0);
   });
+
+  it("un errore temporaneo non perde il lavoro: si riprova, e una modifica nuova durante il giro resta in coda", async () => {
+    await connect("athlete");
+    await db.exec("delete from google_sync_queue; update google_accounts set fail_count = 0");
+    await db.exec(`insert into google_sync_queue values ('${ids.coach}', now())`);
+    let [d] = await service("select user_id, lease from google_sync_due()");
+    expect(d.user_id).toBe(ids.coach);
+    expect(await service("select * from google_sync_due()")).toHaveLength(0); // prestata, non ripresa subito
+    await service("select google_sync_result($1, 'evento 503', null, $2)", [ids.coach, d.lease]);
+    const q = (await db.query(`select due_at > now() + interval '50 seconds' and due_at < now() + interval '70 seconds' ok from google_sync_queue where user_id = '${ids.coach}'`)).rows;
+    expect(q).toEqual([{ ok: true }]); // riprova fra un minuto
+    expect((await db.query(`select fail_count from google_accounts where user_id = '${ids.coach}'`)).rows[0].fail_count).toBe(1);
+    // Servizio di nuovo disponibile: riprende e si toglie dalla coda.
+    await db.exec("update google_sync_queue set due_at = now()");
+    [d] = await service("select user_id, lease from google_sync_due()");
+    await service("select google_sync_result($1, null, null, $2)", [ids.coach, d.lease]);
+    expect((await db.query("select count(*)::int n from google_sync_queue")).rows[0].n).toBe(0);
+    expect((await db.query(`select fail_count from google_accounts where user_id = '${ids.coach}'`)).rows[0].fail_count).toBe(0);
+    // Modifica nell'agenda mentre il giro è in corso: a fine giro la riga resta.
+    await db.exec(`insert into google_sync_queue values ('${ids.coach}', now())`);
+    [d] = await service("select user_id, lease from google_sync_due()");
+    await service(`select google_enqueue('${ids.coach}')`);
+    await service("select google_sync_result($1, null, null, $2)", [ids.coach, d.lease]);
+    expect((await db.query("select count(*)::int n from google_sync_queue")).rows[0].n).toBe(1);
+  });
+
+  it("spostamenti e annullamenti fatti dal coach su Google tornano in agenda, con un solo avviso all'atleta", async () => {
+    await db.exec("delete from appointments; delete from notifications");
+    const [a] = await rows("coach", `insert into appointments (athlete_id, title, starts_at, shared)
+      values ('${ids.athlete}', 'Check', date_trunc('hour', now()) + interval '2 days', true) returning id, starts_at`);
+    const [s] = await rows("coach", `insert into appointments (athlete_id, title, starts_at, shared, repeat)
+      values ('${ids.athlete}', 'Allenamento', date_trunc('hour', now()) + interval '3 days', true, 'weekly') returning id, starts_at`);
+    await db.exec("delete from notifications");
+    const later = new Date(Date.now() + 60_000).toISOString();
+    const moved = new Date(new Date(a.starts_at).getTime() + 3600_000);
+    const [{ n }] = await service("select google_apply($1, $2) n", [ids.coach, JSON.stringify([
+      { action: "move", id: a.id, start: moved.toISOString(), end: new Date(moved.getTime() + 30 * 60_000).toISOString(), gupd: later },
+      { action: "cancel_one", id: s.id, original_start: new Date(new Date(s.starts_at).getTime() + 7 * 86400_000).toISOString(), gupd: later },
+    ])]);
+    expect(n).toBe(2);
+    const [row] = await rows("coach", `select starts_at from appointments where id = '${a.id}'`);
+    expect(new Date(row.starts_at).getTime()).toBe(moved.getTime());
+    expect((await rows("coach", `select status from appointments where series_id = '${s.id}'`))).toEqual([{ status: "cancelled" }]);
+    const avvisi = await rows("athlete", "select title from notifications where recipient_id = auth.uid() and created_at <= now() order by title");
+    expect(avvisi.map(x => x.title)).toEqual(["Appuntamento annullato", "Appuntamento spostato"]);
+    // Ripetere lo stesso giro non cambia nulla e non manda altri avvisi.
+    await service("select google_apply($1, $2)", [ids.coach, JSON.stringify([
+      { action: "move", id: a.id, start: moved.toISOString(), end: new Date(moved.getTime() + 30 * 60_000).toISOString(), gupd: new Date(Date.now() + 120_000).toISOString() },
+      { action: "cancel_one", id: s.id, original_start: new Date(new Date(s.starts_at).getTime() + 7 * 86400_000).toISOString(), gupd: later },
+    ])]);
+    expect(await rows("athlete", "select title from notifications where recipient_id = auth.uid() and created_at <= now()")).toHaveLength(2);
+    // Modifica nell'app più recente di quella su Google: vince l'app. L'atleta non può cambiare dal suo Google.
+    await service("select google_apply($1, $2)", [ids.coach, JSON.stringify([{ action: "cancel", id: a.id, gupd: "2020-01-01T00:00:00Z" }])]);
+    await service("select google_apply($1, $2)", [ids.athlete, JSON.stringify([{ action: "cancel", id: a.id, gupd: later }])]);
+    expect((await rows("coach", `select status from appointments where id = '${a.id}'`))[0].status).toBe("scheduled");
+    await fails("coach", `select google_apply('${ids.coach}', '[]')`);
+    // Gli eventi dicono quando sono cambiati e quali occorrenze sono già eccezioni.
+    const [ev] = await service("select google_events($1) e", [ids.coach]);
+    const serie = ev.e.find(e => e.title === "Allenamento");
+    expect(serie.own).toBe(true);
+    expect(serie.exc).toHaveLength(1);
+    expect(serie.upd).toBeTruthy();
+  });
 });

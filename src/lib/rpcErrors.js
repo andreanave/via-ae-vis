@@ -11,10 +11,15 @@ const MESSAGES = {
   invalid_provenance: "Provenienza dei valori non valida.",
   same_food: "Scegli una voce diversa da quella da accorpare.",
   target_merged: "Quella voce è già stata accorpata a un'altra: scegli la voce principale.",
+  read_only: "Stai vedendo l'app di un'altra persona: qui non si può modificare nulla.",
+  not_professional: "La persona scelta non è un professionista.",
+  not_athlete: "La persona scelta non è un atleta.",
+  no_modules: "Scegli almeno un modulo.",
+  link_not_found: "Questo rapporto non esiste più.",
 };
 
 export const rpcErrorMessage = error => {
-  const msg = error?.message || "";
+  const msg = `${error?.code || ""} ${error?.message || ""}`;
   const key = Object.keys(MESSAGES).find(k => msg.includes(k));
   return key ? MESSAGES[key] : "Qualcosa non è andato a buon fine. Riprova.";
 };

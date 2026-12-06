@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useSwipe } from "../ui/useSwipe.js";
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, CalendarDays, ChartLine, ClipboardList, House, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -31,7 +31,7 @@ function useAthleteModules(athleteId, enabled) {
 
 // Le quattro schede dell'atleta, da sinistra a destra come nel vocale del 30/11.
 const TABS = [
-  { to: "/", label: "Report", icon: ChartColumn, end: true },
+  { to: "/", label: "Oggi", icon: House, end: true },
   { to: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training" },
   { to: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition" },
   { to: "/messaggi", label: "Chat", icon: MessageCircle },
@@ -49,7 +49,9 @@ export default function AppShell() {
   const isProfessional = actor.role === "professional" || actor.isMaster;
   const exitAssist = () => { stop(); navigate("/gestione"); };
   const modules = useAthleteModules(actor.id, !isProfessional);
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navType = useNavigationType();
   // In palestra e nei check-in lo schermo resta tutto all'attività: niente barra in basso.
   const focused = ["/allenamento/seduta/", "/checkin/", "/settimanale"].some(p => pathname.startsWith(p));
   const showTabs = !isProfessional && !focused;
@@ -68,6 +70,36 @@ export default function AppShell() {
   });
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
+
+  // Ogni scheda ricorda dove eri (es. dentro un pasto o un esercizio): toccandola si torna lì,
+  // toccandola di nuovo quando è già aperta si va al suo inizio (Nave 6/12: "non tiene l'attività").
+  const tabOf = p => (p.startsWith("/allenamento") ? "/allenamento" : p.startsWith("/alimentazione") || p.startsWith("/cucina") ? "/alimentazione"
+    : p.startsWith("/messaggi") ? "/messaggi" : ["/report", "/settimana", "/andamento"].some(x => p.startsWith(x)) || p === "/" ? "/" : null);
+  const [lastIn, setLastIn] = useState(() => { try { return JSON.parse(sessionStorage.getItem("tab-last") || "{}"); } catch { return {}; } });
+  useEffect(() => {
+    const t = tabOf(pathname);
+    if (!t || pathname.startsWith("/allenamento/seduta/")) return;
+    setLastIn(prev => {
+      const next = { ...prev, [t]: pathname + location.search };
+      try { sessionStorage.setItem("tab-last", JSON.stringify(next)); } catch { /* */ }
+      return next;
+    });
+  }, [pathname, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tornando indietro si ritrova anche il punto della pagina in cui eri.
+  const scrolls = useRef(new Map());
+  useEffect(() => {
+    const key = location.key;
+    if (navType === "POP" && scrolls.current.has(key)) {
+      const y = scrolls.current.get(key);
+      let tries = 0;
+      const again = () => { window.scrollTo(0, y); if (Math.abs(window.scrollY - y) > 4 && tries++ < 20) setTimeout(again, 60); };
+      requestAnimationFrame(again);
+    } else if (navType !== "REPLACE") window.scrollTo(0, 0);
+    const onScroll = () => scrolls.current.set(key, window.scrollY);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // Sezioni del professionista: barra laterale su computer, pannello a comparsa su telefono.
   const proNav = [
     { to: "/", label: "Atleti", icon: Users, end: true },
@@ -78,6 +110,7 @@ export default function AppShell() {
     ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
   ];
   const athleteExtra = [
+    { to: "/report", label: "Report", icon: ClipboardList },
     { to: "/andamento", label: "Andamento", icon: ChartLine },
     { to: "/cucina", label: "Cucina", icon: CookingPot },
   ];
@@ -140,7 +173,8 @@ export default function AppShell() {
       {showTabs && (
         <nav aria-label="Navigazione principale" className="tabbar">
           {tabs.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end}>
+            <NavLink key={to} to={tabOf(pathname) === to ? to : lastIn[to] || to} end={end}
+              className={() => (tabOf(pathname) === to ? "active" : "")} aria-current={tabOf(pathname) === to ? "page" : undefined}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
               <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}</span>
               {to === "/alimentazione" && suppsDue > 0 && <i className="tab-badge num" aria-hidden="true">{suppsDue}</i>}

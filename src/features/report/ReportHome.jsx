@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { CalendarCheck, CalendarDays, ChartLine, Check, ChevronRight, Trash2 } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
@@ -10,15 +10,15 @@ import { MOMENT_TITLES, addNote, cellOf, dayFields, dayProgress, isMulti, nextRo
 import { loadEntries, loadSettings, loadWeekly, saveEntry } from "../checkin/checkinApi.js";
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
-import NextAppointment from "./NextAppointment.jsx";
 import { useAthleteDay } from "../athlete/useAthleteDay.js";
+import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
 import { useDraft } from "../../lib/useDraft.js";
+import { useBack } from "../../lib/backNav.js";
 
-const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
 
 // Pannello di una voce: numero (una volta al giorno) o note (quante se ne vuole, con l'ora).
-function FieldSheet({ item, current, readOnly, onSave, onClose }) {
+function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onSkip }) {
   const field = item?.field;
   const multi = isMulti(field);
   const [value, setVal] = useState("");
@@ -49,6 +49,12 @@ function FieldSheet({ item, current, readOnly, onSave, onClose }) {
   return (
     <Sheet open onClose={onClose} title={field.label}>
       <div className="stack day-field-sheet">
+        {step && (
+          <div className="flow-step" aria-label={`${step.label}: voce ${step.index} di ${step.total}`}>
+            <span>{step.label} · <span className="num">{step.index} di {step.total}</span></span>
+            <span className="flow-bar" aria-hidden="true"><span style={{ width: `${(step.index / step.total) * 100}%` }} /></span>
+          </div>
+        )}
         {field.hint && <p className="muted hint" style={{ margin: 0 }}>{field.hint}</p>}
         {multi ? (
           <>
@@ -84,8 +90,9 @@ function FieldSheet({ item, current, readOnly, onSave, onClose }) {
               {current?.source === "health" && <span className="muted hint">Da Salute{current.edited ? " · modificato a mano" : ""}</span>}
               {error && <span className="error">{error}</span>}
             </div>
-            {!readOnly && <button type="button" className="btn block" onClick={saveSingle}>Salva</button>}
-            {!readOnly && current && <button type="button" className="btn ghost block" onClick={() => onSave(() => null, true)}>Togli la risposta</button>}
+            {!readOnly && <button type="button" className="btn lg block" onClick={saveSingle}>{step ? (step.index < step.total ? "Salva e continua" : "Salva e chiudi") : "Salva"}</button>}
+            {!readOnly && step && <button type="button" className="btn ghost block" onClick={onSkip}>{step.index < step.total ? "Salta questa voce" : "Chiudi"}</button>}
+            {!readOnly && !step && current && <button type="button" className="btn ghost block" onClick={() => onSave(() => null, true)}>Togli la risposta</button>}
           </>
         )}
       </div>
@@ -107,7 +114,12 @@ export default function ReportHome() {
   const queue = useRef(Promise.resolve());
   const pending = useRef(0);
   // Resta chiamato anche senza mostrare la giornata: sincronizza gli orari delle notifiche degli integratori.
-  useAthleteDay(actor.id);
+  const athleteDay = useAthleteDay(actor.id);
+  const [changing, setChanging] = useState(false);
+  const goBack = useBack("/");
+  // Check-in continuo (Nave 6/12): dal Mattino o da Fine giornata le voci si aprono una dopo l'altra.
+  const [flow, setFlow] = useState(null); // { moment, keys }
+  const [params, setParams] = useSearchParams();
 
   useEffect(() => {
     let active = true;
@@ -130,6 +142,29 @@ export default function ReportHome() {
   const weeklyOn = data && data.config.weekly.length > 0 && (data.end === today || data.weekly?.status === "draft");
   const days = week ? week.days.map(d => ({ d, ...dayProgress(data.config, rowsOf(d)) })) : [];
   const openItem = fields.find(f => f.key === openKey) || null;
+  const emptyOf = f => !shortValue(f.field, cellOf(rowsOf(day), f.key, f.moment));
+  const startFlow = moment => {
+    const keys = fields.filter(f => f.moment === moment && !f.optional).map(f => f.key);
+    if (!keys.length) return;
+    const first = keys.find(k => emptyOf(fields.find(f => f.key === k))) || keys[0];
+    setFlow({ moment, keys });
+    setOpenKey(first);
+  };
+  const nextInFlow = (after, justSaved = null) => {
+    if (!flow) { setOpenKey(null); return; }
+    const i = flow.keys.indexOf(after);
+    const next = flow.keys.slice(i + 1).find(k => k !== justSaved && emptyOf(fields.find(f => f.key === k)));
+    if (next) setOpenKey(next);
+    else { setOpenKey(null); setFlow(null); setSaveState(s => s || "saved"); }
+  };
+  const closeSheet = () => { setOpenKey(null); setFlow(null); };
+  useEffect(() => {
+    const m = params.get("flusso");
+    if (!data || !m || readOnly) return;
+    const next = new URLSearchParams(params); next.delete("flusso");
+    setParams(next, { replace: true });
+    startFlow(m === "sera" ? "evening" : "morning");
+  }, [data, params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Salva una voce nella riga del suo momento; la riga è "inviata" appena ha almeno un valore.
   // update riceve la cella più recente e restituisce quella nuova: due note aggiunte di fila, anche
@@ -151,7 +186,7 @@ export default function ReportHome() {
     if (other) { const ov = nextRowValues(other.values, item.key, null); next.push({ ...other, values: ov, status: Object.keys(own(ov)).length ? "done" : "draft" }); }
     entriesRef.current = next;
     setData(prev => ({ ...prev, entries: next }));
-    if (close) setOpenKey(null);
+    if (close) { if (flow && flow.keys.includes(item.key)) nextInFlow(item.key, item.key); else setOpenKey(null); }
     setSaveState("saving");
     const send = async moment => {
       const r = (entriesRef.current || []).find(e => e.day === day && e.moment === moment);
@@ -170,8 +205,9 @@ export default function ReportHome() {
   return (
     <section className="hf-page report-home">
       <header className="hf-band">
+        <Link to="/" className="hf-back" onClick={goBack}><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Oggi</Link>
         <span className="hf-date">{dateLabel}</span>
-        <h1>{greeting()}{actor.fullName ? `, ${actor.fullName.split(" ")[0]}` : ""}</h1>
+        <h1>Report</h1>
         {days.length > 0 && (
           <ol className="hf-days" aria-label="Report della settimana">
             {days.map(({ d, pct }) => {
@@ -205,12 +241,12 @@ export default function ReportHome() {
             {fields.length === 0 && <p className="muted" style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p>}
             {(() => {
               // Richiamo alla prima voce vuota del momento giusto (mattina prima delle 14, poi fine giornata).
-              const empty = fields.filter(f => !shortValue(f.field, cellOf(dayRows, f.key, f.moment)));
+              const empty = fields.filter(f => !f.optional && !shortValue(f.field, cellOf(dayRows, f.key, f.moment)));
               if (!empty.length || readOnly) return null;
               const late = day < today || new Date().getHours() >= 14;
               const first = empty.find(f => late || f.moment === "morning") || empty[0];
               return (
-                <button type="button" className="day-missing" onClick={() => setOpenKey(first.key)}>
+                <button type="button" className="day-missing" onClick={() => startFlow(first.moment)}>
                   <span className="num">Mancano {empty.length}</span>
                   <span>Inizia da: <strong>{first.field.label}</strong></span>
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
@@ -229,7 +265,7 @@ export default function ReportHome() {
                     {groupTitle && <span className="day-group">{groupTitle}</span>}
                     <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => setOpenKey(f.key)}>
                       <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
-                      <span className="day-field-label">{f.field.label}{isMulti(f.field) && <small>Anche più volte al giorno</small>}</span>
+                      <span className="day-field-label">{f.field.label}{isMulti(f.field) && <small>Facoltativa · anche più volte al giorno</small>}</span>
                       <span className={`day-field-value${shown ? "" : " empty"}`}>{shown || (isMulti(f.field) ? "Scrivi" : "Aggiungi")}</span>
                       <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                     </button>
@@ -260,6 +296,15 @@ export default function ReportHome() {
                 </Link>
               </li>
             )}
+            {!readOnly && (athleteDay.plan || athleteDay.training?.program) && (
+              <li>
+                <button type="button" className="ios-row" onClick={() => setChanging(true)}>
+                  <ArrowLeftRight size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="day-field-label">Cambia giornata<small>Allenamento e nutrizione di oggi, con il motivo</small></span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                </button>
+              </li>
+            )}
             <li>
               <Link to="/andamento" className="ios-row">
                 <ChartLine size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -270,12 +315,15 @@ export default function ReportHome() {
           </ul>
         )}
 
-        <NextAppointment athleteId={actor.id} />
       </div>
+      <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={athleteDay.plan?.content || null}
+        weekdays={athleteDay.training?.program?.training_weekdays || []} overrides={athleteDay.training?.overrides || []} onChanged={athleteDay.reload} />
 
       {openItem && (
         <FieldSheet item={openItem} current={cellOf(dayRows, openItem.key, openItem.moment)} readOnly={readOnly}
-          onSave={(c, close) => save(openItem, c, close)} onClose={() => setOpenKey(null)} />
+          onSave={(c, close) => save(openItem, c, close)} onClose={closeSheet}
+          step={flow && flow.keys.includes(openItem.key) ? { label: MOMENT_TITLES[flow.moment], index: flow.keys.indexOf(openItem.key) + 1, total: flow.keys.length } : null}
+          onSkip={() => nextInFlow(openItem.key)} />
       )}
 
     </section>

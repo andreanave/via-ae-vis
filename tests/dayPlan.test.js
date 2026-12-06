@@ -188,6 +188,15 @@ describe("integratori divisi e per l'allenamento (prove iPhone 5/12 sera)", () =
     const items = buildDay({ content, date, times: { "split:Creatina": ["07:30", "13:00", "20:30"] } }).items.filter(i => i.name === "Creatina");
     expect(items.map(i => [i.time, i.dose, i.supplementKey])).toEqual([["07:30", "1 capsula", "Creatina#1"], ["13:00", "1 capsula", "Creatina#2"], ["20:30", "1 capsula", "Creatina#3"]]);
   });
+  it("una dose già presa intera resta spuntata se la divido dopo, e si toglie dalla stessa riga (revisione 6/12)", () => {
+    const logs = [{ kind: "supplement", item_key: "Creatina", status: "done" }];
+    const split = buildDay({ content, date, logs, times: { "split:Creatina": ["07:30", "13:00", "20:30"] } }).items.filter(i => i.name === "Creatina");
+    expect(split.map(i => [i.done, i.logKey])).toEqual([[true, "Creatina"], [true, "Creatina"], [true, "Creatina"]]);
+    expect(split[0].detail).toMatch(/già presa intera/);
+    const back = buildDay({ content, date, logs: [{ kind: "supplement", item_key: "Creatina#1", status: "done" }] }).items.find(i => i.name === "Creatina");
+    expect(back.done).toBe(false);
+    expect(back.detail).toMatch(/una parte già presa/);
+  });
   it("l'intra-workout non è un promemoria e sparisce nei giorni senza seduta", () => {
     const day = buildDay({ content, date, training: { kind: "training", label: "A" } });
     expect(day.items.find(i => i.name === "EAA")?.workout).toBe(true);
@@ -196,5 +205,10 @@ describe("integratori divisi e per l'allenamento (prove iPhone 5/12 sera)", () =
   });
   it("orari proposti: colazione, pranzo e cena", () => {
     expect(suggestSplit(3, [{ name: "Colazione", time: "08:00" }, { name: "Pranzo", time: "13:30" }, { name: "Cena", time: "21:00" }])).toEqual(["08:00", "13:30", "21:00"]);
+    const meals = [{ name: "Colazione", time: "08:00" }, { name: "Pranzo", time: "13:30" }, { name: "Cena", time: "21:00" }];
+    // Le note del piano comandano: "dopo l'allenamento e prima di dormire".
+    expect(suggestSplit(2, meals, { name: "Creatina", instructions: "metà dopo l'allenamento e metà prima di dormire" }, "18:30")).toEqual(["18:30", "23:00"]);
+    expect(suggestSplit(3, meals, { name: "Creatina", moment: "a colazione e a cena" })).toEqual(["08:00", "13:30", "21:00"]);
+    expect(suggestSplit(2, meals, { name: "Creatina", moment: "pranzo" })).toEqual(["08:00", "13:30"]);
   });
 });

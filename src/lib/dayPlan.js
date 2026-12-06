@@ -5,7 +5,7 @@ import { mealMacros } from "./substitution.js";
 
 const MEAL_DEFAULTS = [
   [/colazione/i, "07:30"],
-  [/spuntino.*(mattin|metà)|spuntino$/i, "10:30"],
+  [/spuntino.*(mattin|mattut|metà)|spuntino$/i, "10:30"],
   [/pranzo/i, "13:00"],
   [/(spuntino.*pomerig|merenda)/i, "16:30"],
   [/pre.?workout|pre.?allenamento/i, "17:45"],
@@ -13,6 +13,9 @@ const MEAL_DEFAULTS = [
   [/cena/i, "20:30"],
   [/(spuntino.*ser|prima di dormire)/i, "22:30"],
 ];
+// Ruolo di un pasto per l'orario: la prima parte del nome. "Pranzo / Cena" è un pranzo, "Cena / Pranzo" una cena
+// (piani con i due pasti che si scambiano: l'atleta inverte gli orari nelle sue fasce se le va).
+export const mealRole = name => String(name || "").split("/")[0].trim();
 export const DEFAULT_TRAINING_TIME = "18:30";
 export const CHECKIN_TIMES = { morning: "07:00", evening: "22:30", weekly: "21:00" };
 
@@ -33,14 +36,32 @@ const splitDose = (dose, n) => {
   const q = Math.round((Number(dose.qty) / n) * 100) / 100;
   return { ...dose, qty: q };
 };
-// Orari proposti quando si divide: i pasti principali della giornata.
-export const suggestSplit = (n, mealTimes) => {
-  const at = (re, d) => mealTimes.find(m => re.test(m.name))?.time || d;
+// Orari proposti quando si divide: prima i momenti scritti nelle note del piano ("a colazione e a cena",
+// "dopo l'allenamento", "prima di dormire"), poi i pasti principali della giornata (Nave 6/12).
+const SPLIT_MOMENTS = [
+  [/colazion|risveglio|mattin/, m => m(/colazione/i, "07:30")],
+  [/spuntino|metà mattina/, m => m(/spuntino/i, "10:30")],
+  [/pranzo/, m => m(/pranzo/i, "13:00")],
+  [/merenda|pomerigg/, m => m(/(spuntino.*pomerig|merenda)/i, "16:30")],
+  [/allenament|workout/, (m, t) => t],
+  [/cena|sera\b/, m => m(/cena/i, "20:30")],
+  [/dormire|notte/, () => "23:00"],
+];
+export const suggestSplit = (n, mealTimes, supplement = null, trainingTime = DEFAULT_TRAINING_TIME) => {
+  // Pasti con nomi tipo "Spuntino / Colazione" (piani uguali tutti i giorni): conta la fascia dell'orario.
+  const at = (re, d) => [...mealTimes].sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
+    .find(m => re.test(m.name.includes("/") ? slotOf(m.time) : m.name))?.time || d;
+  const text = `${supplement?.moment || ""} ${supplement?.instructions || ""} ${supplement?.notes || ""}`.toLowerCase();
+  const fromNotes = SPLIT_MOMENTS.filter(([re]) => re.test(text)).map(([, f]) => f(at, trainingTime));
   const breakfast = at(/colazione/i, "07:30"), lunch = at(/pranzo/i, "13:00"), dinner = at(/cena/i, "20:30");
-  if (n === 2) return [breakfast, dinner];
-  if (n === 3) return [breakfast, lunch, dinner];
-  return [breakfast, at(/spuntino/i, "10:30"), lunch, dinner].slice(0, n);
+  const base = n === 2 ? [breakfast, dinner] : n === 3 ? [breakfast, lunch, dinner] : [breakfast, at(/spuntino/i, "10:30"), lunch, dinner];
+  const out = [...new Set(fromNotes)].slice(0, n);
+  for (const t of [...base, at(/(spuntino.*pomerig|merenda)/i, "16:30"), "23:00"]) if (out.length < n && !out.includes(t)) out.push(t);
+  return out.sort((a, b) => toMinutes(a) - toMinutes(b));
 };
+
+// Fascia di un orario, per i pasti che si scambiano: prima delle 16 è pranzo, dopo è cena.
+const slotOf = time => ((toMinutes(time) ?? 0) < 16 * 60 ? "pranzo" : "cena");
 
 export const toMinutes = hhmm => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
@@ -53,13 +74,14 @@ export const mealTimeKey = meal => `meal:${(meal.name || meal.key).trim().toLowe
 export const mealTime = (meal, times = {}, trainingTime = DEFAULT_TRAINING_TIME) => {
   if (times[mealTimeKey(meal)]) return times[mealTimeKey(meal)];
   if (isIntra(meal.name)) return times.training || trainingTime;
-  return MEAL_DEFAULTS.find(([re]) => re.test(meal.name))?.[1] || "12:00";
+  return MEAL_DEFAULTS.find(([re]) => re.test(mealRole(meal.name)))?.[1] || "12:00";
 };
 
 // Orario di un integratore dal testo del momento ("dopo cena", "prima di dormire"...).
 export const supplementTime = (supplement, mealTimes, trainingTime) => {
   const text = `${supplement.moment || ""} ${supplement.instructions || ""}`.toLowerCase();
-  const near = (re, fallback) => mealTimes.find(m => re.test(m.name))?.time || fallback;
+  // Un pasto che si scambia ("Pranzo / Cena") vale per la fascia in cui l'atleta lo fa.
+  const near = (re, fallback) => mealTimes.find(m => re.test(m.name.includes("/") ? slotOf(m.time) : m.name))?.time || fallback;
   if (/dormire|notte/.test(text)) return "23:00";
   if (/cena/.test(text)) return near(/cena/i, "20:30");
   if (/pranzo/.test(text)) return near(/pranzo/i, "13:00");
@@ -131,16 +153,23 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
       const split = workout ? null : splitTimes(times, s.name);
       const parts = split ? split.map((t, i) => ({ key: `${s.name}#${i + 1}`, time: t, dose: splitDose(s.dose, split.length), part: i + 1 }))
         : [{ key: s.name, time: supplementTime(s, meals, trainingTime), dose: s.dose, part: null }];
+      // Dose già presa intera e poi divisa in più momenti (o il contrario): la spunta resta (revisione 6/12).
+      const whole = logFor("supplement", s.name)?.status === "done";
+      const partsTaken = split ? 0 : logs.filter(l => l.kind === "supplement" && l.status === "done" && l.item_key?.startsWith(`${s.name}#`)).length;
       for (const p of parts) {
         const dose = p.dose ? formatQty(p.dose) : "";
+        const own = logFor("supplement", p.key)?.status === "done";
+        const byWhole = Boolean(split) && !own && whole;
         items.push({
           id: `supplement:${p.key}`, kind: "supplement", time: p.time,
           title: [s.name, dose].filter(Boolean).join(" "),
           name: s.name, dose, moment: s.moment || "", workout,
           part: p.part, parts: split ? split.length : 1,
-          detail: [p.part ? `${p.part} di ${split.length}` : s.moment, s.instructions].filter(Boolean).join(" · "),
-          done: logFor("supplement", p.key)?.status === "done",
+          detail: [p.part ? `${p.part} di ${split.length}` : s.moment, byWhole ? "dose già presa intera" : "",
+            partsTaken ? `${partsTaken === 1 ? "una parte già presa" : `${partsTaken} parti già prese`}` : "", s.instructions].filter(Boolean).join(" · "),
+          done: own || byWhole,
           supplementKey: p.key,
+          logKey: byWhole ? s.name : p.key, // la riga del diario da togliere se l'atleta toglie la spunta
         });
       }
     }

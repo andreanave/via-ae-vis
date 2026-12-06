@@ -33,7 +33,15 @@ describe("report a raccolta", () => {
   it("percentuale del giorno e lettura dall'altra riga", () => {
     const rows = [{ moment: "morning", values: { weight: { v: 72 }, steps: { v: 5000 } } }];
     expect(cellOf(rows, "steps", "evening").v).toBe(5000);
-    expect(dayProgress(config, rows)).toEqual({ answered: 2, total: 4, pct: 50 });
+    // Le note sono facoltative: contano solo peso, sonno e passi.
+    expect(dayProgress(config, rows)).toEqual({ answered: 2, total: 3, pct: 67, done: false });
+    expect(dayProgress(config, rows, "morning")).toMatchObject({ answered: 1, total: 2 });
+  });
+  it("attività non sportiva e disturbi gastrointestinali vuoti: fine giornata completa (revisione 6/12)", () => {
+    const cfg = { morning: ["weight"], evening: ["steps", "stress", "neat", "gi_issues"], weekly: [] };
+    const rows = [{ moment: "evening", values: { steps: { v: 8000 }, stress: { v: 4 } } }];
+    expect(dayProgress(cfg, rows, "evening")).toMatchObject({ done: true, total: 2 });
+    expect(dayFields(cfg).filter(f => f.optional).map(f => f.key)).toEqual(["neat", "gi_issues"]);
   });
   it("testo breve dei valori", () => {
     expect(shortValue(FIELD_BY_KEY.sleep_hours, { v: 7.5 })).toBe("7 h 30 min");

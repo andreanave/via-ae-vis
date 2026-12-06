@@ -60,6 +60,20 @@ describe("diario dei pasti", () => {
     expect(await rows("coach", "select id from notifications")).toHaveLength(0);
   });
 
+  it("un'alternativa del piano non avvisa; un alimento fuori piano sì, una volta (revisione 6/12)", async () => {
+    await db.exec("delete from notifications");
+    await rows("athlete", `update meal_logs set choices = '{"g1":"opt2","g2":{"text":"Ananas 200 g"}}' where item_key = 'pranzo'`);
+    expect(await rows("nutri", "select id from notifications")).toHaveLength(0);
+    await rows("athlete", `update meal_logs set choices = '{"g1":{"custom":{"foodId":"f9","name":"Bresaola","grams":80}}}' where item_key = 'pranzo'`);
+    const n = await rows("nutri", "select title, body from notifications");
+    expect(n).toHaveLength(1);
+    expect(n[0].title).toMatch(/fuori piano/);
+    expect(n[0].body).toContain("Bresaola");
+    // Stessa sostituzione salvata di nuovo (nota, altro gruppo del piano): nessun nuovo avviso.
+    await rows("athlete", `update meal_logs set choices = '{"g1":{"custom":{"foodId":"f9","name":"Bresaola","grams":90}},"g3":"opt1"}' where item_key = 'pranzo'`);
+    expect(await rows("nutri", "select id from notifications")).toHaveLength(1);
+  });
+
   it("il professionista non modifica il diario dell'atleta", async () => {
     await rows("nutri", "update meal_logs set note = 'cambiata'");
     const [r] = await rows("athlete", "select note from meal_logs");

@@ -88,6 +88,7 @@ export const setTarget = (exercise, index) => {
     reps: d.reps || exercise.reps || "",
     load: d.load || exercise.load || "",
     rir: d.rir || exercise.rir || "",
+    tempo: d.tempo || exercise.tempo || "",
     note: d.note || "",
   };
 };

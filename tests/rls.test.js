@@ -123,6 +123,15 @@ describe("note e promemoria del coach", () => {
   it("un coach non può scrivere note su un atleta che non segue", async () => {
     await expect(rows("other", `insert into coach_notes (athlete_id, professional_id, body) values ('${ids.athlete}', '${ids.other}', 'x')`)).rejects.toThrow();
   });
+
+  it("i limiti dei grafici del coach restano suoi: l'atleta e il nutrizionista non li vedono né li cambiano", async () => {
+    await rows("coach", `update coach_notes set chart_ranges = '{"weight":{"min":70,"max":90}}' where athlete_id = '${ids.athlete}' and professional_id = '${ids.coach}'`);
+    expect((await rows("coach", "select chart_ranges from coach_notes"))[0].chart_ranges).toEqual({ weight: { min: 70, max: 90 } });
+    expect(await rows("athlete", "select chart_ranges from coach_notes")).toHaveLength(0);
+    await rows("nutri", `update coach_notes set chart_ranges = '{}' where professional_id = '${ids.coach}'`);
+    expect((await rows("coach", "select chart_ranges from coach_notes"))[0].chart_ranges.weight.max).toBe(90);
+    await expect(rows("coach", `update coach_notes set chart_ranges = '[]' where professional_id = '${ids.coach}'`)).rejects.toThrow();
+  });
 });
 
 describe("check-in condiviso", () => {

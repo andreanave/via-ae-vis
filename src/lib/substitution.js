@@ -69,6 +69,10 @@ export function mealMacros(printed, swaps) {
   return { ...out, changed };
 }
 
+// Condimenti senza alternative da proporre (Nave 6/12: il sale non si sostituisce).
+export const NO_SWAP = /^(sale|sale (fino|grosso|iodato|marino|rosa)|pepe|spezie|erbe aromatiche|aceto|aceto balsamico|acqua|limone \(succo\)|succo di limone|dolcificante|stevia|caff[eè]|t[eè]|tisana)\b/i;
+export const noSwap = name => NO_SWAP.test(String(name || "").trim());
+
 // Alimenti comuni da proporre come scambio, per macronutriente principale o per gruppo.
 const SUGGEST = {
   carbs_g: ["pasta di semola", "riso", "pane di tipo 0", "pane integrale", "patate", "farro", "orzo perlato", "cous cous",
@@ -107,6 +111,8 @@ export const FAMILIES = [
   { key: "legumi", re: /\bceci\b|lenticch|fagioli\b|fagioli (borlotti|cannellini|neri|rossi)|piselli|\bfave\b|edamame|\bsoia\b|tofu/i,
     queries: ["ceci", "lenticchie", "fagioli borlotti", "fagioli cannellini", "piselli", "edamame", "tofu"] },
   { key: "formaggi", re: /parmigian|grana|mozzarell|formaggio|feta|scamorza|emmental/i, queries: ["parmigiano reggiano", "grana padano", "mozzarella light", "feta", "scamorza"] },
+  { key: "frutti-di-bosco", re: /frutti di bosco|frutti rossi|mirtill|lampon|\bmore\b|ribes|fragol/i,
+    queries: ["mirtilli", "lamponi", "more", "fragole", "ribes"] },
   { key: "dolce", re: /marmellata|confettura|miele|cioccolat|sciroppo d.?acero/i, queries: ["marmellata", "miele", "confettura extra", "cioccolato fondente"] },
   { key: "proteine-polvere", re: /whey|proteine in polvere|protein powder|isolat/i, queries: ["proteine whey", "proteine isolate", "proteine vegetali"] },
 ];

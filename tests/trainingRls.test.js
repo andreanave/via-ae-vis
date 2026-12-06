@@ -125,6 +125,10 @@ describe("note per esercizio, macchinari e riscaldamento (4/12)", () => {
     await rows("athlete", `insert into workout_logs (id, athlete_id, performed_on, exercise_notes) values ('${w}', '${ids.athlete}', '2026-12-04', '{"x":"gomito ok"}')`);
     expect((await rows("coach", `select exercise_notes from workout_logs where id = '${w}'`))[0].exercise_notes).toEqual({ x: "gomito ok" });
     await expect(rows("athlete", `update workout_logs set exercise_notes = '[]' where id = '${w}'`)).rejects.toThrow();
+    // Riscaldamento effettivo (6/12): lo scrive l'atleta, lo legge il coach, solo come oggetto.
+    await rows("athlete", `update workout_logs set warmups = '{"x":[{"load":52.5,"reps":8,"done_at":"2026-12-04T18:00:00Z"}]}' where id = '${w}'`);
+    expect((await rows("coach", `select warmups from workout_logs where id = '${w}'`))[0].warmups.x[0]).toMatchObject({ load: 52.5, reps: 8 });
+    await expect(rows("athlete", `update workout_logs set warmups = '[]' where id = '${w}'`)).rejects.toThrow();
     await rows("coach", `update session_exercises set warmup_sets = 2 where id = '${exerciseRowId}'`);
     expect((await rows("athlete", `select warmup_sets from session_exercises where id = '${exerciseRowId}'`))[0].warmup_sets).toBe(2);
     await expect(rows("coach", `update session_exercises set warmup_sets = 9 where id = '${exerciseRowId}'`)).rejects.toThrow();

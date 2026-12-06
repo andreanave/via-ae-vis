@@ -19,6 +19,9 @@ export const dayFields = config => {
       key,
       field: FIELD_BY_KEY[key],
       moment: (config?.morning || []).includes(key) ? "morning" : "evening",
+      // Le voci a parole (note, attività non sportiva, disturbi) sono facoltative (revisione 6/12):
+      // vuote non lasciano il check-in incompleto e non tornano tra le cose da fare.
+      optional: isMulti(FIELD_BY_KEY[key]),
     }));
 };
 
@@ -69,11 +72,13 @@ export const nextRowValues = (rowValues, key, cell) => {
   return out;
 };
 
-// Quante voci hanno una risposta: per i giorni della settimana (percentuale) e per il riepilogo.
-export const dayProgress = (config, rows) => {
-  const fields = dayFields(config);
+// Quante voci obbligatorie hanno una risposta: per i giorni della settimana (percentuale) e per il riepilogo.
+// moment: solo quelle del mattino o della fine giornata. done = tutte le obbligatorie compilate.
+export const dayProgress = (config, rows, moment = null) => {
+  const fields = dayFields(config).filter(f => !f.optional && (!moment || f.moment === moment));
   const answered = fields.filter(f => present(cellOf(rows, f.key, f.moment)?.v)).length;
-  return { answered, total: fields.length, pct: fields.length ? Math.round((answered / fields.length) * 100) : 0 };
+  return { answered, total: fields.length, pct: fields.length ? Math.round((answered / fields.length) * 100) : 0,
+    done: fields.length > 0 && answered === fields.length };
 };
 
 // Testo breve del valore per la riga dell'elenco.
