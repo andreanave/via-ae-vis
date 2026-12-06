@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarCheck, CalendarDays, ChartLine, Check, ChevronRight, Trash2 } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
@@ -10,11 +10,10 @@ import { MOMENT_TITLES, addNote, cellOf, dayFields, dayProgress, isMulti, nextRo
 import { loadEntries, loadSettings, loadWeekly, saveEntry } from "../checkin/checkinApi.js";
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
-import NextAppointment from "./NextAppointment.jsx";
 import { useAthleteDay } from "../athlete/useAthleteDay.js";
+import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
 import { useDraft } from "../../lib/useDraft.js";
 
-const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
 
 // Pannello di una voce: numero (una volta al giorno) o note (quante se ne vuole, con l'ora).
@@ -107,7 +106,8 @@ export default function ReportHome() {
   const queue = useRef(Promise.resolve());
   const pending = useRef(0);
   // Resta chiamato anche senza mostrare la giornata: sincronizza gli orari delle notifiche degli integratori.
-  useAthleteDay(actor.id);
+  const athleteDay = useAthleteDay(actor.id);
+  const [changing, setChanging] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -170,8 +170,9 @@ export default function ReportHome() {
   return (
     <section className="hf-page report-home">
       <header className="hf-band">
+        <Link to="/" className="hf-back"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Oggi</Link>
         <span className="hf-date">{dateLabel}</span>
-        <h1>{greeting()}{actor.fullName ? `, ${actor.fullName.split(" ")[0]}` : ""}</h1>
+        <h1>Report</h1>
         {days.length > 0 && (
           <ol className="hf-days" aria-label="Report della settimana">
             {days.map(({ d, pct }) => {
@@ -205,7 +206,7 @@ export default function ReportHome() {
             {fields.length === 0 && <p className="muted" style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p>}
             {(() => {
               // Richiamo alla prima voce vuota del momento giusto (mattina prima delle 14, poi fine giornata).
-              const empty = fields.filter(f => !shortValue(f.field, cellOf(dayRows, f.key, f.moment)));
+              const empty = fields.filter(f => !f.optional && !shortValue(f.field, cellOf(dayRows, f.key, f.moment)));
               if (!empty.length || readOnly) return null;
               const late = day < today || new Date().getHours() >= 14;
               const first = empty.find(f => late || f.moment === "morning") || empty[0];
@@ -229,7 +230,7 @@ export default function ReportHome() {
                     {groupTitle && <span className="day-group">{groupTitle}</span>}
                     <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => setOpenKey(f.key)}>
                       <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
-                      <span className="day-field-label">{f.field.label}{isMulti(f.field) && <small>Anche più volte al giorno</small>}</span>
+                      <span className="day-field-label">{f.field.label}{isMulti(f.field) && <small>Facoltativa · anche più volte al giorno</small>}</span>
                       <span className={`day-field-value${shown ? "" : " empty"}`}>{shown || (isMulti(f.field) ? "Scrivi" : "Aggiungi")}</span>
                       <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                     </button>
@@ -260,6 +261,15 @@ export default function ReportHome() {
                 </Link>
               </li>
             )}
+            {!readOnly && (athleteDay.plan || athleteDay.training?.program) && (
+              <li>
+                <button type="button" className="ios-row" onClick={() => setChanging(true)}>
+                  <ArrowLeftRight size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="day-field-label">Cambia giornata<small>Allenamento e nutrizione di oggi, con il motivo</small></span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                </button>
+              </li>
+            )}
             <li>
               <Link to="/andamento" className="ios-row">
                 <ChartLine size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -270,8 +280,9 @@ export default function ReportHome() {
           </ul>
         )}
 
-        <NextAppointment athleteId={actor.id} />
       </div>
+      <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={athleteDay.plan?.content || null}
+        weekdays={athleteDay.training?.program?.training_weekdays || []} overrides={athleteDay.training?.overrides || []} onChanged={athleteDay.reload} />
 
       {openItem && (
         <FieldSheet item={openItem} current={cellOf(dayRows, openItem.key, openItem.moment)} readOnly={readOnly}

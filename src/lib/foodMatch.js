@@ -27,11 +27,24 @@ export function contentWords(name) {
   return normalize(name).split(" ").filter(w => w.length > 1 && !STOP.has(w));
 }
 
+// Nomi del piano che nel catalogo non esistono come tali: si cercano con la voce più vicina.
+// "Frutti di bosco" → mirtilli, mai "frutti di mare" (Nave 6/12).
+export const ALIASES = [
+  [/frutti di bosco|frutti rossi/i, ["frutti di bosco", "mirtilli"]],
+];
+// Parole troppo generiche per cercare da sole.
+export const GENERIC = new Set(["frutti", "frutta", "verdura", "verdure", "misti", "mista", "misto", "fresco", "fresca", "freschi", "crudo", "cruda", "cotto", "cotta"]);
+
 // Richieste dalla più precisa alla più larga: tutte le parole, poi togliendo via via le ultime.
 export function searchQueries(name) {
+  const alias = ALIASES.find(([re]) => re.test(name || ""));
+  if (alias) return alias[1];
   const words = contentWords(name);
   const out = [];
-  for (let n = words.length; n >= 1; n--) out.push(words.slice(0, n).join(" "));
+  for (let n = words.length; n >= 1; n--) {
+    if (n === 1 && GENERIC.has(words[0])) break;
+    out.push(words.slice(0, n).join(" "));
+  }
   return out;
 }
 

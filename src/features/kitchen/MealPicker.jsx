@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronDown, Sparkles } from "lucide-react";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { shortDay } from "../../lib/kitchen/planDays.js";
-import { slotChoice } from "../../lib/kitchen/selection.js";
+import { moveOne, slotChoice, splitPlan } from "../../lib/kitchen/selection.js";
 import { avoidSummary, optionAvoided } from "../../lib/kitchen/avoid.js";
 import { weeklyMenu } from "../../lib/kitchen/weeklyMenu.js";
 import Stepper from "../../ui/Stepper.jsx";
@@ -19,7 +19,14 @@ export default function MealPicker({ content, start, days, slots, selection, onC
     const cur = selection[slot.key];
     const grams = { ...cur.grams };
     delete grams[group.key];
-    set(slot.key, { picks: { ...cur.picks, [group.key]: optionKey }, grams });
+    const split = { ...(cur.split || {}) };
+    delete split[group.key];
+    set(slot.key, { picks: { ...cur.picks, [group.key]: optionKey }, grams, split });
+  };
+  // Un tocco su un'alternativa: una porzione passa a quella (tre risi -> un riso e due paste con due tocchi).
+  const moveTo = (slot, group, optionKey) => {
+    const cur = selection[slot.key];
+    set(slot.key, { split: { ...(cur.split || {}), [group.key]: moveOne(group, cur, cur.count, optionKey, avoid) } });
   };
   // Nessuna alternativa compatibile: l'atleta decide esplicitamente di includere comunque la riga del piano.
   const allowGroup = (slot, group) => set(slot.key, { allow: { ...selection[slot.key].allow, [group.key]: true } });
@@ -28,10 +35,10 @@ export default function MealPicker({ content, start, days, slots, selection, onC
   const fewer = () => {
     const picks = weeklyMenu(content, { start, days, avoid: avoid || undefined });
     const next = {};
-    for (const s of slots) next[s.key] = { ...selection[s.key], grams: {}, picks: Object.fromEntries(s.meal.groups.filter(g => picks.has(g.key)).map(g => [g.key, picks.get(g.key)])) };
+    for (const s of slots) next[s.key] = { ...selection[s.key], grams: {}, split: {}, picks: Object.fromEntries(s.meal.groups.filter(g => picks.has(g.key)).map(g => [g.key, picks.get(g.key)])) };
     onChange(next);
   };
-  const reset = () => onChange(Object.fromEntries(slots.map(s => [s.key, { ...selection[s.key], picks: {}, grams: {}, allow: {} }])));
+  const reset = () => onChange(Object.fromEntries(slots.map(s => [s.key, { ...selection[s.key], picks: {}, grams: {}, allow: {}, split: {} }])));
 
   return (
     <div className="mp">
@@ -89,6 +96,19 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                             <span>g</span>
                           </label>
                         ) : <span className="qty num">{optionQty({ components: c.components })}</span>}
+                        {choice.count > 1 && (() => {
+                          const plan = splitPlan(g, choice, choice.count, avoid);
+                          const n = key => plan.find(x => x.option.key === key)?.count || 0;
+                          return (
+                            <div className="mp-split" role="group" aria-label={`Porzioni per alimento: tocca un'alternativa per passarle una porzione`}>
+                              {g.options.filter(o => forced || !optionAvoided(o, avoid)).map(o => (
+                                <button key={o.key} type="button" className={`chip${n(o.key) ? " on" : ""}`} aria-pressed={n(o.key) > 0} onClick={() => moveTo(s, g, o.key)}>
+                                  <span className="num">{n(o.key)}×</span> {optionLabel(o)} <small className="num">{optionQty(o)}</small>
+                                </button>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })}

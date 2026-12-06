@@ -44,6 +44,36 @@ export function slotChoice(group, choice = {}, avoid = null) {
     avoided: optionAvoided(option, avoid) };
 }
 
+// Alternative distribuite sulle singole porzioni (revisione 6/12, vocali): choice.split[gruppo] = { opzione: quante }.
+// Le porzioni restanti vanno all'opzione scelta nella tendina. Tre pranzi con riso e due tocchi sulla pasta:
+// un riso e due paste, ciascuno con la sua grammatura del piano.
+export function splitPlan(group, choice = {}, count = 0, avoid = null) {
+  const base = slotChoice(group, choice, avoid);
+  if (!base.option) return [];
+  const split = choice.split?.[group.key] || {};
+  const out = [];
+  let used = 0;
+  for (const o of group.options) {
+    if (o.key === base.option.key) continue;
+    const n = Math.min(Math.max(0, Number(split[o.key]) || 0), count - used);
+    if (n <= 0 || (optionAvoided(o, avoid) && !choice.allow?.[group.key])) continue;
+    out.push({ option: o, count: n });
+    used += n;
+  }
+  return [{ option: base.option, count: count - used }, ...out].filter(x => x.count > 0);
+}
+
+// Un tocco su un'alternativa: le passa una porzione presa da quella della tendina; se non ne restano, la azzera.
+export function moveOne(group, choice = {}, count = 0, optionKey, avoid = null) {
+  const base = slotChoice(group, choice, avoid);
+  const split = { ...(choice.split?.[group.key] || {}) };
+  if (!base.option || optionKey === base.option.key) { delete split[optionKey]; return {}; }
+  const left = splitPlan(group, choice, count, avoid).find(x => x.option.key === base.option.key)?.count || 0;
+  if (left > 0) split[optionKey] = (Number(split[optionKey]) || 0) + 1;
+  else delete split[optionKey];
+  return split;
+}
+
 // Selezione di partenza: i pasti indicati (o tutti) con una porzione per ogni giorno in cui capitano.
 export function defaultSelection(slots, onlyMeals = null) {
   const only = onlyMeals ? new Set(onlyMeals.map(mealId)) : null;
@@ -56,10 +86,22 @@ export function selectedPortions(slots, selection, avoid = null) {
   for (const s of slots) {
     const choice = selection[s.key];
     const count = Math.min(choice?.count || 0, s.days.length);
+    // Per ogni riga, l'elenco delle opzioni porzione per porzione (prima quella della tendina, poi le alternative).
+    const perGroup = s.meal.groups.map(g => {
+      const plan = splitPlan(g, choice, count, avoid);
+      const seq = plan.flatMap(x => Array(x.count).fill(x.option));
+      return { g, seq, base: slotChoice(g, choice, avoid) };
+    });
     for (let i = 0; i < count; i++) {
       out.push({ day: s.days[i], slot: s.key, mealKey: s.meal.key, mealName: s.name, order: s.order,
-        components: s.meal.groups.flatMap(g => slotChoice(g, choice, avoid).components),
-        incomplete: s.meal.groups.some(g => slotChoice(g, choice, avoid).blocked) });
+        components: perGroup.flatMap(({ g, seq, base }) => {
+          const o = seq[i];
+          if (!o || o.key === base.option?.key) return base.components;
+          const grams = { ...(choice.grams || {}) };
+          delete grams[g.key];
+          return slotChoice(g, { ...choice, grams, picks: { ...(choice.picks || {}), [g.key]: o.key }, allow: { ...(choice.allow || {}), [g.key]: true } }, avoid).components;
+        }),
+        incomplete: perGroup.some(x => x.base.blocked) });
     }
   }
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.order - b.order);

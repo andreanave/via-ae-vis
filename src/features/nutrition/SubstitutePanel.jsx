@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getFood, searchFoods } from "../../lib/foodApi.js";
-import { contentWords, matchFood, scoreCandidate } from "../../lib/foodMatch.js";
+import { GENERIC, contentWords, matchFood, scoreCandidate, searchQueries } from "../../lib/foodMatch.js";
 import { linkAlternative, loadAlternatives } from "../../lib/foodAlternatives.js";
 import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, mainMacro, suggestionQueries } from "../../lib/substitution.js";
 
@@ -171,7 +171,7 @@ function mainBy(ref) {
 
 // Quando l'alimento del piano non si abbina con sicurezza: l'atleta sceglie la voce del catalogo che gli corrisponde.
 function PickReference({ name, onPick }) {
-  const [q, setQ] = useState(contentWords(name).join(" "));
+  const [q, setQ] = useState(searchQueries(name)[0] ?? contentWords(name).join(" "));
   const [rows, setRows] = useState(null);
   useEffect(() => {
     if (q.trim().length < 2) { setRows(null); return; }
@@ -180,7 +180,7 @@ function PickReference({ name, onPick }) {
     const run = async () => {
       let r = await searchFoods(q.trim(), 10);
       if (!r?.length) {
-        const words = contentWords(q).filter(w => w.length > 2).reverse();
+        const words = contentWords(q).filter(w => w.length > 2 && !GENERIC.has(w)).reverse();
         const seen = new Set();
         r = (await Promise.all(words.map(w => searchFoods(w, 8).catch(() => [])))).flat().filter(f => !seen.has(f.id) && seen.add(f.id));
       }

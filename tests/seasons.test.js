@@ -16,4 +16,9 @@ describe("frutta di stagione e porzione divisa", () => {
   it("frutto non in tabella: porzione standard", () => {
     expect(splitPortion(["Arancia"], table)[0]).toMatchObject({ grams: 150, fromTable: false });
   });
+  it("senza tabella valgono i grammi del piano: 200 g in due restano 200 g (revisione 6/12)", () => {
+    expect(splitPortion(["Arancia", "Ananas"], null, 1, 200).map(p => p.grams)).toEqual([100, 100]);
+    expect(splitPortion(["Arancia", "Ananas", "Pera"], null, 1, 200).reduce((n, p) => n + p.grams, 0)).toBe(200);
+    expect(splitPortion(["Arancia"], null)[0]).toMatchObject({ grams: 150, estimate: true });
+  });
 });

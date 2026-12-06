@@ -6,6 +6,7 @@ import { todayIso } from "../../lib/format.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { planForDay } from "../../lib/trainingRotation.js";
 import { loadEntries, loadSettings, loadWeekly } from "../checkin/checkinApi.js";
+import { dayProgress } from "../../lib/dayReport.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, loadMealLogs } from "../nutrition/mealLogApi.js";
 import { useTrainingData } from "../training/useTrainingData.js";
@@ -40,10 +41,11 @@ export function useAthleteDay(athleteId) {
       if (config) {
         const end = weekEndFor(day, config.weekday);
         const [rows, weekly] = await Promise.all([loadEntries(athleteId, day, day), loadWeekly(athleteId, end)]);
-        const today = Object.fromEntries(rows.map(r => [r.moment, r]));
+        // Fatto = tutte le voci obbligatorie del momento compilate (le note e le voci a parole sono facoltative).
+        const m = dayProgress(config, rows, "morning"), e = dayProgress(config, rows, "evening");
         checkin = {
-          morning: { enabled: config.morning.length > 0, done: today.morning?.status === "done" },
-          evening: { enabled: config.evening.length > 0, done: today.evening?.status === "done" },
+          morning: { enabled: m.total > 0, done: m.done, answered: m.answered, total: m.total, rows },
+          evening: { enabled: e.total > 0, done: e.done, answered: e.answered, total: e.total, rows },
           // Il settimanale compare nel giorno di consegna, o prima se l'atleta ha già iniziato la bozza.
           weekly: { enabled: config.weekly.length > 0 && (end === day || weekly?.status === "draft"), done: weekly?.status === "confirmed" },
         };
@@ -53,7 +55,7 @@ export function useAthleteDay(athleteId) {
       if (trusted && session?.user?.id === athleteId) {
         try { syncSupplementPushes(athleteId, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ }
       }
-      if (active) setState({ links, plan, checkin, logs, times, modules: new Set(links.flatMap(l => l.modules || [])) });
+      if (active) setState({ links, plan, config, checkin, logs, times, modules: new Set(links.flatMap(l => l.modules || [])) });
     })().catch(() => active && setState(s => s || { links: [], plan: null, checkin: null, logs: [], times: {}, modules: new Set() }));
     return () => { active = false; };
   }, [athleteId, version]);
@@ -71,5 +73,5 @@ export function useAthleteDay(athleteId) {
   }
 
   const day = state ? buildDay({ content: state.plan?.content || null, times: state.times, training: trainingItem, checkin: state.checkin, logs: state.logs, overrides: training?.overrides || [] }) : null;
-  return { loading: !state, ...state, day, reload };
+  return { loading: !state, ...state, day, reload, trainingItem, training };
 }

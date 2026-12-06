@@ -35,7 +35,7 @@ export default function SupplementReminder({ items, actor, plan, logs, reload })
     try {
       for (const s of list) {
         if (done) await saveMealLog({ athleteId: actor.id, day: todayIso(), kind: "supplement", key: s.supplementKey, name: s.title, planId: plan?.id });
-        else { const log = logs.find(l => l.kind === "supplement" && l.item_key === s.supplementKey); if (log) await deleteMealLog(log.id); }
+        else { const log = logs.find(l => l.kind === "supplement" && l.item_key === (s.logKey || s.supplementKey)); if (log) await deleteMealLog(log.id); }
       }
       reload();
     } finally { setBusy(null); }

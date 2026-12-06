@@ -1065,8 +1065,8 @@ input[type="file"]::file-selector-button:hover { border-color: var(--border-stro
 
 /* Seduta: riscaldamento calcolato, regolazioni macchinario, nota per esercizio */
 .warmup { display: grid; gap: 0.35rem; padding: 0.75rem 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); }
-.warmup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 1.05rem; }
-.warmup-list li::before { content: "↗ "; color: var(--text-2); }
+/* Riscaldamento confermabile (6/12): stesse righe delle serie, senza la colonna "volta scorsa". */
+.set-table .set-row.warmup-row { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) var(--tap-gym); }
 .machine { display: grid; gap: 0.35rem; }
 .machine label { display: inline-flex; align-items: center; gap: 0.35rem; }
 .machine-btn, .ex-note-btn { justify-self: start; display: inline-flex; align-items: center; gap: 0.35rem; }

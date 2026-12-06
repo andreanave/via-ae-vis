@@ -94,7 +94,7 @@ export async function loadWorkouts(athleteId, limit = 40) {
 }
 
 export async function loadOverrides(athleteId, from) {
-  const { data, error } = await supabase.from("schedule_overrides").select("day, kind, day_type, like_day, source").eq("athlete_id", athleteId).gte("day", from);
+  const { data, error } = await supabase.from("schedule_overrides").select("day, kind, day_type, like_day, source, prev").eq("athlete_id", athleteId).gte("day", from);
   if (error) throw error;
   return data || [];
 }

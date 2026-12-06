@@ -6,7 +6,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, CalendarDays, ChartColumn, ChartLine, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, CalendarDays, ChartLine, ClipboardList, House, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -31,7 +31,7 @@ function useAthleteModules(athleteId, enabled) {
 
 // Le quattro schede dell'atleta, da sinistra a destra come nel vocale del 30/11.
 const TABS = [
-  { to: "/", label: "Report", icon: ChartColumn, end: true },
+  { to: "/", label: "Oggi", icon: House, end: true },
   { to: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training" },
   { to: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition" },
   { to: "/messaggi", label: "Chat", icon: MessageCircle },
@@ -78,6 +78,7 @@ export default function AppShell() {
     ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
   ];
   const athleteExtra = [
+    { to: "/report", label: "Report", icon: ClipboardList },
     { to: "/andamento", label: "Andamento", icon: ChartLine },
     { to: "/cucina", label: "Cucina", icon: CookingPot },
   ];
