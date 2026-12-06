@@ -81,3 +81,26 @@ export async function unlinkGroup(linkId) {
   const { error } = await supabase.from("telegram_groups").delete().eq("care_link_id", linkId);
   if (error) throw error;
 }
+
+// Google Calendar collegato direttamente (edge function "google").
+export async function googleInfo() {
+  try {
+    const res = await fetch(`${FUNCTIONS_URL}/google?azione=info`);
+    return res.ok ? await res.json() : { configured: false };
+  } catch { return { configured: false }; }
+}
+export async function loadGoogle() {
+  const { data, error } = await supabase.from("google_accounts").select("linked_at, last_sync_at, last_error").maybeSingle();
+  if (error) throw error;
+  return data;
+}
+// Porta a Google per il permesso; al ritorno l'app si riapre su Collegamenti con ?google=esito.
+export async function startGoogle() {
+  const { data, error } = await supabase.rpc("google_oauth_state");
+  if (error) throw error;
+  window.location.assign(`${FUNCTIONS_URL}/google?azione=avvia&s=${data}`);
+}
+export async function removeGoogle() {
+  const { error } = await supabase.from("google_accounts").delete().not("user_id", "is", null);
+  if (error) throw error;
+}
