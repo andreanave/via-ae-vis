@@ -328,7 +328,7 @@ export default function MealPage() {
               {swappable(planOption(group)) && (
                 <>
                   <h3 className="ios-header"><ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" /> Un altro alimento</h3>
-                  <SubstitutePanel inSheet component={planOption(group).components[0]} grams={componentGrams(planOption(group).components[0])}
+                  <SubstitutePanel inSheet mealName={meal.name} athleteId={actor.id} component={planOption(group).components[0]} grams={componentGrams(planOption(group).components[0])}
                     onClose={() => setOpen(null)}
                     onPick={sw => { setChoice(group.key, { custom: { ...sw, optionKey: planOption(group).key } }); setOpen(null); }} />
                 </>
