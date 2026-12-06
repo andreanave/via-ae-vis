@@ -110,3 +110,53 @@ div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr);
   .content.athlete-content:has(> .home-profile) .hf-band .hf-actions .icon-btn { width: 44px; height: 44px; }
   .content.athlete-content:has(> .home-profile) .hf-band:has(.hf-actions) h1 { padding-right: 0; }
 }
+
+/* Integratori: dose divisa e integrazione per l'allenamento nella seduta */
+.supp-sheet .supp-block { margin: 0; }
+.supp-head .ios-label { flex: 1; min-width: 0; }
+.supp-split select { min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; padding: 0 0.5rem; }
+.supp-row { gap: 0.75rem; }
+.supp-row .ios-label { flex: 1; min-width: 0; }
+.supp-time { flex: none; min-width: 4.5rem; font-weight: 600; }
+input.supp-time { width: 6.75rem; min-height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 16px; padding: 0 0.4rem; }
+.gym-supps { display: grid; gap: 0.4rem; padding: 0.7rem 0.85rem; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); }
+.gym-supps-title { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-2); }
+.gym-supps ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.gym-supp { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 48px; padding: 0.3rem 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gym-supp .ios-tick.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.gym-supp-text { display: grid; min-width: 0; }
+.gym-supp-text small { font-size: 0.78rem; color: var(--text-2); }
+.gym-supp.on strong { text-decoration: line-through; color: var(--text-2); }
+
+/* Frutta e verdura di stagione */
+.produce { display: grid; gap: 0.5rem; }
+.produce-current { border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); gap: 0.6rem; }
+.produce-quick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.produce-quick .chip { min-height: 40px; font-size: 0.88rem; }
+.produce-quick .chip.more { border-style: dashed; color: var(--text-2); }
+.produce-sheet .seg { overflow-x: auto; }
+.produce-list .ios-row { width: 100%; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.produce-list .ios-row .ios-label { flex: 1; }
+.produce-list .ios-row:disabled { opacity: 0.4; }
+.produce-preview { margin: 0; font-weight: 600; text-align: center; }
+.produce-sheet .seg-btn { white-space: nowrap; font-size: 0.85rem; padding-inline: 0.4rem; }
+
+/* Catalogo: collega un prodotto come alternativa a un alimento del piano */
+.link-plan { display: grid; gap: 0.5rem; margin-top: 1rem; padding: 0.85rem 1rem; border-radius: 14px; background: var(--surface-2); }
+.link-plan select { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; padding: 0 0.6rem; }
+
+/* Crudo e cotto: tendina e porzioni prese */
+.cook-quick { display: grid; gap: 0.6rem; }
+.cook-quick-row { display: flex; gap: 0.5rem; }
+.cook-quick-row select { flex: 1; min-width: 0; min-height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; padding: 0 0.7rem; }
+.cook-item { display: grid; background: var(--surface); }
+.cook-portions { display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem 0.75rem; }
+.cook-portions .num { flex: 1; font-size: 0.85rem; color: var(--text-2); }
+select.ios-select { appearance: none; -webkit-appearance: none; text-align: right; text-align-last: right; background: transparent; border: 0; color: var(--text-2); font: inherit; font-size: 16px; max-width: 60%; cursor: pointer; }
+
+/* Meal prep e spesa: meno righe nella scelta degli alimenti */
+.mp-food.compact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.mp-grams { display: inline-flex; align-items: center; gap: 0.25rem; }
+.mp-grams input { width: 4.25rem; min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; padding: 0 0.4rem; }
+.mp-grams span { font-size: 0.85rem; color: var(--text-2); }
+.mp-fixed-line { margin: 0.25rem 0 0; font-size: 0.82rem; color: var(--text-2); }

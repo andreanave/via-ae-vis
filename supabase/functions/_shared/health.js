@@ -1,7 +1,7 @@
 // Normalizza i dati che arrivano dalle app salute del telefono in campioni { metric, value, at, day, source }.
 // JavaScript semplice: lo usa l'edge function "salute" (Deno) e lo provano i test (vitest).
 // Formati accettati:
-//  1. Semplice (Comandi rapidi di iPhone o prove a mano):
+//  1. Semplice (Comandi rapidi di iPhone, gratis, o prove a mano):
 //     { "steps": 8123, "weight": 81.2, "sleep_hours": 7.5, "date": "2026-12-05" }
 //     oppure { "samples": [{ "metric": "steps", "value": 8123, "at": "2026-12-05T20:00:00+01:00" }] }
 //  2. Health Auto Export (iPhone, Apple Salute): { "data": { "metrics": [{ "name": "step_count", "units": "count", "data": [{ "date": "2026-12-05 00:00:00 +0100", "qty": 8123 }] }] } }
@@ -98,7 +98,16 @@ function fromSimple(payload) {
   }
   // Valori del giorno: un campione per metrica, alle 00:00 del giorno (reinviare lo stesso giorno lo aggiorna).
   const day = String(payload.date || payload.day || "").slice(0, 10) || dayOf(new Date().toISOString());
-  return METRICS.filter(k => payload[k] != null && payload[k] !== "").map(k => sample(k, String(payload[k]).replace(",", "."), day, src));
+  return METRICS.filter(k => payload[k] != null && payload[k] !== "").map(k => sample(k, looseNumber(k, payload[k]), day, src));
+}
+
+// Comandi rapidi di iPhone a volte mandano il valore come testo con unità e virgola ("81,2 kg", "8.123 passi").
+export function looseNumber(metric, v) {
+  if (typeof v === "number") return v;
+  const t = String(v).match(/-?\d[\d.,]*/)?.[0];
+  if (!t) return null;
+  if (metric === "steps") return Number(t.split(/[.,]/)[0].length <= 3 && /^\d{1,3}([.,]\d{3})+$/.test(t) ? t.replace(/[.,]/g, "") : t.replace(",", "."));
+  return Number(t.includes(",") && t.includes(".") ? t.replace(/\./g, "").replace(",", ".") : t.replace(",", "."));
 }
 
 export function normalizeHealth(payload) {

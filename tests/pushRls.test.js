@@ -123,7 +123,9 @@ describe("fine recupero", () => {
 });
 
 describe("integratori all'ora", () => {
-  const items = secs => JSON.stringify(secs.map(([key, s]) => ({ day: new Date().toISOString().slice(0, 10), key, due: new Date(Date.now() + s * 1000).toISOString() })));
+  // Un solo istante di partenza: con Date.now() per voce, due voci "alla stessa ora" potevano
+  // differire di 1 ms e finire in due gruppi (test instabile in CI).
+  const items = secs => { const t0 = Date.now(); return JSON.stringify(secs.map(([key, s]) => ({ day: new Date(t0).toISOString().slice(0, 10), key, due: new Date(t0 + s * 1000).toISOString() }))); };
   it("si sincronizzano, partono all'ora raggruppati, saltano quelli presi, una volta sola", async () => {
     await rows("athlete", `select supplement_push_sync('${items([["Omega 3", 1], ["Magnesio", 1], ["Creatina", 1], ["Vitamina D", 3600]])}'::jsonb)`);
     // Riscrivere sostituisce gli orari futuri.

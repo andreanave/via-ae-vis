@@ -124,7 +124,7 @@ export function supplementSchedule({ content, times }, from = new Date(), days =
     // now = inizio giornata: nessun integratore risulta già passato.
     const start = new Date(y, mo - 1, d, 0, 0);
     for (const it of buildDay({ content, date, now: start, times }).items) {
-      if (it.kind !== "supplement") continue;
+      if (it.kind !== "supplement" || it.workout) continue;
       const [h, m] = it.time.split(":").map(Number);
       out.push({ day, key: it.supplementKey, due: zonedInstant(y, mo, d, h, m, timeZone).toISOString() });
     }

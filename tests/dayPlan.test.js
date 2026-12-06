@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseFiberPlan } from "../src/lib/fiber/parseFiber.js";
-import { OTHER_DAY, buildDay, counterpart, effectiveMeal, mealSummary, mealTime, mealTimeKey, pickNow, supplementReminders, timesChosen, toMinutes, weekStart } from "../src/lib/dayPlan.js";
+import { OTHER_DAY, buildDay, counterpart, effectiveMeal, mealSummary, mealTime, mealTimeKey, pickNow, suggestSplit, supplementReminders, timesChosen, toMinutes, weekStart } from "../src/lib/dayPlan.js";
 
 const content = parseFiberPlan(readFileSync("tests/fixtures/fiber-finto.txt", "utf8"), { fileName: "3-Prova-Alimentazione-da-2-Marzo-27.pdf" });
 const monday = new Date("2027-03-08T09:00:00"); // giorno A nel piano finto
@@ -171,5 +171,30 @@ describe("totale dei pasti dati per fatti", async () => {
     const t = total([{ kind: "meal", item_key: pranzo.key, status: "done", choices: {} }], 13, 30);
     expect(t.meals).toBeGreaterThan(t.assumed);
     expect(total([], 13, 30).assumed).toBe(total([], 13, 30).meals);
+  });
+});
+
+describe("integratori divisi e per l'allenamento (prove iPhone 5/12 sera)", () => {
+  const content = {
+    weekPattern: ["A", "A", "A", "A", "A", "A", "A"],
+    dayTypes: [{ key: "A", label: "Allenamento", meals: [{ key: "c", name: "Colazione", groups: [] }, { key: "p", name: "Pranzo", groups: [] }, { key: "s", name: "Cena", groups: [] }] }],
+    supplements: [
+      { name: "Creatina", dose: { qty: 3, unit: "capsula" }, moment: "a colazione" },
+      { name: "EAA", dose: { qty: 1, unit: "misurino" }, moment: "durante l'allenamento" },
+    ],
+  };
+  const date = new Date("2026-12-07T09:00:00");
+  it("una dose divisa in tre diventa tre righe con un terzo ciascuna", () => {
+    const items = buildDay({ content, date, times: { "split:Creatina": ["07:30", "13:00", "20:30"] } }).items.filter(i => i.name === "Creatina");
+    expect(items.map(i => [i.time, i.dose, i.supplementKey])).toEqual([["07:30", "1 capsula", "Creatina#1"], ["13:00", "1 capsula", "Creatina#2"], ["20:30", "1 capsula", "Creatina#3"]]);
+  });
+  it("l'intra-workout non è un promemoria e sparisce nei giorni senza seduta", () => {
+    const day = buildDay({ content, date, training: { kind: "training", label: "A" } });
+    expect(day.items.find(i => i.name === "EAA")?.workout).toBe(true);
+    expect(supplementReminders(day.items, new Date("2026-12-07T23:00:00")).due.map(i => i.name)).toEqual(["Creatina"]);
+    expect(buildDay({ content, date, training: { kind: "rest" } }).items.some(i => i.name === "EAA")).toBe(false);
+  });
+  it("orari proposti: colazione, pranzo e cena", () => {
+    expect(suggestSplit(3, [{ name: "Colazione", time: "08:00" }, { name: "Pranzo", time: "13:30" }, { name: "Cena", time: "21:00" }])).toEqual(["08:00", "13:30", "21:00"]);
   });
 });

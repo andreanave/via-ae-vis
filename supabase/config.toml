@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.avvisi]
 verify_jwt = false
+
+[functions.google]
+verify_jwt = false

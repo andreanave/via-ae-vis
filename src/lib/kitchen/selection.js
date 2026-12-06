@@ -1,7 +1,7 @@
 // Scelta dei pasti per meal prep e spesa: l'atleta decide quali pasti, quante porzioni e quali alimenti
 // (tra le alternative del piano, con la quantità). Se non sceglie, vale la prima riga della dieta.
 import { componentGrams } from "../substitution.js";
-import { aisleOf, formatBuy, AISLES } from "./shopping.js";
+import { aisleOf, buyText, AISLES } from "./shopping.js";
 import { planDays } from "./planDays.js";
 import { foodKey, yieldInfo } from "./yields.js";
 import { optionAvoided } from "./avoid.js";
@@ -97,15 +97,16 @@ export function shoppingFromPortions(portions, supplements = []) {
   const add = (name, qty, unit, size = null, aisle = null) => {
     if (!name || !(Number(qty) > 0)) return;
     const id = `${foodKey(name)}|${unit || ""}${size ? `:${size}` : ""}`;
-    const e = byId.get(id) || { id, name, qty: 0, unit, size, aisle: aisle || aisleOf(name), uses: 0 };
+    const e = byId.get(id) || { id, name, qty: 0, unit, size, aisle: aisle || aisleOf(name), uses: 0, each: new Set() };
     e.qty += Number(qty);
     e.uses += 1;
+    e.each.add(Number(qty));
     byId.set(id, e);
   };
   for (const p of portions) for (const c of p.components) add(c.name, c.qty, c.unit, c.size || null);
   for (const s of supplements) if (s.dose) add(s.name, s.dose.qty, s.dose.unit, null, "integratori");
   const order = Object.fromEntries(AISLES.map(([k], i) => [k, i]));
   return [...byId.values()]
-    .map(e => ({ ...e, text: formatBuy(e.qty, e.unit, e.size) }))
+    .map(({ each, ...e }) => ({ ...e, text: buyText({ ...e, each }) }))
     .sort((a, b) => order[a.aisle] - order[b.aisle] || a.name.localeCompare(b.name, "it"));
 }
