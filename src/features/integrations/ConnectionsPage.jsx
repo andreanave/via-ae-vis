@@ -10,8 +10,9 @@ import {
 } from "../../lib/push.js";
 import {
   confirmGroup, groupCode, loadAthleteGroups, loadConnections, loadHealthDays, loadMyGroups, newToken, removeConnection, telegramCode,
-  telegramInfo, unlinkGroup,
+  telegramInfo, unlinkGroup, googleInfo, loadGoogle, removeGoogle, startGoogle,
 } from "./connectionsApi.js";
+import { useSearchParams } from "react-router-dom";
 
 const when = t => (t ? new Date(t).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null);
 
@@ -212,6 +213,64 @@ function MyGroupsCard({ athleteId }) {
   );
 }
 
+const GOOGLE_RESULT = {
+  ok: ["success", "Google Calendar collegato: tra pochi secondi trovi il calendario «Via ae Vis» con i tuoi appuntamenti."],
+  annullato: ["", "Collegamento a Google annullato."],
+  scaduto: ["error", "Il collegamento è scaduto: riprova."],
+  errore: ["error", "Google non ha completato il collegamento. Riprova tra poco."],
+  "non-configurato": ["error", "Google Calendar non è ancora attivo sul server."],
+};
+
+// Google Calendar collegato direttamente: aggiornato pochi secondi dopo ogni modifica.
+function GoogleCard({ isPro }) {
+  const [info, setInfo] = useState(null);
+  const [acc, setAcc] = useState(undefined);
+  const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [result, setResult] = useState(params.get("google"));
+  const refresh = useCallback(() => loadGoogle().then(setAcc).catch(() => setAcc(null)), []);
+  useEffect(() => { googleInfo().then(setInfo); refresh(); }, [refresh]);
+  useEffect(() => { if (params.get("google")) setParams({}, { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Subito dopo il collegamento il primo invio arriva in pochi secondi.
+  useEffect(() => {
+    if (!acc || acc.last_sync_at || acc.last_error) return undefined;
+    const id = setInterval(refresh, 4000);
+    return () => clearInterval(id);
+  }, [acc, refresh]);
+  if (!info?.configured && !acc) return null;
+  const [tone, text] = GOOGLE_RESULT[result] || [];
+  return (
+    <section className="hf-card conn-card" aria-labelledby="conn-google">
+      <div className="conn-head">
+        <CalendarDays strokeWidth={1.6} aria-hidden="true" />
+        <h2 id="conn-google" className="hf-card-title">Google Calendar</h2>
+        <span className={`conn-state${acc ? " on" : ""}`}>{acc === undefined ? "…" : acc ? "Collegato" : "Non collegato"}</span>
+      </div>
+      <p className="muted">
+        {isPro ? "Gli appuntamenti dell'agenda" : "Gli appuntamenti con il coach"} finiscono in un calendario «Via ae Vis» del tuo Google pochi secondi dopo ogni modifica.
+        Solo orario e titolo{isPro ? ", senza nomi degli atleti né note" : ""}. L'app tocca solo quel calendario; le modifiche si fanno qui.
+      </p>
+      {text && <div className={`notice${tone ? ` ${tone}` : ""}`} role="status">{text}</div>}
+      {acc && (
+        <p>Collegato il {when(acc.linked_at)}.{" "}
+          {acc.last_error ? "Ultimo invio non riuscito: riprovo alla prossima modifica."
+            : acc.last_sync_at ? `Ultimo aggiornamento: ${when(acc.last_sync_at)}.` : "Primo invio in corso…"}</p>
+      )}
+      <div className="conn-actions">
+        {acc ? (
+          <button type="button" className="btn ghost" disabled={busy}
+            onClick={async () => { setBusy(true); setResult(null); try { await removeGoogle(); } catch { /* */ } await refresh(); setBusy(false); }}>Scollega</button>
+        ) : (
+          <button type="button" className="btn lg block" disabled={busy}
+            onClick={async () => { setBusy(true); try { await startGoogle(); } catch { setResult("errore"); setBusy(false); } }}>Collega Google Calendar</button>
+        )}
+      </div>
+      {acc && <p className="muted small">Scollegando, il calendario «Via ae Vis» resta su Google ma non si aggiorna più: puoi cancellarlo da Google Calendar. Il permesso si toglie anche da myaccount.google.com, Sicurezza, App di terze parti.</p>}
+      {!acc && <p className="muted small">Google ti dirà che l'app non è verificata: tocca «Avanzate» e poi «Continua».</p>}
+    </section>
+  );
+}
+
 export default function ConnectionsPage() {
   const actor = useActor();
   const isPro = actor.role === "professional" || actor.isMaster;
@@ -314,6 +373,8 @@ export default function ConnectionsPage() {
           {isPro && <GroupsCard coachId={actor.id} bot={bot} tgLinked={tgLinked} />}
           {!isPro && !actor.assisting && <MyGroupsCard athleteId={actor.id} />}
 
+          <GoogleCard isPro={isPro} />
+
           {/* ---------------------------------------------------------------- Calendario */}
           <section className="hf-card conn-card" aria-labelledby="conn-cal">
             <div className="conn-head">
@@ -324,7 +385,7 @@ export default function ConnectionsPage() {
             <p className="muted">
               {isPro ? "Gli appuntamenti dell'agenda compaiono in Google Calendar, nel Calendario di iPhone o in Outlook: solo orario e titolo, senza nomi degli atleti né note."
                 : "Gli appuntamenti con il coach compaiono in Google Calendar o nel Calendario di iPhone."}
-              {" "}Il calendario si aggiorna da solo (Google ogni qualche ora). Le modifiche si fanno qui nell'app.
+              {" "}Il calendario si aggiorna da solo: su iPhone anche ogni 15 minuti, su Google solo ogni 8-24 ore (per Google usa il collegamento qui sopra). Le modifiche si fanno qui nell'app.
             </p>
             {calToken ? (
               <>

@@ -1,6 +1,6 @@
 name: Pubblica le edge functions
 
-# Pubblica supabase/functions (telegram, calendario, salute, avvisi) sul progetto Supabase.
+# Pubblica supabase/functions (telegram, calendario, salute, avvisi, google) sul progetto Supabase.
 # Le chiavi VAPID delle notifiche push le crea la action la prima volta e restano solo tra i segreti di Supabase.
 # Usa il segreto SUPABASE_ACCESS_TOKEN dell'ambiente "produzione" (solo dal branch main).
 # Facoltativo, per il bot: TELEGRAM_BOT_TOKEN (il token che dà @BotFather). Se c'è, la action lo passa
@@ -32,7 +32,7 @@ jobs:
           version: 3.5.0
       - name: Pubblica le functions
         run: |
-          for f in telegram calendario salute avvisi; do
+          for f in telegram calendario salute avvisi google; do
             supabase functions deploy "$f" --project-ref "$PROJECT_REF" --use-api --yes
           done
       - uses: actions/setup-node@v4
