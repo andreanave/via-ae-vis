@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, MessageSquareText, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, MessageSquareText, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials } from "../../lib/format.js";
@@ -13,6 +13,8 @@ import CoachCharts from "../progress/CoachCharts.jsx";
 import ToAnswer from "./ToAnswer.jsx";
 import Chat from "../messages/Chat.jsx";
 import Sheet from "../../ui/Sheet.jsx";
+import CoachSetup from "../onboarding/CoachSetup.jsx";
+import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -40,6 +42,8 @@ export default function AthleteCard() {
   const [sheet, setSheet] = useState(null); // null | "note" | "ask"
   // /atleti/ID?apri=note (dall'agenda): apre subito note e promemoria.
   const [checkinVersion, setCheckinVersion] = useState(0);
+  const [intake, setIntake] = useState(null);
+  const [intakeVersion, setIntakeVersion] = useState(0);
   const [params, setParams] = useSearchParams();
   const askedOpen = params.get("apri");
   useEffect(() => { if (askedOpen === "note") setSheet("note"); }, [id, askedOpen]);
@@ -48,19 +52,21 @@ export default function AthleteCard() {
     let active = true;
     Promise.all([
       supabase.from("profiles").select("id, full_name").eq("id", id).maybeSingle(),
-      supabase.from("care_links").select("id, modules, telegram_url, started_at")
+      supabase.from("care_links").select("id, modules, telegram_url, started_at, setup_done_at")
         .eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
       supabase.from("coach_notes").select("body").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
-    ]).then(([p, l, n]) => {
+      supabase.from("athlete_intakes").select("id, form, answers, status, submitted_at").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
+    ]).then(([p, l, n, ik]) => {
       if (!active) return;
       setAthlete(p.data || null);
       setLink(l.data || null);
       setTelegram(l.data?.telegram_url || "");
       savedNote.current = n.data?.body || "";
       setNote(savedNote.current);
+      setIntake(ik.data || null);
     });
     return () => { active = false; };
-  }, [id, actor.id]);
+  }, [id, actor.id, intakeVersion]);
 
   const saveNote = async () => {
     if (readOnly || note === savedNote.current) return;
@@ -108,6 +114,11 @@ export default function AthleteCard() {
             <h1>{athlete.full_name || "Atleta"}</h1>
           </div>
           <div className="athlete-head-actions">
+            {link.setup_done_at && intake && (
+              <button type="button" className="btn ghost" onClick={() => setSheet("intake")}>
+                <ClipboardList strokeWidth={1.5} aria-hidden="true" />Anamnesi
+              </button>
+            )}
             <button type="button" className="btn ghost" onClick={() => setSheet("note")}>
               <NotebookPen strokeWidth={1.5} aria-hidden="true" />Note e promemoria
             </button>
@@ -117,6 +128,12 @@ export default function AthleteCard() {
           </div>
         </div>
       </div>
+
+      {!link.setup_done_at && (
+        <CoachSetup athleteId={id} athleteName={athlete.full_name} link={link} actorId={actor.id} readOnly={readOnly}
+          refreshKey={`${checkinVersion}-${current}-${sheet}`} onOpenSection={open} onOpenAsk={() => setSheet("ask")}
+          onFinished={() => { setLink({ ...link, setup_done_at: new Date().toISOString() }); setIntakeVersion(v => v + 1); }} />
+      )}
 
       <nav aria-label="Sezioni della scheda" className="subnav">
         {sections.map(x => (
@@ -169,6 +186,13 @@ export default function AthleteCard() {
         <CheckinSettingsEditor athleteId={id} readOnly={readOnly}
           onSaved={() => setCheckinVersion(v => v + 1)} />
       </Sheet>
+
+      {intake && (
+        <Sheet open={sheet === "intake"} onClose={() => setSheet(null)} title="Scheda anamnestica" wide>
+          <IntakeAnswers intake={intake} athleteId={id} actorId={actor.id} readOnly={readOnly}
+            canNutrition={link.modules.includes("nutrition")} onChanged={() => { setSheet(null); setIntakeVersion(v => v + 1); }} />
+        </Sheet>
+      )}
 
       <Sheet open={sheet === "note"} onClose={() => setSheet(null)} title="Note e promemoria">
         <div className="stack" style={{ gap: "1.5rem" }}>
