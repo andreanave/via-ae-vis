@@ -107,7 +107,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
     choose(o);
   };
   const choose = o => onPick({
-    foodId: o.food.id, versionId: o.food.version_id || null, name: foodLabel(o.food), grams: o.grams, unit: "g", by: o.by,
+    foodId: o.food.id, versionId: o.food.version_id || null, source: o.food.source || null, name: foodLabel(o.food), grams: o.grams, unit: "g", by: o.by,
     per100: per100Of(o.food), replaces: { name: component.name, grams, per100: ref.per100, refName: ref.food.name },
   });
 

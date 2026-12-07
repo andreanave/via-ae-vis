@@ -16,6 +16,8 @@ import { roundGrams } from "./substitution.js";
 const KEYS = ["carbs_g", "protein_g", "fat_g", "kcal"];
 // Priorità del metodo: carboidrati, proteine, grassi, poi calorie (che seguono dagli altri tre).
 const WEIGHT = { carbs_g: 1.2, protein_g: 1.1, fat_g: 1, kcal: 0.5 };
+// Peso del "resta vicino al piano": raddoppiare una quantità costa quanto mezzo fuori tolleranza.
+const PREFER = 0.25;
 const num = v => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
 
 // Valori di una quantità.
@@ -47,13 +49,16 @@ export function solve(items, base, target, passes = 60) {
     for (let j = 0; j < items.length; j++) {
       const per = items[j].per100;
       const others = add(tot(), amountOf(per, g[j]), -1);
-      // Minimo di Σ w (others + x·per/100 − target)² / tol² in x.
+      // Minimo di Σ w (others + x·per/100 − target)² / tol² in x, più (se c'è) un piccolo costo per allontanarsi
+      // dalla quantità del piano: fra tante soluzioni vince quella che cambia meno le cose (modifiche semplici).
       let num0 = 0, den = 0;
       for (const k of KEYS) {
         const a = num(per[k]) / 100, r = num(others[k]) - num(target[k]);
         const w = WEIGHT[k] / TOLERANCE[k] ** 2;
         num0 += w * a * r; den += w * a * a;
       }
+      const pref = items[j].prefer;
+      if (pref > 0) { const mu = PREFER / Math.max(pref, 10) ** 2; num0 -= mu * pref; den += mu; }
       if (den > 0) g[j] = Math.min(items[j].hi, Math.max(items[j].lo, -num0 / den));
     }
   }
@@ -117,8 +122,10 @@ const COMPOSE_START = { carbs: 100, protein: 120, fat: 10, veg: 200, fruit: 150,
 
 export function composeMeal(items, target) {
   const list = items.map(i => {
-    const [lo, hi] = i.fixed ? [i.grams, i.grams] : i.bounds || COMPOSE_BOUNDS[i.role] || [0, 300];
-    return { ...i, lo, hi, grams: i.grams ?? COMPOSE_START[i.role] ?? 100 };
+    // Alimento preso dal piano (prefer = grammi del piano): si muove attorno a quella quantità.
+    const around = i.prefer > 0 ? (ACCESSORY.has(i.role) ? [0, i.prefer * 2] : [i.prefer * 0.25, i.prefer * 2]) : null;
+    const [lo, hi] = i.fixed ? [i.grams, i.grams] : i.bounds || around || COMPOSE_BOUNDS[i.role] || [0, 300];
+    return { ...i, lo, hi, grams: i.grams ?? i.prefer ?? COMPOSE_START[i.role] ?? 100 };
   });
   // La verdura non si usa per inseguire i carboidrati: resta alla sua porzione.
   const solveFor = list.filter(i => i.role !== "veg" && !i.fixed);

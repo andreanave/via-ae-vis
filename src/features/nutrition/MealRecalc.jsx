@@ -95,10 +95,35 @@ export function RecalibrateCard({ groups, chosen, swaps, disabled, onApply }) {
  * le grammature che centrano il target del pasto nel piano. Una quantità toccata a mano resta bloccata.
  * target: { carbs_g, protein_g, fat_g, kcal }; initial: pasto composto già salvato (o null).
  */
-export function MealComposer({ target, initial, onSave, busy }) {
+// Alimenti del pasto del piano come punto di partenza del compositore: quelli in grammi, con i valori del catalogo.
+// Frutta e verdura restano alla loro quantità, gli altri si muovono attorno alla quantità del piano.
+export async function planSeed(groups, chosen) {
+  const comps = groups.flatMap(g => (freeTextGroup(g) ? [] : chosen(g).components.map(c => ({ c, g, sw: chosen(g).custom || null }))))
+    .filter(({ c }) => componentGrams(c) !== null && !noSwap(c.name));
+  const missing = [];
+  const rows = await Promise.all(comps.map(async ({ c, g, sw }) => {
+    // Un alimento già sostituito porta con sé i suoi valori; gli altri si cercano nel catalogo.
+    const ref = sw ? { food: { id: sw.foodId, version_id: sw.versionId, source: sw.source || null }, per100: sw.per100 } : await reference(c.name);
+    if (!ref) { missing.push(c.name); return null; }
+    const role = slotRole({ groupTitle: groupTitle(g), name: c.name, per100: ref.per100 });
+    const grams = componentGrams(c);
+    const keep = role === "veg" || role === "fruit" || /latte|bevanda/i.test(c.name);
+    return { foodId: ref.food.id, versionId: ref.food.version_id || null, name: c.name, per100: ref.per100, source: ref.food.source, role,
+      ...(keep ? { grams, fixed: true } : { prefer: grams }) };
+  }));
+  return { items: rows.filter(Boolean), missing };
+}
+
+export function MealComposer({ target, initial, onSave, busy, seed = null }) {
   const [items, setItems] = useState(() => (initial?.items || []).map(i => ({ ...i, fixed: true })));
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
+  const [seeding, setSeeding] = useState(false);
+  const [missing, setMissing] = useState([]);
+  const startFromPlan = () => {
+    setSeeding(true);
+    seed().then(r => { setItems(r.items); setMissing(r.missing); }).finally(() => setSeeding(false));
+  };
 
   useEffect(() => {
     if (q.trim().length < 2) { setResults(null); return undefined; }
@@ -132,6 +157,16 @@ export function MealComposer({ target, initial, onSave, busy }) {
         Scegli gli alimenti che vuoi usare: l'app calcola le grammature sul target del pasto. Se una quantità è fissa
         (una pinsa intera, una confezione) scrivila e resta bloccata. La verdura resta alla sua porzione.
       </p>
+      {seed && !items.length && (
+        <button type="button" className="btn secondary" style={{ width: "100%" }} disabled={seeding} onClick={startFromPlan}>
+          {seeding ? "Cerco i valori…" : "Parti dagli alimenti del piano"}
+        </button>
+      )}
+      {missing.length > 0 && (
+        <p className="freq-warn hint" style={{ margin: 0 }}>
+          Non ho trovato nel catalogo: {missing.join(", ")}. Cercalo qui sotto e aggiungilo, se no il calcolo sposta gli altri alimenti.
+        </p>
+      )}
       <input className="input ios-search-input" type="search" placeholder="Aggiungi un alimento" aria-label="Aggiungi un alimento"
         value={q} onChange={e => setQ(e.target.value)} />
       {results && (
@@ -155,7 +190,7 @@ export function MealComposer({ target, initial, onSave, busy }) {
                   <select className="role-select" aria-label={`Ruolo di ${i.name}`} value={i.role} onChange={e => update(i, { role: e.target.value })}>
                     {Object.entries(ROLE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
-                  {" · "}{sourceLabel(i.source)}
+                  {i.source && <>{" · "}{sourceLabel(i.source)}</>}
                 </small>
               </span>
               <input className="input grams-input num" type="number" inputMode="numeric" min="0" max="1000" aria-label={`Grammi di ${i.name}`}
