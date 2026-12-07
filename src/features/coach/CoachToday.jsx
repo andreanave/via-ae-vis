@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
-import { formatDay, todayIso } from "../../lib/format.js";
+import { callName, formatDay, todayIso } from "../../lib/format.js";
+import { useActor } from "../../lib/assist.jsx";
 import Band from "../../ui/Band.jsx";
 
 // Su schermo largo, al posto del riquadro vuoto: la giornata del coach a colpo d'occhio.
 // Numeri dello studio, chi guardare prima e i promemoria in ritardo o di oggi.
 export default function CoachToday({ professionalId, athletes }) {
+  const actor = useActor();
   const [tasks, setTasks] = useState(null);
   const today = todayIso();
 
@@ -29,7 +31,7 @@ export default function CoachToday({ professionalId, athletes }) {
 
   return (
     <div className="coach-today hf-flow">
-      <Band eyebrow={new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })} title={hello}>
+      <Band eyebrow={new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })} title={callName(actor.fullName, actor.nickname) ? `${hello}, ${callName(actor.fullName, actor.nickname)}` : hello}>
         <dl className="coach-stats">
           <div><dt>Atleti</dt><dd className="num">{athletes.length}</dd></div>
           <div><dt>Da leggere</dt><dd className="num">{toRead}</dd><small>{waiting.length} {waiting.length === 1 ? "atleta" : "atleti"}</small></div>

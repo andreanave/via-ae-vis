@@ -4,7 +4,7 @@ import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Dumbbell, Moon, Sen
 import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { newId } from "../../lib/trainingOutbox.js";
-import { todayIso } from "../../lib/format.js";
+import { callName, todayIso } from "../../lib/format.js";
 import { addDays, formatNumber } from "../../lib/checkinMath.js";
 import { cellOf, shortValue } from "../../lib/dayReport.js";
 import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
@@ -98,7 +98,7 @@ export default function TodayHome() {
     <section className="hf-page today-home">
       <header className="hf-band">
         <span className="hf-date">{dateLabel}</span>
-        <h1>{greeting()}{actor.fullName ? `, ${actor.fullName.split(" ")[0]}` : ""}</h1>
+        <h1>{greeting()}{callName(actor.fullName, actor.nickname) ? `, ${callName(actor.fullName, actor.nickname)}` : ""}</h1>
       </header>
 
       <div className="hf-cards">

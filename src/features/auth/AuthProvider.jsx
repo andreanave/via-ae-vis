@@ -23,7 +23,7 @@ export function AuthProvider({ children }) {
     let active = true;
     supabase
       .from("profiles")
-      .select("id, full_name, role, is_master")
+      .select("*")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(({ data }) => { if (active) setProfile(data ?? { id: session.user.id, role: "athlete" }); });

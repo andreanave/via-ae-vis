@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import { Check, ChevronRight, Rocket } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { setupSteps } from "../../lib/intake.js";
+import { callName } from "../../lib/format.js";
 import { finishSetup, loadDefaultForm, loadSetup, sendIntake } from "./setupApi.js";
 import IntakeFormEditor from "./IntakeFormEditor.jsx";
 import IntakeAnswers from "./IntakeAnswers.jsx";
 
 // Riquadro "Avvio" in cima alla scheda dell'atleta finché il coach non lo chiude (Nave 7/12).
 // Ogni riga apre l'editor che c'è già; le spunte si mettono da sole guardando i dati.
-export default function CoachSetup({ athleteId, athleteName, link, actorId, readOnly, refreshKey, onOpenSection, onOpenAsk, onFinished }) {
+export default function CoachSetup({ athleteId, athleteName, athleteNickname, link, actorId, readOnly, refreshKey, onOpenSection, onOpenAsk, onFinished }) {
   const [setup, setSetup] = useState(null);
   const [sheet, setSheet] = useState(null); // null | "send" | "edit" | "answers"
   const [version, setVersion] = useState(0);
@@ -25,7 +26,7 @@ export default function CoachSetup({ athleteId, athleteName, link, actorId, read
 
   if (!setup) return error ? <p className="error">{error}</p> : null;
   const { steps, done, total } = setupSteps({ modules: link.modules, ...setup });
-  const first = (athleteName || "l'atleta").split(" ")[0];
+  const first = callName(athleteName, athleteNickname) || "l'atleta";
   const left = total - done;
 
   const ACTION = {

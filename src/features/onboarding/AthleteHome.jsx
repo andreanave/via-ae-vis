@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useActor } from "../../lib/assist.jsx";
+import { callName } from "../../lib/format.js";
 import TodayHome from "../athlete/TodayHome.jsx";
 import AthleteSetup from "./AthleteSetup.jsx";
 import { loadOpenSetups, loadSetup } from "./setupApi.js";
@@ -23,6 +24,6 @@ export default function AthleteHome() {
 
   if (state === undefined) return <p className="muted center">Caricamento…</p>;
   if (!state) return <TodayHome />;
-  const name = actor.nickname || (actor.fullName || "").split(" ")[0];
+  const name = callName(actor.fullName, actor.nickname);
   return <AthleteSetup name={name} link={state.link} setup={state.setup} />;
 }
