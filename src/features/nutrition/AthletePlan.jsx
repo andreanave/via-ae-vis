@@ -12,7 +12,7 @@ import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit } from "../../lib/dayPlan.js";
+import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
@@ -215,6 +215,14 @@ export default function AthletePlan() {
     setData(d => ({ ...d, times }));
     try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
   };
+  // Orario di un integratore preso tutto insieme: null torna a quello del piano (Nave 7/12).
+  const setSuppTime = async (x, value) => {
+    if (actor.assisting) return;
+    const times = { ...data.times };
+    if (value) times[suppTimeKey(x.name)] = value; else delete times[suppTimeKey(x.name)];
+    setData(d => ({ ...d, times }));
+    try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
+  };
   const takenCount = Object.values(suppToday).filter(i => i.done).length;
   const markSupp = async (item, done) => {
     if (actor.assisting) return;
@@ -322,6 +330,8 @@ export default function AthletePlan() {
                     <div key={r.supplementKey} className="ios-row supp-row">
                       {split && !actor.assisting ? (
                         <input type="time" className="supp-time num" value={r.time} aria-label={`Orario ${i + 1} di ${split.length}`} onChange={e => e.target.value && setSplitTime(x, i, e.target.value)} />
+                      ) : !actor.assisting && !r.workout ? (
+                        <input type="time" className="supp-time num" value={r.time} aria-label={`Orario di ${x.name}`} onChange={e => e.target.value && setSuppTime(x, e.target.value)} />
                       ) : <span className="supp-time num">{r.time}</span>}
                       <span className="ios-label">{r.dose || x.name}{r.part ? <small>{r.part} di {r.parts}</small> : null}</span>
                       {r.done ? (
@@ -333,6 +343,9 @@ export default function AthletePlan() {
                       )}
                     </div>
                   ))}
+                  {!split && !actor.assisting && data.times?.[suppTimeKey(x.name)] && (
+                    <button type="button" className="ios-row supp-reset" onClick={() => setSuppTime(x, null)}>Torna all'orario del piano</button>
+                  )}
                 </section>
               );
             })}

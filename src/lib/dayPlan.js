@@ -27,6 +27,8 @@ export const isWorkoutSupplement = s => /allenament|workout|intra/i.test(`${s?.m
 // Dose divisa in più momenti (es. creatina 3 capsule: una a colazione, una a pranzo, una a cena).
 // Gli orari scelti dall'atleta stanno in day_times sotto "split:<nome>" come elenco di HH:MM.
 export const splitKey = name => `split:${name}`;
+// Orario scelto dall'atleta per un integratore preso tutto insieme (Nave 7/12): "supp:<nome>" in day_times.
+export const suppTimeKey = name => `supp:${name}`;
 export const splitTimes = (times, name) => {
   const t = times?.[splitKey(name)];
   return Array.isArray(t) && t.length > 1 ? t : null;
@@ -152,7 +154,7 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
       if (workout && !trainingDay) continue;
       const split = workout ? null : splitTimes(times, s.name);
       const parts = split ? split.map((t, i) => ({ key: `${s.name}#${i + 1}`, time: t, dose: splitDose(s.dose, split.length), part: i + 1 }))
-        : [{ key: s.name, time: supplementTime(s, meals, trainingTime), dose: s.dose, part: null }];
+        : [{ key: s.name, time: (!workout && /^\d{2}:\d{2}$/.test(times?.[suppTimeKey(s.name)] || "") ? times[suppTimeKey(s.name)] : null) || supplementTime(s, meals, trainingTime), dose: s.dose, part: null }];
       // Dose già presa intera e poi divisa in più momenti (o il contrario): la spunta resta (revisione 6/12).
       const whole = logFor("supplement", s.name)?.status === "done";
       const partsTaken = split ? 0 : logs.filter(l => l.kind === "supplement" && l.status === "done" && l.item_key?.startsWith(`${s.name}#`)).length;

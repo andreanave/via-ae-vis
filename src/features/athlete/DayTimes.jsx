@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useActor } from "../../lib/assist.jsx";
-import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, mealTime, mealTimeKey } from "../../lib/dayPlan.js";
+import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, isWorkoutSupplement, mealTime, mealTimeKey, splitTimes, supplementTime, suppTimeKey } from "../../lib/dayPlan.js";
 import { dayTypeFor } from "../../lib/fiber/planDay.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, saveDayTimes } from "../nutrition/mealLogApi.js";
@@ -13,6 +13,7 @@ export default function DayTimes() {
   const navigate = useNavigate();
   const actor = useActor();
   const [rows, setRows] = useState(null);
+  const [supps, setSupps] = useState([]);
   const [times, setTimes] = useState({});
   const [state, setState] = useState("");
 
@@ -36,6 +37,12 @@ export default function DayTimes() {
         ...(training ? [{ key: "training", label: "Allenamento", def: DEFAULT_TRAINING_TIME }] : []),
         { key: "checkin:evening", label: "Check-out serale", def: CHECKIN_TIMES.evening },
       ]);
+      // Integratori presi tutto insieme: l'orario viene dal piano ("dopo cena"), ma si può spostare (Nave 7/12).
+      // Quelli divisi in più momenti si regolano da Nutrizione › Integrazione; quelli dell'allenamento stanno nella seduta.
+      const mealTimes = (today?.meals || []).map(m => ({ name: m.name, time: mealTime(m, saved) }));
+      const seen = new Set();
+      setSupps((plan?.content.supplements || []).filter(x => x?.name && !isWorkoutSupplement(x) && !seen.has(x.name) && seen.add(x.name))
+        .map(x => ({ key: suppTimeKey(x.name), label: x.name, sub: x.moment || "", def: supplementTime(x, mealTimes, saved.training || DEFAULT_TRAINING_TIME), split: Boolean(splitTimes(saved, x.name)) })));
       setTimes(saved);
     }).catch(() => active && setState("load-error"));
     return () => { active = false; };
@@ -43,7 +50,9 @@ export default function DayTimes() {
 
   const save = async () => {
     setState("saving");
-    const clean = Object.fromEntries(Object.entries(times).filter(([, v]) => /^\d{2}:\d{2}$/.test(v)));
+    // Restano anche le dosi divise ("split:<nome>", elenco di orari): prima si perdevano salvando questa pagina.
+    const ok = v => /^\d{2}:\d{2}$/.test(v);
+    const clean = Object.fromEntries(Object.entries(times).filter(([, v]) => ok(v) || (Array.isArray(v) && v.every(ok))));
     try { await saveDayTimes(actor.id, clean); navigate("/"); } catch { setState("error"); }
   };
 
@@ -61,6 +70,23 @@ export default function DayTimes() {
             </li>
           ))}
         </ul>
+      )}
+      {rows && supps.length > 0 && (
+        <>
+          <h3 className="ios-header">Integratori</h3>
+          <ul className="lines">
+            {supps.map(r => (
+              <li key={r.key}>
+                <label htmlFor={r.key} style={{ flex: 1, display: "grid", gap: 2 }}>{r.label}
+                  {(r.split || r.sub) && <small className="muted">{r.split ? "Diviso in più momenti: gli orari sono in Nutrizione › Integrazione" : r.sub}</small>}</label>
+                {!r.split && (
+                  <input id={r.key} type="time" className="input num" style={{ width: "9.5rem" }} disabled={actor.assisting}
+                    value={times[r.key] || r.def} onChange={e => { setTimes({ ...times, [r.key]: e.target.value }); setState(""); }} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {!actor.assisting && (
         <button type="button" className="btn lg block" onClick={save} disabled={state === "saving"}>
