@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { ChevronDown, Clock } from "lucide-react";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { chosenComponents, planDays, shortDay } from "../../lib/kitchen/planDays.js";
@@ -57,7 +58,8 @@ export default function RecipeIdeas({ k }) {
           </li>
         ))}
       </ul>
-      <p className="muted hint" style={{ margin: 0 }}>Solo alimenti e grammi del piano: spezie, erbe, limone e aceto a piacere. Le ricette dei ricettari arriveranno più avanti.</p>
+      <p className="muted hint" style={{ margin: 0 }}>Solo alimenti e grammi del piano: spezie, erbe, limone e aceto a piacere.</p>
+      {meal && <Link className="btn secondary" to={`/cucina/ricette?giorno=${dayIndex}&pasto=${encodeURIComponent(meal.name)}`}>Ricette del ricettario per {meal.name.toLowerCase()}</Link>}
       {dayIndex === 1 && (
         <TomorrowPanel content={k.content} habits={k.habits} yields={k.yields} preps={k.preps} day={d.day} avoid={k.avoid} compact />
       )}

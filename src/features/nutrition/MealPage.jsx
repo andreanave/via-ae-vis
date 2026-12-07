@@ -6,7 +6,10 @@ import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effective
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { loadDayOverrides } from "../../lib/dayOverrides.js";
-import { loadActivePlan } from "./nutritionApi.js";
+import { loadActivePlan, loadDietNotes } from "./nutritionApi.js";
+import { makeAvoid } from "../../lib/kitchen/avoid.js";
+import { suggestFor } from "../../lib/recipeBook/fit.js";
+import { RecipeDetail, fitNote } from "../kitchen/RecipeBookPage.jsx";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
@@ -57,10 +60,18 @@ export default function MealPage() {
   const [noteOf, setNoteOf] = useState(null); // nota del nutrizionista su un alimento, aperta dalla ⓘ
   const [draftNote, setDraftNote] = useState("");
   const [recipe, setRecipe] = useState(null);
+  const [bookRecipe, setBookRecipe] = useState(null);
+  const [avoid, setAvoid] = useState(undefined); // esclusioni dell'atleta per le ricette del ricettario
   const [portions, setPortions] = useState(1);
   const [busy, setBusy] = useState(false);
   const [composing, setComposing] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    loadDietNotes(actor.id).then(d => active && setAvoid(() => makeAvoid(d))).catch(() => active && setAvoid(null));
+    return () => { active = false; };
+  }, [actor.id]);
 
   useEffect(() => {
     let active = true;
@@ -190,6 +201,8 @@ export default function MealPage() {
   ];
   const components = composed ? composed.items.map(i => ({ name: i.name, qty: i.grams, unit: "g" })) : meal.groups.flatMap(g => chosen(g).components);
   const ideas = recipeIdeas(components);
+  // Dal ricettario: le ricette che si ricalibrano meglio sul target di questo pasto (Nave 7/12).
+  const book = mealTarget && avoid !== undefined ? suggestFor({ target: mealTarget, mealName: meal.name, avoid, limit: 3 }) : [];
   const group = meal.groups.find(g => g.key === open);
 
   return (
@@ -327,6 +340,25 @@ export default function MealPage() {
         </button>
       )}
 
+      {book.length > 0 && (
+        <section className="hf-card recipes" aria-labelledby="ricettario">
+          <div className="hf-head">
+            <span className="hf-head-icon" aria-hidden="true"><ChefHat size={16} strokeWidth={2} /></span>
+            <h2 id="ricettario">Dal ricettario</h2>
+            <Link to={`/cucina/ricette?pasto=${encodeURIComponent(meal.name)}`} className="hf-head-link">Tutte</Link>
+          </div>
+          <div className="recipe-scroll">
+            {book.map(({ recipe: r, fit }) => (
+              <button key={r.key} type="button" className="recipe-tile" onClick={() => setBookRecipe(r)}>
+                <strong>{r.title}</strong>
+                <small>{fitNote(fit)}</small>
+                <span className="recipe-time"><Clock size={13} strokeWidth={2} aria-hidden="true" />{r.minutes} min</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {ideas.length > 0 && (
         <section className="hf-card recipes" aria-labelledby="ricette">
           <div className="hf-head">
@@ -395,6 +427,10 @@ export default function MealPage() {
             </div>
           );
         })()}
+      </Sheet>
+
+      <Sheet open={Boolean(bookRecipe)} onClose={() => setBookRecipe(null)} title={bookRecipe?.title || ""}>
+        {bookRecipe && <RecipeDetail recipe={bookRecipe} target={mealTarget} mealName={meal.name} avoid={avoid} />}
       </Sheet>
 
       <Sheet open={Boolean(recipe)} onClose={() => setRecipe(null)} title={recipe?.title || ""}>

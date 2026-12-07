@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChefHat, ChevronRight, CookingPot, Droplets, Luggage, Package, Scale, ShoppingBasket, Snowflake, Wheat } from "lucide-react";
+import { BookOpen, ChefHat, ChevronRight, CookingPot, Droplets, Luggage, Package, Scale, ShoppingBasket, Snowflake, Wheat } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, shortDay } from "../../lib/kitchen/planDays.js";
 import { prepStatus } from "../../lib/kitchen/mealPrep.js";
@@ -84,6 +84,8 @@ export default function KitchenHome() {
       detail: list ? (open ? `${open} da prendere` : "Tutto preso") : "Dai pasti che scegli, per reparto" },
     { to: "/cucina/crudo-cotto", icon: Scale, title: "Crudo e cotto", detail: "Registra le tue pesate" },
   ].filter(Boolean);
+  // Ricettario in fondo: a tutta larghezza quando resterebbe da solo sulla riga.
+  const bookWide = (tiles.length - 1 + (prep ? 1 : 0)) % 2 === 0;
 
   return (
     <section className="hf-page hf-flow kitchen">
@@ -101,6 +103,10 @@ export default function KitchenHome() {
             <strong>Nuovo meal prep</strong><small>Un altro blocco di giorni</small>
           </Link>
         )}
+        <Link to="/cucina/ricette" className={`hf-tile${bookWide ? " wide" : ""}`}>
+          <span className="hf-head-icon" aria-hidden="true"><BookOpen size={16} strokeWidth={2} /></span>
+          <strong>Ricettario fit</strong><small>{k.content ? "Ricette vere, con le dosi del tuo pasto" : "Ricette fit, porzione base"}</small>
+        </Link>
       </div>
       {!k.content && <p className="muted">Quando il coach attiva il tuo piano alimentare, qui trovi anche meal prep e lista della spesa.</p>}
       {k.content && (

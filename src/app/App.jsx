@@ -34,6 +34,7 @@ import KitchenHome from "../features/kitchen/KitchenHome.jsx";
 import PrepPage from "../features/kitchen/PrepPage.jsx";
 import ShoppingPage from "../features/kitchen/ShoppingPage.jsx";
 import RawCookedPage from "../features/kitchen/RawCookedPage.jsx";
+import RecipeBookPage from "../features/kitchen/RecipeBookPage.jsx";
 import ConnectionsPage from "../features/integrations/ConnectionsPage.jsx";
 
 function Home() {
@@ -87,6 +88,7 @@ function Routed() {
         <Route path="/cucina/spesa" element={<ShoppingPage />} />
         <Route path="/cucina/menu" element={<Navigate to="/cucina/spesa" replace />} />
         <Route path="/cucina/crudo-cotto" element={<RawCookedPage />} />
+        <Route path="/cucina/ricette" element={<RecipeBookPage />} />
         {isProfessional && <Route path="/atleti/:id" element={<AthleteCard />} />}
         {isProfessional && <Route path="/atleti/:id/allenamento" element={<ProgramEditor />} />}
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
