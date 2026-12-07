@@ -344,7 +344,7 @@ export default function AthletePlan() {
                         <input type="time" className="supp-time num" value={r.time} aria-label={`Orario ${i + 1} di ${split.length}`} onChange={e => e.target.value && setSplitTime(x, i, e.target.value)} />
                       ) : !actor.assisting && !r.workout ? (
                         <input type="time" className="supp-time num" value={r.time} aria-label={`Orario di ${x.name}`} onChange={e => e.target.value && setSuppTime(x, e.target.value)} />
-                      ) : <span className="supp-time num">{r.time}</span>}
+                      ) : r.workout ? <span className="supp-time supp-seduta">Seduta</span> : <span className="supp-time num">{r.time}</span>}
                       <span className="ios-label">{r.dose || x.name}{r.part ? <small>{r.part} di {r.parts}</small> : null}</span>
                       {r.done ? (
                         <button type="button" className="supp-done" disabled={Boolean(busy) || actor.assisting} onClick={() => markSupp(r, false)}

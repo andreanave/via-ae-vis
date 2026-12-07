@@ -48,6 +48,13 @@ export default function TimerSettings({ open, onClose }) {
               onChange={e => update({ volume: Number(e.target.value) })} onPointerUp={() => playSound(prefs.sound, prefs)} style={{ width: "45%" }} />
           </label>
           <label className="ios-row">
+            <span className="ios-label">Ferma la musica mentre suona
+              <small>{prefs.pauseMusic ? "La musica si ferma solo per il suono di fine recupero, poi riparte. Si sente anche con il telefono in silenzioso."
+                : "Il suono si sente sopra la musica, senza fermarla. Con il telefono in silenzioso non si sente."}</small>
+            </span>
+            <input type="checkbox" className="ios-switch" checked={prefs.pauseMusic} onChange={e => update({ pauseMusic: e.target.checked })} />
+          </label>
+          <label className="ios-row">
             <span className="ios-label">Vibrazione<small>Su iPhone solo un piccolo colpo e non sempre: Safari non lascia vibrare le app web</small></span>
             <input type="checkbox" className="ios-switch" checked={prefs.vibrate} onChange={e => update({ vibrate: e.target.checked })} />
           </label>
@@ -55,14 +62,14 @@ export default function TimerSettings({ open, onClose }) {
             <span className="ios-label">Notifica a fine recupero
               <small>{perm === "denied" ? "Notifiche bloccate: riattivale dalle impostazioni del telefono per questa app."
                 : perm === "unsupported" ? "Su iPhone serve aggiungere l'app alla schermata Home."
-                  : "Arriva anche se stai guardando un'altra app"}</small>
+                  : "Mentre il recupero scorre, fuori dall'app vedi quanto manca e a che ora finisce"}</small>
             </span>
             <input type="checkbox" className="ios-switch" checked={prefs.notify && perm === "granted"} disabled={perm === "denied" || perm === "unsupported"}
               onChange={e => enableNotify(e.target.checked)} />
           </label>
         </div>
         <p className="muted hint" style={{ margin: 0 }}>
-          Su Android la notifica arriva anche a schermo spento. Su iPhone, con lo schermo bloccato, il sistema sospende le app web: la notifica può arrivare in ritardo o solo alla riapertura. Il timer resta comunque giusto e suona appena torni nell'app.
+          Su Android il tempo nella notifica si aggiorna mentre scorre. Su iPhone le app web vengono sospese fuori dallo schermo: nella notifica resta l'orario di fine, e la fine del recupero arriva con le notifiche push (Collegamenti), anche a telefono bloccato. Il timer resta comunque giusto e suona appena torni nell'app.
         </p>
       </div>
     </Sheet>

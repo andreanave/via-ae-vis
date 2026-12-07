@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import { Bell, ChevronDown, ChevronUp, Play, Settings2, Timer } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { formatClock, restElapsed, restRemaining } from "../../lib/trainingRotation.js";
-import { readSoundPrefs, restOverSignal } from "../../lib/gymSignals.js";
+import { REST_TAG, closeNotifications, notificationPermission, readSoundPrefs, restOverSignal, restProgressNotice, showLocalNotification } from "../../lib/gymSignals.js";
 import TimerSettings from "./TimerSettings.jsx";
-import { cancelRestPush, scheduleRestPush } from "../../lib/push.js";
+import { cancelRestPush, isIos, scheduleRestPush } from "../../lib/push.js";
 
 const KEY = "app.training.rest";
 const MIN_KEY = "app.training.rest-min";
@@ -47,6 +47,32 @@ export default function RestTimer({ rest, onChange, next }) {
     if (pending) scheduleRestPush(endsAt, next ? `Tocca a te: ${next}` : "", location.hash.slice(1));
     else cancelRestPush();
   }, [pending, endsAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Recupero in corso anche fuori dall'app: quando la seduta va in secondo piano (altra app, schermo bloccato)
+  // compare una notifica silenziosa con il tempo che manca e l'orario di fine; tornando nell'app sparisce.
+  useEffect(() => {
+    if (!pending) return undefined;
+    let tick = null;
+    const show = () => {
+      if (Date.now() >= endsAt) { clearInterval(tick); return; }
+      const { title, body } = restProgressNotice(endsAt, next);
+      showLocalNotification(title, { body, tag: REST_TAG, silent: true, renotify: false, url: location.hash });
+    };
+    const onVisibility = () => {
+      clearInterval(tick); tick = null;
+      if (document.visibilityState === "hidden") {
+        const prefs = readSoundPrefs();
+        if (!prefs.notify || notificationPermission() !== "granted") return;
+        show();
+        // Su iPhone la pagina è sospesa subito: niente aggiornamenti (eviterebbe solo notifiche doppie al ritorno).
+        if (!isIos()) tick = setInterval(show, 5000);
+      } else closeNotifications(REST_TAG);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { clearInterval(tick); document.removeEventListener("visibilitychange", onVisibility); };
+  }, [pending, endsAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Timer chiuso con "Salta" o "Via": via anche la sua notifica.
+  const active = Boolean(rest);
+  useEffect(() => { if (!active) closeNotifications(REST_TAG); }, [active]);
   const toggleMini = () => setMini(v => { const n = !v; try { localStorage.setItem(MIN_KEY, n ? "1" : "0"); } catch { /* */ } return n; });
 
   if (!rest) return settings ? <TimerSettings open onClose={() => setSettings(false)} /> : null;
