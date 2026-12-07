@@ -1,37 +1,13 @@
 import { useEffect, useState } from "react";
-import { getFood, searchFoods } from "../../lib/foodApi.js";
-import { GENERIC, contentWords, matchFood, scoreCandidate, searchQueries } from "../../lib/foodMatch.js";
+import { searchFoods } from "../../lib/foodApi.js";
+import { GENERIC, contentWords, scoreCandidate, searchQueries } from "../../lib/foodMatch.js";
+import { per100Of, reference, setReference, withCategory } from "../../lib/foodReference.js";
 import { linkAlternative, loadAlternatives } from "../../lib/foodAlternatives.js";
 import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, suggestionQueries } from "../../lib/substitution.js";
 import { ROLE_LABEL, anchorMacro, isGenericSource, judgeSwap, slotRole, sourceRank } from "../../lib/foodRules.js";
 import { sourceLabel } from "../../lib/foodSources.js";
 
-const per100Of = f => ({ kcal: f.kcal, carbs_g: f.carbs_g, protein_g: f.protein_g, fat_g: f.fat_g });
 const foodLabel = f => [f.name, f.brand].filter(Boolean).join(" · ");
-
-// Valori di riferimento dell'alimento del piano: la voce del catalogo che gli somiglia di più. Cache per sessione.
-const refCache = new Map();
-function reference(name) {
-  if (!refCache.has(name)) {
-    refCache.set(name, (async () => {
-      const [first] = await matchFood(name, q => searchFoods(q, 10));
-      // A parità di nome vale la gerarchia delle fonti: etichetta e produttore prima delle tabelle,
-      // e fra le tabelle prima il CREA (è quella su cui lavorano i nutrizionisti italiani).
-      const ranked = [...(first?.candidates || [])].sort((a, b) =>
-        (b.score - a.score > 0.05 ? 1 : a.score - b.score > 0.05 ? -1 : 0) || sourceRank(a.food.source) - sourceRank(b.food.source));
-      const top = ranked[0];
-      // Abbinamento troppo incerto (es. "petto di tacchino" → "pollo, petto"): meglio farlo scegliere all'atleta.
-      if (!top || top.score < 0.6 || top.food.kcal === null) return null;
-      return withCategory(top.food);
-    })().catch(() => null));
-  }
-  return refCache.get(name);
-}
-
-async function withCategory(food) {
-  const full = await getFood(food.id).catch(() => null);
-  return { food, category: full?.category || "", per100: per100Of(food) };
-}
 
 // Primo risultato sensato (crudo, nome vicino) per una parola dei suggerimenti.
 const sugCache = new Map();
@@ -156,7 +132,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
   return (
     <div className="substitute" role="region" aria-label={`Sostituisci ${component.name}`}>
       {ref === undefined && <p className="muted">Cerco i valori di {component.name}…</p>}
-      {ref === null && <PickReference name={component.name} onPick={f => withCategory(f).then(r => { refCache.set(component.name, Promise.resolve(r)); setRef(r); setSuggestions(null); setTick(t => t + 1); })} />}
+      {ref === null && <PickReference name={component.name} onPick={f => withCategory(f).then(r => { setReference(component.name, r); setRef(r); setSuggestions(null); setTick(t => t + 1); })} />}
       {ref && (
         <>
           <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>

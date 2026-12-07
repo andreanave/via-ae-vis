@@ -96,6 +96,14 @@ export const supplementTime = (supplement, mealTimes, trainingTime) => {
 // Pasto dell'altro giorno fatto oggi al posto del proprio (es. il pranzo del giorno B in un giorno A):
 // nel diario resta sotto la chiave del pasto di oggi, con choices["@giorno"] = tipo di giorno di origine.
 export const OTHER_DAY = "@giorno";
+// Pasto costruito dall'atleta sul target del piano (Nave 7/12): choices["@composto"] = { items: [{ name, grams, per100, ... }] }.
+// Al posto dei gruppi del piano valgono quegli alimenti, e i valori sono la loro somma.
+export const COMPOSED = "@composto";
+export const composedOf = choices => (choices?.[COMPOSED]?.items?.length ? choices[COMPOSED] : null);
+export function composedMacros(composed) {
+  const sum = k => (composed?.items || []).reduce((n, i) => n + ((Number(i.per100?.[k]) || 0) * (Number(i.grams) || 0)) / 100, 0);
+  return { kcal: Math.round(sum("kcal")), carbs: Math.round(sum("carbs_g")), protein: Math.round(sum("protein_g")), fat: Math.round(sum("fat_g")) };
+}
 export function effectiveMeal(content, meal, choices) {
   const from = choices?.[OTHER_DAY];
   if (!from || !meal) return meal;
@@ -105,8 +113,9 @@ export function effectiveMeal(content, meal, choices) {
 // Il pasto di oggi che un pasto dell'altro giorno può sostituire: quello con lo stesso nome.
 export const counterpart = (todayType, meal) => todayType?.meals.find(m => m.name === meal?.name) || null;
 
-export const mealSummary = (meal, choices = {}) =>
-  (meal?.groups || []).map(g => {
+export const mealSummary = (meal, choices = {}) => composedOf(choices)
+  ? composedOf(choices).items.map(i => `${i.name} ${i.grams} g`).join(", ")
+  : (meal?.groups || []).map(g => {
     const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
     if (sw) return `${sw.name} ${sw.grams} g`;
     const text = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].text : null;
@@ -135,7 +144,8 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
     const eaten = effectiveMeal(content, meal, log?.choices);
     // Con le sostituzioni dell'atleta i valori del pasto vanno ricalcolati.
     const swaps = Object.values(log?.choices || {}).map(v => (v && typeof v === "object" ? v.custom : null)).filter(Boolean);
-    const macros = swaps.length ? mealMacros(eaten.printed || {}, swaps) : eaten.printed || null;
+    const composed = composedOf(log?.choices);
+    const macros = composed ? composedMacros(composed) : swaps.length ? mealMacros(eaten.printed || {}, swaps) : eaten.printed || null;
     items.push({
       id: `meal:${meal.key}`, kind: "meal", time, title: meal.name,
       detail: (eaten !== meal ? `Dal giorno ${log.choices[OTHER_DAY]}: ` : "") + mealSummary(eaten, log?.choices), macros,
