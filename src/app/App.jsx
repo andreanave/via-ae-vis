@@ -36,6 +36,7 @@ import ShoppingPage from "../features/kitchen/ShoppingPage.jsx";
 import RawCookedPage from "../features/kitchen/RawCookedPage.jsx";
 import RecipeBookPage from "../features/kitchen/RecipeBookPage.jsx";
 import ConnectionsPage from "../features/integrations/ConnectionsPage.jsx";
+import CommunityPage from "../features/community/CommunityPage.jsx";
 
 function Home() {
   const actor = useActor();
@@ -73,6 +74,7 @@ function Routed() {
         <Route path="/messaggi" element={<Conversations />} />
         <Route path="/messaggi/:linkId" element={<Chat />} />
         <Route path="/notifiche" element={<NotificationsPage />} />
+        <Route path="/community" element={<CommunityPage />} />
         <Route path="/alimentazione" element={<AthletePlan />} />
         <Route path="/alimentazione/pasto/:mealKey" element={<MealPage />} />
         <Route path="/orari" element={<DayTimes />} />
