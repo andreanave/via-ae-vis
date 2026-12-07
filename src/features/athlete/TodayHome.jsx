@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Dumbbell, Moon, Send, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, Send, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { newId } from "../../lib/trainingOutbox.js";
@@ -9,9 +9,10 @@ import { addDays, formatNumber } from "../../lib/checkinMath.js";
 import { cellOf, shortValue } from "../../lib/dayReport.js";
 import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
 import { dayShortLabel } from "../../lib/fiber/planDay.js";
-import { eatenTotals } from "../../lib/dayPlan.js";
+import { dayOnlyTimes, eatenTotals } from "../../lib/dayPlan.js";
 import { useAthleteDay } from "./useAthleteDay.js";
 import ChangeDaySheet from "./ChangeDaySheet.jsx";
+import MoveTrainingSheet from "./MoveTrainingSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
@@ -64,6 +65,7 @@ export default function TodayHome() {
   const readOnly = actor.assisting;
   const a = useAthleteDay(actor.id);
   const [changing, setChanging] = useState(false);
+  const [moving, setMoving] = useState(false);
   const videos = useVideoReminders(actor.id, a.training);
   const today = todayIso();
   const now = new Date();
@@ -93,6 +95,9 @@ export default function TodayHome() {
   ].filter(Boolean);
   const doneCount = todo.filter(x => x.done).length;
   const rest = t?.kind === "rest" || (!t && dayType?.training === false);
+  // Orario della seduta di oggi: quello spostato solo per oggi, se c'è, altrimenti quello di sempre.
+  const trainingAt = items.find(i => i.kind === "training")?.time || a.times?.training || null;
+  const movedToday = Object.keys(dayOnlyTimes(a.times, today)).length > 0;
 
   return (
     <section className="hf-page today-home">
@@ -118,7 +123,7 @@ export default function TodayHome() {
               <Link to={t?.to || "/allenamento"} className="today-day-col">
                 <small className="muted">{rest ? <Moon size={14} strokeWidth={1.75} aria-hidden="true" /> : <Dumbbell size={14} strokeWidth={1.75} aria-hidden="true" />} Allenamento</small>
                 <strong>{rest ? "Riposo" : (t?.label || "Allenamento").replace(/^Allenamento · /, "")}</strong>
-                <small className="muted">{t?.detail || (rest ? "Goditi il recupero" : a.times?.training ? `ore ${a.times.training}` : "Tocca per iniziare")}</small>
+                <small className="muted">{t?.detail || (rest ? "Goditi il recupero" : trainingAt ? `ore ${trainingAt}${movedToday ? " · solo oggi" : ""}` : "Tocca per iniziare")}</small>
               </Link>
             )}
             {a.plan && dayType && (
@@ -130,6 +135,11 @@ export default function TodayHome() {
               </Link>
             )}
           </div>
+          {!readOnly && t?.kind === "training" && (
+            <button type="button" className="btn link today-move" onClick={() => setMoving(true)}>
+              <Clock size={16} strokeWidth={1.75} aria-hidden="true" />{movedToday ? "Cambia l'orario di oggi" : "Sposta l'allenamento di oggi"}
+            </button>
+          )}
           {a.loading && <p className="muted" style={{ margin: 0 }}>Caricamento…</p>}
         </section>
 
@@ -180,6 +190,8 @@ export default function TodayHome() {
         </nav>
       </div>
 
+      <MoveTrainingSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={a.times || {}}
+        meals={dayType?.meals || []} items={items} onChanged={a.reload} />
       <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={a.plan?.content || null}
         weekdays={program?.training_weekdays || []} overrides={a.training?.overrides || []} onChanged={a.reload} />
     </section>

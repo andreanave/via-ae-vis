@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useActor } from "../../lib/assist.jsx";
-import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, isWorkoutSupplement, mealTime, mealTimeKey, splitTimes, supplementTime, suppTimeKey } from "../../lib/dayPlan.js";
+import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, isWorkoutSupplement, mealTime, mealTimeKey, splitTimes, supplementTime, suppTimeKey, SUPP_MODE_KEY } from "../../lib/dayPlan.js";
+import SupplementModePicker from "./SupplementModePicker.jsx";
 import { dayTypeFor } from "../../lib/fiber/planDay.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, saveDayTimes } from "../nutrition/mealLogApi.js";
@@ -34,7 +35,7 @@ export default function DayTimes() {
         { key: "checkin:morning", label: "Check-in del mattino", def: CHECKIN_TIMES.morning },
         ...[...meals.values()].sort((a, b) => mealTime(a, {}).localeCompare(mealTime(b, {})))
           .map(m => ({ key: mealTimeKey(m), label: m.name, def: mealTime(m, {}) })),
-        ...(training ? [{ key: "training", label: "Allenamento", def: DEFAULT_TRAINING_TIME }] : []),
+        ...(training ? [{ key: "training", label: "Allenamento", sub: "Di solito. Per un giorno solo: Oggi › Sposta l'allenamento", def: DEFAULT_TRAINING_TIME }] : []),
         { key: "checkin:evening", label: "Check-out serale", def: CHECKIN_TIMES.evening },
       ]);
       // Integratori presi tutto insieme: l'orario viene dal piano ("dopo cena"), ma si può spostare (Nave 7/12).
@@ -52,7 +53,9 @@ export default function DayTimes() {
     setState("saving");
     // Restano anche le dosi divise ("split:<nome>", elenco di orari): prima si perdevano salvando questa pagina.
     const ok = v => /^\d{2}:\d{2}$/.test(v);
-    const clean = Object.fromEntries(Object.entries(times).filter(([, v]) => ok(v) || (Array.isArray(v) && v.every(ok))));
+    // Restano anche gli orari spostati solo per un giorno ("day:<data>") e come si segnano gli integratori.
+    const clean = Object.fromEntries(Object.entries(times).filter(([k, v]) => ok(v) || (Array.isArray(v) && v.every(ok))
+      || (k.startsWith("day:") && v && typeof v === "object") || k === SUPP_MODE_KEY));
     try { await saveDayTimes(actor.id, clean); navigate("/"); } catch { setState("error"); }
   };
 
@@ -64,7 +67,7 @@ export default function DayTimes() {
         <ul className="lines">
           {rows.map(r => (
             <li key={r.key}>
-              <label htmlFor={r.key} style={{ flex: 1 }}>{r.label}</label>
+              <label htmlFor={r.key} style={{ flex: 1, display: "grid", gap: 2 }}>{r.label}{r.sub && <small className="muted">{r.sub}</small>}</label>
               <input id={r.key} type="time" className="input num" style={{ width: "9.5rem" }} disabled={actor.assisting}
                 value={times[r.key] || r.def} onChange={e => { setTimes({ ...times, [r.key]: e.target.value }); setState(""); }} />
             </li>
@@ -74,6 +77,8 @@ export default function DayTimes() {
       {rows && supps.length > 0 && (
         <>
           <h3 className="ios-header">Integratori</h3>
+          <SupplementModePicker times={times} disabled={actor.assisting}
+            onChange={auto => { const t = { ...times }; if (auto) t[SUPP_MODE_KEY] = "auto"; else delete t[SUPP_MODE_KEY]; setTimes(t); setState(""); }} />
           <ul className="lines">
             {supps.map(r => (
               <li key={r.key}>

@@ -65,6 +65,36 @@ export const suggestSplit = (n, mealTimes, supplement = null, trainingTime = DEF
 // Fascia di un orario, per i pasti che si scambiano: prima delle 16 è pranzo, dopo è cena.
 const slotOf = time => ((toMinutes(time) ?? 0) < 16 * 60 ? "pranzo" : "cena");
 
+// Orari di un giorno solo (Nave 7/12: "oggi mi alleno al mattino"): stanno in day_times sotto "day:<data>" come
+// { training: "09:00", "meal:pre-workout": "08:15", ... } e valgono solo quel giorno, sopra le fasce di sempre.
+// Gli integratori dell'allenamento e l'intra-workout seguono l'orario della seduta; gli altri pasti restano dove sono
+// finché l'atleta non li sposta a mano.
+export const dayTimesKey = iso => `day:${iso}`;
+const HM = /^\d{2}:\d{2}$/;
+export const isoOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+export const dayOnlyTimes = (times, iso) => {
+  const d = times?.[dayTimesKey(iso)];
+  return d && typeof d === "object" && !Array.isArray(d) ? Object.fromEntries(Object.entries(d).filter(([, v]) => HM.test(v))) : {};
+};
+export const timesForDay = (times = {}, iso) => {
+  const d = dayOnlyTimes(times, iso);
+  return Object.keys(d).length ? { ...times, ...d } : times;
+};
+// Salva gli orari di un giorno: tiene solo quelli diversi dalle fasce di sempre e toglie i giorni già passati.
+export function withDayTimes(times = {}, iso, changes) {
+  const out = Object.fromEntries(Object.entries(times).filter(([k]) => !k.startsWith("day:") || k.slice(4) >= iso));
+  const clean = Object.fromEntries(Object.entries(changes || {}).filter(([k, v]) => HM.test(v) && v !== times[k]));
+  if (Object.keys(clean).length) out[dayTimesKey(iso)] = clean; else delete out[dayTimesKey(iso)];
+  return out;
+}
+
+// Integratori: con "auto" si danno per presi passato l'orario (come i pasti), l'avviso arriva comunque e
+// l'atleta può togliere la spunta; altrimenti (predefinito) si spuntano a mano quando li prende davvero (Nave 7/12).
+export const SUPP_MODE_KEY = "pref:integratori";
+export const supplementsAuto = times => times?.[SUPP_MODE_KEY] === "auto";
+// Pasti che di solito stanno attaccati alla seduta: si propone di spostarli con lei, senza farlo da soli.
+export const isWorkoutMeal = name => /(pre|post).?(workout|allenament)/i.test(name || "");
+
 export const toMinutes = hhmm => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
@@ -129,8 +159,10 @@ export const mealSummary = (meal, choices = {}) => composedOf(choices)
  * plan: piano attivo (content) o null; training: { kind, label, to, done } o null;
  * checkin: { morning, evening, weekly } con { enabled, done } ciascuno; logs: righe di meal_logs del giorno.
  */
-export function buildDay({ content = null, date = new Date(), now = date, times = {}, training = null, checkin = null, logs = [], overrides = [] }) {
+export function buildDay({ content = null, date = new Date(), now = date, times: baseTimes = {}, training = null, checkin = null, logs = [], overrides = [] }) {
   const items = [];
+  const times = timesForDay(baseTimes, isoOf(date));
+  const auto = supplementsAuto(times);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const trainingTime = times.training || DEFAULT_TRAINING_TIME;
   const dayType = content ? dayTypeFor(content, date, overrides) : null;
@@ -170,8 +202,13 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
       const partsTaken = split ? 0 : logs.filter(l => l.kind === "supplement" && l.status === "done" && l.item_key?.startsWith(`${s.name}#`)).length;
       for (const p of parts) {
         const dose = p.dose ? formatQty(p.dose) : "";
-        const own = logFor("supplement", p.key)?.status === "done";
+        const ownLog = logFor("supplement", p.key);
+        const own = ownLog?.status === "done";
         const byWhole = Boolean(split) && !own && whole;
+        // Presi in automatico: quelli dell'allenamento da quando la seduta parte (o, senza seduta nota, dall'orario),
+        // gli altri dall'orario. Una riga "skipped" vuol dire che l'atleta ha tolto la spunta.
+        const reached = workout && training ? ["resume", "done"].includes(training.kind) : toMinutes(p.time) <= nowMin;
+        const autoDone = auto && reached && !own && !byWhole && ownLog?.status !== "skipped";
         items.push({
           id: `supplement:${p.key}`, kind: "supplement", time: p.time,
           title: [s.name, dose].filter(Boolean).join(" "),
@@ -179,7 +216,7 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
           part: p.part, parts: split ? split.length : 1,
           detail: [p.part ? `${p.part} di ${split.length}` : s.moment, byWhole ? "dose già presa intera" : "",
             partsTaken ? `${partsTaken === 1 ? "una parte già presa" : `${partsTaken} parti già prese`}` : "", s.instructions].filter(Boolean).join(" · "),
-          done: own || byWhole,
+          done: own || byWhole || autoDone, auto: autoDone, autoMode: auto, reached,
           supplementKey: p.key,
           logKey: byWhole ? s.name : p.key, // la riga del diario da togliere se l'atleta toglie la spunta
         });
