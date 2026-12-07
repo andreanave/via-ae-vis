@@ -69,7 +69,7 @@ describe("seed dei dati di prova", () => {
   it("crea atleti, check-in, sedute, chat e agenda", async () => {
     await db.exec(SEED);
     const t = await totals();
-    expect(t.athletes).toBe(7);
+    expect(t.athletes).toBe(9);
     expect(t.daily).toBeGreaterThan(5 * 30);
     expect(t.weekly).toBeGreaterThanOrEqual(16);
     expect(t.workouts).toBeGreaterThan(30);
@@ -188,6 +188,18 @@ describe("seed dei dati di prova", () => {
     const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'pino@test.it'`);
     for (const t of ["nutrition_plans", "programs", "daily_entries", "weekly_checkins", "meal_logs"]) expect(await mine(t), t).toBe(0);
     expect(await mine("checkin_settings")).toBe(1);
+    // Toty come Pino; Avvio parte da zero: avvio aperto, niente Report e niente soprannome.
+    expect(by["toty@test.it"]).toMatchObject({ full_name: "Andrea Totaro", nickname: "Toty", role: "athlete", studio: 1 });
+    expect(by["avvio@test.it"]).toMatchObject({ full_name: "Avvio Nome Avvio Cognome", nickname: null, role: "athlete", studio: 1 });
+    const of = (email, t) => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = '${email}'`);
+    expect(await of("toty@test.it", "checkin_settings")).toBe(1);
+    expect(await of("avvio@test.it", "checkin_settings")).toBe(0);
+    for (const e of ["toty@test.it", "avvio@test.it"]) {
+      for (const t of ["nutrition_plans", "programs", "daily_entries", "weekly_checkins", "meal_logs"]) expect(await of(e, t), `${e} ${t}`).toBe(0);
+    }
+    const open = (await db.query(`select u.email from care_links cl join auth.users u on u.id = cl.athlete_id
+      where cl.setup_done_at is null order by u.email`)).rows.map(r => r.email);
+    expect(open).toEqual(expect.arrayContaining(["avvio@test.it", "pino@test.it", "toty@test.it"]));
   });
 
   it("nome, soprannome e password cambiati dall'app restano dopo un nuovo seed", async () => {
@@ -219,7 +231,7 @@ describe("seed dei dati di prova", () => {
 const expectedMeals = async (db, today) => {
   const ref = today ?? (await db.query("select current_date::text d")).rows[0].d;
   const plans = (await db.query(`select np.content from nutrition_plans np join auth.users u on u.id = np.athlete_id
-    where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it')`)).rows;
+    where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')`)).rows;
   let n = 0;
   for (const { content } of plans) {
     for (let i = 1; i <= 6; i++) {
