@@ -14,14 +14,27 @@ const ACCESSORY = new Set(["fat", "sweet"]);
 // Condimenti che possono anche sparire; gli altri grassi e dolci (avocado, feta, cioccolato...) fanno il piatto: restano almeno al 40%.
 const OPTIONAL = /olio|miele|marmellata/;
 // Tetti da piatto vero, a prescindere dal target: niente 3 banane in un gelato o 60 g di proteine in polvere.
-const CAP = { fruit: 250, sweet: 40, fat: 40 };
-const capOf = i => (/proteine whey/.test(i.name) ? 40 : CAP[i.role] ?? Infinity);
+// Per condimenti e dolci il tetto è sui grammi di grasso (30) o di zuccheri (40) che portano, non sul peso:
+// 40 g d'olio sono tanti, 80 g di latte di cocco light no.
+function capOf(i) {
+  if (/proteine|whey/i.test(i.name)) return 40;
+  if (i.role === "fruit") return 250;
+  if (i.role === "fat") return 3000 / Math.max(Number(i.per100?.fat_g) || 0, 1);
+  if (i.role === "sweet") return 4000 / Math.max(Number(i.per100?.carbs_g) || 0, 1);
+  return Infinity;
+}
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const zero = () => ({ carbs_g: 0, protein_g: 0, fat_g: 0, kcal: 0 });
 const sum = rows => rows.reduce((s, r) => Object.fromEntries(KEYS.map(k => [k, s[k] + (r[k] || 0)])), zero());
 
 // Ingredienti con i valori: [{ name, grams, role, per100, qb }].
+// Le ricette inserite a mano (recipeApi.js) portano già valori e ruolo di ogni alimento, presi dal catalogo.
 export function ingredientsOf(recipe) {
+  if (recipe.foods) {
+    return recipe.foods.map(f => (f.grams > 0 && f.per100
+      ? { name: f.name, grams: Number(f.grams), role: f.role || "carbs", per100: f.per100, keep: false }
+      : { name: f.name, grams: null, role: "other", qb: true }));
+  }
   return recipe.ing.map(([name, grams]) => {
     const f = foodOf(name);
     if (!f || f.qb || !grams) return { name, grams: null, role: "other", qb: true };
@@ -48,7 +61,7 @@ export function mealTargetOf(meal) {
 export function fitRecipe(recipe, target) {
   const ings = ingredientsOf(recipe);
   const real = ings.filter(i => !i.qb);
-  if (!target) {
+  if (!target || !real.length) {
     const rows = ings.map(i => (i.qb ? i : { ...i, ...amountOf(i.per100, i.grams) }));
     return { rows, total: sum(real.map(i => amountOf(i.per100, i.grams))), diff: null, level: null, scale: 1, score: 0 };
   }
@@ -64,8 +77,9 @@ export function fitRecipe(recipe, target) {
     return { name: i.name, per100: i.per100, role: i.role, prefer: g, bounds };
   });
   // Grammature da cucina: i limiti del calcolo possono lasciare decimali, qui si arrotonda tutto.
-  const grams = new Map(composeMeal(items, target).rows.map(r => [r.name, r.grams > 0.5 ? roundGrams(r.grams) : 0]));
-  const rows = ings.map(i => (i.qb ? i : { ...i, grams: grams.get(i.name), ...amountOf(i.per100, grams.get(i.name)) }));
+  // composeMeal torna le righe nello stesso ordine degli alimenti (anche con due righe dello stesso alimento).
+  const grams = new Map(composeMeal(items, target).rows.map((r, j) => [real[j], r.grams > 0.5 ? roundGrams(r.grams) : 0]));
+  const rows = ings.map(i => (i.qb ? i : { ...i, grams: grams.get(i), ...amountOf(i.per100, grams.get(i)) }));
   const total = sum(rows.filter(r => !r.qb));
   const diff = Object.fromEntries(KEYS.map(k => [k, total[k] - target[k]]));
   // Punteggio: scostamento dal pasto, più quanto la ricetta è stata stirata (a parità vince quella già della taglia giusta).

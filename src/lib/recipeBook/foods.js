@@ -30,6 +30,10 @@ export const FOODS = {
   "feta": F(250, 1.5, 15.6, 20.2, "fat"),
   "parmigiano": F(392, 0, 33.5, 28.1, "fat"),
   "mozzarella light": F(160, 1, 19, 9, "protein"),
+  "fesa di vitello": F(92, 0, 20.7, 1, "protein"),
+  "filetto di manzo": F(127, 0, 20.5, 5, "protein"),
+  "gorgonzola": F(330, 0, 19, 27, "fat"),
+  "formaggio spalmabile light": F(150, 4, 8, 11, "fat"),
   "latte parzialmente scremato": F(46, 5, 3.5, 1.6, "protein", { keep: true }),
   "bevanda di mandorla": F(13, 0, 0.5, 1.1, "sweet", { keep: true }),
   // Carboidrati
@@ -51,6 +55,7 @@ export const FOODS = {
   "patate": F(85, 18, 2.1, 1, "carbs"),
   "patate dolci": F(86, 20, 1.6, 0.1, "carbs"),
   "pangrattato": F(351, 72, 11, 4, "carbs"),
+  "farina di farro integrale": F(335, 64, 14, 2.5, "carbs"),
   "lenticchie cotte": F(100, 15, 7, 0.5, "carbs"),
   "ceci cotti": F(120, 17, 7, 2.4, "carbs"),
   "fagioli neri cotti": F(110, 16, 7.5, 0.5, "carbs"),
@@ -92,6 +97,8 @@ export const FOODS = {
   "melanzane": F(20, 2.6, 1.1, 0.4, "veg"),
   "cetrioli": F(14, 1.8, 0.7, 0.1, "veg"),
   "mais dolce": F(98, 17, 3, 1.2, "veg"),
+  "fiori di zucca": F(15, 2.5, 1.5, 0.1, "veg"),
+  "cavolfiore": F(25, 2.7, 3.2, 0.2, "veg"),
   // Senza valori significativi: a piacere
   "spezie": { qb: true }, "sale e pepe": { qb: true }, "erbe aromatiche": { qb: true }, "aglio": { qb: true },
   "cannella": { qb: true }, "paprika": { qb: true }, "lievito per dolci": { qb: true }, "dolcificante": { qb: true },

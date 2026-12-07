@@ -9,6 +9,8 @@ import { loadDayOverrides } from "../../lib/dayOverrides.js";
 import { loadActivePlan, loadDietNotes } from "./nutritionApi.js";
 import { makeAvoid } from "../../lib/kitchen/avoid.js";
 import { suggestFor } from "../../lib/recipeBook/fit.js";
+import { RECIPES } from "../../lib/recipeBook/recipes.js";
+import { loadRecipes } from "../kitchen/recipeApi.js";
 import { RecipeDetail, fitNote } from "../kitchen/RecipeBookPage.jsx";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
@@ -62,6 +64,7 @@ export default function MealPage() {
   const [recipe, setRecipe] = useState(null);
   const [bookRecipe, setBookRecipe] = useState(null);
   const [avoid, setAvoid] = useState(undefined); // esclusioni dell'atleta per le ricette del ricettario
+  const [ownRecipes, setOwnRecipes] = useState([]); // ricette inserite a mano visibili all'atleta
   const [portions, setPortions] = useState(1);
   const [busy, setBusy] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -70,6 +73,7 @@ export default function MealPage() {
   useEffect(() => {
     let active = true;
     loadDietNotes(actor.id).then(d => active && setAvoid(() => makeAvoid(d))).catch(() => active && setAvoid(null));
+    loadRecipes().then(list => active && setOwnRecipes(list)).catch(() => {});
     return () => { active = false; };
   }, [actor.id]);
 
@@ -202,7 +206,7 @@ export default function MealPage() {
   const components = composed ? composed.items.map(i => ({ name: i.name, qty: i.grams, unit: "g" })) : meal.groups.flatMap(g => chosen(g).components);
   const ideas = recipeIdeas(components);
   // Dal ricettario: le ricette che si ricalibrano meglio sul target di questo pasto (Nave 7/12).
-  const book = mealTarget && avoid !== undefined ? suggestFor({ target: mealTarget, mealName: meal.name, avoid, limit: 3 }) : [];
+  const book = mealTarget && avoid !== undefined ? suggestFor({ target: mealTarget, mealName: meal.name, avoid, limit: 3, recipes: [...ownRecipes, ...RECIPES] }) : [];
   const group = meal.groups.find(g => g.key === open);
 
   return (

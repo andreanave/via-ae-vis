@@ -1,14 +1,16 @@
 // Ricettario fit (Nave 7/12): ricette vere, ricalibrate sul pasto del piano scelto.
 // Le grammature cambiano per centrare il target del pasto; se una ricetta non ci arriva, lo scostamento è scritto.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, ChevronRight, Clock, Search } from "lucide-react";
+import { Check, ChevronRight, Clock, ExternalLink, Pencil, Plus, Search, Share2, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { planDays, shortDay } from "../../lib/kitchen/planDays.js";
 import { CATEGORIES, catLabel, RECIPES } from "../../lib/recipeBook/recipes.js";
 import { avoidedIn, categoriesFor, fitRecipe, mealTargetOf, searchRecipes } from "../../lib/recipeBook/fit.js";
 import { pieceHint } from "../../lib/recipeBook/foods.js";
 import { useKitchen } from "./useKitchen.js";
+import { deleteRecipe, loadRecipes, recipeHome, shareRecipe } from "./recipeApi.js";
+import RecipeEditor from "./RecipeEditor.jsx";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
@@ -26,6 +28,22 @@ export function fitNote(fit) {
   return `${NAMES[k]} ${v > 0 ? "+" : "−"}${Math.abs(r0(v))} g`;
 }
 
+// Badge di una ricetta (Nave 7/12): chi l'ha caricata, chi l'ha suggerita, se è ancora da condividere.
+export function recipeBadges(recipe, viewerId, isCoach = false) {
+  const row = recipe.row;
+  if (!row) return [{ label: "Ricettario fit", tone: "brand" }];
+  const mine = row.author_id === viewerId;
+  const byCoach = row.author_id === row.professional_id;
+  const out = [{ label: mine ? "Tua" : byCoach ? `Coach · ${row.author_name}` : `Di ${row.author_name}`, tone: byCoach ? "coach" : "athlete" }];
+  if (row.suggested_name) out.push({ label: `Suggerita da ${row.suggested_by === viewerId ? "te" : row.suggested_name}`, tone: "athlete" });
+  if (!row.shared) out.push({ label: isCoach ? "Da condividere" : "Solo tu e il coach", tone: "warn" });
+  return out;
+}
+
+export function Badges({ list }) {
+  return <span className="book-badges">{list.map(b => <span key={b.label} className={`book-badge ${b.tone}`}>{b.label}</span>)}</span>;
+}
+
 // Pasto proposto all'apertura: quello dell'ora (colazione al mattino, pranzo a mezzogiorno, cena la sera).
 function mealForNow(meals) {
   const h = new Date().getHours();
@@ -34,7 +52,7 @@ function mealForNow(meals) {
 }
 
 /** Contenuto del pannello di una ricetta: ingredienti ricalibrati, valori, passaggi, porzioni. */
-export function RecipeDetail({ recipe, target, mealName, avoid = null }) {
+export function RecipeDetail({ recipe, target, mealName, avoid = null, badges = null, actions = null }) {
   const [portions, setPortions] = useState(1);
   const [base, setBase] = useState(false);
   const fit = useMemo(() => fitRecipe(recipe, base ? null : target), [recipe, target, base]);
@@ -43,7 +61,8 @@ export function RecipeDetail({ recipe, target, mealName, avoid = null }) {
   const avoided = avoidedIn(recipe, avoid);
   return (
     <div className="stack recipe-sheet book-sheet">
-      <p className="muted" style={{ margin: 0 }}>{catLabel(recipe.cat)} · {recipe.tool} · {recipe.minutes} min</p>
+      <p className="muted" style={{ margin: 0 }}>{[catLabel(recipe.cat), recipe.tool, recipe.minutes && `${recipe.minutes} min`].filter(Boolean).join(" · ")}</p>
+      {badges && <Badges list={badges} />}
       {target && (
         <div className="seg" role="tablist" aria-label="Dosi">
           <button type="button" role="tab" className="seg-btn" aria-selected={!base} onClick={() => setBase(false)}>Dosi del tuo pasto</button>
@@ -82,9 +101,14 @@ export function RecipeDetail({ recipe, target, mealName, avoid = null }) {
         )}
       </div>
       <h3 className="ios-header">Come si fa</h3>
-      <ol className="recipe-steps">{recipe.steps.map(st => <li key={st}>{st}</li>)}</ol>
+      {recipe.steps.length ? <ol className="recipe-steps">{recipe.steps.map(st => <li key={st}>{st}</li>)}</ol> : <p className="muted" style={{ margin: 0 }}>Nessun passaggio scritto.</p>}
+      {recipe.sourceUrl && (
+        <a className="btn link book-source" href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer">
+          <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />Fonte originale</a>
+      )}
+      {actions}
       <p className="muted hint" style={{ margin: 0 }}>
-        Grammi a crudo. Valori medi da tabelle e etichette tipiche: se usi un prodotto diverso i numeri cambiano un po'.
+        Grammi a crudo. {recipe.row ? "Valori dal catalogo alimenti." : "Valori medi da tabelle ed etichette tipiche."} Se usi un prodotto diverso i numeri cambiano un po'.
       </p>
     </div>
   );
@@ -103,18 +127,45 @@ export default function RecipeBookPage() {
   const [cat, setCat] = useState(params.get("pasto") ? "adatte" : null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
+  const [mine, setMine] = useState([]); // ricette inserite a mano visibili all'utente
+  const [home, setHome] = useState(null); // ricettario in cui l'utente può scrivere
+  const [editing, setEditing] = useState(null); // null, "new" o la ricetta da modificare
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState("");
+  const isCoach = actor.role === "professional";
+
+  useEffect(() => {
+    if (actor.assisting) { setHome(null); }
+    else recipeHome(actor).then(setHome).catch(() => setHome(null));
+    loadRecipes().then(setMine).catch(() => setMine([]));
+  }, [actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const all = useMemo(() => [...mine, ...RECIPES], [mine]);
+  const toShare = mine.filter(r => isCoach && !r.row.shared);
+  const canEdit = r => Boolean(r?.row) && !actor.assisting && (r.row.author_id === actor.id || r.row.professional_id === actor.id);
+  const replace = saved => { setMine(list => [saved, ...list.filter(x => x.id !== saved.id)]); setOpen(o => (o?.id === saved.id ? saved : o)); };
+  const onSaved = saved => { replace(saved); setEditing(null); setOpen(saved); };
+  const toggleShare = async r => { setError(""); try { replace(await shareRecipe(r.id, !r.row.shared)); } catch (e) { setError(e.message); } };
+  const remove = async r => {
+    setError("");
+    try { await deleteRecipe(r.id); setMine(list => list.filter(x => x.id !== r.id)); setOpen(null); } catch (e) { setError(e.message); }
+  };
 
   const cats = categoriesFor(meal?.name);
   const filter = cat || (meal && cats ? "adatte" : "tutte");
   const list = useMemo(() => {
-    const found = searchRecipes(q, RECIPES)
-      .filter(r => filter === "tutte" || (filter === "adatte" ? !cats || cats.includes(r.cat) : r.cat === filter))
+    const found = searchRecipes(q, all)
+      .filter(r => filter === "tutte" || (filter === "voi" ? Boolean(r.row) : filter === "condividere" ? r.row && !r.row.shared
+        : filter === "adatte" ? !cats || cats.includes(r.cat) : r.cat === filter))
       .map(recipe => ({ recipe, fit: fitRecipe(recipe, target), avoided: avoidedIn(recipe, k.avoid) }));
     // Prima le ricette che centrano il pasto, poi le altre; quelle con alimenti da evitare in fondo.
     return found.sort((a, b) => (a.avoided.length > 0) - (b.avoided.length > 0) || a.fit.score - b.fit.score);
-  }, [q, filter, cats?.join(), target, k.avoid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, filter, cats?.join(), target, k.avoid, all]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const head = <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Il tuo assistente" title="Ricettario" />;
+  const head = (
+    <Band back={isCoach ? { to: "/", label: "Atleti" } : { to: "/cucina", label: "Cucina" }} eyebrow={isCoach ? "Alimentazione" : "Il tuo assistente"} title="Ricettario"
+      actions={home && <button type="button" className="icon-btn on-band" aria-label="Nuova ricetta" onClick={() => setEditing("new")}><Plus size={22} strokeWidth={2} /></button>} />
+  );
   if (k.loading) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
 
   return (
@@ -146,7 +197,9 @@ export default function RecipeBookPage() {
           value={q} onChange={e => setQ(e.target.value)} />
       </label>
       <div className="chips book-cats" role="radiogroup" aria-label="Categoria">
-        {[...(meal && cats ? [["adatte", `Per ${meal.name.toLowerCase()}`]] : []), ["tutte", "Tutte"], ...CATEGORIES].map(([key, label]) => (
+        {[...(meal && cats ? [["adatte", `Per ${meal.name.toLowerCase()}`]] : []), ["tutte", "Tutte"],
+          ...(toShare.length ? [["condividere", `Da condividere · ${toShare.length}`]] : []),
+          ...(mine.length ? [["voi", isCoach ? "Inserite da voi" : "Inserite da te e dal coach"]] : []), ...CATEGORIES].map(([key, label]) => (
           <button key={key} type="button" role="radio" className={`chip${filter === key ? " on" : ""}`} aria-checked={filter === key}
             onClick={() => setCat(key)}>{label}</button>
         ))}
@@ -158,7 +211,8 @@ export default function RecipeBookPage() {
           <button key={recipe.key} type="button" className={`ios-row book-row${avoided.length ? " book-off" : ""}`} onClick={() => setOpen(recipe)}>
             <span className="meal-food">
               <strong>{recipe.title}</strong>
-              <small><Clock size={12} strokeWidth={2} aria-hidden="true" /> {recipe.minutes} min · {catLabel(recipe.cat)}
+              {recipe.row && <Badges list={recipeBadges(recipe, actor.id, isCoach)} />}
+              <small>{recipe.minutes ? <><Clock size={12} strokeWidth={2} aria-hidden="true" /> {recipe.minutes} min · </> : null}{catLabel(recipe.cat)}
                 {" · "}<span className="num">{r0(fit.total.kcal)} kcal · P {r0(fit.total.protein_g)}</span></small>
             </span>
             {avoided.length ? <span className="badge soft">Da evitare</span>
@@ -167,13 +221,36 @@ export default function RecipeBookPage() {
           </button>
         ))}
       </div>
+      {home && (
+        <button type="button" className="btn secondary" onClick={() => setEditing("new")}><Plus size={16} strokeWidth={2} aria-hidden="true" />Aggiungi una ricetta</button>
+      )}
       <p className="muted hint" style={{ margin: 0 }}>
-        Ricette scritte per Vis æ Vis prendendo spunto dai ricettari fit. Le dosi si adattano al pasto che scegli: se il coach ti ha dato
-        un pasto preciso, quello resta il riferimento.
+        {isCoach
+          ? "Le ricette che aggiungi le vedono i tuoi atleti. Quelle dei tuoi atleti restano tra te e loro finché non le condividi: il badge dice chi l'ha caricata o suggerita."
+          : "Le ricette del ricettario fit prendono spunto dai ricettari raccolti dal coach. Le dosi si adattano al pasto che scegli: se il coach ti ha dato un pasto preciso, quello resta il riferimento."}
       </p>
 
-      <Sheet open={Boolean(open)} onClose={() => setOpen(null)} title={open?.title || ""}>
-        {open && <RecipeDetail key={`${open.key}-${meal?.name}`} recipe={open} target={target} mealName={meal?.name} avoid={k.avoid} />}
+      <Sheet open={Boolean(open) && !editing} onClose={() => { setOpen(null); setConfirmDelete(false); }} title={open?.title || ""}>
+        {open && (
+          <RecipeDetail key={`${open.key}-${meal?.name}-${open.row?.updated_at || ""}`} recipe={open} target={target} mealName={meal?.name} avoid={k.avoid}
+            badges={recipeBadges(open, actor.id, isCoach)}
+            actions={canEdit(open) && (
+              <div className="book-actions">
+                {error && <p className="error" role="alert">{error}</p>}
+                {isCoach && open.row.professional_id === actor.id && (
+                  <button type="button" className="btn secondary" onClick={() => toggleShare(open)}>
+                    <Share2 size={16} strokeWidth={2} aria-hidden="true" />{open.row.shared ? "Non mostrarla più agli atleti" : "Condividi con gli atleti"}</button>
+                )}
+                <button type="button" className="btn secondary" onClick={() => setEditing(open)}><Pencil size={16} strokeWidth={2} aria-hidden="true" />Modifica</button>
+                {confirmDelete
+                  ? <button type="button" className="btn danger" onClick={() => { setConfirmDelete(false); remove(open); }}><Trash2 size={16} strokeWidth={2} aria-hidden="true" />Elimina davvero</button>
+                  : <button type="button" className="btn link danger" onClick={() => setConfirmDelete(true)}>Elimina la ricetta</button>}
+              </div>
+            )} />
+        )}
+      </Sheet>
+      <Sheet open={Boolean(editing)} onClose={() => setEditing(null)} title={editing === "new" ? "Nuova ricetta" : "Modifica ricetta"}>
+        {editing && home && <RecipeEditor key={editing === "new" ? "new" : editing.id} home={home} initial={editing === "new" ? null : editing} onSaved={onSaved} />}
       </Sheet>
     </section>
   );

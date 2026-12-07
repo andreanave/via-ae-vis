@@ -27,3 +27,25 @@
 .book-context .book-cats { margin: 0; padding: 0 0 2px; }
 .kitchen-grid .hf-tile.wide { grid-column: 1 / -1; }
 @media (min-width: 900px) { .kitchen-grid .hf-tile.wide { grid-column: auto; } }
+/* Badge di chi ha caricato o suggerito la ricetta. */
+.book-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.book-badge { display: inline-flex; align-items: center; min-height: 20px; padding: 0 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 500;
+  background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.book-badge.coach { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.book-badge.athlete { background: color-mix(in srgb, #7c5cbf 14%, var(--surface)); color: #6a4cab; }
+.book-badge.warn { background: var(--warning-bg); color: var(--warning); }
+:root[data-theme="dark"] .book-badge.coach { color: var(--text); background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+:root[data-theme="dark"] .book-badge.athlete { color: #cdbdf2; background: color-mix(in srgb, #7c5cbf 30%, var(--surface)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .book-badge.coach { color: var(--text); background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+  :root:not([data-theme="light"]) .book-badge.athlete { color: #cdbdf2; background: color-mix(in srgb, #7c5cbf 30%, var(--surface)); }
+}
+.book-sheet .book-badges { margin: 0; }
+.book-actions { display: grid; gap: 0.5rem; }
+.book-actions .btn, .book-source { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 48px; }
+.recipe-editor .field { margin-bottom: 0; }
+.recipe-editor .editor-pair { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.75rem; }
+.recipe-editor .ios-row select { margin-left: auto; min-height: 40px; }
+.book .btn.secondary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.recipe-editor .input { width: 100%; min-width: 0; box-sizing: border-box; }
+.recipe-editor .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }

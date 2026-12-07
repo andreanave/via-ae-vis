@@ -79,4 +79,23 @@ describe("ricettario fit", () => {
     expect(pieceHint("uova", 80)).toBe("1,5 uova");
     expect(pieceHint("petto di pollo", 150)).toBe("");
   });
+
+  it("ricalibra anche le ricette inserite a mano, con i valori del catalogo e alimenti ripetuti", () => {
+    const pollo = { kcal: 100, carbs_g: 0, protein_g: 23.3, fat_g: 0.8 };
+    const recipe = { title: "Pollo al curry", cat: "unico", steps: [], foods: [
+      { name: "Pollo, petto", grams: 130, role: "protein", per100: pollo },
+      { name: "Riso basmati", grams: 80, role: "carbs", per100: { kcal: 350, carbs_g: 78, protein_g: 8, fat_g: 0.6 } },
+      { name: "Latte di cocco light", grams: 50, role: "fat", per100: { kcal: 70, carbs_g: 2, protein_g: 0.5, fat_g: 7 } },
+      { name: "Pollo, petto", grams: 20, role: "protein", per100: pollo },
+      { name: "curry, zenzero", grams: null },
+    ] };
+    recipe.ing = recipe.foods.map(f => [f.name, f.grams]);
+    expect(baseMacros(recipe).protein_g).toBeCloseTo(23.3 * 1.5 + 6.4 + 0.25, 1);
+    const fit = fitRecipe(recipe, { carbs_g: 90, protein_g: 45, fat_g: 18, kcal: 700 });
+    expect(fit.rows).toHaveLength(5);
+    expect(fit.rows[4].qb).toBe(true);
+    expect(fit.rows[2].grams).toBeGreaterThan(50); // il latte di cocco light può salire: porta pochi grassi per grammo
+    expect(fit.rows[0].grams).not.toBe(undefined);
+    expect(fit.rows[3].grams).not.toBe(undefined);
+  });
 });

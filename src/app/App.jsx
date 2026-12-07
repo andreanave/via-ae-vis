@@ -93,6 +93,7 @@ function Routed() {
         {isProfessional && <Route path="/atleti/:id/allenamento" element={<ProgramEditor />} />}
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
+        {isProfessional && <Route path="/ricettario" element={<RecipeBookPage />} />}
         {profile?.is_master && <Route path="/gestione" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
