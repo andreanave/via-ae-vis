@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials } from "../../lib/format.js";
 import Band from "../../ui/Band.jsx";
+import { myCommunities } from "../community/communityApi.js";
 
 const when = iso => {
   const d = new Date(iso);
@@ -22,6 +23,19 @@ export default function Conversations() {
   // Coach: filtro «Da leggere» e ricerca per nome, per trovare subito chi aspetta risposta (revisione 5/12 sera).
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+  // Community dello studio (7/12): una riga in cima, se il coach l'ha accesa (per i coach dello studio sempre).
+  const [community, setCommunity] = useState(null);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const list = await myCommunities();
+      if (!list.length) return;
+      const { count } = await supabase.from("community_messages").select("id", { count: "exact", head: true })
+        .eq("recipient_id", actor.id).is("read_at", null);
+      if (active) setCommunity({ ...list[0], more: list.length - 1, unread: count || 0 });
+    })().catch(() => {});
+    return () => { active = false; };
+  }, [actor.id]);
 
   useEffect(() => {
     let active = true;
@@ -65,6 +79,15 @@ export default function Conversations() {
         )}
       </Band>
       <div className="hf-cards">
+      {community && (
+        <Link to="/community" className="hf-card tomorrow-card community-entry">
+          <span className="hf-head-icon" aria-hidden="true"><UsersRound size={16} strokeWidth={2} /></span>
+          <span className="ios-label"><strong>Community · {community.name}</strong>
+            <small>{community.level === "staff" ? "Bacheca degli atleti dello studio" : community.level === "chat" ? "Bacheca dello studio e chat con gli altri atleti" : "Bacheca dello studio: post, foto e risultati"}</small></span>
+          {community.unread > 0 && <span className="badge" aria-label={`${community.unread} messaggi da leggere`}>{community.unread}</span>}
+          <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
+        </Link>
+      )}
       {items === null && <p className="muted">Caricamento…</p>}
       {items?.length === 0 && <div className="notice">{isProfessional ? "Nessun atleta collegato." : "Nessun professionista collegato."}</div>}
       {items?.length > 0 && shown.length === 0 && (
