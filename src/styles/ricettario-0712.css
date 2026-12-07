@@ -1,0 +1,51 @@
+/* Ricettario fit (7/12): elenco, filtri e scheda della ricetta. Solo token di base.css. */
+.book-context { display: grid; gap: 0.75rem; }
+.book-context .ios-label { display: grid; gap: 0.15rem; }
+.book-context .ios-label small { color: var(--text-2); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.book-context .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.book-context .chips { margin-top: 0; }
+.book-search { position: relative; display: block; }
+.book-search > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
+.book-search .input { padding-left: 2.6rem; min-height: 48px; }
+.kitchen .book-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -0.25rem -1rem 0; padding: 0 1rem; }
+.book-cats::-webkit-scrollbar { display: none; }
+.book-cats .chip { flex: none; min-height: 40px; }
+.book-row { width: 100%; min-height: 64px; gap: 0.6rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.book-row .meal-food strong { font-weight: 500; }
+.book-row .meal-food small { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; color: var(--text-2); font-size: 0.8rem; }
+.book-row .badge { flex: none; display: inline-flex; align-items: center; gap: 3px; font-family: var(--font); font-size: 0.72rem; white-space: nowrap; }
+.book-row .badge.ok { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+:root[data-theme="dark"] .book-row .badge.ok { color: var(--text); background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .book-row .badge.ok { color: var(--text); background: color-mix(in srgb, var(--accent) 35%, var(--surface)); } }
+.book-off { opacity: 0.55; }
+.book-sheet .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.book-sheet .day-macros small { line-height: 1.3; }
+.hf-head-link { margin-left: auto; font-size: 0.88rem; color: var(--accent); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+:root[data-theme="dark"] .hf-head-link { color: var(--text); }
+.book-sheet .day-macros small { display: block; }
+.book-sheet .day-macros .book-plan { font-variant-numeric: tabular-nums; opacity: 0.8; }
+.book-context .book-cats { margin: 0; padding: 0 0 2px; }
+.kitchen-grid .hf-tile.wide { grid-column: 1 / -1; }
+@media (min-width: 900px) { .kitchen-grid .hf-tile.wide { grid-column: auto; } }
+/* Badge di chi ha caricato o suggerito la ricetta. */
+.book-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.book-badge { display: inline-flex; align-items: center; min-height: 20px; padding: 0 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 500;
+  background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.book-badge.coach { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.book-badge.athlete { background: color-mix(in srgb, #7c5cbf 14%, var(--surface)); color: #6a4cab; }
+.book-badge.warn { background: var(--warning-bg); color: var(--warning); }
+:root[data-theme="dark"] .book-badge.coach { color: var(--text); background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+:root[data-theme="dark"] .book-badge.athlete { color: #cdbdf2; background: color-mix(in srgb, #7c5cbf 30%, var(--surface)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .book-badge.coach { color: var(--text); background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+  :root:not([data-theme="light"]) .book-badge.athlete { color: #cdbdf2; background: color-mix(in srgb, #7c5cbf 30%, var(--surface)); }
+}
+.book-sheet .book-badges { margin: 0; }
+.book-actions { display: grid; gap: 0.5rem; }
+.book-actions .btn, .book-source { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 48px; }
+.recipe-editor .field { margin-bottom: 0; }
+.recipe-editor .editor-pair { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.75rem; }
+.recipe-editor .ios-row select { margin-left: auto; min-height: 40px; }
+.book .btn.secondary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.recipe-editor .input { width: 100%; min-width: 0; box-sizing: border-box; }
+.recipe-editor .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }

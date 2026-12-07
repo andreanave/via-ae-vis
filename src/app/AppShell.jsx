@@ -6,7 +6,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, CalendarDays, ClipboardList, House, CookingPot, LayoutDashboard, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, House, CookingPot, LayoutDashboard, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -110,6 +110,7 @@ export default function AppShell() {
     { to: "/community", label: "Community", icon: UsersRound },
     { to: "/esercizi", label: "Esercizi", icon: Dumbbell },
     { to: "/catalogo", label: "Alimenti", icon: Apple },
+    { to: "/ricettario", label: "Ricettario", icon: BookOpen },
     ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
   ];
   const athleteExtra = [
