@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ClipboardList, MessageSquareText, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -15,6 +15,8 @@ import Chat from "../messages/Chat.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import CoachSetup from "../onboarding/CoachSetup.jsx";
 import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
+import CommunitySwitch from "../community/CommunitySwitch.jsx";
+import { LEVEL_LABELS } from "../community/communityApi.js";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -52,7 +54,7 @@ export default function AthleteCard() {
     let active = true;
     Promise.all([
       supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
-      supabase.from("care_links").select("id, modules, telegram_url, started_at, setup_done_at")
+      supabase.from("care_links").select("id, modules, telegram_url, started_at, setup_done_at, studio_id, community")
         .eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
       supabase.from("coach_notes").select("body").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
       supabase.from("athlete_intakes").select("id, form, answers, status, submitted_at").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
@@ -121,6 +123,9 @@ export default function AthleteCard() {
             )}
             <button type="button" className="btn ghost" onClick={() => setSheet("note")}>
               <NotebookPen strokeWidth={1.5} aria-hidden="true" />Note e promemoria
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setSheet("community")}>
+              <UsersRound strokeWidth={1.5} aria-hidden="true" />Community{link.community && link.community !== "off" ? ` · ${LEVEL_LABELS[link.community]}` : ""}
             </button>
             {link.telegram_url && (
               <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer"><Send strokeWidth={1.5} aria-hidden="true" />Video</a>
@@ -193,6 +198,10 @@ export default function AthleteCard() {
             canNutrition={link.modules.includes("nutrition")} onChanged={() => { setSheet(null); setIntakeVersion(v => v + 1); }} />
         </Sheet>
       )}
+
+      <Sheet open={sheet === "community"} onClose={() => setSheet(null)} title="Community dello studio">
+        <CommunitySwitch link={link} readOnly={readOnly} onChanged={v => setLink(l => ({ ...l, community: v }))} />
+      </Sheet>
 
       <Sheet open={sheet === "note"} onClose={() => setSheet(null)} title="Note e promemoria">
         <div className="stack" style={{ gap: "1.5rem" }}>

@@ -6,7 +6,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, CalendarDays, ClipboardList, House, CookingPot, LayoutDashboard, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, CalendarDays, ClipboardList, House, CookingPot, LayoutDashboard, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -75,7 +75,7 @@ export default function AppShell() {
   // Ogni scheda ricorda dove eri (es. dentro un pasto o un esercizio): toccandola si torna lì,
   // toccandola di nuovo quando è già aperta si va al suo inizio (Nave 6/12: "non tiene l'attività").
   const tabOf = p => (p.startsWith("/allenamento") ? "/allenamento" : p.startsWith("/alimentazione") || p.startsWith("/cucina") ? "/alimentazione"
-    : p.startsWith("/messaggi") ? "/messaggi" : ["/dashboard", "/andamento"].some(x => p.startsWith(x)) ? "/dashboard"
+    : p.startsWith("/messaggi") || p.startsWith("/community") ? "/messaggi" : ["/dashboard", "/andamento"].some(x => p.startsWith(x)) ? "/dashboard"
     : ["/report", "/settimana"].some(x => p.startsWith(x)) || p === "/" ? "/" : null);
   const [lastIn, setLastIn] = useState(() => { try { return JSON.parse(sessionStorage.getItem("tab-last") || "{}"); } catch { return {}; } });
   useEffect(() => {
@@ -107,6 +107,7 @@ export default function AppShell() {
     { to: "/", label: "Atleti", icon: Users, end: true },
     { to: "/agenda", label: "Agenda", icon: CalendarDays },
     { to: "/messaggi", label: "Chat", icon: MessageCircle },
+    { to: "/community", label: "Community", icon: UsersRound },
     { to: "/esercizi", label: "Esercizi", icon: Dumbbell },
     { to: "/catalogo", label: "Alimenti", icon: Apple },
     ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
