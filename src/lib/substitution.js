@@ -21,10 +21,13 @@ export const MACRO_LABEL = { carbs_g: "carboidrati", protein_g: "proteine", fat_
 // Arrotonda come si pesa in cucina: al grammo sotto i 20 g, a 5 g sopra.
 export const roundGrams = g => (g < 20 ? Math.max(1, Math.round(g)) : Math.round(g / 5) * 5);
 
-// Grammi del nuovo alimento che danno lo stesso macronutriente principale dell'originale.
+// Grammi del nuovo alimento che danno lo stesso macronutriente dell'originale.
+// anchor: il macro da tenere uguale ("carbs_g", "protein_g", "fat_g" o "weight"). Senza anchor si usa
+// il macro più abbondante dell'alimento, ma il chiamante dovrebbe passare quello del ruolo del gruppo
+// del piano: i legumi stanno nel gruppo delle proteine anche se hanno più carboidrati (Nave 7/12).
 // null se il nuovo alimento ne ha troppo poco per essere uno scambio sensato.
-export function equivalentGrams(original, grams, replacement) {
-  const by = mainMacro(original);
+export function equivalentGrams(original, grams, replacement, anchor = null) {
+  const by = anchor || mainMacro(original);
   if (by === "weight") return { grams: roundGrams(grams), by };
   const have = n(original?.[by]), per = n(replacement?.[by]);
   if (have === null || per === null || per < 1) return null;
@@ -84,6 +87,9 @@ const SUGGEST = {
   weight: ["zucchine", "spinaci", "insalata lattuga", "pomodori", "broccoli", "carote", "finocchi", "fagiolini", "peperoni"],
 };
 const FRUIT = /frutt/i;
+// Fonti proteiche che a colazione o in uno spuntino si mangiano davvero.
+const BREAKFAST_PROTEIN = ["yogurt greco 0%", "skyr", "fiocchi di latte", "ricotta di vacca", "albume", "uova di gallina",
+  "latte parzialmente scremato", "proteine whey"];
 
 // Famiglie di alimenti per proporre alternative sensate (prove iPhone 5/12 sera): stessa famiglia e stesso
 // contesto del pasto. Cornflakes → avena, farina d'avena, muesli (non polenta o patate); crema di frutta secca
@@ -106,9 +112,10 @@ export const FAMILIES = [
   { key: "pesce-magro", re: /merluzzo|nasello|platessa|orata|spigola|branzino|sogliola|baccal|gamber|seppi|polpo|calamar|halibut/i,
     queries: ["merluzzo", "nasello", "platessa", "orata", "spigola", "gamberi", "seppia", "polpo"] },
   { key: "pesce-grasso", re: /salmone|sgombro|tonno|pesce spada|sardin|alici|acciughe|trota/i, queries: ["salmone", "tonno al naturale", "sgombro", "pesce spada", "trota", "sardine"] },
-  { key: "latticini", re: /yogurt|skyr|fiocchi di latte|ricotta|quark|kefir/i, queries: ["yogurt greco 0%", "skyr", "fiocchi di latte", "ricotta di vacca", "kefir", "yogurt bianco"] },
+  { key: "latticini", re: /yogurt|skyr|fiocchi di latte|ricotta|quark|kefir|\blatte\b|bevanda (di soia|vegetale)/i,
+    queries: ["yogurt greco 0%", "skyr", "fiocchi di latte", "ricotta di vacca", "kefir", "yogurt bianco", "latte parzialmente scremato"] },
   { key: "uova", re: /\buov|albume/i, queries: ["uova di gallina", "albume", "fiocchi di latte"] },
-  { key: "legumi", re: /\bceci\b|lenticch|fagioli\b|fagioli (borlotti|cannellini|neri|rossi)|piselli|\bfave\b|edamame|\bsoia\b|tofu/i,
+  { key: "legumi", re: /\blegum|\bceci\b|lenticch|fagioli\b|fagioli (borlotti|cannellini|neri|rossi)|piselli|\bfave\b|edamame|\bsoia\b|tofu|tempeh/i,
     queries: ["ceci", "lenticchie", "fagioli borlotti", "fagioli cannellini", "piselli", "edamame", "tofu"] },
   { key: "formaggi", re: /parmigian|grana|mozzarell|formaggio|feta|scamorza|emmental/i, queries: ["parmigiano reggiano", "grana padano", "mozzarella light", "feta", "scamorza"] },
   { key: "frutti-di-bosco", re: /frutti di bosco|frutti rossi|mirtill|lampon|\bmore\b|ribes|fragol/i,
@@ -121,14 +128,19 @@ export const familyOf = name => FAMILIES.find(f => f.re.test(name || "")) || nul
 // Colazione e spuntini: per un carboidrato senza famiglia riconosciuta si propongono cereali da colazione, non pasta.
 const lightMeal = mealName => /colazion|spuntin|merend|pre.?(work|allen)/i.test(mealName || "");
 
-export function suggestionQueries(original, category = "", name = "", mealName = "") {
+// role: il ruolo del gruppo del piano ("protein", "carbs", "fat", "fruit", "veg", "sweet"). Quando c'è, decide
+// il gruppo da cui pescare: senza di lui un alimento misto finisce nel gruppo sbagliato (i legumi fra i carboidrati).
+export function suggestionQueries(original, category = "", name = "", mealName = "", role = null) {
   const fam = familyOf(name);
   if (fam) {
     const own = (name || "").toLowerCase();
     return fam.queries.filter(q => q !== own && !q.includes(own));
   }
-  const by = FRUIT.test(category) ? "fruit" : mainMacro(original);
+  const byRole = { protein: "protein_g", carbs: "carbs_g", fat: "fat_g", fruit: "fruit", veg: "weight", sweet: "carbs_g" }[role];
+  const by = byRole || (FRUIT.test(category) ? "fruit" : mainMacro(original));
   if (by === "carbs_g" && lightMeal(mealName)) return FAMILIES[0].queries;
+  // Proteine a colazione o in uno spuntino: latticini, uova e polveri, non il pesce o la carne.
+  if (by === "protein_g" && lightMeal(mealName)) return BREAKFAST_PROTEIN;
   return SUGGEST[by] || [];
 }
 
