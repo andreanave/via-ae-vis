@@ -22,7 +22,7 @@ export async function loadToAnswer(athleteId, professionalId) {
   ]);
   const byWorkout = new Map(workouts.map(w => [w.id, w]));
   const sets = workouts.length
-    ? (await supabase.from("set_logs").select("id, workout_id, exercise_name, set_index, note, extra, kind").in("workout_id", workouts.map(w => w.id)).or('note.neq."",extra.is.true')).data || []
+    ? (await supabase.from("set_logs").select("id, workout_id, exercise_name, set_index, note, extra, kind, load, reps, done_at").in("workout_id", workouts.map(w => w.id)).or('note.neq."",extra.is.true')).data || []
     : [];
   const seen = new Set(reviews.map(r => `${r.source}:${r.source_id}`));
   const items = [
