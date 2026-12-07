@@ -118,8 +118,10 @@ describe("seed dei dati di prova", () => {
     expect(loose).toBe(0);
     const [legCurl] = (await db.query(`select e.sets, e.set_details from session_exercises e join program_sessions s on s.id = e.session_id
       where s.program_id = $1 and s.name = 'Lower 2' and e.name = 'Leg-curl sdraiata'`, [p.id])).rows;
-    expect(legCurl.sets).toBe(4);
-    expect(legCurl.set_details.at(-1)).toMatchObject({ reps: "12-15", tempo: "2-0-1-0" });
+    // Nave 7/12: 3 serie totali, due top set e un back-off.
+    expect(legCurl.sets).toBe(3);
+    expect(legCurl.set_details).toHaveLength(3);
+    expect(legCurl.set_details.at(-1)).toMatchObject({ reps: "12-15", rir: "0", tempo: "2-0-1-0" });
     const jump = (await db.query(`select e.group_label from session_exercises e join program_sessions s on s.id = e.session_id
       where s.program_id = $1 and s.name = 'Upper 1' and e.group_label is not null order by e.position`, [p.id])).rows;
     expect(jump.map(r => r.group_label)).toEqual(["A1", "A2"]);
@@ -150,6 +152,12 @@ describe("seed dei dati di prova", () => {
     await local.exec(`insert into daily_entries (athlete_id, day, moment, "values", status) values ('${nave}', '2026-12-06', 'evening', '{}', 'done')`);
     await local.exec(SEED);
     expect(Number((await local.query(`select count(*) n from daily_entries where athlete_id = '${nave}'`)).rows[0].n)).toBe(2);
+    // Il Leg-curl caricato il 7/12 con 4 serie passa a 3 (due top set e un back-off).
+    await local.exec(`update session_exercises set sets = 4, notes = '3 serie a 7-10 e poi 1 di back-off a 12-15.',
+      set_details = '[{},{},{},{}]' where id = md5('seed:nave:sx:4:5')::uuid`);
+    await local.exec(SEED);
+    const [lc] = (await local.query(`select sets, jsonb_array_length(set_details) n from session_exercises where id = md5('seed:nave:sx:4:5')::uuid`)).rows;
+    expect(lc).toEqual({ sets: 3, n: 3 });
     await local.close();
   }, 60_000);
 
