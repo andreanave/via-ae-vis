@@ -12,13 +12,14 @@ import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey } from "../../lib/dayPlan.js";
+import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay } from "../../lib/dayPlan.js";
+import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { supabase } from "../../lib/supabase.js";
-import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog } from "./mealLogApi.js";
+import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, setSupplementTaken } from "./mealLogApi.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -201,7 +202,10 @@ export default function AthletePlan() {
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello. Una dose divisa ha più righe.
   const suppItems = buildDay({ content, times: data.times, logs: data.logs, overrides }).items.filter(i => i.kind === "supplement");
   const suppToday = Object.fromEntries(suppItems.map(i => [i.supplementKey, i]));
-  const mealTimesToday = (todayType?.meals || []).map(m => ({ name: m.name, time: mealTime(m, data.times) }));
+  // Orari di oggi: le fasce di sempre più quelli spostati solo per oggi (allenamento spostato, pasti scambiati).
+  const todayTimes = timesForDay(data.times, today);
+  const shownTimes = view === "tomorrow" ? timesForDay(data.times, tomorrow) : isToday ? todayTimes : data.times;
+  const mealTimesToday = (todayType?.meals || []).map(m => ({ name: m.name, time: mealTime(m, todayTimes) }));
   const setSplit = async (x, n) => {
     if (actor.assisting) return;
     const times = { ...data.times };
@@ -223,13 +227,20 @@ export default function AthletePlan() {
     setData(d => ({ ...d, times }));
     try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
   };
+  // Spunta a mano o in automatico (Nave 7/12): l'avviso arriva in tutti e due i casi.
+  const setSuppMode = async auto => {
+    if (actor.assisting) return;
+    const times = { ...data.times };
+    if (auto) times[SUPP_MODE_KEY] = "auto"; else delete times[SUPP_MODE_KEY];
+    setData(d => ({ ...d, times }));
+    try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
+  };
   const takenCount = Object.values(suppToday).filter(i => i.done).length;
   const markSupp = async (item, done) => {
     if (actor.assisting) return;
     setBusy(item.id);
     try {
-      if (done) await saveMealLog({ athleteId: actor.id, day: today, kind: "supplement", key: item.supplementKey, name: item.title, planId: data.plan.id });
-      else { const log = data.logs.find(l => l.kind === "supplement" && l.item_key === (item.logKey || item.supplementKey) && l.day === today); if (log) await deleteMealLog(log.id); }
+      await setSupplementTaken({ athleteId: actor.id, day: today, item, taken: done, logs: data.logs, planId: data.plan.id });
       setVersion(v => v + 1);
     } finally { setBusy(null); }
   };
@@ -293,8 +304,8 @@ export default function AthletePlan() {
       )}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
-          {[...day.meals].sort((a, b) => toMinutes(mealTime(a, data.times)) - toMinutes(mealTime(b, data.times))).map(meal => (
-            <MealCard key={meal.key} meal={meal} time={mealTime(meal, data.times)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)} next={meal.key === nextMeal}
+          {[...day.meals].sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
+            <MealCard key={meal.key} meal={meal} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)} next={meal.key === nextMeal}
               compact={isToday && isDone(meal) && meal.key !== nextMeal}
               to={`/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`} />
           ))}
@@ -305,6 +316,7 @@ export default function AthletePlan() {
         : (content.portionTables || []).find(t => `table:${t.key}` === panel)?.title || ""}>
         {panel === "supps" && (
           <div className="stack supp-sheet">
+            <SupplementModePicker times={data.times} disabled={actor.assisting} onChange={setSuppMode} />
             {supplements.map(x => {
               const rows = suppItems.filter(i => i.name === x.name);
               const split = splitTimes(data.times, x.name);
@@ -313,7 +325,7 @@ export default function AthletePlan() {
                 <section key={x.raw || x.name} className={`ios-group supp-block${x.today ? "" : " muted"}`} aria-label={x.name}>
                   <div className="ios-row supp-head">
                     <span className="ios-label"><strong>{x.name}{x.dose ? ` · ${formatQty(x.dose)}` : ""}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
-                      <small>{[isWorkoutSupplement(x) ? "Si spunta nella seduta" : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
+                      <small>{[isWorkoutSupplement(x) ? (supplementsAuto(data.times) ? "Segnato preso quando inizi la seduta" : "Si spunta nella seduta") : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
                   </div>
                   {canSplit && (
                     <div className="ios-row supp-split-row">
