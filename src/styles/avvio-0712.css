@@ -1,0 +1,76 @@
+/* Avvio di un nuovo atleta (7/12): schermata di primo avvio, scheda anamnestica, riquadro del coach. */
+.intake-progress { height: 6px; border-radius: 999px; background: var(--tint-2); overflow: hidden; margin: 0.75rem 0 0.5rem; }
+.intake-progress > i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 300ms var(--spring, ease); }
+.intake-progress.on-band { max-width: 420px; }
+@media (prefers-reduced-motion: reduce) { .intake-progress > i { transition: none; } }
+
+.setup-steps .ios-row { min-height: 56px; }
+.setup-steps a.ios-row { color: var(--text); }
+.setup-dot { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--tint-2); color: var(--text-2); }
+.setup-dot.is-done { background: var(--accent); color: var(--on-accent, #fff); }
+.setup-dot.is-athlete { background: color-mix(in srgb, var(--c-warn) 20%, var(--surface)); color: #8a4b12; }
+:root[data-theme="dark"] .setup-dot.is-athlete { color: #f2a65a; }
+.setup-now { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 64px; color: var(--text); text-decoration: none; }
+.setup-now strong { font-weight: 600; }
+.setup-wait { display: flex; gap: 0.75rem; align-items: flex-start; color: var(--text-2); }
+.setup-wait p { margin: 0; }
+.setup-ios { margin: 1rem 0.25rem 0; }
+.status-pill.setup { background: var(--tint-2); color: var(--accent); }
+:root[data-theme="dark"] .status-pill.setup { color: var(--text); }
+
+.coach-setup .panel-title { display: inline-flex; align-items: center; gap: 0.4rem; }
+.coach-setup .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+
+/* Scheda anamnestica dell'atleta */
+.intake-tabs { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0 0 0.25rem; scrollbar-width: none; }
+.intake-tabs::-webkit-scrollbar { display: none; }
+.intake-tabs button { flex: none; min-height: 40px; padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--line, var(--ios-sep));
+  background: var(--surface); color: var(--text-2); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.intake-tabs button[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.intake-card { display: grid; gap: 1.1rem; }
+.intake-field { display: grid; gap: 0.45rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.intake-field > label, .intake-field > legend { font-weight: 600; font-size: 0.98rem; padding: 0; }
+.intake-req { color: var(--accent); }
+.intake-input { display: flex; align-items: center; gap: 0.5rem; }
+.intake-input .input { flex: 1; min-height: 48px; font-size: 16px; }
+.intake-field textarea.input { width: 100%; padding: 0.7rem; font-size: 16px; resize: vertical; }
+.intake-unit { color: var(--text-2); white-space: nowrap; }
+.intake-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.intake-chips.scale .intake-chip { min-width: 48px; justify-content: center; }
+.intake-chip { display: inline-flex; align-items: center; min-height: 48px; padding: 0 1rem; border-radius: 12px; border: 1px solid var(--ios-sep, #ddd);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 0.95rem; cursor: pointer; }
+.intake-chip[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.intake-chip:disabled { cursor: default; }
+.intake-scale-hint { margin: -0.2rem 0 0; font-size: 0.8rem; }
+.intake-missing .intake-field > label, .intake-missing .intake-field > legend { color: var(--ios-red, #c0392b); }
+.intake-nav { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1rem; }
+.intake-nav .btn { min-height: 52px; min-width: 120px; }
+.intake-state { text-align: right; margin: 0.5rem 0 0; }
+
+/* Risposte, lato coach */
+.intake-answers { margin: 0; }
+.intake-answers dt { font-size: 0.85rem; }
+.intake-answers dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Editor del questionario base */
+.intake-edit-section { display: grid; gap: 0.75rem; }
+.intake-edit-section .input.strong { font-weight: 600; }
+.intake-edit-list { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.9rem; }
+.intake-edit-list li { display: grid; gap: 0.4rem; }
+.intake-edit-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.intake-edit-row select.input { width: auto; min-height: 40px; }
+.intake-edit-row .input.unit { width: 6.5rem; min-height: 40px; }
+.intake-edit-tools { margin-left: auto; display: inline-flex; }
+.intake-map { font-size: 0.8rem; color: var(--accent); }
+:root[data-theme="dark"] .intake-map { color: var(--text-2); }
+.check-label { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.9rem; }
+.intake-progress.on-band { background: rgb(255 255 255 / 0.22); }
+.intake-progress.on-band > i { background: #fff; }
+.setup-wait svg { flex: none; width: 20px; height: 20px; margin-top: 0.1rem; }
+.setup-wait p { font-size: 0.95rem; line-height: 1.45; }
+.setup-dot.is-optional { background: transparent; border: 1.5px dashed var(--ios-sep, #ccc); }
+.hf-band .intake-tabs { margin: 0.5rem 0 0; }
+.hf-band .intake-tabs button { background: rgb(255 255 255 / 0.12); border-color: transparent; color: rgb(255 255 255 / 0.85); }
+.hf-band .intake-tabs button[aria-current="step"] { background: #fff; color: var(--accent); }
+:root[data-theme="dark"] .hf-band .intake-tabs button[aria-current="step"] { color: #13241d; }

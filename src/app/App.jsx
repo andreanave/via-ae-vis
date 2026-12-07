@@ -10,7 +10,8 @@ import CoachConsole from "../features/coach/CoachConsole.jsx";
 import AthleteCard from "../features/coach/AthleteCard.jsx";
 import Agenda from "../features/coach/Agenda.jsx";
 import ReportHome from "../features/report/ReportHome.jsx";
-import TodayHome from "../features/athlete/TodayHome.jsx";
+import AthleteHome from "../features/onboarding/AthleteHome.jsx";
+import IntakePage from "../features/onboarding/IntakePage.jsx";
 import MasterConsole from "../features/master/MasterConsole.jsx";
 import DailyCheckin from "../features/checkin/DailyCheckin.jsx";
 import WeeklyCheckin from "../features/checkin/WeeklyCheckin.jsx";
@@ -37,7 +38,7 @@ import ConnectionsPage from "../features/integrations/ConnectionsPage.jsx";
 
 function Home() {
   const actor = useActor();
-  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <TodayHome />;
+  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <AthleteHome />;
 }
 
 function Routed() {
@@ -74,6 +75,7 @@ function Routed() {
         <Route path="/alimentazione" element={<AthletePlan />} />
         <Route path="/alimentazione/pasto/:mealKey" element={<MealPage />} />
         <Route path="/orari" element={<DayTimes />} />
+        <Route path="/avvio/questionario" element={<IntakePage />} />
         <Route path="/collegamenti" element={<ConnectionsPage />} />
         <Route path="/andamento" element={<ProgressPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />

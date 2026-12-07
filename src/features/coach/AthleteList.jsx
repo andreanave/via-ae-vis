@@ -15,7 +15,7 @@ export function useCoachAthletes(professionalId) {
     Promise.all([
       supabase
         .from("care_links")
-        .select("modules, athlete:profiles!care_links_athlete_id_fkey(*)")
+        .select("modules, setup_done_at, athlete:profiles!care_links_athlete_id_fkey(*)")
         .eq("professional_id", professionalId)
         .eq("status", "active"),
       supabase.from("coach_open_tasks").select("athlete_id, open_count").eq("professional_id", professionalId),
@@ -25,7 +25,7 @@ export function useCoachAthletes(professionalId) {
       const counts = Object.fromEntries((tasks.data || []).map(t => [t.athlete_id, t.open_count]));
       const list = (links.data || [])
         .filter(r => r.athlete)
-        .map(r => ({ ...r.athlete, modules: r.modules || [], pending: counts[r.athlete.id] || 0 }));
+        .map(r => ({ ...r.athlete, modules: r.modules || [], inSetup: !r.setup_done_at, pending: counts[r.athlete.id] || 0 }));
       const byName = (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it");
       setAthletes([...list].sort((a, b) => b.pending - a.pending || byName(a, b)));
       // Motivo dell'attenzione e contatore (messaggi e note da leggere): arriva subito dopo l'elenco.
@@ -106,6 +106,7 @@ export default function AthleteList({ athletes, current, onInvite }) {
                 <span className="athlete-item-name">{nameWithNickname(a.full_name, a.nickname) || "Atleta"}</span>
                 <span className="muted">{reason(a)}</span>
                 {/* Stile HubFit: stato a pillola, "Da rivedere" se c'è qualcosa di nuovo. */}
+                {a.inSetup && <span className="status-pill setup">In avvio</span>}
                 {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0
                   ? <span className="status-pill todo">Da rivedere</span>
                   : <span className="status-pill ok">Tutto visto</span>)}
