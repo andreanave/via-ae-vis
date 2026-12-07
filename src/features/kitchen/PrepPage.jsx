@@ -101,7 +101,7 @@ function NewPrep({ k, actor }) {
       {portions.length > 0 && prep.items.length === 0 && <p className="muted">In questi pasti non c'è niente da cuocere.</p>}
       {error && <div className="notice error" role="alert">{error}</div>}
       {!actor.assisting && (
-        <div className="sticky-actions">
+        <div className="sticky-actions end-actions">
           <button type="button" className="btn lg" style={{ flex: 1 }} disabled={busy || !prep.items.length} onClick={save}>
             Inizio a cucinare{prep.items.length ? ` · ${prep.items.length} ${prep.items.length === 1 ? "pentola" : "pentole"}` : ""}
           </button>

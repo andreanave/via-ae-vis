@@ -66,3 +66,25 @@ export const splitPortion = (names, table, portions = 1, planned = null) => {
 };
 
 export const produceText = list => list.map(f => (f.grams ? `${f.name} ${f.grams} g` : f.name)).join(", ");
+
+// Stesso frutto scritto in modi diversi ("Albicocche" e "Albicocca", "Fico" e "Fichi", "Uva bianca" e "Uva").
+const stem = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim().split(/\s+/)[0].replace(/(he|hi|ia|ie|e|i|a|o)$/, "");
+export const sameProduce = (a, b) => { const x = stem(a), y = stem(b); return x.length > 1 && x === y; };
+
+// Le stagioni in cui un frutto o una verdura è di stagione; "sempre" per quelli che si trovano tutto l'anno.
+export const seasonsOf = (kind, name) => {
+  const table = kind === "veg" ? VEG : FRUIT;
+  const always = (kind === "veg" ? ALWAYS_VEG : ALWAYS_FRUIT).some(x => sameProduce(x, name));
+  const list = SEASONS.filter(s => table[s.key].some(x => sameProduce(x, name))).map(s => s.key);
+  return always ? ["sempre", ...list] : list;
+};
+export const inSeason = (kind, name, season) => { const s = seasonsOf(kind, name); return s.includes("sempre") || s.includes(season); };
+// "set – nov" e simili: mesi delle stagioni in cui è di stagione, per la riga del frutto.
+const MONTHS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+export const seasonLabel = (kind, name) => {
+  const s = seasonsOf(kind, name);
+  if (s.includes("sempre")) return "tutto l'anno";
+  if (!s.length) return "";
+  return s.map(k => SEASONS.find(x => x.key === k).label.toLowerCase()).join(", ");
+};
+export const monthsLabel = season => { const m = SEASONS.find(s => s.key === season)?.months || []; return m.length ? `${MONTHS[m[0] - 1]} – ${MONTHS[m.at(-1) - 1]}` : ""; };

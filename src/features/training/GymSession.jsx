@@ -7,7 +7,7 @@ import { groupBlocks, previousSets, repsOutOfRange, setTarget, suggestedSet } fr
 import { unlockAudio, useWakeLock } from "../../lib/gymSignals.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
 import { useTrainingData } from "./useTrainingData.js";
-import RestTimer, { TimerSettingsButton, readRest, writeRest } from "./RestTimer.jsx";
+import RestTimer, { FreeTimerButton, TimerSettingsButton, readRest, writeRest } from "./RestTimer.jsx";
 import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
@@ -197,6 +197,7 @@ export default function GymSession() {
         <Link to="/allenamento" className="round-btn" aria-label="Chiudi la seduta, le serie restano salvate"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
         <span className="eyebrow gym-where">{w.session_name} · {Math.min(current + 1, blocks.length)}/{blocks.length || 1}</span>
         <span className={`gym-status${data.offline ? " off" : ""}`} role="status"><span className="dot" aria-hidden="true" />{status}</span>
+        <FreeTimerButton onStart={setRest} running={Boolean(rest)} />
         <TimerSettingsButton />
       </div>
       <div className="progress thin" role="img" aria-label={`${doneCount} serie su ${totalSets}`}><span style={{ "--value": `${totalSets ? Math.round((doneCount / totalSets) * 100) : 0}%` }} /></div>
