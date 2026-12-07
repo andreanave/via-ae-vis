@@ -74,7 +74,8 @@ export const previousSets = ({ exercise, workouts, sets, excludeWorkoutId }) => 
   const done = doneLogs(workouts).filter(w => w.id !== excludeWorkoutId).reverse();
   const name = (exercise.name || "").trim().toLowerCase();
   for (const w of done) {
-    const mine = sets.filter(s => s.workout_id === w.id && (
+    // Le serie di riscaldamento aggiunte in seduta non fanno da riferimento per le proposte.
+    const mine = sets.filter(s => s.workout_id === w.id && s.kind !== "warmup" && (
       s.session_exercise_id === exercise.id || (s.exercise_name || "").trim().toLowerCase() === name));
     if (mine.length) return { workout: w, sets: [...mine].sort((a, b) => a.set_index - b.set_index) };
   }

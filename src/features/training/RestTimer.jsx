@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, ChevronDown, ChevronUp, Play, Settings2, Timer } from "lucide-react";
+import { Bell, ChevronDown, ChevronUp, Play, Settings2, Timer, X } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { formatClock, restElapsed, restRemaining } from "../../lib/trainingRotation.js";
 import { REST_TAG, closeNotifications, notificationPermission, readSoundPrefs, restOverSignal, restProgressNotice, showLocalNotification } from "../../lib/gymSignals.js";
@@ -85,12 +85,18 @@ export default function RestTimer({ rest, onChange, next }) {
     <span className="rt-ring" style={{ "--p": `${Math.round(progress * 360)}deg`, width: size, height: size }} aria-hidden="true" />
   );
 
+  // Ridotto (Nave 7/12): pillola in alto, poco invadente, con le scorciatoie a portata di pollice.
   const overlay = mini ? (
-    <button type="button" className={`rt-pill${over ? " over" : ""}`} onClick={toggleMini} aria-label={`${label} ${formatClock(clock)}: tocca per ingrandire`}>
-      {ring(22)}
-      <span className="num">{formatClock(clock)}</span>
-      {over ? <Play size={14} strokeWidth={2.5} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={2.5} aria-hidden="true" />}
-    </button>
+    <div className={`rt-mini${over ? " over" : ""}`} role="timer" aria-live={over ? "assertive" : "off"}>
+      <button type="button" className="rt-pill" onClick={toggleMini} aria-label={`${label} ${formatClock(clock)}: tocca per ingrandire`}>
+        {ring(22)}
+        <span className="num">{formatClock(clock)}</span>
+        {over ? <Play size={14} strokeWidth={2.5} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={2.5} aria-hidden="true" />}
+      </button>
+      {countdown && !over && <button type="button" className="rt-mini-btn num" onClick={() => shift(-15)} aria-label="Togli 15 secondi">−15</button>}
+      {countdown && <button type="button" className="rt-mini-btn num" onClick={() => shift(15)} aria-label="Aggiungi 15 secondi">+15</button>}
+      <button type="button" className="rt-mini-btn" onClick={() => onChange(null)} aria-label={over ? "Chiudi il timer" : "Salta il recupero"}><X size={16} strokeWidth={2.25} aria-hidden="true" /></button>
+    </div>
   ) : (
     <div role="timer" aria-live={over ? "assertive" : "off"} className={`rt-card${over ? " over" : ""}`}>
       <div className="rt-top">

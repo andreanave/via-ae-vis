@@ -50,7 +50,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
         supabase.from("progress_notes").select("body, updated_at").eq("athlete_id", athleteId).maybeSingle().then(r => r.data),
       ]);
       const ids = workouts.filter(w => w.status === "done").map(w => w.id);
-      const sets = ids.length ? (await supabase.from("set_logs").select("workout_id, exercise_name, load").in("workout_id", ids)).data || [] : [];
+      const sets = ids.length ? ((await supabase.from("set_logs").select("workout_id, exercise_name, load, kind").in("workout_id", ids)).data || []).filter(s => s.kind !== "warmup") : [];
       if (!active) return;
       setData({ today, weekday: config?.weekday ?? 0, entries, workouts, sets, note });
       setText(note?.body || "");

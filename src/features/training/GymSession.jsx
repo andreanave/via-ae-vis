@@ -15,9 +15,26 @@ import { warmupSets } from "../../lib/warmup.js";
 import { exerciseRows } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
-import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
+import SetSwipe from "./SetSwipe.jsx";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
+// Ora "hh:mm" di un istante salvato, e lo stesso giorno con un'altra ora (per correggere inizio e fine).
+const hhmm = iso => { if (!iso) return ""; const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const withTime = (iso, day, value) => {
+  const [h, m] = value.split(":").map(Number);
+  const d = iso ? new Date(iso) : new Date(`${day}T12:00:00`);
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+};
+// Invio sul tastierino: passa al campo dopo (kg → rip. → serie dopo), come le frecce di Rep Count.
+const focusNext = e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const all = [...document.querySelectorAll(".gym .gym-input:not([readonly])")];
+  const next = all[all.indexOf(e.currentTarget) + 1];
+  if (next) next.focus(); else e.currentTarget.blur();
+};
 
 // Seduta in palestra: funziona senza rete, salva ogni serie sul telefono e la invia appena può.
 export default function GymSession() {
@@ -84,6 +101,23 @@ export default function GymSession() {
     scheduleSync();
   };
 
+  // Serie aggiunte in seduta (7/12): oltre a quelle della scheda, allenanti o di riscaldamento. Il coach le vede.
+  const extrasOf = ex => Object.values(entry.sets || {}).filter(x => !x.deleted && x.session_exercise_id === ex.id && x.set_index >= ex.sets)
+    .sort((a, b) => a.set_index - b.set_index);
+  const addSet = ex => {
+    // Indice mai usato nella seduta, nemmeno da una serie tolta: sul server la riga tolta sparisce dopo.
+    const used = Object.values(outbox.get(workoutId)?.sets || {}).filter(x => x.session_exercise_id === ex.id).map(x => x.set_index);
+    const i = Math.max(ex.sets - 1, ...used) + 1;
+    writeSet(ex, i, { extra: true, kind: "work" });
+  };
+  const removeExtra = set => {
+    if (readOnly) return;
+    outbox.removeSet(workoutId, set.id);
+    setEntry(outbox.get(workoutId));
+    data.setPending(outbox.pendingCount());
+    scheduleSync();
+  };
+
   // Conferma della serie: salva peso e ripetizioni (quelli proposti se l'atleta non li ha cambiati)
   // e fa partire il recupero. Togliere la spunta ferma il recupero partito da quella serie.
   const complete = (ex, i, blockItems) => {
@@ -116,11 +150,19 @@ export default function GymSession() {
   };
 
   const finish = async status => {
-    outbox.putWorkout({ id: workoutId, status, finished_at: new Date().toISOString() });
+    // La fine scritta a mano nella schermata di chiusura resta; altrimenti è adesso.
+    outbox.putWorkout({ id: workoutId, status, finished_at: outbox.get(workoutId)?.workout?.finished_at || new Date().toISOString() });
     setEntry(outbox.get(workoutId));
     setRest(null);
     await data.sync();
     navigate("/allenamento", { replace: true });
+  };
+
+  const saveTimes = patch => {
+    outbox.putWorkout({ id: workoutId, ...patch });
+    setEntry(outbox.get(workoutId));
+    data.setPending(outbox.pendingCount());
+    scheduleSync();
   };
 
   const saveNotes = notes => {
@@ -154,7 +196,8 @@ export default function GymSession() {
   };
 
   const doneCount = Object.values(entry.sets).filter(s => !s.deleted && s.done_at).length;
-  const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0);
+  const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0)
+    + Object.values(entry.sets).filter(s => !s.deleted && s.extra).length;
 
   // Un blocco alla volta (esercizio singolo o jump set), come nel design; l'ultimo passo è la chiusura.
   const blockDone = block => block.items.every(ex => Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)?.done_at).every(Boolean));
@@ -320,8 +363,10 @@ export default function GymSession() {
 
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
                   <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
-                  {Array.from({ length: ex.sets }, (_, i) => {
+                  {[...Array.from({ length: ex.sets }, (_, i) => i), ...extrasOf(ex).map(x => x.set_index)].map((i, pos) => {
                     const s = findSet(ex, i);
+                    const extra = i >= ex.sets;
+                    const warm = extra && s?.kind === "warmup";
                     const target = setTarget(ex, i);
                     const prevSet = prev?.sets.find(p => p.set_index === i);
                     const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
@@ -334,29 +379,45 @@ export default function GymSession() {
                     const repsSuggested = !done && !readOnly && !s?.repsTouched && s?.reps == null && sug.reps != null;
                     const outOfRange = repsOutOfRange(s?.reps, target.reps);
                     return (
-                      <div key={i} className={`set${done ? " done" : ""}${isNext ? " next" : ""}`}>
+                      <div key={i} className={`set${done ? " done" : ""}${isNext ? " next" : ""}${extra ? " extra" : ""}${warm ? " warm" : ""}`}>
+                        <SetSwipe done={done} disabled={readOnly} onToggle={() => complete(ex, i, block.items)}>
                         <div className="set-row">
-                          <span className="num set-n">{i + 1}</span>
+                          <span className="num set-n" title={extra ? (warm ? "Riscaldamento aggiunto" : "Serie aggiunta") : undefined}>{warm ? "R" : pos + 1}</span>
                           <span className="num set-prev">{prevSet ? `${num(prevSet.load) || "0"} × ${prevSet.reps ?? "—"}` : "—"}</span>
                           <input id={`${id}-load`} className={`input gym-input${loadSuggested ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
                             aria-label={`${ex.bodyweight ? "Zavorra" : "Carico"} serie ${i + 1} in kg${loadSuggested ? ", proposto dall'ultima seduta" : ""}`}
                             placeholder={ex.bodyweight ? "0" : target.load || "–"}
                             value={loadSuggested ? num(sug.load) : loadSaved}
-                            onFocus={e => e.target.select()}
+                            enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
                           <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
                             aria-label={`Ripetizioni serie ${i + 1}${target.reps ? `, obiettivo ${target.reps}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
                             aria-describedby={outOfRange ? `${id}-warn` : undefined}
                             placeholder={target.reps || "–"}
                             value={repsSuggested ? String(sug.reps) : s?.reps ?? ""}
-                            onFocus={e => e.target.select()}
+                            enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { repsTouched: true, reps: v === "" ? null : Number(v) }); }} />
                           <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}
-                            aria-label={`Serie ${i + 1} ${done ? "fatta, tocca per annullare" : "da fare, segna come fatta"}`}
+                            aria-label={`Serie ${pos + 1} ${done ? "fatta, tocca per annullare" : "da fare, segna come fatta"}`}
                             onClick={() => complete(ex, i, block.items)}>
                             <Check size={22} strokeWidth={done ? 2 : 1.5} aria-hidden="true" />
                           </button>
                         </div>
+                        </SetSwipe>
+                        {extra && !readOnly && (
+                          <div className="set-extra">
+                            <div className="seg" role="radiogroup" aria-label={`Tipo della serie aggiunta ${pos + 1}`}>
+                              {[["work", "Allenante"], ["warmup", "Riscaldamento"]].map(([k, label]) => (
+                                <button key={k} type="button" role="radio" className="seg-btn" aria-checked={(s?.kind || "work") === k} aria-selected={(s?.kind || "work") === k}
+                                  onClick={() => writeSet(ex, i, { kind: k })}>{label}</button>
+                              ))}
+                            </div>
+                            <button type="button" className="icon-btn" aria-label={`Togli la serie aggiunta ${pos + 1}`} onClick={() => removeExtra(s)}>
+                              <Trash2 size={18} strokeWidth={1.5} aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
+                        {extra && readOnly && <span className="muted hint set-extra-tag">{warm ? "Riscaldamento aggiunto in seduta" : "Serie aggiunta in seduta"}</span>}
                         {outOfRange && (
                           <p id={`${id}-warn`} className="set-warn" role="status">
                             {outOfRange === "low" ? `Sotto il minimo prescritto (${target.reps}).` : `Sopra il massimo prescritto (${target.reps}).`} Resta salvato il numero che hai scritto.
@@ -374,12 +435,17 @@ export default function GymSession() {
                     );
                   })}
                 </div>
+                {!readOnly && (
+                  <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex)}>
+                    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Aggiungi serie
+                  </button>
+                )}
 
                 {(() => {
                   const note = w.exercise_notes?.[ex.id] || "";
                   const nid = `exnote-${ex.id}`;
                   if (actor.assisting && !note) return null;
-                  const setsText = Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)).filter(x => x?.done_at)
+                  const setsText = [...Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)), ...extrasOf(ex)].filter(x => x?.done_at && x.kind !== "warmup")
                     .map(x => `${num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
                   const ask = !actor.assisting && (<>
                     <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />
@@ -418,6 +484,19 @@ export default function GymSession() {
           <div className="page-head">
             <span className="eyebrow">Fine seduta · {doneCount}/{totalSets} serie</span>
             <h1>{w.session_name}</h1>
+          </div>
+          <div className="gym-times" role="group" aria-label="Orari della seduta">
+            <label className="field">
+              <span className="eyebrow">Inizio</span>
+              <input type="time" className="input num" readOnly={readOnly} value={hhmm(w.started_at)}
+                onChange={e => e.target.value && saveTimes({ started_at: withTime(w.started_at, w.performed_on, e.target.value) })} />
+            </label>
+            <label className="field">
+              <span className="eyebrow">Fine</span>
+              <input type="time" className="input num" readOnly={readOnly} value={hhmm(w.finished_at)} placeholder="quando termini"
+                onChange={e => e.target.value && saveTimes({ finished_at: withTime(w.finished_at || w.started_at, w.performed_on, e.target.value) })} />
+            </label>
+            {!readOnly && <p className="muted hint">L'inizio è quando hai avviato la seduta, la fine si segna da sola quando la termini. Se te ne sei dimenticato, correggile qui.</p>}
           </div>
           <div className="qfield field">
             <label htmlFor="w-notes">Note sulla seduta</label>

@@ -12,6 +12,7 @@ import "./styles/dettagli.css";
 import "./styles/ios.css";
 import "./styles/assistente.css";
 import "./styles/collegamenti.css";
+import "./styles/seduta.css";
 import "./styles/master.css";
 import "./styles/prove-0512.css";
 import "./styles/oggi-0612.css";
