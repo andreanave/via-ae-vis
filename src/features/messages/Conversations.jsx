@@ -30,9 +30,9 @@ export default function Conversations() {
     (async () => {
       const list = await myCommunities();
       if (!list.length) return;
-      const { count } = await supabase.from("community_messages").select("id", { count: "exact", head: true })
-        .eq("recipient_id", actor.id).is("read_at", null);
-      if (active) setCommunity({ ...list[0], more: list.length - 1, unread: count || 0 });
+      const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true })
+        .eq("recipient_id", actor.id).eq("kind", "community").is("read_at", null);
+      if (active) setCommunity({ ...list[0], unread: count || 0 });
     })().catch(() => {});
     return () => { active = false; };
   }, [actor.id]);
@@ -83,8 +83,8 @@ export default function Conversations() {
         <Link to="/community" className="hf-card tomorrow-card community-entry">
           <span className="hf-head-icon" aria-hidden="true"><UsersRound size={16} strokeWidth={2} /></span>
           <span className="ios-label"><strong>Community · {community.name}</strong>
-            <small>{community.level === "staff" ? "Bacheca degli atleti dello studio" : community.level === "chat" ? "Bacheca dello studio e chat con gli altri atleti" : "Bacheca dello studio: post, foto e risultati"}</small></span>
-          {community.unread > 0 && <span className="badge" aria-label={`${community.unread} messaggi da leggere`}>{community.unread}</span>}
+            <small>{community.level === "staff" ? "Il canale dello studio: pubblica per tutti gli iscritti" : community.level === "poster" ? "Il canale dello studio: pubblica e commenta" : "Il canale dello studio: novità, risultati e commenti"}</small></span>
+          {community.unread > 0 && <span className="badge" aria-label={`${community.unread} novità`}>{community.unread}</span>}
           <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
         </Link>
       )}

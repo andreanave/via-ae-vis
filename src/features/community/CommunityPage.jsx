@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ChevronRight, ImagePlus, MessageCircle, Pin, PinOff, Send, Trash2, Trophy, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { ImagePlus, MessageCircle, Pin, PinOff, Send, Trash2, Trophy, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { useDraft } from "../../lib/useDraft.js";
 import { initials } from "../../lib/format.js";
 import Band from "../../ui/Band.jsx";
 import {
-  communityMembers, communityPhotoUrl, conversationsOf, loadFeed, myCommunities, shownName, uploadCommunityPhoto,
+  communityMembers, communityPhotoUrl, loadFeed, myCommunities, shownName, uploadCommunityPhoto,
 } from "./communityApi.js";
 
 const when = iso => {
@@ -19,14 +19,13 @@ const when = iso => {
   return d.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 };
 
-// Community dello studio (Nave 7/12): bacheca condivisa tra le persone dello stesso studio/palestra
-// e, per chi ha la chat accesa dal coach, messaggi privati tra atleti.
+// Community dello studio (Nave 7/12): il canale dello studio. Il coach pubblica per tutti gli iscritti,
+// gli atleti commentano e mettono 💪. Niente chat privata tra atleti.
 export default function CommunityPage() {
   const actor = useActor();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [communities, setCommunities] = useState(null);
   const [studioId, setStudioId] = useState(null);
-  const view = params.get("vista") === "persone" ? "persone" : "bacheca";
 
   useEffect(() => {
     let active = true;
@@ -39,7 +38,6 @@ export default function CommunityPage() {
   }, [actor.id]);
 
   const community = communities?.find(c => c.studio_id === studioId);
-  const setView = v => setParams(v === "bacheca" ? {} : { vista: v }, { replace: true });
 
   if (communities === null) return <p className="muted">Caricamento…</p>;
   if (!community) {
@@ -50,7 +48,7 @@ export default function CommunityPage() {
           <div className="notice">
             {actor.assisting
               ? "La community non si apre in modalità assistenza."
-              : "La community non è attiva per te. La accende il tuo coach: chiedigli se vuoi entrare."}
+              : "La community non è attiva per te. Ti iscrive il tuo coach: chiediglielo se vuoi entrare."}
           </div>
         </div>
       </section>
@@ -59,22 +57,16 @@ export default function CommunityPage() {
 
   return (
     <section className="hf-page community">
-      <Band back={{ to: "/messaggi", label: "Chat" }} eyebrow="Community" title={community.name}
-        sub={community.level === "staff" ? "Qui scrivono gli atleti a cui hai acceso la community. Puoi fissare e togliere i post." : "La vedono solo le persone del tuo studio."}>
+      <Band back={community.level === "staff" ? undefined : { to: "/messaggi", label: "Chat" }} eyebrow="Community" title={community.name}
+        sub={community.level === "staff" ? "Quello che pubblichi arriva a tutti gli atleti iscritti, che possono commentare." : "Il canale del tuo studio: novità del coach, risultati e commenti."}>
         {communities.length > 1 && (
           <select className="input community-pick" aria-label="Quale community" value={studioId} onChange={e => setStudioId(e.target.value)}>
             {communities.map(c => <option key={c.studio_id} value={c.studio_id}>{c.name}</option>)}
           </select>
         )}
-        <div className="seg sm community-tabs" role="tablist" aria-label="Sezione della community">
-          <button type="button" role="tab" className="seg-btn" aria-selected={view === "bacheca"} onClick={() => setView("bacheca")}>Bacheca</button>
-          <button type="button" role="tab" className="seg-btn" aria-selected={view === "persone"} onClick={() => setView("persone")}>Persone</button>
-        </div>
       </Band>
       <div className="hf-cards">
-        {view === "bacheca"
-          ? <Feed community={community} focusPost={params.get("post")} />
-          : <People community={community} />}
+        <Feed community={community} focusPost={params.get("post")} />
       </div>
     </section>
   );
@@ -94,6 +86,7 @@ function Feed({ community, focusPost }) {
   const actor = useActor();
   const studioId = community.studio_id;
   const isStaff = community.level === "staff";
+  const canPost = isStaff || community.level === "poster";
   const readOnly = actor.assisting;
   const members = useMembers(studioId);
   const [feed, setFeed] = useState(null);
@@ -107,6 +100,12 @@ function Feed({ community, focusPost }) {
 
   const reload = useCallback(() => loadFeed(studioId).then(setFeed).catch(() => setError("Non riesco a caricare la bacheca.")), [studioId]);
   useEffect(() => { reload(); }, [reload]);
+  // Aprendo il canale, le sue notifiche si segnano come lette.
+  useEffect(() => {
+    if (readOnly) return;
+    supabase.from("notifications").update({ read_at: new Date().toISOString() })
+      .eq("recipient_id", actor.id).eq("kind", "community").is("read_at", null).then(() => {});
+  }, [actor.id, readOnly, studioId]);
   useEffect(() => {
     let t;
     const soon = () => { clearTimeout(t); t = setTimeout(reload, 400); };
@@ -191,11 +190,11 @@ function Feed({ community, focusPost }) {
 
   return (
     <div className="posts community-feed">
-      {!readOnly && (
+      {canPost && !readOnly && (
         <form className="hf-card community-new" onSubmit={publish}>
           <label htmlFor="community-new" className="sr-only">Nuovo post nella community</label>
           <textarea id="community-new" className="input" rows={3} value={draft} onChange={e => setDraft(e.target.value)}
-            placeholder={kind === "result" ? "Il tuo risultato: un record, un obiettivo raggiunto, un prima e dopo" : "Scrivi qualcosa alle persone dello studio"} />
+            placeholder={kind === "result" ? "Il risultato da festeggiare: un record, un obiettivo raggiunto, un prima e dopo" : isStaff ? "Scrivi a tutti gli iscritti dello studio" : "Condividi un allenamento, un pasto, un traguardo"} />
           {preview && (
             <div className="community-preview">
               <img src={preview} alt="Foto scelta per il post" />
@@ -218,10 +217,10 @@ function Feed({ community, focusPost }) {
       {error && <div className="notice error" role="alert">{error}</div>}
       {feed === null && <p className="muted">Caricamento…</p>}
       {feed && posts.length === 0 && (
-        <div className="notice">Ancora niente in bacheca. Inizia tu: un allenamento, una ricetta, un risultato.</div>
+        <div className="notice">{canPost ? "Ancora nessun post. Scrivi il primo: arriva a tutti gli iscritti." : "Ancora nessun post dal tuo studio."}</div>
       )}
       {posts.map(p => (
-        <Post key={p.id} post={p} actorId={actor.id} nameOf={nameOf} isStaffOf={id => byId[id]?.level === "staff"}
+        <Post key={p.id} post={p} actorId={actor.id} nameOf={nameOf} fullOf={id => shownName(byId[id])} isStaffOf={id => byId[id]?.level === "staff"}
           comments={feed.comments.filter(c => c.post_id === p.id)}
           cheers={feed.cheers.filter(c => c.post_id === p.id)}
           canWrite={!readOnly} canModerate={!readOnly && (isStaff || p.author_id === actor.id)} isStaff={isStaff && !readOnly}
@@ -242,7 +241,7 @@ function Photo({ path }) {
   return <div className="community-photo">{url ? <img src={url} alt="Foto del post" loading="lazy" /> : null}</div>;
 }
 
-function Post({ post: p, actorId, nameOf, isStaffOf, comments, cheers, canWrite, canModerate, isStaff, onCheer, onComment, onRemove, onRemoveComment, onPin, open }) {
+function Post({ post: p, actorId, nameOf, fullOf, isStaffOf, comments, cheers, canWrite, canModerate, isStaff, onCheer, onComment, onRemove, onRemoveComment, onPin, open }) {
   const [showAll, setShowAll] = useState(open);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
@@ -259,7 +258,7 @@ function Post({ post: p, actorId, nameOf, isStaffOf, comments, cheers, canWrite,
   return (
     <article id={`post-${p.id}`} className={`post community-post${p.kind === "result" ? " result" : ""}${p.pinned ? " pinned" : ""}`}>
       <header className="community-head">
-        <span className="avatar sm" aria-hidden="true">{initials(nameOf(p.author_id))}</span>
+        <span className="avatar sm" aria-hidden="true">{initials(fullOf(p.author_id))}</span>
         <span className="community-who">
           <strong>{nameOf(p.author_id)}</strong>
           {isStaffOf(p.author_id) && <span className="community-tag">Coach</span>}
@@ -319,61 +318,5 @@ function Post({ post: p, actorId, nameOf, isStaffOf, comments, cheers, canWrite,
         </form>
       )}
     </article>
-  );
-}
-
-function People({ community }) {
-  const actor = useActor();
-  const members = useMembers(community.studio_id);
-  const [convos, setConvos] = useState([]);
-  const canChat = community.level === "chat";
-  useEffect(() => {
-    if (!canChat) return;
-    let active = true;
-    supabase.from("community_messages").select("sender_id, recipient_id, body, created_at, read_at")
-      .eq("studio_id", community.studio_id).order("created_at", { ascending: false }).limit(500)
-      .then(({ data }) => active && setConvos(conversationsOf(data || [], actor.id)));
-    return () => { active = false; };
-  }, [canChat, community.studio_id, actor.id]);
-  const convoOf = id => convos.find(c => c.other === id);
-  const others = members.filter(m => m.profile_id !== actor.id);
-  const staff = others.filter(m => m.level === "staff");
-  const athletes = others.filter(m => m.level !== "staff")
-    .sort((a, b) => (convoOf(b.profile_id)?.last.created_at || "").localeCompare(convoOf(a.profile_id)?.last.created_at || ""));
-
-  const row = m => {
-    const c = convoOf(m.profile_id);
-    const chattable = canChat && m.level === "chat";
-    const inner = (
-      <>
-        <span className="avatar" aria-hidden="true">{initials(shownName(m))}</span>
-        <span className="convo-text">
-          <span className="convo-name">{shownName(m)}</span>
-          <span className="muted convo-last">
-            {c ? `${c.last.sender_id === actor.id ? "Tu: " : ""}${c.last.body}` : m.level === "staff" ? "Coach dello studio" : chattable ? "Scrivi un messaggio" : "Nella bacheca"}
-          </span>
-        </span>
-        {c?.unread > 0 && <span className="badge" aria-label={`${c.unread} da leggere`}>{c.unread}</span>}
-        {chattable && <ChevronRight strokeWidth={1.5} color="var(--text-2)" aria-hidden="true" />}
-      </>
-    );
-    return (
-      <li key={m.profile_id} className={`convo${c?.unread ? " unread" : ""}`}>
-        {chattable ? <Link to={`/community/chat/${m.profile_id}?studio=${community.studio_id}`}>{inner}</Link> : <div className="convo-static">{inner}</div>}
-      </li>
-    );
-  };
-
-  return (
-    <div className="hf-card stack community-people" style={{ gap: "1rem" }}>
-      {community.level === "feed" && (
-        <p className="muted hint">I messaggi privati con gli altri atleti si attivano se il coach accende la chat per te.</p>
-      )}
-      {staff.length > 0 && (<><h2 className="panel-title">Coach</h2><ul className="lines">{staff.map(row)}</ul></>)}
-      <h2 className="panel-title">Atleti{athletes.length ? ` · ${athletes.length}` : ""}</h2>
-      {athletes.length === 0
-        ? <p className="muted">Per ora nessun altro atleta. Il coach può accendere la community dalla scheda di ogni atleta.</p>
-        : <ul className="lines">{athletes.map(row)}</ul>}
-    </div>
   );
 }

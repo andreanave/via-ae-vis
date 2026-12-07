@@ -1,10 +1,10 @@
 import { supabase } from "../../lib/supabase.js";
 import { shrinkImage } from "../../lib/labelPhoto.js";
 
-// Community dello studio: bacheca (post, foto, risultati, commenti, 💪) e chat privata tra atleti.
+// Community dello studio: canale dello studio (post e foto del coach, commenti e 💪 degli iscritti).
 // Le regole su chi vede e chi scrive stanno nel database (migrazione 20261207003000_community_studio.sql).
 
-export const LEVEL_LABELS = { off: "Spenta", feed: "Bacheca", chat: "Bacheca e chat", staff: "Coach" };
+export const LEVEL_LABELS = { off: "Non iscritto", on: "Iscritto", post: "Pubblica", member: "Iscritto", poster: "Pubblica", staff: "Coach" };
 
 export async function myCommunities() {
   const { data, error } = await supabase.rpc("my_communities");
@@ -53,16 +53,3 @@ export async function communityPhotoUrl(path) {
 
 // Nome mostrato nella community: il soprannome se c'è, altrimenti il nome.
 export const shownName = m => (m?.nickname || "").trim() || m?.full_name || "Qualcuno";
-
-// Conversazioni private: ultimo messaggio e non letti per ogni persona.
-export function conversationsOf(messages, me) {
-  const by = new Map();
-  for (const m of messages) {
-    const other = m.sender_id === me ? m.recipient_id : m.sender_id;
-    const c = by.get(other) || { other, last: null, unread: 0 };
-    if (!c.last || m.created_at > c.last.created_at) c.last = m;
-    if (m.recipient_id === me && !m.read_at) c.unread += 1;
-    by.set(other, c);
-  }
-  return [...by.values()].sort((a, b) => b.last.created_at.localeCompare(a.last.created_at));
-}

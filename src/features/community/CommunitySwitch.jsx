@@ -5,12 +5,12 @@ import { supabase } from "../../lib/supabase.js";
 import { myCommunities } from "./communityApi.js";
 
 const OPTIONS = [
-  { value: "off", label: "Spenta", sub: "L'atleta non vede la community dello studio." },
-  { value: "feed", label: "Bacheca", sub: "Legge e pubblica post, foto e risultati, commenta e mette 💪." },
-  { value: "chat", label: "Bacheca e chat tra atleti", sub: "In più scrive in privato agli altri atleti con la chat accesa." },
+  { value: "off", label: "Non iscritto", sub: "L'atleta non vede il canale dello studio." },
+  { value: "on", label: "Iscritto", sub: "Riceve i post dello studio, li commenta e mette 💪." },
+  { value: "post", label: "Iscritto e può pubblicare", sub: "In più pubblica i suoi post (foto, risultati), che gli altri commentano." },
 ];
 
-// Interruttore del coach, atleta per atleta (Nave 7/12): chi entra nella community e se può chattare con gli altri.
+// Interruttore del coach, atleta per atleta (Nave 7/12): chi è iscritto al canale dello studio.
 export default function CommunitySwitch({ link, readOnly, onChanged }) {
   const [studio, setStudio] = useState(undefined);
   const [value, setValue] = useState(link.community || "off");
@@ -37,8 +37,8 @@ export default function CommunitySwitch({ link, readOnly, onChanged }) {
   return (
     <div className="stack" style={{ gap: "0.75rem" }}>
       <p className="muted hint" style={{ margin: 0 }}>
-        La community è lo spazio comune delle persone {studio ? <>di <strong>{studio.name}</strong></> : "del tuo studio"}: tu e gli altri coach dello studio
-        la vedete sempre e potete fissare o togliere i post.
+        La community è il canale {studio ? <>di <strong>{studio.name}</strong></> : "del tuo studio"}: pubblicate tu, gli altri coach dello studio
+        e gli atleti a cui lo permetti. Ogni post arriva a tutti gli iscritti, che possono commentarlo. Puoi fissare o togliere qualsiasi post.
       </p>
       <div className="ios-group" role="radiogroup" aria-label="Community per questo atleta">
         {OPTIONS.map(o => (
