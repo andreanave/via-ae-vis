@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import Sheet from "../../ui/Sheet.jsx";
 import { formatDay } from "../../lib/format.js";
 import { loadWorkouts } from "./trainingApi.js";
 import { setTrends } from "../../lib/workoutTrend.js";
@@ -15,10 +16,33 @@ export const formatLoad = (load, bodyweight) => {
   return `${bodyweight ? "+" : ""}${String(n).replace(".", ",")} kg`;
 };
 
-// Sedute registrate dall'atleta: serie per esercizio, note per serie e della seduta.
+// Durata in minuti tra inizio e fine (null se manca uno dei due o se è assurda).
+export const durationMin = w => {
+  const a = Date.parse(w?.started_at || ""), b = Date.parse(w?.finished_at || "");
+  if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return null;
+  const m = Math.round((b - a) / 60000);
+  return m > 0 && m < 600 ? m : null;
+};
+const clockOf = iso => (iso ? new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "—");
+
+// Serie della seduta raggruppate per esercizio, nell'ordine in cui sono state fatte.
+const groupSets = (sets, w) => {
+  const mine = sets.filter(s => s.workout_id === w.id).sort((a, b) => a.set_index - b.set_index);
+  const out = [];
+  for (const s of mine) {
+    const key = s.session_exercise_id || s.exercise_name;
+    let g = out.find(x => x.key === key);
+    if (!g) out.push(g = { key, name: s.exercise_name, sets: [] });
+    g.sets.push(s);
+  }
+  return out;
+};
+
+// Sedute registrate dall'atleta (diario): elenco per mese; toccando una seduta si apre la sua "fotografia"
+// in un pannello, con orari, durata, serie per esercizio, riscaldamento, serie aggiunte e note (Nave 7/12).
 export default function WorkoutHistory({ athleteId }) {
   const [data, setData] = useState(undefined);
-  const [open, setOpen] = useState({});
+  const [openId, setOpenId] = useState(null);
 
   useEffect(() => { loadWorkouts(athleteId).then(setData).catch(() => setData({ workouts: [], sets: [] })); }, [athleteId]);
   // Verde se carico o ripetizioni sono saliti rispetto alla volta precedente, rosso se sono scesi (6/12).
@@ -35,82 +59,97 @@ export default function WorkoutHistory({ athleteId }) {
     if (!m) months.push(m = { key, label: new Date(`${key}-01T12:00:00`).toLocaleDateString("it-IT", { month: "long", year: "numeric" }), items: [] });
     m.items.push(w);
   }
+  const sel = openId && data.workouts.find(w => w.id === openId);
 
   return (
     <div className="history">
-      {trends.size > 0 && (
-        <p className="muted hint history-legend">
-          <span className="trend up">verde</span> carico o ripetizioni in aumento, <span className="trend down">rosso</span> in calo, rispetto alla volta precedente con lo stesso esercizio.
-        </p>
-      )}
       {months.map(m => (
         <section key={m.key} className="history-month" aria-label={m.label}>
           <h2 className="eyebrow">{m.label} · {m.items.filter(w => w.status === "done").length} sedute</h2>
           <ul className="history-list">
             {m.items.map(w => {
-              const sets = data.sets.filter(s => s.workout_id === w.id).sort((a, b) => a.set_index - b.set_index);
-              const byExercise = [];
-              for (const s of sets) {
-                const key = s.session_exercise_id || s.exercise_name;
-                let g = byExercise.find(x => x.key === key);
-                if (!g) byExercise.push(g = { key, name: s.exercise_name, sets: [] });
-                g.sets.push(s);
-              }
-              const isOpen = open[w.id];
+              const byExercise = groupSets(data.sets, w);
               const d = new Date(`${w.performed_on}T12:00:00`);
-              const done = sets.filter(s => s.done_at).length;
+              const done = data.sets.filter(s => s.workout_id === w.id && s.done_at && s.kind !== "warmup").length;
+              const mins = durationMin(w);
               return (
                 <li key={w.id} className={`history-row ${w.status}`}>
-                  <button type="button" className="history-toggle" aria-expanded={Boolean(isOpen)} onClick={() => setOpen({ ...open, [w.id]: !isOpen })}>
+                  <button type="button" className="history-toggle" aria-haspopup="dialog" onClick={() => setOpenId(w.id)}>
                     <span className="history-date num" aria-hidden="true">
                       <strong>{d.getDate()}</strong>{d.toLocaleDateString("it-IT", { weekday: "short" })}
                     </span>
                     <span className="history-main">
                       <span className="history-name">{w.session_name || "Seduta"}</span>
-                      <span className="muted">{STATUS[w.status]}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).length ? " · con note" : ""}</span>
+                      <span className="muted">{STATUS[w.status]}{mins ? ` · ${mins} min` : ""}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).length ? " · con note" : ""}</span>
                     </span>
                     <ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" className="history-chev" />
                   </button>
-                  {isOpen && (
-                    <div className="history-body">
-                      <span className="sr-only">{formatDay(w.performed_on)}</span>
-                      {w.notes && <p className="coach-cue"><span><strong>Nota della seduta:</strong> {w.notes}</span></p>}
-                      {byExercise.length === 0 && <span className="muted">Nessuna serie registrata.</span>}
-                      {byExercise.map(g => (
-                        <div key={g.key} className="history-ex-block">
-                          <div className="history-ex">{g.name}</div>
-                          {(w.warmups?.[g.key] || []).some(r => r.done_at) && (
-                            <p className="muted history-ex-note">Riscaldamento: <span className="num">{w.warmups[g.key].filter(r => r.done_at).map(r => `${formatLoad(r.load, false)} × ${r.reps ?? "—"}`).join(", ")}</span></p>
-                          )}
-                          <ol className="history-sets">
-                            {g.sets.map(s => (
-                              <li key={s.id} className={s.done_at ? "" : "muted"}>
-                                {(() => {
-                                  const t = trends.get(s.id);
-                                  const p = t?.prev;
-                                  return (
-                                    <span className="num" title={p ? `Volta prima: ${formatLoad(p.load, false)} × ${p.reps ?? "—"}` : undefined}>
-                                      <span className={t?.load ? `trend ${t.load}` : undefined}>{formatLoad(s.load, false)}</span>
-                                      {" × "}
-                                      <span className={t?.reps ? `trend ${t.reps}` : undefined}>{s.reps ?? "—"}</span>
-                                      {(t?.load || t?.reps) && <span className="sr-only">{trendLabel(t.load, "carico")}{trendLabel(t.reps, "ripetizioni")}</span>}
-                                    </span>
-                                  );
-                                })()}{s.note ? <span className="muted"> · {s.note}</span> : ""}{!s.done_at ? " · non completata" : ""}
-                              </li>
-                            ))}
-                          </ol>
-                          {w.exercise_notes?.[g.key] && <p className="muted history-ex-note">Nota: {w.exercise_notes[g.key]}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </li>
               );
             })}
           </ul>
         </section>
       ))}
+      <Sheet open={Boolean(sel)} onClose={() => setOpenId(null)} title={sel ? `${sel.session_name || "Seduta"} · ${formatDay(sel.performed_on)}` : ""}>
+        {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} />}
+      </Sheet>
+    </div>
+  );
+}
+
+function WorkoutSnapshot({ w, groups, trends }) {
+  const mins = durationMin(w);
+  const work = groups.flatMap(g => g.sets).filter(s => s.done_at && s.kind !== "warmup");
+  const anyTrend = work.some(s => trends.get(s.id)?.load || trends.get(s.id)?.reps);
+  return (
+    <div className="stack" style={{ gap: "0.75rem" }}>
+      <dl className="snap-head">
+        <div><dt>Inizio</dt><dd className="num">{clockOf(w.started_at)}</dd></div>
+        <div><dt>Fine</dt><dd className="num">{w.status === "in_progress" ? "in corso" : clockOf(w.finished_at)}</dd></div>
+        <div><dt>Durata</dt><dd className="num">{mins ? `${mins} min` : "—"}</dd></div>
+      </dl>
+      <p className="muted hint" style={{ margin: 0 }}>{STATUS[w.status]} · {work.length} serie allenanti · {groups.length} {groups.length === 1 ? "esercizio" : "esercizi"}</p>
+      {w.notes && <p className="coach-cue"><span><strong>Nota della seduta:</strong> {w.notes}</span></p>}
+      {anyTrend && (
+        <p className="muted hint history-legend">
+          <span className="trend up">verde</span> in aumento, <span className="trend down">rosso</span> in calo, rispetto alla volta prima.
+        </p>
+      )}
+      {groups.length === 0 && <span className="muted">Nessuna serie registrata.</span>}
+      {groups.map(g => {
+        const warm = (w.warmups?.[g.key] || []).filter(r => r.done_at);
+        let n = 0;
+        return (
+          <section key={g.key} className="snap-ex">
+            <h3>{g.name}</h3>
+            {warm.length > 0 && <p className="muted history-ex-note" style={{ margin: 0 }}>Riscaldamento: <span className="num">{warm.map(r => `${formatLoad(r.load, false)} × ${r.reps ?? "—"}`).join(", ")}</span></p>}
+            <ol className="snap-sets">
+              {g.sets.map(s => {
+                const t = trends.get(s.id);
+                const p = t?.prev;
+                const isWarm = s.kind === "warmup";
+                if (!isWarm) n += 1;
+                return (
+                  <li key={s.id} className={s.done_at ? "" : "muted"}>
+                    <span className="num snap-n">{isWarm ? "R" : n}</span>
+                    <span>
+                      <span className="num" title={p ? `Volta prima: ${formatLoad(p.load, false)} × ${p.reps ?? "—"}` : undefined}>
+                        <span className={t?.load ? `trend ${t.load}` : undefined}>{formatLoad(s.load, false)}</span>
+                        {" × "}
+                        <span className={t?.reps ? `trend ${t.reps}` : undefined}>{s.reps ?? "—"}</span>
+                        {(t?.load || t?.reps) && <span className="sr-only">{trendLabel(t.load, "carico")}{trendLabel(t.reps, "ripetizioni")}</span>}
+                      </span>
+                      {s.extra && <span className="snap-tag">{isWarm ? "riscaldamento aggiunto" : "aggiunta"}</span>}
+                      {s.note ? <span className="muted"> · {s.note}</span> : ""}{!s.done_at ? " · non completata" : ""}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            {w.exercise_notes?.[g.key] && <p className="muted history-ex-note" style={{ margin: 0 }}>Nota: {w.exercise_notes[g.key]}</p>}
+          </section>
+        );
+      })}
     </div>
   );
 }

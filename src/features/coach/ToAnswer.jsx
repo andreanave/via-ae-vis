@@ -8,6 +8,7 @@ import { formatDay, todayIso } from "../../lib/format.js";
 import { useDraft } from "../../lib/useDraft.js";
 
 const DAYS = 14;
+const extraText = s => `Aggiunta in seduta: ${s.load != null ? `${String(s.load).replace(".", ",")} kg` : "— kg"} × ${s.reps ?? "—"}${s.done_at ? "" : ", non completata"}`;
 
 // Note dell'atleta degli ultimi 14 giorni (pasti, serie, sedute) che il professionista non ha ancora segnato come viste.
 export async function loadToAnswer(athleteId, professionalId) {
@@ -21,13 +22,16 @@ export async function loadToAnswer(athleteId, professionalId) {
   ]);
   const byWorkout = new Map(workouts.map(w => [w.id, w]));
   const sets = workouts.length
-    ? (await supabase.from("set_logs").select("id, workout_id, exercise_name, set_index, note").in("workout_id", workouts.map(w => w.id)).neq("note", "")).data || []
+    ? (await supabase.from("set_logs").select("id, workout_id, exercise_name, set_index, note, extra, kind").in("workout_id", workouts.map(w => w.id)).or('note.neq."",extra.is.true')).data || []
     : [];
   const seen = new Set(reviews.map(r => `${r.source}:${r.source_id}`));
   const items = [
     ...meals.map(m => ({ source: "meal", id: m.id, day: m.day, title: `${m.item_name || "Pasto"}${m.status === "skipped" ? " · saltato" : ""}`, body: m.note })),
     ...workouts.filter(w => w.notes).map(w => ({ source: "workout", id: w.id, day: w.performed_on, title: `${w.session_name || "Seduta"}${w.status === "skipped" ? " · saltata" : ""}`, body: w.notes })),
-    ...sets.map(s => ({ source: "set", id: s.id, day: byWorkout.get(s.workout_id)?.performed_on, title: `${s.exercise_name} · serie ${s.set_index + 1}`, body: s.note })),
+    // Serie aggiunte dall'atleta oltre la scheda (7/12): il coach le vede qui anche senza nota.
+    ...sets.map(s => ({ source: "set", id: s.id, day: byWorkout.get(s.workout_id)?.performed_on,
+      title: `${s.exercise_name} · ${s.extra ? `serie in più${s.kind === "warmup" ? " di riscaldamento" : " allenante"}` : `serie ${s.set_index + 1}`}`,
+      body: [s.extra && extraText(s), s.note].filter(Boolean).join(" · ") })),
   ];
   return items.filter(i => !seen.has(`${i.source}:${i.id}`)).sort((a, b) => (b.day || "").localeCompare(a.day || ""));
 }

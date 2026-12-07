@@ -105,6 +105,17 @@ describe("sedute registrate", () => {
     await expect(rows("coach", `insert into set_logs (id, workout_id, set_index) values ('${uuid(8)}', '${workout}', 1)`)).rejects.toThrow();
   });
 
+  it("serie aggiunta in seduta: la scrive l'atleta, il coach la legge con il tipo, altri valori rifiutati", async () => {
+    await rows("athlete", `insert into set_logs (id, workout_id, session_exercise_id, exercise_name, set_index, load, reps, extra, kind)
+      values ('${uuid(20)}', '${workout}', '${exerciseRowId}', 'Squat', 5, 40, 10, true, 'warmup')`);
+    expect(await rows("coach", `select extra, kind from set_logs where id = '${uuid(20)}'`)).toEqual([{ extra: true, kind: "warmup" }]);
+    expect(await rows("other", `select id from set_logs where id = '${uuid(20)}'`)).toHaveLength(0);
+    await expect(rows("athlete", `insert into set_logs (id, workout_id, set_index, kind) values ('${uuid(21)}', '${workout}', 6, 'boh')`)).rejects.toThrow();
+    await expect(rows("coach", `update set_logs set kind = 'work' where id = '${uuid(20)}' returning id`)).resolves.toHaveLength(0);
+    expect(await rows("athlete", `select kind from set_logs where id = '${uuid(20)}'`)).toEqual([{ kind: "warmup" }]);
+    expect(await rows("athlete", "select kind, extra from set_logs where set_index = 0")).toEqual([{ kind: "work", extra: false }]);
+  });
+
   it("l'atleta sposta un allenamento; coach e nutrizionista vedono il calendario", async () => {
     await rows("athlete", `insert into schedule_overrides (athlete_id, day, kind) values ('${ids.athlete}', '2026-12-01', 'training')`);
     expect(await rows("coach", "select kind from schedule_overrides")).toHaveLength(1);
