@@ -59,6 +59,10 @@
 .sub-list .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
 .sub-list .qty { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .sub-list small { font-size: 0.8rem; }
+/* Alimento che non va bene per questo gruppo o per questo pasto: resta visibile, con il motivo, ma non si sceglie. */
+.sub-list button[disabled] { cursor: default; opacity: 0.55; }
+.sub-list .swap-off { font-size: 0.8rem; color: var(--danger, #b4322f); }
+.sub-list .freq-warn { font-size: 0.8rem; color: var(--warning); }
 .meal-alts .sub-open { color: var(--accent); font-weight: 500; }
 .day-macros .recalc { grid-column: 1 / -1; font-size: 0.8rem; color: var(--text-2); }
 .diary-day h3 { margin: 1rem 0 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
