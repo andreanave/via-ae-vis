@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChartColumn, MessageCircle, NotebookPen, Search, Video } from "lucide-react";
-import { initials } from "../../lib/format.js";
+import { initials, nameWithNickname } from "../../lib/format.js";
 import { supabase } from "../../lib/supabase.js";
 import { MODULE_LABELS } from "../../lib/format.js";
 import { loadAttention } from "../../lib/attention.js";
@@ -15,7 +15,7 @@ export function useCoachAthletes(professionalId) {
     Promise.all([
       supabase
         .from("care_links")
-        .select("modules, athlete:profiles!care_links_athlete_id_fkey(id, full_name)")
+        .select("modules, athlete:profiles!care_links_athlete_id_fkey(*)")
         .eq("professional_id", professionalId)
         .eq("status", "active"),
       supabase.from("coach_open_tasks").select("athlete_id, open_count").eq("professional_id", professionalId),
@@ -70,7 +70,7 @@ export default function AthleteList({ athletes, current, onInvite }) {
   const [sort, setSort] = useState(() => readPref("app.coach.sort", "priority"));
   const q = query.trim().toLowerCase();
   const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, (athletes || []).filter(f.test).length]));
-  const list = (athletes || []).filter(a => (FILTERS[filter] || FILTERS.all).test(a) && (!q || (a.full_name || "").toLowerCase().includes(q)));
+  const list = (athletes || []).filter(a => (FILTERS[filter] || FILTERS.all).test(a) && (!q || `${a.full_name || ""} ${a.nickname || ""}`.toLowerCase().includes(q)));
   const visible = SORTS[sort]?.fn ? [...list].sort(SORTS[sort].fn) : list;
   const pickFilter = k => { setFilter(k); writePref("app.coach.filter", k); };
   const pickSort = k => { setSort(k); writePref("app.coach.sort", k); };
@@ -103,7 +103,7 @@ export default function AthleteList({ athletes, current, onInvite }) {
             <Link to={`/atleti/${a.id}`} aria-current={current === a.id ? "page" : undefined}>
               <span className="avatar sm" aria-hidden="true">{initials(a.full_name) || "·"}</span>
               <span className="athlete-item-text">
-                <span className="athlete-item-name">{a.full_name || "Atleta"}</span>
+                <span className="athlete-item-name">{nameWithNickname(a.full_name, a.nickname) || "Atleta"}</span>
                 <span className="muted">{reason(a)}</span>
                 {/* Stile HubFit: stato a pillola, "Da rivedere" se c'è qualcosa di nuovo. */}
                 {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0
