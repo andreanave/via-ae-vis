@@ -566,8 +566,8 @@ begin
     (4, 2, 'French-press al cavo', 'A2', 3, 'MAX', 'Carico fisso + drop meccanico', '2-1-1-1', '0-0-0', 120, 'Drop meccanico: subito dopo il push-down, stesso carico.', '', '[]'),
     (4, 3, 'Plank', null, 2, '45-75 s', 'Carico fisso', '', '', null, 'RPE 8-9.', '', '[]'),
     (4, 4, 'Calf-raise alla leg-press orizzontale', null, 3, '12', 'Target set @ 12RM', '3-3-1-1', '', 40, '', '', '[]'),
-    (4, 5, 'Leg-curl sdraiata', null, 4, '7-10', 'Carico fisso + back-off', '3-1-1-1', '1', 120, '3 serie a 7-10 e poi 1 di back-off a 12-15.', 'Ultima serie di lato',
-      '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "7-10", "rir": "0", "tempo": "3-1-1-1"}, {"row": 2, "reps": "12-15", "rir": "", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (4, 5, 'Leg-curl sdraiata', null, 3, '7-10', 'Carico fisso + back-off', '3-1-1-1', '1', 120, '2 top set a 7-10 e poi 1 back-off a 12-15.', 'Ultima serie di lato',
+      '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "12-15", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}]'),
     (4, 6, 'Stacchi a gambe semi-tese con bilanciere', null, 2, '5-7', 'Back-off', '3-1-1-1', '1', 240, '', 'Ultima serie di lato',
       '[{"row": 0, "reps": "5-7", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-11", "rir": "1", "tempo": "2-0-1-0", "note": "Back-off"}]'),
     (4, 7, 'Affondi in camminata', null, 2, '7-10 per gamba', 'Carico fisso', '', '1-1', 120, '', '', '[]')
@@ -646,3 +646,10 @@ begin
   end loop;
 end;
 $credenziali$;
+
+-- Leg-curl del Lower 2 di Nave Test (Nave 7/12): 3 serie totali, due top set e un back-off. Il blocco sopra gira una
+-- volta sola ed era già passato con 4 serie: qui lo correggo, solo se la riga è ancora quella caricata allora.
+update public.session_exercises
+set sets = 3, notes = '2 top set a 7-10 e poi 1 back-off a 12-15.',
+  set_details = '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "12-15", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}]'::jsonb
+where id = md5('seed:nave:sx:4:5')::uuid and sets = 4 and notes = '3 serie a 7-10 e poi 1 di back-off a 12-15.';
