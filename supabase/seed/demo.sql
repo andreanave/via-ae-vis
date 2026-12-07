@@ -338,7 +338,7 @@ select cl.athlete_id, cl.professional_id, 'Piano alimentare (prova)', 1, current
 from public.care_links cl
 join auth.users u on u.id = cl.athlete_id
 where cl.status = 'active' and 'nutrition' = any(cl.modules)
-  and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it')
+  and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
   and not exists (select 1 from public.nutrition_plans np where np.athlete_id = cl.athlete_id);
 
 
@@ -351,7 +351,7 @@ alter table public.meal_logs disable trigger meal_note_notify;
 with ath as (
   select np.athlete_id, np.id plan_id, np.content
   from public.nutrition_plans np join auth.users u on u.id = np.athlete_id
-  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it')
+  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
 ), days as (
   select a.*, d::date as day,
     coalesce(
@@ -393,7 +393,7 @@ from public.nutrition_plans np
 join auth.users u on u.id = np.athlete_id
 cross join generate_series(current_date - 6, current_date - 1, interval '1 day') d
 cross join lateral jsonb_array_elements(coalesce(np.content->'supplements', '[]')) s
-where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it')
+where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
   and abs(hashtext(np.athlete_id::text || d::text || (s->>'name'))) % 6 <> 0
 on conflict (athlete_id, day, kind, item_key) do nothing;
 
@@ -409,7 +409,7 @@ begin
     select u.id, y.food_key, y.method, y.factor, y.samples, y.raw, y.cooked, now() - interval '3 days'
     from auth.users u
     cross join (values ('riso basmati', 'bollito', 2.65, 2, 270, 715), ('petto pollo', 'piastra', 0.72, 3, 450, 324)) y(food_key, method, factor, samples, raw, cooked)
-    where u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
+    where u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
     on conflict (athlete_id, food_key, method) do nothing
   $q$;
 end;
@@ -575,40 +575,52 @@ begin
 end;
 $navetest$;
 
--- Daniele Franco «Pino» (pino@test.it), atleta di Ruggero nello studio Vis ae Vis con tutti i moduli.
--- Parte vuoto come Nave e Vals: nessuno storico finto, la scheda e il piano li scrive il coach dall'app.
+-- Daniele Franco «Pino» (pino@test.it) e Andrea Totaro «Toty» (toty@test.it), atleti di Ruggero nello studio
+-- Vis ae Vis con tutti i moduli. Partono vuoti come Nave e Vals: nessuno storico finto, scheda e piano li scrive
+-- il coach dall'app (avvio aperto). Avvio Nome Avvio Cognome (avvio@test.it) è il nuovo utente "da zero": avvio
+-- aperto, nessuna voce del Report e nessun soprannome, tutto da compilare nel primo avvio.
 do $pino$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
   marco uuid := (select id from auth.users where email = 'marco.riva@test.it');
-  a uuid := md5('seed:user:pino@test.it')::uuid;
+  r record;
+  a uuid;
   s uuid;
 begin
   if coach is null then return; end if;
   select studio_id into s from public.studio_members where profile_id = coach and role = 'owner' limit 1;
-  if not exists (select 1 from auth.users where email = 'pino@test.it') then
-    insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
-      email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
-    values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', 'pino@test.it',
-      '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu', now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      jsonb_build_object('full_name', 'Daniele Franco'), now(), now(), '', '', '', '', '', '', '', '');
-    insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
-    values (a::text, a, jsonb_build_object('sub', a::text, 'email', 'pino@test.it', 'email_verified', true), 'email', now(), now(), now());
-    insert into public.profiles (id, full_name) values (a, 'Daniele Franco') on conflict (id) do nothing;
-    update public.profiles set full_name = 'Daniele Franco', role = 'athlete' where id = a;
-  end if;
-  select id into a from auth.users where email = 'pino@test.it';
-  if s is not null then
-    insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
-  end if;
-  insert into public.care_links (athlete_id, professional_id, studio_id, modules)
-  values (a, coach, s, array['training', 'nutrition', 'checkin'])
-  on conflict (athlete_id, professional_id) do nothing;
-  -- Report come gli altri atleti di Ruggero con tutti i moduli (stessa configurazione di Marco Riva).
-  insert into public.checkin_settings (athlete_id, config, updated_by)
-  select a, config, coach from public.checkin_settings where athlete_id = marco
-  on conflict (athlete_id) do nothing;
+  for r in select * from (values
+    ('pino@test.it',  'Daniele Franco',           '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu', true),
+    ('toty@test.it',  'Andrea Totaro',            '$2a$10$dYWB1mE8rhO.Q9TsIueTwuoCvXaMb463pgSaJCVB9KSlqrq.ZVt1.', true),
+    ('avvio@test.it', 'Avvio Nome Avvio Cognome', '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS', false)
+  ) v(email, full_name, pw, report) loop
+    a := md5('seed:user:' || r.email)::uuid;
+    if not exists (select 1 from auth.users where email = r.email) then
+      insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+        raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
+        email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+      values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', r.email,
+        r.pw, now(), '{"provider":"email","providers":["email"]}'::jsonb,
+        jsonb_build_object('full_name', r.full_name), now(), now(), '', '', '', '', '', '', '', '');
+      insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+      values (a::text, a, jsonb_build_object('sub', a::text, 'email', r.email, 'email_verified', true), 'email', now(), now(), now());
+      insert into public.profiles (id, full_name) values (a, r.full_name) on conflict (id) do nothing;
+      update public.profiles set full_name = r.full_name, role = 'athlete' where id = a;
+    end if;
+    select id into a from auth.users where email = r.email;
+    if s is not null then
+      insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
+    end if;
+    insert into public.care_links (athlete_id, professional_id, studio_id, modules)
+    values (a, coach, s, array['training', 'nutrition', 'checkin'])
+    on conflict (athlete_id, professional_id) do nothing;
+    -- Report come gli altri atleti di Ruggero con tutti i moduli (stessa configurazione di Marco Riva).
+    if r.report then
+      insert into public.checkin_settings (athlete_id, config, updated_by)
+      select a, config, coach from public.checkin_settings where athlete_id = marco
+      on conflict (athlete_id) do nothing;
+    end if;
+  end loop;
 end;
 $pino$;
 
@@ -625,6 +637,8 @@ begin
     ('rugge@test.it',        'Dott. Ruggero Fattore', null,   '$2a$10$CK/AEF72iGosAb2FLTXa7OJPTVjqzyecRkY2Fd6zsnmRSJ7QmHiMe'),
     ('vals@test.it',         'Valentina Navetta',     'Vals', '$2a$10$00i/tL.QSuIKmqqYX2Dyaewj8L3y/f3slaIH7J0Z.4ubjSZTqaa5a'),
     ('pino@test.it',         'Daniele Franco',        'Pino', '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu'),
+    ('toty@test.it',         'Andrea Totaro',         'Toty', '$2a$10$dYWB1mE8rhO.Q9TsIueTwuoCvXaMb463pgSaJCVB9KSlqrq.ZVt1.'),
+    ('avvio@test.it',        'Avvio Nome Avvio Cognome', null, '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS'),
     ('giulia.bassi@test.it', 'Giulia Bassi',          null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
     ('marco.riva@test.it',   'Marco Riva',            null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
     ('sara.lodi@test.it',    'Sara Lodi',             null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
