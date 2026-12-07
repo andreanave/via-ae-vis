@@ -14,6 +14,7 @@ const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 // l'alimento di ogni riga dal menu a tendina con la quantità. La prima riga della dieta è la proposta.
 export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null }) {
   const [open, setOpen] = useState(null);
+  const [allOpen, setAllOpen] = useState(null); // riga di cui mostrare anche le alternative non usate
   const set = (key, patch) => onChange({ ...selection, [key]: { ...selection[key], ...patch } });
   const setPick = (slot, group, optionKey) => {
     const cur = selection[slot.key];
@@ -99,13 +100,26 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                         {choice.count > 1 && (() => {
                           const plan = splitPlan(g, choice, choice.count, avoid);
                           const n = key => plan.find(x => x.option.key === key)?.count || 0;
+                          // Prima le alternative che stai usando, poi le altre solo se le chiedi:
+                          // una fila di "0×" riempiva lo schermo senza dire niente (Nave, 7/12).
+                          const usable = g.options.filter(o => forced || !optionAvoided(o, avoid));
+                          const used = usable.filter(o => n(o.key) > 0);
+                          const rest = usable.filter(o => !n(o.key));
+                          const all = allOpen === `${s.key}:${g.key}`;
+                          const shown = all ? [...used, ...rest] : used;
                           return (
-                            <div className="mp-split" role="group" aria-label={`Porzioni per alimento: tocca un'alternativa per passarle una porzione`}>
-                              {g.options.filter(o => forced || !optionAvoided(o, avoid)).map(o => (
-                                <button key={o.key} type="button" className={`chip${n(o.key) ? " on" : ""}`} aria-pressed={n(o.key) > 0} onClick={() => moveTo(s, g, o.key)}>
-                                  <span className="num">{n(o.key)}×</span> {optionLabel(o)} <small className="num">{optionQty(o)}</small>
+                            <div className="mp-split" role="group" aria-label="Porzioni per alimento: tocca un'alternativa per passarle una porzione">
+                              <p className="mp-split-head"><span>Come dividi le {choice.count} porzioni</span></p>
+                              {shown.map(o => (
+                                <button key={o.key} type="button" className={`chip${n(o.key) ? " on" : " off"}`} aria-pressed={n(o.key) > 0} onClick={() => moveTo(s, g, o.key)}>
+                                  {n(o.key) > 0 && <span className="num">{n(o.key)}×</span>} {optionLabel(o)} <small className="num">{optionQty(o)}</small>
                                 </button>
                               ))}
+                              {rest.length > 0 && (
+                                <button type="button" className="chip mp-more" aria-expanded={all} onClick={() => setAllOpen(all ? null : `${s.key}:${g.key}`)}>
+                                  {all ? "Mostra solo quelle che uso" : `Altre ${rest.length} alternative`}
+                                </button>
+                              )}
                             </div>
                           );
                         })()}

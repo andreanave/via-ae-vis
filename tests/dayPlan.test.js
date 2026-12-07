@@ -203,6 +203,16 @@ describe("integratori divisi e per l'allenamento (prove iPhone 5/12 sera)", () =
     expect(supplementReminders(day.items, new Date("2026-12-07T23:00:00")).due.map(i => i.name)).toEqual(["Creatina"]);
     expect(buildDay({ content, date, training: { kind: "rest" } }).items.some(i => i.name === "EAA")).toBe(false);
   });
+  it("l'orario scelto dall'atleta per un integratore vince su quello del piano (Nave 7/12)", () => {
+    const at = times => buildDay({ content, date, times, training: { kind: "training", label: "A" } }).items;
+    expect(at({}).find(i => i.name === "Creatina").time).toBe("07:30");
+    expect(at({ "supp:Creatina": "09:15" }).find(i => i.name === "Creatina").time).toBe("09:15");
+    // Un valore rotto non conta; l'integratore dell'allenamento resta legato alla seduta.
+    expect(at({ "supp:Creatina": "boh" }).find(i => i.name === "Creatina").time).toBe("07:30");
+    expect(at({ "supp:EAA": "06:00" }).find(i => i.name === "EAA").time).not.toBe("06:00");
+    // Se la dose è divisa, contano gli orari delle parti.
+    expect(at({ "supp:Creatina": "09:15", "split:Creatina": ["08:00", "20:00"] }).filter(i => i.name === "Creatina").map(i => i.time)).toEqual(["08:00", "20:00"]);
+  });
   it("orari proposti: colazione, pranzo e cena", () => {
     expect(suggestSplit(3, [{ name: "Colazione", time: "08:00" }, { name: "Pranzo", time: "13:30" }, { name: "Cena", time: "21:00" }])).toEqual(["08:00", "13:30", "21:00"]);
     const meals = [{ name: "Colazione", time: "08:00" }, { name: "Pranzo", time: "13:30" }, { name: "Cena", time: "21:00" }];

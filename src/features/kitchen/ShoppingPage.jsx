@@ -132,11 +132,14 @@ export default function ShoppingPage() {
             <span className="stat-bar" aria-hidden="true"><span style={{ width: `${total ? ((total - left) / total) * 100 : 0}%` }} /></span>
           </div>
           {AISLES.map(([key, label]) => {
-            const items = list.items.filter(i => i.aisle === key);
-            if (!items.length) return null;
+            const all = list.items.filter(i => i.aisle === key);
+            if (!all.length) return null;
+            // Al supermercato la lista deve accorciarsi: quello che hai già preso scende in fondo al reparto.
+            const items = [...all.filter(i => !i.checked), ...all.filter(i => i.checked)];
+            const done = all.length - all.filter(i => !i.checked).length;
             return (
-              <section key={key} aria-label={label} className="shop-aisle">
-                <h3 className="ios-header">{label}</h3>
+              <section key={key} aria-label={label} className={`shop-aisle${done === all.length ? " all-done" : ""}`}>
+                <h3 className="ios-header">{label}<span className="num">{done} di {all.length}</span></h3>
                 <div className="ios-group">
                   {items.map(i => {
                     const hint = portionHint(k.content, i.name);

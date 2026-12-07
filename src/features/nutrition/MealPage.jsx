@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Calculator, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Minus, MessageSquare, Pencil, Plus, RotateCcw } from "lucide-react";
+import { ArrowLeftRight, Calculator, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, timesChosen, weekStart } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
@@ -13,6 +13,7 @@ import SubstitutePanel from "./SubstitutePanel.jsx";
 import { MealComposer, RecalibrateCard } from "./MealRecalc.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
 import Band from "../../ui/Band.jsx";
+import NoteText, { hasNote, noteLinks, noteText } from "../../ui/NoteText.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Stepper from "../../ui/Stepper.jsx";
@@ -25,6 +26,10 @@ const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 const WEEKDAY = new Intl.DateTimeFormat("it-IT", { weekday: "long" });
 const daysAgo = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 const signedKcal = v => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v)} kcal`;
+// Le note del nutrizionista sugli alimenti sono spesso lunghe e con dentro un link: in riga teniamo
+// solo quelle brevi e senza link, il resto si apre con la ⓘ (Nave, 7/12).
+const optionNote = o => (o.notes || []).filter(Boolean).join(" ");
+const inlineNote = note => (noteLinks(note).length || noteText(note).length > 64 ? "" : noteText(note));
 
 // Un alimento scelto dall'atleta al posto di quello del piano: in choices[gruppo] = { custom: {...} }.
 const customOf = v => (v && typeof v === "object" ? v.custom : null);
@@ -49,6 +54,7 @@ export default function MealPage() {
   const [open, setOpen] = useState(null);
   const [note, setNote] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
+  const [noteOf, setNoteOf] = useState(null); // nota del nutrizionista su un alimento, aperta dalla ⓘ
   const [draftNote, setDraftNote] = useState("");
   const [recipe, setRecipe] = useState(null);
   const [portions, setPortions] = useState(1);
@@ -217,7 +223,7 @@ export default function MealPage() {
           <button type="button" className="btn link" onClick={backToPlan} disabled={busy}>Torna al pasto di oggi</button>
         </div>
       )}
-      {(meal.notes || []).map(n => <p key={n} className="muted hint" style={{ margin: 0 }}>{n}</p>)}
+      {(meal.notes || []).filter(hasNote).map(n => <NoteText key={n} text={n} className="muted hint" />)}
       {meal.swapWith && !readOnly && (() => {
         const other = dayType.meals.find(m => m.key === meal.swapWith);
         return other ? (
@@ -269,23 +275,32 @@ export default function MealPage() {
                 {list.map(o => {
                   const selected = o.key === current.key;
                   const warn = !o.custom && !single ? warning(o) : null;
+                  const note = o.custom ? "" : optionNote(o);
+                  const short = inlineNote(note);
                   const body = (
                     <>
                       {!single && <span className={`ios-tick${selected ? " on" : ""}`} aria-hidden="true">{selected && <Check size={14} strokeWidth={3} />}</span>}
                       <span className="meal-food">
                         <strong>{optionLabel(o)}</strong>
                         {o.custom ? <small>{o.custom.by === "ricalibra" ? `Ricalibrato: nel piano ${o.custom.replaces.grams} g` : `Al posto di ${o.custom.replaces.name} ${o.custom.replaces.grams} g`}</small>
-                          : o.notes?.[0] ? <small>{o.notes[0]}</small> : null}
+                          : short ? <small>{short}</small> : null}
                         {warn && selected && <small className="freq-warn">{warn}</small>}
                       </span>
                       <span className="qty num">{optionQty(o)}</span>
                     </>
                   );
-                  if (single || locked) return <div key={o.key} role={single ? "listitem" : "radio"} aria-checked={single ? undefined : selected} className={`ios-row alt-row${single ? " single" : ""}`}>{body}</div>;
-                  return (
-                    <button key={o.key} type="button" role="radio" aria-checked={selected} className="ios-row alt-row"
-                      onClick={() => setChoice(g.key, o === g.options[0] && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key)}>{body}</button>
-                  );
+                  // La nota per esteso (e il link al prodotto) si aprono da qui, senza occupare la riga.
+                  const info = !short && hasNote(note) ? (
+                    <button type="button" className="alt-info" aria-label={`Nota su ${optionLabel(o)}`} onClick={() => setNoteOf({ title: optionLabel(o), text: note })}>
+                      <Info size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  ) : null;
+                  const row = single || locked
+                    ? <div role={single ? "listitem" : "radio"} aria-checked={single ? undefined : selected} className={`ios-row alt-row${single ? " single" : ""}`}>{body}</div>
+                    : <button type="button" role="radio" aria-checked={selected} className="ios-row alt-row"
+                      onClick={() => setChoice(g.key, o === g.options[0] && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key)}>{body}</button>;
+                  if (!info) return <div key={o.key} role="none" className="alt-wrap">{row}</div>;
+                  return <div key={o.key} role="none" className="alt-wrap has-info">{row}{info}</div>;
                 })}
                 {canSwap && (
                   <button type="button" className="ios-row meal-other" onClick={() => setOpen(g.key)}>
@@ -415,6 +430,15 @@ export default function MealPage() {
         {composing && mealTarget && (
           <MealComposer target={mealTarget} initial={composed} busy={busy}
             onSave={c => { persist({ ...Object.fromEntries(Object.entries(choices).filter(([k]) => k === OTHER_DAY)), [COMPOSED]: c }); setComposing(false); }} />
+        )}
+      </Sheet>
+
+      <Sheet open={Boolean(noteOf)} onClose={() => setNoteOf(null)} title={noteOf?.title || ""}>
+        {noteOf && (
+          <div className="stack">
+            <small className="muted">Indicazione di chi ti segue</small>
+            <NoteText text={noteOf.text} />
+          </div>
         )}
       </Sheet>
 
