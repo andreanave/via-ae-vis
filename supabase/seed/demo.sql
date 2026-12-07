@@ -2,6 +2,23 @@
 -- Li applica .github/workflows/seed.yml quando questo file cambia su main.
 -- Si può rieseguire: gli identificativi sono fissi e ogni inserimento salta le righe già presenti.
 -- Le date sono relative al giorno in cui gira lo script.
+
+-- Account rinominati il 7/12 (richiesta di Nave): atleta@test.it diventa nave@test.it, comune@test.it diventa
+-- vals@test.it. Gira prima di tutto il resto, così i blocchi sotto trovano gli account con l'indirizzo nuovo
+-- invece di crearne dei doppioni. Stesso id: dieta, scheda, Report e chat restano dove sono.
+do $rinomina$
+declare
+  r record;
+begin
+  for r in select * from (values ('atleta@test.it', 'nave@test.it'), ('comune@test.it', 'vals@test.it')) v(old_email, new_email) loop
+    if exists (select 1 from auth.users where email = r.new_email) then continue; end if;
+    update auth.identities set identity_data = identity_data || jsonb_build_object('email', r.new_email)
+    where provider = 'email' and user_id = (select id from auth.users where email = r.old_email);
+    update auth.users set email = r.new_email, updated_at = now() where email = r.old_email;
+  end loop;
+end;
+$rinomina$;
+
 do $seed$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
@@ -37,7 +54,7 @@ begin
   -- weight/trend: peso iniziale e variazione al giorno; skip: quota di giorni senza check-in;
   -- factor: carichi rispetto alla scheda; last_weeks: settimane confermate (le più recenti possono mancare).
   for ath in select * from (values
-    ('atleta@test.it',        'Nave Test',    array['training','nutrition','checkin'], 82.8, -0.04, 0.10, 1.00, 5, 'Lavora in ufficio, si allena la sera. Gomito destro da monitorare sui curl. Preferisce pranzi veloci.'),
+    ('nave@test.it',        'Andrea Navetta',  array['training','nutrition','checkin'], 82.8, -0.04, 0.10, 1.00, 5, 'Lavora in ufficio, si allena la sera. Gomito destro da monitorare sui curl. Preferisce pranzi veloci.'),
     ('giulia.bassi@test.it',  'Giulia Bassi', array['training','checkin'],             61.6, -0.02, 0.08, 0.55, 5, 'Ex pallavolista. Obiettivo: forza sui fondamentali, mantenere il peso. Ginocchio sinistro operato nel 2022.'),
     ('marco.riva@test.it',    'Marco Riva',   array['training','nutrition','checkin'], 87.5,  0.03, 0.05, 1.15, 5, 'Fase di massa pulita fino a febbraio. Turni in ospedale: allenamenti spesso al mattino.'),
     ('sara.lodi@test.it',     'Sara Lodi',    array['training','checkin'],             58.2, -0.01, 0.15, 0.60, 4, 'Corre 2 volte a settimana oltre ai pesi. Allergia alla frutta a guscio.'),
@@ -90,7 +107,7 @@ begin
     where athlete_id = a and not coalesce(config->'evening', '[]'::jsonb) ? 'nutrition_notes';
 
     -- Nave Test dal 7/12 si allena e compila il Report davvero: niente storico finto (vedi il blocco $navetest$ in fondo).
-    continue when ath.email = 'atleta@test.it';
+    continue when ath.email = 'nave@test.it';
 
     -- Check-in giornalieri delle ultime 6 settimane (oggi solo il mattino).
     for i in 0..41 loop
@@ -131,7 +148,7 @@ begin
       select id into prog from public.programs where athlete_id = a and status = 'active' limit 1;
       if prog is null then
         select p.id into src_program from public.programs p join auth.users u on u.id = p.athlete_id
-          where u.email = 'atleta@test.it' and p.status = 'active' limit 1;
+          where u.email = 'nave@test.it' and p.status = 'active' limit 1;
         if src_program is not null then
           prog := md5('seed:program:' || a)::uuid;
           insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on, created_at)
@@ -234,7 +251,7 @@ begin
                                     when 'Luca Ferri' then 'Questa settimana sono stato fuori per lavoro, posso mandare il check-in lunedì?'
                                     else 'Ok, grazie!' end, interval '20 hours', ath.full_name in ('Giulia Bassi', 'Luca Ferri'))
     ) m(n, from_coach, body, ago, unread)
-    where link is not null and ath.email <> 'atleta@test.it'
+    where link is not null and ath.email <> 'nave@test.it'
     on conflict do nothing;
   end loop;
 
@@ -243,7 +260,7 @@ begin
   select md5('seed:comment:' || w.id)::uuid, w.id, coach, 'weight', 'comment',
     'Peso in calo regolare, ottimo. Teniamo così anche la prossima settimana.', w.confirmed_at + interval '14 hours'
   from public.weekly_checkins w join auth.users u on u.id = w.athlete_id
-  where u.email = 'atleta@test.it' and w.week_end = cur_end - 7
+  where u.email = 'nave@test.it' and w.week_end = cur_end - 7
   on conflict do nothing;
   insert into public.checkin_comments (id, weekly_checkin_id, author_id, field_key, kind, body, created_at)
   select md5('seed:question:' || w.id)::uuid, w.id, coach, 'sleep_hours', 'question',
@@ -257,7 +274,7 @@ begin
   select md5('seed:task:' || t.title)::uuid, coach, (select id from auth.users where email = t.email), t.title,
     current_date + t.due, case when t.done then now() - interval '1 day' end, now() - interval '5 days'
   from (values
-    ('atleta@test.it', 'Rivedere il pranzo dei giorni di riposo', 1, false),
+    ('nave@test.it', 'Rivedere il pranzo dei giorni di riposo', 1, false),
     ('giulia.bassi@test.it', 'Preparare la scheda del blocco 2', 3, false),
     ('luca.ferri@test.it', 'Sentire Luca per i check-in mancanti', -1, false),
     ('marco.riva@test.it', 'Aumentare le kcal di 150 nei giorni di allenamento', 5, false),
@@ -321,7 +338,7 @@ select cl.athlete_id, cl.professional_id, 'Piano alimentare (prova)', 1, current
 from public.care_links cl
 join auth.users u on u.id = cl.athlete_id
 where cl.status = 'active' and 'nutrition' = any(cl.modules)
-  and u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it')
+  and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it')
   and not exists (select 1 from public.nutrition_plans np where np.athlete_id = cl.athlete_id);
 
 
@@ -334,7 +351,7 @@ alter table public.meal_logs disable trigger meal_note_notify;
 with ath as (
   select np.athlete_id, np.id plan_id, np.content
   from public.nutrition_plans np join auth.users u on u.id = np.athlete_id
-  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it')
+  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it')
 ), days as (
   select a.*, d::date as day,
     coalesce(
@@ -376,7 +393,7 @@ from public.nutrition_plans np
 join auth.users u on u.id = np.athlete_id
 cross join generate_series(current_date - 6, current_date - 1, interval '1 day') d
 cross join lateral jsonb_array_elements(coalesce(np.content->'supplements', '[]')) s
-where np.status = 'active' and u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it')
+where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it')
   and abs(hashtext(np.athlete_id::text || d::text || (s->>'name'))) % 6 <> 0
 on conflict (athlete_id, day, kind, item_key) do nothing;
 
@@ -392,38 +409,38 @@ begin
     select u.id, y.food_key, y.method, y.factor, y.samples, y.raw, y.cooked, now() - interval '3 days'
     from auth.users u
     cross join (values ('riso basmati', 'bollito', 2.65, 2, 270, 715), ('petto pollo', 'piastra', 0.72, 3, 450, 324)) y(food_key, method, factor, samples, raw, cooked)
-    where u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
+    where u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
     on conflict (athlete_id, food_key, method) do nothing
   $q$;
 end;
 $kitchen$;
 
 
--- Valentina Test (comune@test.it), seguita da Rugge solo per alimentazione e check-in: niente Allenamento.
+-- Valentina Navetta «Vals» (vals@test.it, prima comune@test.it), seguita da Rugge solo per alimentazione e check-in: niente Allenamento.
 -- Account per le prove di Nave: parte vuoto (nessuno storico finto, nessun piano finto); il piano alimentare
 -- lo importa il coach dall'app. Qui c'è solo l'impronta bcrypt della password, mai la password in chiaro.
 do $valentina$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
   luca uuid := (select id from auth.users where email = 'luca.ferri@test.it');
-  a uuid := md5('seed:user:comune@test.it')::uuid;
+  a uuid := md5('seed:user:vals@test.it')::uuid;
   s uuid;
 begin
   if coach is null then return; end if;
   select studio_id into s from public.studio_members where profile_id = coach and role = 'owner' limit 1;
-  if not exists (select 1 from auth.users where email = 'comune@test.it') then
+  if not exists (select 1 from auth.users where email = 'vals@test.it') then
     insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
       email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
-    values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', 'comune@test.it',
-      '$2a$10$VNOccZwMfkDaDeHl/piueuW42nLSm1t3spgERAN.bQfjIqnEvgE3a', now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      jsonb_build_object('full_name', 'Valentina Test'), now(), now(), '', '', '', '', '', '', '', '');
+    values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', 'vals@test.it',
+      '$2a$10$00i/tL.QSuIKmqqYX2Dyaewj8L3y/f3slaIH7J0Z.4ubjSZTqaa5a', now(), '{"provider":"email","providers":["email"]}'::jsonb,
+      jsonb_build_object('full_name', 'Valentina Navetta'), now(), now(), '', '', '', '', '', '', '', '');
     insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
-    values (a::text, a, jsonb_build_object('sub', a::text, 'email', 'comune@test.it', 'email_verified', true), 'email', now(), now(), now());
-    insert into public.profiles (id, full_name) values (a, 'Valentina Test') on conflict (id) do nothing;
-    update public.profiles set full_name = 'Valentina Test', role = 'athlete' where id = a;
+    values (a::text, a, jsonb_build_object('sub', a::text, 'email', 'vals@test.it', 'email_verified', true), 'email', now(), now(), now());
+    insert into public.profiles (id, full_name) values (a, 'Valentina Navetta') on conflict (id) do nothing;
+    update public.profiles set full_name = 'Valentina Navetta', role = 'athlete' where id = a;
   end if;
-  select id into a from auth.users where email = 'comune@test.it';
+  select id into a from auth.users where email = 'vals@test.it';
   if s is not null then
     insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
   end if;
@@ -446,14 +463,14 @@ begin
 end;
 $valentina$;
 
--- Nave Test (atleta@test.it) riparte da zero il 7/12 con le sue 4 sedute vere (Upper 1, Lower 1, Upper 2, Lower 2),
+-- Andrea Navetta «Nave» (nave@test.it, prima atleta@test.it, «Nave Test») riparte da zero il 7/12 con le sue 4 sedute vere (Upper 1, Lower 1, Upper 2, Lower 2),
 -- copiate dalle sue schermate. Toglie lo storico prima del 7/12 (Report, settimanali, sedute, diario pasti, cucina,
 -- salute, cambi di giorno vecchi); restano il piano alimentare, la chat, gli appuntamenti e quello inserito dal 7/12.
 -- Gira una volta sola: se la scheda Upper / Lower c'è già non fa niente.
 do $navetest$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
-  a uuid := (select id from auth.users where email = 'atleta@test.it');
+  a uuid := (select id from auth.users where email = 'nave@test.it');
   prog uuid := md5('seed:nave:upper-lower')::uuid;
   cutoff date := date '2026-12-07';
   wdays int[];
@@ -557,3 +574,75 @@ begin
   ) x(s, p, name, g, sets, reps, load, tempo, rir, rest, notes, film, det);
 end;
 $navetest$;
+
+-- Daniele Franco «Pino» (pino@test.it), atleta di Ruggero nello studio Vis ae Vis con tutti i moduli.
+-- Parte vuoto come Nave e Vals: nessuno storico finto, la scheda e il piano li scrive il coach dall'app.
+do $pino$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  marco uuid := (select id from auth.users where email = 'marco.riva@test.it');
+  a uuid := md5('seed:user:pino@test.it')::uuid;
+  s uuid;
+begin
+  if coach is null then return; end if;
+  select studio_id into s from public.studio_members where profile_id = coach and role = 'owner' limit 1;
+  if not exists (select 1 from auth.users where email = 'pino@test.it') then
+    insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
+      email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+    values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', 'pino@test.it',
+      '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu', now(), '{"provider":"email","providers":["email"]}'::jsonb,
+      jsonb_build_object('full_name', 'Daniele Franco'), now(), now(), '', '', '', '', '', '', '', '');
+    insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    values (a::text, a, jsonb_build_object('sub', a::text, 'email', 'pino@test.it', 'email_verified', true), 'email', now(), now(), now());
+    insert into public.profiles (id, full_name) values (a, 'Daniele Franco') on conflict (id) do nothing;
+    update public.profiles set full_name = 'Daniele Franco', role = 'athlete' where id = a;
+  end if;
+  select id into a from auth.users where email = 'pino@test.it';
+  if s is not null then
+    insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
+  end if;
+  insert into public.care_links (athlete_id, professional_id, studio_id, modules)
+  values (a, coach, s, array['training', 'nutrition', 'checkin'])
+  on conflict (athlete_id, professional_id) do nothing;
+  -- Report come gli altri atleti di Ruggero con tutti i moduli (stessa configurazione di Marco Riva).
+  insert into public.checkin_settings (athlete_id, config, updated_by)
+  select a, config, coach from public.checkin_settings where athlete_id = marco
+  on conflict (athlete_id) do nothing;
+end;
+$pino$;
+
+-- Nomi, soprannomi e password del 7/12. Qui ci sono solo le impronte bcrypt, mai le password in chiaro.
+-- Password e nome si impostano una volta sola per account (segno "credenziali" nei metadati dell'account):
+-- se poi qualcuno li cambia dall'app, rieseguire il seed non li riporta indietro.
+-- Gli atleti simulati (Giulia, Marco, Sara, Luca) prendono una password comune per poterci entrare.
+do $credenziali$
+declare
+  r record;
+begin
+  for r in select * from (values
+    ('nave@test.it',         'Andrea Navetta',        'Nave', '$2a$10$O71BGpzluJNrhzdt6EXlv.07pP2rfNGJp.dXTDQn4Jbd9HsxEB/mu'),
+    ('rugge@test.it',        'Dott. Ruggero Fattore', null,   '$2a$10$CK/AEF72iGosAb2FLTXa7OJPTVjqzyecRkY2Fd6zsnmRSJ7QmHiMe'),
+    ('vals@test.it',         'Valentina Navetta',     'Vals', '$2a$10$00i/tL.QSuIKmqqYX2Dyaewj8L3y/f3slaIH7J0Z.4ubjSZTqaa5a'),
+    ('pino@test.it',         'Daniele Franco',        'Pino', '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu'),
+    ('giulia.bassi@test.it', 'Giulia Bassi',          null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
+    ('marco.riva@test.it',   'Marco Riva',            null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
+    ('sara.lodi@test.it',    'Sara Lodi',             null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
+    ('luca.ferri@test.it',   'Luca Ferri',            null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm')
+  ) v(email, full_name, nickname, pw) loop
+    update public.profiles p set full_name = r.full_name
+    from auth.users u where u.id = p.id and u.email = r.email
+      and coalesce(u.raw_app_meta_data->>'credenziali', '') <> '0712';
+    update auth.users set encrypted_password = r.pw, email_confirmed_at = coalesce(email_confirmed_at, now()),
+      raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('full_name', r.full_name),
+      raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"credenziali":"0712"}'::jsonb, updated_at = now()
+    where email = r.email and coalesce(raw_app_meta_data->>'credenziali', '') <> '0712';
+    -- Il soprannome solo se manca (e solo quando la migrazione del soprannome è già applicata).
+    if r.nickname is not null and exists (select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'profiles' and column_name = 'nickname') then
+      execute 'update public.profiles p set nickname = $1 from auth.users u where u.id = p.id and u.email = $2 and p.nickname is null'
+        using r.nickname, r.email;
+    end if;
+  end loop;
+end;
+$credenziali$;

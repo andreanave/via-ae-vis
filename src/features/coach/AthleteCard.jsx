@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, MessageSquareText, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
-import { MODULE_LABELS, initials } from "../../lib/format.js";
+import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
 import TaskList from "./TaskList.jsx";
 import CheckinSummary from "../checkin/CheckinSummary.jsx";
 import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
@@ -47,7 +47,7 @@ export default function AthleteCard() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      supabase.from("profiles").select("id, full_name").eq("id", id).maybeSingle(),
+      supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
       supabase.from("care_links").select("id, modules, telegram_url, started_at")
         .eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
       supabase.from("coach_notes").select("body").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
@@ -105,7 +105,7 @@ export default function AthleteCard() {
           <span className="avatar xl" aria-hidden="true">{initials(athlete.full_name)}</span>
           <div className="page-head" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
             <span className="hf-date">{link.modules.map(m => MODULE_LABELS[m]).join(" · ")}</span>
-            <h1>{athlete.full_name || "Atleta"}</h1>
+            <h1>{nameWithNickname(athlete.full_name, athlete.nickname) || "Atleta"}</h1>
           </div>
           <div className="athlete-head-actions">
             <button type="button" className="btn ghost" onClick={() => setSheet("note")}>
