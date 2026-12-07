@@ -10,7 +10,7 @@ import { loadActivePlan } from "./nutritionApi.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
-import { MealComposer, RecalibrateCard } from "./MealRecalc.jsx";
+import { MealComposer, RecalibrateCard, planSeed } from "./MealRecalc.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
 import Band from "../../ui/Band.jsx";
 import NoteText, { hasNote, noteLinks, noteText } from "../../ui/NoteText.jsx";
@@ -428,7 +428,7 @@ export default function MealPage() {
 
       <Sheet open={composing && Boolean(mealTarget)} onClose={() => setComposing(false)} title={`Componi: ${meal.name.toLowerCase()}`}>
         {composing && mealTarget && (
-          <MealComposer target={mealTarget} initial={composed} busy={busy}
+          <MealComposer target={mealTarget} initial={composed} busy={busy} seed={() => planSeed(meal.groups, chosen)}
             onSave={c => { persist({ ...Object.fromEntries(Object.entries(choices).filter(([k]) => k === OTHER_DAY)), [COMPOSED]: c }); setComposing(false); }} />
         )}
       </Sheet>

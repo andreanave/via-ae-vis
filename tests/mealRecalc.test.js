@@ -110,3 +110,36 @@ describe("pasto composto salvato nel diario", () => {
       .toBe("Pinsa 230 g, Olio EVO 18 g");
   });
 });
+
+describe("colazione ON rivisitata partendo dagli alimenti del piano (esempio di Nave 7/12)", () => {
+  // Target colazione ON: 109 C · 38 P · 18 G · 745 kcal.
+  const target = { carbs_g: 109, protein_g: 38, fat_g: 18, kcal: 745 };
+  const cornflakes = { carbs_g: 87.4, protein_g: 6.6, fat_g: 0.8, kcal: 367 };
+  const whey = { carbs_g: 6, protein_g: 75, fat_g: 6, kcal: 380 };
+  const latteRisoCocco = { carbs_g: 10.5, protein_g: 0.1, fat_g: 1.2, kcal: 54 };
+  const fruttiBosco = { carbs_g: 7, protein_g: 1, fat_g: 0.3, kcal: 40 };
+  const avena = { carbs_g: 66.3, protein_g: 13.4, fat_g: 7, kcal: 371 };
+  const piano = [
+    { name: "Corn flakes", per100: cornflakes, role: "carbs", prefer: 80 },
+    { name: "Whey al cioccolato", per100: whey, role: "protein", prefer: 30 },
+    { name: "Latte di riso e cocco", per100: latteRisoCocco, role: "carbs", grams: 300, fixed: true },
+    { name: "Crema di mandorle 100%", per100: cremaMandorle, role: "fat", prefer: 20 },
+    { name: "Frutti di bosco", per100: fruttiBosco, role: "fruit", grams: 100, fixed: true },
+  ];
+
+  it("con gli stessi alimenti le quantità restano quasi quelle del piano", () => {
+    const r = composeMeal(piano, target);
+    const g = Object.fromEntries(r.rows.map(x => [x.name, x.grams]));
+    expect(Math.abs(g["Corn flakes"] - 80)).toBeLessThanOrEqual(10);
+    expect(Math.abs(g["Crema di mandorle 100%"] - 20)).toBeLessThanOrEqual(4);
+    expect(r.level).toBe("ok");
+  });
+
+  it("aggiungendo l'avena (porridge) i corn flakes scendono a topping e la crema si riduce", () => {
+    const r = composeMeal([...piano, { name: "Fiocchi d'avena", per100: avena, role: "carbs", grams: 70, fixed: true }], target);
+    const g = Object.fromEntries(r.rows.map(x => [x.name, x.grams]));
+    expect(g["Corn flakes"]).toBeLessThanOrEqual(35);
+    expect(g["Crema di mandorle 100%"]).toBeLessThan(20);
+    expect(r.level).toBe("ok");
+  });
+});
