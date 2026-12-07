@@ -14,13 +14,19 @@ import SyncNotice from "./SyncNotice.jsx";
 
 const restText = s => (!s ? null : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}"`);
 // "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
-const shortName = n => { const t = (n || "Seduta").replace(/^giorno\s+/i, "").split(/\s*[·\-–:]\s*/)[0]; return t.length > 6 ? t.slice(0, 5) + "…" : t; };
+// "Upper 1" → "U1": i nomi lunghi con un numero diventano iniziale + numero, così Upper 1 e Upper 2 restano distinti.
+const shortName = n => {
+  const t = (n || "Seduta").replace(/^giorno\s+/i, "").split(/\s*[·\-–:]\s*/)[0];
+  if (t.length <= 6) return t;
+  const m = t.match(/^(\p{L})\p{L}*\s*(\d+)$/u);
+  return m ? `${m[1].toUpperCase()}${m[2]}` : t.slice(0, 5) + "…";
+};
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
 
 // Allenamento dell'atleta, minimo come Rep Count (vocale Nave 5/12): una sola azione per oggi, i prossimi giorni
 // con la seduta prevista dalla rotazione, i Programmi da aprire e il Registro delle sedute fatte.
-// "Oggi riposo" (prove iPhone 5/12 sera) fa di oggi un giorno off, anche per l'alimentazione, e sposta la settimana di un giorno.
+// "Salto l'allenamento di oggi" (prove iPhone 5/12 sera; prima si chiamava "Oggi riposo" e sembrava uno stato) fa di oggi un giorno off, anche per l'alimentazione, e sposta la settimana di un giorno.
 export default function TrainingHome() {
   const actor = useActor();
   const navigate = useNavigate();
@@ -98,7 +104,7 @@ export default function TrainingHome() {
                 <small>{exLabel((plan.session.exercises || []).length)} · tocca per vedere e iniziare</small></span>
               <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
             </button>
-            {!readOnly && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={restToday}><Moon size={16} strokeWidth={1.75} aria-hidden="true" />Oggi riposo</button>}
+            {!readOnly && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={restToday}><Moon size={16} strokeWidth={1.75} aria-hidden="true" />Salto l'allenamento di oggi</button>}
           </div>
         ) : plan.kind === "rest" ? (
           <div className="hf-card rc-today is-rest">

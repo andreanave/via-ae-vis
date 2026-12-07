@@ -89,6 +89,9 @@ begin
     update public.checkin_settings set config = jsonb_set(config, '{evening}', coalesce(config->'evening', '[]'::jsonb) || '["gut_notes","nutrition_notes"]'::jsonb)
     where athlete_id = a and not coalesce(config->'evening', '[]'::jsonb) ? 'nutrition_notes';
 
+    -- Nave Test dal 7/12 si allena e compila il Report davvero: niente storico finto (vedi il blocco $navetest$ in fondo).
+    continue when ath.email = 'atleta@test.it';
+
     -- Check-in giornalieri delle ultime 6 settimane (oggi solo il mattino).
     for i in 0..41 loop
       d := current_date - i;
@@ -303,12 +306,6 @@ begin
   cross join lateral (select case n.kind when 'message' then '/messaggi/' || x.lid else '/atleti/' || x.aid end link) y
   where not exists (select 1 from public.notifications o where o.recipient_id = coach and o.title = n.title and o.link = y.link);
 
-  insert into public.notifications (recipient_id, kind, title, body, link, created_at)
-  select u.id, 'checkin_comment', 'Rugge (test) ha commentato il tuo check-in',
-    'Peso in calo regolare, ottimo. Teniamo così anche la prossima settimana.', '/settimanale?settimana=' || (cur_end - 7), now() - interval '5 days'
-  from auth.users u where u.email = 'atleta@test.it'
-    and not exists (select 1 from public.notifications o where o.recipient_id = u.id and o.kind = 'checkin_comment');
-
   alter table public.weekly_checkins enable trigger weekly_notify;
   alter table public.checkin_comments enable trigger checkin_comment_notify;
   alter table public.messages enable trigger messages_notify;
@@ -328,16 +325,16 @@ where cl.status = 'active' and 'nutrition' = any(cl.modules)
   and not exists (select 1 from public.nutrition_plans np where np.athlete_id = cl.athlete_id);
 
 
--- Diario dei pasti degli ultimi 6 giorni per gli atleti di prova con un piano attivo.
--- I pasti e le alternative si leggono dal piano già nel database (per Nave Test è il suo,
--- importato dal PDF): qui non c'è nessun dato della dieta. Qualche pasto saltato e qualche nota
+-- Diario dei pasti degli ultimi 6 giorni per gli atleti di prova con un piano attivo (non Nave Test, che dal 7/12
+-- usa l'app davvero, né Valentina Test). I pasti e le alternative si leggono dal piano già nel database:
+-- qui non c'è nessun dato della dieta. Qualche pasto saltato e qualche nota
 -- per il coach. Senza notifiche, per non riempire la campanella del coach.
 alter table public.meal_logs disable trigger meal_note_notify;
 
 with ath as (
   select np.athlete_id, np.id plan_id, np.content
   from public.nutrition_plans np join auth.users u on u.id = np.athlete_id
-  where np.status = 'active' and u.email like '%@test.it' and u.email <> 'comune@test.it'
+  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it')
 ), days as (
   select a.*, d::date as day,
     coalesce(
@@ -379,7 +376,7 @@ from public.nutrition_plans np
 join auth.users u on u.id = np.athlete_id
 cross join generate_series(current_date - 6, current_date - 1, interval '1 day') d
 cross join lateral jsonb_array_elements(coalesce(np.content->'supplements', '[]')) s
-where np.status = 'active' and u.email like '%@test.it' and u.email <> 'comune@test.it'
+where np.status = 'active' and u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it')
   and abs(hashtext(np.athlete_id::text || d::text || (s->>'name'))) % 6 <> 0
 on conflict (athlete_id, day, kind, item_key) do nothing;
 
@@ -395,7 +392,7 @@ begin
     select u.id, y.food_key, y.method, y.factor, y.samples, y.raw, y.cooked, now() - interval '3 days'
     from auth.users u
     cross join (values ('riso basmati', 'bollito', 2.65, 2, 270, 715), ('petto pollo', 'piastra', 0.72, 3, 450, 324)) y(food_key, method, factor, samples, raw, cooked)
-    where u.email like '%@test.it' and u.email <> 'comune@test.it' and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
+    where u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
     on conflict (athlete_id, food_key, method) do nothing
   $q$;
 end;
@@ -448,3 +445,115 @@ begin
       where coalesce(w->>'key', w #>> '{}') in ('training_enjoyment', 'workouts_done', 'workouts_comment')));
 end;
 $valentina$;
+
+-- Nave Test (atleta@test.it) riparte da zero il 7/12 con le sue 4 sedute vere (Upper 1, Lower 1, Upper 2, Lower 2),
+-- copiate dalle sue schermate. Toglie lo storico prima del 7/12 (Report, settimanali, sedute, diario pasti, cucina,
+-- salute, cambi di giorno vecchi); restano il piano alimentare, la chat, gli appuntamenti e quello inserito dal 7/12.
+-- Gira una volta sola: se la scheda Upper / Lower c'è già non fa niente.
+do $navetest$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  a uuid := (select id from auth.users where email = 'atleta@test.it');
+  prog uuid := md5('seed:nave:upper-lower')::uuid;
+  cutoff date := date '2026-12-07';
+  wdays int[];
+begin
+  if coach is null or a is null then return; end if;
+  if exists (select 1 from public.programs where id = prog) then return; end if;
+  wdays := coalesce((select training_weekdays from public.programs where athlete_id = a and status = 'active' limit 1), array[1, 2, 4, 6]);
+
+  delete from public.workout_logs where athlete_id = a and performed_on < cutoff;
+  delete from public.programs where athlete_id = a;
+  delete from public.schedule_overrides where athlete_id = a and day <> cutoff;
+  delete from public.daily_entries where athlete_id = a and day < cutoff;
+  delete from public.weekly_checkins where athlete_id = a and week_end < cutoff;
+  delete from public.meal_logs where athlete_id = a and day < cutoff;
+  delete from public.health_daily where athlete_id = a and day < cutoff;
+  delete from public.health_samples where athlete_id = a and day < cutoff;
+  delete from public.cooking_logs where athlete_id = a and created_at < cutoff;
+  delete from public.meal_preps where athlete_id = a and created_at < cutoff;
+  delete from public.shopping_lists where athlete_id = a and created_at < cutoff;
+  delete from public.food_yields where athlete_id = a and updated_at < cutoff;
+  delete from public.notifications where recipient_id = a and kind = 'checkin_comment' and created_at < cutoff;
+
+  -- Esercizi nel catalogo di Rugge, con gruppo muscolare e video (link controllati uno per uno).
+  insert into public.exercises (id, owner_id, name, instructions, video_url, bodyweight, muscle_group)
+  select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', e.video, e.bw, e.mg
+  from (values
+    ('Scott-curl unilaterale con manubrio', 'https://youtube.com/shorts/9MYDPPbsAAI', false, 'Bicipiti'),
+    ('Alzate laterali su panca ai cavi doppi', 'https://youtube.com/shorts/l7adlq7fIps', false, 'Deltoidi'),
+    ('Seal-row con bilanciere sagomato', null, false, 'Upper-back'),
+    ('Spinte su panca 30° con manubri', 'https://youtu.be/qY4hlQn5Dak', false, 'Pettorali'),
+    ('Pull-down sagittale unilaterale con maniglia', 'https://youtu.be/tffImWNPrOs', false, 'Dorsali'),
+    ('Crunch al cavo', 'https://youtube.com/shorts/1o2g5SZd6Gs', false, 'Addominali'),
+    ('Flesso-estensione spinale alla panca romana', 'https://youtube.com/shorts/zNhG70AyEAw', false, 'Erettori spinali'),
+    ('Push-down su panca al cavo', 'https://youtube.com/shorts/G3O2wUrihQU', false, 'Tricipiti'),
+    ('French-press al cavo', null, false, 'Tricipiti'),
+    ('Plank', 'https://youtu.be/KyClvRbkf3M', true, 'Core'),
+    ('Calf-raise alla leg-press orizzontale', 'https://youtu.be/YEi_UUE52-I', false, 'Polpacci'),
+    ('Leg-curl sdraiata', null, false, 'Ischiocrurali'),
+    ('Hip-hinge alla panca romana', 'https://youtu.be/lNig-XSIo8Q', false, 'Glutei'),
+    ('Adductor machine', null, false, 'Adduttori coscia'),
+    ('Squat bulgaro al multipower', null, false, 'Quadricipiti'),
+    ('Curl unilaterale con maniglia al cavo alto', 'https://youtube.com/shorts/m1H-5h76YqI', false, 'Bicipiti'),
+    ('Hammer-curl con corda al cavo basso', null, false, 'Bicipiti'),
+    ('Spinte su panca 80° ai cavi doppi regolabili con maniglie', 'https://youtu.be/DEQxbNe2YFM', false, 'Deltoidi'),
+    ('Trazioni alla sbarra presa neutra', null, true, 'Dorsali'),
+    ('Ab-roller', 'https://youtu.be/KyClvRbkf3M', true, 'Addominali'),
+    ('Stacchi a gambe semi-tese con bilanciere', 'https://youtu.be/-kALeMFdOBA', false, 'Ischiocrurali'),
+    ('Affondi in camminata', null, false, 'Quadricipiti')
+  ) e(name, video, bw, mg)
+  on conflict (id) do update set video_url = coalesce(public.exercises.video_url, excluded.video_url),
+    muscle_group = coalesce(public.exercises.muscle_group, excluded.muscle_group);
+
+  insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on)
+  values (prog, a, coach, 'Upper / Lower', 'Rotazione: Upper 1, Lower 1, Upper 2, Lower 2.', wdays, 'active', cutoff);
+  insert into public.program_sessions (id, program_id, position, name)
+  select md5('seed:nave:session:' || s.pos)::uuid, prog, s.pos, s.name
+  from (values (1, 'Upper 1'), (2, 'Lower 1'), (3, 'Upper 2'), (4, 'Lower 2')) s(pos, name);
+
+  insert into public.session_exercises (id, session_id, position, exercise_id, name, group_label, sets, reps, load, tempo, rir,
+    rest_seconds, notes, film, video_url, bodyweight, set_details)
+  select md5('seed:nave:sx:' || x.s || ':' || x.p)::uuid, md5('seed:nave:session:' || x.s)::uuid, x.p,
+    md5('seed:exercise:' || x.name)::uuid, x.name, x.g, x.sets, x.reps, x.load, x.tempo, x.rir, x.rest, x.notes, x.film,
+    (select video_url from public.exercises where id = md5('seed:exercise:' || x.name)::uuid),
+    (select bodyweight from public.exercises where id = md5('seed:exercise:' || x.name)::uuid), x.det::jsonb
+  from (values
+    -- Upper 1
+    (1, 1, 'Scott-curl unilaterale con manubrio', null, 2, '7-11', 'Carico fisso', '3-1-1-1', '0-0', 90, '', '', '[]'),
+    (1, 2, 'Alzate laterali su panca ai cavi doppi', null, 2, '7-11', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (1, 3, 'Seal-row con bilanciere sagomato', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    (1, 4, 'Spinte su panca 30° con manubri', null, 2, '7-10', 'Carico fisso', '3-2-1-0', '1-1', 150, '', '', '[]'),
+    (1, 5, 'Pull-down sagittale unilaterale con maniglia', null, 2, '8-12', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (1, 6, 'Crunch al cavo', 'A1', 2, '8-12', 'Carico fisso', '3-1-2-1', '0-0', 90, 'Jump set con la flesso-estensione spinale.', '', '[]'),
+    (1, 7, 'Flesso-estensione spinale alla panca romana', 'A2', 2, '7-10', 'Carico fisso', '3-2-2-1', '1-1', 90, 'Jump set con il crunch al cavo.', '', '[]'),
+    -- Lower 1
+    (2, 1, 'Push-down su panca al cavo', 'A1', 3, '10-15', 'Carico fisso + drop meccanico', '2-1-1-1', '2-2-2', 0, 'Drop meccanico: passa subito al french-press al cavo.', '', '[]'),
+    (2, 2, 'French-press al cavo', 'A2', 3, 'MAX', 'Carico fisso + drop meccanico', '2-1-1-1', '0-0-0', 120, 'Drop meccanico: subito dopo il push-down, stesso carico.', '', '[]'),
+    (2, 3, 'Plank', null, 2, '45-75 s', 'Carico fisso', '', '', null, 'RPE 8-9.', 'Ultima serie di lato', '[]'),
+    (2, 4, 'Calf-raise alla leg-press orizzontale', null, 3, '12', 'Target set @ 12RM', '3-3-1-1', '', 40, '', '', '[]'),
+    (2, 5, 'Leg-curl sdraiata', null, 2, '8-11', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (2, 6, 'Hip-hinge alla panca romana', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 150, '', 'Ultima serie di lato', '[]'),
+    (2, 7, 'Adductor machine', null, 3, '10', 'Target set @ 10RM', '3-1-2-2', '', 30, '', '', '[]'),
+    (2, 8, 'Squat bulgaro al multipower', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    -- Upper 2
+    (3, 1, 'Curl unilaterale con maniglia al cavo alto', null, 2, '8-12', 'Carico fisso', '3-1-2-1', '0-0', 90, '', '', '[]'),
+    (3, 2, 'Hammer-curl con corda al cavo basso', null, 2, '7-11', 'Carico fisso', '2-0-1-1', '0-0', 120, '', '', '[]'),
+    (3, 3, 'Seal-row con bilanciere sagomato', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    (3, 4, 'Spinte su panca 80° ai cavi doppi regolabili con maniglie', null, 2, '7-11', 'Carico fisso', '3-1-2-1', '0-0', 120, '', '', '[]'),
+    (3, 5, 'Trazioni alla sbarra presa neutra', null, 3, 'MAX', 'Corpo libero', '3-1-1-1', '1-1', 120, '', 'Ultima serie di lato', '[]'),
+    (3, 6, 'Ab-roller', null, 2, 'MAX', 'Target set · corpo libero', '', '', 120, '', 'Prima serie di lato',
+      '[{"note": "In piedi con elastico"}, {"note": "In ginocchio"}]'),
+    -- Lower 2
+    (4, 1, 'Push-down su panca al cavo', 'A1', 3, '10-15', 'Carico fisso + drop meccanico', '2-1-1-1', '2-2-2', 0, 'Drop meccanico: passa subito al french-press al cavo.', '', '[]'),
+    (4, 2, 'French-press al cavo', 'A2', 3, 'MAX', 'Carico fisso + drop meccanico', '2-1-1-1', '0-0-0', 120, 'Drop meccanico: subito dopo il push-down, stesso carico.', '', '[]'),
+    (4, 3, 'Plank', null, 2, '45-75 s', 'Carico fisso', '', '', null, 'RPE 8-9.', '', '[]'),
+    (4, 4, 'Calf-raise alla leg-press orizzontale', null, 3, '12', 'Target set @ 12RM', '3-3-1-1', '', 40, '', '', '[]'),
+    (4, 5, 'Leg-curl sdraiata', null, 4, '7-10', 'Carico fisso + back-off', '3-1-1-1', '1', 120, '3 serie a 7-10 e poi 1 di back-off a 12-15.', 'Ultima serie di lato',
+      '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "7-10", "rir": "0", "tempo": "3-1-1-1"}, {"row": 2, "reps": "12-15", "rir": "", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (4, 6, 'Stacchi a gambe semi-tese con bilanciere', null, 2, '5-7', 'Back-off', '3-1-1-1', '1', 240, '', 'Ultima serie di lato',
+      '[{"row": 0, "reps": "5-7", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-11", "rir": "1", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (4, 7, 'Affondi in camminata', null, 2, '7-10 per gamba', 'Carico fisso', '', '1-1', 120, '', '', '[]')
+  ) x(s, p, name, g, sets, reps, load, tempo, rir, rest, notes, film, det);
+end;
+$navetest$;

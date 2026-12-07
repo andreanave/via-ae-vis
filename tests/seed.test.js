@@ -69,18 +69,18 @@ describe("seed dei dati di prova", () => {
     const t = await totals();
     expect(t.athletes).toBe(6);
     expect(t.daily).toBeGreaterThan(5 * 30);
-    expect(t.weekly).toBeGreaterThanOrEqual(19);
+    expect(t.weekly).toBeGreaterThanOrEqual(16);
     expect(t.workouts).toBeGreaterThan(30);
     expect(t.sets).toBeGreaterThan(100);
     expect(t.messages).toBe(16);
-    expect(t.notifications).toBe(4);
+    expect(t.notifications).toBe(3);
     expect(t.tasks).toBe(5);
     // Diario dei pasti: il numero esatto dipende dai giorni A/B della settimana (vedi il blocco sotto).
     expect(t.meals).toBe(await expectedMeals(db));
     expect(t.mealNotes).toBeGreaterThan(0);
     expect(t.supplements).toBeGreaterThan(5);
     const [snap] = (await db.query(`select snapshot from weekly_checkins w join auth.users u on u.id = w.athlete_id
-      where u.email = 'atleta@test.it' order by week_end desc limit 1`)).rows;
+      where u.email = 'marco.riva@test.it' order by week_end desc limit 1`)).rows;
     expect(snap.snapshot.weight.count).toBeGreaterThan(0);
     expect(snap.snapshot.workouts_done.origin).toBe("override");
     // I trigger delle notifiche tornano attivi.
@@ -105,6 +105,54 @@ describe("seed dei dati di prova", () => {
     for (const t of ["nutrition_plans", "meal_logs", "daily_entries", "weekly_checkins", "programs"]) expect(await mine(t)).toBe(0);
   });
 
+  it("Nave Test: scheda Upper / Lower dalle sue schermate, nessuno storico finto", async () => {
+    const [p] = (await db.query(`select p.id, p.name, p.status, p.training_weekdays from programs p join auth.users u on u.id = p.athlete_id
+      where u.email = 'atleta@test.it'`)).rows;
+    expect(p).toMatchObject({ name: "Upper / Lower", status: "active" });
+    const sessions = (await db.query(`select s.name, count(e.id)::int n from program_sessions s join session_exercises e on e.session_id = s.id
+      where s.program_id = $1 group by s.name, s.position order by s.position`, [p.id])).rows;
+    expect(sessions).toEqual([{ name: "Upper 1", n: 7 }, { name: "Lower 1", n: 8 }, { name: "Upper 2", n: 6 }, { name: "Lower 2", n: 7 }]);
+    // Ogni esercizio è nel catalogo del coach con il gruppo muscolare; i video sono quelli del catalogo.
+    const loose = await count(`select count(*) n from session_exercises e left join exercises x on x.id = e.exercise_id
+      join program_sessions s on s.id = e.session_id where s.program_id = '${p.id}' and (x.id is null or x.muscle_group is null)`);
+    expect(loose).toBe(0);
+    const [legCurl] = (await db.query(`select e.sets, e.set_details from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = $1 and s.name = 'Lower 2' and e.name = 'Leg-curl sdraiata'`, [p.id])).rows;
+    expect(legCurl.sets).toBe(4);
+    expect(legCurl.set_details.at(-1)).toMatchObject({ reps: "12-15", tempo: "2-0-1-0" });
+    const jump = (await db.query(`select e.group_label from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = $1 and s.name = 'Upper 1' and e.group_label is not null order by e.position`, [p.id])).rows;
+    expect(jump.map(r => r.group_label)).toEqual(["A1", "A2"]);
+    const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'atleta@test.it'`);
+    for (const t of ["daily_entries", "weekly_checkins", "workout_logs", "meal_logs"]) expect(await mine(t)).toBe(0);
+    // Gli altri atleti tengono la loro copia della scheda vecchia.
+    expect(await count(`select count(*) n from programs where status = 'active'`)).toBe(4);
+  });
+
+  it("Nave Test: toglie lo storico prima del 7/12 e tiene quello di oggi, una volta sola", async () => {
+    const local = await freshDb();
+    const nave = "00000000-0000-0000-0000-0000000000a1";
+    await local.exec(`
+      insert into daily_entries (athlete_id, day, moment, "values", status) values
+        ('${nave}', '2026-12-01', 'morning', '{"weight":{"v":81}}', 'done'),
+        ('${nave}', '2026-12-07', 'morning', '{"weight":{"v":80.35}}', 'done');
+      insert into workout_logs (id, athlete_id, program_id, session_name, performed_on, status) values
+        ('00000000-0000-0000-0000-0000000000f1', '${nave}', '00000000-0000-0000-0000-0000000000b1', 'A · Spinta', '2026-12-06', 'done');
+      insert into schedule_overrides (athlete_id, day, kind, source, day_type) values
+        ('${nave}', '2026-12-07', 'training', 'manual', 'A'), ('${nave}', '2026-12-10', 'training', null, null);
+    `);
+    await local.exec(SEED);
+    const days = (await local.query(`select day::text from daily_entries where athlete_id = '${nave}'`)).rows.map(r => r.day);
+    expect(days).toEqual(["2026-12-07"]);
+    expect(Number((await local.query(`select count(*) n from workout_logs where athlete_id = '${nave}'`)).rows[0].n)).toBe(0);
+    expect((await local.query(`select day::text from schedule_overrides where athlete_id = '${nave}'`)).rows).toEqual([{ day: "2026-12-07" }]);
+    // Rieseguito non tocca più niente: quello che Nave registra dopo resta.
+    await local.exec(`insert into daily_entries (athlete_id, day, moment, "values", status) values ('${nave}', '2026-12-06', 'evening', '{}', 'done')`);
+    await local.exec(SEED);
+    expect(Number((await local.query(`select count(*) n from daily_entries where athlete_id = '${nave}'`)).rows[0].n)).toBe(2);
+    await local.close();
+  }, 60_000);
+
   it("rieseguito non crea doppioni", async () => {
     const before = await totals();
     await db.exec(SEED);
@@ -126,7 +174,7 @@ describe("seed dei dati di prova", () => {
 const expectedMeals = async (db, today) => {
   const ref = today ?? (await db.query("select current_date::text d")).rows[0].d;
   const plans = (await db.query(`select np.content from nutrition_plans np join auth.users u on u.id = np.athlete_id
-    where np.status = 'active' and u.email like '%@test.it'`)).rows;
+    where np.status = 'active' and u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it')`)).rows;
   let n = 0;
   for (const { content } of plans) {
     for (let i = 1; i <= 6; i++) {
