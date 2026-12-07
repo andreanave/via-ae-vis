@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Minus, MessageSquare, Pencil, Plus, RotateCcw } from "lucide-react";
+import { ArrowLeftRight, Calculator, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Minus, MessageSquare, Pencil, Plus, RotateCcw } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { OTHER_DAY, counterpart, effectiveMeal, mealTime, timesChosen, weekStart } from "../../lib/dayPlan.js";
+import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, timesChosen, weekStart } from "../../lib/dayPlan.js";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { loadDayOverrides } from "../../lib/dayOverrides.js";
@@ -10,6 +10,7 @@ import { loadActivePlan } from "./nutritionApi.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
 import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
+import { MealComposer, RecalibrateCard } from "./MealRecalc.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -52,6 +53,7 @@ export default function MealPage() {
   const [recipe, setRecipe] = useState(null);
   const [portions, setPortions] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -114,7 +116,10 @@ export default function MealPage() {
     return data.older.map(l => customOf(l.choices?.[g.key])).filter(sw => sw && !seen.has(sw.foodId) && seen.add(sw.foodId)).slice(0, 3);
   };
   const swaps = meal.groups.map(g => customOf(choices[g.key])).filter(Boolean);
-  const macros = mealMacros(meal.printed || {}, swaps);
+  const composed = composedOf(choices);
+  const macros = composed ? composedMacros(composed) : mealMacros(meal.printed || {}, swaps);
+  // Target del pasto nel piano, nelle chiavi del catalogo: serve a comporre un pasto nuovo.
+  const mealTarget = meal.printed ? { carbs_g: Number(meal.printed.carbs) || 0, protein_g: Number(meal.printed.protein) || 0, fat_g: Number(meal.printed.fat) || 0, kcal: Number(meal.printed.kcal) || 0 } : null;
   const warning = option => {
     const limit = option.maxPerWeek || rules.get(option.key);
     if (!limit) return null;
@@ -137,7 +142,8 @@ export default function MealPage() {
       } else {
         const m = effectiveMeal(base.plan.content, base.target, nextChoices);
         const pick = g => { const sw = customOf(nextChoices[g.key]); return sw ? customOption(sw) : g.options.find(o => o.key === nextChoices[g.key]) || g.options[0]; };
-        const names = m.groups.map(g => textOf(nextChoices[g.key]) || optionLabel(pick(g)));
+        const comp = composedOf(nextChoices);
+        const names = comp ? comp.items.map(i => `${i.name} ${i.grams} g`) : m.groups.map(g => textOf(nextChoices[g.key]) || optionLabel(pick(g)));
         if (nextChoices[OTHER_DAY]) names.unshift(`Pasto del giorno ${nextChoices[OTHER_DAY]}`);
         const saved = await saveMealLog({ athleteId: actor.id, day: today, key: base.target.key, name: base.target.name, planId: base.plan.id,
           status, choices: nextChoices, choiceNames: names, note: nextNote });
@@ -159,9 +165,11 @@ export default function MealPage() {
   const edited = Object.keys(choices).some(k => k !== OTHER_DAY);
   // Alternative già nel piano, frutta e verdura: specificano cosa hai mangiato, niente ricalcolo né avviso
   // (revisione 6/12). Solo un alimento fuori piano ricalcola i valori e lo segnala al coach.
-  const outOfPlan = Object.values(choices).some(v => customOf(v));
+  const outOfPlan = Object.values(choices).some(v => customOf(v)) || Boolean(composed);
   const status = skipped
     ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
+    : composed
+      ? { icon: Calculator, tone: "edit", text: "Pasto composto da te sul target del piano: il coach lo vede.", action: ["Torna al piano", resetChoices] }
     : outOfPlan || swappedIn
       ? { icon: Pencil, tone: "edit", text: outOfPlan ? "Alimento fuori piano: valori ricalcolati, il coach lo vede." : "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
       : edited
@@ -170,10 +178,11 @@ export default function MealPage() {
   const menuItems = actor.assisting || readOnly ? [] : [
     skipped ? { label: "L'ho fatto", icon: CircleCheck, onSelect: () => persist(choices, note, "done") }
       : { label: "Ho saltato questo pasto", icon: CircleSlash, onSelect: () => persist(choices, note, "skipped") },
+    ...(mealTarget ? [{ label: composed ? "Modifica il pasto composto" : "Componi il pasto sul target", icon: Calculator, onSelect: () => setComposing(true) }] : []),
     { label: note ? "Modifica la nota" : "Nota per il coach", icon: MessageSquare, onSelect: () => { setDraftNote(note); setNoteOpen(true); } },
     ...(edited ? [{ label: "Torna al piano", icon: RotateCcw, onSelect: resetChoices }] : []),
   ];
-  const components = meal.groups.flatMap(g => chosen(g).components);
+  const components = composed ? composed.items.map(i => ({ name: i.name, qty: i.grams, unit: "g" })) : meal.groups.flatMap(g => chosen(g).components);
   const ideas = recipeIdeas(components);
   const group = meal.groups.find(g => g.key === open);
 
@@ -219,7 +228,20 @@ export default function MealPage() {
       })()}
       {!readOnly && <PrepPortionHint athleteId={actor.id} day={today} mealKey={meal.key} />}
 
-      <div className="meal-check">
+      {composed && (
+        <section className="meal-check-group" aria-label="Pasto composto">
+          <h3 className="ios-header">Il tuo pasto<span className="meal-check-hint">Grammature sul target del piano</span></h3>
+          <div className="ios-group" role="list">
+            {composed.items.map(i => (
+              <div key={`${i.foodId}-${i.name}`} role="listitem" className="ios-row alt-row single">
+                <span className="meal-food"><strong>{i.name}</strong></span>
+                <span className="qty num">{i.grams} g</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <div className="meal-check" hidden={Boolean(composed)}>
         {meal.groups.map(g => {
           const current = chosen(g);
           const locked = readOnly || actor.assisting;
@@ -252,7 +274,7 @@ export default function MealPage() {
                       {!single && <span className={`ios-tick${selected ? " on" : ""}`} aria-hidden="true">{selected && <Check size={14} strokeWidth={3} />}</span>}
                       <span className="meal-food">
                         <strong>{optionLabel(o)}</strong>
-                        {o.custom ? <small>Al posto di {o.custom.replaces.name} {o.custom.replaces.grams} g</small>
+                        {o.custom ? <small>{o.custom.by === "ricalibra" ? `Ricalibrato: nel piano ${o.custom.replaces.grams} g` : `Al posto di ${o.custom.replaces.name} ${o.custom.replaces.grams} g`}</small>
                           : o.notes?.[0] ? <small>{o.notes[0]}</small> : null}
                         {warn && selected && <small className="freq-warn">{warn}</small>}
                       </span>
@@ -277,6 +299,11 @@ export default function MealPage() {
           );
         })}
       </div>
+
+      {!composed && !readOnly && !actor.assisting && (
+        <RecalibrateCard groups={meal.groups} chosen={chosen} swaps={swaps} disabled={busy}
+          onApply={entries => persist({ ...choices, ...Object.fromEntries(entries) })} />
+      )}
 
       {note && (
         <button type="button" className="hf-card meal-note" onClick={() => { setDraftNote(note); setNoteOpen(true); }} disabled={actor.assisting || readOnly}>
@@ -382,6 +409,13 @@ export default function MealPage() {
             </div>
           );
         })()}
+      </Sheet>
+
+      <Sheet open={composing && Boolean(mealTarget)} onClose={() => setComposing(false)} title={`Componi: ${meal.name.toLowerCase()}`}>
+        {composing && mealTarget && (
+          <MealComposer target={mealTarget} initial={composed} busy={busy}
+            onSave={c => { persist({ ...Object.fromEntries(Object.entries(choices).filter(([k]) => k === OTHER_DAY)), [COMPOSED]: c }); setComposing(false); }} />
+        )}
       </Sheet>
 
       <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title="Nota per il coach">

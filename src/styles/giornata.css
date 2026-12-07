@@ -71,3 +71,16 @@
 .stepper .btn { min-width: 48px; min-height: 48px; padding: 0; justify-content: center; }
 .stepper .num { min-width: 5ch; white-space: nowrap; text-align: center; font-size: 1.1rem; }
 .sub-adjust .btn.link { justify-self: start; }
+
+/* Ricalibra il pasto e Componi il pasto (7/12) */
+.recalc-card .actions { display: flex; gap: 0.5rem; }
+.ios-row.composer-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.75rem 44px 44px; align-items: center; gap: 0.25rem; }
+.composer-row .grams-input { width: 100%; min-width: 0; min-height: 48px; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; padding: 0 0.6rem; }
+.composer-row .icon-btn { min-width: 48px; min-height: 48px; }
+.composer-row select.role-select { all: unset; display: inline; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.compose-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.compose-table th, .compose-table td { padding: 0.35rem 0.25rem; text-align: right; border-bottom: 1px solid var(--border); }
+.compose-table th[scope="row"], .compose-table thead th:first-child { text-align: left; font-weight: 500; }
+.compose-table thead th { font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
+.compose-table .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.composer-row .icon-btn.locked { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 12px; }
