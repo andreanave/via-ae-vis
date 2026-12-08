@@ -6,7 +6,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, House, CookingPot, LayoutDashboard, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, House, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -14,6 +14,8 @@ import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { setStudioAccent } from "../ui/theme.js";
 import ThemePicker from "../ui/ThemePicker.jsx";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
+import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
+import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
@@ -32,7 +34,7 @@ function useAthleteModules(athleteId, enabled) {
 // Le cinque schede (la Dashboard aggiunta il 6/12 su richiesta di Nave) dell'atleta, da sinistra a destra come nel vocale del 30/11.
 const TABS = [
   { to: "/", label: "Oggi", icon: House, end: true },
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Dashboard", icon: DashboardIcon },
   { to: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training" },
   { to: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition" },
   { to: "/messaggi", label: "Chat", icon: MessageCircle },
@@ -77,23 +79,53 @@ export default function AppShell() {
   const tabOf = p => (p.startsWith("/allenamento") ? "/allenamento" : p.startsWith("/alimentazione") || p.startsWith("/cucina") ? "/alimentazione"
     : p.startsWith("/messaggi") || p.startsWith("/community") ? "/messaggi" : ["/dashboard", "/andamento"].some(x => p.startsWith(x)) ? "/dashboard"
     : ["/report", "/settimana"].some(x => p.startsWith(x)) || p === "/" ? "/" : null);
-  const [lastIn, setLastIn] = useState(() => { try { return JSON.parse(sessionStorage.getItem("tab-last") || "{}"); } catch { return {}; } });
+  // Nel telefono (localStorage), non solo nella sessione: chiudendo e riaprendo l'app le schede ricordano ancora dove eri.
+  const tabKey = `app.tab-last.${actor.id}`;
+  const [lastIn, setLastIn] = useState(() => { try { return JSON.parse(localStorage.getItem(tabKey) || "{}"); } catch { return {}; } });
   useEffect(() => {
     const t = tabOf(pathname);
     if (!t || pathname.startsWith("/allenamento/seduta/")) return;
     setLastIn(prev => {
       const next = { ...prev, [t]: pathname + location.search };
-      try { sessionStorage.setItem("tab-last", JSON.stringify(next)); } catch { /* */ }
+      try { localStorage.setItem(tabKey, JSON.stringify(next)); } catch { /* */ }
       return next;
     });
   }, [pathname, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Riaprendo l'app si torna all'ultima schermata, nel punto in cui eri (Nave 8/12: "non portarmi indietro di
+  // schermate"). Solo se l'app riparte dalla pagina iniziale: un link da una notifica porta dove dice lui.
+  const restored = useRef(false);
+  const pendingScroll = useRef(null);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    if (actor.assisting || pathname !== "/" || location.search) return;
+    const saved = readLastScreen(actor.id);
+    if (saved && saved.path !== "/") {
+      pendingScroll.current = saved.y || 0;
+      navigate(saved.path, { replace: true });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (actor.assisting) return;
+    const save = () => writeLastScreen(actor.id, pathname + location.search, window.scrollY);
+    save();
+    let t = null;
+    const onScroll = () => { clearTimeout(t); t = setTimeout(save, 250); };
+    const onHide = () => { if (document.visibilityState === "hidden") save(); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("visibilitychange", onHide);
+    return () => { clearTimeout(t); window.removeEventListener("scroll", onScroll); document.removeEventListener("visibilitychange", onHide); };
+  }, [pathname, location.search, actor.id, actor.assisting]);
 
   // Tornando indietro si ritrova anche il punto della pagina in cui eri.
   const scrolls = useRef(new Map());
   useEffect(() => {
     const key = location.key;
-    if (navType === "POP" && scrolls.current.has(key)) {
-      const y = scrolls.current.get(key);
+    const back = navType === "POP" && scrolls.current.has(key);
+    if (back || (navType === "REPLACE" && pendingScroll.current)) {
+      const y = back ? scrolls.current.get(key) : pendingScroll.current;
+      pendingScroll.current = null;
       let tries = 0;
       const again = () => { window.scrollTo(0, y); if (Math.abs(window.scrollY - y) > 4 && tries++ < 20) setTimeout(again, 60); };
       requestAnimationFrame(again);

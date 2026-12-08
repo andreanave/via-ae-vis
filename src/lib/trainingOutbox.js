@@ -4,6 +4,17 @@
 const WORKOUT_COLUMNS = ["id", "athlete_id", "program_id", "session_id", "session_name", "performed_on", "status", "notes", "exercise_notes", "warmups", "started_at", "finished_at", "client_updated_at"];
 const SET_COLUMNS = ["id", "workout_id", "session_exercise_id", "exercise_name", "set_index", "load", "reps", "note", "done_at", "extra", "kind", "client_updated_at"];
 const pick = (row, cols) => Object.fromEntries(cols.filter(c => row[c] !== undefined).map(c => [c, row[c]]));
+// Serie da inviare tutte con le stesse colonne. Con un invio di più righe il server prende l'unione delle colonne
+// e mette NULL dove una riga non ne ha una: le serie del programma non hanno "extra" e "kind" (solo quelle aggiunte),
+// e la colonna NOT NULL faceva fallire tutto l'invio, che restava fermo su "invio in corso" (Nave 8/12).
+// Colonne con un valore obbligatorio: qui il valore predefinito della tabella al posto del vuoto.
+const SET_REQUIRED = { extra: false, kind: "work", note: "", exercise_name: "" };
+const SET_DEFAULTS = { ...SET_REQUIRED, load: null, reps: null, done_at: null, session_exercise_id: null };
+export const setRow = s => {
+  const r = { ...SET_DEFAULTS, ...pick(s, SET_COLUMNS) };
+  for (const [k, v] of Object.entries(SET_REQUIRED)) if (r[k] == null) r[k] = v;
+  return r;
+};
 
 const KEY = athleteId => `app.training.outbox.${athleteId}`;
 const CACHE = athleteId => `app.training.cache.${athleteId}`;
@@ -61,7 +72,7 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
         const { error: we } = await client.from("workout_logs").upsert(pick(entry.workout, WORKOUT_COLUMNS), { onConflict: "id" });
         if (we) throw we;
         const sets = Object.values(entry.sets);
-        const live = sets.filter(s => !s.deleted).map(s => pick(s, SET_COLUMNS));
+        const live = sets.filter(s => !s.deleted).map(setRow);
         const gone = sets.filter(s => s.deleted).map(s => s.id);
         if (live.length) {
           const { error } = await client.from("set_logs").upsert(live, { onConflict: "id" });

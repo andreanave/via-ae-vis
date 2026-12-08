@@ -164,7 +164,8 @@ export function buildDay({ content = null, date = new Date(), now = date, times:
   const times = timesForDay(baseTimes, isoOf(date));
   const auto = supplementsAuto(times);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const trainingTime = times.training || DEFAULT_TRAINING_TIME;
+  // Seduta già iniziata oggi: conta l'ora vera (Nave 8/12: "mi sono allenato alle 12 invece che alle 20").
+  const trainingTime = (HM.test(training?.at || "") ? training.at : null) || times.training || DEFAULT_TRAINING_TIME;
   const dayType = content ? dayTypeFor(content, date, overrides) : null;
   const logFor = (kind, key) => logs.find(l => l.kind === kind && l.item_key === key);
 
@@ -191,7 +192,7 @@ export function buildDay({ content = null, date = new Date(), now = date, times:
 
   if (content) {
     const trainingDay = !training || ["training", "resume", "done"].includes(training.kind);
-    for (const s of supplementsFor(content, date).filter(x => x.today)) {
+    for (const s of supplementsFor(content, date, times).filter(x => x.today)) {
       const workout = isWorkoutSupplement(s);
       if (workout && !trainingDay) continue;
       const split = workout ? null : splitTimes(times, s.name);

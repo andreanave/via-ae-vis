@@ -14,3 +14,9 @@
 .supp-mode { display: grid; gap: 0.4rem; }
 .supp-mode .seg { display: grid; grid-template-columns: 1fr 1fr; }
 .supp-mode .seg-btn { min-height: 48px; }
+
+/* Orari di oggi (8/12): integratori a giorni alterni con "Oggi sì / Oggi no". */
+.move-training .move-alt { flex-wrap: wrap; }
+.move-seg { flex: none; display: inline-grid; grid-template-columns: 1fr 1fr; }
+.move-seg .seg-btn { min-height: 44px; padding: 0 0.75rem; font-size: 0.88rem; }
+.move-seg .seg-btn[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px rgb(20 20 19 / 0.06), 0 1px 3px rgb(20 20 19 / 0.12); }

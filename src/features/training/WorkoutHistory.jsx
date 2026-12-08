@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { formatDay } from "../../lib/format.js";
@@ -27,7 +28,9 @@ const clockOf = iso => (iso ? new Date(iso).toLocaleTimeString("it-IT", { hour: 
 
 // Serie della seduta raggruppate per esercizio, nell'ordine in cui sono state fatte.
 const groupSets = (sets, w) => {
-  const mine = sets.filter(s => s.workout_id === w.id).sort((a, b) => a.set_index - b.set_index);
+  // I riscaldamenti aggiunti vanno in testa alle serie allenanti (Nave 8/12).
+  const rank = s => (s.kind === "warmup" ? -1e6 : 0) + s.set_index;
+  const mine = sets.filter(s => s.workout_id === w.id).sort((a, b) => rank(a) - rank(b));
   const out = [];
   for (const s of mine) {
     const key = s.session_exercise_id || s.exercise_name;
@@ -40,7 +43,7 @@ const groupSets = (sets, w) => {
 
 // Sedute registrate dall'atleta (diario): elenco per mese; toccando una seduta si apre la sua "fotografia"
 // in un pannello, con orari, durata, serie per esercizio, riscaldamento, serie aggiunte e note (Nave 7/12).
-export default function WorkoutHistory({ athleteId }) {
+export default function WorkoutHistory({ athleteId, editable = false }) {
   const [data, setData] = useState(undefined);
   const [openId, setOpenId] = useState(null);
 
@@ -92,6 +95,11 @@ export default function WorkoutHistory({ athleteId }) {
       ))}
       <Sheet open={Boolean(sel)} onClose={() => setOpenId(null)} title={sel ? `${sel.session_name || "Seduta"} · ${formatDay(sel.performed_on)}` : ""}>
         {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} />}
+        {sel && editable && sel.status !== "skipped" && (
+          <Link to={sel.status === "in_progress" ? `/allenamento/seduta/${sel.id}` : `/allenamento/registro/${sel.id}`} className="btn secondary block" style={{ marginTop: "1rem" }}>
+            {sel.status === "in_progress" ? "Riprendi la seduta" : "Correggi serie, carichi e ripetizioni"}
+          </Link>
+        )}
       </Sheet>
     </div>
   );

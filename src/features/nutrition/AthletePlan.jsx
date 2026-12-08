@@ -14,7 +14,7 @@ import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
 import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
-import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
+import { dayShortLabel, dayTypeFor, formatQty, supplementsFor, withAlternation } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
@@ -197,7 +197,7 @@ export default function AthletePlan() {
   const isToday = view === "today" && day?.key === todayType?.key;
   const fruitTable = (content.portionTables || []).find(t => /frutt/i.test(t.key) || /frutt/i.test(t.title || ""));
   const vegTable = (content.portionTables || []).find(t => /verdur|ortagg/i.test(t.key) || /verdur|ortagg/i.test(t.title || ""));
-  const supplements = supplementsFor(content, new Date());
+  const supplements = supplementsFor(content, new Date(), data.times);
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello.
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello. Una dose divisa ha più righe.
   const suppItems = buildDay({ content, times: data.times, logs: data.logs, overrides }).items.filter(i => i.kind === "supplement");
@@ -224,6 +224,13 @@ export default function AthletePlan() {
     if (actor.assisting) return;
     const times = { ...data.times };
     if (value) times[suppTimeKey(x.name)] = value; else delete times[suppTimeKey(x.name)];
+    setData(d => ({ ...d, times }));
+    try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
+  };
+  // Integratore a giorni alterni capitato nel giorno sbagliato (Nave 8/12): da oggi l'alternanza riparte da qui.
+  const flipAlternate = async x => {
+    if (actor.assisting) return;
+    const times = withAlternation(data.times, x, today, !x.today);
     setData(d => ({ ...d, times }));
     try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
   };
@@ -326,6 +333,9 @@ export default function AthletePlan() {
                   <div className="ios-row supp-head">
                     <span className="ios-label"><strong>{x.name}{x.dose ? ` · ${formatQty(x.dose)}` : ""}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
                       <small>{[isWorkoutSupplement(x) ? (supplementsAuto(data.times) ? "Segnato preso quando inizi la seduta" : "Si spunta nella seduta") : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
+                    {x.schedule === "alternate" && !actor.assisting && (
+                      <button type="button" className="btn link sm supp-flip" onClick={() => flipAlternate(x)}>{x.today ? "Oggi no" : "Prendila oggi"}</button>
+                    )}
                   </div>
                   {canSplit && (
                     <div className="ios-row supp-split-row">

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Dumbbell, Pill } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
-import { DEFAULT_TRAINING_TIME, dayOnlyTimes, isWorkoutMeal, mealTime, mealTimeKey, toMinutes, withDayTimes } from "../../lib/dayPlan.js";
+import { DEFAULT_TRAINING_TIME, dayOnlyTimes, isWorkoutMeal, isWorkoutSupplement, mealTime, mealTimeKey, suppTimeKey, toMinutes, withDayTimes } from "../../lib/dayPlan.js";
+import { altKey, supplementsFor, withAlternation } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { loadDayTimes, saveDayTimes } from "../nutrition/mealLogApi.js";
 
@@ -11,23 +12,43 @@ const fromMinutes = m => {
 };
 const isIntra = name => /intra/i.test(name || "");
 
-// Sposta l'allenamento di oggi (Nave 7/12: "oggi mi alleno al mattino invece che la sera").
-// Vale solo per oggi. Gli integratori dell'allenamento e l'intra-workout vanno con la seduta; i pasti restano
-// dove sono, ma l'atleta può spostarli o scambiarli qui (per esempio pre-workout e spuntino del mattino).
-export default function MoveTrainingSheet({ open, onClose, athleteId, times = {}, meals = [], items = [], onChanged }) {
+// Orari di oggi (Nave 7/12 e 8/12): allenamento, pasti e integratori spostati solo per oggi, per esempio
+// "mi sono allenato alle 12, lo spuntino l'ho fatto alle 11 e pranzo alle 14:45". Gli integratori dell'allenamento
+// e l'intra-workout vanno con la seduta; i pasti restano dove sono finché l'atleta non li sposta o li scambia.
+// Gli integratori a giorni alterni si possono spostare di un giorno: da lì in poi l'alternanza riparte.
+export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, meals = [], items = [], content = null, training: hasTraining = true, onChanged }) {
   const today = todayIso();
   const usualTraining = times.training || DEFAULT_TRAINING_TIME;
   const own = dayOnlyTimes(times, today);
   const list = meals.filter(m => !isIntra(m.name));
   const usualOf = m => mealTime(m, times);
+  // Integratori presi tutto insieme e non legati alla seduta: si spostano solo per oggi (quelli divisi in più
+  // momenti si regolano da Nutrizione › Integrazione).
+  const supps = items.filter(i => i.kind === "supplement" && !i.workout && !i.part);
+  const usualSupp = i => times[suppTimeKey(i.name)] || i.time;
+  // Integratori a giorni alterni, uno per prodotto (D3 e K2 nella stessa capsula vanno insieme).
+  const alternate = (() => {
+    const seen = new Map();
+    for (const s of supplementsFor(content, new Date(), times)) {
+      if (s.schedule !== "alternate" || isWorkoutSupplement(s)) continue;
+      const k = altKey(s);
+      if (seen.has(k)) seen.get(k).names.push(s.name);
+      else seen.set(k, { key: k, supplement: s, names: [s.name], today: s.today });
+    }
+    return [...seen.values()];
+  })();
   const [training, setTraining] = useState(usualTraining);
   const [mealAt, setMealAt] = useState({});
+  const [suppAt, setSuppAt] = useState({});
+  const [altOn, setAltOn] = useState({});
   const [state, setState] = useState("idle");
 
   useEffect(() => {
     if (!open) return;
     setTraining(own.training || usualTraining);
     setMealAt(Object.fromEntries(list.map(m => [mealTimeKey(m), own[mealTimeKey(m)] || usualOf(m)])));
+    setSuppAt(Object.fromEntries(supps.map(i => [suppTimeKey(i.name), own[suppTimeKey(i.name)] || usualSupp(i)])));
+    setAltOn(Object.fromEntries(alternate.map(a => [a.key, a.today])));
     setState("idle");
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -43,13 +64,16 @@ export default function MoveTrainingSheet({ open, onClose, athleteId, times = {}
     if (!b) return;
     setMealAt(s => ({ ...s, [mealTimeKey(a)]: s[mealTimeKey(b)], [mealTimeKey(b)]: s[mealTimeKey(a)] }));
   };
-  const changed = training !== usualTraining || list.some(m => mealAt[mealTimeKey(m)] !== usualOf(m));
+  const altChanged = alternate.filter(a => altOn[a.key] !== a.today);
+  const changed = training !== usualTraining || list.some(m => mealAt[mealTimeKey(m)] !== usualOf(m))
+    || supps.some(i => suppAt[suppTimeKey(i.name)] !== usualSupp(i)) || altChanged.length > 0;
 
-  const write = async changes => {
+  const write = async (changes, alt = []) => {
     setState("saving");
     try {
       // Si riparte dagli orari salvati adesso: un'altra pagina può averli cambiati nel frattempo.
-      const fresh = await loadDayTimes(athleteId);
+      let fresh = await loadDayTimes(athleteId);
+      for (const a of alt) fresh = withAlternation(fresh, a.supplement, today, altOn[a.key]);
       await saveDayTimes(athleteId, withDayTimes(fresh, today, changes));
       setState("idle");
       onChanged?.();
@@ -61,14 +85,15 @@ export default function MoveTrainingSheet({ open, onClose, athleteId, times = {}
     const changes = {};
     if (training !== usualTraining) changes.training = training;
     for (const m of list) if (mealAt[mealTimeKey(m)] !== usualOf(m)) changes[mealTimeKey(m)] = mealAt[mealTimeKey(m)];
-    write(changes);
+    for (const i of supps) if (suppAt[suppTimeKey(i.name)] !== usualSupp(i)) changes[suppTimeKey(i.name)] = suppAt[suppTimeKey(i.name)];
+    write(changes, altChanged);
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Sposta l'allenamento">
+    <Sheet open={open} onClose={onClose} title="Orari di oggi">
       <form className="stack move-training" onSubmit={save}>
-        <p className="muted hint" style={{ margin: 0 }}>Vale solo per oggi: da domani tornano gli orari di sempre.</p>
-        <div className="ios-group">
+        <p className="muted hint" style={{ margin: 0 }}>Vale solo per oggi: da domani tornano gli orari di sempre. Un pasto con l'orario passato conta come fatto.</p>
+        {hasTraining && <div className="ios-group">
           <label className="ios-row move-row" htmlFor="move-training-time">
             <Dumbbell size={18} strokeWidth={1.75} aria-hidden="true" />
             <span className="ios-label"><strong>Allenamento oggi</strong><small>Di solito alle <span className="num">{usualTraining}</span></small></span>
@@ -80,12 +105,12 @@ export default function MoveTrainingSheet({ open, onClose, athleteId, times = {}
               <span className="ios-label"><strong>Si spostano con la seduta</strong><small>{followers.join(", ")}</small></span>
             </div>
           )}
-        </div>
+        </div>}
 
         {list.length > 0 && (
           <>
             <h3 className="ios-header">Pasti di oggi</h3>
-            <p className="muted hint" style={{ margin: 0 }}>Restano al loro orario. Se ti torna comodo, spostali o scambiali solo per oggi.</p>
+            <p className="muted hint" style={{ margin: 0 }}>Cambia l'orario o scambia due pasti, solo per oggi.</p>
             <ul className="ios-group move-meals">
               {sorted.map(m => {
                 const key = mealTimeKey(m);
@@ -109,6 +134,40 @@ export default function MoveTrainingSheet({ open, onClose, athleteId, times = {}
                   </li>
                 );
               })}
+            </ul>
+          </>
+        )}
+
+        {(supps.length > 0 || alternate.length > 0) && (
+          <>
+            <h3 className="ios-header">Integratori di oggi</h3>
+            <ul className="ios-group move-meals">
+              {supps.map(i => {
+                const key = suppTimeKey(i.name);
+                const moved = suppAt[key] !== usualSupp(i);
+                return (
+                  <li key={i.id} className="ios-row move-row move-meal">
+                    <Pill size={18} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="ios-label"><strong>{i.name}</strong>
+                      <small>{moved ? <>Di solito alle <span className="num">{usualSupp(i)}</span></> : i.moment || "Orario di sempre"}</small></span>
+                    <input type="time" className="input num move-time" aria-label={`Orario di ${i.name} oggi`} value={suppAt[key] || ""}
+                      onChange={e => e.target.value && setSuppAt(s => ({ ...s, [key]: e.target.value }))} />
+                  </li>
+                );
+              })}
+              {alternate.map(a => (
+                <li key={a.key} className="ios-row move-row move-alt">
+                  <Pill size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="ios-label"><strong>{a.names.join(" + ")}</strong>
+                    <small>A giorni alterni. {altOn[a.key] !== a.today ? "Da oggi l'alternanza riparte da qui." : "Se il giorno non torna, spostalo."}</small></span>
+                  <div className="seg move-seg" role="radiogroup" aria-label={`${a.names.join(" e ")} oggi`}>
+                    {[[true, "Oggi sì"], [false, "Oggi no"]].map(([v, label]) => (
+                      <button key={label} type="button" role="radio" className="seg-btn" aria-checked={altOn[a.key] === v}
+                        onClick={() => setAltOn(s => ({ ...s, [a.key]: v }))}>{label}</button>
+                    ))}
+                  </div>
+                </li>
+              ))}
             </ul>
           </>
         )}
