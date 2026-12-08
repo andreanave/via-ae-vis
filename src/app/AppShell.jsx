@@ -76,7 +76,7 @@ export default function AppShell() {
 
   // Ogni scheda ricorda dove eri (es. dentro un pasto o un esercizio): toccandola si torna lì,
   // toccandola di nuovo quando è già aperta si va al suo inizio (Nave 6/12: "non tiene l'attività").
-  const tabOf = p => (p.startsWith("/allenamento") ? "/allenamento" : p.startsWith("/alimentazione") || p.startsWith("/cucina") ? "/alimentazione"
+  const tabOf = p => (p.startsWith("/allenamento") ? "/allenamento" : p.startsWith("/alimentazione") || p.startsWith("/cucina") || p.startsWith("/catalogo") ? "/alimentazione"
     : p.startsWith("/messaggi") || p.startsWith("/community") ? "/messaggi" : ["/dashboard", "/andamento"].some(x => p.startsWith(x)) ? "/dashboard"
     : ["/report", "/settimana"].some(x => p.startsWith(x)) || p === "/" ? "/" : null);
   // Nel telefono (localStorage), non solo nella sessione: chiudendo e riaprendo l'app le schede ricordano ancora dove eri.
@@ -142,12 +142,13 @@ export default function AppShell() {
     { to: "/community", label: "Community", icon: UsersRound },
     { to: "/esercizi", label: "Esercizi", icon: Dumbbell },
     { to: "/catalogo", label: "Alimenti", icon: Apple },
-    { to: "/ricettario", label: "Ricettario", icon: BookOpen },
+    { to: "/ricettario", label: "Ricette", icon: BookOpen },
     ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
   ];
   const athleteExtra = [
     { to: "/report", label: "Report", icon: ClipboardList },
-    { to: "/cucina", label: "Cucina", icon: CookingPot },
+    { to: "/cucina", label: "Spesa e meal prep", icon: CookingPot },
+    { to: "/cucina/ricette", label: "Ricette", icon: BookOpen },
   ];
   const nav = isProfessional ? proNav : [...tabs, ...athleteExtra];
   const navLinks = (

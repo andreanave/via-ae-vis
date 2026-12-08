@@ -1,10 +1,13 @@
-// Ricettario fit (Nave 7/12): ricette vere, ricalibrate sul pasto del piano scelto.
+// Ricette (Nave 7/12, unito alle "ricette e cotture" l'8/12): ricette vere, ricalibrate sul pasto del piano scelto,
+// e cotture semplici con gli alimenti del pasto.
 // Le grammature cambiano per centrare il target del pasto; se una ricetta non ci arriva, lo scostamento è scritto.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, ChevronRight, Clock, ExternalLink, Pencil, Plus, Search, Share2, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Clock, ExternalLink, Flame, Pencil, Plus, Search, Share2, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { planDays, shortDay } from "../../lib/kitchen/planDays.js";
+import { chosenComponents, planDays, shortDay } from "../../lib/kitchen/planDays.js";
+import { recipeIdeas } from "../../lib/recipes.js";
+import { formatQty } from "../../lib/fiber/planDay.js";
 import { CATEGORIES, catLabel, RECIPES } from "../../lib/recipeBook/recipes.js";
 import { avoidedIn, categoriesFor, fitRecipe, mealTargetOf, searchRecipes } from "../../lib/recipeBook/fit.js";
 import { pieceHint } from "../../lib/recipeBook/foods.js";
@@ -124,9 +127,16 @@ export default function RecipeBookPage() {
   const [mealName, setMealName] = useState(params.get("pasto"));
   const meal = mealName === "" ? null : meals.find(m => m.name === mealName) || mealForNow(meals);
   const target = mealTargetOf(meal);
+  // Ricette e cotture (Nave 8/12: un solo posto per le ricette): idee semplici con gli alimenti e i grammi del pasto scelto.
+  const ideas = useMemo(() => {
+    if (!meal) return [];
+    const components = meal.groups.flatMap(g => chosenComponents(g, new Map(), k.habits, k.avoid).components);
+    return recipeIdeas(components, 5);
+  }, [meal, k.habits, k.avoid]);
   const [cat, setCat] = useState(params.get("pasto") ? "adatte" : null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
+  const [idea, setIdea] = useState(null); // cottura semplice con gli alimenti del pasto
   const [mine, setMine] = useState([]); // ricette inserite a mano visibili all'utente
   const [home, setHome] = useState(null); // ricettario in cui l'utente può scrivere
   const [editing, setEditing] = useState(null); // null, "new" o la ricetta da modificare
@@ -163,7 +173,7 @@ export default function RecipeBookPage() {
   }, [q, filter, cats?.join(), target, k.avoid, all]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const head = (
-    <Band back={isCoach ? { to: "/", label: "Atleti" } : { to: "/cucina", label: "Cucina" }} eyebrow={isCoach ? "Alimentazione" : "Il tuo assistente"} title="Ricettario"
+    <Band back={isCoach ? { to: "/", label: "Atleti" } : { to: "/alimentazione", label: "Il tuo piano" }} eyebrow={isCoach ? "Alimentazione" : "Il tuo assistente"} title="Ricette"
       actions={home && <button type="button" className="icon-btn on-band" aria-label="Nuova ricetta" onClick={() => setEditing("new")}><Plus size={22} strokeWidth={2} /></button>} />
   );
   if (k.loading) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
@@ -189,6 +199,24 @@ export default function RecipeBookPage() {
             <button type="button" role="radio" className={`chip${!meal ? " on" : ""}`} aria-checked={!meal} onClick={() => { setMealName(""); setCat(null); }}>Porzione base</button>
           </div>
         </div>
+      )}
+
+      {!isCoach && ideas.length > 0 && (
+        <section className="hf-card recipes" aria-labelledby="idee-pasto">
+          <div className="hf-head">
+            <span className="hf-head-icon alt" aria-hidden="true"><Flame size={16} strokeWidth={2} /></span>
+            <h2 id="idee-pasto">Con gli alimenti di {meal.name.toLowerCase()}</h2>
+          </div>
+          <div className="recipe-scroll">
+            {ideas.map(r => (
+              <button key={r.key} type="button" className="recipe-tile plan-idea" onClick={() => setIdea(r)}>
+                <strong>{r.title}</strong>
+                <small>{r.method}</small>
+                <span className="recipe-time"><Clock size={13} strokeWidth={2} aria-hidden="true" />{r.minutes} min</span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       <label className="book-search">
@@ -247,6 +275,23 @@ export default function RecipeBookPage() {
                   : <button type="button" className="btn link danger" onClick={() => setConfirmDelete(true)}>Elimina la ricetta</button>}
               </div>
             )} />
+        )}
+      </Sheet>
+      <Sheet open={Boolean(idea)} onClose={() => setIdea(null)} title={idea?.title || ""}>
+        {idea && (
+          <div className="stack recipe-sheet">
+            <p className="muted" style={{ margin: 0 }}>{idea.method} · {idea.minutes} min. Alimenti e grammi del pasto: i valori restano quelli del piano.</p>
+            <h3 className="ios-header">Ingredienti</h3>
+            <div className="ios-group">
+              {idea.ingredients.map((c, i) => (
+                <div key={`${c.name}-${i}`} className="ios-row"><span className="meal-food"><strong>{c.name}</strong></span>
+                  <span className="qty num">{formatQty(c)}</span></div>
+              ))}
+            </div>
+            <h3 className="ios-header">Come si fa</h3>
+            <ol className="recipe-steps">{idea.steps.map(st => <li key={st}>{st}</li>)}</ol>
+            <p className="muted hint" style={{ margin: 0 }}>Spezie, erbe, aceto e limone sono liberi. Olio e condimenti solo quelli del pasto.</p>
+          </div>
         )}
       </Sheet>
       <Sheet open={Boolean(editing)} onClose={() => setEditing(null)} title={editing === "new" ? "Nuova ricetta" : "Modifica ricetta"}>
