@@ -12,7 +12,7 @@ import { dayShortLabel } from "../../lib/fiber/planDay.js";
 import { dayOnlyTimes, eatenTotals } from "../../lib/dayPlan.js";
 import { useAthleteDay } from "./useAthleteDay.js";
 import ChangeDaySheet from "./ChangeDaySheet.jsx";
-import MoveTrainingSheet from "./MoveTrainingSheet.jsx";
+import TodayTimesSheet from "./TodayTimesSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
@@ -135,9 +135,10 @@ export default function TodayHome() {
               </Link>
             )}
           </div>
-          {!readOnly && t?.kind === "training" && (
+          {/* Sempre a portata (Nave 8/12): anche dopo la seduta si spostano pasti, spuntini e integratori di oggi. */}
+          {!readOnly && (a.plan || program) && (
             <button type="button" className="btn link today-move" onClick={() => setMoving(true)}>
-              <Clock size={16} strokeWidth={1.75} aria-hidden="true" />{movedToday ? "Cambia l'orario di oggi" : "Sposta l'allenamento di oggi"}
+              <Clock size={16} strokeWidth={1.75} aria-hidden="true" />{movedToday ? "Orari di oggi · cambiati" : "Sposta gli orari di oggi"}
             </button>
           )}
           {a.loading && <p className="muted" style={{ margin: 0 }}>Caricamento…</p>}
@@ -190,8 +191,9 @@ export default function TodayHome() {
         </nav>
       </div>
 
-      <MoveTrainingSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={a.times || {}}
-        meals={dayType?.meals || []} items={items} onChanged={a.reload} />
+      <TodayTimesSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={a.times || {}}
+        meals={dayType?.meals || []} items={items} content={a.plan?.content || null}
+        training={t?.kind === "training"} onChanged={a.reload} />
       <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={a.plan?.content || null}
         weekdays={program?.training_weekdays || []} overrides={a.training?.overrides || []} onChanged={a.reload} />
     </section>

@@ -21,6 +21,7 @@
 .set-extra .icon-btn { width: 48px; height: 48px; color: var(--text-2); }
 .set-extra-tag { padding-left: 28px; }
 .add-set { justify-self: start; min-height: 48px; gap: 0.4rem; }
+.add-set-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 /* Orari della seduta nella schermata di chiusura. */
 .gym-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
@@ -51,3 +52,30 @@
 .snap-sets .snap-n { color: var(--text-2); font-size: 0.85rem; }
 .snap-tag { margin-left: 0.4rem; font-size: 0.75rem; color: var(--accent); font-weight: 600; }
 .history-toggle .history-chev { transform: rotate(-90deg); }
+
+/* Registro di una seduta fatta (Nave 8/12): riepilogo su una pagina, numeri correggibili al tocco. */
+.wlog .hf-cards { gap: 0.6rem; }
+.wlog-card { display: grid; gap: 0.5rem; }
+.wlog-head { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; }
+.wlog-head div { display: grid; gap: 2px; min-width: 3.5rem; }
+.wlog-head dt { font-size: 0.75rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.wlog-head dd { margin: 0; font-weight: 600; }
+.wlog-time { font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 0; border-bottom: 1px dashed var(--border-strong); padding: 0; min-height: 36px; width: 6.5rem; }
+.wlog-note, .wlog-exnote { margin: 0; font-size: 0.9rem; }
+.wlog-status { font-size: 0.75rem; min-height: 1em; }
+.wlog-ex { display: grid; gap: 0.25rem; padding-block: 0.75rem; }
+.wlog-ex-name { font-size: 1rem; margin: 0; font-weight: 600; }
+.wlog-warm { margin: 0; font-size: 0.85rem; }
+.wlog-sets { list-style: none; margin: 0; padding: 0; display: grid; }
+.wlog-set { display: grid; grid-template-columns: 1.5rem 4rem auto 3rem 1fr; align-items: center; gap: 0.15rem; border-top: 1px solid var(--border); min-height: 46px; }
+.wlog-set:first-child { border-top: 0; }
+.wlog-set.undone { opacity: 0.55; }
+.wlog-set.warm .wlog-n { color: var(--text-2); }
+.wlog-n { font-size: 0.85rem; color: var(--text-2); text-align: center; }
+.wlog-in { font: inherit; font-size: 1rem; font-weight: 600; color: var(--text); text-align: right; background: transparent; border: 0; border-radius: 8px; padding: 0.4rem 0.35rem; min-height: 44px; width: 100%; }
+.wlog-in:focus { outline: 2px solid var(--accent); background: var(--surface-2); }
+.wlog-in[readonly]:focus { outline: none; background: transparent; }
+.wlog-x { font-size: 0.8rem; color: var(--text-2); }
+.wlog-in + .wlog-x + .wlog-in { text-align: left; }
+.wlog-tag { font-size: 0.75rem; text-align: right; }
+.wlog-full { margin-top: 0.25rem; }

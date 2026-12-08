@@ -30,16 +30,31 @@ export const dayTypeFor = (content, date = new Date(), overrides = []) => {
   return base(date);
 };
 
-// Integratori del giorno: quelli a giorni alterni si alternano contando i giorni dall'inizio del piano.
-export const supplementsFor = (content, date = new Date()) => {
-  const list = content?.supplements || [];
-  const start = content?.startDate ? new Date(`${content.startDate}T12:00:00`) : null;
+// Integratori del giorno: quelli a giorni alterni si alternano contando i giorni dall'inizio del piano,
+// oppure da un giorno scelto dall'atleta (Nave 8/12: "il lunedì avrei avuto D3 e K2, invece l'ha messa a oggi").
+// Il giorno scelto sta in day_times sotto "alt:<prodotto>" (D3 e K2 nella stessa capsula si spostano insieme).
+export const altKey = s => `alt:${(s?.product || s?.name || "").trim()}`;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const dayDiff = (date, from) => {
   const noon = new Date(date); noon.setHours(12, 0, 0, 0);
-  const days = start ? Math.round((noon - start) / 86400000) : null;
-  return list.map(s => ({
-    ...s,
-    today: s.schedule !== "alternate" || days === null ? true : ((days % 2) + 2) % 2 === 0,
-  }));
+  return Math.round((noon - new Date(`${from}T12:00:00`)) / 86400000);
+};
+export const supplementsFor = (content, date = new Date(), times = {}) => {
+  const list = content?.supplements || [];
+  return list.map(s => {
+    if (s.schedule !== "alternate") return { ...s, today: true };
+    const own = times?.[altKey(s)];
+    const from = ISO.test(own || "") ? own : content?.startDate;
+    if (!from) return { ...s, today: true };
+    return { ...s, today: ((dayDiff(date, from) % 2) + 2) % 2 === 0 };
+  });
+};
+// Sposta l'alternanza: da oggi in poi l'integratore si prende (on = true) o no oggi, e poi un giorno sì e uno no.
+export const withAlternation = (times = {}, supplement, iso, on) => {
+  const d = new Date(`${iso}T12:00:00`);
+  if (!on) d.setDate(d.getDate() - 1);
+  const anchor = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return { ...times, [altKey(supplement)]: anchor };
 };
 
 // Testo leggibile di una quantità: "150 g", "1 porzione", "3 grandi", "5 capsule".

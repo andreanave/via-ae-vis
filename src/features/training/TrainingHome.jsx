@@ -87,7 +87,7 @@ export default function TrainingHome() {
     <section className="hf-page training-home rc">
       <Band title="Allenamento" />
       <div className="hf-cards">
-        <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync().then(data.reload)} />
+        <SyncNotice pending={data.pending} offline={data.offline} failed={data.syncFailed} onSync={() => data.sync().then(data.reload)} />
 
         {/* Una sola azione per oggi: riprendi, inizia la seduta prevista, oppure giorno di riposo. */}
         {open ? (
@@ -116,9 +116,9 @@ export default function TrainingHome() {
             {!readOnly && shifted && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={undoRest}><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />Annulla, oggi mi alleno</button>}
           </div>
         ) : plan.kind === "done" ? (
-          <Link to={`/allenamento/seduta/${plan.workout.id}`} className="hf-card now-card rc-resume done">
+          <Link to={`/allenamento/registro/${plan.workout.id}`} className="hf-card now-card rc-resume done">
             <span className="now-icon" aria-hidden="true"><Check size={20} strokeWidth={2} /></span>
-            <span className="now-text"><span className="now-eyebrow">Oggi fatto</span><strong>{(plan.workouts || [plan.workout]).map(w => w.session_name).join(" + ")}</strong><small>Tocca per rivedere la seduta</small></span>
+            <span className="now-text"><span className="now-eyebrow">Oggi fatto</span><strong>{(plan.workouts || [plan.workout]).map(w => w.session_name).join(" + ")}</strong><small>Tocca per rivedere o correggere le serie</small></span>
             <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
           </Link>
         ) : null}
@@ -177,7 +177,7 @@ export default function TrainingHome() {
             <ul className="ios-group rc-log">
               {workouts.slice(0, 4).map(w => (
                 <li key={w.id}>
-                  <Link to={w.status === "skipped" ? "/allenamento/storico" : `/allenamento/seduta/${w.id}`} className="ios-row">
+                  <Link to={w.status === "skipped" ? "/allenamento/storico" : w.status === "in_progress" ? `/allenamento/seduta/${w.id}` : `/allenamento/registro/${w.id}`} className="ios-row">
                     <span className="rc-log-date num"><strong>{Number((w.performed_on || "").slice(8))}</strong><small>{new Date(`${w.performed_on}T12:00:00`).toLocaleDateString("it-IT", { month: "short" })}</small></span>
                     <span className="day-field-label">{w.session_name}<small>{STATUS[w.status] || w.status}</small></span>
                     {w.status === "done" ? <Check size={16} strokeWidth={2.5} aria-hidden="true" className="rc-ok" /> : w.status === "skipped" ? <SkipForward size={16} strokeWidth={1.75} aria-hidden="true" /> : null}

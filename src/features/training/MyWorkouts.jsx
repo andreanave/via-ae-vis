@@ -8,7 +8,7 @@ export default function MyWorkouts() {
     <section className="hf-page">
       <Band back={{ to: "/allenamento", label: "Allenamento" }} eyebrow="Storico" title="Le mie sedute" />
       <div className="hf-cards">
-        <div className="hf-card"><WorkoutHistory athleteId={actor.id} /></div>
+        <div className="hf-card"><WorkoutHistory athleteId={actor.id} editable={!actor.assisting} /></div>
       </div>
     </section>
   );

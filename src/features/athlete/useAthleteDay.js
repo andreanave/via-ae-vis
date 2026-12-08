@@ -64,8 +64,12 @@ export function useAthleteDay(athleteId) {
   if (training.program) {
     const p = planForDay({ day: todayIso(), program: training.program, sessions: training.program.sessions, logs: training.workouts, overrides: training.overrides || [] });
     const name = p.workouts?.length > 1 ? p.workouts.map(w => w.session_name).join(" + ") : p.workout?.session_name || p.session?.name || "";
+    // Ora vera della seduta di oggi, se è già partita: la giornata si mette in ordine attorno a quella.
+    const started = (p.workouts?.[0] || p.workout)?.started_at;
+    const at = started && (p.workouts?.[0] || p.workout)?.performed_on === todayIso()
+      ? new Date(started).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", hour12: false }) : null;
     trainingItem = {
-      kind: p.kind,
+      kind: p.kind, at,
       label: `Allenamento${name ? ` · ${name}` : ""}`,
       detail: { resume: "In corso: riprendi", done: "Completato", skipped: "Saltato", training: training.pending ? "Da inviare" : "" }[p.kind] || "",
       to: p.kind === "resume" ? `/allenamento/seduta/${p.workout.id}` : "/allenamento",

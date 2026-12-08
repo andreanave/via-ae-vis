@@ -104,11 +104,17 @@ export default function GymSession() {
   // Serie aggiunte in seduta (7/12): oltre a quelle della scheda, allenanti o di riscaldamento. Il coach le vede.
   const extrasOf = ex => Object.values(entry.sets || {}).filter(x => !x.deleted && x.session_exercise_id === ex.id && x.set_index >= ex.sets)
     .sort((a, b) => a.set_index - b.set_index);
-  const addSet = ex => {
+  // Ordine delle righe (Nave 8/12): i riscaldamenti aggiunti in testa, poi le serie della scheda, poi le serie in più.
+  const rowsOf = ex => {
+    const extras = extrasOf(ex);
+    return [...extras.filter(x => x.kind === "warmup").map(x => x.set_index), ...Array.from({ length: ex.sets }, (_, i) => i),
+      ...extras.filter(x => x.kind !== "warmup").map(x => x.set_index)];
+  };
+  const addSet = (ex, kind = "work") => {
     // Indice mai usato nella seduta, nemmeno da una serie tolta: sul server la riga tolta sparisce dopo.
     const used = Object.values(outbox.get(workoutId)?.sets || {}).filter(x => x.session_exercise_id === ex.id).map(x => x.set_index);
     const i = Math.max(ex.sets - 1, ...used) + 1;
-    writeSet(ex, i, { extra: true, kind: "work" });
+    writeSet(ex, i, { extra: true, kind });
   };
   const removeExtra = set => {
     if (readOnly) return;
@@ -207,6 +213,11 @@ export default function GymSession() {
   const goTo = i => { setStep(i); setConfirmEnd(false); window.scrollTo({ top: 0 }); };
   // Prossima serie da registrare: nei jump set si alterna, serie 1 di A1, serie 1 di A2, poi serie 2...
   const nextSet = block && (() => {
+    // Prima i riscaldamenti aggiunti e non ancora fatti.
+    for (const ex of block.items) {
+      const warm = extrasOf(ex).find(x => x.kind === "warmup" && !x.done_at);
+      if (warm) return { ex, i: warm.set_index, warm: true };
+    }
     const rounds = Math.max(...block.items.map(ex => ex.sets));
     for (let i = 0; i < rounds; i++) for (const ex of block.items) if (i < ex.sets && !findSet(ex, i)?.done_at) return { ex, i };
     return null;
@@ -363,11 +374,15 @@ export default function GymSession() {
 
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
                   <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
-                  {[...Array.from({ length: ex.sets }, (_, i) => i), ...extrasOf(ex).map(x => x.set_index)].map((i, pos) => {
+                  {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
                     const extra = i >= ex.sets;
                     const warm = extra && s?.kind === "warmup";
-                    const target = setTarget(ex, i);
+                    // Numero della serie contando solo quelle allenanti: i riscaldamenti hanno la "R".
+                    const pos = all.filter(j => !(j >= ex.sets && findSet(ex, j)?.kind === "warmup")).indexOf(i);
+                    const setName = warm ? "Riscaldamento" : `Serie ${pos + 1}`;
+                    // Il riscaldamento non ha obiettivi della scheda: niente avvisi su ripetizioni, RIR o TUT.
+                    const target = warm ? { reps: "", load: "", rir: "", note: "", tempo: "" } : setTarget(ex, i);
                     const prevSet = prev?.sets.find(p => p.set_index === i);
                     const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
                     const id = `set-${ex.id}-${i}`;
@@ -398,7 +413,7 @@ export default function GymSession() {
                             enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { repsTouched: true, reps: v === "" ? null : Number(v) }); }} />
                           <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}
-                            aria-label={`Serie ${pos + 1} ${done ? "fatta, tocca per annullare" : "da fare, segna come fatta"}`}
+                            aria-label={`${setName} ${done ? "fatta, tocca per annullare" : "da fare, segna come fatta"}`}
                             onClick={() => complete(ex, i, block.items)}>
                             <Check size={22} strokeWidth={done ? 2 : 1.5} aria-hidden="true" />
                           </button>
@@ -406,13 +421,13 @@ export default function GymSession() {
                         </SetSwipe>
                         {extra && !readOnly && (
                           <div className="set-extra">
-                            <div className="seg" role="radiogroup" aria-label={`Tipo della serie aggiunta ${pos + 1}`}>
+                            <div className="seg" role="radiogroup" aria-label={`Tipo: ${setName.toLowerCase()} aggiunta`}>
                               {[["work", "Allenante"], ["warmup", "Riscaldamento"]].map(([k, label]) => (
                                 <button key={k} type="button" role="radio" className="seg-btn" aria-checked={(s?.kind || "work") === k} aria-selected={(s?.kind || "work") === k}
                                   onClick={() => writeSet(ex, i, { kind: k })}>{label}</button>
                               ))}
                             </div>
-                            <button type="button" className="icon-btn" aria-label={`Togli la serie aggiunta ${pos + 1}`} onClick={() => removeExtra(s)}>
+                            <button type="button" className="icon-btn" aria-label={`Togli ${warm ? "il riscaldamento aggiunto" : `la serie aggiunta ${pos + 1}`}`} onClick={() => removeExtra(s)}>
                               <Trash2 size={18} strokeWidth={1.5} aria-hidden="true" />
                             </button>
                           </div>
@@ -436,9 +451,14 @@ export default function GymSession() {
                   })}
                 </div>
                 {!readOnly && (
-                  <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex)}>
-                    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Aggiungi serie
-                  </button>
+                  <div className="add-set-row">
+                    <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex, "warmup")}>
+                      <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Riscaldamento
+                    </button>
+                    <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex)}>
+                      <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Serie
+                    </button>
+                  </div>
                 )}
 
                 {(() => {
@@ -529,7 +549,7 @@ export default function GymSession() {
         <RestTimer rest={rest} onChange={setRest} next={upcomingText} />
         {block && !readOnly && (nextSet
           ? <button type="button" className="btn lg block" onClick={() => complete(nextSet.ex, nextSet.i, block.items)}>
-              Registra serie {nextSet.i + 1}{block.items.length > 1 ? ` · ${nextSet.ex.group_label || nextSet.ex.name}` : ""}
+              {nextSet.warm ? "Registra il riscaldamento" : `Registra serie ${nextSet.i + 1}`}{block.items.length > 1 ? ` · ${nextSet.ex.group_label || nextSet.ex.name}` : ""}
             </button>
           : <button type="button" className="btn lg block" onClick={() => goTo(current + 1)}>
               {current + 1 < blocks.length ? "Prossimo esercizio" : "Vai alla fine della seduta"}<ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />
