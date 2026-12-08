@@ -23,6 +23,7 @@ import "./styles/avvio-0712.css";
 import "./styles/allenamento-0712.css";
 import "./styles/community-0712.css";
 import "./styles/ricettario-0712.css";
+import "./styles/cucina-0812.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import { BRAND } from "./config/brand.js";

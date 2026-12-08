@@ -54,7 +54,7 @@ function NewPrep({ k, actor }) {
 
   return (
     <>
-      <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Meal prep" title="Cucina per più giorni" />
+      <Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow="Meal prep" title="Cucina per più giorni" />
       <div className="ios-group">
         <div className="ios-row">
           <span className="ios-label">Da</span>
@@ -151,7 +151,7 @@ function SavedPrep({ id, k, actor }) {
 
   return (
     <>
-      <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow={`Meal prep · cucinato ${shortDay(prep.cooked_on)}`} title={prep.title}
+      <Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow={`Meal prep · cucinato ${shortDay(prep.cooked_on)}`} title={prep.title}
         actions={editable && <Menu label="Azioni sul meal prep" buttonClass="icon-btn on-band" items={[
           { label: "Ho finito le porzioni", icon: Archive, onSelect: archive },
           "-",
@@ -226,8 +226,8 @@ export default function PrepPage() {
   const k = useKitchen(actor.id);
   return (
     <section className="hf-page hf-flow kitchen">
-      {k.loading ? <><Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Meal prep" title="Meal prep" /><p className="muted">Caricamento…</p></>
-        : !k.content ? <><Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Meal prep" title="Meal prep" /><p className="muted">Serve un piano alimentare attivo.</p></>
+      {k.loading ? <><Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow="Meal prep" title="Meal prep" /><p className="muted">Caricamento…</p></>
+        : !k.content ? <><Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow="Meal prep" title="Meal prep" /><p className="muted">Serve un piano alimentare attivo.</p></>
           : id ? <SavedPrep id={id} k={k} actor={actor} /> : <NewPrep k={k} actor={actor} />}
     </section>
   );

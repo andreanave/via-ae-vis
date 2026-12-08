@@ -8,6 +8,7 @@ import { createList, loadLatestList, updateList } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
 import MealPicker, { AvoidNote } from "./MealPicker.jsx";
 import Band from "../../ui/Band.jsx";
+import KitchenTabs, { KITCHEN_BACK, KITCHEN_TITLE } from "./KitchenTabs.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
@@ -111,12 +112,12 @@ export default function ShoppingPage() {
   const left = list?.items.filter(i => !i.checked).length || 0;
   const total = list?.items.length || 0;
   const head = (
-    <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow={list ? `Dal ${shortDay(list.start_day)} · ${list.days} giorni` : "Dal tuo piano"} title="Lista della spesa"
+    <Band back={KITCHEN_BACK} eyebrow={list ? `Spesa dal ${shortDay(list.start_day)} · ${list.days} giorni` : "Spesa dal tuo piano"} title={KITCHEN_TITLE}
       actions={list && !readOnly && <Menu label="Azioni sulla lista" buttonClass="icon-btn on-band" items={[
         { label: copied ? "Copiata" : "Condividi", icon: Share2, onSelect: share },
         { label: "Nuova lista", icon: ListRestart, onSelect: () => setSetupOpen(true) },
         ...(list.items.some(i => i.checked) ? [{ label: "Togli le voci spuntate", icon: Trash2, onSelect: () => save(list.items.filter(i => !i.checked)) }] : []),
-      ]} />} />
+      ]} />}><KitchenTabs current="spesa" /></Band>
   );
   if (k.loading || list === undefined) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
   if (!k.content) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Serve un piano alimentare attivo.</p></section>;

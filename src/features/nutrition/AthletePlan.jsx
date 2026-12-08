@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
-import { Apple, CalendarDays, Check, ChefHat, ChevronRight, Droplet, Drumstick, Eye, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2, Wheat } from "lucide-react";
+import { Apple, BookOpen, Check, ChevronRight, CookingPot, Droplet, Drumstick, Eye, FileText, Info, Pill, ScanBarcode, Search, Table2, Wheat } from "lucide-react";
 import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
 import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
 import SeasonalPortions from "./SeasonalPortions.jsx";
@@ -155,14 +155,14 @@ export default function AthletePlan() {
   const head = <Band eyebrow="Nutrizione" title="Il tuo piano" />;
 
   if (data === undefined) return <section className="hf-page plan-page">{head}<div className="hf-cards"><div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div></div></section>;
-  // Scorciatoie della settimana (vocale 30/11): menu che ripete gli alimenti, spesa da quel menu, cucina.
+  // In fondo al piano (Nave 8/12): spesa e meal prep in una voce (dentro le due sezioni, con il crudo e cotto
+  // nel meal prep), le ricette e "Dove lo uso?" per un alimento cercato o scansionato.
   const kitchen = (
-    <nav className="hf-quick" aria-label="Cucina">
-      {[["/cucina/prep", CalendarDays, "Meal prep", "Cucina più giorni in una volta"],
-        ["/cucina/spesa", ShoppingBasket, "Spesa", "Dai pasti che scegli"],
-        ["/cucina/crudo-cotto", ChefHat, "Crudo e cotto", "Le tue pesate"],
-        ["/catalogo", Search, "Alimenti", "Cerca o leggi un codice"]].map(([to, Icon, title, detail]) => (
-        <Link key={to} to={to} className="hf-q">
+    <nav className="hf-quick plan-kitchen" aria-label="Cucina e ricette">
+      {[["/cucina", CookingPot, "Spesa e meal prep", "Lista per reparto, cucina più giorni, crudo e cotto", " wide"],
+        ["/cucina/ricette", BookOpen, "Ricette", "Ricette fit e cotture con i grammi del pasto", ""],
+        ["/catalogo", ScanBarcode, "Alimenti", "Cerca o scansiona: ti dico dove usarlo", ""]].map(([to, Icon, title, detail, wide]) => (
+        <Link key={to} to={to} className={`hf-q${wide}`}>
           <span className="hf-head-icon" aria-hidden="true"><Icon size={16} strokeWidth={2} /></span>
           <strong>{title}</strong><small>{detail}</small>
         </Link>

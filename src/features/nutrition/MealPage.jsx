@@ -344,13 +344,15 @@ export default function MealPage() {
         </button>
       )}
 
-      {book.length > 0 && (
-        <section className="hf-card recipes" aria-labelledby="ricettario">
+      {(book.length > 0 || ideas.length > 0) && (
+        <section className="hf-card recipes" aria-labelledby="ricette">
           <div className="hf-head">
             <span className="hf-head-icon" aria-hidden="true"><ChefHat size={16} strokeWidth={2} /></span>
-            <h2 id="ricettario">Dal ricettario</h2>
+            <h2 id="ricette">Ricette</h2>
             <Link to={`/cucina/ricette?pasto=${encodeURIComponent(meal.name)}`} className="hf-head-link">Tutte</Link>
           </div>
+          {/* Una sola fila (Nave 8/12): prima le ricette del ricettario ricalibrate sul pasto, poi le cotture
+              semplici con gli alimenti e i grammi del piano. */}
           <div className="recipe-scroll">
             {book.map(({ recipe: r, fit }) => (
               <button key={r.key} type="button" className="recipe-tile" onClick={() => setBookRecipe(r)}>
@@ -359,21 +361,10 @@ export default function MealPage() {
                 <span className="recipe-time"><Clock size={13} strokeWidth={2} aria-hidden="true" />{r.minutes} min</span>
               </button>
             ))}
-          </div>
-        </section>
-      )}
-
-      {ideas.length > 0 && (
-        <section className="hf-card recipes" aria-labelledby="ricette">
-          <div className="hf-head">
-            <span className="hf-head-icon alt" aria-hidden="true"><ChefHat size={16} strokeWidth={2} /></span>
-            <h2 id="ricette">Ricette e cotture</h2>
-          </div>
-          <div className="recipe-scroll">
             {ideas.map(r => (
-              <button key={r.key} type="button" className="recipe-tile" onClick={() => { setRecipe(r); setPortions(1); }}>
+              <button key={r.key} type="button" className="recipe-tile plan-idea" onClick={() => { setRecipe(r); setPortions(1); }}>
                 <strong>{r.title}</strong>
-                <small>{r.method}</small>
+                <small>Con gli alimenti del pasto · {r.method}</small>
                 <span className="recipe-time"><Clock size={13} strokeWidth={2} aria-hidden="true" />{r.minutes} min</span>
               </button>
             ))}
