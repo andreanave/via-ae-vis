@@ -79,8 +79,16 @@ describe("alimenti, alternative e note", () => {
     ]);
   });
 
-  it("la prima riga di un pasto può essere composta", () => {
-    expect(describeGroup(meal("B", "Colazione").groups[0])).toEqual(["Pane integrale 60g + Marmellata 20g"]);
+  it("pane + marmellata da soli in un gruppo diventano due alimenti, ciascuno con le sue sostituzioni (Nave 10/12)", () => {
+    const groups = meal("B", "Colazione").groups;
+    expect(groups.map(describeGroup)).toEqual([["Pane integrale 60g"], ["Marmellata 20g"], ["Ricotta 100g"]]);
+    expect(groups[0].key).toBe("B.colazione.1");
+    expect(groups[1]).toMatchObject({ key: "B.colazione.1+2", pairedWith: "B.colazione.1" });
+    expect(groups[1].options[0].key).toBe("B.colazione.1+2.1");
+  });
+
+  it("pesce + olive fra più alternative restano insieme: le olive dipendono dal pesce", () => {
+    expect(describeGroup(meal("B", "Pranzo").groups[1])[1]).toBe("Filetto di sgombro 110g + Olive nere 20g");
   });
 
   it("le note restano all'opzione giusta, anche con un indirizzo spezzato a fine riga", () => {

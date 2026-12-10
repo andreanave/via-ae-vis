@@ -19,7 +19,7 @@ export function habitChoices(logs = []) {
   for (const l of logs) {
     if (l.kind !== "meal" || l.status !== "done") continue;
     for (const [group, value] of Object.entries(l.choices || {})) {
-      if (group.startsWith("@")) continue; // "@giorno": pasto preso da un altro tipo di giorno, non è una scelta di gruppo
+      if (group.startsWith("@") || group.includes("~")) continue; // "~": un solo alimento di un'opzione composta // "@giorno": pasto preso da un altro tipo di giorno, non è una scelta di gruppo
       const id = customOf(value) ? `custom:${customOf(value).foodId}` : String(value);
       const byGroup = counts.get(group) || new Map();
       const prev = byGroup.get(id);

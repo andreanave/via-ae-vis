@@ -17,6 +17,7 @@
 // Il parser non inventa valori: conserva i totali stampati, calcola la somma dei pasti e segnala le differenze.
 
 import { parseFoodText, parseHousehold, parseQuantity, toNumber } from "./quantity.js";
+import { linkFor, parseDiscount } from "./supplementLinks.js";
 
 export const PARSER_VERSION = "fiber-1";
 
@@ -104,6 +105,7 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
     weeklyAverage: null,
     dayTypes: [],
     supplements: [],
+    discounts: [],
     portionTables: [],
     notes: [],
     frequencyRules: [],
@@ -278,9 +280,15 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
         plan.supplements.push(parseSupplement(supplement[1], supplement[2], schedule, moment));
         continue;
       }
+      const discount = parseDiscount(line);
+      if (discount) plan.discounts.push(discount);
       plan.notes.push(line);
     }
   }
+
+  // Link dei prodotti (i nomi degli integratori nel PDF sono cliccabili).
+  const links = Array.isArray(input?.pages) ? input.pages.flatMap(p => p.links || []) : [];
+  for (const s of plan.supplements) s.url = linkFor(links, s);
 
   parseIntro(intro, plan, average);
   finalize(plan, warn);
@@ -335,7 +343,39 @@ const parseIntro = (intro, plan, average) => {
   if (Object.keys(average).length) plan.weeklyAverage = { printed: average };
 };
 
+// "Pane 80g + Marmellata 40g" da solo in un gruppo sono due alimenti da abbinare, non un'unica cosa
+// (Nave 10/12): diventano due gruppi, ciascuno con le sue sostituzioni. Il primo tiene la chiave del gruppo,
+// così le scelte già salvate nel diario restano valide. Un'opzione composta fra più alternative
+// ("Tonno rosso 130g + Olive verdi 30g" oppure salmone...) resta insieme: le olive dipendono dal pesce.
+// Si applica anche ai piani già salvati (vedi nutritionApi): è idempotente.
+export const splitPairedGroups = content => {
+  if (!content?.dayTypes) return content;
+  let changed = false;
+  const dayTypes = content.dayTypes.map(day => ({
+    ...day,
+    meals: (day.meals || []).map(meal => {
+      const groups = (meal.groups || []).flatMap(g => {
+        const [option] = g.options || [];
+        if ((g.options || []).length !== 1 || (option.components || []).length < 2) return [g];
+        changed = true;
+        const last = option.components.length - 1;
+        return option.components.map((c, i) => {
+          const key = i === 0 ? g.key : `${g.key}+${i + 1}`;
+          return {
+            ...g, key, pairedWith: g.key,
+            options: [{ ...option, key: i === 0 ? option.key : `${key}.1`, isDefault: true, components: [c],
+              notes: i === last ? option.notes || [] : [], maxPerWeek: i === 0 ? option.maxPerWeek : null }],
+          };
+        });
+      });
+      return groups.length === meal.groups?.length && !changed ? meal : { ...meal, groups };
+    }),
+  }));
+  return changed ? { ...content, dayTypes } : content;
+};
+
 const finalize = (plan, warn) => {
+  plan.dayTypes = splitPairedGroups(plan).dayTypes;
   const tableKeys = new Set(plan.portionTables.map(t => t.key));
   const rules = new Map();
 
