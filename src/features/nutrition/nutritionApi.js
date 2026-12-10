@@ -1,7 +1,7 @@
 import { saveRow } from "../../lib/saveRow.js";
 import { supabase } from "../../lib/supabase.js";
 import { extractPdfPages } from "../../lib/fiber/pdfLines.js";
-import { parseFiberPlan } from "../../lib/fiber/parseFiber.js";
+import { parseFiberPlan, splitPairedGroups } from "../../lib/fiber/parseFiber.js";
 
 const BUCKET = "nutrition-pdfs";
 const COLUMNS = "id, athlete_id, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
@@ -13,18 +13,21 @@ export const readFiberPdf = async file => {
   return { plan, file };
 };
 
+// I piani importati prima del 10/12 tengono "Pane + Marmellata" in un solo gruppo: li separiamo alla lettura.
+const normalized = plan => (plan?.content ? { ...plan, content: splitPairedGroups(plan.content) } : plan);
+
 export const listPlans = async athleteId => {
   const { data, error } = await supabase.from("nutrition_plans").select(COLUMNS)
     .eq("athlete_id", athleteId).order("version", { ascending: false });
   if (error) throw error;
-  return data || [];
+  return (data || []).map(normalized);
 };
 
 export const loadActivePlan = async athleteId => {
   const { data, error } = await supabase.from("nutrition_plans").select(COLUMNS)
     .eq("athlete_id", athleteId).eq("status", "active").maybeSingle();
   if (error) throw error;
-  return data;
+  return data ? normalized(data) : data;
 };
 
 // Salva la bozza, poi carica il PDF originale nella cartella dell'atleta.

@@ -667,3 +667,26 @@ update public.session_exercises
 set sets = 3, notes = '2 top set a 7-10 e poi 1 back-off a 12-15.',
   set_details = '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "12-15", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}]'::jsonb
 where id = md5('seed:nave:sx:4:5')::uuid and sets = 4 and notes = '3 serie a 7-10 e poi 1 di back-off a 12-15.';
+
+-- Link degli integratori di Nave e Vals (Nave 10/12). I loro piani sono stati importati prima che l'app leggesse i link
+-- cliccabili del PDF di Fiber: aggiungo l'indirizzo del prodotto (pagina pubblica del negozio) agli integratori che
+-- non ce l'hanno. Il codice sconto l'app lo legge già dalle note del piano. Rigirarlo non cambia niente.
+update public.nutrition_plans np
+set content = jsonb_set(np.content, '{supplements}', (
+    select jsonb_agg(case
+      when coalesce(s->>'url', '') = '' and coalesce(s->>'brand', '') ilike '%nutraff%' and m.url is not null
+        then s || jsonb_build_object('url', m.url)
+      else s end order by i)
+    from jsonb_array_elements(np.content->'supplements') with ordinality e(s, i)
+    left join (values
+      ('creatina x3', 'https://www.nutraff.com/products/creatina-x3'),
+      ('magnesio bisglicinato', 'https://www.nutraff.com/products/magnesio-bisglicinato'),
+      ('vitamina d3 + k2 mk7', 'https://www.nutraff.com/products/vitamina-d3-k2-mk7')
+    ) m(product, url) on lower(trim(s->>'product')) = m.product)),
+  updated_at = now()
+from auth.users u
+where u.id = np.athlete_id and u.email in ('nave@test.it', 'vals@test.it')
+  and jsonb_typeof(np.content->'supplements') = 'array' and jsonb_array_length(np.content->'supplements') > 0
+  and exists (select 1 from jsonb_array_elements(np.content->'supplements') s
+    where coalesce(s->>'url', '') = '' and coalesce(s->>'brand', '') ilike '%nutraff%'
+      and lower(trim(s->>'product')) in ('creatina x3', 'magnesio bisglicinato', 'vitamina d3 + k2 mk7'));
