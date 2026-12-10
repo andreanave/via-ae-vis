@@ -16,6 +16,7 @@ import { warmupSets } from "../../lib/warmup.js";
 import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
+import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
 import { ArrowLeft, ArrowRight, ArrowUp, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
 import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
@@ -62,6 +63,13 @@ export default function GymSession() {
   });
   const timer = useRef(null);
   const readOnly = actor.assisting || entry?.workout?.status === "done";
+  // La scheda Allenamento della barra riporta qui finché la seduta è aperta (Nave 10/12).
+  const wStatus = entry?.workout?.status;
+  useEffect(() => {
+    if (actor.assisting || !wStatus) return;
+    if (wStatus === "in_progress") writeActiveWorkout(actor.id, `/allenamento/seduta/${workoutId}`);
+    else if (readActiveWorkout(actor.id) === `/allenamento/seduta/${workoutId}`) writeActiveWorkout(actor.id, null);
+  }, [wStatus, workoutId, actor.id, actor.assisting]);
 
   // Seduta aperta su un altro dispositivo: la scarica e la mette nella coda locale.
   useEffect(() => {
@@ -113,8 +121,10 @@ export default function GymSession() {
       const firstLoad = first?.load != null && first.load !== "" ? first.load : (prog?.loads[0] ?? suggestedSet(prev, 0, { bodyweight: ex.bodyweight }).load);
       if (firstLoad != null) load = firstLoad;
     }
-    return { load, reps: sug.reps };
+    return { load, reps: sug.reps, resistance: sug.resistance ?? null };
   };
+  // Corpo libero con elastico (Nave 10/12): al posto della zavorra in kg si scrive la resistenza.
+  const usesResistance = ex => Boolean(ex.bodyweight && ex.resistance);
 
   const writeSet = (ex, i, patch) => {
     if (readOnly) return;
@@ -160,8 +170,11 @@ export default function GymSession() {
       unlockAudio();
       const suggested = propose(ex, i);
       // Un campo svuotato di proposito resta vuoto: la proposta vale solo per i campi mai toccati.
-      if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
+      // Con la resistenza niente kg: nemmeno quelli di una seduta di prima del cambio (non entrano nel volume).
+      if (usesResistance(ex)) patch.load = null;
+      else if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
       if (!current?.repsTouched && (current?.reps == null || current?.reps === "")) patch.reps = suggested.reps;
+      if (usesResistance(ex) && !current?.resistanceTouched && !current?.resistance && suggested.resistance) patch.resistance = suggested.resistance;
     }
     writeSet(ex, i, patch);
     // Dopo l'ultima serie si resta sull'esercizio (note, parere del coach): si va avanti con "Prossimo esercizio".
@@ -186,7 +199,8 @@ export default function GymSession() {
     setEntry(outbox.get(workoutId));
     setRest(null);
     await data.sync();
-    navigate("/allenamento", { replace: true });
+    // Seduta completata: il riepilogo motivante (Nave 10/12); saltata: si torna all'allenamento.
+    navigate(status === "done" ? `/allenamento/riepilogo/${workoutId}` : "/allenamento", { replace: true });
   };
 
   const saveTimes = patch => {
@@ -326,7 +340,8 @@ export default function GymSession() {
                 <div className="gym-ex-head">
                   {ex.group_label && <span className="num tag">{ex.group_label}</span>}
                   {/* Vocale 30/11: il video si apre toccando il nome dell'esercizio. */}
-                  <h1>{video ? <a className="ex-name-link" href={video} target="_blank" rel="noreferrer">{ex.name}<PlayCircle strokeWidth={1.5} aria-label="Guarda il video" /></a> : ex.name}</h1>
+                  {/* Il video si apre dal nome o da "Guarda la tecnica": niente seconda icona a fine titolo (Nave 10/12). */}
+                  <h1>{video ? <a className="ex-name-link" href={video} target="_blank" rel="noreferrer">{ex.name}</a> : ex.name}</h1>
                   {(video || info?.instructions) && (
                     <div className="gym-links">
                       {video && <a href={video} target="_blank" rel="noreferrer"><PlayCircle size={16} strokeWidth={1.5} aria-hidden="true" />Guarda la tecnica</a>}
@@ -438,7 +453,7 @@ export default function GymSession() {
                   );
                 })()}
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
-                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
+                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
                   {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
                     const extra = i >= ex.sets;
@@ -456,6 +471,7 @@ export default function GymSession() {
                     // Finché l'atleta non scrive, i campi mostrano i valori proposti dall'ultima seduta.
                     const loadSaved = s?.loadText ?? num(s?.load);
                     const loadSuggested = !done && !readOnly && !s?.loadTouched && loadSaved === "" && sug.load != null;
+                    const resistSuggested = usesResistance(ex) && !done && !readOnly && !s?.resistanceTouched && !s?.resistance && Boolean(sug.resistance);
                     const repsSuggested = !done && !readOnly && !s?.repsTouched && s?.reps == null && sug.reps != null;
                     const outOfRange = warm ? null : repsCheck(ex, i, s?.reps);
                     const goal = warm ? "" : repsGoal(ex, i);
@@ -464,13 +480,22 @@ export default function GymSession() {
                         <SetSwipe done={done} disabled={readOnly} onToggle={() => complete(ex, i, block.items)}>
                         <div className="set-row">
                           <span className="num set-n" title={extra ? (warm ? "Riscaldamento aggiunto" : "Serie aggiunta") : undefined}>{warm ? "R" : pos + 1}</span>
-                          <span className="num set-prev">{prevSet ? `${num(prevSet.load) || "0"} × ${prevSet.reps ?? "—"}` : "—"}</span>
+                          <span className="num set-prev">{prevSet ? `${usesResistance(ex) ? prevSet.resistance || "—" : num(prevSet.load) || "0"} × ${prevSet.reps ?? "—"}` : "—"}</span>
+                          {usesResistance(ex) ? (
+                            <input id={`${id}-load`} className={`input gym-input gym-resist${resistSuggested ? " suggested" : ""}`} readOnly={readOnly} maxLength={60}
+                              aria-label={`Resistenza serie ${i + 1}, per esempio elastico giallo 5 kg${resistSuggested ? ", proposta dall'ultima seduta" : ""}`}
+                              placeholder="es. giallo"
+                              value={resistSuggested ? sug.resistance : s?.resistance ?? ""}
+                              enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
+                              onChange={e => writeSet(ex, i, { resistanceTouched: true, resistance: e.target.value.trim() ? e.target.value : null, load: null })} />
+                          ) : (
                           <input id={`${id}-load`} className={`input gym-input${loadSuggested ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
                             aria-label={`${ex.bodyweight ? "Zavorra" : "Carico"} serie ${i + 1} in kg${loadSuggested ? ", proposto dall'ultima seduta" : ""}`}
                             placeholder={ex.bodyweight ? "0" : (warm ? "" : ex.set_details?.[i]?.load) || "–"}
                             value={loadSuggested ? num(sug.load) : loadSaved}
                             enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
+                          )}
                           <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
                             aria-label={`Ripetizioni serie ${i + 1}${goal === "max" ? ", più che puoi con lo stesso peso" : goal ? `, obiettivo ${goal}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
                             aria-describedby={outOfRange ? `${id}-warn` : undefined}
@@ -532,7 +557,7 @@ export default function GymSession() {
                   const nid = `exnote-${ex.id}`;
                   if (actor.assisting && !note) return null;
                   const setsText = [...Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)), ...extrasOf(ex)].filter(x => x?.done_at && x.kind !== "warmup")
-                    .map(x => `${num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
+                    .map(x => `${x.resistance || num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
                   const ask = !actor.assisting && (<>
                     <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />
                     {ex.film && <VideoSent athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />}
@@ -600,7 +625,7 @@ export default function GymSession() {
         </div>
       )}
 
-      <nav className="gym-steps" aria-label="Esercizi della seduta">
+      <nav className="gym-pager" aria-label="Esercizio precedente o successivo">
         <button type="button" className="btn ghost" disabled={current === 0} onClick={() => goTo(current - 1)}>
           <ArrowLeft size={18} strokeWidth={1.5} aria-hidden="true" />Precedente
         </button>

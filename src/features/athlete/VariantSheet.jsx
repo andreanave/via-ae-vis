@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
+import "../../styles/orari-prep-1012.css";
 import { isWorkoutMeal, toMinutes } from "../../lib/dayPlan.js";
 import { VARIANT_KINDS, WEEKDAYS, WEEKEND, WORKDAYS, whenText } from "../../lib/dayVariants.js";
 
@@ -8,6 +9,10 @@ const fromMinutes = m => {
   const v = ((m % 1440) + 1440) % 1440;
   return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
 };
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const plusDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+// Etichette corte: "Giorni della settimana" andava su due righe nel selettore (Nave 10/12, spazi uniformi).
+const KIND_LABELS = { days: "Giorni", shift: "Turno", period: "Periodo" };
 const NAMES = { days: "Sabato", shift: "Turno mattina", period: "Ferie" };
 const HINTS = {
   days: "Per i giorni della settimana con orari diversi, per esempio il sabato con l'allenamento al mattino.",
@@ -63,9 +68,9 @@ export default function VariantSheet({ open, onClose, variant = null, rows = [],
       <form className="stack move-training variant-sheet" onSubmit={save}>
         {!variant && (
           <div className="seg variant-kind" role="radiogroup" aria-label="Quando cambiano gli orari">
-            {Object.entries(VARIANT_KINDS).map(([k, label]) => (
+            {Object.keys(VARIANT_KINDS).map(k => (
               <button key={k} type="button" role="radio" className="seg-btn" aria-checked={draft.kind === k}
-                onClick={() => set({ kind: k, days: k === "days" ? [6] : k === "shift" ? WORKDAYS : [] })}>{label}</button>
+                onClick={() => set({ kind: k, days: k === "days" ? [6] : k === "shift" ? WORKDAYS : [], from: k === "period" ? draft.from || todayIso() : draft.from })}>{KIND_LABELS[k]}</button>
             ))}
           </div>
         )}
@@ -78,21 +83,30 @@ export default function VariantSheet({ open, onClose, variant = null, rows = [],
         </div>
 
         {draft.kind === "period" && (
-          <div className="variant-dates">
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="variant-from">Dal</label>
-              <input id="variant-from" type="date" className="input num" value={draft.from || ""} readOnly={readOnly} onChange={e => set({ from: e.target.value })} />
-            </div>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="variant-to">Al (facoltativo)</label>
-              <input id="variant-to" type="date" className="input num" value={draft.to || ""} readOnly={readOnly} onChange={e => set({ to: e.target.value })} />
-            </div>
+          // Righe iOS invece di due campi affiancati: su iPhone i campi data non si stringono e uscivano dallo schermo (Nave 10/12).
+          <div className="ios-group variant-dates">
+            <label className="ios-row" htmlFor="variant-from">
+              <span className="ios-label">Dal</span>
+              <input id="variant-from" type="date" className="ios-date num" value={draft.from || ""} readOnly={readOnly} onChange={e => set({ from: e.target.value })} />
+            </label>
+            {draft.to ? (
+              <div className="ios-row">
+                <label className="ios-label" htmlFor="variant-to">Al</label>
+                {!readOnly && <button type="button" className="icon-btn variant-reset" aria-label="Senza data di fine" onClick={() => set({ to: "" })}><RotateCcw size={16} strokeWidth={2} aria-hidden="true" /></button>}
+                <input id="variant-to" type="date" className="ios-date num" min={draft.from || undefined} value={draft.to} readOnly={readOnly} onChange={e => set({ to: e.target.value })} />
+              </div>
+            ) : (
+              <div className="ios-row">
+                <span className="ios-label">Al<small>Senza fine: vale finché non lo togli</small></span>
+                {!readOnly && <button type="button" className="btn link" onClick={() => set({ to: plusDays(draft.from || todayIso(), 7) })}>Aggiungi la fine</button>}
+              </div>
+            )}
           </div>
         )}
 
         <fieldset className="intake-field variant-days">
           <legend>{draft.kind === "days" ? "In quali giorni" : draft.kind === "shift" ? "Giorni di lavoro del turno" : "Solo in alcuni giorni (facoltativo)"}</legend>
-          <div className="intake-chips">
+          <div className="intake-chips week">
             {WEEKDAYS.map(([n, label]) => (
               <button key={n} type="button" className="intake-chip day" role="checkbox" aria-checked={draft.days.includes(n)} disabled={readOnly}
                 onClick={() => toggleDay(n)}>{label}</button>
@@ -108,17 +122,24 @@ export default function VariantSheet({ open, onClose, variant = null, rows = [],
           <p className="muted hint" style={{ margin: 0 }}>Vale {whenText(draft)}.</p>
         </fieldset>
 
-        <h3 className="ios-header">Orari in questi giorni</h3>
-        <p className="muted hint" style={{ margin: 0 }}>Cambia solo quelli diversi: gli altri restano quelli di sempre.</p>
+        <div className="variant-section">
+          <h3>Orari in questi giorni</h3>
+          <p className="muted hint">Cambia solo quelli diversi: gli altri restano quelli di sempre.</p>
+        </div>
         <ul className="ios-group move-meals">
           {rows.map(r => {
             const own = draft.times[r.key] && draft.times[r.key] !== usual(r.key);
             return (
               <li key={r.key} className={`ios-row move-row move-meal${own ? " variant-own" : ""}`}>
                 <span className="ios-label"><strong>{r.label}</strong>
-                  <small>{own ? <>Di solito alle <span className="num">{usual(r.key)}</span>{!readOnly && <> · <button type="button" className="btn link" onClick={() => reset(r.key)}>come sempre</button></>}</> : "Come sempre"}</small>
+                  {own && !readOnly ? (
+                    // Il ritorno a "come sempre" sta sotto il nome: così il nome resta su una riga (Nave 10/12).
+                    <button type="button" className="variant-back" aria-label={`${r.label}: torna come sempre (${usual(r.key)})`} onClick={() => reset(r.key)}>
+                      <RotateCcw size={13} strokeWidth={2.25} aria-hidden="true" />Di solito <span className="num">{usual(r.key)}</span>
+                    </button>
+                  ) : <small>{own ? <>Di solito <span className="num">{usual(r.key)}</span></> : "Come sempre"}</small>}
                   {r.key === "training" && canFollow && !readOnly && (
-                    <button type="button" className="btn link move-follow" onClick={follow}>Sposta con lei pre e post workout</button>
+                    <button type="button" className="btn link move-follow" onClick={follow}>Sposta anche pre e post workout</button>
                   )}
                 </span>
                 <input type="time" className="input num move-time" aria-label={`${r.label} in questi giorni`} value={valueOf(r.key)} readOnly={readOnly}
@@ -130,15 +151,18 @@ export default function VariantSheet({ open, onClose, variant = null, rows = [],
 
         {state === "problem" && problem && <p className="error" role="alert" style={{ margin: 0 }}>{problem}</p>}
         {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
+        {!readOnly && variant && (
+          <div className="ios-group">
+            <button type="button" className="ios-row danger variant-delete" disabled={state === "saving"} onClick={remove}>
+              <Trash2 size={18} strokeWidth={2} aria-hidden="true" />Elimina questi orari
+            </button>
+          </div>
+        )}
         {!readOnly && (
-          <>
+          // Salva resta sempre in fondo al foglio, a portata di pollice, anche con la lista lunga.
+          <div className="variant-actions">
             <button type="submit" className="btn lg block" disabled={state === "saving"}>{state === "saving" ? "Salvo…" : "Salva questi orari"}</button>
-            {variant && (
-              <button type="button" className="btn ghost block danger" disabled={state === "saving"} onClick={remove}>
-                <Trash2 size={16} aria-hidden="true" />Elimina
-              </button>
-            )}
-          </>
+          </div>
         )}
       </form>
     </Sheet>

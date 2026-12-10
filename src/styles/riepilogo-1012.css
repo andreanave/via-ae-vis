@@ -1,0 +1,105 @@
+/* Riepilogo di fine seduta (Nave 10/12): sobrio come il resto dell'app, con un piccolo momento di festa. */
+.recap { display: flex; flex-direction: column; gap: 1.25rem; max-width: 34rem; margin: 0 auto; padding: 1rem 0 calc(7rem + env(safe-area-inset-bottom)); }
+.recap-hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+.recap-hero h1 { margin: 0.5rem 0 0; font-size: clamp(1.9rem, 7vw, 2.4rem); letter-spacing: -0.02em; }
+.recap-sub { margin: 0; color: var(--text-2); font-size: 1.05rem; }
+
+.recap-burst { position: relative; width: 9.5rem; height: 9.5rem; display: grid; place-items: center; }
+.recap-medal {
+  width: 5.25rem; height: 5.25rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: recap-pop 520ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+/* Coriandoli nei colori del marchio (verde, rame, terracotta): escono dal centro una volta sola. */
+.recap-burst i {
+  --a: calc(var(--i) * 36deg);
+  position: absolute; left: 50%; top: 50%; width: 9px; height: 4px; border-radius: 2px;
+  background: var(--accent);
+  transform: rotate(var(--a)) translateX(4.1rem) rotate(calc(var(--a) * -1 + 30deg));
+  animation: recap-confetti 700ms ease-out both; animation-delay: calc(var(--i) * 25ms + 120ms);
+}
+.recap-burst i:nth-child(3n + 2) { background: var(--warning-dot); width: 6px; height: 6px; border-radius: 50%; }
+.recap-burst i:nth-child(3n) { background: var(--danger); }
+.recap-burst i:nth-child(odd) { transform: rotate(var(--a)) translateX(3.4rem) rotate(calc(var(--a) * -1 - 20deg)); }
+@keyframes recap-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes recap-confetti { from { opacity: 0; translate: -50% -50%; scale: 0.3; } to { opacity: 1; translate: -50% -50%; scale: 1; } }
+.recap-burst i { translate: -50% -50%; }
+@media (prefers-reduced-motion: reduce) { .recap-medal, .recap-burst i { animation: none; } }
+
+.recap-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.recap-card header h2 { margin: 0; font-size: 1.45rem; letter-spacing: -0.01em; text-transform: uppercase; }
+.recap-card header p { margin: 0.15rem 0 0; text-transform: none; }
+.recap-card header p::first-letter { text-transform: uppercase; }
+.recap-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0.75rem; margin: 0; }
+.recap-stats > div { display: flex; flex-direction: column-reverse; gap: 0.15rem; min-width: 0; }
+.recap-stats dt { display: flex; flex-direction: column; gap: 0.5rem; color: var(--text-2); font-size: 0.85rem; }
+.recap-stats dd { margin: 0; font-size: 1.6rem; font-weight: 700; font-family: var(--font-mono); letter-spacing: -0.03em; }
+.recap-stats dd small { font-size: 1rem; font-weight: 600; }
+/* L'icona sta sopra il numero (dt è sotto nel flusso ma l'icona va in testa). */
+.recap-stats > div { position: relative; padding-top: 2.75rem; }
+.recap-ic { position: absolute; top: 0; left: 0; width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.recap-stats > div:nth-child(2) .recap-ic { background: var(--warning-bg); color: var(--warning); }
+.recap-stats > div:nth-child(3) .recap-ic { background: var(--danger-bg); color: var(--danger); }
+
+.recap-records { margin: 0; display: flex; align-items: center; gap: 0.4rem; color: var(--success); font-weight: 600; font-size: 0.95rem; }
+.recap-table { width: 100%; border-collapse: collapse; table-layout: fixed; border-top: 1px solid var(--border); }
+.recap-table thead th { text-align: left; font-weight: 600; font-size: 0.85rem; color: var(--text-2); padding: 0.75rem 0 0.35rem; }
+.recap-table thead th:last-child, .recap-table td { text-align: right; }
+.recap-table tbody th { text-align: left; font-weight: 500; padding: 0.45rem 0.75rem 0.45rem 0; line-height: 1.3; }
+.recap-table tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.recap-table td { padding: 0.45rem 0; vertical-align: top; width: 40%; overflow-wrap: anywhere; }
+.recap-table thead th:last-child { width: 40%; }
+.recap-table tbody th { vertical-align: top; }
+.recap-pr { display: inline-block; margin-right: 0.4rem; padding: 0 0.35rem; border-radius: 6px; font-size: 0.72rem; font-weight: 700; line-height: 1.5;
+  background: var(--success-bg); color: var(--success); vertical-align: 0.1em; }
+
+.recap-actions { display: flex; flex-direction: column; gap: 0.6rem; }
+.recap-actions .btn.lg { min-height: var(--tap-gym); }
+.recap-resume { margin: 0.25rem 0 0; text-align: center; }
+.recap-resume .btn.link { min-height: var(--tap); padding: 0 0.25rem; }
+
+/* Resistenza a corpo libero (Nave 10/12). */
+.ex-extra-load { gap: 0.75rem; flex-wrap: wrap; }
+.ex-extra-load .seg { flex: 1 1 14rem; }
+.ex-extra-load .seg-btn { min-height: var(--tap); flex: 1; font-size: 0.9rem; }
+.gym .gym-resist { font-family: var(--font); font-size: 0.82rem; padding-inline: 0.35rem; text-align: center; min-width: 0; }
+
+/* Seduta, ordine e spazi sotto le serie (Nave 10/12): tutto sulla stessa griglia a tutta larghezza.
+   Indicazione "Filma" e regolazioni come righe piene, strumenti dell'esercizio in un gruppo unico,
+   pulsanti a due colonne uguali come Precedente / Prossimo. */
+.gym .gym-ex > .coach-cue {
+  padding: 0.85rem 1rem; border-radius: var(--radius); align-items: center;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.gym .gym-ex > .coach-cue p { margin: 0; }
+.gym .gym-ex > .machine-btn {
+  justify-self: stretch; width: 100%; min-height: var(--tap); padding: 0 1rem; gap: 0.75rem; justify-content: flex-start;
+  border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; font-weight: 500;
+}
+.gym .gym-ex > .machine { padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); }
+
+.gym .add-set-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.gym .add-set-row .add-set { width: 100%; min-height: var(--tap); justify-content: center; }
+
+.gym .ex-tools { display: grid; gap: 0; margin-top: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.gym .ex-tools > .ex-note-btn, .gym .ex-note > .ex-note-btn {
+  justify-self: stretch; width: 100%; min-height: var(--tap); padding: 0 1rem; gap: 0.75rem;
+  font-size: 0.95rem; color: var(--text); text-decoration: none; text-align: left;
+}
+.gym .ex-tools > .ex-note-btn + .ex-note-btn { border-top: 1px solid var(--border); }
+.gym .ex-tools > .ex-note-btn svg, .gym .ex-note > .ex-note-btn svg { width: 18px; height: 18px; flex: none; color: var(--text-2); }
+.gym .ex-tools > .ex-note-btn:disabled { color: var(--text-2); }
+.gym .ex-note > .ex-note-btn { padding: 0; }
+
+nav.gym-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding-top: 0.25rem; }
+nav.gym-steps .btn { width: 100%; justify-content: center; }
+
+/* Riepilogo: tre colonne uguali, ognuna centrata, con un filo tra l'una e l'altra. */
+.recap-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.recap-stats > div { align-items: center; text-align: center; padding: 2.75rem 0.25rem 0; }
+.recap-stats > div + div { border-left: 1px solid var(--border); }
+.recap-stats dt { align-items: center; }
+.recap-ic { left: 50%; transform: translateX(-50%); }
+.recap-stats:has(> div:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }

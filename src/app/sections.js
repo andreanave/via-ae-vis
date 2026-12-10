@@ -1,0 +1,68 @@
+import { Apple, Bell, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange } from "lucide-react";
+import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
+
+// Tutte le schermate dell'atleta, raggruppate sotto la scheda della barra a cui appartengono (Nave 10/12:
+// "certe schermate sono difficili da raggiungere"). Le usa il menu (cerchio in alto) e la pressione lunga
+// su un'icona della barra. module: la sezione c'è solo se il coach l'ha attivata.
+export const ATHLETE_SECTIONS = [
+  { tab: "/", label: "Oggi", icon: House, pages: [
+    { to: "/", label: "Oggi", icon: House },
+    { to: "/report", label: "Report", hint: "Check-in di mattina, sera e settimana", icon: ClipboardList },
+    { to: "/settimana", label: "Valori della settimana", icon: CalendarRange },
+    { to: "/orari", label: "Orari della giornata", icon: Clock },
+  ] },
+  { tab: "/dashboard", label: "Dashboard", icon: DashboardIcon, pages: [
+    { to: "/dashboard", label: "Dashboard", icon: DashboardIcon },
+    { to: "/andamento", label: "Andamento", hint: "Peso, sonno, passi e carichi nel tempo", icon: ChartLine },
+  ] },
+  { tab: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training", pages: [
+    { to: "/allenamento", label: "Allenamento", icon: Dumbbell },
+    { to: "/allenamento/storico", label: "Le mie sedute", icon: History },
+    { to: "/allenamento/storico?vista=esercizi", label: "I miei esercizi", hint: "Storico e record per esercizio", icon: ListOrdered },
+  ] },
+  { tab: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition", pages: [
+    { to: "/alimentazione", label: "Il tuo piano", icon: UtensilsCrossed },
+    { to: "/cucina", label: "Spesa e meal prep", icon: CookingPot },
+    { to: "/cucina/ricette", label: "Ricette", icon: BookOpen },
+    { to: "/catalogo", label: "Alimenti", hint: "Cerca o scansiona un prodotto", icon: Apple },
+  ] },
+  { tab: "/messaggi", label: "Chat", icon: MessageCircle, pages: [
+    { to: "/messaggi", label: "Chat", icon: MessageCircle },
+    { to: "/community", label: "Community", icon: UsersRound },
+    { to: "/notifiche", label: "Notifiche", icon: Bell },
+  ] },
+];
+
+export const SETTINGS_PAGES = [
+  { to: "/collegamenti", label: "Collegamenti", hint: "Notifiche, Telegram, calendario", icon: Link2 },
+];
+
+export const sectionsFor = modules => ATHLETE_SECTIONS.filter(s => !s.module || !modules || modules.has(s.module));
+
+// A quale scheda della barra appartiene un indirizzo.
+export function tabOf(p) {
+  if (p.startsWith("/allenamento")) return "/allenamento";
+  if (["/alimentazione", "/cucina", "/catalogo"].some(x => p.startsWith(x))) return "/alimentazione";
+  if (["/messaggi", "/community", "/notifiche"].some(x => p.startsWith(x))) return "/messaggi";
+  if (["/dashboard", "/andamento"].some(x => p.startsWith(x))) return "/dashboard";
+  if (p === "/" || ["/report", "/settimana", "/orari", "/checkin", "/settimanale"].some(x => p.startsWith(x))) return "/";
+  return null;
+}
+
+// Tipo di passaggio tra due schermate, per l'animazione in stile iOS: cambio di scheda (dissolvenza),
+// avanti dentro la stessa scheda (entra da destra) o indietro (rientra da sinistra).
+export function navKind(from, to, pop) {
+  if (from === to) return null;
+  const a = tabOf(from), b = tabOf(to);
+  if (a && b && a !== b) return "tab";
+  return pop ? "back" : "push";
+}
+
+// Seduta in corso, ricordata sul telefono: la scheda Allenamento riporta lì (Nave 10/12: "mantenere la sessione attiva").
+const ACTIVE = id => `app.active-workout.${id}`;
+export function readActiveWorkout(id, storage = globalThis.localStorage) {
+  try { const v = storage.getItem(ACTIVE(id)); return v && v.startsWith("/allenamento/seduta/") ? v : null; } catch { return null; }
+}
+export function writeActiveWorkout(id, path, storage = globalThis.localStorage) {
+  try { if (path) storage.setItem(ACTIVE(id), path); else storage.removeItem(ACTIVE(id)); } catch { /* */ }
+}

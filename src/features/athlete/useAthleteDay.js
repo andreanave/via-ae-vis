@@ -70,6 +70,9 @@ export function useAthleteDay(athleteId) {
       ? new Date(started).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", hour12: false }) : null;
     trainingItem = {
       kind: p.kind, at,
+      // Seduta prevista o in corso oggi (per i video da caricare già dal mattino, Nave 10/12).
+      session: p.kind === "training" || p.kind === "resume" ? p.session || null : null,
+      workout: p.kind === "resume" ? p.workout : null,
       label: `Allenamento${name ? ` · ${name}` : ""}`,
       detail: { resume: "In corso: riprendi", done: "Completato", skipped: "Saltato", training: training.pending ? "Da inviare" : "" }[p.kind] || "",
       to: p.kind === "resume" ? `/allenamento/seduta/${p.workout.id}` : "/allenamento",

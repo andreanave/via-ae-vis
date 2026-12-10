@@ -8,7 +8,7 @@ import { formatDay, todayIso } from "../../lib/format.js";
 import { useDraft } from "../../lib/useDraft.js";
 
 const DAYS = 14;
-const extraText = s => `Aggiunta in seduta: ${s.load != null ? `${String(s.load).replace(".", ",")} kg` : "— kg"} × ${s.reps ?? "—"}${s.done_at ? "" : ", non completata"}`;
+const extraText = s => `Aggiunta in seduta: ${s.resistance ? s.resistance : s.load != null ? `${String(s.load).replace(".", ",")} kg` : "— kg"} × ${s.reps ?? "—"}${s.done_at ? "" : ", non completata"}`;
 
 // Note dell'atleta degli ultimi 14 giorni (pasti, serie, sedute) che il professionista non ha ancora segnato come viste.
 export async function loadToAnswer(athleteId, professionalId) {
