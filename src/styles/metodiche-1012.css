@@ -1,0 +1,22 @@
+/* Metodiche di allenamento toccabili (Nave 10/12). */
+.method-link { display: inline; min-height: 0; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer;
+  text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.method-link:hover, .method-link:focus-visible { color: var(--accent); }
+/* Area di tocco ampia anche se il testo è piccolo (etichette della riga Serie/RIR/Recupero). */
+.gym-spec dt .method-link, .gym-spec dd .method-link, .gym-jump-head .method-link { position: relative; }
+.gym-spec dt .method-link::after, .gym-spec dd .method-link::after, .gym-jump-head .method-link::after { content: ""; position: absolute; inset: -14px -8px; }
+.method-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+.method-chip { min-height: 32px; padding: 0.2rem 0.65rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--accent);
+  font: inherit; font-size: 0.8rem; font-weight: 500; cursor: pointer; position: relative; }
+.method-chip::after { content: ""; position: absolute; inset: -8px -2px; }
+.method-sheet { gap: 0.75rem; }
+.method-sheet .method-p { margin: 0; line-height: 1.5; }
+.method-example { padding: 0.85rem 1rem; border-radius: 14px; background: var(--surface-2, var(--surface)); border: 1px solid var(--border); }
+.method-example-label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-2); margin-bottom: 0.35rem; }
+.method-example p { margin: 0; line-height: 1.5; }
+.method-part + .method-part { margin-top: 0.5rem; }
+.method-part .ios-header { margin-left: 0; }
+.method-intro { margin: 0 1rem 0.5rem; }
+.rc-guide { margin-top: 0.75rem; }
+.rc-guide .ios-row { gap: 0.75rem; }
+.rc-ex-group { color: var(--text-2); font-weight: 600; }
