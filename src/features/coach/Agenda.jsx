@@ -210,8 +210,8 @@ export default function Agenda() {
 
       <div className="agenda-quick">
         <button type="button" className="search-pill as-button" onClick={() => setSearch("")}><Search size={18} strokeWidth={1.5} aria-hidden="true" />Cerca atleta</button>
-        {!readOnly && <button type="button" className="btn" onClick={() => openNew()}><CalendarPlus strokeWidth={1.5} aria-hidden="true" />Nuovo appuntamento</button>}
-        {!readOnly && <button type="button" className="btn ghost" onClick={() => openTask()}><ListPlus strokeWidth={1.5} aria-hidden="true" />Nuova attività</button>}
+        {!readOnly && <button type="button" className="btn" onClick={() => openNew()}><CalendarPlus strokeWidth={1.5} aria-hidden="true" /><span className="wide-only">Nuovo appuntamento</span><span className="narrow-only">Appuntamento</span></button>}
+        {!readOnly && <button type="button" className="btn ghost" onClick={() => openTask()}><ListPlus strokeWidth={1.5} aria-hidden="true" /><span className="wide-only">Nuova attività</span><span className="narrow-only">Attività</span></button>}
       </div>
       {error && <div className="notice error" role="alert">{error}</div>}
 
@@ -292,9 +292,9 @@ export default function Agenda() {
 
           <section className="panel" aria-labelledby="ag-next">
             <div className="section-head">
-              <h2 id="ag-next" className="panel-title">Prossime scadenze · 7 giorni</h2>
+              <h2 id="ag-next" className="panel-title">Prossimi 7 giorni</h2>
               <button type="button" className="btn link" onClick={() => { set({ vista: "mese", giorno: today }); scrollTo("ag-cal"); }}>
-                <CalendarDays size={16} strokeWidth={1.5} aria-hidden="true" />Calendario completo</button>
+                <CalendarDays size={16} strokeWidth={1.5} aria-hidden="true" />Calendario</button>
             </div>
             {upcoming.every(d => !on(d).appts.length && !on(d).tasks.length) && <p className="muted">Nessun impegno nei prossimi sette giorni.</p>}
             {upcoming.map(d => {
