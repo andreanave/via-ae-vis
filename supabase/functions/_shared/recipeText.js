@@ -410,3 +410,41 @@ export function draftFromStructured(r) {
     cat: catOf(r.title, text),
   };
 }
+
+// ── Ricettari in PDF: più ricette di fila ──────────────────────────────────────────────────
+
+/**
+ * Righe di un ricettario (pagine già ricomposte) → [{ title, page, text }], una voce per ricetta.
+ * Una ricetta comincia dal suo titolo, le righe corte appena sopra "Ingredienti", e finisce dove comincia la successiva.
+ * pages: [{ page, lines }].
+ */
+export function splitRecipes(pages) {
+  const rows = [];
+  for (const p of pages || []) for (const line of p.lines || []) rows.push({ page: p.page, line: cleanLine(line) });
+  const heads = rows.map((r, i) => (ING_HEAD.test(r.line.replace(/[:.]\s*$/, "")) && r.line.length <= 60 ? i : -1)).filter(i => i >= 0);
+  const starts = heads.map((h, k) => {
+    const floor = k ? heads[k - 1] + 1 : 0;
+    let s = h;
+    // Risale sopra l'intestazione finché trova righe corte che non sono passaggi né ingredienti (titolo, porzioni, tempi).
+    while (s - 1 >= floor && h - (s - 1) <= 4) {
+      const prev = rows[s - 1].line;
+      if (!prev) { s -= 1; continue; }
+      if (prev.length > 70 || STEP_VERB.test(prev) || parseIngredientLine(prev) || /[.;]$/.test(prev)) break;
+      s -= 1;
+    }
+    return s;
+  });
+  return heads.map((h, k) => {
+    const chunk = rows.slice(starts[k], k + 1 < heads.length ? starts[k + 1] : rows.length);
+    const text = chunk.map(r => r.line).join("\n");
+    // Titolo: la riga più vicina sopra "Ingredienti" che non sia porzioni o tempi.
+    let titleLine = "";
+    for (let i = h - 1; i >= starts[k]; i--) {
+      const l = rows[i].line;
+      if (!l || /^\d+$/.test(l) || ((servingsOf(l) || minutesOf(l)) && /\d/.test(l) && l.length < 40)) continue;
+      titleLine = l;
+      break;
+    }
+    return { title: tidyTitle(titleLine), page: rows[h].page, text };
+  }).filter(r => r.text.length > 20);
+}

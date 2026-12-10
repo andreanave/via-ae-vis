@@ -3,9 +3,26 @@
 import { supabase } from "./supabase.js";
 import { searchFoods } from "./foodApi.js";
 import { matchFood } from "./foodMatch.js";
-import { parseRecipeText } from "../../supabase/functions/_shared/recipeText.js";
+import { parseRecipeText, splitRecipes } from "../../supabase/functions/_shared/recipeText.js";
 
 export { parseRecipeText };
+
+/**
+ * Ricettario in PDF (testo selezionabile, niente OCR) → [{ title, page, draft }], una voce per ricetta trovata.
+ * Se non trova le intestazioni "Ingredienti", prova a leggere tutto il PDF come una sola ricetta.
+ */
+export async function recipesFromPdf(file) {
+  const { extractPdfPages } = await import("./fiber/pdfLines.js");
+  const { pages, totalPages } = await extractPdfPages(file, { maxPages: 200, notPdf: "Scegli un file PDF." });
+  const words = pages.reduce((n, p) => n + p.lines.join(" ").length, 0);
+  if (words < 40) throw new Error("Questo PDF non ha testo selezionabile (è una scansione o sono foto): per ora si leggono solo PDF con il testo.");
+  const found = splitRecipes(pages)
+    .map(r => ({ title: r.title, page: r.page, draft: parseRecipeText(r.text, { title: r.title }) }))
+    .filter(r => r.draft.ingredients.length);
+  if (found.length) return { recipes: found, totalPages };
+  const whole = parseRecipeText(pages.flatMap(p => p.lines).join("\n"));
+  return { recipes: whole.ingredients.length ? [{ title: whole.title, page: 1, draft: whole }] : [], totalPages };
+}
 
 const URL_RE = /https:\/\/[^\s<>"']+/i;
 
@@ -17,7 +34,7 @@ export function splitInput(input) {
   return { url, text };
 }
 
-export const SOURCE_LABELS = { blog: "Sito di ricette", youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", pagina: "Pagina web" };
+export const SOURCE_LABELS = { blog: "Sito di ricette", youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", pagina: "Pagina web", pdf: "PDF" };
 
 /** Legge un link con la edge function ricetta-link. */
 export async function readLink(url) {

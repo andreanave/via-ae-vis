@@ -37,9 +37,9 @@ export const linksFromAnnotations = (annotations = [], items = [], margin = 3) =
   .filter(l => l.text && /^https?:\/\//i.test(l.url));
 
 // Restituisce [{ page, lines: [...], links: [...] }] e i metadati del documento.
-export const extractPdfPages = async (file, { maxPages = 30 } = {}) => {
+export const extractPdfPages = async (file, { maxPages = 30, notPdf = "Seleziona il PDF esportato da Fiber." } = {}) => {
   const isPdf = file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name || ""));
-  if (!isPdf) throw new Error("Seleziona il PDF esportato da Fiber.");
+  if (!isPdf) throw new Error(notPdf);
   const [{ getDocument, GlobalWorkerOptions }, worker] = await Promise.all([
     import("pdfjs-dist/build/pdf.mjs"),
     import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
