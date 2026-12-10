@@ -66,3 +66,7 @@
 .set-detail-row { align-items: center; }
 .set-detail-row .ios-cell:not(.grow) { flex: 1 1 0; width: auto; min-width: 0; }
 .set-detail-row .ios-cell.grow { flex: 2 1 0; min-width: 0; }
+/* Il pulsante "Elimina la seduta" restava pieno e senza scritta in tema scuro (Nave 10/12): testo rosso, niente fondo. */
+.btn.link.history-delete-btn, :root[data-theme="dark"] .btn.link.history-delete-btn { background: none; border: 0; box-shadow: none; color: var(--danger); }
+/* Un pulsante-link rosso resta un link: .btn.danger (community) lo riempiva di rosso con il testo dello stesso colore. */
+.btn.link.danger { background: none; border-color: transparent; box-shadow: none; color: var(--danger); }
