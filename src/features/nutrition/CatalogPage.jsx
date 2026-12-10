@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import FoodSearch from "./FoodSearch.jsx";
 import AddFoodForm from "./AddFoodForm.jsx";
@@ -7,6 +7,7 @@ import FoodUse from "./FoodUse.jsx";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
+import { loadActivePlanCached } from "./nutritionApi.js";
 
 // Catalogo alimentare comune. Per il coach: cercare un prodotto, vederne i valori e la fonte, aggiungerne uno nuovo.
 // Per l'atleta (Nave 8/12) è "Alimenti": cerchi o scansioni, tocchi e vedi in quali pasti del tuo piano puoi usarlo;
@@ -20,9 +21,16 @@ export default function CatalogPage() {
   const [adding, setAdding] = useState(null);
   const [prefill, setPrefill] = useState(null);
   const [added, setAdded] = useState(false);
+  const [plan, setPlan] = useState(null);
+  useEffect(() => {
+    if (!athlete) return undefined;
+    let active = true;
+    loadActivePlanCached(actor.id).then(p => active && setPlan(p)).catch(() => {});
+    return () => { active = false; };
+  }, [athlete, actor.id]);
 
   const search = (
-    <FoodSearch startScanning={params.get("scan") === "1"} selectedId={selected} onPick={f => { setSelected(f.id); setTitle([f.name, f.brand].filter(Boolean).join(" · ")); setAdded(false); }}
+    <FoodSearch hints={athlete} plan={plan} startScanning={params.get("scan") === "1"} selectedId={selected} onPick={f => { setSelected(f.id); setTitle([f.name, f.brand].filter(Boolean).join(" · ")); setAdded(false); }}
       onAdd={(name, data) => { setAdding(name); setPrefill(data || null); setAdded(false); }} />
   );
   const form = (
@@ -37,7 +45,7 @@ export default function CatalogPage() {
   if (athlete) return (
     <section className="hf-page hf-flow food-finder">
       <Band back={{ to: "/alimentazione", label: "Il tuo piano" }} eyebrow="Alimenti" title="Dove lo uso?"
-        sub="Cerca o scansiona un alimento e toccalo: ti dico in quali pasti del piano entra, al posto di cosa e quanto." />
+        sub="Cerca o scansiona un alimento: sotto ogni risultato vedi che macro porta e dove entra nel tuo piano. Funziona anche offline." />
       {added && <div className="notice success" role="status">Prodotto aggiunto: puoi già usarlo.</div>}
       {adding !== null ? form : search}
       <Sheet open={Boolean(selected) && adding === null} onClose={() => setSelected(null)} title={title || "Dove lo uso?"}>

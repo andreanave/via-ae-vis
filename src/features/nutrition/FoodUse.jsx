@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ChevronRight, Link2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { getFood } from "../../lib/foodApi.js";
+import { getFoodLite } from "../../lib/foodApi.js";
 import { linkAlternative } from "../../lib/foodAlternatives.js";
 import { per100Of, reference } from "../../lib/foodReference.js";
 import { MACRO_LABEL } from "../../lib/substitution.js";
 import { namesToCheck, whereToUse } from "../../lib/whereToUse.js";
-import { loadActivePlan } from "./nutritionApi.js";
+import { loadActivePlanCached } from "./nutritionApi.js";
 
 const daysText = days => (days.length > 1 ? `giorni ${days.join(" e ")}` : `giorno ${days[0]}`);
 const signed = v => `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))}`;
@@ -29,7 +29,7 @@ export default function FoodUse({ foodId }) {
     let active = true;
     setRows(undefined); setLinked({}); setError("");
     (async () => {
-      const [f, p] = await Promise.all([getFood(foodId), loadActivePlan(actor.id).catch(() => null)]);
+      const [f, p] = await Promise.all([getFoodLite(foodId), loadActivePlanCached(actor.id).catch(() => null)]);
       if (!active) return;
       setFood(f); setPlan(p || null);
       if (!p?.content || !f?.current) { setRows([]); return; }

@@ -30,6 +30,7 @@ import "./styles/metodiche-1012.css";
 import "./styles/giro-1012.css";
 import "./styles/grafica-coach-1012.css";
 import "./styles/rotazione-1012.css";
+import "./styles/ricerca-alimenti-1012.css";
 import "./styles/palestre-1012.css";
 import "./styles/riepilogo-1012.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
