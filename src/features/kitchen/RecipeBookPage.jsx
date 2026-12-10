@@ -222,7 +222,7 @@ export default function RecipeBookPage() {
 
       <label className="book-search">
         <Search size={18} strokeWidth={2} aria-hidden="true" />
-        <input className="input ios-search-input" type="search" placeholder="Cerca: pollo, friggitrice, senza cottura…" aria-label="Cerca una ricetta"
+        <input className="input ios-search-input" type="search" placeholder="Cerca: pollo, friggitrice…" aria-label="Cerca una ricetta"
           value={q} onChange={e => setQ(e.target.value)} />
       </label>
       <div className="chips book-cats" role="radiogroup" aria-label="Categoria">

@@ -126,6 +126,8 @@ export const suggestedSet = (prev, index, { bodyweight = false } = {}) => {
   return {
     load: s?.load ?? (bodyweight ? 0 : null),
     reps: s?.reps ?? null,
+    // Corpo libero con elastico (Nave 10/12): la resistenza dell'ultima volta, se c'era.
+    ...(s?.resistance ? { resistance: s.resistance } : {}),
   };
 };
 
