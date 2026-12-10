@@ -10,5 +10,5 @@ export const BRAND = {
   logoText: "RF",
   // Logo completo (login e inviti): una versione per lo sfondo chiaro e una per lo scuro.
   // Provvisorio, ricavato dal JPG del logo; sostituire con la versione vettoriale quando arriva.
-  logo: { onLight: "brand/logo-scuro.png", onDark: "brand/logo-chiaro.png", alt: "Vis æ Vis, Ruggero Fattore Studio" },
+  logo: { onLight: "brand/logo-scuro.png", onDark: "brand/logo-chiaro.png", alt: "Vis Æ Vis, Ruggero Fattore Studio" },
 };

@@ -1,4 +1,4 @@
-// Ricettario fit: ricette scritte per Vis æ Vis, con dosi e passaggi nostri. Le idee dei piatti vengono dai
+// Ricettario fit: ricette scritte per Vis Æ Vis, con dosi e passaggi nostri. Le idee dei piatti vengono dai
 // ricettari che Nave ha raccolto (7/12); testi, dosi e foto di quei libri non si copiano (diritti d'autore).
 // Ogni ricetta è una porzione base: l'app la ricalibra sul pasto del piano (vedi fit.js).
 // ing: [alimento di foods.js, grammi per porzione] oppure [alimento] per "a piacere".

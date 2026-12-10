@@ -272,7 +272,7 @@ export default function ReportHome() {
                     {groupTitle && <span className="day-group">{groupTitle}</span>}
                     <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => setOpenKey(f.key)}>
                       <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
-                      <span className="day-field-label">{f.field.label}{isMulti(f.field) && <small>Facoltativa · anche più volte al giorno</small>}</span>
+                      <span className="day-field-label">{f.field.label}{isMulti(f.field) && <small>Facoltativa · compilabile più volte al giorno</small>}</span>
                       <span className={`day-field-value${shown ? "" : " empty"}`}>{shown || (isMulti(f.field) ? "Scrivi" : "Aggiungi")}</span>
                       <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                     </button>
