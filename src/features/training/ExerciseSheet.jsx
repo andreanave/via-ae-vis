@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { rmMethod } from "../../lib/progression.js";
-import { ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import { APPROACHES, REST_PRESETS, applyRows, exerciseRows, restLabel } from "../../lib/programEdit.js";
@@ -76,6 +76,7 @@ function RowFields({ row, k, multi, freeReps, readOnly, onChange }) {
 // Le modifiche valgono subito sulla bozza; "Fatto" chiude.
 export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace }) {
   const [freeMode, setFreeMode] = useState(null);
+  const [otherApproach, setOtherApproach] = useState(false);
   if (!ex) return null;
   const set = patch => onChange(patch);
 
@@ -102,23 +103,44 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
           <li className="ios-row">
             <label className="ios-label" htmlFor="ex-bw">Corpo libero</label>
             <input id="ex-bw" type="checkbox" role="switch" className="ios-switch" disabled={readOnly} checked={Boolean(ex.bodyweight)}
-              onChange={e => set({ bodyweight: e.target.checked, load: e.target.checked && !ex.load ? "Corpo libero" : ex.load })} />
+              onChange={e => set({ bodyweight: e.target.checked, resistance: e.target.checked ? ex.resistance : false, load: e.target.checked && !ex.load ? "Corpo libero" : ex.load })} />
           </li>
+          {/* Corpo libero (Nave 10/12): zavorra in kg addosso (plank, trazioni) o resistenza scritta (Ab roller con elastico). */}
+          {ex.bodyweight && (
+            <li className="ios-row ex-extra-load">
+              <span className="ios-label" id="ex-extra-label">In più</span>
+              <div className="seg" role="radiogroup" aria-labelledby="ex-extra-label">
+                {[[false, "Zavorra in kg"], [true, "Resistenza"]].map(([v, label]) => (
+                  <button key={label} type="button" role="radio" className="seg-btn" disabled={readOnly}
+                    aria-checked={Boolean(ex.resistance) === v} aria-selected={Boolean(ex.resistance) === v} onClick={() => set({ resistance: v })}>{label}</button>
+                ))}
+              </div>
+            </li>
+          )}
         </ul>
 
         {/* L'approccio per primo, come nel riepilogo della riga e nell'app dell'atleta (Nave 10/12). */}
         <h3 className="ios-header">Approccio</h3>
-        <div className="ios-chips" role="group" aria-label="Approccio">
-          {APPROACHES.map(a => (
-            <button key={a} type="button" className="chip" aria-pressed={ex.load === a} disabled={readOnly} onClick={() => set({ load: ex.load === a ? "" : a })}>{a}</button>
-          ))}
-        </div>
+        {/* Nave 10/12: dodici pulsanti erano troppi. Una riga con il menu di iOS e, per «Altro», il testo libero. */}
         <ul className="ios-group">
           <li className="ios-row">
-            <label className="ios-label" htmlFor="ex-load">Altro</label>
-            <input id="ex-load" className="ios-input" placeholder="Scrivi un approccio" readOnly={readOnly}
-              value={APPROACHES.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
+            <label className="ios-label" htmlFor="ex-approach">Approccio</label>
+            <select id="ex-approach" className="ios-select" disabled={readOnly}
+              value={APPROACHES.includes(ex.load) ? ex.load : ex.load || otherApproach ? "__altro" : ""}
+              onChange={e => { const v = e.target.value; setOtherApproach(v === "__altro"); set({ load: v === "__altro" ? (APPROACHES.includes(ex.load) ? "" : ex.load || "") : v }); }}>
+              <option value="">Nessuno</option>
+              {APPROACHES.map(a => <option key={a} value={a}>{a}</option>)}
+              <option value="__altro">Altro…</option>
+            </select>
+            <ChevronDown size={16} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
           </li>
+          {(otherApproach || (ex.load && !APPROACHES.includes(ex.load))) && (
+            <li className="ios-row">
+              <label className="ios-label" htmlFor="ex-load">Altro</label>
+              <input id="ex-load" className="ios-input" placeholder="Scrivi un approccio" readOnly={readOnly}
+                value={APPROACHES.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
+            </li>
+          )}
         </ul>
         {rm && (
           <p className="ios-foot">
@@ -158,9 +180,11 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
         )}
 
         <h3 className="ios-header">Recupero{ex.rest_seconds !== "" && ex.rest_seconds != null ? ` · ${restLabel(ex.rest_seconds)}` : ""}</h3>
-        <div className="ios-chips" role="group" aria-label="Recupero">
+        {/* Una riga sola in minuti:secondi (Nave 10/12); il valore esatto resta nel campo Secondi. */}
+        <div className="seg ex-rest-seg" role="group" aria-label="Recupero">
           {REST_PRESETS.map(s => (
-            <button key={s} type="button" className="chip num" aria-pressed={Number(ex.rest_seconds) === s} disabled={readOnly} onClick={() => set({ rest_seconds: s })}>{restLabel(s)}</button>
+            <button key={s} type="button" className="seg-btn num" aria-pressed={Number(ex.rest_seconds) === s} aria-selected={Number(ex.rest_seconds) === s}
+              aria-label={restLabel(s)} disabled={readOnly} onClick={() => set({ rest_seconds: s })}>{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`}</button>
           ))}
         </div>
         <ul className="ios-group">

@@ -168,7 +168,7 @@ function WorkoutSnapshot({ w, groups, trends }) {
                     <span className="num snap-n">{isWarm ? "R" : n}</span>
                     <span>
                       <span className="num" title={p ? `Volta prima: ${formatLoad(p.load, false)} × ${p.reps ?? "—"}` : undefined}>
-                        <span className={t?.load ? `trend ${t.load}` : undefined}>{formatLoad(s.load, false)}</span>
+                        <span className={t?.load && !s.resistance ? `trend ${t.load}` : undefined}>{s.resistance || formatLoad(s.load, false)}</span>
                         {" × "}
                         <span className={t?.reps ? `trend ${t.reps}` : undefined}>{s.reps ?? "—"}</span>
                         {(t?.load || t?.reps) && <span className="sr-only">{trendLabel(t.load, "carico")}{trendLabel(t.reps, "ripetizioni")}</span>}

@@ -1,14 +1,20 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Dumbbell, Plus, Search } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { groupCatalog } from "../../lib/programEdit.js";
 import { AREAS, NO_GROUP, areaOf, equipmentOf, searchExercises } from "../../lib/exerciseCatalog.js";
+import { availableOnly, countMarks, gymStatus } from "../../lib/gyms.js";
 
 // Scelta degli esercizi dalla libreria del coach (5/12, come le app che usa Nave):
 // gruppi muscolari, poi gli esercizi del gruppo; la ricerca scavalca i gruppi.
 // "multi": si spuntano più esercizi e si aggiungono insieme, da soli o in superset.
 // Senza "multi" (per cambiare esercizio) il tocco sceglie subito.
-export default function ExercisePicker({ open, onClose, catalog, multi = true, onPick, title = "Aggiungi esercizi" }) {
+// gym ({ name, marks }): palestra dell'atleta (10/12). Ogni riga dice se c'è; quelli che mancano si nascondono di base.
+export default function ExercisePicker({ open, onClose, catalog: full, gym = null, multi = true, onPick, title = "Aggiungi esercizi" }) {
+  const [onlyGym, setOnlyGym] = useState(true);
+  const marks = gym?.marks || null;
+  const hidden = marks ? countMarks(full, marks).no : 0;
+  const catalog = useMemo(() => (marks && onlyGym ? availableOnly(full, marks) : full), [full, marks, onlyGym]);
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState(null);
   const [picked, setPicked] = useState([]);
@@ -27,7 +33,7 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
     setPicked(p => (p.some(x => x.key === item.key) ? p.filter(x => x.key !== item.key) : [...p, item]));
   };
   const asItem = c => ({ key: c.id, name: c.name, exercise_id: c.id, bodyweight: c.bodyweight });
-  const free = q && !catalog.some(c => c.name.toLowerCase() === q) ? { key: `libero:${q}`, name: query.trim(), exercise_id: null, bodyweight: false } : null;
+  const free = q && !full.some(c => c.name.toLowerCase() === q) ? { key: `libero:${q}`, name: query.trim(), exercise_id: null, bodyweight: false } : null;
   const isPicked = key => picked.some(x => x.key === key);
 
   return (
@@ -37,6 +43,14 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
           <Search size={18} strokeWidth={1.75} aria-hidden="true" />
           <input type="search" placeholder="Cerca esercizi" aria-label="Cerca esercizi" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
+
+        {gym && (
+          <label className="picker-gym">
+            <Dumbbell size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span>Solo ciò che c'è in palestra<small>{gym.name}{!marks ? "" : hidden ? ` · ${hidden} ${hidden === 1 ? "esercizio non c'è" : "esercizi non ci sono"}` : " · nessuno segnato come assente"}</small></span>
+            <input type="checkbox" role="switch" className="ios-switch" checked={onlyGym} onChange={e => setOnlyGym(e.target.checked)} />
+          </label>
+        )}
 
         {group && !q && (
           <button type="button" className="ios-back" onClick={() => setGroup(null)}><ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />Gruppi</button>
@@ -69,10 +83,12 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
           <ul className="ios-group">
             {list.map(c => {
               const it = asItem(c);
+              const here = gym ? gymStatus(marks, c.id) : "";
               return (
                 <li key={c.id}>
                   <button type="button" className="ios-row" aria-pressed={multi ? isPicked(it.key) : undefined} onClick={() => choose(it)}>
                     <span className="ios-label">{c.name}<small>{[q && c.muscle_group, equipmentOf(c)].filter(Boolean).join(" · ")}</small></span>
+                    {here && <span className={`gym-badge ${here}`}>{here === "si" ? "C'è" : "Non c'è"}</span>}
                     {multi && <span className={`ios-tick${isPicked(it.key) ? " on" : ""}`} aria-hidden="true">{isPicked(it.key) && <Check size={14} strokeWidth={3} />}</span>}
                   </button>
                 </li>
