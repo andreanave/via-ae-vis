@@ -51,6 +51,8 @@ export default function IntakeFormEditor({ professionalId, readOnly, onSaved }) 
               </>
             )}
           </div>
+          <textarea className="input" rows={2} aria-label="Testo prima delle domande" placeholder="Testo prima delle domande (facoltativo)" readOnly={readOnly}
+            value={s.intro || ""} onChange={e => setSection(i, { intro: e.target.value || undefined })} />
           <ol className="intake-edit-list">
             {s.questions.map((x, j) => (
               <li key={x.key}>
@@ -68,6 +70,7 @@ export default function IntakeFormEditor({ professionalId, readOnly, onSaved }) 
                   <label className="check-label"><input type="checkbox" className="check" checked={Boolean(x.required)} disabled={readOnly}
                     onChange={e => setQuestion(i, j, { required: e.target.checked || undefined })} />Obbligatoria</label>
                   {x.maps_to && <span className="intake-map" title="La risposta entra nell'app">↦ {MAPS[x.maps_to]}</span>}
+                  {x.show_if && <span className="intake-map" title="Compare solo con questa risposta">Se «{questionsOf(form).find(y => y.key === x.show_if.key)?.label || x.show_if.key}» {x.show_if.any ? "ha una risposta" : `= ${x.show_if.is === "yes" ? "Sì" : x.show_if.is === "no" ? "No" : x.show_if.is}`}</span>}
                   {!readOnly && (
                     <span className="intake-edit-tools">
                       <button type="button" className="btn ghost icon" aria-label="Sposta su" onClick={() => setSection(i, { questions: move(s.questions, j, -1) })}><ArrowUp size={16} /></button>

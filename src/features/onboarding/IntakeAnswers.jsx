@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { answerText, answeredCount, dietNotesFrom } from "../../lib/intake.js";
+import { answerText, answeredCount, dietNotesFrom, shownQuestions } from "../../lib/intake.js";
 import { saveDietNotes } from "../nutrition/nutritionApi.js";
 import { reopenIntake } from "./setupApi.js";
 
@@ -31,7 +31,7 @@ export default function IntakeAnswers({ intake, athleteId, actorId, canNutrition
         <section key={i} aria-label={s.title}>
           <h3 className="ios-header">{s.title}</h3>
           <dl className="ios-group intake-answers">
-            {s.questions.map(qn => {
+            {shownQuestions(s.questions, intake.answers).map(qn => {
               const text = answerText(qn, intake.answers[qn.key]);
               return (
                 <div key={qn.key} className="ios-row stacked">

@@ -4,6 +4,7 @@ import { useId } from "react";
 export default function IntakeField({ question: q, value, onChange, readOnly = false }) {
   const id = useId();
   const label = <>{q.label}{q.required && <span className="intake-req" aria-hidden="true"> *</span>}</>;
+  const hint = q.hint ? <p className="hint intake-hint">{q.hint}</p> : null;
 
   if (q.type === "choice" || q.type === "multi" || q.type === "yesno" || q.type === "scale") {
     const options = q.type === "yesno" ? [["yes", "Sì"], ["no", "No"]]
@@ -19,6 +20,7 @@ export default function IntakeField({ question: q, value, onChange, readOnly = f
     return (
       <fieldset className="intake-field">
         <legend>{label}</legend>
+        {hint}
         {q.type === "scale" && <p className="hint intake-scale-hint">1 = per niente · 5 = moltissimo</p>}
         <div className={`intake-chips${q.type === "scale" ? " scale" : ""}`} role={multi ? "group" : "radiogroup"} aria-label={q.label}>
           {options.map(([v, text]) => {
@@ -36,13 +38,14 @@ export default function IntakeField({ question: q, value, onChange, readOnly = f
   return (
     <div className="intake-field">
       <label htmlFor={id}>{label}</label>
+      {hint}
       {q.type === "long" ? (
         <textarea id={id} className="input" rows={3} value={value || ""} readOnly={readOnly} maxLength={2000}
           onChange={e => onChange(e.target.value)} />
       ) : (
         <div className="intake-input">
-          <input id={id} className={`input${q.type === "number" ? " num" : ""}`} value={value ?? ""} readOnly={readOnly}
-            type={q.type === "date" ? "date" : "text"} inputMode={q.type === "number" ? "decimal" : undefined} maxLength={300}
+          <input id={id} className={`input${q.type === "number" || q.type === "time" ? " num" : ""}`} value={value ?? ""} readOnly={readOnly}
+            type={q.type === "date" ? "date" : q.type === "time" ? "time" : "text"} inputMode={q.type === "number" ? "decimal" : undefined} maxLength={300}
             onChange={e => onChange(e.target.value)} />
           {q.unit && <span className="intake-unit">{q.unit}</span>}
         </div>

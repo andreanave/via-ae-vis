@@ -74,3 +74,34 @@
 .hf-band .intake-tabs button { background: rgb(255 255 255 / 0.12); border-color: transparent; color: rgb(255 255 255 / 0.85); }
 .hf-band .intake-tabs button[aria-current="step"] { background: #fff; color: var(--accent); }
 :root[data-theme="dark"] .hf-band .intake-tabs button[aria-current="step"] { color: #13241d; }
+
+/* Scheda di Nave (10/12): testo prima delle domande, suggerimenti sotto la domanda */
+.intake-intro { margin: -0.4rem 0 0; color: var(--text-2); font-size: 0.95rem; line-height: 1.5; }
+.intake-hint { margin: -0.2rem 0 0; font-size: 0.82rem; color: var(--text-2); }
+.intake-input .input[type="time"] { max-width: 9.5rem; text-align: center; }
+
+/* Orari diversi: giorni della settimana, turni, periodi (10/12) */
+.variant-list { margin: 0; padding: 0; list-style: none; }
+.variant-row { width: 100%; display: flex; align-items: center; gap: 0.75rem; min-height: 60px; background: none; border: 0;
+  font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.variant-row > svg { flex: none; color: var(--text-2); }
+.variant-row.add { color: var(--accent); }
+:root[data-theme="dark"] .variant-row.add { color: var(--text); }
+.variant-row .ios-label { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.variant-row small { color: var(--text-2); }
+.variant-kind { display: grid; grid-template-columns: repeat(3, 1fr); }
+.variant-kind .seg-btn { min-height: 48px; padding: 0 0.5rem; font-size: 0.88rem; }
+.variant-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.variant-dates .input { min-height: 48px; width: 100%; }
+.variant-days .intake-chip.day { min-width: 52px; justify-content: center; padding: 0 0.6rem; }
+.variant-quick { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.variant-quick .btn.link { min-height: 44px; }
+.variant-quick .btn.link[aria-pressed="true"] { font-weight: 600; }
+.variant-own .ios-label strong { color: var(--accent); }
+:root[data-theme="dark"] .variant-own .ios-label strong { color: var(--text); }
+.variant-sheet .btn.danger { color: var(--ios-red, #c0392b); }
+.rotation-list { margin: 0; padding: 0; list-style: none; }
+.rotation-list .move-row { display: flex; align-items: center; gap: 0.75rem; min-height: 60px; flex-wrap: wrap; }
+.rotation-list .ios-label { flex: 1; display: grid; gap: 2px; min-width: 8rem; }
+.rotation-list small { color: var(--accent); font-weight: 600; }
+.rotation-pick { width: auto; min-width: 10rem; min-height: 48px; }
