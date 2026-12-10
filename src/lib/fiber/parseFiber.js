@@ -275,6 +275,12 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
       if (/^tutti\s+i\s+giorni$/i.test(line)) { schedule = "daily"; moment = null; continue; }
       if (/^giorni\s+altern[ie]$/i.test(line)) { schedule = "alternate"; moment = null; continue; }
       if (isUpperHeading(line)) { moment = line.charAt(0) + line.slice(1).toLowerCase(); continue; }
+      // Riga che continua l'integratore di sopra ("... oppure EKFP - Creatina –" / "Nutraff - 3g disciolti ...").
+      const lastSupp = plan.supplements[plan.supplements.length - 1];
+      if (lastSupp?.continues && !/^[^:]{2,40}:\s/.test(line)) {
+        plan.supplements[plan.supplements.length - 1] = parseSupplement(lastSupp.name, `${lastSupp.rest} ${line}`, lastSupp.schedule, lastSupp.moment);
+        continue;
+      }
       const supplement = line.match(/^([^:]{2,40}):\s*(.+)$/);
       if (supplement && schedule) {
         plan.supplements.push(parseSupplement(supplement[1], supplement[2], schedule, moment));
@@ -282,13 +288,20 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
       }
       const discount = parseDiscount(line);
       if (discount) plan.discounts.push(discount);
-      plan.notes.push(line);
+      // Una nota che va a capo ("... 1 pranzo," + "1 spuntino. ...") resta una nota sola.
+      const prevNote = plan.notes[plan.notes.length - 1];
+      if (prevNote && !discount && /[,;]$/.test(prevNote)) plan.notes[plan.notes.length - 1] = `${prevNote} ${line}`;
+      else plan.notes.push(line);
     }
   }
 
   // Link dei prodotti (i nomi degli integratori nel PDF sono cliccabili).
   const links = Array.isArray(input?.pages) ? input.pages.flatMap(p => p.links || []) : [];
-  for (const s of plan.supplements) s.url = linkFor(links, s);
+  for (const s of plan.supplements) {
+    delete s.continues; delete s.rest;
+    s.url = linkFor(links, s);
+    for (const a of s.alternatives || []) a.url = linkFor(links, a);
+  }
 
   parseIntro(intro, plan, average);
   finalize(plan, warn);
@@ -296,22 +309,49 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
 };
 
 // "Creatina X3 – Nutraff - 3 capsule, ciascuna con almeno 150mL di acqua"
+// Prodotto – Marca - dose. Con "oppure" segue un prodotto alternativo con la sua dose (Toty 10/12:
+// "Creatina X3 – Nutraff - 3 capsule ... oppure EKFP - Creatina – Nutraff - 3g disciolti ...").
+const parseProduct = text => {
+  const [productPart, ...afterDash] = text.split(/\s+–\s+/);
+  let product = productPart.trim();
+  let brand = null;
+  let doseText = "";
+  if (afterDash.length) {
+    const [b, ...doseParts] = afterDash.join(" – ").split(/\s+-\s+/);
+    brand = b.trim() || null;
+    doseText = doseParts.join(" - ").trim();
+  } else {
+    const [p, ...doseParts] = productPart.split(/\s+-\s+/);
+    product = p.trim();
+    doseText = doseParts.join(" - ").trim();
+  }
+  const [doseHead, ...rest] = doseText.split(/,\s*/);
+  let dose = doseHead ? parseQuantity(doseHead) : null;
+  let instructions = rest.join(", ");
+  if (!dose && doseHead) {
+    // "3 capsule in almeno 300mL di acqua": la quantità in testa, il resto è il modo di prenderlo.
+    const lead = doseHead.match(/^(\d+(?:[.,]\d+)?\s*[A-Za-z]+)\s+(.+)$/);
+    dose = lead ? parseQuantity(lead[1]) : null;
+    instructions = dose ? [lead[2], instructions].filter(Boolean).join(", ") : doseText; // "mezza capsula" resta scritto
+  }
+  return { product: product || null, brand, dose, instructions: instructions || null };
+};
+
 const parseSupplement = (name, rest, schedule, moment) => {
-  const [productPart, ...doseParts] = rest.split(/\s+-\s+/);
-  const [product, brand] = productPart.split(/\s+–\s+/).map(s => s?.trim() || null);
-  const doseText = doseParts.join(" - ");
-  const [doseHead, ...instructions] = doseText.split(/,\s*/);
-  const dose = doseHead ? parseQuantity(doseHead) : null;
-  return {
+  const text = rest.trim();
+  const [main, ...others] = text.split(/\s+oppure\s+/i);
+  const out = {
     name: name.trim(),
-    product,
-    brand: brand || null,
-    dose,
-    instructions: instructions.join(", ") || null,
+    ...parseProduct(main),
     schedule,
     moment,
-    raw: `${name}: ${rest}`,
+    raw: `${name.trim()}: ${text}`,
   };
+  const alternatives = others.map(parseProduct).filter(a => a.product);
+  if (alternatives.length) out.alternatives = alternatives;
+  // Finisce con un trattino: il resto è nella riga dopo.
+  if (/[–-]$/.test(text)) Object.assign(out, { continues: true, rest: text });
+  return out;
 };
 
 const parseIntro = (intro, plan, average) => {
@@ -348,6 +388,23 @@ const parseIntro = (intro, plan, average) => {
 // così le scelte già salvate nel diario restano valide. Un'opzione composta fra più alternative
 // ("Tonno rosso 130g + Olive verdi 30g" oppure salmone...) resta insieme: le olive dipendono dal pesce.
 // Si applica anche ai piani già salvati (vedi nutritionApi): è idempotente.
+// La nota con un link va all'alimento di cui parla il link ("…/wp-hydro-hydrolyzed-whey-protein" → la Whey,
+// non il latte che le sta accanto); le altre note restano sull'ultimo alimento come prima.
+const words = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter(w => w.length > 3);
+const noteOwner = (note, components, fallback) => {
+  const url = String(note || "").match(/https?:\/\/\S+/)?.[0];
+  if (!url) return fallback;
+  let path;
+  try { path = words(new URL(url).pathname).join(" "); } catch { return fallback; }
+  let best = fallback;
+  let score = 0;
+  components.forEach((c, i) => {
+    const hits = words(c.name).filter(w => path.includes(w)).length;
+    if (hits > score) { score = hits; best = i; }
+  });
+  return best;
+};
+
 export const splitPairedGroups = content => {
   if (!content?.dayTypes) return content;
   let changed = false;
@@ -364,7 +421,7 @@ export const splitPairedGroups = content => {
           return {
             ...g, key, pairedWith: g.key,
             options: [{ ...option, key: i === 0 ? option.key : `${key}.1`, isDefault: true, components: [c],
-              notes: i === last ? option.notes || [] : [], maxPerWeek: i === 0 ? option.maxPerWeek : null }],
+              notes: (option.notes || []).filter(n => noteOwner(n, option.components, last) === i), maxPerWeek: i === 0 ? option.maxPerWeek : null }],
           };
         });
       });

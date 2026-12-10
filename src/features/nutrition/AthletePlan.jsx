@@ -343,7 +343,7 @@ export default function AthletePlan() {
                 <section key={x.raw || x.name} className={`ios-group supp-block${x.today ? "" : " muted"}`} aria-label={x.name}>
                   <div className="ios-row supp-head">
                     <span className="ios-label"><strong>{x.name}{x.dose ? ` · ${formatQty(x.dose)}` : ""}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
-                      <small>{[isWorkoutSupplement(x) ? (supplementsAuto(data.times) ? "Segnato preso quando inizi la seduta" : "Si spunta nella seduta") : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
+                      <small>{[isWorkoutSupplement(x) ? (supplementsAuto(data.times) ? "Segnato preso quando inizi la seduta" : "Si spunta nella seduta") : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions, ...(x.alternatives || []).map(a => `oppure ${a.product}${a.dose ? ` ${formatQty(a.dose)}` : ""}`)].filter(Boolean).join(" · ")}</small></span>
                     <SupplementShop content={content} supplement={x} />
                     {x.schedule === "alternate" && !actor.assisting && (
                       <button type="button" className="btn link sm supp-flip" onClick={() => flipAlternate(x)}>{x.today ? "Oggi no" : "Prendila oggi"}</button>

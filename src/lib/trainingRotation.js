@@ -12,27 +12,52 @@ export const isTrainingDay = (day, trainingWeekdays = [], overrides = []) => {
 
 const byPosition = sessions => [...sessions].sort((a, b) => a.position - b.position);
 
+// Ordine della rotazione. Di base le sedute in ordine; con programs.rotation (id delle sedute) una seduta può
+// ripetersi nella settimana (Toty 10/12: Push, Pull 1, Push, Pull 2, Lower: la Push è una sola e torna il giovedì).
+export const rotationSlots = (sessions, program) => {
+  const list = byPosition(sessions || []);
+  const ids = Array.isArray(program?.rotation) ? program.rotation : [];
+  const slots = ids.map(id => list.find(s => s.id === id)).filter(Boolean);
+  return slots.length ? slots : list;
+};
+
 // Sedute completate in ordine cronologico. Le saltate non fanno avanzare la rotazione.
 const doneLogs = logs => logs
   .filter(l => l.status === "done")
   .sort((a, b) => (a.performed_on + (a.finished_at || "")).localeCompare(b.performed_on + (b.finished_at || "")));
 
-// Prossima seduta della rotazione (A, B, C, D, A…): quella dopo l'ultima completata.
-export const nextSessionIndex = (sessions, logs, programId) => {
-  const list = byPosition(sessions);
+const sameSession = (slot, log) => slot && (slot.id === log.session_id || (!log.session_id && slot.name === log.session_name));
+
+// Prossima seduta della rotazione (A, B, C, D, A…): quella dopo l'ultima completata. Se la stessa seduta compare
+// più volte nella rotazione, le sedute fatte prima dicono a che punto si è (Push dopo Lower = lunedì, dopo Pull 1 = giovedì).
+// Il terzo argomento è la scheda (o solo il suo id, come prima).
+export const nextSessionIndex = (sessions, logs, programOrId) => {
+  const program = programOrId && typeof programOrId === "object" ? programOrId : null;
+  const programId = program ? program.id : programOrId;
+  const list = rotationSlots(sessions, program);
   if (!list.length) return -1;
   const done = doneLogs(logs.filter(l => !programId || l.program_id === programId));
   if (!done.length) return 0;
   const last = done[done.length - 1];
-  let i = list.findIndex(s => s.id === last.session_id);
-  if (i === -1) i = list.findIndex(s => s.name === last.session_name);
-  if (i === -1) return done.length % list.length;
-  return (i + 1) % list.length;
+  let candidates = list.map((s, i) => (sameSession(s, last) ? i : -1)).filter(i => i >= 0);
+  if (!candidates.length) {
+    const i = list.findIndex(s => s.name === last.session_name);
+    if (i === -1) return done.length % list.length;
+    candidates = [i];
+  }
+  for (let k = 1; candidates.length > 1 && k < done.length; k++) {
+    const prev = done[done.length - 1 - k];
+    const narrowed = candidates.filter(c => sameSession(list[(c - k + list.length * k) % list.length], prev));
+    if (!narrowed.length) break;
+    candidates = narrowed;
+  }
+  return (candidates[0] + 1) % list.length;
 };
 
-export const nextSession = (sessions, logs, programId) => {
-  const i = nextSessionIndex(sessions, logs, programId);
-  return i === -1 ? null : byPosition(sessions)[i];
+export const nextSession = (sessions, logs, programOrId) => {
+  const program = programOrId && typeof programOrId === "object" ? programOrId : null;
+  const i = nextSessionIndex(sessions, logs, programOrId);
+  return i === -1 ? null : rotationSlots(sessions, program)[i];
 };
 
 // Cosa propone l'app per un giorno: riprendere una seduta aperta, allenarsi o riposare.
@@ -45,16 +70,16 @@ export const planForDay = ({ day, program, sessions, logs, overrides }) => {
   const finished = today.filter(l => l.status === "done").sort((a, b) => (a.finished_at || "").localeCompare(b.finished_at || ""));
   if (finished.length) return { kind: "done", workout: finished[finished.length - 1], workouts: finished };
   const skipped = today.find(l => l.status === "skipped");
-  if (skipped) return { kind: "skipped", workout: skipped, session: nextSession(sessions, logs, program.id) };
+  if (skipped) return { kind: "skipped", workout: skipped, session: nextSession(sessions, logs, program) };
   const training = isTrainingDay(day, program.training_weekdays, overrides);
-  return { kind: training ? "training" : "rest", session: nextSession(sessions, logs, program.id) };
+  return { kind: training ? "training" : "rest", session: nextSession(sessions, logs, program) };
 };
 
 // Calendario dei prossimi giorni: ogni giorno di allenamento riceve la seduta successiva della rotazione.
 export const upcomingDays = ({ from, days = 14, program, sessions, logs, overrides }) => {
-  const list = byPosition(sessions || []);
+  const list = rotationSlots(sessions, program);
   if (!program || !list.length) return [];
-  let i = nextSessionIndex(list, logs, program.id);
+  let i = nextSessionIndex(sessions || [], logs, program);
   const out = [];
   for (let n = 0; n < days; n++) {
     const day = addDays(from, n);

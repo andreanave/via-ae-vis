@@ -690,3 +690,98 @@ where u.id = np.athlete_id and u.email in ('nave@test.it', 'vals@test.it')
   and exists (select 1 from jsonb_array_elements(np.content->'supplements') s
     where coalesce(s->>'url', '') = '' and coalesce(s->>'brand', '') ilike '%nutraff%'
       and lower(trim(s->>'product')) in ('creatina x3', 'magnesio bisglicinato', 'vitamina d3 + k2 mk7'));
+
+-- Andrea Totaro «Toty» (toty@test.it): la sua scheda vera dalle schermate di Nave (10/12), cinque giorni con la Push
+-- che si ripete: lunedì Push, martedì Pull 1, giovedì Push, venerdì Pull 2, sabato Lower. La Push è una seduta sola
+-- che compare due volte nella rotazione (programs.rotation). Gli esercizi stanno nel catalogo unico di Ruggero:
+-- quelli che c'erano già (stesso video) vengono riusati, serie, ripetizioni e metodiche restano di Toty.
+-- La scheda di prova "PULL" dell'8/12 viene archiviata, non cancellata: la seduta registrata resta nello storico.
+-- Gira una volta sola: se la scheda c'è già non fa niente.
+do $toty$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  a uuid := (select id from auth.users where email = 'toty@test.it');
+  prog uuid := md5('seed:toty:push-pull-lower')::uuid;
+  sess uuid[];
+begin
+  if coach is null or a is null then return; end if;
+  if exists (select 1 from public.programs where id = prog) then return; end if;
+
+  -- Doppione nel catalogo: "Affondi camminati" (vuoto, mai usato) è lo stesso di "Affondi in camminata".
+  delete from public.exercises e where e.owner_id = coach and e.name = 'Affondi camminati'
+    and not exists (select 1 from public.session_exercises se where se.exercise_id = e.id)
+    and exists (select 1 from public.exercises x where x.owner_id = coach and x.name = 'Affondi in camminata');
+
+  -- Esercizi nuovi nel catalogo di Ruggero (gli altri ci sono già con lo stesso video).
+  insert into public.exercises (id, owner_id, name, instructions, video_url, bodyweight, muscle_group, equipment)
+  select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', e.video, false, e.mg, e.eq
+  from (values
+    ('Alzate a Y su panca 45° con manubri', 'https://youtube.com/shorts/Pd6AFKnSRec', 'Deltoidi', 'Manubri'),
+    ('Spinte su panca 15° con manubri', 'https://youtu.be/qY4hlQn5Dak', 'Pettorali', 'Manubri'),
+    ('Chest-press machine presa prona', null, 'Pettorali', 'Macchina'),
+    ('Chest-supported rear-delt-flyes ai cavi doppi', 'https://youtu.be/3Jp1AywxidQ', 'Deltoidi', 'Cavi'),
+    ('Pull-down al cavo con vulken', 'https://youtube.com/shorts/UjhYYWM0rdw', 'Dorsali', 'Cavi'),
+    ('Lat-machine con sbarra in presa prona larga', 'https://youtu.be/ECx1b61veQg', 'Dorsali', 'Macchina'),
+    ('Chest-supported-row al multipower', 'https://youtube.com/shorts/xtuXTbFqXbE', 'Upper-back', 'Multipower'),
+    ('Stacchi a gambe semi-tese con manubri', 'https://youtu.be/uVmf3OEhJ-A', 'Ischiocrurali', 'Manubri'),
+    ('Seated row plate loaded Prime Strength', null, 'Upper-back', 'Macchina'),
+    ('Nautilus Nitro EVO biceps curl', null, 'Bicipiti', 'Macchina'),
+    ('Calf-raise al multipower', 'https://youtube.com/shorts/wlqTemUXPXY', 'Polpacci', 'Multipower'),
+    ('Leg-curl machine seduta', 'https://youtu.be/xF41JL4o41g', 'Ischiocrurali', 'Macchina'),
+    ('Abductor machine a busto verticale', null, 'Abduttori coscia', 'Macchina'),
+    ('Leg-press inclinata', 'https://youtu.be/8h6VR2Z10x8', 'Quadricipiti', 'Macchina')
+  ) e(name, video, mg, eq)
+  on conflict (id) do nothing;
+  -- Il french-press al cavo non aveva il video: quello di Toty va nel catalogo.
+  update public.exercises set video_url = 'https://youtu.be/poqK6MpECn8'
+  where owner_id = coach and name = 'French-press al cavo' and video_url is null;
+
+  update public.programs set status = 'archived', updated_at = now() where athlete_id = a and status = 'active';
+
+  sess := array[md5('seed:toty:session:1')::uuid, md5('seed:toty:session:2')::uuid, md5('seed:toty:session:3')::uuid, md5('seed:toty:session:4')::uuid];
+  insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on, rotation)
+  values (prog, a, coach, 'Push / Pull / Lower', 'Lunedì Push, martedì Pull 1, giovedì Push, venerdì Pull 2, sabato Lower.',
+    array[1, 2, 4, 5, 6], 'active', date '2026-12-10', array[sess[1], sess[2], sess[1], sess[3], sess[4]]);
+  insert into public.program_sessions (id, program_id, position, name)
+  values (sess[1], prog, 0, 'Push'), (sess[2], prog, 1, 'Pull 1'), (sess[3], prog, 2, 'Pull 2'), (sess[4], prog, 3, 'Lower');
+
+  -- Esercizio del catalogo: per nome (quelli già presenti hanno id casuali o del seed di Nave Test).
+  insert into public.session_exercises (id, session_id, position, exercise_id, name, sets, reps, load, tempo, rir,
+    rest_seconds, notes, film, video_url, bodyweight, warmup_sets)
+  select md5('seed:toty:sx:' || x.s || ':' || x.p)::uuid, sess[x.s], x.p,
+    (select id from public.exercises where owner_id = coach and name = x.cat order by created_at limit 1),
+    x.name, x.sets, x.reps, x.load, x.tempo, '', x.rest, '', x.film, x.video, x.bw, x.warm
+  from (values
+    -- Push (lunedì e giovedì)
+    (1, 0, 'Crunch al cavo con vulken', 'Crunch al cavo', 1, '7-10', 'Carico fisso', '3-1-2-1', null, '', 'https://youtube.com/shorts/1o2g5SZd6Gs', false, 2),
+    (1, 1, 'Alzate a Y su panca 45° con manubri', 'Alzate a Y su panca 45° con manubri', 3, '7-10', 'Carico fisso', '3-1-3-2', 90, '', 'https://youtube.com/shorts/Pd6AFKnSRec', false, 1),
+    (1, 2, 'Alzate laterali su panca ai cavi doppi stretti', 'Alzate laterali su panca ai cavi doppi', 3, '7-11', 'Carico fisso', '3-1-1-1', 120, '', 'https://youtube.com/shorts/l7adlq7fIps', false, 1),
+    (1, 3, 'Spinte su panca 15° con manubri', 'Spinte su panca 15° con manubri', 2, '5-8', 'Carico fisso', '3-2-1-1', 180, 'Ultima serie di lato', 'https://youtu.be/qY4hlQn5Dak', false, 2),
+    (1, 4, 'Chest-press machine presa prona', 'Chest-press machine presa prona', 2, '7-10', 'Carico fisso', '3-1-1-1', 120, '', null, false, 1),
+    (1, 5, 'Push-down su panca al cavo con vulken', 'Push-down su panca al cavo', 3, '10-15', 'Carico fisso', '2-1-1-1', 90, '', 'https://youtube.com/shorts/G3O2wUrihQU', false, 1),
+    (1, 6, 'French-press al cavo', 'French-press al cavo', 3, '10', 'Target set @ 10RM', '3-1-1-1', 60, '', 'https://youtu.be/poqK6MpECn8', false, 0),
+    -- Pull 1 (martedì)
+    (2, 0, 'Chest-supported rear-delt-flyes ai cavi doppi', 'Chest-supported rear-delt-flyes ai cavi doppi', 2, '7-10', 'Carico fisso', '3-1-3-1', 120, '', 'https://youtu.be/3Jp1AywxidQ', false, 1),
+    (2, 1, 'Pull-down al cavo con vulken', 'Pull-down al cavo con vulken', 2, '7-10', 'Carico fisso', '3-1-3-1', 150, '', 'https://youtube.com/shorts/UjhYYWM0rdw', false, 1),
+    (2, 2, 'Lat-machine con sbarra in presa prona larga', 'Lat-machine con sbarra in presa prona larga', 3, '7-10', 'Carico fisso', '2-1-1-1', 120, '', 'https://youtu.be/ECx1b61veQg', false, 1),
+    (2, 3, 'Chest-supported-row al multipower', 'Chest-supported-row al multipower', 3, '7-10', 'Carico fisso', '2-1-1-1', 180, 'Ultima serie postero-laterale', 'https://youtube.com/shorts/xtuXTbFqXbE', false, 1),
+    (2, 4, 'Scott-curl unilaterale con manubrio', 'Scott-curl unilaterale con manubrio', 2, '7-10', 'Carico fisso', '3-1-1-0', 120, '', 'https://youtube.com/shorts/9MYDPPbsAAI', false, 1),
+    (2, 5, 'Plank', 'Plank', 2, '30-60 s', 'Carico fisso', '', 120, '', 'https://youtu.be/KyClvRbkf3M', true, 1),
+    (2, 6, 'Stacchi a gambe semi-tese con manubri', 'Stacchi a gambe semi-tese con manubri', 2, '5-9', 'Carico fisso', '3-1-1-1', 180, 'Ultima serie di lato', 'https://youtu.be/uVmf3OEhJ-A', false, 2),
+    -- Pull 2 (venerdì)
+    (3, 0, 'Chest-supported rear-delt-flyes ai cavi doppi', 'Chest-supported rear-delt-flyes ai cavi doppi', 3, '7-10', 'Carico fisso', '3-1-3-1', 90, '', 'https://youtu.be/8oR39x-45Xw', false, 1),
+    (3, 1, 'Pull-down al cavo con vulken', 'Pull-down al cavo con vulken', 2, '7-10', 'Carico fisso', '3-1-3-1', 150, '', 'https://youtube.com/shorts/UjhYYWM0rdw', false, 1),
+    (3, 2, 'Lat-machine con sbarra in presa prona larga', 'Lat-machine con sbarra in presa prona larga', 3, '7-10', 'Carico fisso', '2-1-1-1', 120, '', 'https://youtu.be/ECx1b61veQg', false, 1),
+    (3, 3, 'Seated row plate loaded Prime Strength', 'Seated row plate loaded Prime Strength', 3, '7-10', 'Carico fisso', '3-1-1-1', 180, '', null, false, 1),
+    (3, 4, 'Nautilus Nitro EVO biceps curl', 'Nautilus Nitro EVO biceps curl', 3, '8-12', 'Carico fisso', '3-1-1-1', 120, '', null, false, 1),
+    (3, 5, 'Flesso-estensione spinale alla panca romana', 'Flesso-estensione spinale alla panca romana', 2, '7-10', 'Carico fisso', '3-1-2-1', 120, '', 'https://youtube.com/shorts/zNhG70AyEAw', false, 0),
+    -- Lower (sabato)
+    (4, 0, 'Plank', 'Plank', 2, '30-60 s', 'Carico fisso', '', 120, 'Ultima serie di lato', 'https://youtu.be/KyClvRbkf3M', true, 1),
+    (4, 1, 'Calf-raise al multipower', 'Calf-raise al multipower', 3, '10', 'Target set @ 10RM', '3-3-1-2', 60, '', 'https://youtube.com/shorts/wlqTemUXPXY', false, 2),
+    (4, 2, 'Leg-curl machine seduta', 'Leg-curl machine seduta', 3, '7-11', 'Carico fisso', '3-1-1-1', 120, '', 'https://youtu.be/xF41JL4o41g', false, 2),
+    (4, 3, 'Abductor machine a busto verticale', 'Abductor machine a busto verticale', 3, '10-15', 'Carico fisso', '3-1-1-1', 90, '', null, false, 1),
+    (4, 4, 'Leg-press inclinata', 'Leg-press inclinata', 2, '7-10', 'Carico fisso', '3-1-1-1', 240, 'Ultima serie di lato', 'https://youtu.be/8h6VR2Z10x8', false, 3),
+    (4, 5, 'Affondi in camminata', 'Affondi in camminata', 1, 'MAX', 'Corpo libero', '', null, '', null, true, 0)
+  ) x(s, p, name, cat, sets, reps, load, tempo, rest, film, video, bw, warm);
+end;
+$toty$;
