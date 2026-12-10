@@ -110,6 +110,7 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
                 <div className="muted" style={{ fontSize: "0.85rem" }}>
                   {[s.product, s.brand].filter(Boolean).join(" – ")}
                   {s.instructions ? ` · ${s.instructions}` : ""}
+                  {(s.alternatives || []).map(a => ` · oppure ${[a.product, a.brand].filter(Boolean).join(" – ")}${a.dose ? ` ${formatQty(a.dose)}` : ""}${a.instructions ? ` ${a.instructions}` : ""}`).join("")}
                   {s.schedule === "alternate" ? (date ? (s.today ? " · oggi sì" : " · oggi no") : " · a giorni alterni") : ""}
                 </div>
                 {(() => { const shop = supplementShop(content, s); return shop ? (

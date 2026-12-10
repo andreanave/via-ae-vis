@@ -30,6 +30,17 @@ export default function SupplementShop({ content, supplement }) {
               <ExternalLink size={15} strokeWidth={2} aria-hidden="true" /><span>Apri il prodotto · {linkLabel(shop.url).split(" · ")[0]}</span>
             </a>
           )}
+          {(supplement.alternatives || []).map(a => (
+            <div key={`${a.product}-${a.brand}`} className="stack" style={{ gap: 4 }}>
+              <p style={{ margin: 0 }}><span className="muted">oppure </span><strong>{[a.product, a.brand].filter(Boolean).join(" – ")}</strong>{a.dose ? <span className="muted"> · {formatQty(a.dose)}</span> : null}</p>
+              {a.instructions && <p className="muted" style={{ margin: 0 }}>{a.instructions}</p>}
+              {a.url && (
+                <a className="note-link" href={a.url} target="_blank" rel="noreferrer noopener">
+                  <ExternalLink size={15} strokeWidth={2} aria-hidden="true" /><span>Apri il prodotto · {linkLabel(a.url).split(" · ")[0]}</span>
+                </a>
+              )}
+            </div>
+          ))}
           {shop.discount && (
             <div className="supp-code">
               <TicketPercent size={20} strokeWidth={1.75} aria-hidden="true" />
