@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useSwipe } from "../ui/useSwipe.js";
+// Stili della navigazione (10/12) importati qui e non in main.jsx: meno conflitti con i rami aperti in parallelo.
+import "../styles/navigazione-1012.css";
+import { navKind, readActiveWorkout, sectionsFor, tabOf } from "./sections.js";
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
@@ -16,6 +20,7 @@ import ThemePicker from "../ui/ThemePicker.jsx";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
+import { useCatalogSync } from "../lib/useCatalogSync.js";
 
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
@@ -48,6 +53,7 @@ export default function AppShell() {
   const { brand } = useBrand();
   const unread = useUnreadCount(actor.id, !actor.assisting);
   const navigate = useNavigate();
+  useCatalogSync(Boolean(profile));
   useEffect(() => { setStudioAccent(brand?.accent); return () => setStudioAccent(null); }, [brand?.accent]);
   const isProfessional = actor.role === "professional" || actor.isMaster;
   const exitAssist = () => { stop(); navigate("/gestione"); };
@@ -74,11 +80,8 @@ export default function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
 
-  // Ogni scheda ricorda dove eri (es. dentro un pasto o un esercizio): toccandola si torna lì,
-  // toccandola di nuovo quando è già aperta si va al suo inizio (Nave 6/12: "non tiene l'attività").
-  const tabOf = p => (p.startsWith("/allenamento") ? "/allenamento" : p.startsWith("/alimentazione") || p.startsWith("/cucina") || p.startsWith("/catalogo") ? "/alimentazione"
-    : p.startsWith("/messaggi") || p.startsWith("/community") ? "/messaggi" : ["/dashboard", "/andamento"].some(x => p.startsWith(x)) ? "/dashboard"
-    : ["/report", "/settimana"].some(x => p.startsWith(x)) || p === "/" ? "/" : null);
+  // Toccando un'icona della barra si torna all'inizio di quella sezione (Nave 10/12). Solo Allenamento ricorda
+  // dove eri e, se c'è una seduta in corso, riporta dentro la seduta.
   // Nel telefono (localStorage), non solo nella sessione: chiudendo e riaprendo l'app le schede ricordano ancora dove eri.
   const tabKey = `app.tab-last.${actor.id}`;
   const [lastIn, setLastIn] = useState(() => { try { return JSON.parse(localStorage.getItem(tabKey) || "{}"); } catch { return {}; } });
@@ -91,6 +94,48 @@ export default function AppShell() {
       return next;
     });
   }, [pathname, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const tabTarget = to => {
+    if (tabOf(pathname) === to) return to;
+    if (to === "/allenamento") return readActiveWorkout(actor.id) || lastIn[to] || to;
+    return to;
+  };
+
+  // Pressione lunga su un'icona della barra: le schermate di quella sezione, come i menu rapidi di iOS.
+  const sections = sectionsFor(modules);
+  const [peek, setPeek] = useState(null);
+  const press = useRef({ timer: null, fired: false });
+  const pressHandlers = to => ({
+    onPointerDown: e => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      press.current.fired = false;
+      clearTimeout(press.current.timer);
+      press.current.timer = setTimeout(() => {
+        press.current.fired = true;
+        navigator.vibrate?.(10);
+        setPeek({ tab: to, x: rect.left + rect.width / 2, top: rect.top });
+      }, 450);
+    },
+    onPointerUp: () => clearTimeout(press.current.timer),
+    onPointerLeave: () => clearTimeout(press.current.timer),
+    onPointerCancel: () => clearTimeout(press.current.timer),
+    onContextMenu: e => e.preventDefault(),
+    onClick: e => {
+      if (press.current.fired) { e.preventDefault(); press.current.fired = false; return; }
+      // Già all'inizio della sezione: si torna in cima alla pagina, come su iPhone.
+      if (pathname === to && !location.search) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    },
+  });
+  useEffect(() => { setPeek(null); }, [pathname]);
+
+  // Passaggio tra schermate: il tipo di animazione dipende da dove si va (vedi navKind).
+  const prevPath = useRef(pathname);
+  const [navAnim, setNavAnim] = useState(null);
+  useLayoutEffect(() => {
+    const kind = navKind(prevPath.current, pathname, navType === "POP");
+    prevPath.current = pathname;
+    if (kind) setNavAnim(kind);
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Riaprendo l'app si torna all'ultima schermata, nel punto in cui eri (Nave 8/12: "non portarmi indietro di
   // schermate"). Solo se l'app riparte dalla pagina iniziale: un link da una notifica porta dove dice lui.
@@ -204,13 +249,14 @@ export default function AppShell() {
       </Sheet>
       <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
-        {!isProfessional && TAB_ROOTS.includes(pathname) && <div className="home-profile"><ProfileMenu unread={unread} /></div>}
-        <div className="route" key={pathname.split("/").slice(0, 2).join("/")}><Outlet /></div>
+        {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}
+        {!isProfessional && !focused && <div className={`home-profile${TAB_ROOTS.includes(pathname) ? "" : " sub"}`}><ProfileMenu unread={unread} sections={sections} /></div>}
+        <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}><Outlet /></div>
       </main>
       {showTabs && (
         <nav aria-label="Navigazione principale" className="tabbar">
           {tabs.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={tabOf(pathname) === to ? to : lastIn[to] || to} end={end}
+            <NavLink key={to} to={tabTarget(to)} end={end} {...pressHandlers(to)}
               className={() => (tabOf(pathname) === to ? "active" : "")} aria-current={tabOf(pathname) === to ? "page" : undefined}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
               <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}</span>
@@ -219,6 +265,37 @@ export default function AppShell() {
           ))}
         </nav>
       )}
+      {peek && <TabPeek peek={peek} section={sections.find(x => x.tab === peek.tab)} pathname={pathname} onClose={() => setPeek(null)} />}
     </div>
+  );
+}
+
+function TabPeek({ peek, section, pathname, onClose }) {
+  const ref = useRef(null);
+  const navigate = useNavigate();
+  useEffect(() => {
+    const away = e => { if (!ref.current?.contains(e.target)) onClose(); };
+    const key = e => { if (e.key === "Escape") onClose(); };
+    // Il dito che ha aperto il menu si sta ancora alzando: chiudo solo ai tocchi successivi.
+    const t = setTimeout(() => document.addEventListener("pointerdown", away), 50);
+    document.addEventListener("keydown", key);
+    ref.current?.querySelector("button")?.focus();
+    return () => { clearTimeout(t); document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, [onClose]);
+  if (!section) return null;
+  const w = Math.min(260, window.innerWidth - 16);
+  const left = Math.max(8, Math.min(peek.x - w / 2, window.innerWidth - w - 8));
+  return createPortal(
+    <div ref={ref} className="menu-pop tab-peek" role="menu" aria-label={section.label}
+      style={{ left, width: w, bottom: window.innerHeight - peek.top + 10, transformOrigin: "bottom center" }}>
+      {section.pages.map(pg => (
+        <button key={pg.to} type="button" role="menuitem" aria-current={pathname === pg.to ? "page" : undefined}
+          onClick={() => { onClose(); navigate(pg.to); }}>
+          <span className="menu-text">{pg.label}{pg.hint && <small>{pg.hint}</small>}</span>
+          <pg.icon size={18} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      ))}
+    </div>,
+    document.body,
   );
 }

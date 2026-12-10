@@ -1,6 +1,6 @@
 // Valori di riferimento di un alimento scritto nel piano: la voce del catalogo che gli somiglia di più.
 // Usato dalla sostituzione e dalla ricalibrazione del pasto. Cache per sessione.
-import { getFood, searchFoods } from "./foodApi.js";
+import { getFoodLite, searchFoods } from "./foodApi.js";
 import { matchFood } from "./foodMatch.js";
 import { sourceRank } from "./foodRules.js";
 
@@ -9,7 +9,7 @@ export const per100Of = f => ({ kcal: f.kcal, carbs_g: f.carbs_g, protein_g: f.p
 const refCache = new Map();
 
 export async function withCategory(food) {
-  const full = await getFood(food.id).catch(() => null);
+  const full = await getFoodLite(food.id).catch(() => null);
   return { food, category: full?.category || "", per100: per100Of(food) };
 }
 

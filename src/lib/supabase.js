@@ -13,7 +13,7 @@ export const isReadOnly = () => readOnly;
 
 // Funzioni del database che leggono soltanto: restano permesse anche in assistenza.
 export const READ_RPCS = new Set([
-  "search_foods", "brand_for", "invite_brand", "invite_preview",
+  "search_foods", "catalog_changes", "brand_for", "invite_brand", "invite_preview",
   "master_people", "master_connections", "master_system_status",
 ]);
 

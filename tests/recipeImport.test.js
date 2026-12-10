@@ -162,3 +162,19 @@ Procediemento:
     expect(only.steps).toEqual([]);
   });
 });
+
+describe("ricettario in PDF", () => {
+  it("divide più ricette di fila, ognuna col suo titolo e la sua pagina", async () => {
+    const { splitRecipes } = await import("../supabase/functions/_shared/recipeText.js");
+    const pages = [
+      { page: 1, lines: ["Ricettario di prova", "Pancake alla banana", "Ingredienti", "1 banana", "40 g farina d'avena", "Preparazione", "Schiaccia la banana e mescola con la farina.", "Cuoci in padella 2 minuti per lato."] },
+      { page: 2, lines: ["Insalata di farro", "Per 2 persone · 20 minuti", "Ingredienti:", "160 g farro", "200 g pomodorini", "Procedimento", "Lessa il farro in acqua salata.", "Unisci i pomodorini tagliati.", "12"] },
+    ];
+    const list = splitRecipes(pages);
+    expect(list.map(r => [r.title, r.page])).toEqual([["Pancake alla banana", 1], ["Insalata di farro", 2]]);
+    const second = parseRecipeText(list[1].text, { title: list[1].title });
+    expect(second.servings).toBe(2);
+    expect(second.ingredients.map(i => [i.name, i.grams])).toEqual([["farro", 80], ["pomodorini", 100]]);
+    expect(second.steps).toHaveLength(2);
+  });
+});

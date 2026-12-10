@@ -16,6 +16,7 @@ import { warmupSets } from "../../lib/warmup.js";
 import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
+import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
 import { ArrowLeft, ArrowRight, ArrowUp, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
@@ -73,6 +74,13 @@ export default function GymSession() {
   });
   const timer = useRef(null);
   const readOnly = actor.assisting || entry?.workout?.status === "done";
+  // La scheda Allenamento della barra riporta qui finché la seduta è aperta (Nave 10/12).
+  const wStatus = entry?.workout?.status;
+  useEffect(() => {
+    if (actor.assisting || !wStatus) return;
+    if (wStatus === "in_progress") writeActiveWorkout(actor.id, `/allenamento/seduta/${workoutId}`);
+    else if (readActiveWorkout(actor.id) === `/allenamento/seduta/${workoutId}`) writeActiveWorkout(actor.id, null);
+  }, [wStatus, workoutId, actor.id, actor.assisting]);
 
   // Seduta aperta su un altro dispositivo: la scarica e la mette nella coda locale.
   useEffect(() => {
@@ -349,7 +357,8 @@ export default function GymSession() {
                 <div className="gym-ex-head">
                   {ex.group_label && <span className="num tag">{ex.group_label}</span>}
                   {/* Vocale 30/11: il video si apre toccando il nome dell'esercizio. */}
-                  <h1>{video ? <a className="ex-name-link" href={video} target="_blank" rel="noreferrer">{ex.name}<PlayCircle strokeWidth={1.5} aria-label="Guarda il video" /></a> : ex.name}</h1>
+                  {/* Il video si apre dal nome o da "Guarda la tecnica": niente seconda icona a fine titolo (Nave 10/12). */}
+                  <h1>{video ? <a className="ex-name-link" href={video} target="_blank" rel="noreferrer">{ex.name}</a> : ex.name}</h1>
                   {(video || info?.instructions) && (
                     <div className="gym-links">
                       {video && <a href={video} target="_blank" rel="noreferrer"><PlayCircle size={16} strokeWidth={1.5} aria-hidden="true" />Guarda la tecnica</a>}
@@ -633,7 +642,7 @@ export default function GymSession() {
         </div>
       )}
 
-      <nav className="gym-steps" aria-label="Esercizi della seduta">
+      <nav className="gym-pager" aria-label="Esercizio precedente o successivo">
         <button type="button" className="btn ghost" disabled={current === 0} onClick={() => goTo(current - 1)}>
           <ArrowLeft size={18} strokeWidth={1.5} aria-hidden="true" />Precedente
         </button>

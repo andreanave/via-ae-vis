@@ -1,0 +1,93 @@
+/* Orari diversi e meal prep semplificati (Nave 10/12, prove su iPhone). */
+
+/* Periodo: date su righe iOS. I campi data di Safari non si stringono: niente appearance nativa, larghezza fissa a destra. */
+.variant-sheet .variant-dates { display: block; }
+.variant-dates .ios-row { min-height: 52px; }
+.variant-dates .ios-label { font-weight: 500; }
+.ios-date {
+  -webkit-appearance: none; appearance: none; flex: none; width: 9.5rem; max-width: 55%; min-width: 0; min-height: 44px;
+  padding: 0 0.75rem; border: 0; border-radius: 10px; background: var(--ios-fill, var(--surface-2)); color: var(--text);
+  font: inherit; font-size: 16px; text-align: center;
+}
+.ios-date::-webkit-date-and-time-value { text-align: center; margin: 0; }
+.ios-date::-webkit-calendar-picker-indicator { margin: 0; opacity: 0.6; }
+.variant-dates .btn.link { flex: none; min-height: 44px; font-weight: 600; }
+
+/* Titolo della lista orari allineato agli altri titoli del foglio (era rientrato come un'intestazione di gruppo). */
+.variant-section { display: grid; gap: 0.2rem; margin-top: 0.4rem; }
+.variant-section h3 { margin: 0; font-size: 0.98rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.variant-section .hint { margin: 0; }
+
+/* Orario cambiato: "Di solito 20:00" su una riga e il tasto per tornare come sempre accanto all'orario. */
+.variant-sheet .move-meal { align-items: center; }
+.variant-sheet .move-meal .move-time { align-self: center; margin-top: 0; }
+.variant-sheet .move-meal .ios-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.variant-sheet .move-meal .ios-label strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.variant-sheet .move-meal .move-time { width: 6.5rem; }
+.variant-back { position: relative; justify-self: start; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0; border: 0; background: none;
+  font: inherit; font-size: 0.8rem; color: var(--accent); cursor: pointer; }
+:root[data-theme="dark"] .variant-back { color: var(--text); }
+.variant-back::after { content: ""; position: absolute; inset: -12px -8px; }
+.variant-reset { flex: none; width: 44px; height: 44px; display: inline-grid; place-items: center; margin-right: -0.4rem; border-radius: 50%; color: var(--text-2); }
+
+/* Elimina: riga rossa in un gruppo a sé, come nelle Impostazioni di iOS. */
+.variant-sheet .ios-row.variant-delete { justify-content: center; gap: 0.5rem; min-height: 52px; font-weight: 600; color: var(--danger); }
+
+/* Spazi uniformi (Nave 10/12): un solo passo verticale tra i blocchi del foglio, niente margini sparsi. */
+.variant-sheet.stack { gap: 1.25rem; }
+.variant-sheet > * { margin: 0; }
+.variant-sheet .field { display: grid; gap: 0.4rem; }
+.variant-sheet .variant-days { display: grid; gap: 0.6rem; margin: 0; padding: 0; border: 0; }
+.variant-sheet .variant-days > legend { margin-bottom: 0.6rem; }
+.variant-sheet .variant-quick { gap: 0 1.25rem; margin-top: -0.25rem; }
+.variant-sheet .variant-days > .hint { margin-top: -0.6rem !important; }
+.variant-sheet .variant-kind .seg-btn { white-space: nowrap; }
+/* Salva sempre in fondo al foglio, a portata di pollice. */
+.variant-actions { position: sticky; bottom: -1.5rem; z-index: 2; margin: 0 -1.25rem -1.5rem; padding: 0.75rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 1rem); }
+
+/* Meal prep e spesa: prima scegli i pasti, poi una riga per gruppo di giorni con gli alimenti. */
+.mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; margin: 0.6rem 0 0.25rem; }
+.mp-bar .ios-header { margin: 0 1rem; }
+.mp > .hint, .mp > .notice { margin: 0 0 0.6rem; }
+.mp-menu { width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--text-2); }
+/* Pasti come righe con la spunta: nomi lunghi ("Spuntino pomeriggio") su una riga sola, niente a capo. */
+.mp-meals .mp-meal { min-height: 52px; }
+.mp-meals .mp-meal + .mp-meal { box-shadow: inset 0 1px 0 var(--ios-sep); }
+.mp-meal .ios-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.mp-check { flex: none; width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--ios-sep, var(--border)); color: #fff; }
+.mp-check.on { background: var(--accent); border-color: var(--accent); }
+:root[data-theme="dark"] .mp-check.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.mp-meal[aria-pressed="false"] .ios-label { color: var(--text-2); }
+.mp-meal-head { display: flex; align-items: baseline; justify-content: space-between; margin: 1.25rem 1rem 0.4rem; }
+.mp-meal-head h4 { margin: 0; font-size: 0.8rem; font-weight: 500; text-transform: uppercase; color: var(--text-2); }
+.mp-meal-head span { font-size: 0.8rem; color: var(--text-2); }
+.mp-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 56px; padding: 0.6rem 1rem; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.mp-row:active { background: var(--ios-fill); }
+.mp-row .ios-label strong { font-weight: 600; font-size: 0.98rem; }
+.mp-row .ios-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-row .ios-chevron.down { transform: rotate(90deg); }
+.mp-slot + .mp-slot { box-shadow: inset 0 1px 0 var(--ios-sep); }
+/* Giorni del pasto: una riga di tasti uguali (giorno sopra, numero sotto), fino a 7 senza andare a capo. */
+.mp-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
+.mp-days-label { grid-column: 1 / -1; color: var(--text-2); }
+.mp-day { min-width: 0; min-height: 52px; display: grid; place-content: center; gap: 0; border-radius: 12px; border: 1px solid var(--ios-sep, var(--border));
+  background: none; color: var(--text); font: inherit; cursor: pointer; line-height: 1.15; }
+.mp-day small { font-size: 0.72rem; color: inherit; opacity: 0.8; }
+.mp-day .num { font-size: 1rem; font-weight: 600; }
+.mp-day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-theme="dark"] .mp-day[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.mp-day[aria-pressed="false"] { color: var(--text-2); }
+.mp-empty { padding: 1rem; color: var(--text-2); text-align: center; }
+.kitchen .ios-details > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0.6rem 1rem 0.2rem;
+  font-size: 0.8rem; font-weight: 500; text-transform: uppercase; color: var(--text-2); cursor: pointer; list-style: none; }
+.kitchen .ios-details > summary::-webkit-details-marker { display: none; }
+/* Meal prep: stesso passo tra le sezioni; il pulsante resta sopra la barra delle schede. */
+.kitchen .mp-foods { gap: 0.75rem; padding: 0.25rem 1rem 1rem; }
+.kitchen .mp-days { gap: 0.5rem; }
+.kitchen .sticky-actions.mp-cta { position: sticky; bottom: calc(4.9rem + env(safe-area-inset-bottom)); z-index: 3; padding: 0.75rem 0;
+  background: linear-gradient(to bottom, transparent, var(--bg) 0.75rem); }
+
+/* Giorni della settimana sempre su una riga: 7 tasti della stessa larghezza (orari diversi, scheda anamnestica). */
+.intake-chips.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
+.intake-chips.week .intake-chip, .variant-days .intake-chips.week .intake-chip.day { min-width: 0; padding: 0; justify-content: center; }

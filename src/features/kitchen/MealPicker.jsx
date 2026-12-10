@@ -1,18 +1,18 @@
 import { useState } from "react";
-import { ChevronDown, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import Menu from "../../ui/Menu.jsx";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { shortDay } from "../../lib/kitchen/planDays.js";
-import { moveOne, slotChoice, splitPlan } from "../../lib/kitchen/selection.js";
+import { activeDays, moveOne, slotChoice, splitPlan } from "../../lib/kitchen/selection.js";
 import { avoidSummary, optionAvoided } from "../../lib/kitchen/avoid.js";
 import { weeklyMenu } from "../../lib/kitchen/weeklyMenu.js";
-import Stepper from "../../ui/Stepper.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 
-// Scelta dei pasti per meal prep e spesa. Per ogni pasto: quante porzioni (0 = non lo conto) e, aprendolo,
+// Scelta dei pasti per meal prep e spesa: prima quali pasti (chip), poi per ognuno i giorni e, aprendolo,
 // l'alimento di ogni riga dal menu a tendina con la quantità. La prima riga della dieta è la proposta.
-export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null }) {
+export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null, title = "Quali pasti", note = null }) {
   const [open, setOpen] = useState(null);
   const [allOpen, setAllOpen] = useState(null); // riga di cui mostrare anche le alternative non usate
   const set = (key, patch) => onChange({ ...selection, [key]: { ...selection[key], ...patch } });
@@ -41,30 +41,87 @@ export default function MealPicker({ content, start, days, slots, selection, onC
   };
   const reset = () => onChange(Object.fromEntries(slots.map(s => [s.key, { ...selection[s.key], picks: {}, grams: {}, allow: {}, split: {} }])));
 
+
+  // Pasti raggruppati per nome (Pranzo del giorno A e del giorno B insieme): prima scegli quali cucinare,
+  // poi vedi solo quelli, una riga per gruppo di giorni (Nave 10/12: la lista di tutti i pasti con 0 era troppo confusa).
+  const meals = [];
+  for (const s of slots) {
+    const id = s.name.trim().toLowerCase();
+    let m = meals.find(x => x.id === id);
+    if (!m) { m = { id, name: s.name, slots: [] }; meals.push(m); }
+    m.slots.push(s);
+    m.slots.sort((a, b) => a.days[0].localeCompare(b.days[0]));
+  }
+  const countOf = m => m.slots.reduce((n, s) => n + Math.min(selection[s.key]?.count || 0, s.days.length), 0);
+  const toggleMeal = m => {
+    const on = countOf(m) > 0;
+    const next = { ...selection };
+    for (const s of m.slots) next[s.key] = { ...(selection[s.key] || { picks: {}, grams: {} }), count: on ? 0 : s.days.length, off: [] };
+    onChange(next);
+  };
+  const toggleDay = (s, day) => {
+    const choice = selection[s.key];
+    const active = new Set(activeDays(s, choice));
+    if (active.has(day)) active.delete(day); else active.add(day);
+    set(s.key, { count: active.size, off: s.days.filter(d => !active.has(d)) });
+  };
+  const chosen = meals.filter(m => countOf(m) > 0);
+
   return (
     <div className="mp">
-      <div className="mp-tools">
-        <button type="button" className="chip" onClick={fewer}><Sparkles size={14} strokeWidth={2} aria-hidden="true" />Meno alimenti</button>
-        <button type="button" className="chip" onClick={reset}>Prima riga della dieta</button>
+      <div className="mp-bar">
+        <h3 className="ios-header">{title}</h3>
+        {chosen.length > 0 && (
+          <Menu label="Scelta degli alimenti" icon={SlidersHorizontal} buttonClass="icon-btn mp-menu" items={[
+            { label: "Meno alimenti", hint: "Ripete gli stessi alimenti: spesa più corta", icon: Sparkles, onSelect: fewer },
+            { label: "Prima riga della dieta", hint: "Torna agli alimenti proposti dal piano", icon: RotateCcw, onSelect: reset },
+          ]} />
+        )}
       </div>
-      <div className="ios-group">
-        {slots.map(s => {
-          const choice = selection[s.key] || { count: 0, picks: {}, grams: {} };
-          const isOpen = open === s.key && choice.count > 0;
-          const summary = s.meal.groups.map(g => { const c = slotChoice(g, choice, avoid); return c.blocked ? "nessuna alternativa compatibile" : c.components.map(x => x.name).join(" + "); }).join(", ");
+      {note}
+      <div className="ios-group mp-meals" role="group" aria-label={title}>
+        {meals.map(m => {
+          const n = countOf(m);
+          const all = m.slots.reduce((t, s) => t + s.days.length, 0);
           return (
-            <div key={s.key} className={`mp-slot${choice.count ? "" : " off"}`}>
-              <div className="mp-head">
-                <button type="button" className="mp-title" aria-expanded={isOpen} disabled={!choice.count} onClick={() => setOpen(isOpen ? null : s.key)}>
-                  <strong>{s.label}</strong>
-                  <small>{choice.count ? summary : `Non lo conto · capita ${s.days.length} ${s.days.length === 1 ? "volta" : "volte"}`}</small>
-                  {choice.count > 0 && <span className="mp-edit">{isOpen ? "Chiudi" : "Scegli alimenti"}<ChevronDown size={14} strokeWidth={2} aria-hidden="true" className={isOpen ? "up" : ""} /></span>}
-                </button>
-                <Stepper value={choice.count} onChange={v => set(s.key, { count: v })} min={0} max={s.days.length} label={`Porzioni di ${s.label}`} />
-              </div>
-              {isOpen && (
-                <div className="mp-foods">
-                  <small className="muted">{choice.count === s.days.length ? "Tutti i giorni" : "Per"}: {s.days.slice(0, choice.count).map(shortDay).join(", ")}</small>
+            <button key={m.id} type="button" className="ios-row mp-meal" aria-pressed={n > 0} onClick={() => toggleMeal(m)}>
+              <span className={`mp-check${n > 0 ? " on" : ""}`} aria-hidden="true">{n > 0 && <Check size={14} strokeWidth={3} />}</span>
+              <span className="ios-label">{m.name}</span>
+              <span className="ios-value num">{n > 0 ? `${n} ${n === 1 ? "porzione" : "porzioni"}` : `${all} nel periodo`}</span>
+            </button>
+          );
+        })}
+      </div>
+      {chosen.length === 0 && <p className="mp-empty">Tocca i pasti che vuoi preparare.</p>}
+      {chosen.map(m => (
+        <section key={m.id} aria-label={m.name}>
+          <div className="mp-meal-head"><h4>{m.name}</h4><span className="num">{countOf(m)} {countOf(m) === 1 ? "porzione" : "porzioni"}</span></div>
+          <div className="ios-group">
+            {m.slots.filter(s => (selection[s.key]?.count || 0) > 0 || m.slots.length > 1).map(s => {
+              const choice = selection[s.key] || { count: 0, picks: {}, grams: {} };
+              const days = activeDays(s, choice);
+              const isOpen = open === s.key;
+              const summary = choice.count ? s.meal.groups.map(g => { const c = slotChoice(g, choice, avoid); return c.blocked ? "nessuna alternativa compatibile" : c.components.map(x => x.name).join(" + "); }).join(", ") : "Nessun giorno";
+              return (
+                <div key={s.key} className={`mp-slot${choice.count ? "" : " off"}`}>
+                  <button type="button" className="mp-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.key)}>
+                    <span className="ios-label"><strong>{(choice.count ? days : s.days).map(shortDay).join(" · ")}</strong><small>{summary}</small></span>
+                    <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className={`ios-chevron${isOpen ? " down" : ""}`} />
+                  </button>
+                  {isOpen && (
+                    <div className="mp-foods">
+                      {s.days.length > 1 && (
+                        <div className="mp-days" role="group" aria-label={`Giorni di ${m.name}`}>
+                          <small className="mp-days-label">Quali giorni</small>
+                          {s.days.map(d => (
+                            <button key={d} type="button" className="mp-day" aria-pressed={days.includes(d)} aria-label={shortDay(d)} onClick={() => toggleDay(s, d)}>
+                              <small>{shortDay(d).split(" ")[0]}</small><span className="num">{shortDay(d).split(" ")[1]}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {choice.count > 0 && (<>
+
                   {s.meal.groups.filter(g => g.options.length > 1 || slotChoice(g, choice, avoid).blocked).map(g => {
                     const c = slotChoice(g, choice, avoid);
                     const grams = c.editable ? Number(c.components[0].qty) : null;
@@ -131,12 +188,15 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                     const fixed = s.meal.groups.filter(g => g.options.length === 1 && !slotChoice(g, choice, avoid).blocked).map(g => slotChoice(g, choice, avoid));
                     return fixed.length > 0 && <p className="mp-fixed-line">Sempre: {fixed.map(c => `${c.components.map(x => x.name).join(" + ")} ${optionQty({ components: c.components })}`).join(" · ")}</p>;
                   })()}
+                                      </>)}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
