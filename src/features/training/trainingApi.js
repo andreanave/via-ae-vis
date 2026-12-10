@@ -65,7 +65,7 @@ export async function saveProgram(program, original) {
     id: e.id, session_id: s.id, position: i, exercise_id: e.exercise_id || null, name: e.name.trim() || "Esercizio",
     group_label: e.group_label?.trim() || null, sets: Number(e.sets) || 1, reps: e.reps || "", load: e.load || "",
     tempo: e.tempo || "", rir: e.rir || "", rest_seconds: e.rest_seconds === "" || e.rest_seconds == null ? null : Number(e.rest_seconds),
-    notes: e.notes || "", film: e.film || "", video_url: e.video_url?.trim() || null, bodyweight: Boolean(e.bodyweight),
+    notes: e.notes || "", film: e.film || "", video_url: e.video_url?.trim() || null, bodyweight: Boolean(e.bodyweight), resistance: Boolean(e.bodyweight && e.resistance),
     set_details: e.set_details || [],
     ...(e.warmup_sets != null ? { warmup_sets: Math.min(5, Math.max(0, Number(e.warmup_sets) || 0)) } : {}),
   })));
@@ -88,7 +88,7 @@ export const cloneProgram = program => {
 
 export const emptyExercise = () => ({
   id: newId(), exercise_id: null, name: "", group_label: "", sets: 3, reps: "", load: "", tempo: "", rir: "",
-  rest_seconds: 90, notes: "", film: "", video_url: "", bodyweight: false, set_details: [], warmup_sets: 0,
+  rest_seconds: 90, notes: "", film: "", video_url: "", bodyweight: false, resistance: false, set_details: [], warmup_sets: 0,
 });
 
 // Sedute registrate con le serie, dalla più recente.

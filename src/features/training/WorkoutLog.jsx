@@ -149,10 +149,18 @@ export default function WorkoutLog() {
                   return (
                     <li key={s.id} className={`wlog-set${s.done_at ? "" : " undone"}${isWarm ? " warm" : ""}`}>
                       <span className="wlog-n num" aria-hidden="true">{isWarm ? "R" : n}</span>
+                      {s.resistance != null ? (<>
+                        {/* Corpo libero con elastico (Nave 10/12): la resistenza scritta al posto dei kg. */}
+                        <input className="wlog-in wlog-resist" readOnly={readOnly} maxLength={60} aria-label={`${label}, resistenza`}
+                          value={s.resistance} placeholder="resistenza" onFocus={e => e.target.select()}
+                          onChange={e => writeSet(s, { resistance: e.target.value })} />
+                        <span className="wlog-x" aria-hidden="true">×</span>
+                      </>) : (<>
                       <input className="wlog-in num" inputMode="decimal" readOnly={readOnly} aria-label={`${label}, carico in kg`}
                         value={s.loadText ?? num(s.load)} placeholder="–" onFocus={e => e.target.select()}
                         onChange={e => { const v = parseNumber(e.target.value); writeSet(s, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }); }} />
                       <span className="wlog-x" aria-hidden="true">kg ×</span>
+                      </>)}
                       <input className="wlog-in num" inputMode="numeric" readOnly={readOnly} aria-label={`${label}, ripetizioni`}
                         value={s.reps ?? ""} placeholder="–" onFocus={e => e.target.select()}
                         onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(s, { reps: v === "" ? null : Number(v) }); }} />
@@ -166,6 +174,7 @@ export default function WorkoutLog() {
           );
         })}
 
+        {w.status === "done" && <Link to={`/allenamento/riepilogo/${w.id}`} className="btn ghost block wlog-full">Riepilogo della seduta<ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></Link>}
         <Link to={`/allenamento/seduta/${w.id}`} className="btn ghost block wlog-full">Apri la seduta completa<ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></Link>
         {/* Seduta registrata per sbaglio o doppia (Nave 10/12). */}
         {!readOnly && (confirming ? (
