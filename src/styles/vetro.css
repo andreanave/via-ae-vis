@@ -278,9 +278,9 @@ h1, h2, .hf-band h1 { text-wrap: balance; }
 .mr-bars li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 2.25rem; align-items: center; gap: 0.6rem; }
 .mr-bar-name { font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-bar { height: 10px; border-radius: 5px; background: var(--glass-fill); overflow: hidden; }
-.mr-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); min-width: 2px; }
+.mr-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .mr-bar-n { text-align: right; font-weight: 600; }
-.ex-chips-scroll { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; padding-block: 2px; }
+.ex-chips-scroll, .ex-chips-scroll:not(.sub) { flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden; scrollbar-width: none; padding-block: 2px; }
 .ex-chips-scroll::-webkit-scrollbar { display: none; }
 .ex-chips-scroll > * { flex: none; }
 .ex-toolbar .fm-btn:last-child { margin-left: auto; }
