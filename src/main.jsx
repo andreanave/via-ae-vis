@@ -24,6 +24,7 @@ import "./styles/allenamento-0712.css";
 import "./styles/community-0712.css";
 import "./styles/ricettario-0712.css";
 import "./styles/cucina-0812.css";
+import "./styles/andamento-1012.css";
 import "./styles/ricette-link-1012.css";
 import "./styles/metodiche-1012.css";
 import "./styles/giro-1012.css";

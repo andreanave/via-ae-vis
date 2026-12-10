@@ -1,0 +1,46 @@
+/* Check-in e Andamento, 10/12 (Nave): voci facoltative segnate, grafici precisi e filtri. */
+
+/* Voce facoltativa nel flusso del Report e nel settimanale */
+.opt-badge { justify-self: start; display: inline-flex; align-items: center; min-height: 28px; padding: 0 0.7rem; border-radius: 999px;
+  background: var(--surface-2); color: var(--text-2); font-size: 0.8rem; font-weight: 600; }
+.opt-tag { color: var(--text-2); font-weight: 400; }
+
+/* Filtri */
+.pv-filters { display: grid; gap: 0.9rem; }
+.pv-filter-row { display: grid; gap: 0.4rem; }
+.pv-filter-label { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+.pv-seg { display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
+.pv-seg::-webkit-scrollbar { display: none; }
+.pv-seg .seg-btn { flex: 1 0 auto; min-height: 44px; padding: 0 0.75rem; white-space: nowrap; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pv-chip { min-height: 44px; padding: 0 0.95rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text-2); font: 500 0.9rem var(--font); cursor: pointer; transition: background var(--ease), color var(--ease), border-color var(--ease); }
+.pv-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pv-hint { margin: 0; font-size: 0.82rem; }
+.pv .pv-range select, .pv-lift-pick select { min-height: 48px; }
+.pv-lift-pick { display: grid; gap: 0.3rem; font-size: 0.85rem; color: var(--text-2); }
+.pv-lift-pick select { width: 100%; padding: 0 0.75rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+
+/* Numeri del periodo sopra ogni grafico */
+.pv-chart { display: grid; gap: 0.75rem; }
+.pv-chart > .eyebrow { margin: 0; }
+.pv-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 0.75rem; margin: 0; }
+.pv-stats > div { display: grid; gap: 0.1rem; }
+.pv-stats dt { font-size: 0.75rem; color: var(--text-2); }
+.pv-stats dd { margin: 0; font-weight: 600; font-size: 0.98rem; }
+.pv-stats dd small { display: block; font-weight: 400; font-size: 0.72rem; color: var(--text-2); }
+
+/* Grafico con il punto scelto */
+.trend { display: grid; gap: 0.35rem; }
+.trend-read { margin: 0; min-height: 1.5rem; font-size: 0.92rem; }
+.trend-read strong { font-size: 1.05rem; }
+.trend-chart { touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
+.trend-chart:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.trend-chart .mean { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.6; }
+.trend-chart .cursor { stroke: var(--text-2); stroke-width: 1; opacity: 0.35; }
+.trend-chart .picked { fill: var(--accent); stroke: var(--bg); stroke-width: 2.5; }
+.trend-chart .bar { opacity: 0.55; }
+.trend-chart .bar.on { opacity: 1; }
+.trend-chart:focus:not(:focus-visible) { outline: none; }
+.pv-stats > div { align-content: start; }
+@media (min-width: 560px) { .pv-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
