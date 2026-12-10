@@ -72,7 +72,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
     next[i][field] = value;
     set({ set_details: next });
   };
-  const customDetails = details.some(d => Object.values(d).some(Boolean));
+  const customDetails = details.some(d => d.load || d.note);
 
   return (
     <Sheet open={open} onClose={onClose} title="Modifica esercizio" wide>
@@ -89,6 +89,21 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             <label className="ios-label" htmlFor="ex-bw">Corpo libero</label>
             <input id="ex-bw" type="checkbox" role="switch" className="ios-switch" disabled={readOnly} checked={Boolean(ex.bodyweight)}
               onChange={e => set({ bodyweight: e.target.checked, load: e.target.checked && !ex.load ? "Corpo libero" : ex.load })} />
+          </li>
+        </ul>
+
+        {/* L'approccio per primo, come nel riepilogo della riga e nell'app dell'atleta (Nave 10/12). */}
+        <h3 className="ios-header">Approccio</h3>
+        <div className="ios-chips" role="group" aria-label="Approccio">
+          {APPROACHES.map(a => (
+            <button key={a} type="button" className="chip" aria-pressed={ex.load === a} disabled={readOnly} onClick={() => set({ load: ex.load === a ? "" : a })}>{a}</button>
+          ))}
+        </div>
+        <ul className="ios-group">
+          <li className="ios-row">
+            <label className="ios-label" htmlFor="ex-load">Altro</label>
+            <input id="ex-load" className="ios-input" placeholder="Scrivi un approccio" readOnly={readOnly}
+              value={APPROACHES.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
           </li>
         </ul>
 
@@ -122,20 +137,6 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
           </button>
         )}
 
-        <h3 className="ios-header">Approccio</h3>
-        <div className="ios-chips" role="group" aria-label="Approccio">
-          {APPROACHES.map(a => (
-            <button key={a} type="button" className="chip" aria-pressed={ex.load === a} disabled={readOnly} onClick={() => set({ load: ex.load === a ? "" : a })}>{a}</button>
-          ))}
-        </div>
-        <ul className="ios-group">
-          <li className="ios-row">
-            <label className="ios-label" htmlFor="ex-load">Altro</label>
-            <input id="ex-load" className="ios-input" placeholder="Scrivi un approccio" readOnly={readOnly}
-              value={APPROACHES.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
-          </li>
-        </ul>
-
         <h3 className="ios-header">Recupero{ex.rest_seconds !== "" && ex.rest_seconds != null ? ` · ${restLabel(ex.rest_seconds)}` : ""}</h3>
         <div className="ios-chips" role="group" aria-label="Recupero">
           {REST_PRESETS.map(s => (
@@ -153,21 +154,21 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
           </li>
         </ul>
 
-        <h3 className="ios-header">Serie per serie</h3>
+        <h3 className="ios-header">Singole serie</h3>
+        {/* Ripetizioni, RIR e TUT diversi si fanno con le righe di serie qui sopra (Nave 10/12: il vecchio
+            "Imposta ogni serie" li ripeteva). Qui resta solo ciò che cambia da una serie all'altra: carico e nota. */}
         <ul className="ios-group">
           <li>
             <button type="button" className="ios-row" aria-expanded={detail} onClick={() => setDetail(d => !d)}>
-              <span className="ios-label">{detail ? "Nascondi" : "Imposta ogni serie"}<small>Lascia vuoto per usare i valori generali</small></span>
-              <span className="ios-value">{customDetails ? "Impostate" : ""}</span>
+              <span className="ios-label">Carico o nota per singola serie<small>Per esempio top set, -10% o "ultima a cedimento"</small></span>
+              <span className="ios-value">{customDetails ? "Impostati" : ""}</span>
               <ChevronRight size={18} strokeWidth={1.75} className={`ios-chevron${detail ? " down" : ""}`} aria-hidden="true" />
             </button>
           </li>
           {detail && details.map((d, i) => (
             <li key={i} className="ios-row set-detail-row">
               <span className="set-n num">{i + 1}</span>
-              <input className="ios-cell num" aria-label={`Ripetizioni serie ${i + 1}`} placeholder={ex.reps || "Rip."} readOnly={readOnly} value={d.reps || ""} onChange={e => setDetailField(i, "reps", e.target.value)} />
               <input className="ios-cell" aria-label={`Carico serie ${i + 1}`} placeholder={ex.load || "Carico"} readOnly={readOnly} value={d.load || ""} onChange={e => setDetailField(i, "load", e.target.value)} />
-              <input className="ios-cell num" aria-label={`RIR serie ${i + 1}`} placeholder={ex.rir || "RIR"} readOnly={readOnly} value={d.rir || ""} onChange={e => setDetailField(i, "rir", e.target.value)} />
               <input className="ios-cell grow" aria-label={`Nota serie ${i + 1}`} placeholder="Nota" readOnly={readOnly} value={d.note || ""} onChange={e => setDetailField(i, "note", e.target.value)} />
             </li>
           ))}

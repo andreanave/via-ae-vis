@@ -212,7 +212,7 @@ export default function ProgramEditor({ embedded = false }) {
         <button type="button" role="tab" aria-selected={tab === "history"} className="seg-btn" onClick={() => setTab("history")}>Sedute svolte</button>
       </div>
 
-      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} /></div>}
+      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} deletable={!readOnly} /></div>}
 
       {tab === "program" && programs === undefined && <p className="muted">Caricamento…</p>}
       {tab === "program" && programs?.length === 0 && !draft && (

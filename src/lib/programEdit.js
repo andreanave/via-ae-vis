@@ -18,10 +18,13 @@ export const restLabel = s => {
   if (s === "" || s == null) return "";
   const n = Number(s);
   if (!Number.isFinite(n)) return "";
-  if (n < 60) return `${n}s`;
+  if (n < 60) return `${n} s`;
   const m = Math.floor(n / 60), r = n % 60;
-  return r ? `${m}:${String(r).padStart(2, "0")}` : `${m}'`;
+  return r ? `${m} min ${r} s` : `${m} min`;
 };
+
+// Recupero nelle righe di riepilogo (Nave 10/12): "REC 2 min", "REC 1 min 30 s".
+export const recLabel = s => (restLabel(s) ? `REC ${restLabel(s)}` : "");
 
 // Righe di serie (6/12): lo stesso esercizio può avere più righe, ciascuna con serie, ripetizioni, RIR e TUT propri,
 // es. 2 × 6-8 RIR 1 e poi 2 × 10-12 RIR 2. Si salvano nei dettagli per serie (set_details) con il numero di riga,
@@ -62,14 +65,16 @@ export function applyRows(ex, rows) {
 
 const rowText = r => [`${r.sets} × ${r.reps || "—"}`, r.rir && `RIR ${r.rir}`, r.tempo && `TUT ${r.tempo}`].filter(Boolean).join(" ");
 
-// "3 × 6-8 · Carico fisso · RIR 2 · TUT 3-1-1 · 2:30"; con più righe "2 × 6-8 RIR 1 + 2 × 10-12 RIR 2 · Carico fisso · 2:30"
+// L'approccio va sempre per primo (Nave 10/12), il recupero in fondo con "REC":
+// "Carico fisso · 3 × 6-8 · RIR 2 · TUT 3-1-1 · REC 2 min 30 s";
+// con più righe "Carico fisso · 2 × 6-8 RIR 1 + 2 × 10-12 RIR 2 · REC 2 min 30 s"
 export function exerciseSummary(ex) {
   const rows = exerciseRows(ex);
-  const parts = rows.length > 1 ? [rows.map(rowText).join(" + ")] : [`${Number(ex.sets) || 1} × ${ex.reps || "—"}`];
-  if (ex.load) parts.push(ex.load);
+  const parts = ex.load ? [ex.load] : [];
+  parts.push(rows.length > 1 ? rows.map(rowText).join(" + ") : `${Number(ex.sets) || 1} × ${ex.reps || "—"}`);
   if (rows.length === 1 && ex.rir) parts.push(`RIR ${ex.rir}`);
   if (rows.length === 1 && ex.tempo) parts.push(`TUT ${ex.tempo}`);
-  const rest = restLabel(ex.rest_seconds);
+  const rest = recLabel(ex.rest_seconds);
   if (rest) parts.push(rest);
   return parts.join(" · ");
 }

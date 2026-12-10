@@ -12,8 +12,9 @@ import { clearShift, saveOverrides } from "../../lib/dayOverrides.js";
 import { useTrainingData } from "./useTrainingData.js";
 import SyncNotice from "./SyncNotice.jsx";
 import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
+import { methodsIn } from "../../lib/trainingMethods.js";
+import { recLabel } from "../../lib/programEdit.js";
 
-const restText = s => (!s ? null : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}"`);
 // "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
 // "Upper 1" → "U1": i nomi lunghi con un numero diventano iniziale + numero, così Upper 1 e Upper 2 restano distinti.
 const shortName = n => {
@@ -206,7 +207,7 @@ export default function TrainingHome() {
               {(openSession.exercises || []).map(e => (
                 <li key={e.id} className="ios-row">
                   <span className="day-field-label">{e.group_label && <span className="num rc-ex-group">{e.group_label} </span>}{e.name}
-                    <small>{[e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, restText(e.rest_seconds) && `recupero ${restText(e.rest_seconds)}`].filter(Boolean).join(" · ")}</small>
+                    <small>{[!methodsIn(e.load).length && e.load, e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, recLabel(e.rest_seconds)].filter(Boolean).join(" · ")}</small>
                     {/* Metodiche toccabili (Nave 10/12): il nome dell'approccio apre la spiegazione. */}
                     <ApproachChips text={[e.load, e.notes].filter(Boolean).join(" + ")} />
                   </span>
