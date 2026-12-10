@@ -4,6 +4,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import { DEFAULT_TRAINING_TIME, dayOnlyTimes, isWorkoutMeal, isWorkoutSupplement, mealTime, mealTimeKey, suppTimeKey, toMinutes, withDayTimes } from "../../lib/dayPlan.js";
 import { altKey, supplementsFor, withAlternation } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
+import { rotationShiftFor, shiftIdFor, usualTimesFor, variantLabelFor, variantsOf, withShiftPick } from "../../lib/dayVariants.js";
 import { loadDayTimes, saveDayTimes } from "../nutrition/mealLogApi.js";
 
 const fromMinutes = m => {
@@ -16,16 +17,23 @@ const isIntra = name => /intra/i.test(name || "");
 // "mi sono allenato alle 12, lo spuntino l'ho fatto alle 11 e pranzo alle 14:45". Gli integratori dell'allenamento
 // e l'intra-workout vanno con la seduta; i pasti restano dove sono finché l'atleta non li sposta o li scambia.
 // Gli integratori a giorni alterni si possono spostare di un giorno: da lì in poi l'alternanza riparte.
-export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, meals = [], items = [], content = null, training: hasTraining = true, focus = null, onChanged }) {
+export default function TodayTimesSheet({ open, onClose, athleteId, times: saved = {}, meals = [], items = [], content = null, training: hasTraining = true, focus = null, onChanged }) {
   const today = todayIso();
-  const usualTraining = times.training || DEFAULT_TRAINING_TIME;
+  // Turni di lavoro (Nave 10/12): oggi si può dire che turno si fa; gli orari "di sempre" diventano quelli del turno.
+  const shifts = variantsOf(saved).filter(v => v.kind === "shift");
+  const savedShift = shiftIdFor(saved, today) || "none";
+  const [shift, setShift] = useState(savedShift);
+  const times = shifts.length && shift !== savedShift ? withShiftPick(saved, today, shift) : saved;
+  const usual = usualTimesFor(times, today);
+  const variantLabel = variantLabelFor(times, today);
+  const usualTraining = usual.training || DEFAULT_TRAINING_TIME;
   const own = dayOnlyTimes(times, today);
   const list = meals.filter(m => !isIntra(m.name));
-  const usualOf = m => mealTime(m, times);
+  const usualOf = m => mealTime(m, usual);
   // Integratori presi tutto insieme e non legati alla seduta: si spostano solo per oggi (quelli divisi in più
   // momenti si regolano da Nutrizione › Integrazione).
   const supps = items.filter(i => i.kind === "supplement" && !i.workout && !i.part);
-  const usualSupp = i => times[suppTimeKey(i.name)] || i.time;
+  const usualSupp = i => usual[suppTimeKey(i.name)] || i.time;
   // Integratori a giorni alterni, uno per prodotto (D3 e K2 nella stessa capsula vanno insieme).
   const alternate = (() => {
     const seen = new Map();
@@ -45,12 +53,17 @@ export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, 
 
   useEffect(() => {
     if (!open) return;
+    setShift(savedShift);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // All'apertura e quando cambia il turno di oggi, si riparte dagli orari di quel turno.
+  useEffect(() => {
+    if (!open) return;
     setTraining(own.training || usualTraining);
     setMealAt(Object.fromEntries(list.map(m => [mealTimeKey(m), own[mealTimeKey(m)] || usualOf(m)])));
     setSuppAt(Object.fromEntries(supps.map(i => [suppTimeKey(i.name), own[suppTimeKey(i.name)] || usualSupp(i)])));
     setAltOn(Object.fromEntries(alternate.map(a => [a.key, a.today])));
     setState("idle");
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, shift]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const delta = (toMinutes(training) ?? 0) - (toMinutes(usualTraining) ?? 0);
   const followers = [
@@ -66,7 +79,7 @@ export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, 
   };
   const altChanged = alternate.filter(a => altOn[a.key] !== a.today);
   const changed = training !== usualTraining || list.some(m => mealAt[mealTimeKey(m)] !== usualOf(m))
-    || supps.some(i => suppAt[suppTimeKey(i.name)] !== usualSupp(i)) || altChanged.length > 0;
+    || supps.some(i => suppAt[suppTimeKey(i.name)] !== usualSupp(i)) || altChanged.length > 0 || shift !== savedShift;
 
   const write = async (changes, alt = []) => {
     setState("saving");
@@ -74,6 +87,8 @@ export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, 
       // Si riparte dagli orari salvati adesso: un'altra pagina può averli cambiati nel frattempo.
       let fresh = await loadDayTimes(athleteId);
       for (const a of alt) fresh = withAlternation(fresh, a.supplement, today, altOn[a.key]);
+      // Turno di oggi: se è quello della rotazione non serve scriverlo.
+      if (shift !== savedShift) fresh = withShiftPick(fresh, today, shift === (rotationShiftFor(fresh, today) || "none") ? null : shift);
       await saveDayTimes(athleteId, withDayTimes(fresh, today, changes));
       setState("idle");
       onChanged?.();
@@ -95,6 +110,19 @@ export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, 
     <Sheet open={open} onClose={onClose} title="Orari di oggi">
       <form className="stack move-training" onSubmit={save}>
         <p className="muted hint" style={{ margin: 0 }}>Vale solo per oggi: da domani tornano gli orari di sempre. Un pasto con l'orario passato conta come fatto.</p>
+        {variantLabel && <p className="notice move-variant" role="status" style={{ margin: 0 }}>Oggi valgono gli orari «{variantLabel}».</p>}
+        {shifts.length > 0 && (
+          <div className="ios-group">
+            <div className="ios-row move-row move-alt">
+              <span className="ios-label"><strong>Turno di oggi</strong><small>Cambia gli orari di oggi con quelli del turno.</small></span>
+              <div className="seg move-seg" role="radiogroup" aria-label="Turno di oggi">
+                {[...shifts.map(v => [v.id, v.name]), ["none", "Nessuno"]].map(([id, label]) => (
+                  <button key={id} type="button" role="radio" className="seg-btn" aria-checked={shift === id} onClick={() => setShift(id)}>{label}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
         {hasTraining && <div className="ios-group">
           <label className="ios-row move-row" htmlFor="move-training-time">
             <Dumbbell size={18} strokeWidth={1.75} aria-hidden="true" />
