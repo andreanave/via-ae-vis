@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
+import { mealsToReport } from "../../lib/mealVariations.js";
 import { loadMealLogs } from "./mealLogApi.js";
 
 const DAYS = 7;
-const customOf = v => (v && typeof v === "object" ? v.custom : null);
 
-// Diario dei pasti degli ultimi giorni, per chi segue l'alimentazione: fatti, saltati, sostituzioni e note.
+// Per chi segue l'alimentazione: solo le variazioni vere degli ultimi giorni (Nave 10/12). Le alternative già
+// previste dal piano non compaiono: pasti saltati, alimenti fuori piano, pasti composti o dell'altro giorno e note sì.
 export default function MealDiary({ athleteId }) {
   const [logs, setLogs] = useState(null);
   useEffect(() => {
@@ -19,31 +20,25 @@ export default function MealDiary({ athleteId }) {
   }, [athleteId]);
 
   if (logs === null) return <p className="muted">Caricamento del diario…</p>;
-  const days = [...new Set(logs.map(l => l.day))];
-  const swaps = logs.reduce((n, l) => n + Object.values(l.choices || {}).filter(customOf).length, 0);
+  const shown = mealsToReport(logs);
+  const days = [...new Set(shown.map(x => x.log.day))];
   return (
     <section aria-labelledby="diary-title">
-      <h2 id="diary-title" className="eyebrow" style={{ margin: "0 0 0.5rem" }}>Diario dei pasti · ultimi {DAYS} giorni</h2>
-      {logs.length === 0 && <p className="muted">L'atleta non ha ancora segnato pasti in questi giorni.</p>}
-      {swaps > 0 && <p className="muted" style={{ marginTop: 0 }}>{swaps} {swaps === 1 ? "sostituzione" : "sostituzioni"} fuori dalle alternative del piano.</p>}
+      <h2 id="diary-title" className="eyebrow" style={{ margin: "0 0 0.5rem" }}>Variazioni dal piano · ultimi {DAYS} giorni</h2>
+      {shown.length === 0 && (
+        <p className="muted" style={{ marginTop: 0 }}>Nessuna variazione: l'atleta segue il piano. Le alternative già previste non vengono segnalate.</p>
+      )}
       {days.map(day => (
         <div key={day} className="diary-day">
           <h3>{formatDay(day)}</h3>
           <ul className="lines">
-            {logs.filter(l => l.day === day).map(l => {
-              const subs = Object.values(l.choices || {}).map(customOf).filter(Boolean);
-              return (
-                <li key={l.id} style={{ display: "grid", gap: 2 }}>
-                  <span><strong style={{ fontWeight: 500 }}>{l.item_name}</strong>{" "}
-                    <span className={l.status === "skipped" ? "freq-warn" : "muted"}>· {l.status === "skipped" ? "saltato" : "fatto"}</span></span>
-                  {l.status === "done" && l.choice_names?.length > 0 && <small className="muted">{l.choice_names.join(", ")}</small>}
-                  {subs.map(sw => (
-                    <small key={sw.foodId} className="freq-warn">Sostituito: {sw.name} {sw.grams} g al posto di {sw.replaces?.name} {sw.replaces?.grams} g</small>
-                  ))}
-                  {l.note && <small>«{l.note}»</small>}
-                </li>
-              );
-            })}
+            {shown.filter(x => x.log.day === day).map(({ log: l, variations }) => (
+              <li key={l.id} style={{ display: "grid", gap: 2 }}>
+                <strong style={{ fontWeight: 500 }}>{l.item_name}</strong>
+                {variations.map((v, i) => <small key={i} className={v.kind === "recalibrated" || v.kind === "other-day" ? "muted" : "freq-warn"}>{v.text}</small>)}
+                {l.note && <small>«{l.note}»</small>}
+              </li>
+            ))}
           </ul>
         </div>
       ))}

@@ -10,7 +10,8 @@ import Sheet from "../../ui/Sheet.jsx";
 
 // Grafici del Report del coach (6/12): due assi per grafico, una linea per variabile, colori fissi.
 const W = 560, H = 250, PAD = { l: 52, r: 52, t: 20, b: 28 };
-const PERIODS = [{ weeks: 8, label: "8 sett." }, { weeks: 12, label: "12 sett." }, { weeks: 26, label: "6 mesi" }, { weeks: 52, label: "1 anno" }];
+// Periodi in mesi (Nave 10/12): i grafici restano a punti settimanali.
+const PERIODS = [{ weeks: 4, label: "1 mese" }, { weeks: 13, label: "3 mesi" }, { weeks: 26, label: "6 mesi" }, { weeks: 52, label: "1 anno" }];
 const short = iso => { const d = new Date(`${iso}T12:00:00`); return `${d.getDate()}/${d.getMonth() + 1}`; };
 const fmt = (v, d = 0) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("it-IT", { maximumFractionDigits: d, useGrouping: "always" }));
 // Decimali delle tacche secondo il passo (2,5 resta 2,5 e non diventa 3).
@@ -79,7 +80,7 @@ function DualChart({ chart, rows, ranges }) {
 }
 
 export default function CoachCharts({ athleteId, professionalId, readOnly }) {
-  const [weeks, setWeeks] = useState(12);
+  const [weeks, setWeeks] = useState(13);
   const [data, setData] = useState(null);
   const [ranges, setRanges] = useState({});
   const [editing, setEditing] = useState(null); // bozza dei limiti nel pannello

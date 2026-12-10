@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { formatDay } from "../../lib/format.js";
-import { loadWorkouts } from "./trainingApi.js";
+import { deleteWorkout, loadWorkouts } from "./trainingApi.js";
 import { setTrends } from "../../lib/workoutTrend.js";
 
 const TREND = { up: "aumentato", down: "diminuito" };
@@ -43,9 +43,21 @@ const groupSets = (sets, w) => {
 
 // Sedute registrate dall'atleta (diario): elenco per mese; toccando una seduta si apre la sua "fotografia"
 // in un pannello, con orari, durata, serie per esercizio, riscaldamento, serie aggiunte e note (Nave 7/12).
-export default function WorkoutHistory({ athleteId, editable = false }) {
+export default function WorkoutHistory({ athleteId, editable = false, deletable = editable }) {
   const [data, setData] = useState(undefined);
   const [openId, setOpenId] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [deleteState, setDeleteState] = useState("idle");
+  const close = () => { setOpenId(null); setConfirming(false); setDeleteState("idle"); };
+  // Seduta registrata per sbaglio o doppia (Nave 10/12): la elimina l'atleta, o il coach da dentro l'atleta.
+  const remove = async w => {
+    setDeleteState("busy");
+    try {
+      await deleteWorkout(w);
+      setData(d => ({ workouts: d.workouts.filter(x => x.id !== w.id), sets: d.sets.filter(x => x.workout_id !== w.id) }));
+      close();
+    } catch { setDeleteState("error"); }
+  };
 
   useEffect(() => { loadWorkouts(athleteId).then(setData).catch(() => setData({ workouts: [], sets: [] })); }, [athleteId]);
   // Verde se carico o ripetizioni sono saliti rispetto alla volta precedente, rosso se sono scesi (6/12).
@@ -93,13 +105,27 @@ export default function WorkoutHistory({ athleteId, editable = false }) {
           </ul>
         </section>
       ))}
-      <Sheet open={Boolean(sel)} onClose={() => setOpenId(null)} title={sel ? `${sel.session_name || "Seduta"} · ${formatDay(sel.performed_on)}` : ""}>
+      <Sheet open={Boolean(sel)} onClose={close} title={sel ? `${sel.session_name || "Seduta"} · ${formatDay(sel.performed_on)}` : ""}>
         {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} />}
         {sel && editable && sel.status !== "skipped" && (
           <Link to={sel.status === "in_progress" ? `/allenamento/seduta/${sel.id}` : `/allenamento/registro/${sel.id}`} className="btn secondary block" style={{ marginTop: "1rem" }}>
             {sel.status === "in_progress" ? "Riprendi la seduta" : "Correggi serie, carichi e ripetizioni"}
           </Link>
         )}
+        {sel && deletable && (confirming ? (
+          <div className="notice history-delete" role="alert">
+            <p style={{ margin: 0 }}>Eliminare {sel.session_name || "la seduta"} del {formatDay(sel.performed_on)}? Le serie registrate si perdono e non si può annullare.</p>
+            {deleteState === "error" && <p className="error" style={{ margin: 0 }}>Non sono riuscito a eliminarla: controlla la connessione e riprova.</p>}
+            <div className="history-delete-actions">
+              <button type="button" className="btn danger" disabled={deleteState === "busy"} onClick={() => remove(sel)}>{deleteState === "busy" ? "Elimino…" : "Elimina"}</button>
+              <button type="button" className="btn ghost" disabled={deleteState === "busy"} onClick={() => setConfirming(false)}>Annulla</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="btn link danger block history-delete-btn" onClick={() => setConfirming(true)}>
+            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Elimina la seduta
+          </button>
+        ))}
       </Sheet>
     </div>
   );
