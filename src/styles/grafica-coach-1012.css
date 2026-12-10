@@ -51,3 +51,34 @@
 /* Catalogo esercizi: le zone vanno a capo; i gruppi (tanti) restano scorrevoli ma sfumano sul bordo, così si capisce che scorrono. */
 .ex-chips-scroll:not(.sub) { flex-wrap: wrap; overflow: visible; }
 .ex-chips-scroll.sub { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 2rem; }
+
+/* Modifica esercizio: recupero in una riga sola (minuti:secondi), approccio come menu. */
+.ex-rest-seg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; margin: 0 0 0.6rem; }
+.ex-rest-seg .seg-btn { min-height: 44px; padding: 0; font-size: 0.85rem; }
+.ex-rest-seg .seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+#ex-approach { max-width: 65%; color: var(--text); }
+
+/* Intolleranze e allergie: una riga compatta con «Modifica» a destra, come le righe iOS. */
+.diet-notes.compact { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; background: var(--surface); }
+.diet-notes.compact .diet-notes-text { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+.diet-notes.compact p { margin: 0; }
+.diet-notes.compact > .btn { flex: none; }
+.diet-notes.compact > .notice { flex-basis: 100%; margin: 0; }
+
+/* Testata dell'atleta sul telefono: avatar e nome affiancati, moduli su una riga, azioni piccole in fila. */
+@media (max-width: 600px) {
+  .athlete-band .athlete-head { flex-wrap: wrap; gap: 0.75rem; }
+  .athlete-band .avatar.xl { width: 48px; height: 48px; font-size: 1rem; flex: none; }
+  .athlete-band .athlete-head .page-head { min-width: 0 !important; }
+  .athlete-band .athlete-head .hf-date { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.68rem; }
+  .athlete-band h1 { font-size: 1.6rem !important; line-height: 1.15; }
+  .athlete-band .athlete-head-actions { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0.4rem; }
+  .athlete-band .athlete-head-actions::-webkit-scrollbar { display: none; }
+  .athlete-band .athlete-head-actions .btn { flex: none; min-height: 44px; padding: 0 0.85rem; font-size: 0.88rem; white-space: nowrap; gap: 0.4rem; }
+  .athlete-band .athlete-head-actions .btn svg { width: 18px; height: 18px; }
+}
+/* Sezioni della scheda atleta: sul telefono scorrono, la sfumatura a destra lo fa capire. */
+@media (max-width: 600px) {
+  .athlete-open .subnav { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
+  #ex-approach { margin-left: auto; }
+}
