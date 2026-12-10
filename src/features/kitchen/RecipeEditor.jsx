@@ -107,7 +107,7 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
         <div className="ios-group import-group">
           <button type="button" className="ios-row import-toggle" aria-expanded={importing} onClick={() => setImporting(v => !v)}>
             <Link2 size={18} strokeWidth={2} aria-hidden="true" />
-            <span className="ios-label">Compila da link o testo<small className="muted">Blog, YouTube, didascalie di TikTok e Instagram</small></span>
+            <span className="ios-label">Compila da link o testo<small className="muted">Siti di ricette, PDF, didascalie dei social</small></span>
             <ChevronDown size={18} strokeWidth={2} aria-hidden="true" className={importing ? "flip" : ""} />
           </button>
           {importing && <div className="import-body"><RecipeImport initialText={importText} onDraft={applyDraft} /></div>}
