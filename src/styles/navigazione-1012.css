@@ -85,3 +85,14 @@
    ora è testo centrato con i puntini solo a destra. */
 .rc-day-what { display: block; width: 100%; text-align: center; font-size: 0.72rem !important; }
 .rc-day .rc-ok { margin-right: 1px; }
+
+/* ------------------------------------------------ Ricerca in cima al menu */
+.menu-search { position: relative; display: block; margin-bottom: 1rem; }
+.menu-search svg { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
+.menu-search .input { width: 100%; min-height: 48px; padding-left: 2.6rem; border-radius: 12px; }
+.menu-results { display: grid; gap: 1rem; }
+.menu-note { margin: 0; padding: 0.25rem; font-size: 0.9rem; }
+.plan-hits a { display: flex; align-items: center; gap: 0.75rem; }
+.plan-hits a > span { flex: 1; min-width: 0; }
+.plan-hit-qty { white-space: nowrap; color: var(--accent); }
+.plan-hits a > svg { width: 16px; height: 16px; color: var(--text-2); flex: none; }

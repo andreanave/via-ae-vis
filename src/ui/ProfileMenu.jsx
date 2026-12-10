@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { LogOut, RefreshCw } from "lucide-react";
+import { ChevronRight, LogOut, RefreshCw, ScanBarcode, Search } from "lucide-react";
 import { SETTINGS_PAGES } from "../app/sections.js";
+import { searchPages, searchPlan } from "../lib/planSearch.js";
+import { loadActivePlan } from "../features/nutrition/nutritionApi.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor } from "../lib/assist.jsx";
 import { initials } from "../lib/format.js";
@@ -21,14 +23,25 @@ export const buildLabel = () => (BUILD
 export default function ProfileMenu({ unread = 0, sections = [] }) {
   const { pathname, search } = useLocation();
   const here = pathname + search;
+  // Ricerca in cima al menu (Nave 10/12): schermate e, per l'alimentazione, in quale pasto c'è un alimento e quanto.
+  const [query, setQuery] = useState("");
+  const [plan, setPlan] = useState(undefined);
+  const withNutrition = sections.some(s => s.tab === "/alimentazione");
   const { signOut, refreshProfile } = useAuth();
   const actor = useActor();
   const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
+  const close = () => { setOpen(false); setQuery(""); };
   // Soprannome: il nome con cui l'app ti saluta («Nave» al posto di Andrea). Vuoto = il primo nome.
   const [nick, setNick] = useState(actor.nickname || "");
   const [nickState, setNickState] = useState("");
   useEffect(() => { if (open) { setNick(actor.nickname || ""); setNickState(""); } }, [open, actor.nickname]);
+  useEffect(() => {
+    if (!open || !withNutrition || plan !== undefined) return;
+    loadActivePlan(actor.id).then(p => setPlan(p?.content || null), () => setPlan(null));
+  }, [open, withNutrition, plan, actor.id]);
+  const pageHits = searchPages(sections, query);
+  const foodHits = withNutrition && plan ? searchPlan(plan, query) : [];
+  const manyDays = (plan?.dayTypes || []).length > 1;
   const saveNick = async e => {
     e.preventDefault();
     const value = nick.trim().slice(0, 30) || null;
@@ -62,6 +75,48 @@ export default function ProfileMenu({ unread = 0, sections = [] }) {
         {unread > 0 && <span className="unread-dot" aria-hidden="true" />}
       </button>
       <Sheet open={open} onClose={close} title="Menu">
+        <label className="menu-search">
+          <Search size={18} strokeWidth={1.75} aria-hidden="true" />
+          <input className="input" type="search" value={query} onChange={e => setQuery(e.target.value)} enterKeyHint="search" autoComplete="off"
+            placeholder={withNutrition ? "Cerca una schermata o un alimento del piano" : "Cerca una schermata"} aria-label="Cerca nel menu" />
+        </label>
+        {query.trim() ? (
+          <div className="menu-results" role="region" aria-live="polite" aria-label="Risultati">
+            {pageHits.length > 0 && (
+              <section className="menu-section">
+                <h3>Schermate</h3>
+                <ul className="menu-list">
+                  {pageHits.map(pg => (
+                    <li key={pg.to}><Link to={pg.to} onClick={close}><pg.icon strokeWidth={1.5} aria-hidden="true" /><span>{pg.label}<small>{pg.section}</small></span></Link></li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {withNutrition && (
+              <section className="menu-section">
+                <h3>Nel tuo piano</h3>
+                {plan === undefined ? <p className="muted menu-note">Carico il piano…</p>
+                  : !plan ? <p className="muted menu-note">Non hai ancora un piano alimentare attivo.</p>
+                  : foodHits.length === 0 ? <p className="muted menu-note">{query.trim().length < 2 ? "Scrivi almeno due lettere." : `«${query.trim()}» non è nel tuo piano.`}</p>
+                  : (
+                    <ul className="menu-list plan-hits">
+                      {foodHits.map(r => (
+                        <li key={`${r.mealKey}-${r.name}-${r.qty}`}><Link to={`/alimentazione/pasto/${encodeURIComponent(r.mealKey)}`} onClick={close}>
+                          <span>{r.name}<small>{r.mealName}{manyDays ? ` · giorno ${r.days.join(" e ")}` : ""}{r.alt ? " · in alternativa" : ""}</small></span>
+                          <strong className="num plan-hit-qty">{r.qty}</strong>
+                          <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                        </Link></li>
+                      ))}
+                    </ul>
+                  )}
+                <ul className="menu-list">
+                  <li><Link to="/catalogo" onClick={close}><ScanBarcode strokeWidth={1.5} aria-hidden="true" /><span>Un alimento fuori dal piano?<small>Cercalo o scansionalo negli Alimenti: ti dico dove usarlo e quanto</small></span></Link></li>
+                </ul>
+              </section>
+            )}
+            {!withNutrition && pageHits.length === 0 && <p className="muted menu-note">Nessuna schermata con «{query.trim()}».</p>}
+          </div>
+        ) : (<>
         <nav className="menu-sections" aria-label="Tutte le sezioni">
           {sections.map(sec => (
             <section key={sec.tab} className="menu-section">
@@ -101,6 +156,7 @@ export default function ProfileMenu({ unread = 0, sections = [] }) {
             <li><button type="button" onClick={signOut}><LogOut strokeWidth={1.5} aria-hidden="true" /><span>Esci</span></button></li>
           </ul>
         </section>
+        </>)}
       </Sheet>
     </div>
   );

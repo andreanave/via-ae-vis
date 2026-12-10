@@ -58,3 +58,25 @@ describe("navigazione", () => {
     expect(readActiveWorkout("a1", s)).toBeNull();
   });
 });
+
+import { searchPages, searchPlan } from "../src/lib/planSearch.js";
+import { ATHLETE_SECTIONS } from "../src/app/sections.js";
+
+describe("ricerca nel menu", () => {
+  const o = (name, qty) => ({ components: [{ name, qty, unit: "g" }] });
+  const content = { dayTypes: [
+    { key: "A", meals: [{ key: "p", name: "Pranzo", groups: [{ options: [o("Riso basmati", 80), o("Pasta di semola", 80)] }] },
+      { key: "c", name: "Cena", groups: [{ options: [o("Petto di pollo", 150)] }] }] },
+    { key: "B", meals: [{ key: "p", name: "Pranzo", groups: [{ options: [o("Riso basmati", 80)] }] }] },
+  ] };
+  it("trova pasto e quantità, con i giorni e senza accenti né maiuscole", () => {
+    expect(searchPlan(content, "RISO")).toEqual([{ mealKey: "p", mealName: "Pranzo", name: "Riso basmati", qty: "80 g", alt: false, days: ["A", "B"] }]);
+    expect(searchPlan(content, "pasta")[0]).toMatchObject({ alt: true, days: ["A"] });
+    expect(searchPlan(content, "pollo petto")[0].mealName).toBe("Cena");
+    expect(searchPlan(content, "r")).toEqual([]);
+  });
+  it("trova le schermate per nome o descrizione", () => {
+    expect(searchPages(ATHLETE_SECTIONS, "ricett").map(p => p.to)).toEqual(["/cucina/ricette"]);
+    expect(searchPages(ATHLETE_SECTIONS, "peso").map(p => p.to)).toContain("/andamento");
+  });
+});
