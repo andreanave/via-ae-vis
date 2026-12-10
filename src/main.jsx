@@ -28,6 +28,7 @@ import "./styles/andamento-1012.css";
 import "./styles/ricette-link-1012.css";
 import "./styles/metodiche-1012.css";
 import "./styles/giro-1012.css";
+import "./styles/grafica-coach-1012.css";
 import "./styles/rotazione-1012.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
