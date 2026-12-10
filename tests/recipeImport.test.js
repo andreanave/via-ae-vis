@@ -128,3 +128,37 @@ describe("pagine dei blog (schema.org)", () => {
     expect(servingsOf("4")).toBe(4);
   });
 });
+
+// Didascalia come quelle di Instagram mandate da Nave il 10/12 (testo riscritto, dati finti):
+// presentazione prima del titolo, intestazione con un refuso, punti e virgola, "q.b." davanti.
+describe("didascalia Instagram reale", () => {
+  const d = parseRecipeText(`Colazione della domenica pronta😍🌊
+
+📌GELATINE MORBIDE AI LAMPONI🫐
+Ingredienti (per circa 8 pezzi):
+-300g lamponi;
+-200g bevanda di soia;
+-4g agar agar;
+-q.b. miele;
+-q.b. granella di nocciole (@amica.pasticcera )
+
+Procediemento:
+1.Cuoci i lamponi con la bevanda di soia in un pentolino finché si disfano;
+2.Frulla, setaccia e rimetti sul fuoco con l'agar agar;
+3.Versa in una teglia e fai raffreddare in frigo per 30' circa;
+
+#lamponi #ricettefacili`);
+  it("titolo dalla riga col segnaposto, refuso nell'intestazione", () => {
+    expect(d.title).toBe("Gelatine morbide ai lamponi");
+    expect(d.ingredients.map(i => [i.name, i.grams])).toEqual([
+      ["lamponi", 300], ["bevanda di soia", 200], ["agar agar", 4], ["miele", null], ["granella di nocciole", null],
+    ]);
+    expect(d.steps).toHaveLength(3);
+    expect(d.steps[0]).toMatch(/^Cuoci i lamponi/);
+  });
+  it("ricetta nelle foto: nessun ingrediente nel testo", () => {
+    const only = parseRecipeText("Prova una delle mie colazioni preferite!\n\nValori nutrizionali:\n213 cal\n30 carbo\n20 prote\n\nClicca su Salva");
+    expect(only.ingredients).toEqual([]);
+    expect(only.steps).toEqual([]);
+  });
+});

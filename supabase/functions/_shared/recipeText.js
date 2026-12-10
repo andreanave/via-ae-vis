@@ -20,7 +20,7 @@ export function cleanLine(line) {
 // ── Intestazioni delle sezioni ─────────────────────────────────────────────────────────────
 
 const ING_HEAD = /^(?:gli\s+)?ingredienti\b|^cosa\s+(?:ti\s+)?serve\b|^occorrente\b|^ingredients\b|^per\s+(?:la|il|lo|le|i|gli)\s+\S+\s*:$/i;
-const STEP_HEAD = /^(?:procedimento|preparazione|come\s+si\s+fa|come\s+(?:la|lo|le|li)\s+prepar|istruzioni|metodo|passaggi|step|directions|method|instructions)\b/i;
+const STEP_HEAD = /^(?:proc[a-z]{0,4}ment[oi]|prepara[sz]ione|come\s+si\s+fa|come\s+(?:la|lo|le|li)\s+prepar|istruzioni|metodo|passaggi|step|directions|method|instructions)\b/i;
 const END_HEAD = /^(?:valori\s+nutrizionali|macro|kcal\s+totali|note|consigli|conservazione|tips?)\b/i;
 
 // ── Numeri e unità ─────────────────────────────────────────────────────────────────────────
@@ -242,7 +242,10 @@ export function parseRecipeText(text, { title: given = "" } = {}) {
   let sawSections = false;
   const intro = [];
 
-  for (const line of lines) {
+  const rawLines = String(text ?? "").replace(/\r/g, "").split("\n");
+  const shouty = l => { const letters = l.replace(/[^\p{L}]/gu, ""); return letters.length >= 6 && letters === letters.toUpperCase(); };
+  let titleFromText = false;
+  for (const [n, line] of lines.entries()) {
     if (!line) continue;
     const bare = line.replace(/[:.]\s*$/, "");
     if (ING_HEAD.test(bare) || (ING_HEAD.test(line) && line.length <= 60)) {
@@ -281,7 +284,13 @@ export function parseRecipeText(text, { title: given = "" } = {}) {
     // Prima di ogni intestazione: titolo, presentazione oppure (didascalie senza sezioni) ingredienti e passaggi alla rinfusa.
     const ing = parseIngredientLine(line);
     if (ing) { ingredients.push(ing); continue; }
-    if (!title && line.length <= 80 && !STEP_VERB.test(line)) { title = tidyTitle(line); continue; }
+    // Il nome del piatto è spesso la riga col 📌 o in MAIUSCOLO, dopo una frase di presentazione.
+    const marked = /📌|🔸|⭐/u.test(rawLines[n] || "") || shouty(line);
+    if (line.length <= 80 && !STEP_VERB.test(line) && (!title || (titleFromText && marked && mode === null))) {
+      if (title && titleFromText) intro.push(title);
+      if (!given || !title) { title = tidyTitle(line); titleFromText = !marked; }
+      continue;
+    }
     intro.push(line);
   }
 
