@@ -4,10 +4,11 @@ import { exerciseSummary, groupCatalog, moveItem, restLabel, supersetLinks, togg
 describe("creatore di schede", () => {
   it("riassume un esercizio in una riga", () => {
     expect(exerciseSummary({ sets: 3, reps: "6-8", load: "Carico fisso", rir: "2", tempo: "3-1-1", rest_seconds: 150 }))
-      .toBe("3 × 6-8 · Carico fisso · RIR 2 · TUT 3-1-1 · 2:30");
+      .toBe("Carico fisso · 3 × 6-8 · RIR 2 · TUT 3-1-1 · REC 2 min 30 s");
     expect(exerciseSummary({ sets: "", reps: "", rest_seconds: null })).toBe("1 × —");
-    expect(restLabel(45)).toBe("45s");
-    expect(restLabel(120)).toBe("2'");
+    expect(restLabel(45)).toBe("45 s");
+    expect(restLabel(120)).toBe("2 min");
+    expect(restLabel(90)).toBe("1 min 30 s");
   });
 
   it("sposta un elemento", () => {

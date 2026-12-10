@@ -92,6 +92,21 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
           </li>
         </ul>
 
+        {/* L'approccio per primo, come nel riepilogo della riga e nell'app dell'atleta (Nave 10/12). */}
+        <h3 className="ios-header">Approccio</h3>
+        <div className="ios-chips" role="group" aria-label="Approccio">
+          {APPROACHES.map(a => (
+            <button key={a} type="button" className="chip" aria-pressed={ex.load === a} disabled={readOnly} onClick={() => set({ load: ex.load === a ? "" : a })}>{a}</button>
+          ))}
+        </div>
+        <ul className="ios-group">
+          <li className="ios-row">
+            <label className="ios-label" htmlFor="ex-load">Altro</label>
+            <input id="ex-load" className="ios-input" placeholder="Scrivi un approccio" readOnly={readOnly}
+              value={APPROACHES.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
+          </li>
+        </ul>
+
         <h3 className="ios-header">Serie e ripetizioni</h3>
         {rows.map((row, k) => (
           <div key={k} className="ex-row-block">
@@ -121,20 +136,6 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             {freeReps ? "Usa minimo e massimo" : "Scrivi le ripetizioni a testo libero (es. max, 30s)"}
           </button>
         )}
-
-        <h3 className="ios-header">Approccio</h3>
-        <div className="ios-chips" role="group" aria-label="Approccio">
-          {APPROACHES.map(a => (
-            <button key={a} type="button" className="chip" aria-pressed={ex.load === a} disabled={readOnly} onClick={() => set({ load: ex.load === a ? "" : a })}>{a}</button>
-          ))}
-        </div>
-        <ul className="ios-group">
-          <li className="ios-row">
-            <label className="ios-label" htmlFor="ex-load">Altro</label>
-            <input id="ex-load" className="ios-input" placeholder="Scrivi un approccio" readOnly={readOnly}
-              value={APPROACHES.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
-          </li>
-        </ul>
 
         <h3 className="ios-header">Recupero{ex.rest_seconds !== "" && ex.rest_seconds != null ? ` · ${restLabel(ex.rest_seconds)}` : ""}</h3>
         <div className="ios-chips" role="group" aria-label="Recupero">

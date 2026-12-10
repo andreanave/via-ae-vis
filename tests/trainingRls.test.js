@@ -170,3 +170,40 @@ describe("gruppo muscolare degli esercizi", () => {
     await expect(rows("coach", `update exercises set muscle_group = '' where id = '${ex.id}'`)).rejects.toThrow();
   });
 });
+
+describe("eliminare una seduta registrata (10/12)", () => {
+  const w1 = uuid(201), w2 = uuid(202), s1 = uuid(211);
+  const insertWorkout = id => rows("athlete", `insert into workout_logs (id, athlete_id, performed_on, status) values ('${id}', '${ids.athlete}', '2026-12-09', 'done')
+    on conflict (id) do update set status = excluded.status`);
+  const insertSet = (id, workout) => rows("athlete", `insert into set_logs (id, workout_id, set_index, load, reps) values ('${id}', '${workout}', 0, 50, 8)
+    on conflict (id) do update set load = excluded.load`);
+
+  it("l'atleta elimina la sua seduta e le serie se ne vanno con lei", async () => {
+    await insertWorkout(w1);
+    await insertSet(s1, w1);
+    expect(await rows("athlete", `delete from workout_logs where id = '${w1}' returning id`)).toHaveLength(1);
+    expect(await rows("athlete", `select id from set_logs where workout_id = '${w1}'`)).toHaveLength(0);
+    expect(await rows("coach", `select deleted_by from deleted_workouts where id = '${w1}'`)).toEqual([{ deleted_by: ids.athlete }]);
+  });
+
+  it("un reinvio dalla coda del telefono non la fa ricomparire e non dà errore", async () => {
+    await insertWorkout(w1);
+    await insertSet(s1, w1);
+    expect(await rows("athlete", `select id from workout_logs where id = '${w1}'`)).toHaveLength(0);
+    expect(await rows("athlete", `select id from set_logs where id = '${s1}'`)).toHaveLength(0);
+  });
+
+  it("il coach dell'allenamento la elimina da dentro l'atleta; nutrizionista ed estranei no", async () => {
+    await insertWorkout(w2);
+    expect(await rows("nutri", `delete from workout_logs where id = '${w2}' returning id`)).toHaveLength(0);
+    expect(await rows("other", `delete from workout_logs where id = '${w2}' returning id`)).toHaveLength(0);
+    expect(await rows("athlete", `select id from workout_logs where id = '${w2}'`)).toHaveLength(1);
+    expect(await rows("coach", `delete from workout_logs where id = '${w2}' returning id`)).toHaveLength(1);
+    expect(await rows("nutri", "select id from deleted_workouts")).toHaveLength(0);
+    expect(await rows("other", "select id from deleted_workouts")).toHaveLength(0);
+  });
+
+  it("nessuno scrive a mano nell'elenco delle sedute eliminate", async () => {
+    await expect(rows("athlete", `insert into deleted_workouts (id, athlete_id) values ('${uuid(299)}', '${ids.athlete}')`)).rejects.toThrow();
+  });
+});

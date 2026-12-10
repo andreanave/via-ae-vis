@@ -20,3 +20,10 @@
 .move-seg { flex: none; display: inline-grid; grid-template-columns: 1fr 1fr; }
 .move-seg .seg-btn { min-height: 44px; padding: 0 0.75rem; font-size: 0.88rem; }
 .move-seg .seg-btn[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px rgb(20 20 19 / 0.06), 0 1px 3px rgb(20 20 19 / 0.12); }
+
+/* Eliminare una seduta registrata (10/12) */
+.history-delete-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 0.75rem; min-height: 48px; }
+.history-delete { display: grid; gap: 0.75rem; margin-top: 1rem; }
+.history-delete-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.history-delete .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.move-meal.focus { background: color-mix(in srgb, var(--accent) 8%, transparent); }

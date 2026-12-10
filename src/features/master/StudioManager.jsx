@@ -128,7 +128,7 @@ export default function StudioManager({ data, onChanged, onOpen }) {
           </div>
           <div className="field">
             <label htmlFor="st-brand">Nome del marchio (se diverso)</label>
-            <input id="st-brand" className="input" placeholder="Vis æ Vis" value={form.brand_name || ""} onChange={e => setForm({ ...form, brand_name: e.target.value })} />
+            <input id="st-brand" className="input" placeholder="Vis Æ Vis" value={form.brand_name || ""} onChange={e => setForm({ ...form, brand_name: e.target.value })} />
           </div>
           <div className="field">
             <label htmlFor="st-tag">Frase sotto il marchio (facoltativa)</label>
