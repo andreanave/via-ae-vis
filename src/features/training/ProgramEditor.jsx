@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
-  NotebookPen, Pencil, Plus, Repeat, Trash2, X, Zap,
+  ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, Dumbbell, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
+  NotebookPen, Pencil, Plus, Repeat, Trash2, TriangleAlert, X, Zap,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
@@ -16,6 +16,9 @@ import WorkoutHistory from "./WorkoutHistory.jsx";
 import ExerciseHistory from "./ExerciseHistory.jsx";
 import ExercisePicker from "./ExercisePicker.jsx";
 import ExerciseSheet from "./ExerciseSheet.jsx";
+import GymSheet from "./GymSheet.jsx";
+import { loadAthleteGym, loadGymMarks, loadGyms, setAthleteGym } from "./gymApi.js";
+import { gymStatus } from "../../lib/gyms.js";
 import Band from "../../ui/Band.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -55,7 +58,12 @@ export default function ProgramEditor({ embedded = false }) {
   const [si, setSi] = useState(0);
   const [editing, setEditing] = useState(null); // id dell'esercizio aperto
   const [picker, setPicker] = useState(null); // null | "add" | "replace"
-  const [sheet, setSheet] = useState(null); // null | "notes" | "session-notes" | "programs"
+  const [sheet, setSheet] = useState(null); // null | "notes" | "session-notes" | "programs" | "gym"
+  // Palestra dell'atleta (Nave 10/12): cosa c'è dove si allena, per scegliere gli esercizi possibili.
+  const [gyms, setGyms] = useState([]);
+  const [gymLink, setGymLink] = useState(null); // { id, gym_id } del collegamento con questo coach
+  const [marks, setMarks] = useState(null);
+  const gym = gyms.find(g => g.id === gymLink?.gym_id) || null;
 
   const loadList = async () => {
     const { data } = await supabase.from("programs").select("id, name, status, starts_on, updated_at")
@@ -71,11 +79,25 @@ export default function ProgramEditor({ embedded = false }) {
   useEffect(() => {
     supabase.from("profiles").select("id, full_name").eq("id", athleteId).maybeSingle().then(({ data }) => setAthlete(data));
     loadCatalog(actor.id).then(setCatalog).catch(() => {});
+    loadGyms(actor.id).then(setGyms).catch(() => {});
+    loadAthleteGym(athleteId, actor.id).then(setGymLink).catch(() => {});
     loadList().then(list => {
       const first = list.find(p => p.status === "active") || list[0];
       if (first) open(first.id);
     });
   }, [athleteId, actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setMarks(null);
+    if (gymLink?.gym_id) loadGymMarks(gymLink.gym_id).then(setMarks).catch(() => {});
+  }, [gymLink?.gym_id]);
+  const chooseGym = async gymId => {
+    if (!gymLink) return;
+    const before = gymLink;
+    setGymLink({ ...gymLink, gym_id: gymId }); setSheet(null);
+    try { await setAthleteGym(gymLink.id, gymId); } catch { setGymLink(before); setMessage("Non riesco a salvare la palestra. Riprova."); }
+  };
+  const missing = ex => gym && gymStatus(marks, ex.exercise_id) === "no";
 
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
   const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
@@ -259,6 +281,16 @@ export default function ProgramEditor({ embedded = false }) {
               <label className="ios-label" htmlFor="p-name">Nome</label>
               <input id="p-name" className="ios-input strong" readOnly={readOnly} value={draft.name} onChange={e => update(d => { d.name = e.target.value; })} />
             </li>
+            {gymLink && (
+              <li>
+                <button type="button" className="ios-row" onClick={() => setSheet("gym")} disabled={readOnly}>
+                  <Dumbbell size={18} strokeWidth={1.75} className="pe-gym-icon" aria-hidden="true" />
+                  <span className="ios-label">Palestra<small>{gym ? [gym.city, "vale per tutte le schede"].filter(Boolean).join(" · ") : "Abbinala per vedere quali esercizi ci sono"}</small></span>
+                  <span className="ios-value">{gym ? gym.name : "Nessuna"}</span>
+                  {!readOnly && <ChevronRight size={18} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />}
+                </button>
+              </li>
+            )}
             <li className="ios-row stacked">
               <span className="ios-label">Giorni di allenamento<small>Le sedute si alternano in ordine; un giorno saltato slitta al successivo.</small></span>
               <div className="pe-days" role="group" aria-label="Giorni di allenamento">
@@ -340,6 +372,7 @@ export default function ProgramEditor({ embedded = false }) {
                           <span className="pe-text">
                             <strong>{ex.name || "Esercizio senza nome"}</strong>
                             <small>{exerciseSummary(ex)}</small>
+                            {missing(ex) && <small className="pe-gym-miss"><TriangleAlert size={13} strokeWidth={2} aria-hidden="true" />Non c'è a {gym.name}</small>}
                             {(ex.notes || ex.film) && <small className="pe-extra">{[ex.notes, ex.film && `Filmare: ${ex.film}`].filter(Boolean).join(" · ")}</small>}
                           </span>
                         </button>
@@ -375,7 +408,7 @@ export default function ProgramEditor({ embedded = false }) {
         </>
       )}
 
-      <ExercisePicker open={picker !== null} catalog={catalog} multi={picker === "add"} title={picker === "replace" ? "Cambia esercizio" : "Aggiungi esercizi"}
+      <ExercisePicker open={picker !== null} catalog={catalog} gym={gym && { name: gym.name, marks }} multi={picker === "add"} title={picker === "replace" ? "Cambia esercizio" : "Aggiungi esercizi"}
         onClose={() => setPicker(null)} onPick={(items, ss) => (picker === "replace" ? replaceWith(items) : addPicked(items, ss))} />
 
       <ExerciseSheet key={editing || "none"} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
@@ -397,6 +430,8 @@ export default function ProgramEditor({ embedded = false }) {
           <button type="button" className="btn block" onClick={() => setSheet(null)}>Fatto</button>
         </div>
       </Sheet>
+      <GymSheet open={sheet === "gym"} onClose={() => setSheet(null)} ownerId={actor.id} gyms={gyms} currentId={gymLink?.gym_id || null}
+        athleteName={athlete?.full_name} onChoose={chooseGym} onChanged={() => loadGyms(actor.id).then(setGyms)} />
       <Sheet open={sheet === "programs"} onClose={() => setSheet(null)} title="Schede dell'atleta">
         <ul className="ios-group">
           {(programs || []).map(p => (
