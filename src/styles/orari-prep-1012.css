@@ -1,0 +1,56 @@
+/* Orari diversi e meal prep semplificati (Nave 10/12, prove su iPhone). */
+
+/* Periodo: date su righe iOS. I campi data di Safari non si stringono: niente appearance nativa, larghezza fissa a destra. */
+.variant-sheet .variant-dates { display: block; }
+.variant-dates .ios-row { min-height: 52px; }
+.variant-dates .ios-label { font-weight: 500; }
+.ios-date {
+  -webkit-appearance: none; appearance: none; flex: none; width: 9.5rem; max-width: 55%; min-width: 0; min-height: 44px;
+  padding: 0 0.75rem; border: 0; border-radius: 10px; background: var(--ios-fill, var(--surface-2)); color: var(--text);
+  font: inherit; font-size: 16px; text-align: center;
+}
+.ios-date::-webkit-date-and-time-value { text-align: center; margin: 0; }
+.ios-date::-webkit-calendar-picker-indicator { margin: 0; opacity: 0.6; }
+.variant-dates .btn.link { flex: none; min-height: 44px; font-weight: 600; }
+
+/* Titolo della lista orari allineato agli altri titoli del foglio (era rientrato come un'intestazione di gruppo). */
+.variant-section { display: grid; gap: 0.2rem; margin-top: 0.4rem; }
+.variant-section h3 { margin: 0; font-size: 0.98rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.variant-section .hint { margin: 0; }
+
+/* Orario cambiato: "Di solito 20:00" su una riga e il tasto per tornare come sempre accanto all'orario. */
+.variant-sheet .move-meal { align-items: center; }
+.variant-sheet .move-meal .move-time { align-self: center; margin-top: 0; }
+.variant-sheet .move-meal .ios-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.variant-reset { flex: none; width: 44px; height: 44px; display: inline-grid; place-items: center; margin-right: -0.4rem; border-radius: 50%; color: var(--text-2); }
+
+/* Elimina: contorno e testo rossi su fondo neutro, leggibile in tutti e due i temi (era rosa pieno con testo rosso). */
+.variant-sheet .btn.variant-delete, :root[data-theme="dark"] .variant-sheet .btn.variant-delete {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 52px;
+  background: transparent; border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); box-shadow: none; color: var(--danger); font-weight: 600;
+}
+.btn.variant-delete:active { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+/* Meal prep e spesa: prima scegli i pasti, poi una riga per gruppo di giorni con gli alimenti. */
+.mp-meals { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.mp-meals .chip { display: inline-flex; align-items: center; gap: 0.35rem; }
+.mp-meals .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+:root[data-theme="dark"] .mp-meals .chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.mp-meals .chip .num { font-size: 0.8rem; opacity: 0.75; }
+.mp-meal-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0.9rem 1rem 0.4rem; }
+.mp-meal-head h4 { margin: 0; font-size: 0.8rem; font-weight: 500; text-transform: uppercase; color: var(--text-2); }
+.mp-meal-head span { font-size: 0.8rem; color: var(--text-2); }
+.mp-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 56px; padding: 0.6rem 1rem; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.mp-row:active { background: var(--ios-fill); }
+.mp-row .ios-label strong { font-weight: 600; font-size: 0.98rem; }
+.mp-row .ios-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-row .ios-chevron.down { transform: rotate(90deg); }
+.mp-slot + .mp-slot { box-shadow: inset 0 1px 0 var(--ios-sep); }
+.mp-days { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.mp-days > small { width: 100%; color: var(--text-2); }
+.mp-days .chip[aria-pressed="false"] { opacity: 0.6; text-decoration: line-through; }
+.mp-tools.below { margin-top: 0.6rem; }
+.mp-empty { padding: 1rem; color: var(--text-2); text-align: center; }
+.kitchen .ios-details > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0.6rem 1rem 0.2rem;
+  font-size: 0.8rem; font-weight: 500; text-transform: uppercase; color: var(--text-2); cursor: pointer; list-style: none; }
+.kitchen .ios-details > summary::-webkit-details-marker { display: none; }

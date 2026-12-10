@@ -25,7 +25,7 @@ function ListSetup({ k, list, onCreate, busy }) {
     setSelection(prev => {
       const base = defaultSelection(slots);
       if (!prev) return base;
-      return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: prev[s.key].count === 0 ? 0 : s.days.length } : base[s.key]]));
+      return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: prev[s.key].count === 0 ? 0 : s.days.length, off: (prev[s.key].off || []).filter(d => s.days.includes(d)) } : base[s.key]]));
     });
   }, [slots]);
   if (!selection) return null;
