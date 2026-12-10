@@ -15,6 +15,7 @@ import SyncNotice from "./SyncNotice.jsx";
 import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
 import { methodsIn } from "../../lib/trainingMethods.js";
 import { recLabel } from "../../lib/programEdit.js";
+import { writeActiveWorkout } from "../../app/sections.js";
 
 // "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
 // "Upper 1" → "U1": i nomi lunghi con un numero diventano iniziale + numero, così Upper 1 e Upper 2 restano distinti.
@@ -34,6 +35,12 @@ export default function TrainingHome() {
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
+  // Seduta aperta o no: l'icona Allenamento della barra riporta nella seduta solo se è ancora aperta.
+  useEffect(() => {
+    if (data.loading || actor.assisting || !data.workouts) return;
+    const o = data.workouts.find(w => w.status === "in_progress");
+    writeActiveWorkout(actor.id, o ? `/allenamento/seduta/${o.id}` : null);
+  }, [data.loading, data.workouts, actor.id, actor.assisting]);
   // Gruppo Telegram per i video al coach (Nave 10/12: per ora i video passano dal gruppo di ogni atleta).
   const [videoGroup, setVideoGroup] = useState(null);
   useEffect(() => {
