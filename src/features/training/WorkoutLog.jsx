@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowRight, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { formatDay } from "../../lib/format.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
 import { useTrainingData } from "./useTrainingData.js";
 import { durationMin } from "./WorkoutHistory.jsx";
+import { deleteWorkout } from "./trainingApi.js";
 import SyncNotice from "./SyncNotice.jsx";
 import Band from "../../ui/Band.jsx";
 
@@ -46,6 +47,9 @@ export default function WorkoutLog() {
   const readOnly = actor.assisting;
   const [entry, setEntry] = useState(() => outbox.get(workoutId));
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleteState, setDeleteState] = useState("idle");
+  const navigate = useNavigate();
   const timer = useRef(null);
 
   useEffect(() => {
@@ -163,6 +167,26 @@ export default function WorkoutLog() {
         })}
 
         <Link to={`/allenamento/seduta/${w.id}`} className="btn ghost block wlog-full">Apri la seduta completa<ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" /></Link>
+        {/* Seduta registrata per sbaglio o doppia (Nave 10/12). */}
+        {!readOnly && (confirming ? (
+          <div className="notice history-delete" role="alert">
+            <p style={{ margin: 0 }}>Eliminare {w.session_name || "la seduta"} del {formatDay(w.performed_on)}? Le serie registrate si perdono e non si può annullare.</p>
+            {deleteState === "error" && <p className="error" style={{ margin: 0 }}>Non sono riuscito a eliminarla: controlla la connessione e riprova.</p>}
+            <div className="history-delete-actions">
+              <button type="button" className="btn danger" disabled={deleteState === "busy"} onClick={async () => {
+                setDeleteState("busy");
+                clearTimeout(timer.current);
+                try { await deleteWorkout(w); data.setPending(outbox.pendingCount()); navigate("/allenamento", { replace: true }); }
+                catch { setDeleteState("error"); }
+              }}>{deleteState === "busy" ? "Elimino…" : "Elimina"}</button>
+              <button type="button" className="btn ghost" disabled={deleteState === "busy"} onClick={() => setConfirming(false)}>Annulla</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="btn link danger block history-delete-btn" onClick={() => setConfirming(true)}>
+            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Elimina la seduta
+          </button>
+        ))}
       </div>
     </section>
   );

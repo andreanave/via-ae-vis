@@ -243,3 +243,24 @@ describe("serie aggiunte insieme a quelle del programma (Nave 8/12)", () => {
     expect(rows).toEqual([{ id: b, extra: true, kind: "warmup" }, { id: a, extra: false, kind: "work" }]);
   });
 });
+
+describe("seduta eliminata (Nave 10/12)", () => {
+  it("se il telefono la reinvia, il server la ignora e lei esce dalla coda e dal registro sul telefono", async () => {
+    const w = "30000000-0000-0000-0000-000000000001", s = "30000000-0000-0000-0000-000000000002";
+    const storage = memory();
+    const box = createOutbox(ATHLETE, storage);
+    box.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-12-09", status: "done" });
+    box.putSet(w, { id: s, set_index: 0, load: 60, reps: 10 });
+    await box.flush(makeClient());
+    // Eliminata (per esempio dal coach) mentre il telefono ne ha ancora una modifica da inviare.
+    box.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-12-09", status: "done" });
+    box.putSet(w, { id: s, set_index: 0, load: 62.5, reps: 10 });
+    box.cache({ workouts: [{ id: w, performed_on: "2026-12-09" }], sets: [{ id: s, workout_id: w }] });
+    await db.query(`delete from workout_logs where id = $1`, [w]);
+    expect(await box.flush(makeClient())).toEqual({ sent: 1, failed: 0 });
+    expect((await db.query(`select id from workout_logs where id = $1`, [w])).rows).toHaveLength(0);
+    expect((await db.query(`select id from set_logs where id = $1`, [s])).rows).toHaveLength(0);
+    expect(box.get(w)).toBeNull();
+    expect(box.cache()).toEqual({ workouts: [], sets: [] });
+  });
+});
