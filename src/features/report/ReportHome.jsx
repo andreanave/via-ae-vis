@@ -165,13 +165,20 @@ export default function ReportHome() {
     else { setOpenKey(null); setFlow(null); setSaveState(s => s || "saved"); }
   };
   const closeSheet = () => { setOpenKey(null); setFlow(null); };
+  // Dalle notifiche dei promemoria (Nave 10/12): ?flusso=sera|mattina apre le voci una dopo l'altra;
+  // ?giorno=AAAA-MM-GG prima sceglie il giorno (il check-out di ieri dalla notifica del mattino).
+  // Un giorno fuori dalla settimana caricata non si apre: resta il check-in di oggi.
   useEffect(() => {
     const m = params.get("flusso");
     if (!data || !m || readOnly) return;
-    const next = new URLSearchParams(params); next.delete("flusso");
+    const g = params.get("giorno");
+    const inWeek = g && /^\d{4}-\d{2}-\d{2}$/.test(g) && g >= addDays(data.end, -6) && g <= today;
+    if (inWeek && g !== day) { setDay(g); return; }
+    const next = new URLSearchParams(params); next.delete("flusso"); next.delete("giorno");
     setParams(next, { replace: true });
+    if (g && !inWeek) { setDay(today); startFlow("morning"); return; }
     startFlow(m === "sera" ? "evening" : "morning");
-  }, [data, params]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, params, day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Salva una voce nella riga del suo momento; la riga è "inviata" appena ha almeno un valore.
   // update riceve la cella più recente e restituisce quella nuova: due note aggiunte di fila, anche

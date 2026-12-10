@@ -17,8 +17,8 @@ const as = async (key, fn) => {
 };
 const rows = async (key, sql, params) => as(key, async () => (await db.query(sql, params)).rows);
 const q = async (sql, params) => (await db.query(sql, params)).rows;
-// 10/12/2026 alle 21:40 a Roma = 20:40 UTC (giovedì).
-const EVENING = "2026-12-10T20:40:00Z";
+// 10/12/2026 alle 22:35 a Roma = 21:35 UTC (giovedì): chi va a dormire alle 23 riceve il check-out alle 22:30.
+const EVENING = "2026-12-10T21:35:00Z";
 
 beforeAll(async () => {
   db = new PGlite();
@@ -63,14 +63,48 @@ describe("promemoria del report", () => {
       ('${ids.athlete}', '2026-12-10', 'morning', '{"weight": {"v": 80.2}}', 'done')`);
     expect((await q(`select report_missing('${ids.athlete}', '2026-12-10') as n`))[0].n).toBe(2);
   });
-  it("alle 21:30 manda una notifica gentile solo a chi ha voci mancanti, una volta sola", async () => {
+  it("la sera, mezz'ora prima di dormire, manda il check-out solo a chi ha voci mancanti, una volta sola", async () => {
     await q(`insert into daily_entries (athlete_id, day, moment, "values", status) values
       ('${ids.athlete2}', '2026-12-10', 'morning', '{"weight": {"v": 70}}', 'done')`);
-    expect((await q("select promemoria_run($1) as n", ["2026-12-10T19:00:00Z"]))[0].n).toBe(0); // 20:00, troppo presto
+    expect((await q("select promemoria_run($1) as n", ["2026-12-10T20:40:00Z"]))[0].n).toBe(0); // 21:40, troppo presto
     expect((await q("select promemoria_run($1) as n", [EVENING]))[0].n).toBe(1);
-    const sent = await q("select recipient_id, kind, body, link from notifications where kind = 'reminder'");
-    expect(sent).toEqual([{ recipient_id: ids.athlete, kind: "reminder", body: "Mancano ancora 2 voci. Bastano un paio di minuti, quando vuoi.", link: "/report" }]);
-    expect((await q("select promemoria_run($1) as n", ["2026-12-10T20:50:00Z"]))[0].n).toBe(0);
+    const sent = await q("select recipient_id, title, body, link from notifications where kind = 'reminder'");
+    expect(sent).toEqual([{ recipient_id: ids.athlete, title: "Check-out di oggi",
+      body: "Prima di dormire mancano ancora 2 voci. Bastano un paio di minuti.", link: "/report?flusso=sera" }]);
+    expect((await q("select promemoria_run($1) as n", ["2026-12-10T21:50:00Z"]))[0].n).toBe(0);
+  });
+  it("la mattina appena sveglio: check-out di ieri se manca, altrimenti il check-in nuovo", async () => {
+    await q("delete from notifications");
+    expect((await q("select promemoria_run($1) as n", ["2026-12-11T05:50:00Z"]))[0].n).toBe(0); // 6:50, dorme ancora
+    expect((await q("select promemoria_run($1) as n", ["2026-12-11T06:05:00Z"]))[0].n).toBe(2);
+    const sent = await q("select recipient_id, title, link from notifications where kind = 'reminder' order by recipient_id");
+    expect(sent).toEqual([
+      { recipient_id: ids.athlete, title: "Buongiorno: il report di ieri", link: "/report?giorno=2026-12-10&flusso=sera" },
+      { recipient_id: ids.athlete2, title: "Buongiorno: check-in", link: "/report?flusso=mattina" },
+    ]);
+    expect((await q("select promemoria_run($1) as n", ["2026-12-11T06:30:00Z"]))[0].n).toBe(0);
+  });
+  it("usa gli orari della giornata dell'atleta, con giorni, turni, periodi e il giorno singolo", async () => {
+    const times = {
+      "checkin:morning": "07:00", "checkin:evening": "22:00",
+      varianti: [
+        { id: "v1", kind: "days", days: [6], times: { "checkin:evening": "20:00" } },
+        { id: "s1", kind: "shift", days: [], times: { "checkin:morning": "05:00" } },
+        { id: "p1", kind: "period", from: "2026-12-01", to: "2026-12-31", days: [4], times: { "pref:dormire": "00:30" } },
+      ],
+      turni: { start: "2026-12-07", cycle: ["s1", null], picks: { "2026-12-11": "none" } },
+      "day:2026-12-10": { "checkin:evening": "23:15" },
+    };
+    await q("update profiles set day_times = $1 where id = $2", [JSON.stringify(times), ids.other]);
+    const at = async d => (await q("select times_for_day($1, $2) as t", [ids.other, d]))[0].t;
+    expect(await at("2026-12-10")).toMatchObject({ "checkin:morning": "05:00", "checkin:evening": "23:15", "pref:dormire": "00:30" });
+    expect(await at("2026-12-11")).toMatchObject({ "checkin:morning": "07:00", "checkin:evening": "22:00" }); // turno tolto a mano
+    expect(await at("2026-12-12")).toMatchObject({ "checkin:evening": "20:00" });
+    expect(await at("2026-12-17")).toMatchObject({ "checkin:morning": "07:00" }); // settimana senza turno
+    expect(await at("2026-12-14")).toMatchObject({ "checkin:morning": "07:00" }); // seconda settimana del giro: niente turno
+    expect(await at("2026-12-21")).toMatchObject({ "checkin:morning": "05:00" });
+    expect((await q("select evening_reminder_at('00:30') as t"))[0].t).toBe("23:30:00");
+    expect((await q("select evening_reminder_at('23:00') as t"))[0].t).toBe("22:30:00");
   });
   it("spento dall'atleta non arriva", async () => {
     await rows("athlete", `update reminder_settings set checkin_on = false, checkin_sent_on = null where user_id = '${ids.athlete}'`);
