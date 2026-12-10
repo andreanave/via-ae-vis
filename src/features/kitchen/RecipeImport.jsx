@@ -35,7 +35,12 @@ export default function RecipeImport({ initialText = "", onDraft }) {
         return;
       }
       const draft = parseRecipeText(rest || text, { title: link.current?.title || "" });
-      if (!draft.ingredients.length) { setError("Non trovo ingredienti con le dosi. Controlla che ci siano righe come «200 g di pollo»."); return; }
+      if (!draft.ingredients.length) {
+        // Succede quando la ricetta è nelle foto del carosello: si tengono nome e link, il resto si scrive a mano.
+        setNote("Nel testo non trovo ingredienti con le dosi: forse sono nelle foto del post. Ho tenuto il link, aggiungi ingredienti e passaggi a mano guardando il post.");
+        onDraft({ partial: true, title: link.current?.title || draft.title, source_url: url || link.current?.url || "" });
+        return;
+      }
       await finish(draft, url || link.current?.url || "", link.current);
     } catch (e) {
       setError(e.message || "Non sono riuscito a leggere la ricetta.");

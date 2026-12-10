@@ -77,7 +77,7 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
     setFoods(list => [...list, ...sure.map(x => toFood(x.food, x.grams))]);
     if (qb.length) setFree(v => [v.trim(), ...qb].filter(Boolean).join(", "));
     setPending(d.ingredients.filter(x => !x.food && x.grams > 0));
-    setFrom(d.from || "");
+    setFrom(`${d.from ? `Bozza letta da ${d.from}` : "Bozza letta dal testo"}: controlla nomi, grammi e passaggi.${d.steps?.length ? "" : " I passaggi non sono nel testo (spesso sono nelle foto del post): scrivili tu."}`);
     setImporting(false);
   };
   const setGrams = (i, g) => setFoods(list => list.map((f, j) => (j === i ? { ...f, grams: g } : f)));
@@ -113,7 +113,7 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
           {importing && <div className="import-body"><RecipeImport initialText={importText} onDraft={applyDraft} /></div>}
         </div>
       )}
-      {from && <p className="muted hint" style={{ margin: 0 }}>Bozza letta da {from}: controlla nomi, grammi e passaggi.</p>}
+      {from && <p className="muted hint" style={{ margin: 0 }}>{from}</p>}
       <label className="field"><span>Nome</span>
         <input className="input" value={title} maxLength={120} placeholder="Es. Pollo al curry con riso" onChange={e => setTitle(e.target.value)} /></label>
       <div className="chips" role="radiogroup" aria-label="Categoria">
