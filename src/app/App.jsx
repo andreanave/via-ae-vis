@@ -20,6 +20,7 @@ import TrainingHome from "../features/training/TrainingHome.jsx";
 import GymSession from "../features/training/GymSession.jsx";
 import MyWorkouts from "../features/training/MyWorkouts.jsx";
 import DigestPage from "../features/coach/DigestPage.jsx";
+import WorkoutRecap from "../features/training/WorkoutRecap.jsx";
 import WorkoutLog from "../features/training/WorkoutLog.jsx";
 import ProgramEditor from "../features/training/ProgramEditor.jsx";
 import ExerciseCatalog from "../features/training/ExerciseCatalog.jsx";
@@ -72,6 +73,7 @@ function Routed() {
         <Route path="/catalogo" element={<CatalogPage />} />
         <Route path="/allenamento" element={<TrainingHome />} />
         <Route path="/allenamento/seduta/:workoutId" element={<GymSession />} />
+        <Route path="/allenamento/riepilogo/:workoutId" element={<WorkoutRecap />} />
         <Route path="/allenamento/storico" element={<MyWorkouts />} />
         <Route path="/allenamento/registro/:workoutId" element={<WorkoutLog />} />
         <Route path="/messaggi" element={<Conversations />} />

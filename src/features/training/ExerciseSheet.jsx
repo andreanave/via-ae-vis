@@ -103,8 +103,20 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
           <li className="ios-row">
             <label className="ios-label" htmlFor="ex-bw">Corpo libero</label>
             <input id="ex-bw" type="checkbox" role="switch" className="ios-switch" disabled={readOnly} checked={Boolean(ex.bodyweight)}
-              onChange={e => set({ bodyweight: e.target.checked, load: e.target.checked && !ex.load ? "Corpo libero" : ex.load })} />
+              onChange={e => set({ bodyweight: e.target.checked, resistance: e.target.checked ? ex.resistance : false, load: e.target.checked && !ex.load ? "Corpo libero" : ex.load })} />
           </li>
+          {/* Corpo libero (Nave 10/12): zavorra in kg addosso (plank, trazioni) o resistenza scritta (Ab roller con elastico). */}
+          {ex.bodyweight && (
+            <li className="ios-row ex-extra-load">
+              <span className="ios-label" id="ex-extra-label">In più</span>
+              <div className="seg" role="radiogroup" aria-labelledby="ex-extra-label">
+                {[[false, "Zavorra in kg"], [true, "Resistenza"]].map(([v, label]) => (
+                  <button key={label} type="button" role="radio" className="seg-btn" disabled={readOnly}
+                    aria-checked={Boolean(ex.resistance) === v} aria-selected={Boolean(ex.resistance) === v} onClick={() => set({ resistance: v })}>{label}</button>
+                ))}
+              </div>
+            </li>
+          )}
         </ul>
 
         {/* L'approccio per primo, come nel riepilogo della riga e nell'app dell'atleta (Nave 10/12). */}

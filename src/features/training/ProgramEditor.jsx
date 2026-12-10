@@ -35,6 +35,10 @@ const newProgram = (athleteId, professionalId) => ({
 // Creatore di schede, rifatto il 5/12 sul modello delle app di allenamento per iPhone:
 // le sedute sono schede in alto, gli esercizi righe compatte da trascinare o scorrere,
 // ogni dettaglio si apre in un pannello. La scheda si salva dalla barra in basso.
+// Corpo libero dal catalogo; Ab roller sempre a corpo libero con resistenza (elastico), come deciso da Nave 10/12.
+const bodyweightOf = it => (/ab[ -]?roll/i.test(it.name || "") ? { bodyweight: true, resistance: true }
+  : { bodyweight: Boolean(it.bodyweight), resistance: false });
+
 export default function ProgramEditor({ embedded = false }) {
   const { id: athleteId } = useParams();
   const navigate = useNavigate();
@@ -134,15 +138,15 @@ export default function ProgramEditor({ embedded = false }) {
 
   const addPicked = (items, asSuperset) => updateExercises(list => {
     const added = items.map(it => ({
-      ...emptyExercise(), name: it.name, exercise_id: it.exercise_id, bodyweight: Boolean(it.bodyweight),
-      load: it.bodyweight ? "Corpo libero" : "",
+      ...emptyExercise(), name: it.name, exercise_id: it.exercise_id, ...bodyweightOf(it),
+      load: bodyweightOf(it).bodyweight ? "Corpo libero" : "",
     }));
     const all = [...list, ...added];
     const l = supersetLinks(list).concat(added.map((_, k) => asSuperset && k > 0));
     return relabel(all, l);
   });
   const replaceWith = ([it]) => updateExercises(list => list.map(e => (e.id === editing
-    ? { ...e, name: it.name, exercise_id: it.exercise_id, bodyweight: Boolean(it.bodyweight), video_url: "" } : e)));
+    ? { ...e, name: it.name, exercise_id: it.exercise_id, ...bodyweightOf(it), video_url: "" } : e)));
   const duplicateEx = id => updateExercises(list => {
     const i = list.findIndex(e => e.id === id);
     const copy = { ...structuredClone(list[i]), id: newId() };
