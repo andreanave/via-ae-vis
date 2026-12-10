@@ -447,7 +447,7 @@ export default function GymSession() {
                   );
                 })()}
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
-                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span className="c">{ex.bodyweight ? "Zavorra" : "kg"}</span><span className="c">Rip.</span><span /></div>
+                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
                   {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
                     const extra = i >= ex.sets;

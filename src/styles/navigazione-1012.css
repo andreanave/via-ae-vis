@@ -59,7 +59,7 @@
 .gym-top .icon-btn { margin-left: 0; }
 .gym-top .gym-status { margin-right: 0.25rem; }
 /* Intestazioni kg e Rip. centrate sopra i campi, come i numeri sotto. */
-.set-table .set-row.head .c { text-align: center; }
+.set-table .set-row.head > :nth-child(3), .set-table .set-row.head > :nth-child(4) { text-align: center; }
 /* Righe sotto la serie (RIR, "aggiunta in seduta", nota) tutte allo stesso rientro della colonna "Volta scorsa". */
 .set-table .set-sub, .set-extra-tag { margin-left: 0; padding-left: 32px; }
 .set-extra-tag { display: block; }
