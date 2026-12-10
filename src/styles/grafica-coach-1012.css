@@ -1,0 +1,84 @@
+/* Rifiniture grafiche delle schermate coach (Nave 10/12, screenshot da iPhone). Solo token esistenti. */
+
+/* Testi alternativi per schermi stretti: "Nuovo appuntamento" diventa "Appuntamento". */
+.narrow-only { display: none; }
+@media (max-width: 480px) {
+  .wide-only { display: none; }
+  .narrow-only { display: inline; }
+}
+
+/* Collegamenti › Gruppi Telegram: elenco compatto con ricerca e filtri. */
+.conn-groups-tools { display: grid; gap: 0.5rem; }
+.conn-groups-tools .search-pill { min-height: 48px; }
+.conn-groups-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.conn-groups-filters .chip { min-height: 40px; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; font-size: 0.88rem; }
+.conn-groups-filters .chip .num { opacity: 0.7; }
+.conn-groups { list-style: none; margin: 0; padding: 0; display: grid; }
+.conn-group-row { display: flex; align-items: center; gap: 0.65rem; min-height: 60px; padding: 0.45rem 0; border-top: 1px solid var(--border); }
+.conn-group-row:first-child { border-top: 0; }
+.conn-group-row .conn-group-name { flex: 1; min-width: 0; display: grid; gap: 0.05rem; }
+.conn-group-row .conn-group-name strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conn-group-row .conn-group-name small { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conn-group-row.st-code .conn-group-name small, .conn-group-row.st-check .conn-group-name small { white-space: normal; overflow-wrap: anywhere; }
+.conn-group-row > .btn, .conn-group-row .conn-group-actions .btn { flex: none; white-space: nowrap; }
+.conn-group-row .conn-group-actions { flex: none; }
+.conn-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+.conn-dot.st-on { background: var(--success); }
+.conn-dot.st-check, .conn-dot.st-code { background: var(--warning-dot); }
+.conn-card .btn.ghost.block { width: 100%; justify-content: center; min-height: 48px; }
+.conn-help p.small { margin: 0 0 0.5rem; }
+
+/* Ricette: la ricerca non sta più a cavallo della fascia verde e le categorie vanno a capo invece di tagliarsi. */
+.hf-flow.book > .hf-band:not(.flat) { margin-bottom: 0; padding-bottom: 1.4rem; }
+.book .book-search .input { background: var(--surface); border: 1px solid var(--border); }
+.kitchen.book > .book-cats, .kitchen .book > .book-cats { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; gap: 0.4rem; }
+.book > .book-cats .chip { min-height: 40px; white-space: nowrap; }
+
+/* Agenda: pulsanti su una riga, titoli che non vanno a capo male. */
+.agenda-quick > .btn { white-space: nowrap; }
+.section-head > .btn.link { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; }
+.section-head > .panel-title, .section-head > h2 { min-width: 0; }
+@media (max-width: 480px) {
+  .agenda-day { grid-template-columns: 46px minmax(0, 1fr); gap: 0.6rem; }
+  .agenda-day .appt { gap: 0.75rem; padding: 0.6rem 0.8rem; }
+  .agenda-day .appt-time { min-width: 0; font-size: 0.95rem; }
+}
+/* Gruppo da confermare: i due pulsanti vanno sotto il nome, così il nome resta leggibile. */
+.conn-group-row.st-check { flex-wrap: wrap; row-gap: 0.4rem; }
+.conn-group-row.st-check .conn-group-name { flex-basis: calc(100% - 1.5rem); }
+.conn-group-row.st-check .conn-group-actions { margin-left: calc(8px + 0.65rem); display: flex; gap: 0.4rem; }
+
+/* Catalogo esercizi: le zone vanno a capo; i gruppi (tanti) restano scorrevoli ma sfumano sul bordo, così si capisce che scorrono. */
+.ex-chips-scroll:not(.sub) { flex-wrap: wrap; overflow: visible; }
+.ex-chips-scroll.sub { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 2rem; }
+
+/* Modifica esercizio: recupero in una riga sola (minuti:secondi), approccio come menu. */
+.ex-rest-seg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; margin: 0 0 0.6rem; }
+.ex-rest-seg .seg-btn { min-height: 44px; padding: 0; font-size: 0.85rem; }
+.ex-rest-seg .seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+#ex-approach { max-width: 65%; color: var(--text); }
+
+/* Intolleranze e allergie: una riga compatta con «Modifica» a destra, come le righe iOS. */
+.diet-notes.compact { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; background: var(--surface); }
+.diet-notes.compact .diet-notes-text { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+.diet-notes.compact p { margin: 0; }
+.diet-notes.compact > .btn { flex: none; }
+.diet-notes.compact > .notice { flex-basis: 100%; margin: 0; }
+
+/* Testata dell'atleta sul telefono: avatar e nome affiancati, moduli su una riga, azioni piccole in fila. */
+@media (max-width: 600px) {
+  .athlete-band .athlete-head { flex-wrap: wrap; gap: 0.75rem; }
+  .athlete-band .avatar.xl { width: 48px; height: 48px; font-size: 1rem; flex: none; }
+  .athlete-band .athlete-head .page-head { min-width: 0 !important; }
+  .athlete-band .athlete-head .hf-date { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.68rem; }
+  .athlete-band h1 { font-size: 1.6rem !important; line-height: 1.15; }
+  .athlete-band .athlete-head-actions { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0.4rem; }
+  .athlete-band .athlete-head-actions::-webkit-scrollbar { display: none; }
+  .athlete-band .athlete-head-actions .btn { flex: none; min-height: 44px; padding: 0 0.85rem; font-size: 0.88rem; white-space: nowrap; gap: 0.4rem; }
+  .athlete-band .athlete-head-actions .btn svg { width: 18px; height: 18px; }
+}
+/* Sezioni della scheda atleta: sul telefono scorrono, la sfumatura a destra lo fa capire. */
+@media (max-width: 600px) {
+  .athlete-open .subnav { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
+  #ex-approach { margin-left: auto; }
+}

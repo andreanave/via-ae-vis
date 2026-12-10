@@ -35,13 +35,15 @@ export default function DietNotes({ athleteId, actorId, readOnly, onChange }) {
 
   if (!editing) {
     return (
-      <div className="diet-notes">
-        <div className="eyebrow">Intolleranze e allergie</div>
-        <p style={{ margin: "0.25rem 0" }}>{summary.length ? summary.join(" · ") : <span className="muted">Nessuna indicata.</span>}</p>
-        {notes.other && <p className="muted hint" style={{ margin: 0 }}>{notes.other}</p>}
+      <div className="diet-notes compact">
+        <div className="diet-notes-text">
+          <div className="eyebrow">Intolleranze e allergie</div>
+          <p>{summary.length ? summary.join(" · ") : <span className="muted">Nessuna indicata.</span>}</p>
+          {notes.other && <p className="muted hint">{notes.other}</p>}
+        </div>
         {error && <p className="notice error" role="alert">{error}</p>}
         {!readOnly && (
-          <button type="button" className="btn ghost" onClick={() => {
+          <button type="button" className="btn ghost sm" aria-label="Modifica intolleranze e allergie" onClick={() => {
             setForm({ lactose_intolerant: !!notes.lactose_intolerant, allergens: notes.allergens || [], other: notes.other || "" });
             setEditing(true);
           }}>Modifica</button>
