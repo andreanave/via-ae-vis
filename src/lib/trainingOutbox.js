@@ -58,6 +58,15 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
   const load = () => read(storage, KEY(athleteId), {});
   const save = data => write(storage, KEY(athleteId), data);
   const stamp = () => new Date().toISOString();
+  // Toglie una seduta dalla coda e dalla copia locale del registro (seduta eliminata).
+  const forgetIn = id => {
+    const data = load();
+    if (data[id]) { delete data[id]; save(data); }
+    const cached = read(storage, CACHE(athleteId), null);
+    if (cached && (cached.workouts || []).some(w => w.id === id)) {
+      write(storage, CACHE(athleteId), { ...cached, workouts: cached.workouts.filter(w => w.id !== id), sets: (cached.sets || []).filter(x => x.workout_id !== id) });
+    }
+  };
 
   // Un giro di invio. Una seduta resta in memoria finché è aperta, così le modifiche successive ripartono
   // complete; esce quando è chiusa e inviata, e non è cambiata nel frattempo. Se cambia durante l'invio
@@ -89,6 +98,9 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
           client.from("set_logs").select(SET_COLUMNS.join(", ")).eq("workout_id", id),
         ]);
         if (re1 || re2) throw re1 || re2;
+        // La seduta non c'è più sul server: è stata eliminata (dall'atleta su un altro telefono o dal coach,
+        // migrazione 20261210000100). Esce dalla coda e dalla copia sul telefono invece di ricomparire.
+        if (!sw?.length) { forgetIn(id); results.sent++; continue; }
         const now = load();
         if (JSON.stringify(now[id]) === JSON.stringify(entry)) {
           if (entry.workout.status === "in_progress") {
@@ -150,6 +162,8 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
       entry.dirty = true;
       save(data);
     },
+
+    forget: id => forgetIn(id),
 
     // Invia le sedute modificate, un invio alla volta (vedi sopra). Restituisce { sent, failed } del giro completo.
     flush(client) {

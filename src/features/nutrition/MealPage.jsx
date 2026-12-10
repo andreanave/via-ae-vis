@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, Calculator, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, partSwaps, timesChosen, weekStart, withParts } from "../../lib/dayPlan.js";
+import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
+import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { loadDayOverrides } from "../../lib/dayOverrides.js";
@@ -65,6 +66,8 @@ export default function MealPage() {
   const [part, setPart] = useState(null); // alimento di un'opzione composta da cambiare, nel foglio "Cambia"
   const [note, setNote] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [timesVersion, setTimesVersion] = useState(0);
   const [noteOf, setNoteOf] = useState(null); // nota del nutrizionista su un alimento, aperta dalla ⓘ
   const [draftNote, setDraftNote] = useState("");
   const [recipe, setRecipe] = useState(null);
@@ -111,7 +114,7 @@ export default function MealPage() {
       setNote(log?.note || "");
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
-  }, [actor.id, mealKey, today, otherDay, onlyLook]);
+  }, [actor.id, mealKey, today, otherDay, onlyLook, timesVersion]);
 
   const rules = useMemo(() => new Map((data?.plan?.content.frequencyRules || []).flatMap(r => r.appliesTo.map(k => [k, r.maxPerWeek]))), [data]);
 
@@ -189,7 +192,8 @@ export default function MealPage() {
   const resetChoices = () => persist(Object.fromEntries(Object.entries(choices).filter(([k]) => k === OTHER_DAY)));
 
   const p = macros;
-  const time = mealTime(meal, data.times);
+  // Il pasto di oggi con l'orario di oggi (spostato o scambiato solo per oggi, Nave 10/12).
+  const time = mealTime(meal, readOnly ? data.times : timesForDay(data.times, today));
   const skipped = log?.status === "skipped";
   const edited = Object.keys(choices).some(k => k !== OTHER_DAY);
   // Alternative già nel piano, frutta e verdura: specificano cosa hai mangiato, niente ricalcolo né avviso
@@ -209,6 +213,7 @@ export default function MealPage() {
       : { label: "Ho saltato questo pasto", icon: CircleSlash, onSelect: () => persist(choices, note, "skipped") },
     ...(mealTarget ? [{ label: composed ? "Modifica il pasto composto" : "Componi il pasto sul target", icon: Calculator, onSelect: () => setComposing(true) }] : []),
     { label: note ? "Modifica la nota" : "Nota per il coach", icon: MessageSquare, onSelect: () => { setDraftNote(note); setNoteOpen(true); } },
+    { label: "Cambia l'orario di oggi", icon: Clock, onSelect: () => setMoving(true) },
     ...(edited ? [{ label: "Torna al piano", icon: RotateCcw, onSelect: resetChoices }] : []),
   ];
   const components = composed ? composed.items.map(i => ({ name: i.name, qty: i.grams, unit: "g" })) : meal.groups.flatMap(g => chosen(g).components);
@@ -527,6 +532,12 @@ export default function MealPage() {
         )}
       </Sheet>
 
+      {/* Pasto fatto a un altro orario (Nave 10/12: spuntini scambiati): sposta o scambia solo per oggi. */}
+      {!readOnly && !actor.assisting && (
+        <TodayTimesSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={data.times || {}}
+          meals={data.todayType?.meals || []} content={data.plan?.content || null} focus={meal} training={false}
+          onChanged={() => setTimesVersion(v => v + 1)} />
+      )}
       <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title="Nota per il coach">
         <div className="stack">
           <p className="muted" style={{ margin: 0 }}>Scrivi cosa hai cambiato o mangiato al posto del pasto. Il coach la vede nel tuo diario.</p>

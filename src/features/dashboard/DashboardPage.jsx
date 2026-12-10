@@ -8,11 +8,11 @@ import { todayIso } from "../../lib/format.js";
 import { addDays, weekEndFor } from "../../lib/checkinMath.js";
 import { dayProgress } from "../../lib/dayReport.js";
 import { dailyPoints, weeklySeries, workoutsPerWeek } from "../../lib/progress.js";
-import { dayTypeFor } from "../../lib/fiber/planDay.js";
+import { foodDayState } from "../../lib/foodDay.js";
 import { upcomingDays } from "../../lib/trainingRotation.js";
 import { loadEntries, loadSettings, loadWeekly } from "../checkin/checkinApi.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
-import { loadMealLogs } from "../nutrition/mealLogApi.js";
+import { loadDayTimes, loadMealLogs } from "../nutrition/mealLogApi.js";
 import { useTrainingData } from "../training/useTrainingData.js";
 import { BarChart, LineChart } from "../progress/Charts.jsx";
 
@@ -42,21 +42,22 @@ export default function DashboardPage() {
       // La settimana del calendario, da lunedì a domenica (il check settimanale resta sul suo giorno di consegna).
       const start = addDays(today, -((new Date(`${today}T12:00:00`).getDay() + 6) % 7));
       const from = addDays(today, -7 * WEEKS);
-      const [entries, workouts, plan, logs, weekly] = await Promise.all([
+      const [entries, workouts, plan, logs, weekly, times] = await Promise.all([
         loadEntries(actor.id, from, today).catch(() => []),
         supabase.from("workout_logs").select("id, performed_on, status").eq("athlete_id", actor.id).gte("performed_on", from).then(r => r.data || []),
         loadActivePlan(actor.id).catch(() => null),
         loadMealLogs(actor.id, start, addDays(start, 6)).catch(() => []),
         loadWeekly(actor.id, weekEnd).catch(() => null),
+        loadDayTimes(actor.id).catch(() => ({})),
       ]);
-      if (active) setData({ today, config, weekEnd, start, entries, workouts, plan, logs, weekly });
+      if (active) setData({ today, config, weekEnd, start, entries, workouts, plan, logs, weekly, times });
     })().catch(() => active && setData({ failed: true }));
     return () => { active = false; };
   }, [actor.id]);
 
   const view = useMemo(() => {
     if (!data || data.failed) return null;
-    const { today, config, start, entries, workouts, plan, logs } = data;
+    const { today, config, start, entries, workouts, plan, logs, times } = data;
     const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
     const program = training.program;
     const overrides = training.overrides || [];
@@ -68,18 +69,15 @@ export default function DashboardPage() {
       const doneHere = workouts.some(w => w.performed_on === day && w.status === "done");
       const skippedHere = workouts.some(w => w.performed_on === day && w.status === "skipped");
       const train = doneHere ? "full" : skippedHere ? "skip" : !t || t.kind === "rest" ? "none" : future || day === today ? "todo" : "skip";
-      // Pasti: i pasti non segnati si danno per fatti dall'orario, quindi conta chi ne ha saltati.
-      const type = plan?.content ? dayTypeFor(plan.content, new Date(`${day}T12:00:00`), overrides) : null;
-      const planned = type?.meals?.length || 0;
-      const skipped = logs.filter(l => l.day === day && l.kind === "meal" && l.status === "skipped").length;
-      const food = !planned ? "none" : future ? "todo" : day === today ? (skipped ? "half" : "todo") : skipped ? (skipped >= planned ? "skip" : "half") : "full";
+      // Pasti: i pasti non segnati si danno per fatti dall'orario; oggi conta quelli già fatti.
+      const { food, planned, skipped, done } = foodDayState({ day, today, content: plan?.content, overrides, logs, times });
       // Check-in: mattino e sera con le voci obbligatorie.
       const r = entries.filter(e => e.day === day);
       const m = config ? dayProgress(config, r, "morning") : null, e = config ? dayProgress(config, r, "evening") : null;
       const parts = [m, e].filter(p => p && p.total > 0);
       const okParts = parts.filter(p => p.done).length;
       const check = !parts.length ? "none" : okParts === parts.length ? "full" : okParts ? "half" : future || day === today ? "todo" : "skip";
-      return { day, train, food, check, planned, skipped };
+      return { day, train, food, check, planned, skipped, done };
     });
     const doneTrain = rows.filter(r => r.train === "full").length;
     const plannedTrain = rows.filter(r => r.train !== "none").length;
@@ -109,7 +107,7 @@ export default function DashboardPage() {
   const dueLabel = data.weekEnd === data.today ? "oggi" : new Date(`${data.weekEnd}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long" });
   const lines = [
     view.hasTraining && ["train", "Allenamento", r => ({ full: "fatto", skip: "saltato", todo: "in programma", none: "riposo" })[r.train]],
-    view.hasFood && ["food", "Pasti", r => ({ full: "come da piano", half: `${r.skipped} saltati`, skip: "saltati", todo: "da fare", none: "—" })[r.food]],
+    view.hasFood && ["food", "Pasti", r => ({ full: "come da piano", half: r.skipped ? `${r.skipped} saltati` : `${r.done} di ${r.planned} fatti`, skip: "saltati", todo: "da fare", none: "—" })[r.food]],
     view.hasCheck && ["check", "Check-in", r => ({ full: "fatto", half: "a metà", skip: "mancante", todo: "da fare", none: "—" })[r.check]],
   ].filter(Boolean);
 
