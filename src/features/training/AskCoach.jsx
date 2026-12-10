@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, MessageSquarePlus, Send, Video } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { newId } from "../../lib/trainingOutbox.js";
@@ -65,6 +65,12 @@ export default function AskCoach({ athleteId, ex, workout, setsText }) {
 // così il coach vede il badge video sull'atleta e sa esercizio, seduta e serie senza cercarlo su Telegram.
 export function VideoSent({ athleteId, ex, workout, setsText }) {
   const [state, setState] = useState("idle"); // idle | sending | sent | error
+  // Il gruppo Telegram dell'atleta (Nave 10/12: per ora i video passano da lì): il link lo scrive il coach nella scheda atleta.
+  const [group, setGroup] = useState(null);
+  useEffect(() => {
+    supabase.from("care_links").select("telegram_url").eq("athlete_id", athleteId).eq("status", "active")
+      .contains("modules", ["training"]).limit(1).maybeSingle().then(({ data }) => setGroup(data?.telegram_url || null));
+  }, [athleteId]);
   const send = async () => {
     setState("sending");
     const { data: link } = await supabase.from("care_links").select("id").eq("athlete_id", athleteId)
@@ -77,10 +83,16 @@ export function VideoSent({ athleteId, ex, workout, setsText }) {
     });
     setState(error ? "error" : "sent");
   };
-  if (state === "sent") return <span className="set-note-btn ex-note-btn" role="status"><Check size={14} strokeWidth={1.75} aria-hidden="true" />Video segnalato al coach</span>;
+  const open = group && (
+    <a className="set-note-btn ex-note-btn" href={group} target="_blank" rel="noreferrer"><Send size={14} strokeWidth={1.5} aria-hidden="true" />Apri il gruppo Telegram</a>
+  );
+  if (state === "sent") return <>{open}<span className="set-note-btn ex-note-btn" role="status"><Check size={14} strokeWidth={1.75} aria-hidden="true" />Video segnalato al coach</span></>;
   return (
-    <button type="button" className="set-note-btn ex-note-btn" onClick={send} disabled={state === "sending"}>
-      <Video size={14} strokeWidth={1.5} aria-hidden="true" />{state === "error" ? "Non inviato, riprova" : "Ho mandato il video"}
-    </button>
+    <>
+      {open}
+      <button type="button" className="set-note-btn ex-note-btn" onClick={send} disabled={state === "sending"}>
+        <Video size={14} strokeWidth={1.5} aria-hidden="true" />{state === "error" ? "Non inviato, riprova" : "Ho mandato il video"}
+      </button>
+    </>
   );
 }

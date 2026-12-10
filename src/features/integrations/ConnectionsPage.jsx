@@ -5,6 +5,7 @@ import {
   calendarUrl, googleCalendarUrl, HEALTH_ENABLED, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
 } from "../../lib/connections.js";
 import Band from "../../ui/Band.jsx";
+import ReminderCard from "../reminders/ReminderCard.jsx";
 import { supabase } from "../../lib/supabase.js";
 import ConnectionStatus from "../master/ConnectionStatus.jsx";
 import {
@@ -343,6 +344,7 @@ export default function ConnectionsPage() {
       {!conns ? <p className="muted">Caricamento…</p> : (
         <div className="hf-cards">
           <PushCard />
+          <ReminderCard userId={actor.id} professional={isPro} />
           {/* ---------------------------------------------------------------- Telegram */}
           <section className="hf-card conn-card" aria-labelledby="conn-tg">
             <div className="conn-head">

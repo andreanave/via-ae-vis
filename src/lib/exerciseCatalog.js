@@ -1,54 +1,97 @@
-// Catalogo esercizi più snello (Nave 10/12): due livelli di categoria (zona › gruppo muscolare),
-// l'attrezzo come secondo filtro e una ricerca che ignora accenti, trattini e maiuscole.
-import { MUSCLE_GROUPS } from "./programEdit.js";
+// Catalogo esercizi più snello (Nave 10/12): due livelli di categorie (zona del corpo → gruppo muscolare),
+// attrezzo come secondo filtro, ricerca che non si ferma ad accenti e trattini, e avviso sui doppioni.
 
-export const MUSCLE_AREAS = [
-  ["Petto e spalle", ["Pettorali", "Deltoidi"]],
-  ["Schiena", ["Dorsali", "Upper-back", "Erettori spinali"]],
-  ["Braccia", ["Bicipiti", "Tricipiti", "Avambracci"]],
-  ["Gambe", ["Quadricipiti", "Ischiocrurali", "Glutei", "Adduttori coscia", "Abduttori coscia", "Polpacci", "Tibiali"]],
-  ["Core", ["Addominali", "Core"]],
+// Zone del corpo: raggruppano i 17 gruppi muscolari di Nave (nessuno resta fuori, lo controlla un test).
+export const AREAS = [
+  { name: "Gambe", groups: ["Quadricipiti", "Ischiocrurali", "Glutei", "Adduttori coscia", "Abduttori coscia", "Polpacci", "Tibiali"] },
+  { name: "Petto e spalle", groups: ["Pettorali", "Deltoidi"] },
+  { name: "Schiena", groups: ["Dorsali", "Upper-back", "Erettori spinali"] },
+  { name: "Braccia", groups: ["Bicipiti", "Tricipiti", "Avambracci"] },
+  { name: "Core", groups: ["Addominali", "Core"] },
 ];
-export const areaOf = group => MUSCLE_AREAS.find(([, gs]) => gs.includes(group))?.[0] || null;
+export const NO_GROUP = "Senza gruppo";
+export const areaOf = group => AREAS.find(a => a.groups.includes(group))?.name || NO_GROUP;
 
-export const EQUIPMENT = ["Bilanciere", "Manubri", "Cavi", "Macchina", "Corpo libero", "Kettlebell", "Elastici", "Altro"];
+export const EQUIPMENT = ["Bilanciere", "Manubri", "Cavi", "Macchina", "Multipower", "Corpo libero", "Kettlebell", "Elastici", "Altro"];
+
+// Testo confrontabile: minuscolo, senza accenti, trattini e simboli come spazi.
+export const normalize = text => String(text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .replace(/[^a-z0-9]+/g, " ").trim();
+
+// Attrezzo dedotto dal nome, per gli esercizi salvati prima del 10/12 e come proposta nel modulo.
 const GUESS = [
-  ["Cavi", /\bcav[oi]\b|\bcorda\b|pulley|cable/],
-  ["Manubri", /manubri|manubrio|dumbbell/],
-  ["Bilanciere", /bilanciere|barbell|\bez\b|trap.?bar/],
-  ["Kettlebell", /kettlebell|\bkb\b/],
-  ["Elastici", /elastic|banda|band\b/],
-  ["Macchina", /macchina|machine|leg.?press|pressa|smith|hack|pec.?deck|lat.?machine|pulldown|pull.?down|chest.?press|leg.?(curl|extension)|seated|seduto/],
-  ["Corpo libero", /corpo libero|trazion|pull.?up|chin.?up|dip\b|push.?up|piegament|plank|crunch|ab.?roller|affond|burpee/],
+  ["Multipower", /\b(multipower|smith)\b/],
+  ["Bilanciere", /\b(bilanciere|bilancere|barbell|ez)\b/],
+  ["Manubri", /\b(manubri|manubrio|dumbbell)\b/],
+  ["Kettlebell", /\bkettlebell\b/],
+  ["Elastici", /\b(elastico|elastici|band)\b/],
+  ["Cavi", /\b(cavo|cavi|cable|corda|maniglia)\b/],
+  ["Macchina", /\b(machine|macchina|pressa|press orizzontale|leg press|leg curl|leg extension|pull down|lat|pectoral|chest press|hack|pendulum)\b/],
+  ["Corpo libero", /\b(trazioni|plank|push up|piegamenti|dip|dips|ab roller|panca romana|hyperextension|crunch)\b/],
 ];
-export const normalize = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
-export const guessEquipment = name => GUESS.find(([, re]) => re.test(normalize(name)))?.[0] || null;
-export const equipmentOf = ex => ex?.equipment || (ex?.bodyweight ? "Corpo libero" : guessEquipment(ex?.name));
+export const guessEquipment = name => {
+  const n = normalize(name);
+  return GUESS.find(([, re]) => re.test(n))?.[0] || "";
+};
+export const equipmentOf = ex => ex.equipment || (ex.bodyweight ? "Corpo libero" : guessEquipment(ex.name)) || "";
 
-// Filtro del catalogo: ricerca su nome, gruppo e attrezzo (ogni parola deve esserci), poi zona, gruppo e attrezzo.
-export function filterCatalog(list, { query = "", area = null, group = null, equipment = null } = {}) {
+// Ricerca: tutte le parole devono comparire nel nome, nel gruppo, nella zona o nell'attrezzo ("panca manubri").
+const haystack = ex => normalize([ex.name, ex.muscle_group, areaOf(ex.muscle_group), equipmentOf(ex)].join(" "));
+export function searchExercises(list, query) {
   const words = normalize(query).split(" ").filter(Boolean);
-  return (list || []).filter(ex => {
-    if (group && ex.muscle_group !== group) return false;
-    if (area && areaOf(ex.muscle_group) !== area) return false;
-    if (equipment && equipmentOf(ex) !== equipment) return false;
-    if (!words.length) return true;
-    const text = normalize(`${ex.name} ${ex.muscle_group || ""} ${equipmentOf(ex) || ""}`);
-    return words.every(w => text.includes(w));
-  });
+  if (!words.length) return list;
+  return list.filter(ex => { const h = haystack(ex); return words.every(w => h.includes(w)); });
 }
 
-// Sezioni per gruppo muscolare nell'ordine della lista di Nave, "Senza gruppo" in fondo.
-export function catalogSections(list) {
-  const map = new Map();
+// Filtri e ordinamento del catalogo: zona, gruppo, attrezzo, solo con video; "gruppo" (sezioni), "nome" o "recenti".
+export function filterExercises(list, { query = "", area = "", group = "", equipment = "", video = false } = {}) {
+  return searchExercises(list, query).filter(ex =>
+    (!area || areaOf(ex.muscle_group) === area)
+    && (!group || (ex.muscle_group || NO_GROUP) === group)
+    && (!equipment || equipmentOf(ex) === equipment)
+    && (!video || Boolean(ex.video_url)));
+}
+
+const groupRank = g => { const i = AREAS.flatMap(a => a.groups).indexOf(g); return i < 0 ? 99 : i; };
+export function sortExercises(list, sort = "gruppo") {
+  const byName = (a, b) => a.name.localeCompare(b.name, "it");
+  if (sort === "recenti") return [...list].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || byName(a, b));
+  if (sort === "nome") return [...list].sort(byName);
+  // Per gruppo: nell'ordine delle zone, poi dei gruppi dentro la zona.
+  const zone = ex => { const i = AREAS.findIndex(a => a.name === areaOf(ex.muscle_group)); return i < 0 ? 99 : i; };
+  return [...list].sort((a, b) => zone(a) - zone(b) || groupRank(a.muscle_group) - groupRank(b.muscle_group) || byName(a, b));
+}
+
+// Sezioni per l'elenco ordinato per gruppo: [[gruppo, esercizi]].
+export function sections(list) {
+  const out = [];
   for (const ex of list) {
-    const g = ex.muscle_group || "Senza gruppo";
-    if (!map.has(g)) map.set(g, []);
-    map.get(g).push(ex);
+    const g = ex.muscle_group || NO_GROUP;
+    if (out.at(-1)?.[0] === g) out.at(-1)[1].push(ex);
+    else out.push([g, [ex]]);
   }
-  const order = [...MUSCLE_GROUPS, "Senza gruppo"];
-  const rank = g => (order.includes(g) ? order.indexOf(g) : order.length - 1.5);
-  return [...map.entries()]
-    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], "it"))
-    .map(([g, items]) => [g, items.sort((x, y) => x.name.localeCompare(y.name, "it"))]);
+  return out;
+}
+
+// Doppioni probabili: stesse parole importanti, con le desinenze tolte ("Affondi camminati" ≈ "Affondi in camminata").
+const STOP = new Set(["in", "con", "al", "alla", "allo", "ai", "agli", "alle", "a", "di", "da", "del", "della", "dei", "su", "sul", "sulla", "e", "il", "la", "le", "lo", "i", "gli", "per"]);
+const stems = name => new Set(normalize(name).split(" ").filter(w => w && !STOP.has(w)).map(w => (w.length > 4 ? w.slice(0, -2) : w)));
+export function similarity(a, b) {
+  const A = stems(a), B = stems(b);
+  if (!A.size || !B.size) return 0;
+  let common = 0;
+  for (const w of A) if (B.has(w)) common++;
+  return common / Math.max(A.size, B.size);
+}
+export const similarExercises = (list, name, excludeId = null) => (normalize(name).length < 3 ? [] : list
+  .filter(ex => ex.id !== excludeId && similarity(ex.name, name) >= 0.75)
+  .sort((a, b) => similarity(b.name, name) - similarity(a.name, name)));
+
+// Coppie di doppioni nel catalogo, per l'avviso in cima.
+export function duplicatePairs(list) {
+  const pairs = [];
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) if (similarity(list[i].name, list[j].name) >= 0.75) pairs.push([list[i], list[j]]);
+  }
+  return pairs;
 }

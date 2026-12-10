@@ -29,41 +29,48 @@ export const recLabel = s => (restLabel(s) ? `REC ${restLabel(s)}` : "");
 // Righe di serie (6/12): lo stesso esercizio può avere più righe, ciascuna con serie, ripetizioni, RIR e TUT propri,
 // es. 2 × 6-8 RIR 1 e poi 2 × 10-12 RIR 2. Si salvano nei dettagli per serie (set_details) con il numero di riga,
 // così l'app dell'atleta, che legge già la prescrizione serie per serie, non cambia formato.
+// Dal 10/12 la riga ha anche carico indicativo e nota (prima erano nel pannello "Imposta ogni serie", che ripeteva
+// le stesse cose serie per serie): un top set e un back-off sono due righe con carico diverso.
 const ROW_FIELDS = ["reps", "rir", "tempo"];
+const SET_FIELDS = ["load", "note"];
 export function exerciseRows(ex) {
   const sets = Math.max(1, Number(ex.sets) || 1);
   const rows = [];
   for (let i = 0; i < sets; i++) {
     const d = (ex.set_details || [])[i] || {};
     const v = { reps: d.reps || ex.reps || "", rir: d.rir || ex.rir || "", tempo: d.tempo || ex.tempo || "" };
-    const key = d.row ?? ROW_FIELDS.map(f => v[f]).join("|");
+    const extra = { load: d.load || undefined, note: d.note || undefined };
+    const key = d.row ?? [...ROW_FIELDS.map(f => v[f]), extra.load || "", extra.note || ""].join("|");
     const last = rows.at(-1);
     if (last && last.key === key) last.sets += 1;
-    else rows.push({ key, sets: 1, ...v });
+    else rows.push({ key, sets: 1, ...v, ...extra });
   }
   return rows.map(({ key, ...r }) => r); // eslint-disable-line no-unused-vars
 }
 
 // Scrive le righe sull'esercizio: serie totali, valori generali = prima riga, dettagli per serie con la riga.
-// Carico e nota scritti serie per serie restano dove sono.
+// Carico e nota: quelli della riga se la riga li porta (anche vuoti), altrimenti restano quelli scritti prima.
 export function applyRows(ex, rows) {
-  const clean = rows.map(r => ({ sets: Math.max(1, Number(r.sets) || 1), reps: r.reps || "", rir: r.rir || "", tempo: r.tempo || "" }));
+  const clean = rows.map(r => ({ ...r, sets: Math.max(1, Number(r.sets) || 1), reps: r.reps || "", rir: r.rir || "", tempo: r.tempo || "" }));
   const total = clean.reduce((n, r) => n + r.sets, 0);
   const first = clean[0] || { reps: "", rir: "", tempo: "" };
   const details = [];
   clean.forEach((r, k) => {
     for (let j = 0; j < r.sets; j++) {
-      const old = { ...((ex.set_details || [])[details.length] || {}) };
-      ROW_FIELDS.forEach(f => delete old[f]);
-      delete old.row;
-      details.push(clean.length > 1 ? { ...old, row: k, ...Object.fromEntries(ROW_FIELDS.map(f => [f, r[f]])) } : old);
+      const old = (ex.set_details || [])[details.length] || {};
+      const d = clean.length > 1 ? { row: k, ...Object.fromEntries(ROW_FIELDS.map(f => [f, r[f]])) } : {};
+      for (const f of SET_FIELDS) {
+        const value = f in r ? r[f] : old[f];
+        if (value) d[f] = value;
+      }
+      details.push(d);
     }
   });
   const used = details.some(d => Object.values(d).some(v => v !== "" && v != null));
   return { sets: total, reps: first.reps, rir: first.rir, tempo: first.tempo, set_details: used ? details : [] };
 }
 
-const rowText = r => [`${r.sets} × ${r.reps || "—"}`, r.rir && `RIR ${r.rir}`, r.tempo && `TUT ${r.tempo}`].filter(Boolean).join(" ");
+const rowText = r => [`${r.sets} × ${r.reps || "—"}`, r.load && `@ ${r.load}`, r.rir && `RIR ${r.rir}`, r.tempo && `TUT ${r.tempo}`].filter(Boolean).join(" ");
 
 // L'approccio va sempre per primo (Nave 10/12), il recupero in fondo con "REC":
 // "Carico fisso · 3 × 6-8 · RIR 2 · TUT 3-1-1 · REC 2 min 30 s";
@@ -71,7 +78,7 @@ const rowText = r => [`${r.sets} × ${r.reps || "—"}`, r.rir && `RIR ${r.rir}`
 export function exerciseSummary(ex) {
   const rows = exerciseRows(ex);
   const parts = ex.load ? [ex.load] : [];
-  parts.push(rows.length > 1 ? rows.map(rowText).join(" + ") : `${Number(ex.sets) || 1} × ${ex.reps || "—"}`);
+  parts.push(rows.length > 1 ? rows.map(rowText).join(" + ") : `${Number(ex.sets) || 1} × ${ex.reps || "—"}${rows[0]?.load ? ` @ ${rows[0].load}` : ""}`);
   if (rows.length === 1 && ex.rir) parts.push(`RIR ${ex.rir}`);
   if (rows.length === 1 && ex.tempo) parts.push(`TUT ${ex.tempo}`);
   const rest = recLabel(ex.rest_seconds);

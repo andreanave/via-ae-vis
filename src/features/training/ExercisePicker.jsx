@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { groupCatalog } from "../../lib/programEdit.js";
-import { MUSCLE_AREAS, equipmentOf, filterCatalog, normalize } from "../../lib/exerciseCatalog.js";
+import { AREAS, NO_GROUP, areaOf, equipmentOf, searchExercises } from "../../lib/exerciseCatalog.js";
 
 // Scelta degli esercizi dalla libreria del coach (5/12, come le app che usa Nave):
 // gruppi muscolari, poi gli esercizi del gruppo; la ricerca scavalca i gruppi.
@@ -16,9 +16,9 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
 
   const groups = useMemo(() => groupCatalog(catalog), [catalog]);
   const q = query.trim().toLowerCase();
-  // Ricerca tollerante (Nave 10/12): accenti, trattini e più parole, anche su muscolo e attrezzo.
+  // Ricerca che ignora accenti e trattini e cerca anche gruppo e attrezzo ("curl cavo", "leg press").
   const list = q
-    ? filterCatalog(catalog, { query })
+    ? searchExercises(catalog, query)
     : group ? (groups.find(([g]) => g === group)?.[1] || []) : null;
 
   const close = () => { setQuery(""); setGroup(null); setPicked([]); setSuperset(false); onClose(); };
@@ -27,7 +27,7 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
     setPicked(p => (p.some(x => x.key === item.key) ? p.filter(x => x.key !== item.key) : [...p, item]));
   };
   const asItem = c => ({ key: c.id, name: c.name, exercise_id: c.id, bodyweight: c.bodyweight });
-  const free = q && !catalog.some(c => normalize(c.name) === normalize(q)) ? { key: `libero:${q}`, name: query.trim(), exercise_id: null, bodyweight: false } : null;
+  const free = q && !catalog.some(c => c.name.toLowerCase() === q) ? { key: `libero:${q}`, name: query.trim(), exercise_id: null, bodyweight: false } : null;
   const isPicked = key => picked.some(x => x.key === key);
 
   return (
@@ -42,12 +42,10 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
           <button type="button" className="ios-back" onClick={() => setGroup(null)}><ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />Gruppi</button>
         )}
 
-        {!list && groups.length === 0 && (
-          <ul className="ios-group"><li className="ios-row muted">La libreria è vuota: scrivi il nome dell'esercizio qui sopra.</li></ul>
-        )}
-        {/* Gruppi raccolti per zona del corpo (Nave 10/12): meno righe da scorrere. */}
-        {!list && [...MUSCLE_AREAS, ["Altro", null]].map(([area, members]) => {
-          const inArea = groups.filter(([g]) => (members ? members.includes(g) : !MUSCLE_AREAS.some(([, m]) => m.includes(g))));
+        {/* Gruppi divisi per zona del corpo (10/12): due livelli, come nel catalogo. */}
+        {!list && groups.length === 0 && <ul className="ios-group"><li className="ios-row muted">La libreria è vuota: scrivi il nome dell'esercizio qui sopra.</li></ul>}
+        {!list && [...AREAS.map(a => a.name), NO_GROUP].map(area => {
+          const inArea = groups.filter(([g]) => areaOf(g) === area);
           if (!inArea.length) return null;
           return (
             <div key={area}>
@@ -74,7 +72,7 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
               return (
                 <li key={c.id}>
                   <button type="button" className="ios-row" aria-pressed={multi ? isPicked(it.key) : undefined} onClick={() => choose(it)}>
-                    <span className="ios-label">{c.name}{(q ? [c.muscle_group, equipmentOf(c)] : [equipmentOf(c)]).filter(Boolean).length > 0 && <small>{(q ? [c.muscle_group, equipmentOf(c)] : [equipmentOf(c)]).filter(Boolean).join(" · ")}</small>}</span>
+                    <span className="ios-label">{c.name}<small>{[q && c.muscle_group, equipmentOf(c)].filter(Boolean).join(" · ")}</small></span>
                     {multi && <span className={`ios-tick${isPicked(it.key) ? " on" : ""}`} aria-hidden="true">{isPicked(it.key) && <Check size={14} strokeWidth={3} />}</span>}
                   </button>
                 </li>

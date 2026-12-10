@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
-import { groupBlocks, previousSets, repsOutOfRange, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
+import { groupBlocks, previousSets, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
+import { progressionFor, repsCheck, repsGoal, rmMethod } from "../../lib/progression.js";
 import { unlockAudio, useWakeLock } from "../../lib/gymSignals.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
 import { useTrainingData } from "./useTrainingData.js";
@@ -15,7 +16,7 @@ import { warmupSets } from "../../lib/warmup.js";
 import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
-import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
 import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
 import { blockMethod, methodById } from "../../lib/trainingMethods.js";
@@ -51,6 +52,14 @@ export default function GymSession() {
   const [infoOpen, setInfoOpen] = useState({});
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [step, setStep] = useState(null);
+  // Proposte di aumento del carico accettate ("yes") o rifiutate ("no") in questa seduta, per esercizio.
+  const progKey = `vav.progressione.${workoutId}`;
+  const [progChoice, setProgChoiceState] = useState(() => { try { return JSON.parse(localStorage.getItem(progKey) || "{}"); } catch { return {}; } });
+  const setProgChoice = (exId, value) => setProgChoiceState(cur => {
+    const next = { ...cur, [exId]: value };
+    try { localStorage.setItem(progKey, JSON.stringify(next)); } catch { /* solo in memoria */ }
+    return next;
+  });
   const timer = useRef(null);
   const readOnly = actor.assisting || entry?.workout?.status === "done";
 
@@ -92,6 +101,20 @@ export default function GymSession() {
   const w = entry.workout;
   const findIn = (sets, ex, i) => Object.values(sets || {}).find(s => !s.deleted && s.session_exercise_id === ex.id && s.set_index === i);
   const findSet = (ex, i) => findIn(entry.sets, ex, i);
+  const prevOf = ex => previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
+  // Valori proposti per una serie: quelli dell'ultima seduta, con l'aumento di carico se l'atleta l'ha accettato.
+  // Metodo RM (Nave 10/12): dalla seconda serie lo stesso peso della prima di oggi.
+  const propose = (ex, i, prev = prevOf(ex)) => {
+    const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+    const prog = progChoice[ex.id] === "yes" ? progressionFor(ex, prev) : null;
+    let load = prog?.loads[i] ?? sug.load;
+    if (rmMethod(ex) && i > 0 && i < ex.sets) {
+      const first = findSet(ex, 0);
+      const firstLoad = first?.load != null && first.load !== "" ? first.load : (prog?.loads[0] ?? suggestedSet(prev, 0, { bodyweight: ex.bodyweight }).load);
+      if (firstLoad != null) load = firstLoad;
+    }
+    return { load, reps: sug.reps };
+  };
 
   const writeSet = (ex, i, patch) => {
     if (readOnly) return;
@@ -135,8 +158,7 @@ export default function GymSession() {
     const patch = { done_at: wasDone ? null : new Date().toISOString() };
     if (!wasDone) {
       unlockAudio();
-      const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
-      const suggested = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+      const suggested = propose(ex, i);
       // Un campo svuotato di proposito resta vuoto: la proposta vale solo per i campi mai toccati.
       if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
       if (!current?.repsTouched && (current?.reps == null || current?.reps === "")) patch.reps = suggested.reps;
@@ -238,8 +260,7 @@ export default function GymSession() {
     if (!upcoming) return "fine della seduta";
     const { ex, i } = upcoming;
     const saved = findSet(ex, i);
-    const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
-    const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+    const sug = propose(ex, i);
     const load = saved?.load ?? sug.load;
     const reps = saved?.reps ?? sug.reps ?? setTarget(ex, i).reps;
     const values = [load != null && `${num(load)} kg`, reps !== "" && reps != null && `${reps}`].filter(Boolean).join(" × ");
@@ -295,7 +316,9 @@ export default function GymSession() {
             </div>
           )}
           {block.items.map(ex => {
-            const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
+            const prev = prevOf(ex);
+            const prog = readOnly ? null : progressionFor(ex, prev);
+            const rm = rmMethod(ex);
             const info = catalog[ex.exercise_id];
             const video = ex.video_url || info?.video_url;
             return (
@@ -344,7 +367,7 @@ export default function GymSession() {
                 {ex.warmup_sets > 0 && !ex.bodyweight && (() => {
                   // Carico allenante: quello scritto nella prima serie, altrimenti quello proposto dall'ultima seduta.
                   const first = findSet(ex, 0);
-                  const work = first?.load ?? suggestedSet(prev, 0, { bodyweight: ex.bodyweight }).load;
+                  const work = first?.load ?? propose(ex, 0, prev).load;
                   const saved = w.warmups?.[ex.id] || [];
                   const ramp = warmupSets(work, ex.warmup_sets);
                   // Righe già toccate o confermate restano come le ha lasciate l'atleta, anche se il carico allenante cambia.
@@ -385,6 +408,35 @@ export default function GymSession() {
                   );
                 })()}
 
+                {rm && (
+                  <p className="rm-hint muted">
+                    Serie target: stesso carico in tutte le serie, ognuna fino al cedimento (le ripetizioni scendono, va bene così).
+                    {rm.rm ? ` Si sale quando nella prima serie arrivi a ${rm.rm + 5}.` : ""}
+                  </p>
+                )}
+                {prog && (() => {
+                  const choice = progChoice[ex.id];
+                  const kg = v => `${num(v)} kg`;
+                  if (choice === "no") return (
+                    <p className="prog-done muted">Carico della volta scorsa. <button type="button" className="btn link" onClick={() => setProgChoice(ex.id, "yes")}>Usa {kg(prog.to)}</button></p>
+                  );
+                  if (choice === "yes") return (
+                    <p className="prog-done muted"><ArrowUp size={14} strokeWidth={2} aria-hidden="true" />Carico aumentato a {kg(prog.to)}. <button type="button" className="btn link" onClick={() => setProgChoice(ex.id, "no")}>Torna a {kg(prog.from)}</button></p>
+                  );
+                  return (
+                    <div className="prog-card" role="note" aria-label={`Proposta: ${kg(prog.to)}`}>
+                      <span className="prog-icon" aria-hidden="true"><ArrowUp size={18} strokeWidth={2} /></span>
+                      <div className="prog-text">
+                        <strong>Prova {kg(prog.to)} <span className="num">(+{num(prog.step)})</span>{prog.partial ? ` nella serie ${Object.keys(prog.loads).map(n => Number(n) + 1).join(" e ")}` : ""}</strong>
+                        <span>{prog.reason}</span>
+                      </div>
+                      <div className="prog-actions">
+                        <button type="button" className="btn sm" onClick={() => setProgChoice(ex.id, "yes")}>Usa {kg(prog.to)}</button>
+                        <button type="button" className="btn ghost sm" onClick={() => setProgChoice(ex.id, "no")}>Tengo {kg(prog.from)}</button>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
                   <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
                   {rowsOf(ex).map((i, _, all) => {
@@ -397,7 +449,7 @@ export default function GymSession() {
                     // Il riscaldamento non ha obiettivi della scheda: niente avvisi su ripetizioni, RIR o TUT.
                     const target = warm ? { reps: "", load: "", rir: "", note: "", tempo: "" } : setTarget(ex, i);
                     const prevSet = prev?.sets.find(p => p.set_index === i);
-                    const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+                    const sug = propose(ex, i, prev);
                     const id = `set-${ex.id}-${i}`;
                     const done = Boolean(s?.done_at);
                     const isNext = nextSet && nextSet.ex.id === ex.id && nextSet.i === i;
@@ -405,7 +457,8 @@ export default function GymSession() {
                     const loadSaved = s?.loadText ?? num(s?.load);
                     const loadSuggested = !done && !readOnly && !s?.loadTouched && loadSaved === "" && sug.load != null;
                     const repsSuggested = !done && !readOnly && !s?.repsTouched && s?.reps == null && sug.reps != null;
-                    const outOfRange = repsOutOfRange(s?.reps, target.reps);
+                    const outOfRange = warm ? null : repsCheck(ex, i, s?.reps);
+                    const goal = warm ? "" : repsGoal(ex, i);
                     return (
                       <div key={i} className={`set${done ? " done" : ""}${isNext ? " next" : ""}${extra ? " extra" : ""}${warm ? " warm" : ""}`}>
                         <SetSwipe done={done} disabled={readOnly} onToggle={() => complete(ex, i, block.items)}>
@@ -414,14 +467,14 @@ export default function GymSession() {
                           <span className="num set-prev">{prevSet ? `${num(prevSet.load) || "0"} × ${prevSet.reps ?? "—"}` : "—"}</span>
                           <input id={`${id}-load`} className={`input gym-input${loadSuggested ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
                             aria-label={`${ex.bodyweight ? "Zavorra" : "Carico"} serie ${i + 1} in kg${loadSuggested ? ", proposto dall'ultima seduta" : ""}`}
-                            placeholder={ex.bodyweight ? "0" : target.load || "–"}
+                            placeholder={ex.bodyweight ? "0" : (warm ? "" : ex.set_details?.[i]?.load) || "–"}
                             value={loadSuggested ? num(sug.load) : loadSaved}
                             enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
                           <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
-                            aria-label={`Ripetizioni serie ${i + 1}${target.reps ? `, obiettivo ${target.reps}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
+                            aria-label={`Ripetizioni serie ${i + 1}${goal === "max" ? ", più che puoi con lo stesso peso" : goal ? `, obiettivo ${goal}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
                             aria-describedby={outOfRange ? `${id}-warn` : undefined}
-                            placeholder={target.reps || "–"}
+                            placeholder={goal || "–"}
                             value={repsSuggested ? String(sug.reps) : s?.reps ?? ""}
                             enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { repsTouched: true, reps: v === "" ? null : Number(v) }); }} />
