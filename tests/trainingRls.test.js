@@ -171,6 +171,15 @@ describe("gruppo muscolare degli esercizi", () => {
   });
 });
 
+describe("attrezzo degli esercizi (10/12)", () => {
+  it("il coach lo imposta da una lista chiusa; un altro professionista non tocca il suo catalogo", async () => {
+    const [ex] = await rows("coach", `insert into exercises (owner_id, name, equipment) values ('${ids.coach}', 'Rematore', 'Manubri') returning id, equipment`);
+    expect(ex.equipment).toBe("Manubri");
+    await expect(rows("coach", `update exercises set equipment = 'Trave' where id = '${ex.id}'`)).rejects.toThrow();
+    expect(await rows("other", `update exercises set equipment = 'Cavi' where id = '${ex.id}' returning id`)).toHaveLength(0);
+  });
+});
+
 describe("eliminare una seduta registrata (10/12)", () => {
   const w1 = uuid(201), w2 = uuid(202), s1 = uuid(211);
   const insertWorkout = id => rows("athlete", `insert into workout_logs (id, athlete_id, performed_on, status) values ('${id}', '${ids.athlete}', '2026-12-09', 'done')
