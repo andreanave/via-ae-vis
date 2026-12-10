@@ -11,6 +11,8 @@ const fromMinutes = m => {
 };
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const plusDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+// Etichette corte: "Giorni della settimana" andava su due righe nel selettore (Nave 10/12, spazi uniformi).
+const KIND_LABELS = { days: "Giorni", shift: "Turno", period: "Periodo" };
 const NAMES = { days: "Sabato", shift: "Turno mattina", period: "Ferie" };
 const HINTS = {
   days: "Per i giorni della settimana con orari diversi, per esempio il sabato con l'allenamento al mattino.",
@@ -66,9 +68,9 @@ export default function VariantSheet({ open, onClose, variant = null, rows = [],
       <form className="stack move-training variant-sheet" onSubmit={save}>
         {!variant && (
           <div className="seg variant-kind" role="radiogroup" aria-label="Quando cambiano gli orari">
-            {Object.entries(VARIANT_KINDS).map(([k, label]) => (
+            {Object.keys(VARIANT_KINDS).map(k => (
               <button key={k} type="button" role="radio" className="seg-btn" aria-checked={draft.kind === k}
-                onClick={() => set({ kind: k, days: k === "days" ? [6] : k === "shift" ? WORKDAYS : [], from: k === "period" ? draft.from || todayIso() : draft.from })}>{label}</button>
+                onClick={() => set({ kind: k, days: k === "days" ? [6] : k === "shift" ? WORKDAYS : [], from: k === "period" ? draft.from || todayIso() : draft.from })}>{KIND_LABELS[k]}</button>
             ))}
           </div>
         )}
@@ -149,15 +151,18 @@ export default function VariantSheet({ open, onClose, variant = null, rows = [],
 
         {state === "problem" && problem && <p className="error" role="alert" style={{ margin: 0 }}>{problem}</p>}
         {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
+        {!readOnly && variant && (
+          <div className="ios-group">
+            <button type="button" className="ios-row danger variant-delete" disabled={state === "saving"} onClick={remove}>
+              <Trash2 size={18} strokeWidth={2} aria-hidden="true" />Elimina questi orari
+            </button>
+          </div>
+        )}
         {!readOnly && (
-          <>
+          // Salva resta sempre in fondo al foglio, a portata di pollice, anche con la lista lunga.
+          <div className="variant-actions">
             <button type="submit" className="btn lg block" disabled={state === "saving"}>{state === "saving" ? "Salvo…" : "Salva questi orari"}</button>
-            {variant && (
-              <button type="button" className="btn block variant-delete" disabled={state === "saving"} onClick={remove}>
-                <Trash2 size={16} aria-hidden="true" />Elimina
-              </button>
-            )}
-          </>
+          </div>
         )}
       </form>
     </Sheet>

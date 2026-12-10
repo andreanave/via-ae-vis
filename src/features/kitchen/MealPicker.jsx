@@ -1,18 +1,18 @@
 import { useState } from "react";
-import { Check, ChevronDown, ChevronRight, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import Menu from "../../ui/Menu.jsx";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { shortDay } from "../../lib/kitchen/planDays.js";
 import { activeDays, moveOne, slotChoice, splitPlan } from "../../lib/kitchen/selection.js";
 import { avoidSummary, optionAvoided } from "../../lib/kitchen/avoid.js";
 import { weeklyMenu } from "../../lib/kitchen/weeklyMenu.js";
-import Stepper from "../../ui/Stepper.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 
 // Scelta dei pasti per meal prep e spesa: prima quali pasti (chip), poi per ognuno i giorni e, aprendolo,
 // l'alimento di ogni riga dal menu a tendina con la quantità. La prima riga della dieta è la proposta.
-export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null }) {
+export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null, title = "Quali pasti", note = null }) {
   const [open, setOpen] = useState(null);
   const [allOpen, setAllOpen] = useState(null); // riga di cui mostrare anche le alternative non usate
   const set = (key, patch) => onChange({ ...selection, [key]: { ...selection[key], ...patch } });
@@ -69,13 +69,23 @@ export default function MealPicker({ content, start, days, slots, selection, onC
 
   return (
     <div className="mp">
-      <div className="mp-meals" role="group" aria-label="Quali pasti">
+      <div className="mp-bar">
+        <h3 className="ios-header">{title}</h3>
+        {chosen.length > 0 && (
+          <Menu label="Scelta degli alimenti" icon={SlidersHorizontal} buttonClass="icon-btn mp-menu" items={[
+            { label: "Meno alimenti", hint: "Ripete gli stessi alimenti: spesa più corta", icon: Sparkles, onSelect: fewer },
+            { label: "Prima riga della dieta", hint: "Torna agli alimenti proposti dal piano", icon: RotateCcw, onSelect: reset },
+          ]} />
+        )}
+      </div>
+      {note}
+      <div className="mp-meals" role="group" aria-label={title}>
         {meals.map(m => {
           const n = countOf(m);
           const all = m.slots.reduce((t, s) => t + s.days.length, 0);
           return (
             <button key={m.id} type="button" className="chip" aria-pressed={n > 0} onClick={() => toggleMeal(m)}>
-              {n > 0 && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}{m.name} <span className="num">{n > 0 ? n : all}</span>
+              <span className="mp-meal-name">{m.name}</span><span className="num">{n > 0 ? n : all}</span>
             </button>
           );
         })}
@@ -183,12 +193,6 @@ export default function MealPicker({ content, start, days, slots, selection, onC
           </div>
         </section>
       ))}
-      {chosen.length > 0 && (
-        <div className="mp-tools below">
-          <button type="button" className="chip" onClick={fewer}><Sparkles size={14} strokeWidth={2} aria-hidden="true" />Meno alimenti</button>
-          <button type="button" className="chip" onClick={reset}>Prima riga della dieta</button>
-        </div>
-      )}
     </div>
   );
 }

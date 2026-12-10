@@ -24,20 +24,35 @@
 .variant-sheet .move-meal .ios-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .variant-reset { flex: none; width: 44px; height: 44px; display: inline-grid; place-items: center; margin-right: -0.4rem; border-radius: 50%; color: var(--text-2); }
 
-/* Elimina: contorno e testo rossi su fondo neutro, leggibile in tutti e due i temi (era rosa pieno con testo rosso). */
-.variant-sheet .btn.variant-delete, :root[data-theme="dark"] .variant-sheet .btn.variant-delete {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 52px;
-  background: transparent; border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); box-shadow: none; color: var(--danger); font-weight: 600;
-}
-.btn.variant-delete:active { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+/* Elimina: riga rossa in un gruppo a sé, come nelle Impostazioni di iOS. */
+.variant-sheet .ios-row.variant-delete { justify-content: center; gap: 0.5rem; min-height: 52px; font-weight: 600; color: var(--danger); }
+
+/* Spazi uniformi (Nave 10/12): un solo passo verticale tra i blocchi del foglio, niente margini sparsi. */
+.variant-sheet.stack { gap: 1.25rem; }
+.variant-sheet > * { margin: 0; }
+.variant-sheet .field { display: grid; gap: 0.4rem; }
+.variant-sheet .variant-days { display: grid; gap: 0.6rem; margin: 0; padding: 0; border: 0; }
+.variant-sheet .variant-days > legend { margin-bottom: 0.6rem; }
+.variant-sheet .variant-quick { gap: 0 1.25rem; margin-top: -0.25rem; }
+.variant-sheet .variant-days > .hint { margin-top: -0.6rem !important; }
+.variant-sheet .variant-kind .seg-btn { white-space: nowrap; }
+/* Salva sempre in fondo al foglio, a portata di pollice. */
+.variant-actions { position: sticky; bottom: -1.5rem; z-index: 2; margin: 0 -1.25rem -1.5rem; padding: 0.75rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 1rem); }
 
 /* Meal prep e spesa: prima scegli i pasti, poi una riga per gruppo di giorni con gli alimenti. */
-.mp-meals { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.mp-meals .chip { display: inline-flex; align-items: center; gap: 0.35rem; }
-.mp-meals .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; margin: 0.6rem 0 0.25rem; }
+.mp-bar .ios-header { margin: 0 1rem; }
+.mp > .hint, .mp > .notice { margin: 0 0 0.6rem; }
+.mp-menu { width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--text-2); }
+/* Pasti in due colonne della stessa larghezza: nome a sinistra, porzioni a destra. */
+.mp-meals { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.mp-meals .chip { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; border-radius: 14px; padding: 0 1rem; text-align: left; }
+.mp-meal-name { min-width: 0; line-height: 1.2; padding: 0.4rem 0; }
+.mp-meals .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 :root[data-theme="dark"] .mp-meals .chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
-.mp-meals .chip .num { font-size: 0.8rem; opacity: 0.75; }
-.mp-meal-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0.9rem 1rem 0.4rem; }
+.mp-meals .chip .num { flex: none; font-size: 0.85rem; opacity: 0.7; }
+.mp-meal-head { display: flex; align-items: baseline; justify-content: space-between; margin: 1.25rem 1rem 0.4rem; }
 .mp-meal-head h4 { margin: 0; font-size: 0.8rem; font-weight: 500; text-transform: uppercase; color: var(--text-2); }
 .mp-meal-head span { font-size: 0.8rem; color: var(--text-2); }
 .mp-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 56px; padding: 0.6rem 1rem; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
@@ -49,8 +64,12 @@
 .mp-days { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .mp-days > small { width: 100%; color: var(--text-2); }
 .mp-days .chip[aria-pressed="false"] { opacity: 0.6; text-decoration: line-through; }
-.mp-tools.below { margin-top: 0.6rem; }
 .mp-empty { padding: 1rem; color: var(--text-2); text-align: center; }
 .kitchen .ios-details > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0.6rem 1rem 0.2rem;
   font-size: 0.8rem; font-weight: 500; text-transform: uppercase; color: var(--text-2); cursor: pointer; list-style: none; }
 .kitchen .ios-details > summary::-webkit-details-marker { display: none; }
+/* Meal prep: stesso passo tra le sezioni; il pulsante resta sopra la barra delle schede. */
+.kitchen .mp-foods { gap: 0.75rem; padding: 0.25rem 1rem 1rem; }
+.kitchen .mp-days { gap: 0.5rem; }
+.kitchen .sticky-actions.mp-cta { position: sticky; bottom: calc(4.9rem + env(safe-area-inset-bottom)); z-index: 3; padding: 0.75rem 0;
+  background: linear-gradient(to bottom, transparent, var(--bg) 0.75rem); }

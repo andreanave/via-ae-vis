@@ -70,9 +70,7 @@ function NewPrep({ k, actor }) {
         </div>
       </div>
 
-      <h3 className="ios-header">Cosa prepari</h3>
-      <AvoidNote k={k} />
-      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
+      <MealPicker title="Cosa prepari" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
       {days > 3 && <p className="hint">Oltre i 3 giorni carne e cereali cotti è meglio congelarli: te lo segno sui contenitori.</p>}
 
       {prep.items.length > 0 && (
@@ -102,7 +100,7 @@ function NewPrep({ k, actor }) {
       {portions.length > 0 && prep.items.length === 0 && <p className="muted">In questi pasti non c'è niente da cuocere.</p>}
       {error && <div className="notice error" role="alert">{error}</div>}
       {!actor.assisting && (
-        <div className="sticky-actions end-actions">
+        <div className="sticky-actions mp-cta">
           <button type="button" className="btn lg" style={{ flex: 1 }} disabled={busy || !prep.items.length} onClick={save}>
             Inizio a cucinare{portions.length ? ` · ${portions.length} ${portions.length === 1 ? "contenitore" : "contenitori"}` : ""}
           </button>
