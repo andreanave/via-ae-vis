@@ -18,6 +18,8 @@ import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
 import { ArrowLeft, ArrowRight, ArrowUp, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
+import useMinuteTick from "../../ui/useMinuteTick.js";
+import { setVolume } from "../../lib/monthReport.js";
 import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
 import { blockMethod, methodById } from "../../lib/trainingMethods.js";
 
@@ -40,11 +42,20 @@ const focusNext = e => {
 };
 
 // Seduta in palestra: funziona senza rete, salva ogni serie sul telefono e la invia appena può.
+// "42 min" oppure "1 h 05": dall'inizio della seduta a ora (o alla fine, se è chiusa).
+function durationText(w) {
+  if (!w.started_at) return "—";
+  const end = w.finished_at ? new Date(w.finished_at) : new Date();
+  const min = Math.max(0, Math.round((end - new Date(w.started_at)) / 60000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}
+
 export default function GymSession() {
   const { workoutId } = useParams();
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
+  useMinuteTick(); // la durata in cima si aggiorna ogni minuto
   const { outbox } = data;
   const [entry, setEntry] = useState(() => outbox.get(workoutId));
   const [rest, setRestState] = useState(readRest);
@@ -285,6 +296,12 @@ export default function GymSession() {
         <TimerSettingsButton />
       </div>
       <div className="progress thin" role="img" aria-label={`${doneCount} serie su ${totalSets}`}><span style={{ "--value": `${totalSets ? Math.round((doneCount / totalSets) * 100) : 0}%` }} /></div>
+      {/* Durata, volume e serie fatte, come in cima al registro di Hevy (Nave 10/12). */}
+      <dl className="gym-stats" aria-label="Seduta finora">
+        <div><dt>Durata</dt><dd className="num">{durationText(w)}</dd></div>
+        <div><dt>Volume</dt><dd className="num">{Math.round(Object.values(entry.sets).filter(s => !s.deleted && s.done_at && (s.kind || "work") === "work").reduce((t, s) => t + setVolume(s), 0)).toLocaleString("it-IT")} kg</dd></div>
+        <div><dt>Serie</dt><dd className="num">{doneCount}<span className="muted">/{totalSets}</span></dd></div>
+      </dl>
       {data.offline && <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync()} />}
       {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} />}
       {!session && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
@@ -210,6 +210,13 @@ export default function TrainingHome() {
                 <Link to="/allenamento/storico?vista=esercizi" className="ios-row rc-all">
                   <ChartLine size={18} strokeWidth={1.75} aria-hidden="true" />
                   <span className="day-field-label">Storico per esercizio</span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                </Link>
+              </li>
+              <li>
+                <Link to="/allenamento/mese" className="ios-row rc-all">
+                  <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="day-field-label">Report del mese</span>
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                 </Link>
               </li>

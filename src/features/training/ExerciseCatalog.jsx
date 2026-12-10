@@ -3,11 +3,13 @@ import { useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { loadCatalog } from "./trainingApi.js";
-import { Check, ChevronRight, Dumbbell, ExternalLink, Plus, Search, Settings2, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronRight, Dumbbell, ExternalLink, PlayCircle, Plus, Search, Settings2, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import GymSheet from "./GymSheet.jsx";
 import { loadGymMarks, loadGyms, setGymMark } from "./gymApi.js";
 import { countMarks, filterByGym, gymStatus, nextMark } from "../../lib/gyms.js";
 import Band from "../../ui/Band.jsx";
+import FilterMenu from "../../ui/FilterMenu.jsx";
+import BodyFigure from "../../ui/BodyFigure.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { AREAS, EQUIPMENT, NO_GROUP, areaOf, duplicatePairs, equipmentOf, filterExercises, guessEquipment, sections, similarExercises, sortExercises } from "../../lib/exerciseCatalog.js";
 
@@ -133,6 +135,15 @@ function ExerciseForm({ open, editing, initial, catalog, onClose, onSaved, owner
   );
 }
 
+// Attrezzatura in un menu a due livelli (Nave 10/12, come i filtri delle app da palestra).
+const EQUIPMENT_MENU = [
+  { value: "Corpo libero" },
+  "-",
+  { label: "Pesi liberi", children: [{ value: "Bilanciere" }, { value: "Manubri" }, { value: "Kettlebell" }] },
+  { label: "Macchine e cavi", children: [{ value: "Macchina" }, { value: "Cavi" }, { value: "Multipower" }] },
+  { label: "Altri", children: [{ value: "Elastici" }, { value: "Altro" }] },
+];
+
 // Catalogo esercizi del professionista: si riusa in tutte le schede.
 // 10/12: zone e gruppi a due livelli, attrezzo, solo con video, ordinamento e avviso sui doppioni.
 export default function ExerciseCatalog() {
@@ -144,7 +155,6 @@ export default function ExerciseCatalog() {
   const [equipment, setEquipmentFilter] = useState("");
   const [video, setVideo] = useState(false);
   const [sort, setSort] = useState("gruppo");
-  const [moreOpen, setMoreOpen] = useState(false);
   const [editing, setEditing] = useState(null); // null | "new" | id
   const [initial, setInitial] = useState(blank);
   const readOnly = actor.assisting;
@@ -186,6 +196,7 @@ export default function ExerciseCatalog() {
   const dups = useMemo(() => duplicatePairs(all), [all]);
   const filtersOn = [area, group, equipment, video, gymOn && gymFilter].filter(Boolean).length;
   const reset = () => { setArea(""); setGroup(""); setEquipmentFilter(""); setVideo(false); setQuery(""); setGymFilter(""); };
+  const eqOption = o => ({ value: o.value, label: o.value, count: all.filter(e => equipmentOf(e) === o.value).length });
   const countIn = a => all.filter(e => areaOf(e.muscle_group) === a).length;
 
   const row = ex => {
@@ -250,15 +261,21 @@ export default function ExerciseCatalog() {
             {markError && <div className="notice error" role="alert">{markError}</div>}
           </>
         )}
-        <div className="ex-chips-scroll" role="radiogroup" aria-label="Zona del corpo">
-          <button type="button" role="radio" className="chip" aria-checked={!area} aria-pressed={!area} onClick={() => { setArea(""); setGroup(""); }}>Tutti</button>
+        <div className="ex-chips-scroll ex-zones" role="radiogroup" aria-label="Zona del corpo">
+          <button type="button" role="radio" className="zone-tile" aria-checked={!area} aria-pressed={!area} onClick={() => { setArea(""); setGroup(""); }}>
+            <BodyFigure zone="" /><span>Tutti <span className="num muted">{all.length}</span></span>
+          </button>
           {AREAS.map(a => (
-            <button key={a.name} type="button" role="radio" className="chip" aria-checked={area === a.name} aria-pressed={area === a.name}
-              onClick={() => { setArea(area === a.name ? "" : a.name); setGroup(""); }}>{a.name} <span className="num muted">{countIn(a.name)}</span></button>
+            <button key={a.name} type="button" role="radio" className="zone-tile" aria-checked={area === a.name} aria-pressed={area === a.name}
+              onClick={() => { setArea(area === a.name ? "" : a.name); setGroup(""); }}>
+              <BodyFigure zone={a.name} /><span>{a.name} <span className="num muted">{countIn(a.name)}</span></span>
+            </button>
           ))}
           {countIn(NO_GROUP) > 0 && (
-            <button type="button" role="radio" className="chip" aria-checked={area === NO_GROUP} aria-pressed={area === NO_GROUP}
-              onClick={() => { setArea(area === NO_GROUP ? "" : NO_GROUP); setGroup(""); }}>Senza gruppo <span className="num muted">{countIn(NO_GROUP)}</span></button>
+            <button type="button" role="radio" className="zone-tile" aria-checked={area === NO_GROUP} aria-pressed={area === NO_GROUP}
+              onClick={() => { setArea(area === NO_GROUP ? "" : NO_GROUP); setGroup(""); }}>
+              <BodyFigure zone="" /><span>Senza gruppo <span className="num muted">{countIn(NO_GROUP)}</span></span>
+            </button>
           )}
         </div>
         {area && area !== NO_GROUP && (
@@ -269,26 +286,13 @@ export default function ExerciseCatalog() {
           </div>
         )}
         <div className="ex-toolbar">
-          <button type="button" className={`btn ghost sm${equipment || video ? " on" : ""}`} aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)}>
-            <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />Attrezzo e video{equipment || video ? ` · ${[equipment, video && "con video"].filter(Boolean).join(", ")}` : ""}
+          <FilterMenu label="Attrezzatura" icon={SlidersHorizontal} anyLabel="Qualsiasi attrezzatura" value={equipment} onChange={setEquipmentFilter}
+            options={EQUIPMENT_MENU.map(o => (o === "-" ? o : o.children ? { ...o, children: o.children.map(eqOption) } : eqOption(o)))} />
+          <button type="button" className={`fm-btn${video ? " on" : ""}`} aria-pressed={video} onClick={() => setVideo(v => !v)}>
+            <PlayCircle size={16} strokeWidth={1.75} aria-hidden="true" /><span>Con video</span>
           </button>
-          <div className="seg" role="radiogroup" aria-label="Ordina">
-            {SORTS.map(([k, label]) => (
-              <button key={k} type="button" role="radio" className="seg-btn" aria-checked={sort === k} aria-selected={sort === k} onClick={() => setSort(k)}>{label}</button>
-            ))}
-          </div>
+          <FilterMenu compact label="Ordina" icon={ArrowUpDown} value={sort} onChange={setSort} options={SORTS.map(([value, label]) => ({ value, label }))} />
         </div>
-        {moreOpen && (
-          <div className="ex-more">
-            <div className="ios-chips" role="radiogroup" aria-label="Attrezzo">
-              {EQUIPMENT.map(eq => (
-                <button key={eq} type="button" role="radio" className="chip" aria-checked={equipment === eq} aria-pressed={equipment === eq}
-                  onClick={() => setEquipmentFilter(equipment === eq ? "" : eq)}>{eq}</button>
-              ))}
-            </div>
-            <label className="inline-check"><input type="checkbox" className="check" checked={video} onChange={e => setVideo(e.target.checked)} />Solo con video</label>
-          </div>
-        )}
         {(filtersOn > 0 || query) && (
           <p className="muted ex-count" role="status">
             {shown.length} di {all.length} esercizi
