@@ -19,7 +19,7 @@
 .conn-group-row .conn-group-name { flex: 1; min-width: 0; display: grid; gap: 0.05rem; }
 .conn-group-row .conn-group-name strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conn-group-row .conn-group-name small { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.conn-group-row.st-code .conn-group-name small { white-space: normal; }
+.conn-group-row.st-code .conn-group-name small, .conn-group-row.st-check .conn-group-name small { white-space: normal; overflow-wrap: anywhere; }
 .conn-group-row > .btn, .conn-group-row .conn-group-actions .btn { flex: none; white-space: nowrap; }
 .conn-group-row .conn-group-actions { flex: none; }
 .conn-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
