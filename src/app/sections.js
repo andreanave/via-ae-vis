@@ -19,6 +19,7 @@ export const ATHLETE_SECTIONS = [
     { to: "/allenamento", label: "Allenamento", icon: Dumbbell },
     { to: "/allenamento/storico", label: "Le mie sedute", icon: History },
     { to: "/allenamento/storico?vista=esercizi", label: "I miei esercizi", hint: "Storico e record per esercizio", icon: ListOrdered },
+    { to: "/allenamento/mese", label: "Report del mese", hint: "Allenamenti, volume e giorni del mese", icon: CalendarRange },
   ] },
   { tab: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition", pages: [
     { to: "/alimentazione", label: "Il tuo piano", icon: UtensilsCrossed },

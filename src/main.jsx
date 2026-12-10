@@ -33,6 +33,7 @@ import "./styles/rotazione-1012.css";
 import "./styles/ricerca-alimenti-1012.css";
 import "./styles/palestre-1012.css";
 import "./styles/riepilogo-1012.css";
+import "./styles/vetro.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import { BRAND } from "./config/brand.js";

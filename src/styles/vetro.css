@@ -1,0 +1,292 @@
+/* Stile "vetro" (Nave, 10/12): moderno, in stile Apple, senza l'aria da grafica generata.
+   Riferimenti: HubFit, Hevy e le app native iOS. La palette resta quella di sempre (carta, antracite,
+   verde bosco); cambiano i materiali:
+   - barra in basso, pulsanti tondi, menu e pannelli in vetro sfocato con un filo di luce sul bordo;
+   - fascia in cima che sfuma nello sfondo invece di finire con uno scalino;
+   - schede più tonde con una luce leggera in alto, niente quadratini colorati dietro le icone;
+   - pulsanti e filtri a capsula, numeri nel font di sistema con cifre tabellari (niente monospazio).
+   Caricato per ultimo: prevale su tutti gli altri fogli. Nessuna classe rinominata. */
+:root {
+  /* Il monospazio dava l'aria "da terminale": i numeri restano tabellari ma nel font di sistema. */
+  --font-mono: var(--font);
+  --glass: rgb(255 255 255 / 0.62);
+  --glass-strong: rgb(255 255 255 / 0.78);
+  --glass-fill: rgb(120 120 128 / 0.12);
+  --glass-edge: inset 0 0.5px 0 rgb(255 255 255 / 0.9), inset 0 0 0 0.5px rgb(255 255 255 / 0.5);
+  --glass-line: 0 0 0 0.5px rgb(20 20 19 / 0.08);
+  --glass-drop: 0 12px 32px -14px rgb(20 20 19 / 0.28);
+  --glass-blur: blur(28px) saturate(1.8);
+  --card-light: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 60%);
+  --card-radius: 26px;
+  --radius-lg: 24px;
+  --pill: 999px;
+}
+:root[data-theme="dark"] {
+  --glass: rgb(44 44 42 / 0.55);
+  --glass-strong: rgb(40 40 38 / 0.72);
+  --glass-fill: rgb(120 120 128 / 0.22);
+  --glass-edge: inset 0 0.5px 0 rgb(255 255 255 / 0.16), inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
+  --glass-line: 0 0 0 0.5px rgb(0 0 0 / 0.5);
+  --glass-drop: 0 16px 40px -16px rgb(0 0 0 / 0.75);
+  --card-light: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0) 55%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass: rgb(44 44 42 / 0.55);
+    --glass-strong: rgb(40 40 38 / 0.72);
+    --glass-fill: rgb(120 120 128 / 0.22);
+    --glass-edge: inset 0 0.5px 0 rgb(255 255 255 / 0.16), inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
+    --glass-line: 0 0 0 0.5px rgb(0 0 0 / 0.5);
+    --glass-drop: 0 16px 40px -16px rgb(0 0 0 / 0.75);
+    --card-light: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0) 55%);
+  }
+}
+
+/* ------------------------------------------------------------------ Titoli */
+h1, .hf-band h1 { font-weight: 700; letter-spacing: -0.035em; }
+.page-head h1 { font-size: 2.1rem; }
+h2 { font-weight: 600; letter-spacing: -0.025em; }
+.eyebrow, .hf-date { letter-spacing: 0.04em; }
+
+/* ------------------------------------------------------------------ Fascia in cima: sfuma nello sfondo */
+.hf-band {
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgb(255 255 255 / 0.12), transparent 55%),
+    linear-gradient(180deg, var(--accent) 0, var(--accent) calc(100% - 5rem), color-mix(in srgb, var(--accent) 45%, var(--bg)) calc(100% - 2.25rem), var(--bg) 100%);
+}
+.hf-band.flat {
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgb(255 255 255 / 0.12), transparent 55%),
+    linear-gradient(180deg, var(--accent) 0, var(--accent) 55%, var(--bg) 100%);
+  padding-bottom: 2.25rem;
+}
+
+/* ------------------------------------------------------------------ Materiale vetro */
+.tabbar, .menu-pop, .profile-pop, .avatar-btn, .icon-btn.on-band, .hf-back, .seg,
+.content.athlete-content:has(.hf-page) .home-profile .avatar-btn {
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+
+/* Barra in basso: capsula di vetro sospesa, voce attiva in una pillola incassata */
+.tabbar {
+  background: var(--glass); border: 0;
+  box-shadow: var(--glass-edge), var(--glass-line), var(--glass-drop);
+}
+.tabbar a { border-radius: var(--pill); }
+.tabbar a.active { background: rgb(20 20 19 / 0.07); color: var(--accent); }
+.tabbar a.active svg { background: none; color: var(--accent); }
+:root[data-theme="dark"] .tabbar a.active { background: rgb(0 0 0 / 0.38); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.05); }
+:root[data-theme="dark"] .tabbar a.active svg { color: var(--accent); }
+
+/* Pulsanti tondi (profilo, menu, indietro): vetro chiaro sopra la fascia */
+.avatar-btn, .content.athlete-content:has(.hf-page) .home-profile .avatar-btn, .icon-btn.on-band {
+  border: 0; border-radius: 50%;
+  background: color-mix(in srgb, var(--on-accent) 16%, transparent); color: var(--on-accent);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.35), inset 0 0 0 0.5px rgb(255 255 255 / 0.18), 0 6px 16px -8px rgb(0 0 0 / 0.4);
+  font-family: var(--font); font-weight: 600; letter-spacing: 0;
+}
+.avatar-btn { width: 46px; height: 46px; }
+.icon-btn.on-band { width: 46px; height: 46px; }
+.hf-back {
+  border-radius: var(--pill); padding: 0 1rem 0 0.6rem;
+  background: color-mix(in srgb, var(--on-accent) 14%, transparent);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.3), inset 0 0 0 0.5px rgb(255 255 255 / 0.15);
+}
+.icon-btn { border-radius: 50%; }
+.round-btn { border: 0; background: var(--glass-fill); box-shadow: var(--glass-edge); }
+
+/* Menu a comparsa e profilo: lastra di vetro, voci alte, separatori sottili */
+.menu-pop, .profile-pop {
+  border: 0; border-radius: 24px; padding: 8px;
+  background: var(--glass-strong);
+  box-shadow: var(--glass-edge), var(--glass-line), 0 24px 60px -18px rgb(0 0 0 / 0.45);
+}
+.menu-pop button, .profile-pop a, .profile-pop button { min-height: 48px; border-radius: 16px; padding: 0.45rem 0.9rem; font-size: 1.02rem; }
+.menu-pop hr { height: 0.5px; margin: 6px 12px; background: var(--ios-sep); }
+:root[data-theme="dark"] .menu-pop hr { background: var(--ios-sep); }
+
+/* Pannelli dal basso: vetro spesso, angoli ampi */
+.sheet {
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8);
+  border: 0; border-radius: 34px 34px 0 0;
+  box-shadow: var(--glass-edge), 0 -10px 50px -20px rgb(0 0 0 / 0.45);
+}
+.sheet-backdrop { background: rgb(0 0 0 / 0.32); }
+@media (min-width: 900px) { .sheet { border-radius: 34px 0 0 34px; } }
+
+/* ------------------------------------------------------------------ Schede */
+.card, .hf-card, .agenda-side {
+  border-radius: var(--card-radius);
+  background: var(--card-light), var(--surface);
+  box-shadow: var(--glass-edge), var(--shadow-card);
+}
+.ios-group { border-radius: 20px; background: var(--card-light), var(--surface); box-shadow: var(--glass-edge), var(--shadow-card); }
+/* Le schede che salgono sopra la fascia sono vetro: lasciano intravedere il colore dietro. */
+.hf-cards > .hf-card:first-child, .hf-cards > .card:first-child {
+  background: var(--card-light), color-mix(in srgb, var(--surface) 80%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+
+/* Icone delle intestazioni: niente quadratini colorati, solo il tratto */
+.hf-head-icon, .hf-head-icon.alt { width: 22px; height: 30px; background: none; color: var(--text-2); border-radius: 0; }
+.panel-title > svg:first-child { padding: 0; background: none; color: var(--text-2); }
+:root[data-theme="dark"] .hf-head-icon { color: var(--text-2); }
+
+/* Scheda "In corso" / "Oggi": icona in un cerchio di vetro, freccia in un pulsante pieno */
+.now-icon, .rc-today-main .now-icon { border-radius: 50%; background: var(--glass-fill); color: var(--text); box-shadow: var(--glass-edge); }
+.now-go { border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.3), 0 6px 14px -8px var(--accent); }
+
+/* ------------------------------------------------------------------ Pulsanti e capsule */
+.btn { border-radius: var(--pill); font-weight: 600; }
+.btn:not(.secondary):not(.ghost):not(.link):not(.danger) {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 60%);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.35), 0 8px 18px -12px var(--accent);
+}
+.btn.secondary { background: var(--glass-fill); box-shadow: var(--glass-edge); }
+.btn.ghost { background: var(--glass-fill); border-color: transparent; box-shadow: var(--glass-edge); }
+.chip { border-radius: var(--pill); border: 0; background: var(--glass-fill); box-shadow: var(--glass-edge); }
+.chip.on, .chips .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.3); }
+
+/* Controllo a segmenti: capsula di vetro con il cursore in rilievo */
+.seg { border-radius: var(--pill); background: var(--glass-fill); box-shadow: var(--glass-edge); }
+.seg-btn, .seg.seg-3 .seg-btn { border-radius: var(--pill); }
+.seg.seg-3 { border-radius: var(--pill); }
+.seg-btn[aria-selected="true"], .seg-btn[aria-pressed="true"] {
+  background: var(--surface); box-shadow: var(--glass-edge), 0 3px 10px -4px rgb(0 0 0 / 0.25);
+}
+:root[data-theme="dark"] .seg-btn[aria-selected="true"], :root[data-theme="dark"] .seg-btn[aria-pressed="true"] { background: rgb(255 255 255 / 0.14); }
+
+/* Campi: capsule morbide */
+.input { border-radius: 16px; background: var(--glass-fill); }
+.input:focus { background: var(--surface); border-color: var(--accent); }
+.ios-search { border-radius: var(--pill); min-height: 44px; background: var(--glass-fill); }
+
+@media (prefers-reduced-transparency: reduce) {
+  .tabbar, .menu-pop, .profile-pop, .sheet { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Tema scuro: la fascia resta verde profondo (non salvia) ma sfuma anche lei nello sfondo. */
+:root[data-theme="dark"] .hf-band {
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgb(255 255 255 / 0.07), transparent 55%),
+    linear-gradient(180deg, #1f4033 0, #1f4033 calc(100% - 5rem), color-mix(in srgb, #1f4033 45%, var(--bg)) calc(100% - 2.25rem), var(--bg) 100%);
+}
+:root[data-theme="dark"] .hf-band.flat {
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgb(255 255 255 / 0.07), transparent 55%),
+    linear-gradient(180deg, #1f4033 0, #1f4033 55%, var(--bg) 100%);
+}
+/* Il cerchio del profilo sta fuori dalla fascia: colori fissi chiari quando c'è la fascia dietro,
+   vetro neutro altrimenti. */
+.content.athlete-content:has(.hf-band) .home-profile .avatar-btn { color: #f4f3ef; background: rgb(255 255 255 / 0.14); }
+.content.athlete-content:not(:has(.hf-band)) .home-profile .avatar-btn { color: var(--text); background: var(--glass); box-shadow: var(--glass-edge), var(--glass-line); }
+
+/* Tutti i pulsanti a capsula (anche quelli che usavano --r-btn) */
+:root { --r-btn: 999px; }
+/* Striscia dei prossimi giorni: capsule verticali in vetro, oggi pieno */
+.rc-days > .rc-day { border-radius: 22px; background: var(--glass-fill); box-shadow: var(--glass-edge); border: 0; }
+.rc-days > .rc-day.today { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.3); }
+.rc-days > .rc-day.today * { color: inherit; }
+
+/* Niente a capo (Nave, 10/12): le file di chip, filtri e giorni stanno su una riga sola.
+   Se non ci stanno scorrono di lato, con una sfumatura sul bordo che fa capire che c'è dell'altro. */
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .kitchen-away .chips, .recipe-editor .chips) {
+  flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  padding-block: 2px; padding-right: 1.5rem;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
+}
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips)::-webkit-scrollbar { display: none; }
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .kitchen-away .chips, .recipe-editor .chips) > * { flex: none; scroll-snap-align: start; }
+.chip, .seg-btn, .btn, .tag, .badge { white-space: nowrap; }
+.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg-btn { flex: 1 0 auto; }
+/* I sette giorni della settimana: sette colonne uguali, sempre su una riga */
+.weekdays, .pe-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; flex-wrap: nowrap; }
+.weekdays > *, .pe-days > * { min-width: 0; padding-inline: 0; justify-content: center; }
+
+/* Righe di dettaglio: vanno a capo tra un pezzo e l'altro (keepTogether in src/ui/text.js) invece di finire con i puntini */
+.pe-text small, .rc-program-ex { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: pretty; }
+/* Titoli grandi: si stringono un poco quando accanto ci sono dei pulsanti, e vanno a capo bilanciati */
+h1, h2, .hf-band h1 { text-wrap: balance; }
+.hf-band:has(.hf-actions) h1 { font-size: clamp(1.55rem, 7.2vw, 2rem); }
+
+/* ------------------------------------------------------------------ Filtri a menu di vetro con sottomenu */
+.fm-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0 0.9rem; flex: none;
+  border: 0; border-radius: var(--pill); background: var(--glass-fill); box-shadow: var(--glass-edge);
+  color: var(--text); font: 600 0.9rem var(--font); white-space: nowrap; cursor: pointer;
+}
+.fm-btn.on, .fm-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.3); }
+.fm-btn svg:last-child:not(:first-child) { opacity: 0.6; }
+.fm-pop { max-height: min(70vh, 520px); overflow-y: auto; }
+.fm-level { display: grid; animation: fm-in 220ms var(--spring) both; }
+@keyframes fm-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+.fm-pop .fm-item, .fm-pop .fm-back { justify-content: flex-start; gap: 0.6rem; }
+.fm-pop .fm-item .menu-text, .fm-pop .fm-back .menu-text { flex: 1; min-width: 0; }
+.fm-check { width: 18px; flex: none; display: grid; place-items: center; color: var(--accent); }
+:root[data-theme="dark"] .fm-check { color: var(--text); }
+.fm-count { color: var(--text-2); font-size: 0.88rem; }
+.fm-back { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .fm-level { animation: none; } }
+.ex-toolbar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.ex-toolbar::-webkit-scrollbar { display: none; }
+.ex-toolbar .seg { margin-left: auto; flex: none; }
+
+/* ------------------------------------------------------------------ Zone del corpo con la figura */
+.ex-zones { display: flex; gap: 0.5rem; }
+.zone-tile {
+  flex: none; display: inline-flex; align-items: center; gap: 0.55rem; min-height: 56px; padding: 0.35rem 1rem 0.35rem 0.6rem;
+  border: 0; border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge);
+  color: var(--text); font: 600 0.92rem var(--font); white-space: nowrap; cursor: pointer;
+}
+.zone-tile[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.zone-tile .num { font-weight: 500; margin-left: 0.15rem; }
+.body-fig { flex: none; }
+.body-fig .bf-base { fill: currentColor; opacity: 0.22; }
+.body-fig .bf-on { fill: var(--accent); }
+:root[data-theme="dark"] .body-fig .bf-on { fill: #a9c7b6; }
+
+/* ------------------------------------------------------------------ Durata, volume e serie della seduta */
+.gym-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0; }
+.gym-stats > div { display: grid; gap: 0.1rem; padding: 0.6rem 0.8rem; border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge); min-width: 0; }
+.gym-stats dt { font-size: 0.75rem; color: var(--text-2); font-weight: 500; }
+.gym-stats dd { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gym-stats dd .muted { font-weight: 500; font-size: 0.9rem; }
+
+/* ------------------------------------------------------------------ Report del mese */
+.month-report .hf-band .hf-title-row { align-items: center; }
+.mr-nav { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+.mr-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.mr-tile { gap: 0.15rem; padding: 1rem 1.1rem; }
+.mr-label { font-size: 0.85rem; color: var(--text-2); font-weight: 500; }
+.mr-tile strong { font-size: 1.6rem; letter-spacing: -0.03em; line-height: 1.15; white-space: nowrap; }
+.mr-tile small { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-up { color: var(--success); font-weight: 700; }
+.mr-down { color: var(--danger); font-weight: 700; }
+.mr-streak { color: var(--text); font-weight: 600; gap: 0.3rem; }
+.mr-streak svg { color: var(--c-protein, #e08a3c); }
+.mr-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; text-align: center; }
+.mr-dow { font-size: 0.72rem; color: var(--text-2); font-weight: 500; padding-bottom: 0.25rem; }
+.mr-day { display: grid; place-items: center; aspect-ratio: 1; max-height: 44px; margin: 0 auto; width: 100%; max-width: 44px; border-radius: 50%; font-size: 0.92rem; font-weight: 500; }
+.mr-day.on { background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.3); }
+.mr-day.today:not(.on) { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mr-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.mr-bars li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 2.25rem; align-items: center; gap: 0.6rem; }
+.mr-bar-name { font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-bar { height: 10px; border-radius: 5px; background: var(--glass-fill); overflow: hidden; }
+.mr-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.mr-bar-n { text-align: right; font-weight: 600; }
+.ex-chips-scroll, .ex-chips-scroll:not(.sub) { flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden; scrollbar-width: none; padding-block: 2px; }
+.ex-chips-scroll::-webkit-scrollbar { display: none; }
+.ex-chips-scroll > * { flex: none; }
+.ex-toolbar .fm-btn:last-child { margin-left: auto; }
+.fm-btn.compact { width: 40px; padding: 0; justify-content: center; }
+.ex-chips-scroll {
+  padding-right: 1.5rem;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
+}
