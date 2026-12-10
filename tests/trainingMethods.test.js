@@ -26,7 +26,7 @@ describe("metodiche di allenamento", () => {
   });
 
   it("ogni chip del coach del documento ha la sua spiegazione", () => {
-    const fromDoc = APPROACHES.slice(0, 12);
+    const fromDoc = APPROACHES;
     for (const a of fromDoc) expect(methodsIn(a), a).toHaveLength(1);
     for (const m of METHODS) expect(m.text.length, m.id).toBeGreaterThan(40);
     expect(methodById("nessuna")).toBeNull();
