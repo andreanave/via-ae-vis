@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { AlarmClock } from "lucide-react";
 import { DEFAULTS, loadReminders, reminderTimes, saveReminders } from "./remindersApi.js";
 import { loadDayTimes } from "../nutrition/mealLogApi.js";
+import { timesForDay } from "../../lib/dayPlan.js";
+import { todayIso } from "../../lib/format.js";
 
 export const WEEKDAYS = [[1, "Lun"], [2, "Mar"], [3, "Mer"], [4, "Gio"], [5, "Ven"], [6, "Sab"], [0, "Dom"]];
 const DAY_NAMES = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
@@ -16,7 +18,7 @@ export default function ReminderCard({ userId, professional, readOnly = false })
   const [times, setTimes] = useState(null);
   useEffect(() => { loadReminders(userId).then(setS).catch(() => setS({ ...DEFAULTS })); }, [userId]);
   useEffect(() => { if (!professional) loadDayTimes(userId).then(setTimes).catch(() => setTimes({})); }, [userId, professional]);
-  const at = reminderTimes(times || {}, s || DEFAULTS);
+  const at = reminderTimes(timesForDay(times || {}, todayIso()), s || DEFAULTS);
   const change = async patch => {
     const before = s;
     setS({ ...s, ...patch });
@@ -63,7 +65,7 @@ export default function ReminderCard({ userId, professional, readOnly = false })
           </label>
           {s.checkin_on && (
             <p className="muted hint">
-              Di solito: check-in alle {at.morning}, check-out alle {at.evening}. Li cambi (anche per giorno o turno) in{" "}
+              Oggi: check-in alle {at.morning}, check-out alle {at.evening}. Li cambi (anche per giorno o turno) in{" "}
               {readOnly ? "Orari della giornata" : <Link to="/orari">Orari della giornata</Link>}.
             </p>
           )}

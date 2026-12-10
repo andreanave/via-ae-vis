@@ -10,7 +10,7 @@ const minus30 = t => {
   const tot = h * 60 + m - 30;
   return `${String(Math.floor(tot / 60)).padStart(2, "0")}:${String(tot % 60).padStart(2, "0")}`;
 };
-// Come promemoria_run nel database (orari di base, senza le varianti del giorno).
+// Come promemoria_run nel database, sugli orari del giorno già calcolati (timesForDay).
 export function reminderTimes(times = {}, s = DEFAULTS) {
   const ok = k => (HM.test(times[k] || "") ? times[k] : null);
   return {
