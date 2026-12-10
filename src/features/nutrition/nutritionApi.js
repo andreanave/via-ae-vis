@@ -106,3 +106,17 @@ export const saveDietNotes = ({ athleteId, actorId, lactose_intolerant, allergen
   saveRow(supabase, "athlete_diet_notes", { athlete_id: athleteId }, {
     lactose_intolerant, allergens, other: other?.trim() || null, updated_by: actorId, updated_at: new Date().toISOString(),
   }, { columns: "athlete_id, lactose_intolerant, allergens, other, updated_at" });
+
+// Piano attivo con copia sul telefono (Nave 10/12): "Dove lo uso?" e i suggerimenti della ricerca
+// funzionano anche offline con l'ultimo piano visto.
+const planKey = athleteId => `vav-piano-attivo:${athleteId}`;
+export const loadActivePlanCached = async athleteId => {
+  try {
+    const plan = await loadActivePlan(athleteId);
+    try { plan ? localStorage.setItem(planKey(athleteId), JSON.stringify(plan)) : localStorage.removeItem(planKey(athleteId)); } catch { /* */ }
+    return plan;
+  } catch (e) {
+    try { const saved = JSON.parse(localStorage.getItem(planKey(athleteId)) || "null"); if (saved) return saved; } catch { /* */ }
+    throw e;
+  }
+};
