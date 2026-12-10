@@ -183,7 +183,7 @@ export default function WeeklyCheckin() {
       {confirmed && <div className="notice" role="status">Resoconto inviato. Il tuo coach lo vede già.</div>}
       {!confirmed && step === 0 && (
         <p className="muted" style={{ margin: 0 }}>
-          I valori sono calcolati dai giorni che hai registrato. Controllali, correggili se serve e conferma. I campi con * sono obbligatori.
+          I valori sono calcolati dai giorni che hai registrato. Controllali, correggili se serve e conferma. I campi con * sono obbligatori; quelli facoltativi puoi lasciarli vuoti e andare avanti.
         </p>
       )}
       {error && <div className="notice error" role="alert">{error}</div>}
@@ -201,7 +201,7 @@ export default function WeeklyCheckin() {
             className={`qfield field${isMissing ? " invalid" : ""}`}>
             <div className="sum-head">
               <div>
-                <label id={`${id}-label`} htmlFor={id}>{field.label}{w.required ? " *" : ""}</label>
+                <label id={`${id}-label`} htmlFor={id}>{field.label}{w.required ? " *" : <span className="opt-tag"> · facoltativo</span>}</label>
                 {summary && !(field.type === "number" && !showInput) && <span className="muted hint">{summary}</span>}
                 {summary && field.type === "number" && !showInput && <span className="muted hint">{field.agg === "sum" ? "Totale" : "Media"} di {r.aggregate.count} {field.countLabel || (r.aggregate.count === 1 ? "giorno" : "giorni")}</span>}
               </div>

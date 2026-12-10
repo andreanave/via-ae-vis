@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import { useActor } from "../../lib/assist.jsx";
-import { answeredCount, missingRequired } from "../../lib/intake.js";
+import { answeredCount, missingRequired, questionsOf, shownQuestions } from "../../lib/intake.js";
+import { todayIso } from "../../lib/format.js";
 import { loadMyIntakes, saveAnswers, submitIntake } from "./setupApi.js";
 import IntakeField from "./IntakeField.jsx";
 
@@ -26,7 +27,11 @@ export default function IntakePage() {
       if (!active) return;
       const first = list[0] || null;
       setIntake(first);
-      setAnswers(first?.answers || {});
+      // Domande con la data di oggi già scritta (la "Data" della scheda di Nave).
+      const given = first?.answers || {};
+      const auto = first && first.status !== "done" && !actor.assisting
+        ? Object.fromEntries(questionsOf(first.form).filter(x => x.auto === "today" && !given[x.key]).map(x => [x.key, todayIso()])) : {};
+      setAnswers({ ...given, ...auto });
     }).catch(() => active && setIntake(null));
     return () => { active = false; clearTimeout(timer.current); };
   }, [actor.id]);
@@ -72,8 +77,13 @@ export default function IntakePage() {
     clearTimeout(timer.current);
     setState("sending");
     try {
-      await submitIntake(intake, actor.id, answers);
-      navigate("/", { replace: true });
+      // Solo le risposte delle domande visibili: se cambia idea ("fumi? no") le risposte di prima non restano.
+      const visible = new Set(shownQuestions(questionsOf(intake.form), answers).map(x => x.key));
+      const sent = Object.fromEntries(Object.entries(answers).filter(([k]) => visible.has(k)));
+      await submitIntake(intake, actor.id, sent);
+      // Poi gli orari della giornata, con quelli appena indicati, da controllare e completare (turni, giorni diversi).
+      const asksTimes = questionsOf(intake.form).some(x => String(x.maps_to || "").startsWith("time_"));
+      navigate(asksTimes ? "/orari?da=scheda" : "/", { replace: true });
     } catch { setState("error"); }
   };
 
@@ -92,7 +102,8 @@ export default function IntakePage() {
       <div className="hf-cards">
         <section className="hf-card intake-card" aria-labelledby="intake-sec">
           <h2 id="intake-sec" className="eyebrow-title">{current.title}</h2>
-          {(current.questions || []).map(qn => (
+          {current.intro && <p className="intake-intro">{current.intro}</p>}
+          {shownQuestions(current.questions || [], answers).map(qn => (
             <div key={qn.key} className={missing.includes(qn.key) ? "intake-missing" : undefined}>
               <IntakeField question={qn} value={answers[qn.key]} readOnly={locked} onChange={v => change(qn.key, v)} />
               {missing.includes(qn.key) && <span className="error">Manca questa risposta</span>}

@@ -1,6 +1,6 @@
 import { supabase } from "../../lib/supabase.js";
 import { todayIso } from "../../lib/format.js";
-import { BASE_FORM, weightFrom } from "../../lib/intake.js";
+import { BASE_FORM, timesFrom, weightFrom, withIntakeTimes } from "../../lib/intake.js";
 
 const must = ({ data, error }) => { if (error) throw error; return data; };
 
@@ -65,8 +65,20 @@ export const saveAnswers = (id, answers) =>
   supabase.from("athlete_intakes").update({ answers }).eq("id", id).select("id, updated_at").single().then(must);
 
 // Invio: le risposte diventano definitive e il peso dichiarato, se oggi non ce n'è già uno, è il primo dato del mattino.
+// Gli orari indicati diventano gli orari della giornata, dove l'atleta non ne ha già scelti (Nave 10/12).
 export async function submitIntake(intake, athleteId, answers) {
   await supabase.from("athlete_intakes").update({ answers, status: "done" }).eq("id", intake.id).select("id").single().then(must);
+  try {
+    const found = timesFrom(intake.form, answers);
+    if (Object.keys(found.base).length || found.variant) {
+      const { data, error } = await supabase.from("profiles").select("day_times").eq("id", athleteId).maybeSingle();
+      if (!error) {
+        const current = data?.day_times || {};
+        const next = withIntakeTimes(current, found);
+        if (JSON.stringify(next) !== JSON.stringify(current)) await supabase.from("profiles").update({ day_times: next }).eq("id", athleteId);
+      }
+    }
+  } catch { /* gli orari si possono sempre mettere a mano da Orari della giornata */ }
   const weight = weightFrom(intake.form, answers);
   if (weight === null) return;
   const day = todayIso();

@@ -6,7 +6,7 @@ import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { weekTable } from "../../lib/reportWeek.js";
-import { MOMENT_TITLES, addNote, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, setValue, shortValue } from "../../lib/dayReport.js";
+import { MOMENT_TITLES, addNote, flowKeys, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, setValue, shortValue } from "../../lib/dayReport.js";
 import { loadEntries, loadSettings, loadWeekly, saveEntry } from "../checkin/checkinApi.js";
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -55,6 +55,7 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
             <span className="flow-bar" aria-hidden="true"><span style={{ width: `${(step.index / step.total) * 100}%` }} /></span>
           </div>
         )}
+        {item.optional && <span className="opt-badge">Facoltativa{step && !readOnly ? " · puoi saltarla" : ""}</span>}
         {field.hint && <p className="muted hint" style={{ margin: 0 }}>{field.hint}</p>}
         {multi ? (
           <>
@@ -77,8 +78,13 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
               <form className="stack" style={{ gap: "0.6rem" }} onSubmit={e => { e.preventDefault(); add(); }}>
                 <textarea rows={3} value={text} onChange={e => setText(e.target.value)} aria-label="Nuova nota"
                   placeholder={field.placeholder || "Scrivi quello che vuoi far sapere al coach"} />
-                <button type="submit" className="btn block" disabled={!text.trim()}>Aggiungi la nota</button>
+                <button type="submit" className={`btn block${step && notes.length ? " secondary" : ""}`} disabled={!text.trim()}>Aggiungi la nota</button>
               </form>
+            )}
+            {!readOnly && step && (
+              notes.length
+                ? <button type="button" className="btn lg block" onClick={onSkip}>{step.index < step.total ? "Continua" : "Chiudi"}</button>
+                : <button type="button" className="btn ghost block" onClick={onSkip}>{step.index < step.total ? "Salta, è facoltativa" : "Chiudi senza note"}</button>
             )}
           </>
         ) : (
@@ -143,10 +149,11 @@ export default function ReportHome() {
   const days = week ? week.days.map(d => ({ d, ...dayProgress(data.config, rowsOf(d)) })) : [];
   const openItem = fields.find(f => f.key === openKey) || null;
   const emptyOf = f => !shortValue(f.field, cellOf(rowsOf(day), f.key, f.moment));
-  const startFlow = moment => {
-    const keys = fields.filter(f => f.moment === moment && !f.optional).map(f => f.key);
+  // Nel flusso ci sono anche le voci facoltative (note), nel loro ordine: si vedono man mano e si possono saltare.
+  const startFlow = (moment, from = null) => {
+    const keys = flowKeys(fields, moment);
     if (!keys.length) return;
-    const first = keys.find(k => emptyOf(fields.find(f => f.key === k))) || keys[0];
+    const first = (from && keys.includes(from) ? from : null) || keys.find(k => emptyOf(fields.find(f => f.key === k))) || keys[0];
     setFlow({ moment, keys });
     setOpenKey(first);
   };
@@ -253,7 +260,7 @@ export default function ReportHome() {
               const late = day < today || new Date().getHours() >= 14;
               const first = empty.find(f => late || f.moment === "morning") || empty[0];
               return (
-                <button type="button" className="day-missing" onClick={() => startFlow(first.moment)}>
+                <button type="button" className="day-missing" onClick={() => startFlow(first.moment, first.key)}>
                   <span className="num">Mancano {empty.length}</span>
                   <span>Inizia da: <strong>{first.field.label}</strong></span>
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />

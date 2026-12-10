@@ -2,17 +2,23 @@
 // Gli orari vengono dalle fasce scelte dall'atleta (profiles.day_times) oppure da orari standard.
 import { dayTypeFor, formatQty, supplementsFor } from "./fiber/planDay.js";
 import { mealMacros } from "./substitution.js";
+import { usualTimesFor } from "./dayVariants.js";
 
+// [nome del pasto, orario standard, fascia]. La fascia "slot:<nome>" in day_times è l'orario indicato dall'atleta
+// prima di avere il piano (scheda anamnestica, Nave 10/12): vale per tutti i pasti di quella fascia, finché
+// l'atleta non sceglie l'orario del pasto. Pre e post workout seguono l'allenamento (45 minuti prima, 90 dopo).
 const MEAL_DEFAULTS = [
-  [/colazione/i, "07:30"],
-  [/spuntino.*(mattin|mattut|metà)|spuntino$/i, "10:30"],
-  [/pranzo/i, "13:00"],
-  [/(spuntino.*pomerig|merenda)/i, "16:30"],
-  [/pre.?workout|pre.?allenamento/i, "17:45"],
-  [/post.?workout|post.?allenamento/i, "20:00"],
-  [/cena/i, "20:30"],
-  [/(spuntino.*ser|prima di dormire)/i, "22:30"],
+  [/colazione/i, "07:30", "colazione"],
+  [/spuntino.*(mattin|mattut|metà)|spuntino$/i, "10:30", "spuntino"],
+  [/pranzo/i, "13:00", "pranzo"],
+  [/(spuntino.*pomerig|merenda)/i, "16:30", "merenda"],
+  [/pre.?workout|pre.?allenamento/i, -45, null],
+  [/post.?workout|post.?allenamento/i, 90, null],
+  [/cena/i, "20:30", "cena"],
+  [/(spuntino.*ser|prima di dormire)/i, "22:30", null],
 ];
+export const MEAL_SLOTS = ["colazione", "spuntino", "pranzo", "merenda", "cena"];
+export const slotKey = slot => `slot:${slot}`;
 // Ruolo di un pasto per l'orario: la prima parte del nome. "Pranzo / Cena" è un pranzo, "Cena / Pranzo" una cena
 // (piani con i due pasti che si scambiano: l'atleta inverte gli orari nelle sue fasce se le va).
 export const mealRole = name => String(name || "").split("/")[0].trim();
@@ -76,14 +82,18 @@ export const dayOnlyTimes = (times, iso) => {
   const d = times?.[dayTimesKey(iso)];
   return d && typeof d === "object" && !Array.isArray(d) ? Object.fromEntries(Object.entries(d).filter(([, v]) => HM.test(v))) : {};
 };
+// Orari di un giorno: quelli di sempre, poi le varianti del giorno (sabato, turno, periodo: dayVariants.js),
+// poi quelli spostati solo per quel giorno.
 export const timesForDay = (times = {}, iso) => {
+  const usual = usualTimesFor(times, iso);
   const d = dayOnlyTimes(times, iso);
-  return Object.keys(d).length ? { ...times, ...d } : times;
+  return Object.keys(d).length ? { ...usual, ...d } : usual;
 };
-// Salva gli orari di un giorno: tiene solo quelli diversi dalle fasce di sempre e toglie i giorni già passati.
+// Salva gli orari di un giorno: tiene solo quelli diversi dagli orari di sempre di quel giorno e toglie i giorni già passati.
 export function withDayTimes(times = {}, iso, changes) {
   const out = Object.fromEntries(Object.entries(times).filter(([k]) => !k.startsWith("day:") || k.slice(4) >= iso));
-  const clean = Object.fromEntries(Object.entries(changes || {}).filter(([k, v]) => HM.test(v) && v !== times[k]));
+  const usual = usualTimesFor(times, iso);
+  const clean = Object.fromEntries(Object.entries(changes || {}).filter(([k, v]) => HM.test(v) && v !== usual[k]));
   if (Object.keys(clean).length) out[dayTimesKey(iso)] = clean; else delete out[dayTimesKey(iso)];
   return out;
 }
@@ -106,7 +116,16 @@ export const mealTimeKey = meal => `meal:${(meal.name || meal.key).trim().toLowe
 export const mealTime = (meal, times = {}, trainingTime = DEFAULT_TRAINING_TIME) => {
   if (times[mealTimeKey(meal)]) return times[mealTimeKey(meal)];
   if (isIntra(meal.name)) return times.training || trainingTime;
-  return MEAL_DEFAULTS.find(([re]) => re.test(mealRole(meal.name)))?.[1] || "12:00";
+  const found = MEAL_DEFAULTS.find(([re]) => re.test(mealRole(meal.name)));
+  if (!found) return "12:00";
+  const [, def, slot] = found;
+  if (slot && HM.test(times[slotKey(slot)] || "")) return times[slotKey(slot)];
+  if (typeof def === "number") {
+    const m = (toMinutes(times.training || "") ?? toMinutes(DEFAULT_TRAINING_TIME)) + def;
+    const v = ((m % 1440) + 1440) % 1440;
+    return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
+  }
+  return def;
 };
 
 // Orario di un integratore dal testo del momento ("dopo cena", "prima di dormire"...).
