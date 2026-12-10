@@ -17,3 +17,7 @@ verify_jwt = false
 
 [functions.google]
 verify_jwt = false
+
+# Ricetta da un link: controlla da sé l'accesso dell'utente (chiede /auth/v1/user), come le altre non usa la verifica del gateway.
+[functions.ricetta-link]
+verify_jwt = false
