@@ -106,7 +106,7 @@ export default function VariantSheet({ open, onClose, variant = null, rows = [],
 
         <fieldset className="intake-field variant-days">
           <legend>{draft.kind === "days" ? "In quali giorni" : draft.kind === "shift" ? "Giorni di lavoro del turno" : "Solo in alcuni giorni (facoltativo)"}</legend>
-          <div className="intake-chips">
+          <div className="intake-chips week">
             {WEEKDAYS.map(([n, label]) => (
               <button key={n} type="button" className="intake-chip day" role="checkbox" aria-checked={draft.days.includes(n)} disabled={readOnly}
                 onClick={() => toggleDay(n)}>{label}</button>
@@ -132,16 +132,16 @@ export default function VariantSheet({ open, onClose, variant = null, rows = [],
             return (
               <li key={r.key} className={`ios-row move-row move-meal${own ? " variant-own" : ""}`}>
                 <span className="ios-label"><strong>{r.label}</strong>
-                  <small>{own ? <>Di solito <span className="num">{usual(r.key)}</span></> : "Come sempre"}</small>
+                  {own && !readOnly ? (
+                    // Il ritorno a "come sempre" sta sotto il nome: così il nome resta su una riga (Nave 10/12).
+                    <button type="button" className="variant-back" aria-label={`${r.label}: torna come sempre (${usual(r.key)})`} onClick={() => reset(r.key)}>
+                      <RotateCcw size={13} strokeWidth={2.25} aria-hidden="true" />Di solito <span className="num">{usual(r.key)}</span>
+                    </button>
+                  ) : <small>{own ? <>Di solito <span className="num">{usual(r.key)}</span></> : "Come sempre"}</small>}
                   {r.key === "training" && canFollow && !readOnly && (
                     <button type="button" className="btn link move-follow" onClick={follow}>Sposta anche pre e post workout</button>
                   )}
                 </span>
-                {own && !readOnly && (
-                  <button type="button" className="icon-btn variant-reset" aria-label={`${r.label}: torna come sempre (${usual(r.key)})`} onClick={() => reset(r.key)}>
-                    <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-                  </button>
-                )}
                 <input type="time" className="input num move-time" aria-label={`${r.label} in questi giorni`} value={valueOf(r.key)} readOnly={readOnly}
                   onChange={e => setTime(r.key, e.target.value)} />
               </li>

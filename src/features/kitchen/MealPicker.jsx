@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import Menu from "../../ui/Menu.jsx";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { shortDay } from "../../lib/kitchen/planDays.js";
@@ -79,13 +79,15 @@ export default function MealPicker({ content, start, days, slots, selection, onC
         )}
       </div>
       {note}
-      <div className="mp-meals" role="group" aria-label={title}>
+      <div className="ios-group mp-meals" role="group" aria-label={title}>
         {meals.map(m => {
           const n = countOf(m);
           const all = m.slots.reduce((t, s) => t + s.days.length, 0);
           return (
-            <button key={m.id} type="button" className="chip" aria-pressed={n > 0} onClick={() => toggleMeal(m)}>
-              <span className="mp-meal-name">{m.name}</span><span className="num">{n > 0 ? n : all}</span>
+            <button key={m.id} type="button" className="ios-row mp-meal" aria-pressed={n > 0} onClick={() => toggleMeal(m)}>
+              <span className={`mp-check${n > 0 ? " on" : ""}`} aria-hidden="true">{n > 0 && <Check size={14} strokeWidth={3} />}</span>
+              <span className="ios-label">{m.name}</span>
+              <span className="ios-value num">{n > 0 ? `${n} ${n === 1 ? "porzione" : "porzioni"}` : `${all} nel periodo`}</span>
             </button>
           );
         })}
@@ -110,9 +112,11 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                     <div className="mp-foods">
                       {s.days.length > 1 && (
                         <div className="mp-days" role="group" aria-label={`Giorni di ${m.name}`}>
-                          <small>Quali giorni</small>
+                          <small className="mp-days-label">Quali giorni</small>
                           {s.days.map(d => (
-                            <button key={d} type="button" className="chip" aria-pressed={days.includes(d)} onClick={() => toggleDay(s, d)}>{shortDay(d)}</button>
+                            <button key={d} type="button" className="mp-day" aria-pressed={days.includes(d)} aria-label={shortDay(d)} onClick={() => toggleDay(s, d)}>
+                              <small>{shortDay(d).split(" ")[0]}</small><span className="num">{shortDay(d).split(" ")[1]}</span>
+                            </button>
                           ))}
                         </div>
                       )}
