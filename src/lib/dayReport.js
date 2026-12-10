@@ -25,6 +25,9 @@ export const dayFields = config => {
     }));
 };
 
+// Voci del flusso di un momento (Mattino o Fine giornata), comprese le facoltative, nell'ordine dell'elenco.
+export const flowKeys = (fields, moment) => fields.filter(f => f.moment === moment).map(f => f.key);
+
 export const MOMENT_TITLES = { morning: "Mattino", evening: "Fine giornata" };
 
 const present = v => !(v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0));
