@@ -21,7 +21,22 @@ export const itemsToLines = (items = [], yTolerance = 2) => {
     .filter(Boolean);
 };
 
-// Restituisce [{ page, lines: [...] }] e i metadati del documento.
+// Link cliccabili del PDF (Fiber li mette sui nomi dei prodotti, es. gli integratori): per ogni link,
+// il testo che gli sta sotto e l'indirizzo. annotations = page.getAnnotations(), items = getTextContent().items.
+export const linksFromAnnotations = (annotations = [], items = [], margin = 3) => (annotations || [])
+  .filter(a => a && (a.url || a.unsafeUrl) && Array.isArray(a.rect))
+  .map(a => {
+    const [x1, y1, x2, y2] = a.rect;
+    const text = clean(items.filter(i => {
+      const x = Number(i?.transform?.[4]) || 0;
+      const y = Number(i?.transform?.[5]) || 0;
+      return x >= x1 - margin && x <= x2 + margin && y >= y1 - margin && y <= y2 + margin;
+    }).map(i => i.str).join(" "));
+    return { text, url: String(a.url || a.unsafeUrl) };
+  })
+  .filter(l => l.text && /^https?:\/\//i.test(l.url));
+
+// Restituisce [{ page, lines: [...], links: [...] }] e i metadati del documento.
 export const extractPdfPages = async (file, { maxPages = 30 } = {}) => {
   const isPdf = file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name || ""));
   if (!isPdf) throw new Error("Seleziona il PDF esportato da Fiber.");
@@ -36,7 +51,8 @@ export const extractPdfPages = async (file, { maxPages = 30 } = {}) => {
   for (let n = 1; n <= Math.min(doc.numPages, maxPages); n += 1) {
     const page = await doc.getPage(n);
     const content = await page.getTextContent();
-    pages.push({ page: n, lines: itemsToLines(content.items) });
+    const annotations = await page.getAnnotations().catch(() => []);
+    pages.push({ page: n, lines: itemsToLines(content.items), links: linksFromAnnotations(annotations, content.items) });
     page.cleanup();
   }
   const meta = await doc.getMetadata().catch(() => null);

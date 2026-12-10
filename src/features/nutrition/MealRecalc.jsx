@@ -98,7 +98,7 @@ export function RecalibrateCard({ groups, chosen, swaps, disabled, onApply }) {
 // Alimenti del pasto del piano come punto di partenza del compositore: quelli in grammi, con i valori del catalogo.
 // Frutta e verdura restano alla loro quantità, gli altri si muovono attorno alla quantità del piano.
 export async function planSeed(groups, chosen) {
-  const comps = groups.flatMap(g => (freeTextGroup(g) ? [] : chosen(g).components.map(c => ({ c, g, sw: chosen(g).custom || null }))))
+  const comps = groups.flatMap(g => (freeTextGroup(g) ? [] : chosen(g).components.map(c => ({ c, g, sw: c.swap || chosen(g).custom || null }))))
     .filter(({ c }) => componentGrams(c) !== null && !noSwap(c.name));
   const missing = [];
   const rows = await Promise.all(comps.map(async ({ c, g, sw }) => {
