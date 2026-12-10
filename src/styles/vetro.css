@@ -188,3 +188,28 @@ h2 { font-weight: 600; letter-spacing: -0.025em; }
 .rc-days > .rc-day { border-radius: 22px; background: var(--glass-fill); box-shadow: var(--glass-edge); border: 0; }
 .rc-days > .rc-day.today { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.3); }
 .rc-days > .rc-day.today * { color: inherit; }
+
+/* Niente a capo (Nave, 10/12): le file di chip, filtri e giorni stanno su una riga sola.
+   Se non ci stanno scorrono di lato, con una sfumatura sul bordo che fa capire che c'è dell'altro. */
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .kitchen-away .chips, .recipe-editor .chips) {
+  flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  padding-block: 2px; padding-right: 1.5rem;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
+}
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips)::-webkit-scrollbar { display: none; }
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .kitchen-away .chips, .recipe-editor .chips) > * { flex: none; scroll-snap-align: start; }
+.chip, .seg-btn, .btn, .tag, .badge { white-space: nowrap; }
+.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg-btn { flex: 1 0 auto; }
+/* I sette giorni della settimana: sette colonne uguali, sempre su una riga */
+.weekdays, .pe-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; flex-wrap: nowrap; }
+.weekdays > *, .pe-days > * { min-width: 0; padding-inline: 0; justify-content: center; }
+
+/* Righe di dettaglio: vanno a capo tra un pezzo e l'altro (keepTogether in src/ui/text.js) invece di finire con i puntini */
+.pe-text small, .rc-program-ex { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: pretty; }
+/* Titoli grandi: si stringono un poco quando accanto ci sono dei pulsanti, e vanno a capo bilanciati */
+h1, h2, .hf-band h1 { text-wrap: balance; }
+.hf-band:has(.hf-actions) h1 { font-size: clamp(1.55rem, 7.2vw, 2rem); }

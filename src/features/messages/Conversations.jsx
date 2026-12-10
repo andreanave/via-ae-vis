@@ -6,6 +6,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials } from "../../lib/format.js";
 import Band from "../../ui/Band.jsx";
 import { myCommunities } from "../community/communityApi.js";
+import { keepTogether } from "../../ui/text.js";
 
 const when = iso => {
   const d = new Date(iso);
@@ -102,7 +103,7 @@ export default function Conversations() {
                 <span className="convo-text">
                   <span className="convo-name">{c.person?.full_name || "Senza nome"}</span>
                   <span className="muted convo-last">
-                    {c.last ? `${c.last.sender_id === actor.id ? "Tu: " : ""}${c.last.body}` : c.modules.map(m => MODULE_LABELS[m]).join(" · ")}
+                    {c.last ? `${c.last.sender_id === actor.id ? "Tu: " : ""}${c.last.body}` : keepTogether(c.modules.map(m => MODULE_LABELS[m]).join(" · "))}
                   </span>
                 </span>
                 {c.last && <span className="muted num convo-time">{when(c.last.created_at)}</span>}

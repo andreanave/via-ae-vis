@@ -21,6 +21,7 @@ import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import SwipeRow from "../../ui/SwipeRow.jsx";
 import useReorder from "../../ui/useReorder.js";
+import { keepTogether } from "../../ui/text.js";
 
 const STATUS = { draft: "Bozza", active: "Attiva", archived: "Archiviata" };
 const LETTERS = "ABCDEFGHIJ";
@@ -335,7 +336,7 @@ export default function ProgramEditor({ embedded = false }) {
                           {ex.group_label && <span className="pe-group">{ex.group_label}</span>}
                           <span className="pe-text">
                             <strong>{ex.name || "Esercizio senza nome"}</strong>
-                            <small>{exerciseSummary(ex)}</small>
+                            <small>{keepTogether(exerciseSummary(ex))}</small>
                             {(ex.notes || ex.film) && <small className="pe-extra">{[ex.notes, ex.film && `Filmare: ${ex.film}`].filter(Boolean).join(" · ")}</small>}
                           </span>
                         </button>

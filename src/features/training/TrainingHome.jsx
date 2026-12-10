@@ -15,14 +15,18 @@ import SyncNotice from "./SyncNotice.jsx";
 import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
 import { methodsIn } from "../../lib/trainingMethods.js";
 import { recLabel } from "../../lib/programEdit.js";
+import { keepTogether } from "../../ui/text.js";
 
 // "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
 // "Upper 1" → "U1": i nomi lunghi con un numero diventano iniziale + numero, così Upper 1 e Upper 2 restano distinti.
 const shortName = n => {
-  const t = (n || "Seduta").replace(/^giorno\s+/i, "").split(/\s*[·\-–:]\s*/)[0];
-  if (t.length <= 6) return t;
+  const t = (n || "Seduta").replace(/^(giorno|seduta|allenamento)\s+/i, "").split(/\s*[·\-–:]\s*/)[0];
+  if (t.length <= 5) return t;
   const m = t.match(/^(\p{L})\p{L}*\s*(\d+)$/u);
-  return m ? `${m[1].toUpperCase()}${m[2]}` : t.slice(0, 5) + "…";
+  if (m) return `${m[1].toUpperCase()}${m[2]}`;
+  // "Upper A" → "UA", "Full Body" → "FB": niente puntini nella casella del giorno (Nave 10/12).
+  const words = t.split(/\s+/).filter(Boolean);
+  return words.length > 1 ? words.map(w => (/^\d+$/.test(w) ? w : w[0].toUpperCase())).join("").slice(0, 4) : t.slice(0, 4);
 };
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
@@ -169,7 +173,7 @@ export default function TrainingHome() {
                         <strong>{s.name}</strong>
                         {s.id === suggested?.id && <span className="rc-next">Prossimo</span>}
                       </span>
-                      <span className="rc-program-ex">{names.slice(0, 4).join(" · ")}{names.length > 4 ? ` · +${names.length - 4}` : ""}</span>
+                      <span className="rc-program-ex">{keepTogether(names.slice(0, 4).join(" · "))}{names.length > 4 ? ` · +${names.length - 4}` : ""}</span>
                       <span className="rc-program-meta">{exLabel(names.length)}{last ? ` · ultima ${formatDay(last.performed_on)}` : " · mai fatta"}</span>
                     </button>
                   </li>

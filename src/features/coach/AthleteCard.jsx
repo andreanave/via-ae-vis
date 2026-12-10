@@ -17,6 +17,7 @@ import CoachSetup from "../onboarding/CoachSetup.jsx";
 import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
 import CommunitySwitch from "../community/CommunitySwitch.jsx";
 import { LEVEL_LABELS } from "../community/communityApi.js";
+import { keepTogether } from "../../ui/text.js";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -112,7 +113,7 @@ export default function AthleteCard() {
         <div className="athlete-head">
           <span className="avatar xl" aria-hidden="true">{initials(athlete.full_name)}</span>
           <div className="page-head" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
-            <span className="hf-date">{link.modules.map(m => MODULE_LABELS[m]).join(" · ")}</span>
+            <span className="hf-date">{keepTogether(link.modules.map(m => MODULE_LABELS[m]).join(" · "))}</span>
             <h1>{nameWithNickname(athlete.full_name, athlete.nickname) || "Atleta"}</h1>
           </div>
           <div className="athlete-head-actions">
