@@ -65,3 +65,41 @@
 .ex-extra-load .seg { flex: 1 1 14rem; }
 .ex-extra-load .seg-btn { min-height: var(--tap); flex: 1; font-size: 0.9rem; }
 .gym .gym-resist { font-family: var(--font); font-size: 0.82rem; padding-inline: 0.35rem; text-align: center; min-width: 0; }
+
+/* Seduta, ordine e spazi sotto le serie (Nave 10/12): tutto sulla stessa griglia a tutta larghezza.
+   Indicazione "Filma" e regolazioni come righe piene, strumenti dell'esercizio in un gruppo unico,
+   pulsanti a due colonne uguali come Precedente / Prossimo. */
+.gym .gym-ex > .coach-cue {
+  padding: 0.85rem 1rem; border-radius: var(--radius); align-items: center;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.gym .gym-ex > .coach-cue p { margin: 0; }
+.gym .gym-ex > .machine-btn {
+  justify-self: stretch; width: 100%; min-height: var(--tap); padding: 0 1rem; gap: 0.75rem; justify-content: flex-start;
+  border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; font-weight: 500;
+}
+.gym .gym-ex > .machine { padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); }
+
+.gym .add-set-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.gym .add-set-row .add-set { width: 100%; min-height: var(--tap); justify-content: center; }
+
+.gym .ex-tools { display: grid; gap: 0; margin-top: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.gym .ex-tools > .ex-note-btn, .gym .ex-note > .ex-note-btn {
+  justify-self: stretch; width: 100%; min-height: var(--tap); padding: 0 1rem; gap: 0.75rem;
+  font-size: 0.95rem; color: var(--text); text-decoration: none; text-align: left;
+}
+.gym .ex-tools > .ex-note-btn + .ex-note-btn { border-top: 1px solid var(--border); }
+.gym .ex-tools > .ex-note-btn svg, .gym .ex-note > .ex-note-btn svg { width: 18px; height: 18px; flex: none; color: var(--text-2); }
+.gym .ex-tools > .ex-note-btn:disabled { color: var(--text-2); }
+.gym .ex-note > .ex-note-btn { padding: 0; }
+
+nav.gym-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding-top: 0.25rem; }
+nav.gym-steps .btn { width: 100%; justify-content: center; }
+
+/* Riepilogo: tre colonne uguali, ognuna centrata, con un filo tra l'una e l'altra. */
+.recap-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.recap-stats > div { align-items: center; text-align: center; padding: 2.75rem 0.25rem 0; }
+.recap-stats > div + div { border-left: 1px solid var(--border); }
+.recap-stats dt { align-items: center; }
+.recap-ic { left: 50%; transform: translateX(-50%); }
+.recap-stats:has(> div:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
