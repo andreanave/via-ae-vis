@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
+import { supabase } from "../../lib/supabase.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import { nextSession, planForDay, upcomingDays } from "../../lib/trainingRotation.js";
@@ -11,6 +12,8 @@ import { isShifted, shiftRows } from "../../lib/dayShift.js";
 import { clearShift, saveOverrides } from "../../lib/dayOverrides.js";
 import { useTrainingData } from "./useTrainingData.js";
 import SyncNotice from "./SyncNotice.jsx";
+import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
+import { methodsIn } from "../../lib/trainingMethods.js";
 import { recLabel } from "../../lib/programEdit.js";
 
 // "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
@@ -31,6 +34,12 @@ export default function TrainingHome() {
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
+  // Gruppo Telegram per i video al coach (Nave 10/12: per ora i video passano dal gruppo di ogni atleta).
+  const [videoGroup, setVideoGroup] = useState(null);
+  useEffect(() => {
+    supabase.from("care_links").select("telegram_url").eq("athlete_id", actor.id).eq("status", "active")
+      .contains("modules", ["training"]).limit(1).maybeSingle().then(({ data: l }) => setVideoGroup(l?.telegram_url || null), () => {});
+  }, [actor.id]);
   const [openId, setOpenId] = useState(null);
   const [dayBusy, setDayBusy] = useState(false);
   const [dayError, setDayError] = useState("");
@@ -84,6 +93,7 @@ export default function TrainingHome() {
   };
 
   return (
+    <MethodInfoProvider>
     <section className="hf-page training-home rc">
       <Band title="Allenamento" />
       <div className="hf-cards">
@@ -167,6 +177,7 @@ export default function TrainingHome() {
               })}
             </ul>
           )}
+          {program && <ul className="ios-group rc-guide"><li><MethodGuideButton /></li></ul>}
         </section>
 
         <section aria-labelledby="rc-log" className="rc-section">
@@ -191,6 +202,22 @@ export default function TrainingHome() {
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                 </Link>
               </li>
+              <li>
+                <Link to="/allenamento/storico?vista=esercizi" className="ios-row rc-all">
+                  <ChartLine size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="day-field-label">Storico per esercizio</span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                </Link>
+              </li>
+              {videoGroup && (
+                <li>
+                  <a href={videoGroup} target="_blank" rel="noreferrer" className="ios-row rc-all">
+                    <Send size={18} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="day-field-label">Video al coach<small className="muted"> · gruppo Telegram</small></span>
+                    <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                  </a>
+                </li>
+              )}
             </ul>
           )}
         </section>
@@ -202,8 +229,10 @@ export default function TrainingHome() {
             <ul className="ios-group rc-ex">
               {(openSession.exercises || []).map(e => (
                 <li key={e.id} className="ios-row">
-                  <span className="day-field-label">{e.name}
-                    <small>{[e.load, e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, recLabel(e.rest_seconds)].filter(Boolean).join(" · ")}</small>
+                  <span className="day-field-label">{e.group_label && <span className="num rc-ex-group">{e.group_label} </span>}{e.name}
+                    <small>{[!methodsIn(e.load).length && e.load, e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, recLabel(e.rest_seconds)].filter(Boolean).join(" · ")}</small>
+                    {/* Metodiche toccabili (Nave 10/12): il nome dell'approccio apre la spiegazione. */}
+                    <ApproachChips text={[e.load, e.notes].filter(Boolean).join(" + ")} />
                   </span>
                 </li>
               ))}
@@ -237,5 +266,6 @@ export default function TrainingHome() {
         </Sheet>
       )}
     </section>
+    </MethodInfoProvider>
   );
 }

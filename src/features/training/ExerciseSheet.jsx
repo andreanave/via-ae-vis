@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rmMethod } from "../../lib/progression.js";
 import { ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
@@ -8,7 +9,16 @@ const RANGE = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/;
 // Ripetizioni come minimo e massimo; restano salvate come "6-8" (o "10" se uguali).
 const rangeText = (a, b) => (a === "" && b === "" ? "" : b === "" || a === b ? String(a === "" ? b : a) : a === "" ? String(b) : `${a}-${b}`);
 
-// Una riga di serie: serie, ripetizioni (minimo e massimo, o testo libero), RIR e TUT.
+// Campo numerico compatto per minimo e massimo delle ripetizioni, sulla stessa riga ("6 – 8").
+function RepBox({ id, label, value, readOnly, onChange }) {
+  return (
+    <input id={id} className="ios-cell num rep-box" inputMode="numeric" aria-label={label} placeholder="—" readOnly={readOnly}
+      value={value} onFocus={e => e.target.select()} onChange={e => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, 3); onChange(v === "" ? "" : Number(v)); }} />
+  );
+}
+
+// Una riga di serie (10/12, più snella): serie, ripetizioni da–a sulla stessa riga, RIR e TUT affiancati,
+// poi carico indicativo e nota della riga. Prende il posto di "Imposta ogni serie", che ripeteva gli stessi campi.
 function RowFields({ row, k, multi, freeReps, readOnly, onChange }) {
   const m = String(row.reps || "").match(RANGE);
   const lo = m ? Number(m[1]) : "";
@@ -27,24 +37,36 @@ function RowFields({ row, k, multi, freeReps, readOnly, onChange }) {
           <input id={`${id}-reps`} className="ios-input" readOnly={readOnly} value={row.reps} onChange={e => onChange({ reps: e.target.value })} />
         </li>
       ) : (
-        <>
-          <li className="ios-row">
-            <span className="ios-label">Ripetizioni minime</span>
-            <Stepper label={`Ripetizioni minime${tag}`} min={1} max={100} value={lo} disabled={readOnly} placeholder="—" onChange={v => onChange({ reps: rangeText(v, hi === "" || (v !== "" && v > hi) ? v : hi) })} />
-          </li>
-          <li className="ios-row">
-            <span className="ios-label">Ripetizioni massime</span>
-            <Stepper label={`Ripetizioni massime${tag}`} min={1} max={100} value={hi} disabled={readOnly} placeholder="—" onChange={v => onChange({ reps: rangeText(lo === "" || (v !== "" && v < lo) ? v : lo, v) })} />
-          </li>
-        </>
+        <li className="ios-row">
+          <span className="ios-label">Ripetizioni<small>Da – a, uguali per un numero fisso</small></span>
+          <span className="rep-range">
+            <RepBox id={`${id}-lo`} label={`Ripetizioni minime${tag}`} value={lo} readOnly={readOnly}
+              onChange={v => onChange({ reps: rangeText(v, hi === "" || (v !== "" && v > hi) ? v : hi) })} />
+            <span aria-hidden="true">–</span>
+            <RepBox id={`${id}-hi`} label={`Ripetizioni massime${tag}`} value={hi} readOnly={readOnly}
+              onChange={v => onChange({ reps: rangeText(lo === "" || (v !== "" && v < lo) ? v : lo, v) })} />
+          </span>
+        </li>
       )}
-      <li className="ios-row">
-        <label className="ios-label" htmlFor={`${id}-rir`}>RIR</label>
-        <input id={`${id}-rir`} className="ios-input num" placeholder="es. 2 o 1-0" readOnly={readOnly} value={row.rir || ""} onChange={e => onChange({ rir: e.target.value })} />
+      <li className="ios-row pair-row">
+        <label className="pair">
+          <span className="ios-label">RIR</span>
+          <input className="ios-cell num" placeholder="2 o 1-0" readOnly={readOnly} aria-label={`RIR${tag}`} value={row.rir || ""} onChange={e => onChange({ rir: e.target.value })} />
+        </label>
+        <label className="pair">
+          <span className="ios-label">TUT</span>
+          <input className="ios-cell num" placeholder="3-1-1" readOnly={readOnly} aria-label={`TUT${tag}`} value={row.tempo || ""} onChange={e => onChange({ tempo: e.target.value })} />
+        </label>
       </li>
-      <li className="ios-row">
-        <label className="ios-label" htmlFor={`${id}-tut`}>TUT</label>
-        <input id={`${id}-tut`} className="ios-input num" placeholder="es. 3-1-1" readOnly={readOnly} value={row.tempo || ""} onChange={e => onChange({ tempo: e.target.value })} />
+      <li className="ios-row pair-row">
+        <label className="pair">
+          <span className="ios-label">Carico</span>
+          <input className="ios-cell" placeholder="es. 80 kg, −10%" readOnly={readOnly} aria-label={`Carico indicativo${tag}`} value={row.load || ""} onChange={e => onChange({ load: e.target.value })} />
+        </label>
+        <label className="pair grow">
+          <span className="ios-label">Nota</span>
+          <input className="ios-cell" placeholder={multi && k > 0 ? "es. Back-off" : "es. ultima lenta"} readOnly={readOnly} aria-label={`Nota${tag}`} value={row.note || ""} onChange={e => onChange({ note: e.target.value })} />
+        </label>
       </li>
     </>
   );
@@ -53,7 +75,6 @@ function RowFields({ row, k, multi, freeReps, readOnly, onChange }) {
 // Pannello "Modifica esercizio" del creatore di schede: righe raggruppate come nelle Impostazioni di iPhone.
 // Le modifiche valgono subito sulla bozza; "Fatto" chiude.
 export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace }) {
-  const [detail, setDetail] = useState(false);
   const [freeMode, setFreeMode] = useState(null);
   if (!ex) return null;
   const set = patch => onChange(patch);
@@ -65,14 +86,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
   const editRow = (k, patch) => setRows(rows.map((r, j) => (j === k ? { ...r, ...patch } : r)));
   const freeReps = freeMode ?? rows.some(r => r.reps && !RANGE.test(r.reps));
   const libVideo = ex.exercise_id && catalog.find(c => c.id === ex.exercise_id)?.video_url;
-  const sets = Number(ex.sets) || 1;
-  const details = Array.from({ length: sets }, (_, i) => ex.set_details?.[i] || {});
-  const setDetailField = (i, field, value) => {
-    const next = Array.from({ length: sets }, (_, k) => ({ ...(ex.set_details?.[k] || {}) }));
-    next[i][field] = value;
-    set({ set_details: next });
-  };
-  const customDetails = details.some(d => d.load || d.note);
+  const rm = rmMethod(ex);
 
   return (
     <Sheet open={open} onClose={onClose} title="Modifica esercizio" wide>
@@ -106,6 +120,12 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
               value={APPROACHES.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
           </li>
         </ul>
+        {rm && (
+          <p className="ios-foot">
+            Serie target: stesso carico in tutte le serie, ognuna a cedimento; l'atleta non riceve avvisi sulle ripetizioni
+            e l'app propone di salire quando nella prima serie fa {rm.rm ? rm.rm + 5 : "RM + 5"} ripetizioni. Scrivi per esempio «Serie target: 3 @ 15 RM».
+          </p>
+        )}
 
         <h3 className="ios-header">Serie e ripetizioni</h3>
         {rows.map((row, k) => (
@@ -128,7 +148,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
         {!readOnly && (
           <button type="button" className="pe-add ex-row-add" onClick={() => setRows([...rows, { ...rows.at(-1), sets: 1 }])}>
             <Plus size={18} strokeWidth={2} aria-hidden="true" />Aggiungi una riga di serie
-            <small>Per serie con ripetizioni, RIR o TUT diversi</small>
+            <small>Per top set e back-off: ripetizioni, carico, RIR o TUT diversi</small>
           </button>
         )}
         {!readOnly && (
@@ -152,26 +172,6 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             <span className="ios-label">Riscaldamento<small>Serie calcolate dal carico di lavoro</small></span>
             <Stepper label="Serie di riscaldamento" min={0} max={5} value={ex.warmup_sets ?? 0} disabled={readOnly || ex.bodyweight} onChange={v => set({ warmup_sets: v === "" ? 0 : v })} />
           </li>
-        </ul>
-
-        <h3 className="ios-header">Singole serie</h3>
-        {/* Ripetizioni, RIR e TUT diversi si fanno con le righe di serie qui sopra (Nave 10/12: il vecchio
-            "Imposta ogni serie" li ripeteva). Qui resta solo ciò che cambia da una serie all'altra: carico e nota. */}
-        <ul className="ios-group">
-          <li>
-            <button type="button" className="ios-row" aria-expanded={detail} onClick={() => setDetail(d => !d)}>
-              <span className="ios-label">Carico o nota per singola serie<small>Per esempio top set, -10% o "ultima a cedimento"</small></span>
-              <span className="ios-value">{customDetails ? "Impostati" : ""}</span>
-              <ChevronRight size={18} strokeWidth={1.75} className={`ios-chevron${detail ? " down" : ""}`} aria-hidden="true" />
-            </button>
-          </li>
-          {detail && details.map((d, i) => (
-            <li key={i} className="ios-row set-detail-row">
-              <span className="set-n num">{i + 1}</span>
-              <input className="ios-cell" aria-label={`Carico serie ${i + 1}`} placeholder={ex.load || "Carico"} readOnly={readOnly} value={d.load || ""} onChange={e => setDetailField(i, "load", e.target.value)} />
-              <input className="ios-cell grow" aria-label={`Nota serie ${i + 1}`} placeholder="Nota" readOnly={readOnly} value={d.note || ""} onChange={e => setDetailField(i, "note", e.target.value)} />
-            </li>
-          ))}
         </ul>
 
         <h3 className="ios-header">Indicazioni per l'atleta</h3>

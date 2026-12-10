@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, Calculator, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, timesChosen, timesForDay, weekStart } from "../../lib/dayPlan.js";
+import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
 import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
@@ -42,6 +42,11 @@ const customOf = v => (v && typeof v === "object" ? v.custom : null);
 const customOption = sw => ({ key: `custom:${sw.foodId}`, custom: sw, notes: [], components: [{ name: sw.name, qty: sw.grams, unit: "g" }] });
 // Sostituibile se l'opzione è un solo alimento in grammi.
 const swappable = o => o && !o.custom && o.components.length === 1 && componentGrams(o.components[0]) !== null && !noSwap(o.components[0].name);
+// Opzione composta ("Tonno rosso 130g + Olive verdi 30g"): si cambia un alimento alla volta (Nave 10/12).
+const partSwappable = c => componentGrams(c) !== null && !noSwap(c.name);
+const swappableParts = o => (o && !o.custom && o.components.length > 1 ? o.components.map((c, i) => ({ c, i })).filter(({ c }) => partSwappable(c)) : []);
+// Titolo del "gruppo" di un solo alimento, per dare al motore il ruolo giusto (le olive sono grassi, non pesce).
+const partTitle = c => groupTitle({ options: [{ components: [c] }] });
 
 // Un pasto del giorno. Si dà per fatto: l'atleta tocca solo se cambia qualcosa (alternativa, altro alimento,
 // nota o pasto saltato) e ogni modifica si salva da sola.
@@ -58,6 +63,7 @@ export default function MealPage() {
   const [data, setData] = useState(null);
   const [choices, setChoices] = useState({});
   const [open, setOpen] = useState(null);
+  const [part, setPart] = useState(null); // alimento di un'opzione composta da cambiare, nel foglio "Cambia"
   const [note, setNote] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -130,7 +136,7 @@ export default function MealPage() {
   };
   const chosen = g => {
     const sw = customOf(choices[g.key]);
-    return sw ? customOption(sw) : g.options.find(o => o.key === choices[g.key]) || g.options[0];
+    return sw ? customOption(sw) : withParts(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);
   };
   // L'opzione del piano da cui parte la sostituzione: quella scelta prima, o la prima.
   const planOption = g => g.options.find(o => o.key === (customOf(choices[g.key])?.optionKey || choices[g.key])) || g.options[0];
@@ -139,7 +145,7 @@ export default function MealPage() {
     const seen = new Set();
     return data.older.map(l => customOf(l.choices?.[g.key])).filter(sw => sw && !seen.has(sw.foodId) && seen.add(sw.foodId)).slice(0, 3);
   };
-  const swaps = meal.groups.map(g => customOf(choices[g.key])).filter(Boolean);
+  const swaps = meal.groups.flatMap(g => [customOf(choices[g.key]), ...partSwaps(g, chosen(g), choices)]).filter(Boolean);
   const composed = composedOf(choices);
   const macros = composed ? composedMacros(composed) : mealMacros(meal.printed || {}, swaps);
   // Target del pasto nel piano, nelle chiavi del catalogo: serve a comporre un pasto nuovo.
@@ -165,7 +171,7 @@ export default function MealPage() {
         setData({ ...base, log: null });
       } else {
         const m = effectiveMeal(base.plan.content, base.target, nextChoices);
-        const pick = g => { const sw = customOf(nextChoices[g.key]); return sw ? customOption(sw) : g.options.find(o => o.key === nextChoices[g.key]) || g.options[0]; };
+        const pick = g => { const sw = customOf(nextChoices[g.key]); return sw ? customOption(sw) : withParts(g, g.options.find(o => o.key === nextChoices[g.key]) || g.options[0], nextChoices); };
         const comp = composedOf(nextChoices);
         const names = comp ? comp.items.map(i => `${i.name} ${i.grams} g`) : m.groups.map(g => textOf(nextChoices[g.key]) || optionLabel(pick(g)));
         if (nextChoices[OTHER_DAY]) names.unshift(`Pasto del giorno ${nextChoices[OTHER_DAY]}`);
@@ -178,6 +184,8 @@ export default function MealPage() {
   }
   const setChoice = (key, value) => {
     const next = { ...choices };
+    // Cambiando alternativa del gruppo, le sostituzioni dei suoi singoli alimenti non valgono più.
+    if (!key.includes("~")) for (const k of Object.keys(next)) if (k.startsWith(`${key}~`)) delete next[k];
     if (value === undefined) delete next[key]; else next[key] = value;
     return persist(next);
   };
@@ -273,7 +281,7 @@ export default function MealPage() {
         {meal.groups.map(g => {
           const current = chosen(g);
           const locked = readOnly || actor.assisting;
-          const canSwap = !locked && (swappable(planOption(g)) || Boolean(current.custom));
+          const canSwap = !locked && (swappable(planOption(g)) || Boolean(current.custom) || swappableParts(planOption(g)).length > 0);
           // Frutta e verdura: si scrive cosa si è mangiato (una mela, i fagiolini).
           if (freeTextGroup(g)) {
             return (
@@ -288,7 +296,7 @@ export default function MealPage() {
             );
           }
           // Lista da spuntare come nelle Note di iPhone: si spunta quello che si è mangiato.
-          const list = current.custom ? [...g.options, current] : g.options;
+          const list = current.custom ? [...g.options, current] : g.options.map(o => (o.key === current.key ? current : o));
           const single = list.length === 1;
           return (
             <section key={g.key} className="meal-check-group" aria-label={groupTitle(g)}>
@@ -305,6 +313,7 @@ export default function MealPage() {
                       <span className="meal-food">
                         <strong>{optionLabel(o)}</strong>
                         {o.custom ? <small>{o.custom.by === "ricalibra" ? `Ricalibrato: nel piano ${o.custom.replaces.grams} g` : `Al posto di ${o.custom.replaces.name} ${o.custom.replaces.grams} g`}</small>
+                          : o.parts?.length ? <small>{o.parts.map(sw => `${sw.name} al posto di ${sw.replaces.name} ${sw.replaces.grams} g`).join(" · ")}</small>
                           : short ? <small>{short}</small> : null}
                         {warn && selected && <small className="freq-warn">{warn}</small>}
                       </span>
@@ -320,14 +329,14 @@ export default function MealPage() {
                   const row = single || locked
                     ? <div role={single ? "listitem" : "radio"} aria-checked={single ? undefined : selected} className={`ios-row alt-row${single ? " single" : ""}`}>{body}</div>
                     : <button type="button" role="radio" aria-checked={selected} className="ios-row alt-row"
-                      onClick={() => setChoice(g.key, o === g.options[0] && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key)}>{body}</button>;
+                      onClick={() => selected || setChoice(g.key, o.key === g.options[0].key && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key)}>{body}</button>;
                   if (!info) return <div key={o.key} role="none" className="alt-wrap">{row}</div>;
                   return <div key={o.key} role="none" className="alt-wrap has-info">{row}{info}</div>;
                 })}
                 {canSwap && (
-                  <button type="button" className="ios-row meal-other" onClick={() => setOpen(g.key)}>
+                  <button type="button" className="ios-row meal-other" onClick={() => { setPart(null); setOpen(g.key); }}>
                     <ArrowLeftRight size={16} strokeWidth={1.75} aria-hidden="true" />
-                    <span>{current.custom ? "Cambia la sostituzione" : "Un altro alimento"}</span>
+                    <span>{current.custom || current.parts?.length ? "Cambia la sostituzione" : "Un altro alimento"}</span>
                     <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                   </button>
                 )}
@@ -383,10 +392,38 @@ export default function MealPage() {
         </button>
       )}
 
-      <Sheet open={Boolean(group)} onClose={() => setOpen(null)} title={group ? `Cambia ${optionLabel(chosen(group)).toLowerCase()}` : ""}>
+      <Sheet open={Boolean(group)} onClose={() => { setOpen(null); setPart(null); }} title={group ? `Cambia ${(part !== null ? planOption(group).components[part]?.name || "" : optionLabel(chosen(group))).toLowerCase()}` : ""}>
         {group && (() => {
           const current = chosen(group);
-          const list = [...group.options, ...recent(group).filter(sw => sw.foodId !== current.custom?.foodId).map(customOption)];
+          const base = planOption(group);
+          const parts = swappableParts(base);
+          // Un solo alimento dell'opzione composta: le sue sostituzioni, il resto dell'opzione resta.
+          if (part !== null && base.components[part]) {
+            const c = base.components[part];
+            const key = partKey(group.key, part);
+            const sw = customOf(choices[key]);
+            return (
+              <div className="stack food-sheet">
+                <button type="button" className="btn link" style={{ alignSelf: "flex-start" }} onClick={() => setPart(null)}>
+                  <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />{optionLabel(base)}
+                </button>
+                {sw && (
+                  <div className="ios-group">
+                    <div className="ios-row"><span className="meal-food"><strong>{sw.name}</strong><small>Al posto di {c.name} {formatQty(c)}</small></span></div>
+                    <div className="ios-row"><AdjustSwap sw={sw} onChange={next => setChoice(key, { custom: next })} /></div>
+                    <button type="button" className="ios-row meal-other" onClick={() => { setChoice(key, undefined); setPart(null); }}>
+                      <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" /><span>Torna a {c.name} {formatQty(c)}</span>
+                    </button>
+                  </div>
+                )}
+                <h3 className="ios-header"><ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" /> Al posto di {c.name.toLowerCase()}</h3>
+                <SubstitutePanel inSheet mealName={meal.name} groupTitle={partTitle(c)} athleteId={actor.id} component={c} grams={componentGrams(c)}
+                  onClose={() => setPart(null)}
+                  onPick={next => { setChoice(key, { custom: { ...next, optionKey: base.key, part } }); setPart(null); setOpen(null); }} />
+              </div>
+            );
+          }
+          const list = [...group.options.map(o => (o.key === current.key ? current : o)), ...recent(group).filter(sw => sw.foodId !== current.custom?.foodId).map(customOption)];
           return (
             <div className="stack food-sheet">
               {current.custom && (
@@ -403,7 +440,7 @@ export default function MealPage() {
                     const selected = o.key === current.key;
                     return (
                       <button key={o.key} type="button" role="radio" aria-checked={selected} className="ios-row alt-row"
-                        onClick={() => { setChoice(group.key, o === group.options[0] && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key); setOpen(null); }}>
+                        onClick={() => { if (!selected) setChoice(group.key, o.key === group.options[0].key && !o.custom ? undefined : o.custom ? { custom: o.custom } : o.key); setOpen(null); }}>
                         <span className={`ios-tick${selected ? " on" : ""}`} aria-hidden="true">{selected && <Check size={14} strokeWidth={3} />}</span>
                         <span className="meal-food">
                           <strong>{optionLabel(o)}</strong>
@@ -415,6 +452,23 @@ export default function MealPage() {
                     );
                   })}
                 </div>
+              )}
+              {parts.length > 0 && (
+                <>
+                  <h3 className="ios-header"><ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" /> Cambia solo un alimento</h3>
+                  <div className="ios-group">
+                    {parts.map(({ c, i }) => {
+                      const sw = customOf(choices[partKey(group.key, i)]);
+                      return (
+                        <button key={i} type="button" className="ios-row alt-row part-row" onClick={() => setPart(i)}>
+                          <span className="meal-food"><strong>{sw ? sw.name : c.name}</strong>{sw ? <small>Al posto di {c.name} {formatQty(c)}</small> : null}</span>
+                          <span className="qty num">{sw ? `${sw.grams} g` : formatQty(c)}</span>
+                          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
               )}
               {swappable(planOption(group)) && (
                 <>

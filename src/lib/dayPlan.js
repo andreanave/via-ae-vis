@@ -162,6 +162,27 @@ export function effectiveMeal(content, meal, choices) {
 // Il pasto di oggi che un pasto dell'altro giorno può sostituire: quello con lo stesso nome.
 export const counterpart = (todayType, meal) => todayType?.meals.find(m => m.name === meal?.name) || null;
 
+// Un solo alimento di un'opzione composta cambiato dall'atleta ("Olive verdi" → "Mandorle"):
+// in choices["<gruppo>~<posizione>"] = { custom: { ...sostituto, optionKey, part } }. Vale finché resta quell'opzione.
+export const partKey = (groupKey, index) => `${groupKey}~${index}`;
+const customAt = (choices, key) => (choices?.[key] && typeof choices[key] === "object" ? choices[key].custom : null);
+export function partSwaps(group, option, choices) {
+  if (!option || option.custom || (option.components || []).length < 2) return [];
+  return option.components.map((_, i) => customAt(choices, partKey(group.key, i))).filter(sw => sw && sw.optionKey === option.key);
+}
+// L'opzione con dentro i sostituti dei singoli alimenti (parts = sostituzioni usate).
+export function withParts(group, option, choices) {
+  const parts = partSwaps(group, option, choices);
+  if (!parts.length) return option;
+  return {
+    ...option, parts,
+    components: option.components.map((c, i) => {
+      const sw = parts.find(p => p.part === i);
+      return sw ? { name: sw.name, qty: sw.grams, unit: "g", swap: sw } : c;
+    }),
+  };
+}
+
 export const mealSummary = (meal, choices = {}) => composedOf(choices)
   ? composedOf(choices).items.map(i => `${i.name} ${i.grams} g`).join(", ")
   : (meal?.groups || []).map(g => {
@@ -169,7 +190,7 @@ export const mealSummary = (meal, choices = {}) => composedOf(choices)
     if (sw) return `${sw.name} ${sw.grams} g`;
     const text = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].text : null;
     if (text) return text;
-    const option = g.options.find(o => o.key === choices[g.key]) || g.options[0];
+    const option = withParts(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);
     return option?.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
   }).filter(Boolean).join(", ");
 

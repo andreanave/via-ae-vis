@@ -1,7 +1,7 @@
 // Nuova ricetta o modifica (Nave 7/12): la scrivono il coach e i suoi atleti. Gli alimenti si scelgono dal catalogo,
 // così ogni ingrediente ha i suoi valori e la ricetta si ricalibra sul pasto come le altre.
 import { useEffect, useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Link2, Trash2 } from "lucide-react";
 import { searchFoods } from "../../lib/foodApi.js";
 import { per100Of } from "../../lib/foodReference.js";
 import { slotRole } from "../../lib/foodRules.js";
@@ -9,11 +9,12 @@ import { sourceLabel } from "../../lib/foodSources.js";
 import { CATEGORIES } from "../../lib/recipeBook/recipes.js";
 import { baseMacros } from "../../lib/recipeBook/fit.js";
 import { saveRecipe } from "./recipeApi.js";
+import RecipeImport from "./RecipeImport.jsx";
 
 const START = { carbs: 80, protein: 120, fat: 10, veg: 150, fruit: 120, sweet: 10 };
 const r0 = v => Math.round(v || 0);
 
-export default function RecipeEditor({ home, initial = null, onSaved }) {
+export default function RecipeEditor({ home, initial = null, onSaved, importText = "" }) {
   const row = initial?.row;
   const [title, setTitle] = useState(row?.title || "");
   const [cat, setCat] = useState(row?.cat || "unico");
@@ -29,6 +30,10 @@ export default function RecipeEditor({ home, initial = null, onSaved }) {
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [importing, setImporting] = useState(Boolean(importText));
+  const [pending, setPending] = useState([]); // ingredienti letti dal link o dal testo, da abbinare al catalogo
+  const [pick, setPick] = useState(null); // indice dell'ingrediente in sospeso che si sta cercando
+  const [from, setFrom] = useState("");
 
   useEffect(() => {
     if (q.trim().length < 2) { setResults(null); return undefined; }
@@ -39,12 +44,41 @@ export default function RecipeEditor({ home, initial = null, onSaved }) {
     return () => { active = false; clearTimeout(t); };
   }, [q]);
 
-  const add = f => {
+  const toFood = (f, grams) => {
     const per100 = per100Of(f);
-    const name = [f.name, f.brand].filter(Boolean).join(" · ");
     const role = slotRole({ name: f.name, per100 });
-    setFoods(list => [...list, { name, grams: START[role] ?? 100, role, per100, food_id: f.id }]);
+    return { name: [f.name, f.brand].filter(Boolean).join(" · "), grams: grams > 0 ? grams : START[role] ?? 100, role, per100, food_id: f.id };
+  };
+  const add = f => {
+    if (pick !== null && pending[pick]) { resolve(pick, f); return; }
+    setFoods(list => [...list, toFood(f)]);
     setQ(""); setResults(null);
+  };
+  // Ingrediente in sospeso: abbinato a una voce del catalogo, lasciato "a piacere" o tolto.
+  const resolve = (i, f) => {
+    const p = pending[i];
+    if (f) setFoods(list => [...list, toFood(f, p.grams)]);
+    setPending(list => list.filter((_, j) => j !== i));
+    setPick(null); setQ(""); setResults(null);
+  };
+  const toFree = i => { const n = pending[i].name; setFree(v => [v.trim(), n].filter(Boolean).join(", ")); resolve(i, null); };
+
+  // Bozza letta da link o testo: si riempiono solo i campi vuoti, gli ingredienti sicuri vanno subito tra quelli scelti.
+  const applyDraft = d => {
+    if (d.title && !title.trim()) setTitle(d.title);
+    if (d.source_url && !source.trim()) setSource(d.source_url);
+    if (d.partial) return;
+    if (d.cat) setCat(d.cat);
+    if (d.minutes && !minutes) setMinutes(String(d.minutes));
+    if (d.tool && !tool.trim()) setTool(d.tool);
+    if (d.steps?.length && !steps.trim()) setSteps(d.steps.join("\n"));
+    const sure = d.ingredients.filter(x => x.food && x.grams > 0);
+    const qb = d.ingredients.filter(x => !(x.grams > 0)).map(x => x.name);
+    setFoods(list => [...list, ...sure.map(x => toFood(x.food, x.grams))]);
+    if (qb.length) setFree(v => [v.trim(), ...qb].filter(Boolean).join(", "));
+    setPending(d.ingredients.filter(x => !x.food && x.grams > 0));
+    setFrom(d.from || "");
+    setImporting(false);
   };
   const setGrams = (i, g) => setFoods(list => list.map((f, j) => (j === i ? { ...f, grams: g } : f)));
   const remove = i => setFoods(list => list.filter((_, j) => j !== i));
@@ -53,7 +87,7 @@ export default function RecipeEditor({ home, initial = null, onSaved }) {
   const macros = useMemo(() => baseMacros({ foods }), [foods]);
   const stepList = steps.split("\n").map(s => s.trim()).filter(Boolean);
   const okUrl = !source.trim() || /^https:\/\//.test(source.trim());
-  const valid = title.trim().length >= 2 && foods.length > 0 && foods.every(f => f.grams > 0) && okUrl;
+  const valid = title.trim().length >= 2 && foods.length > 0 && foods.every(f => f.grams > 0) && okUrl && !pending.length;
 
   const save = async () => {
     setBusy(true); setError("");
@@ -69,6 +103,17 @@ export default function RecipeEditor({ home, initial = null, onSaved }) {
 
   return (
     <div className="stack recipe-editor">
+      {!row && (
+        <div className="ios-group import-group">
+          <button type="button" className="ios-row import-toggle" aria-expanded={importing} onClick={() => setImporting(v => !v)}>
+            <Link2 size={18} strokeWidth={2} aria-hidden="true" />
+            <span className="ios-label">Compila da link o testo<small className="muted">Blog, YouTube, didascalie di TikTok e Instagram</small></span>
+            <ChevronDown size={18} strokeWidth={2} aria-hidden="true" className={importing ? "flip" : ""} />
+          </button>
+          {importing && <div className="import-body"><RecipeImport initialText={importText} onDraft={applyDraft} /></div>}
+        </div>
+      )}
+      {from && <p className="muted hint" style={{ margin: 0 }}>Bozza letta da {from}: controlla nomi, grammi e passaggi.</p>}
       <label className="field"><span>Nome</span>
         <input className="input" value={title} maxLength={120} placeholder="Es. Pollo al curry con riso" onChange={e => setTitle(e.target.value)} /></label>
       <div className="chips" role="radiogroup" aria-label="Categoria">
@@ -86,6 +131,24 @@ export default function RecipeEditor({ home, initial = null, onSaved }) {
       <h3 className="ios-header">Ingredienti per una porzione</h3>
       <input className="input ios-search-input" type="search" placeholder="Aggiungi un alimento dal catalogo" aria-label="Aggiungi un alimento"
         value={q} onChange={e => setQ(e.target.value)} />
+      {pending.length > 0 && (
+        <div className="ios-group pending-group" aria-label="Da abbinare al catalogo">
+          <div className="ios-row"><span className="ios-label"><strong>Da abbinare al catalogo</strong><small className="muted">Scegli la voce giusta, così la ricetta ha i valori e si ricalibra sul pasto.</small></span></div>
+          {pending.map((p, i) => (
+            <div key={`${p.name}-${i}`} className={`ios-row pending-row${pick === i ? " on" : ""}`}>
+              <span className="meal-food"><strong>{p.name}</strong> <span className="num muted">{p.grams} g</span></span>
+              <div className="pending-actions">
+                {p.candidates.slice(0, 2).map(f => (
+                  <button key={f.id} type="button" className="chip" onClick={() => resolve(i, f)}>{[f.name, f.brand].filter(Boolean).join(" · ")}</button>
+                ))}
+                <button type="button" className="chip" aria-pressed={pick === i} onClick={() => { setPick(i); setQ(p.name); }}>Cerca</button>
+                <button type="button" className="chip" onClick={() => toFree(i)}>A piacere</button>
+                <button type="button" className="icon-btn" aria-label={`Togli ${p.name}`} onClick={() => resolve(i, null)}><Trash2 size={16} strokeWidth={2} /></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {results && (
         <ul className="sub-list" aria-label="Risultati">
           {results.length ? results.map(f => (
@@ -132,6 +195,7 @@ export default function RecipeEditor({ home, initial = null, onSaved }) {
       {!home.isCoach && !row && (
         <p className="muted hint" style={{ margin: 0 }}>La vedete tu e {home.professionalName}. Se la condivide, la trovano anche gli altri atleti, con il tuo nome sopra.</p>
       )}
+      {pending.length > 0 && <p className="freq-warn hint" style={{ margin: 0 }}>Prima di salvare abbina, lascia a piacere o togli {pending.length === 1 ? "l'ingrediente in sospeso" : `i ${pending.length} ingredienti in sospeso`}.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <button type="button" className="btn" disabled={!valid || busy} onClick={save}>{busy ? "Salvo…" : row ? "Salva le modifiche" : "Aggiungi al ricettario"}</button>
     </div>

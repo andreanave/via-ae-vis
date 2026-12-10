@@ -1,0 +1,92 @@
+/* Giro di Nave del 10/12: progressione carichi, catalogo esercizi, righe di serie, storico per esercizio,
+   menu del coach allineato. Usa solo i token esistenti. */
+
+/* Menu del coach (pannello e barra laterale): "Aspetto" allineato alle altre voci, stessa icona e stesso rientro. */
+.theme-picker.side { padding: 0.35rem 0 0.5rem; gap: 0.45rem; }
+.theme-picker.side .theme-picker-head { min-height: 46px; padding: 0 0.85rem; gap: 0.8rem; font: 500 0.95rem var(--font); }
+.theme-picker.side .theme-picker-head svg { width: 20px; height: 20px; opacity: 0.85; color: currentColor; }
+.theme-picker.side .theme-picker-head span { font-weight: 500; }
+.theme-picker.side .theme-seg { margin-left: calc(0.85rem + 20px + 0.8rem); margin-right: 0.85rem; width: auto; box-sizing: border-box; }
+.side-nav.in-sheet .theme-picker.side .theme-picker-head { min-height: 54px; font-size: 1.02rem; }
+
+/* Seduta: serie target e proposta di aumento del carico */
+.rm-hint { margin: 0 0 0.6rem; font-size: 0.85rem; line-height: 1.4; }
+.prog-card { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.75rem; margin: 0 0 0.75rem; padding: 0.85rem 0.9rem;
+  border-radius: var(--radius); background: var(--success-bg); color: var(--text); }
+.prog-icon { grid-row: span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--success); color: var(--on-accent); }
+.prog-text { display: grid; gap: 0.15rem; font-size: 0.88rem; line-height: 1.35; }
+.prog-text strong { font-size: 1rem; }
+.prog-text span { color: var(--text-2); }
+.prog-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.3rem; }
+.prog-actions .btn { min-height: 44px; }
+.prog-done { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0 0 0.6rem; font-size: 0.85rem; }
+.prog-done svg { color: var(--success); }
+.prog-done .btn.link { min-height: 44px; padding: 0 0.25rem; }
+
+/* Scheda del coach: righe di serie più snelle (ripetizioni da–a, RIR e TUT affiancati, carico e nota) */
+.rep-range { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: auto; color: var(--text-2); }
+.rep-box { width: 3.4rem; text-align: center; }
+.pair-row { gap: 0.75rem; }
+.pair-row .pair { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 0; min-width: 0; }
+.pair-row .pair.grow { flex: 1.6 1 0; }
+.pair-row .pair .ios-label { flex: none; }
+.pair-row .pair .ios-cell { flex: 1; min-width: 0; }
+.ios-foot { margin: -0.2rem 1rem 0.8rem; font-size: 0.82rem; line-height: 1.4; color: var(--text-2); }
+
+/* Catalogo esercizi */
+.ex-tools { display: grid; gap: 0.6rem; }
+.ex-chips-scroll { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding: 0.1rem 0; -webkit-overflow-scrolling: touch; }
+.ex-chips-scroll::-webkit-scrollbar { display: none; }
+.ex-chips-scroll .chip { flex: none; min-height: 40px; font-size: 0.88rem; white-space: nowrap; }
+.ex-chips-scroll .chip[aria-pressed="true"], .ex-form .ios-chips .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: none; }
+.ex-chips-scroll .chip[aria-pressed="true"] .muted { color: inherit; opacity: 0.75; }
+.ex-chips-scroll.sub .chip, .ios-chips.sub .chip { min-height: 36px; font-size: 0.84rem; }
+.ex-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ex-toolbar .seg { width: auto; }
+.ex-toolbar .btn.on { color: var(--accent); }
+.ex-more { display: grid; gap: 0.5rem; }
+.ex-count { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.85rem; }
+.ex-section .ios-header .num { color: var(--text-2); font-weight: 400; }
+.ex-line .ios-label { white-space: normal; }
+.ex-dups { font-size: 0.88rem; }
+.ex-similar { display: flex; gap: 0.5rem; align-items: flex-start; margin: -0.3rem 1rem 0.8rem; font-size: 0.85rem; color: var(--warning); }
+.ex-similar svg { flex: none; margin-top: 0.1rem; }
+
+/* Storico per esercizio */
+.xh { display: grid; gap: 0.75rem; }
+.xh .seg { width: 100%; }
+.xh-records { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem; margin: 0; }
+.xh-records > div { padding: 0.7rem 0.8rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.xh-records dt { display: flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; color: var(--text-2); }
+.xh-records dd { margin: 0.15rem 0 0; font-weight: 600; }
+.xh-records dd.muted { font-weight: 400; font-size: 0.78rem; }
+.xh-diff { font-size: 0.85rem; font-weight: 600; }
+.xh-diff.up { color: var(--success); }
+.xh-diff.down { color: var(--danger); }
+.xh-home { display: grid; gap: 0.75rem; }
+
+/* Lista atleti del coach: filtri a scorrimento, due menu (ordina, segui) */
+.athlete-list-head { flex-wrap: wrap; gap: 0.5rem 1rem; }
+.athlete-list .athlete-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.athlete-list .athlete-filters::-webkit-scrollbar { display: none; }
+.athlete-list .athlete-filters .chip { flex: none; white-space: nowrap; }
+
+/* Promemoria e riepilogo */
+.reminder-days { width: 100%; }
+.reminder-days .seg-btn { padding: 0 0.2rem; min-width: 0; }
+.inline-field { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.6rem; }
+.inline-field .input { width: auto; min-width: 7.5rem; }
+.digest .seg { width: 100%; max-width: 420px; }
+.digest-head { display: flex; align-items: center; gap: 0.5rem; color: inherit; text-decoration: none; min-height: 48px; }
+.digest-head h2 { margin: 0; flex: 1; }
+.digest-list { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.1rem; }
+.digest-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: baseline; padding: 0.5rem 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.digest-kind { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-2); min-width: 6.5rem; }
+.digest-kind.weight { color: var(--warning); }
+@media (max-width: 520px) {
+  .digest-list li { grid-template-columns: 1fr auto; }
+  .digest-kind { grid-column: 1 / -1; min-width: 0; }
+}
+.xh .seg-btn { white-space: nowrap; padding: 0 0.3rem; }
+.ex-form .ios-row.stacked .ios-input { text-align: left; width: 100%; padding-left: 0.75rem; }
+.digest > .seg, .ex-tools .ios-search { position: relative; z-index: 1; background: var(--surface); box-shadow: var(--shadow); }

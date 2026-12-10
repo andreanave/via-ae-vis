@@ -6,7 +6,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, House, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, ListChecks, House, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -138,6 +138,7 @@ export default function AppShell() {
   const proNav = [
     { to: "/", label: "Atleti", icon: Users, end: true },
     { to: "/agenda", label: "Agenda", icon: CalendarDays },
+    { to: "/riepilogo", label: "Riepilogo", icon: ListChecks },
     { to: "/messaggi", label: "Chat", icon: MessageCircle },
     { to: "/community", label: "Community", icon: UsersRound },
     { to: "/esercizi", label: "Esercizi", icon: Dumbbell },
