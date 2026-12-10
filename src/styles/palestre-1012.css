@@ -1,0 +1,51 @@
+/* Palestra di ogni atleta (Nave 10/12): scelta della palestra, "C'è" / "No" nel catalogo, avvisi nella scheda.
+   Usa solo i token esistenti. */
+
+/* Catalogo: riga delle palestre e filtro per disponibilità */
+.ex-gym { display: flex; align-items: center; gap: 0.4rem; }
+.ex-gym .ex-chips-scroll { flex: 1; min-width: 0; align-items: center; }
+.ex-gym-label { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; padding-right: 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
+.ex-gym .icon-btn { flex: none; }
+.ex-gym-hint { margin: 0; font-size: 0.85rem; line-height: 1.45; }
+.ex-gym-seg { width: 100%; }
+.ex-gym-seg .seg-btn { padding: 0 0.3rem; min-width: 0; white-space: nowrap; }
+.ex-gym-seg .num { font-weight: 400; opacity: 0.7; margin-left: 0.15rem; }
+
+/* Riga del catalogo con i due pulsanti a destra (tap di almeno 48px) */
+.ex-gym-line { display: flex; align-items: center; }
+.ex-gym-line .ex-line { flex: 1; min-width: 0; }
+.gym-marks { flex: none; display: flex; gap: 0.35rem; padding: 0 0.75rem 0 0.25rem; }
+.gym-mark { display: inline-flex; align-items: center; justify-content: center; gap: 0.2rem; min-width: 52px; min-height: 48px; padding: 0 0.6rem;
+  border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-2); font: 600 0.85rem var(--font); cursor: pointer;
+  transition: background-color 120ms, color 120ms, border-color 120ms; }
+.gym-mark:active { transform: scale(0.97); }
+.gym-mark.si[aria-pressed="true"] { background: var(--success); border-color: var(--success); color: var(--on-accent); }
+.gym-mark.no[aria-pressed="true"] { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+.gym-mark:disabled { cursor: default; }
+
+/* Scelta degli esercizi nella scheda */
+.picker-gym { display: flex; align-items: center; gap: 0.75rem; min-height: 56px; margin: 0 0 0.75rem; padding: 0.5rem 0.9rem;
+  border-radius: var(--radius); background: var(--surface-2); cursor: pointer; }
+.picker-gym > svg { flex: none; color: var(--accent); }
+.picker-gym > span { flex: 1; min-width: 0; display: grid; gap: 0.1rem; font-weight: 500; }
+.picker-gym small { font-weight: 400; font-size: 0.8rem; color: var(--text-2); }
+.gym-badge { flex: none; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.gym-badge.si { background: var(--success-bg); color: var(--success); }
+.gym-badge.no { background: var(--danger-bg); color: var(--danger); }
+
+/* Scheda del coach: riga della palestra e avviso sull'esercizio che manca */
+.pe-gym-icon { flex: none; color: var(--accent); }
+.pe-gym-miss { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--warning); font-weight: 500; }
+.pe-gym-miss svg { flex: none; }
+
+/* Pannello delle palestre */
+.gym-sheet { display: grid; gap: 0.75rem; }
+.gym-intro { margin: 0; font-size: 0.88rem; }
+.gym-line { display: flex; align-items: center; }
+.gym-line > .ios-row { flex: 1; min-width: 0; }
+.gym-line .gym-edit { flex: none; margin-right: 0.4rem; }
+.gym-icon { flex: none; color: var(--text-2); }
+.gym-check { flex: none; color: var(--accent); }
+
+/* Le righe a scorrimento non allargano la colonna del catalogo */
+.ex-catalog .ex-tools { grid-template-columns: minmax(0, 1fr); }
