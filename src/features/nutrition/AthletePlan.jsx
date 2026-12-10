@@ -4,15 +4,16 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
-import { Apple, BookOpen, Check, ChevronRight, CookingPot, Droplet, Drumstick, Eye, FileText, Info, Pill, ScanBarcode, Search, Table2, Wheat } from "lucide-react";
+import { Apple, BookOpen, Check, ChevronRight, Clock, CookingPot, Droplet, Drumstick, Eye, FileText, Info, Pill, ScanBarcode, Search, Table2, Wheat } from "lucide-react";
 import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
 import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
+import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
 import SeasonalPortions from "./SeasonalPortions.jsx";
 import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay } from "../../lib/dayPlan.js";
+import { buildDay, dayOnlyTimes, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor, withAlternation } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
@@ -108,6 +109,7 @@ export default function AthletePlan() {
   const today = todayIso();
   const [data, setData] = useState(undefined);
   const [changing, setChanging] = useState(false);
+  const [moving, setMoving] = useState(false);
   const training = useTrainingData(actor.id);
   const [panel, setPanel] = useState(null);
   const navigate = useNavigate();
@@ -298,6 +300,14 @@ export default function AthletePlan() {
                 <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
               </button></li>
             )}
+            {/* Pasti fatti a un altro orario o scambiati, allenamento spostato: solo per oggi (Nave 10/12). */}
+            {!actor.assisting && (
+              <li><button type="button" className="hf-row" onClick={() => setMoving(true)}>
+                <span className="hf-head-icon" aria-hidden="true"><Clock size={16} strokeWidth={2} /></span>
+                <span className="hf-row-text"><strong>Orari di oggi</strong><small className="muted">{Object.keys(dayOnlyTimes(data.times, today)).length ? "Cambiati solo per oggi" : "Sposta o scambia i pasti di oggi"}</small></span>
+                <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
+              </button></li>
+            )}
             {supplements.length > 0 && (
               <li><button type="button" className="hf-row" onClick={() => setPanel("supps")}>
                 <span className="hf-head-icon" aria-hidden="true"><Pill size={16} strokeWidth={2} /></span>
@@ -388,6 +398,11 @@ export default function AthletePlan() {
           </div>
         ))}
       </Sheet>
+      {isToday && !actor.assisting && (
+        <TodayTimesSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={data.times || {}}
+          meals={todayType?.meals || []} items={todayItems} content={content} training={todayType?.training !== false}
+          onChanged={() => setVersion(v => v + 1)} />
+      )}
       <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={content}
         weekdays={training.program?.training_weekdays || []} overrides={overrides} />
       </div>

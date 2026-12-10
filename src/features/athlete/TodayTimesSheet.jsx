@@ -16,7 +16,7 @@ const isIntra = name => /intra/i.test(name || "");
 // "mi sono allenato alle 12, lo spuntino l'ho fatto alle 11 e pranzo alle 14:45". Gli integratori dell'allenamento
 // e l'intra-workout vanno con la seduta; i pasti restano dove sono finché l'atleta non li sposta o li scambia.
 // Gli integratori a giorni alterni si possono spostare di un giorno: da lì in poi l'alternanza riparte.
-export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, meals = [], items = [], content = null, training: hasTraining = true, onChanged }) {
+export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, meals = [], items = [], content = null, training: hasTraining = true, focus = null, onChanged }) {
   const today = todayIso();
   const usualTraining = times.training || DEFAULT_TRAINING_TIME;
   const own = dayOnlyTimes(times, today);
@@ -82,7 +82,9 @@ export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, 
   };
   const save = e => {
     e.preventDefault();
-    const changes = {};
+    // Gli orari di oggi che questo pannello non mostra (per esempio aperto da un pasto, senza integratori) restano.
+    const shown = new Set(["training", ...list.map(mealTimeKey), ...supps.map(i => suppTimeKey(i.name))]);
+    const changes = Object.fromEntries(Object.entries(own).filter(([k]) => !shown.has(k)));
     if (training !== usualTraining) changes.training = training;
     for (const m of list) if (mealAt[mealTimeKey(m)] !== usualOf(m)) changes[mealTimeKey(m)] = mealAt[mealTimeKey(m)];
     for (const i of supps) if (suppAt[suppTimeKey(i.name)] !== usualSupp(i)) changes[suppTimeKey(i.name)] = suppAt[suppTimeKey(i.name)];
@@ -117,7 +119,7 @@ export default function TodayTimesSheet({ open, onClose, athleteId, times = {}, 
                 const moved = mealAt[key] !== usualOf(m);
                 const follow = fromMinutes((toMinutes(usualOf(m)) ?? 0) + delta);
                 return (
-                  <li key={m.key} className="ios-row move-row move-meal">
+                  <li key={m.key} className={`ios-row move-row move-meal${focus && mealTimeKey(focus) === key ? " focus" : ""}`}>
                     <span className="ios-label"><strong>{m.name}</strong>
                       <small>{moved ? <>Di solito alle <span className="num">{usualOf(m)}</span></> : "Orario di sempre"}</small>
                       <span className="move-actions">

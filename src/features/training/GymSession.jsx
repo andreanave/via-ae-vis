@@ -12,7 +12,7 @@ import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
-import { exerciseRows } from "../../lib/programEdit.js";
+import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
@@ -243,7 +243,6 @@ export default function GymSession() {
     return `${ex.name} · serie ${i + 1}${values ? ` · ${values}` : ""}`;
   })();
   const status = data.offline ? "Offline, salvato" : data.pending ? "Salvataggio…" : "Salvato";
-  const restLabel = ex => ex.rest_seconds ? (ex.rest_seconds < 60 ? `${ex.rest_seconds} s` : `${Math.floor(ex.rest_seconds / 60)}:${String(ex.rest_seconds % 60).padStart(2, "0")}`) : "—";
 
   return (
     <section className="gym">
@@ -311,11 +310,13 @@ export default function GymSession() {
                   const multi = rows.length > 1;
                   const join = f => rows.map(r => r[f] || "—").join(" / ");
                   return (
+                // L'approccio sempre per primo (Nave 10/12), poi serie, RIR, TUT e recupero.
                 <dl className="gym-spec">
+                  {ex.load && <div className="gym-spec-approach"><dt>Approccio</dt><dd>{ex.load}</dd></div>}
                   <div><dt>Serie</dt><dd className="num">{multi ? rows.map(r => `${r.sets}×${r.reps || "—"}`).join(" + ") : `${ex.sets}×${ex.reps || "—"}`}</dd></div>
-                  <div><dt>{ex.load ? "Approccio" : "TUT"}</dt><dd className="num">{ex.load || (multi ? join("tempo") : ex.tempo) || "—"}</dd></div>
                   <div><dt>RIR</dt><dd className="num">{(multi ? join("rir") : ex.rir) || "—"}</dd></div>
-                  <div><dt>Recupero</dt><dd className="num">{restLabel(ex)}</dd></div>
+                  <div><dt>TUT</dt><dd className="num">{(multi ? join("tempo") : ex.tempo) || "—"}</dd></div>
+                  <div><dt>REC</dt><dd className="num">{restLabel(ex.rest_seconds) || "—"}</dd></div>
                 </dl>
                   );
                 })()}

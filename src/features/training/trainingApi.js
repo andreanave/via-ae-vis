@@ -1,5 +1,5 @@
 import { supabase } from "../../lib/supabase.js";
-import { newId } from "../../lib/trainingOutbox.js";
+import { createOutbox, newId } from "../../lib/trainingOutbox.js";
 
 // "*": le colonne nuove (warmup_sets) arrivano senza rompere la lettura mentre la migrazione viene applicata.
 export const EXERCISE_FIELDS = "*";
@@ -103,4 +103,13 @@ export async function loadCatalog(ownerId) {
   const { data, error } = await supabase.from("exercises").select("*").eq("owner_id", ownerId).order("name");
   if (error) throw error;
   return data || [];
+}
+
+// Elimina una seduta registrata con le sue serie (Nave 10/12): l'atleta le sue, il coach dell'allenamento quelle
+// dei suoi atleti. Esce anche dalla coda e dalla copia del registro su questo telefono; se un altro telefono la
+// reinvia, il server la ignora (migrazione 20261210000100).
+export async function deleteWorkout(workout) {
+  const { error } = await supabase.from("workout_logs").delete().eq("id", workout.id);
+  if (error) throw error;
+  if (workout.athlete_id) createOutbox(workout.athlete_id).forget(workout.id);
 }
