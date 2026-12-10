@@ -36,6 +36,10 @@ export async function saveProgram(program, original) {
     id: row.id, athlete_id: row.athlete_id, professional_id: row.professional_id, name: row.name, notes: row.notes,
     training_weekdays: row.training_weekdays, starts_on: row.starts_on, updated_at: new Date().toISOString(),
   };
+  // Rotazione con sedute ripetute: solo id di sedute che restano; se non ripete niente torna all'ordine semplice.
+  const ids = new Set(sessions.map(s => s.id));
+  const rotation = (row.rotation || []).filter(id => ids.has(id));
+  if (row.rotation !== undefined) base.rotation = rotation.length > sessions.length || rotation.some((id, i) => id !== sessions[i]?.id) ? rotation : null;
   if (!original) base.status = "draft";
   const r1 = await supabase.from("programs").upsert(base, { onConflict: "id" });
   if (r1.error) throw r1.error;
@@ -72,11 +76,15 @@ export async function saveProgram(program, original) {
 }
 
 // Copia di una scheda come nuova bozza (per il blocco successivo).
-export const cloneProgram = program => ({
-  ...program,
-  id: newId(), name: `${program.name} (copia)`, status: "draft", starts_on: new Date().toISOString().slice(0, 10),
-  sessions: program.sessions.map(s => ({ ...s, id: newId(), exercises: s.exercises.map(e => ({ ...e, id: newId() })) })),
-});
+export const cloneProgram = program => {
+  const ids = new Map(program.sessions.map(s => [s.id, newId()]));
+  return {
+    ...program,
+    id: newId(), name: `${program.name} (copia)`, status: "draft", starts_on: new Date().toISOString().slice(0, 10),
+    rotation: program.rotation ? program.rotation.map(id => ids.get(id)).filter(Boolean) : program.rotation,
+    sessions: program.sessions.map(s => ({ ...s, id: ids.get(s.id), exercises: s.exercises.map(e => ({ ...e, id: newId() })) })),
+  };
+};
 
 export const emptyExercise = () => ({
   id: newId(), exercise_id: null, name: "", group_label: "", sets: 3, reps: "", load: "", tempo: "", rir: "",

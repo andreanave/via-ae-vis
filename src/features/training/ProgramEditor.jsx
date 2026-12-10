@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
-  NotebookPen, Pencil, Plus, Trash2, Zap,
+  NotebookPen, Pencil, Plus, Repeat, Trash2, X, Zap,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 import { WEEKDAYS } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
+import { rotationSlots } from "../../lib/trainingRotation.js";
 import { exerciseSummary, moveExercise, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
@@ -168,7 +169,11 @@ export default function ProgramEditor({ embedded = false }) {
   ];
 
   const addSession = () => {
-    update(d => { d.sessions.push({ id: newId(), name: `Seduta ${LETTERS[d.sessions.length] || d.sessions.length + 1}`, notes: "", exercises: [] }); });
+    update(d => {
+      const id = newId();
+      d.sessions.push({ id, name: `Seduta ${LETTERS[d.sessions.length] || d.sessions.length + 1}`, notes: "", exercises: [] });
+      if (d.rotation?.length) d.rotation.push(id);
+    });
     setSi(draft.sessions.length);
   };
   const sessionMenu = [
@@ -176,8 +181,14 @@ export default function ProgramEditor({ embedded = false }) {
     { label: "Duplica seduta", icon: Copy, onSelect: () => { update(d => { const s = structuredClone(d.sessions[sIndex]); s.id = newId(); s.name = `${s.name} (copia)`; s.exercises = s.exercises.map(e => ({ ...e, id: newId() })); d.sessions.splice(sIndex + 1, 0, s); }); setSi(sIndex + 1); } },
     { label: "Sposta a sinistra", icon: ArrowUp, disabled: sIndex === 0, onSelect: () => { update(d => { d.sessions = moveItem(d.sessions, sIndex, sIndex - 1); }); setSi(sIndex - 1); } },
     { label: "Sposta a destra", icon: ArrowDown, disabled: !draft || sIndex === draft.sessions.length - 1, onSelect: () => { update(d => { d.sessions = moveItem(d.sessions, sIndex, sIndex + 1); }); setSi(sIndex + 1); } },
+    { label: "Ripeti nella settimana", hint: "La stessa seduta torna un altro giorno", icon: Repeat, onSelect: () => update(d => {
+      d.rotation = [...(d.rotation?.length ? d.rotation : d.sessions.map(x => x.id)), d.sessions[sIndex].id];
+    }) },
     "-",
-    { label: "Elimina seduta", icon: Trash2, danger: true, disabled: !draft || draft.sessions.length < 2, onSelect: () => { update(d => { d.sessions.splice(sIndex, 1); }); setSi(Math.max(0, sIndex - 1)); } },
+    { label: "Elimina seduta", icon: Trash2, danger: true, disabled: !draft || draft.sessions.length < 2, onSelect: () => { update(d => {
+      const [gone] = d.sessions.splice(sIndex, 1);
+      if (d.rotation) d.rotation = d.rotation.filter(id => id !== gone.id);
+    }); setSi(Math.max(0, sIndex - 1)); } },
   ];
   const programMenu = [
     programs?.length > 0 && { label: "Tutte le schede", hint: `${programs.length} per questo atleta`, icon: ListChecks, onSelect: () => setSheet("programs") },
@@ -188,6 +199,14 @@ export default function ProgramEditor({ embedded = false }) {
     !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
     !readOnly && draft && draft.status === "active" && { label: "Archivia", icon: Archive, onSelect: archive },
   ];
+
+  // Rotazione con sedute ripetute (Push lunedì e giovedì): giorno della settimana di ogni posto, se tornano i conti.
+  const rotation = useMemo(() => {
+    if (!draft) return { slots: [], days: [], repeats: false };
+    const slots = rotationSlots(draft.sessions.map((x, i) => ({ ...x, position: i })), draft);
+    const week = WEEK_ORDER.filter(d => draft.training_weekdays.includes(d));
+    return { slots, days: slots.length === week.length ? week : [], repeats: slots.length > draft.sessions.length };
+  }, [draft]);
 
   const statusPill = draft && <span className={`status-chip ${draft.status || "draft"}`}>{STATUS[draft.status] || "Bozza"}</span>;
   const head = embedded ? (
@@ -250,6 +269,25 @@ export default function ProgramEditor({ embedded = false }) {
                 })}
               </div>
             </li>
+            {rotation.repeats && (
+              <li className="ios-row stacked">
+                <span className="ios-label">Ordine delle sedute<small>Una seduta che si ripete resta una sola: la modifichi una volta e vale per tutti i suoi giorni.</small></span>
+                <ol className="pe-rotation" aria-label="Ordine delle sedute">
+                  {rotation.slots.map((slot, i) => (
+                    <li key={`${slot.id}-${i}`} className="pe-rot">
+                      {rotation.days[i] != null && <small>{WEEKDAYS[rotation.days[i]].slice(0, 3)}</small>}
+                      <span>{slot.name}</span>
+                      {!readOnly && rotation.slots.filter(x => x.id === slot.id).length > 1 && (
+                        <button type="button" className="pe-rot-x" aria-label={`Togli ${slot.name} da questa posizione`}
+                          onClick={() => update(d => { d.rotation = rotation.slots.map(x => x.id).filter((_, j) => j !== i); })}>
+                          <X size={14} strokeWidth={2.25} aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </li>
+            )}
             <li>
               <button type="button" className="ios-row" onClick={() => setSheet("notes")}>
                 <span className="ios-label">Note per l'atleta<small>{draft.notes ? draft.notes.slice(0, 80) + (draft.notes.length > 80 ? "…" : "") : "Nessuna nota"}</small></span>
