@@ -1,0 +1,87 @@
+/* Navigazione più fluida e ordinata (Nave 10/12): passaggi tra schermate in stile iOS, menu con tutte le
+   sezioni, pressione lunga sulla barra, pasto dell'ora in Nutrizione e un giro di allineamenti. */
+
+/* ------------------------------------------------ Passaggi tra schermate
+   Avanti: la nuova schermata entra da destra. Indietro: rientra da sinistra. Cambio di scheda: dissolvenza.
+   Solo all'ingresso e senza riempimento finale: a fine animazione non resta nessuna trasformazione
+   (i pannelli e la barra della palestra, fissi, tornano subito a posto). */
+:root { --ios-ease: cubic-bezier(0.32, 0.72, 0, 1); }
+.content { overflow-x: clip; }
+.route[data-nav] > *, .route[data-nav] > * > * { animation: none; }
+.route[data-nav="push"] > * { animation: nav-push 380ms var(--ios-ease) backwards; }
+.route[data-nav="back"] > * { animation: nav-back 340ms var(--ios-ease) backwards; }
+.route[data-nav="tab"] > * { animation: nav-tab 240ms ease-out backwards; }
+/* Seduta e check-in a schermo pieno: solo dissolvenza, il pulsante in basso resta fermo. */
+.shell.focused .route[data-nav] > * { animation-name: nav-tab; }
+@keyframes nav-push { from { transform: translate3d(32%, 0, 0); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@keyframes nav-back { from { transform: translate3d(-18%, 0, 0); opacity: 0.5; } to { transform: none; opacity: 1; } }
+@keyframes nav-tab { from { opacity: 0; transform: scale(0.992); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .route[data-nav] > * { animation: none !important; } }
+
+/* ------------------------------------------------ Barra in basso */
+.tabbar a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tabbar a:active svg { transform: scale(0.9); transition: transform 120ms var(--spring); }
+
+/* Menu rapido sopra un'icona (pressione lunga). Riusa lo stile dei menu a comparsa. */
+.menu-pop.tab-peek { position: fixed; top: auto; z-index: 80; }
+.menu-pop.tab-peek button[aria-current="page"] { font-weight: 600; }
+.menu-pop.tab-peek button[aria-current="page"] svg { color: var(--accent); }
+
+/* ------------------------------------------------ Menu con tutte le sezioni (cerchio in alto) */
+.menu-sections { display: grid; gap: 1rem; }
+.menu-section { display: grid; gap: 0.35rem; }
+.menu-section + .menu-section, .menu-sections + .menu-section { margin-top: 0.25rem; }
+.menu-section h3 { margin: 0; padding: 0 0.25rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+.menu-section .menu-list a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.menu-section .menu-list a[aria-current="page"] svg { color: var(--accent); }
+.menu-section .nickname-form { margin-bottom: 0.25rem; }
+
+/* Il cerchio sta anche nelle schermate interne, all'altezza del link "‹ Indietro" della fascia. */
+.home-profile.sub { display: none; }
+@media (max-width: 899px) {
+  .content.athlete-content:has(.hf-page .hf-band .hf-back) .home-profile.sub { display: block; top: calc(1.25rem + env(safe-area-inset-top)); }
+  .content.athlete-content:has(> .home-profile.sub) .hf-band:has(.hf-back) .hf-title-row h1 { padding-right: 0; }
+}
+/* In scuro l'accento diventa salvia chiaro: il cerchio sulla fascia verde scura torna leggibile. */
+:root[data-theme="dark"] .content.athlete-content:has(.hf-page) .home-profile .avatar-btn { background: rgb(238 241 236 / 0.14); color: #eef1ec; }
+
+/* ------------------------------------------------ Pasto dell'ora in Nutrizione */
+.meal-now { display: grid; gap: 0.6rem; }
+.meal-now-toggle { display: flex; align-items: center; gap: 0.75rem; min-height: 48px; padding: 0 0.25rem; cursor: pointer; }
+.meal-now-toggle > span:nth-of-type(1) { flex: 1; font-weight: 600; }
+.meal-now-toggle > span:nth-of-type(2) { font-size: 0.85rem; }
+.meal-now-card { margin: 0; }
+.meal-now-empty { margin: 0; padding: 0 0.25rem; font-size: 0.9rem; }
+.plan-next { font-family: inherit; letter-spacing: 0.02em; white-space: nowrap; }
+
+/* ------------------------------------------------ Seduta in palestra: allineamenti */
+.gym-top { gap: 0.5rem; }
+.gym-top .icon-btn { margin-left: 0; }
+.gym-top .gym-status { margin-right: 0.25rem; }
+/* Intestazioni kg e Rip. centrate sopra i campi, come i numeri sotto. */
+.set-table .set-row.head .c { text-align: center; }
+/* Righe sotto la serie (RIR, "aggiunta in seduta", nota) tutte allo stesso rientro della colonna "Volta scorsa". */
+.set-table .set-sub, .set-extra-tag { margin-left: 0; padding-left: 32px; }
+.set-extra-tag { display: block; }
+/* Precedente / Prossimo esercizio: due pulsanti uguali che stanno sempre nello schermo. */
+.gym-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.gym-pager .btn { min-height: var(--tap-gym); min-width: 0; padding-inline: 0.75rem; white-space: nowrap; }
+.gym-pager .btn:only-child { grid-column: 1 / -1; }
+.gym-pager .btn:disabled { visibility: hidden; }
+.ex-name-link { display: inline; }
+
+/* ------------------------------------------------ Registro della seduta: tre colonne allineate */
+.wlog-head { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem 1rem; }
+.wlog-head div { min-width: 0; }
+.wlog-time { width: 100%; max-width: 7rem; text-align: left; }
+.wlog-time::-webkit-date-and-time-value { text-align: left; }
+.wlog-time::-webkit-calendar-picker-indicator { display: none; }
+.plan-when-left { margin-left: auto; font-weight: 600; color: var(--accent); }
+.gym-pager:has(.btn:disabled) .btn:not(:disabled) { grid-column: 1 / -1; }
+.gym-pager .btn:disabled { display: none; }
+
+/* ------------------------------------------------ Allenamento: prossimi giorni
+   Il nome della seduta era centrato in un riquadro flessibile e usciva tagliato a sinistra ("…edut"):
+   ora è testo centrato con i puntini solo a destra. */
+.rc-day-what { display: block; width: 100%; text-align: center; font-size: 0.72rem !important; }
+.rc-day .rc-ok { margin-right: 1px; }

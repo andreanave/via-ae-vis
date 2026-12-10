@@ -21,6 +21,7 @@ import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { supabase } from "../../lib/supabase.js";
+import { inLabel, nearestMeal, readMealNowFirst, writeMealNowFirst } from "../../lib/nearestMeal.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, setSupplementTaken } from "./mealLogApi.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
@@ -62,7 +63,7 @@ function DayMacros({ values, eaten }) {
 // Un pasto come scheda: orario, nome, alimenti con grammature in colonna, e si apre sulla pagina del pasto.
 // compact: pasto già fatto, solo la riga del titolo. next: il prossimo, con le alternative già nel piano
 // ("oppure") e la frutta o verdura scelta (revisione 6/12).
-function MealCard({ meal, time, to, log, done, next, compact }) {
+function MealCard({ meal, time, to, log, done, next, compact, badge, when }) {
   const alts = meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
   const p = meal.printed;
   const picked = g => log?.choices?.[g.key];
@@ -72,7 +73,7 @@ function MealCard({ meal, time, to, log, done, next, compact }) {
         <div className="plan-meal-head">
           <span className="time">{time}</span>
           <strong>{meal.name}</strong>
-          {next && <span className="badge plan-next">Prossimo</span>}
+          {next && <span className="badge plan-next">{badge || "Prossimo"}</span>}
           {log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">Fuori piano</span>}
           {done && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
           {log?.status === "skipped" && <span className="badge">Saltato</span>}
@@ -95,6 +96,7 @@ function MealCard({ meal, time, to, log, done, next, compact }) {
         </ul>
         <div className="plan-meal-foot">
           {p && <span className="num">{p.kcal} kcal · C {p.carbs} · P {p.protein} · G {p.fat}</span>}
+          {when && <span className="plan-when-left">{when}</span>}
           {!next && alts > 0 && <span>{alts} {alts === 1 ? "alternativa" : "alternative"}</span>}
         </div>
       </Link>
@@ -123,6 +125,9 @@ export default function AthletePlan() {
   const setDayKey = k => setParam("guarda", k);
   const [busy, setBusy] = useState(null);
   const [version, setVersion] = useState(0);
+  // Pasto dell'ora in cima (Nave 10/12): si accende e si spegne, e il telefono se lo ricorda.
+  const [nowFirst, setNowFirst] = useState(readMealNowFirst);
+  const toggleNowFirst = on => { setNowFirst(on); writeMealNowFirst(on); };
 
   // La notifica degli integratori apre direttamente il pannello, dove si segnano come presi.
   useEffect(() => {
@@ -263,6 +268,11 @@ export default function AthletePlan() {
   const isDone = m => Boolean(mealItem(m.key)?.done);
   const eaten = isToday && day ? eatenTotals(todayItems) : null;
   const nextMeal = isToday ? todayItems.find(i => i.kind === "meal" && !i.done && !i.skipped)?.meal?.key : null;
+  const clock = new Date();
+  const nowLabel = clock.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const nearest = isToday ? nearestMeal(todayItems, clock.getHours() * 60 + clock.getMinutes()) : null;
+  const featuredKey = nowFirst && nearest ? nearest.item.meal.key : null;
+  const mealLink = meal => `/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`;
   return (
     <section className="hf-page plan-page">
       <Band eyebrow={`Nutrizione · ${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano"
@@ -291,6 +301,23 @@ export default function AthletePlan() {
         </button>
       )}
       {day && <DayMacros values={day.printed} eaten={eaten} />}
+      {isToday && (
+        <section className="meal-now" aria-label="Pasto dell'ora">
+          <label className="meal-now-toggle">
+            <input type="checkbox" role="switch" className="ios-switch" checked={nowFirst} onChange={e => toggleNowFirst(e.target.checked)} />
+            <span>Pasto dell'ora per primo</span>
+            <span className="num muted">ore {nowLabel}</span>
+          </label>
+          {featuredKey && (
+            <ol className="plan-meals meal-now-card">
+              <MealCard meal={nearest.item.meal} time={nearest.item.time} log={logFor(featuredKey)} done={false} next
+                badge={nearest.when === "now" ? "Adesso" : "Prossimo"}
+                when={nearest.when === "next" ? inLabel(nearest.in) : null} to={mealLink(nearest.item.meal)} />
+            </ol>
+          )}
+          {nowFirst && !nearest && <p className="muted meal-now-empty">Per oggi i pasti sono finiti.</p>}
+        </section>
+      )}
       {view === "today" && isToday && (
         <nav className="hf-card plan-quick" aria-label="Porzioni e integrazione">
           <ul className="hf-rows">
@@ -322,10 +349,11 @@ export default function AthletePlan() {
       )}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
-          {[...day.meals].sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
-            <MealCard key={meal.key} meal={meal} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)} next={meal.key === nextMeal}
-              compact={isToday && isDone(meal) && meal.key !== nextMeal}
-              to={`/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`} />
+          {[...day.meals].filter(m => m.key !== featuredKey).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
+            <MealCard key={meal.key} meal={meal} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
+              next={!featuredKey && meal.key === nextMeal}
+              compact={isToday && isDone(meal) && (featuredKey || meal.key !== nextMeal)}
+              to={mealLink(meal)} />
           ))}
         </ol>
       )}
