@@ -36,6 +36,7 @@ export const MAPS = {
 };
 
 const q = (key, label, type, extra = {}) => ({ key, label, type, ...extra });
+const ALLERGEN_OPTIONS = Object.values(ALLERGENS).map(a => a.label);
 // Giorni della settimana come scelte (Lunedì prima); l'indice di Date.getDay si ricava dal nome.
 export const WEEKDAY_OPTIONS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
 export const weekdayNumber = label => { const i = WEEKDAY_OPTIONS.indexOf(label); return i < 0 ? null : (i + 1) % 7; };
@@ -70,6 +71,51 @@ export const BASE_FORM = {
       q("alcohol_when", "In che contesti ti capita di bere alcolici?", "long", { show_if: { key: "teetotal", is: "no" } }),
       q("bed_time", "A che ora vai a dormire di solito?", "time", { maps_to: "time_bed" }),
     ] },
+    // Le domande del questionario standard, in mezzo e in ordine (Nave 10/12: "poi andiamo a ridefinire il questionario").
+    { title: "Lavoro", questions: [
+      q("job", "Che lavoro fai?", "text", { show_if: { key: "occupation", is: "Lavoro" } }),
+      q("job_activity", "Il tuo lavoro è", "choice", { options: ["Sedentario", "In piedi", "Fisicamente pesante"] }),
+      q("work_hours", "Orari di lavoro o di studio", "text", { hint: "Se lavori a turni, ne parliamo nella sezione Orari." }),
+    ] },
+    { title: "Obiettivi", questions: [
+      q("goal", "Obiettivo principale", "choice",
+        { options: ["Perdere grasso", "Aumentare la massa muscolare", "Ricomposizione", "Prestazione sportiva", "Salute e benessere"] }),
+      q("goal_words", "Raccontalo con parole tue", "long"),
+      q("goal_date", "C'è una data o un evento a cui arrivare?", "text"),
+      q("past_attempts", "Cosa hai già provato e com'è andata?", "long"),
+    ] },
+    { title: "Allenamento", questions: [
+      q("training_years", "Da quanto ti alleni con continuità?", "choice", { options: ["Mai o quasi", "Meno di 1 anno", "1-3 anni", "Più di 3 anni"] }),
+      q("sports", "Sport praticati, ora o in passato", "long"),
+      q("days_week", "Quanti giorni a settimana puoi allenarti?", "number", { unit: "giorni" }),
+      q("session_time", "Quanto tempo hai per seduta?", "choice", { options: ["Meno di 45 minuti", "45-60 minuti", "60-90 minuti", "Più di 90 minuti"] }),
+      q("where", "Dove ti alleni?", "multi", { options: ["Palestra", "Casa", "All'aperto"] }),
+      q("equipment", "Attrezzatura a casa", "text", { show_if: { key: "where", is: "Casa" } }),
+      q("likes", "Esercizi che ami o che non sopporti", "long"),
+    ] },
+    { title: "Salute", questions: [
+      q("injuries", "Infortuni, dolori o fastidi, attuali o passati", "long"),
+      q("surgery", "Interventi chirurgici", "long"),
+      q("conditions", "Patologie diagnosticate", "long"),
+      q("medicines", "Farmaci che prendi", "long"),
+      q("medical_cert", "Hai un certificato medico sportivo valido?", "yesno"),
+    ] },
+    { title: "Sonno e stress", questions: [
+      q("sleep_hours", "Quante ore dormi di solito?", "number", { unit: "ore" }),
+      q("sleep_quality", "Come dormi?", "scale"),
+      q("stress", "Quanto stress senti in questo periodo?", "scale"),
+      q("steps", "Passi medi al giorno, se li conosci", "number", { unit: "passi" }),
+    ] },
+    { title: "Alimentazione", questions: [
+      q("lactose", "Sei intollerante al lattosio?", "yesno", { maps_to: "lactose" }),
+      q("allergens", "Allergie alimentari", "multi", { options: ALLERGEN_OPTIONS, maps_to: "allergens" }),
+      q("diet_other", "Altre intolleranze o cibi che non mangi", "long", { maps_to: "diet_other" }),
+      q("meals_day", "Quanti pasti fai al giorno?", "number", { unit: "pasti" }),
+      q("eat_out", "Pasti fuori casa a settimana", "number", { unit: "pasti" }),
+      q("supplements", "Integratori che usi", "long"),
+      q("favourite", "Cibi preferiti", "long"),
+      q("past_diets", "Diete già seguite", "long"),
+    ] },
     { title: "Orari", intro: "Servono a mettere in ordine la tua giornata nell'app: pasti, integratori, allenamento e promemoria arrivano all'ora giusta. Potrai sempre cambiarli.",
       questions: [
         q("wake_time", "A che ora ti svegli di solito?", "time", { maps_to: "time_wake" }),
@@ -90,6 +136,9 @@ export const BASE_FORM = {
           options: ["Ogni settimana", "Ogni due settimane", "Senza una regola fissa"] }),
         q("periods", "Ci sono periodi dell'anno con orari diversi (estate, ferie, stagione di gara)?", "long"),
       ] },
+    { title: "Per finire", questions: [
+      q("notes", "C'è altro che il tuo coach dovrebbe sapere?", "long"),
+    ] },
   ],
 };
 
@@ -162,7 +211,8 @@ export function timesFrom(form, answers = {}) {
   const t = v => (HM.test(v || "") ? v : null);
   const base = {};
   if (t(byMap.time_wake)) base["checkin:morning"] = byMap.time_wake;
-  if (t(byMap.time_bed)) base["checkin:evening"] = minus(byMap.time_bed, 30);
+  // L'ora di dormire resta anche da sola ("pref:dormire"): serve ai promemoria del check-out (Nave 10/12).
+  if (t(byMap.time_bed)) { base["pref:dormire"] = byMap.time_bed; base["checkin:evening"] = minus(byMap.time_bed, 30); }
   for (const [map, slot] of [["time_breakfast", "colazione"], ["time_snack_am", "spuntino"], ["time_lunch", "pranzo"], ["time_snack_pm", "merenda"], ["time_dinner", "cena"]]) {
     if (t(byMap[map])) base[slotKey(slot)] = byMap[map];
   }

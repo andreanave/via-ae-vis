@@ -51,6 +51,8 @@ export default function DayTimes() {
           .map(m => ({ key: mealTimeKey(m), label: m.name, def: mealTime(m, saved) })),
         ...(training ? [{ key: "training", label: "Allenamento", sub: "Di solito. Per un giorno solo: Home › Sposta gli orari di oggi", def: DEFAULT_TRAINING_TIME }] : []),
         { key: "checkin:evening", label: "Check-out serale", def: CHECKIN_TIMES.evening },
+        // Ora in cui va a dormire (dalla scheda): i promemoria del check-out arrivano prima di questa.
+        { key: "pref:dormire", label: "A dormire", sub: "Il promemoria del check-out arriva prima", def: "23:00" },
       ]);
       // Integratori presi tutto insieme: l'orario viene dal piano ("dopo cena"), ma si può spostare (Nave 7/12).
       // Quelli divisi in più momenti si regolano da Nutrizione › Integrazione; quelli dell'allenamento stanno nella seduta.

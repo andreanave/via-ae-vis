@@ -21,7 +21,8 @@ describe("questionario di partenza", () => {
   });
 
   it("è la scheda di Nave: introduzione, nessuna domanda obbligatoria, la data di oggi già scritta", () => {
-    expect(BASE_FORM.sections.map(s => s.title)).toEqual(["Informazioni generali", "Sfera personale", "Orari"]);
+    expect(BASE_FORM.sections.map(s => s.title)).toEqual(["Informazioni generali", "Sfera personale", "Lavoro", "Obiettivi", "Allenamento",
+      "Salute", "Sonno e stress", "Alimentazione", "Orari", "Per finire"]);
     expect(BASE_FORM.sections[0].intro).toMatch(/^Nel seguente questionario anamnestico/);
     expect(missingRequired(BASE_FORM, {})).toEqual([]);
     expect(questionsOf(BASE_FORM).find(q => q.key === "date").auto).toBe("today");
@@ -61,7 +62,7 @@ describe("dalle risposte all'app", () => {
     expect(dietNotesFrom(DIET_FORM, { lactose: "yes", allergens: ["Frutta a guscio", "Uova", "Boh"], diet_other: "  niente funghi " }))
       .toEqual({ lactose_intolerant: true, allergens: ["frutta_a_guscio", "uova"], other: "niente funghi" });
     expect(dietNotesFrom(DIET_FORM, {})).toEqual({ lactose_intolerant: false, allergens: [], other: null });
-    expect(dietNotesFrom(BASE_FORM, {})).toBeNull();
+    expect(dietNotesFrom(BASE_FORM, { lactose: "yes" })).toMatchObject({ lactose_intolerant: true });
     expect(dietNotesFrom({ sections: [{ title: "x", questions: [{ key: "a", label: "a", type: "text" }] }] }, {})).toBeNull();
   });
 
@@ -75,7 +76,7 @@ describe("dalle risposte all'app", () => {
     const answers = { wake_time: "06:30", bed_time: "23:00", breakfast_time: "07:00", lunch_time: "13:30", dinner_time: "20:00",
       training_time: "19:00", other_days: ["Sabato"], other_days_training: "09:30", shifts: "no" };
     const found = timesFrom(BASE_FORM, answers);
-    expect(found.base).toEqual({ "checkin:morning": "06:30", "checkin:evening": "22:30", "slot:colazione": "07:00",
+    expect(found.base).toEqual({ "checkin:morning": "06:30", "checkin:evening": "22:30", "pref:dormire": "23:00", "slot:colazione": "07:00",
       "slot:pranzo": "13:30", "slot:cena": "20:00", training: "19:00" });
     expect(found.variant).toMatchObject({ kind: "days", name: "Sabato", days: [6], times: { training: "09:30" } });
     const out = withIntakeTimes({ training: "18:00", "meal:pranzo": "12:45" }, found);
