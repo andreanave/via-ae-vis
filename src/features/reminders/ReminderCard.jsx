@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { AlarmClock } from "lucide-react";
-import { DEFAULTS, loadReminders, saveReminders } from "./remindersApi.js";
+import { DEFAULTS, loadReminders, reminderTimes, saveReminders } from "./remindersApi.js";
+import { loadDayTimes } from "../nutrition/mealLogApi.js";
 
 export const WEEKDAYS = [[1, "Lun"], [2, "Mar"], [3, "Mer"], [4, "Gio"], [5, "Ven"], [6, "Sab"], [0, "Dom"]];
 const DAY_NAMES = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 
-// Promemoria (Nave 10/12). Atleta: il report di oggi se a sera mancano voci. Coach: il riepilogo delle variazioni,
+// Promemoria (Nave 10/12). Atleta: la sera il check-out prima di dormire se mancano voci, la mattina appena sveglio
+// il check-in nuovo (e il check-out di ieri, se è rimasto aperto). Gli orari sono quelli della sua giornata. Coach: il riepilogo delle variazioni,
 // una volta alla settimana nel giorno che sceglie (spento di base: riceve già le altre notifiche).
 export default function ReminderCard({ userId, professional, readOnly = false }) {
   const [s, setS] = useState(null);
   const [state, setState] = useState("");
+  const [times, setTimes] = useState(null);
   useEffect(() => { loadReminders(userId).then(setS).catch(() => setS({ ...DEFAULTS })); }, [userId]);
+  useEffect(() => { if (!professional) loadDayTimes(userId).then(setTimes).catch(() => setTimes({})); }, [userId, professional]);
+  const at = reminderTimes(times || {}, s || DEFAULTS);
   const change = async patch => {
     const before = s;
     setS({ ...s, ...patch });
@@ -25,7 +31,7 @@ export default function ReminderCard({ userId, professional, readOnly = false })
         <AlarmClock strokeWidth={1.6} aria-hidden="true" />
         <h2 id="conn-reminders" className="hf-card-title">{professional ? "Riepilogo della settimana" : "Promemoria del report"}</h2>
         <span className={`conn-state${(professional ? s.digest_weekday != null : s.checkin_on) ? " on" : ""}`}>
-          {professional ? (s.digest_weekday != null ? `Il ${DAY_NAMES[s.digest_weekday]}` : "Spento") : (s.checkin_on ? `Alle ${s.checkin_at}` : "Spento")}
+          {professional ? (s.digest_weekday != null ? `Il ${DAY_NAMES[s.digest_weekday]}` : "Spento") : (s.checkin_on ? "Sera e mattina" : "Spento")}
         </span>
       </div>
       {professional ? (
@@ -47,16 +53,19 @@ export default function ReminderCard({ userId, professional, readOnly = false })
         </>
       ) : (
         <>
-          <p className="muted">Se a fine giornata mancano voci del report, ti arriva un promemoria gentile. Se hai già compilato tutto, niente.</p>
+          <p className="muted">
+            La sera, prima di andare a dormire, ti ricordo il check-out se mancano voci. La mattina, appena sveglio,
+            il check-in nuovo e il check-out di ieri se è rimasto aperto. Se hai già compilato tutto, niente.
+          </p>
           <label className="inline-check">
             <input type="checkbox" role="switch" className="ios-switch" checked={s.checkin_on} disabled={readOnly} onChange={e => change({ checkin_on: e.target.checked })} />
             Ricordamelo
           </label>
           {s.checkin_on && (
-            <label className="field inline-field">
-              <span>Alle ore</span>
-              <input type="time" className="input" value={s.checkin_at} disabled={readOnly} onChange={e => e.target.value && change({ checkin_at: e.target.value })} />
-            </label>
+            <p className="muted hint">
+              Di solito: check-in alle {at.morning}, check-out alle {at.evening}. Li cambi (anche per giorno o turno) in{" "}
+              {readOnly ? "Orari della giornata" : <Link to="/orari">Orari della giornata</Link>}.
+            </p>
           )}
         </>
       )}
