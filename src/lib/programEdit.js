@@ -5,8 +5,12 @@
 export const MUSCLE_GROUPS = ["Abduttori coscia", "Addominali", "Adduttori coscia", "Avambracci", "Bicipiti", "Core", "Deltoidi",
   "Erettori spinali", "Glutei", "Dorsali", "Ischiocrurali", "Pettorali", "Polpacci", "Quadricipiti", "Tibiali", "Tricipiti", "Upper-back"];
 
-export const APPROACHES = ["Carico fisso", "Target set", "Back off", "Top set + back off", "Piramidale", "Rest-pause",
-  "Myo-reps", "Drop set", "Cluster", "Corpo libero"];
+// Approcci (10/12): prima quelli del documento di Nave "Istruzioni diario allenamento", che l'atleta può toccare
+// per leggerne la spiegazione (src/lib/trainingMethods.js), poi gli altri di prima. Combinazioni come
+// "Carico fisso + drop meccanico" si scrivono in "Altro" e vengono riconosciute lo stesso.
+export const APPROACHES = ["Carico fisso", "Back-off carico", "Back-off intensità", "Add-on carico", "Serie target", "Ripetizioni target",
+  "Weight-drop", "Drop meccanico", "Superserie", "Jump set", "Parziali", "Isometrica",
+  "Piramidale", "Rest-pause", "Myo-reps", "Cluster", "Corpo libero"];
 
 export const REST_PRESETS = [45, 60, 90, 120, 150, 180, 240];
 

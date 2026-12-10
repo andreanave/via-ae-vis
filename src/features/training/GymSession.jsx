@@ -17,6 +17,8 @@ import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
 import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
+import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
+import { blockMethod, methodById } from "../../lib/trainingMethods.js";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 // Ora "hh:mm" di un istante salvato, e lo stesso giorno con un'altra ora (per correggere inizio e fine).
@@ -146,9 +148,10 @@ export default function GymSession() {
       if (rest?.setKey === key) setRest(null);
       return;
     }
-    // Nei jump set il recupero parte dopo l'ultimo esercizio del blocco.
+    // Superserie e drop meccanico: il recupero parte dopo l'ultimo esercizio del blocco. Jump set (documento di Nave 10/12):
+    // si recupera dopo ogni esercizio, ciascuno col suo recupero.
     const last = blockItems[blockItems.length - 1].id === ex.id;
-    if (!last) return;
+    if (!last && blockMethod(blockItems) !== "jump-set") return;
     const now = Date.now();
     setRest(ex.rest_seconds
       ? { endsAt: now + ex.rest_seconds * 1000, startedAt: now, label: ex.name, total: ex.rest_seconds, setKey: key }
@@ -246,6 +249,7 @@ export default function GymSession() {
   const restLabel = ex => ex.rest_seconds ? (ex.rest_seconds < 60 ? `${ex.rest_seconds} s` : `${Math.floor(ex.rest_seconds / 60)}:${String(ex.rest_seconds % 60).padStart(2, "0")}`) : "—";
 
   return (
+    <MethodInfoProvider>
     <section className="gym">
       <div className="gym-top">
         <Link to="/allenamento" className="round-btn" aria-label="Chiudi la seduta, le serie restano salvate"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
@@ -279,8 +283,16 @@ export default function GymSession() {
         <div className={`gym-block${block.items.length > 1 ? " jump" : ""}`}>
           {block.items.length > 1 && (
             <div className="gym-jump-head">
-              <strong>Jump set {block.letter} · {block.items.length} esercizi</strong>
-              <span>{block.items.map(x => x.group_label || x.name).join(" → ")} · alterna, recupera alla fine del giro</span>
+              {(() => {
+                const kind = blockMethod(block.items);
+                const how = kind === "jump-set" ? "alterna, recupera dopo ogni esercizio" : kind === "superserie" ? "senza recupero tra gli esercizi, recupera alla fine del giro" : "secondo esercizio subito, con lo stesso carico";
+                return (
+                  <>
+                    <strong><MethodLink id={kind}>{methodById(kind).name}</MethodLink> {block.letter} · {block.items.length} esercizi</strong>
+                    <span>{block.items.map(x => x.group_label || x.name).join(" → ")} · {how}</span>
+                  </>
+                );
+              })()}
             </div>
           )}
           {block.items.map(ex => {
@@ -312,10 +324,12 @@ export default function GymSession() {
                   const join = f => rows.map(r => r[f] || "—").join(" / ");
                   return (
                 <dl className="gym-spec">
-                  <div><dt>Serie</dt><dd className="num">{multi ? rows.map(r => `${r.sets}×${r.reps || "—"}`).join(" + ") : `${ex.sets}×${ex.reps || "—"}`}</dd></div>
-                  <div><dt>{ex.load ? "Approccio" : "TUT"}</dt><dd className="num">{ex.load || (multi ? join("tempo") : ex.tempo) || "—"}</dd></div>
-                  <div><dt>RIR</dt><dd className="num">{(multi ? join("rir") : ex.rir) || "—"}</dd></div>
-                  <div><dt>Recupero</dt><dd className="num">{restLabel(ex)}</dd></div>
+                  <div><dt><MethodLink id="volume">Serie</MethodLink></dt><dd className="num">{multi ? rows.map(r => `${r.sets}×${r.reps || "—"}`).join(" + ") : `${ex.sets}×${ex.reps || "—"}`}</dd></div>
+                  {ex.load
+                    ? <div><dt>Approccio</dt><dd className="num"><ApproachText text={ex.load} /></dd></div>
+                    : <div><dt><MethodLink id="tut">TUT</MethodLink></dt><dd className="num">{(multi ? join("tempo") : ex.tempo) || "—"}</dd></div>}
+                  <div><dt><MethodLink id={/rpe/i.test(ex.rir || "") ? "rpe" : "rir"}>{/rpe/i.test(ex.rir || "") ? "RPE" : "RIR"}</MethodLink></dt><dd className="num">{(multi ? join("rir") : ex.rir) || "—"}</dd></div>
+                  <div><dt><MethodLink id="recupero">Recupero</MethodLink></dt><dd className="num">{restLabel(ex)}</dd></div>
                 </dl>
                   );
                 })()}
@@ -556,5 +570,6 @@ export default function GymSession() {
             </button>)}
       </div>
     </section>
+    </MethodInfoProvider>
   );
 }

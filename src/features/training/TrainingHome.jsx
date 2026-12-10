@@ -11,6 +11,7 @@ import { isShifted, shiftRows } from "../../lib/dayShift.js";
 import { clearShift, saveOverrides } from "../../lib/dayOverrides.js";
 import { useTrainingData } from "./useTrainingData.js";
 import SyncNotice from "./SyncNotice.jsx";
+import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
 
 const restText = s => (!s ? null : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}"`);
 // "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
@@ -84,6 +85,7 @@ export default function TrainingHome() {
   };
 
   return (
+    <MethodInfoProvider>
     <section className="hf-page training-home rc">
       <Band title="Allenamento" />
       <div className="hf-cards">
@@ -167,6 +169,7 @@ export default function TrainingHome() {
               })}
             </ul>
           )}
+          {program && <ul className="ios-group rc-guide"><li><MethodGuideButton /></li></ul>}
         </section>
 
         <section aria-labelledby="rc-log" className="rc-section">
@@ -202,8 +205,10 @@ export default function TrainingHome() {
             <ul className="ios-group rc-ex">
               {(openSession.exercises || []).map(e => (
                 <li key={e.id} className="ios-row">
-                  <span className="day-field-label">{e.name}
+                  <span className="day-field-label">{e.group_label && <span className="num rc-ex-group">{e.group_label} </span>}{e.name}
                     <small>{[e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, restText(e.rest_seconds) && `recupero ${restText(e.rest_seconds)}`].filter(Boolean).join(" · ")}</small>
+                    {/* Metodiche toccabili (Nave 10/12): il nome dell'approccio apre la spiegazione. */}
+                    <ApproachChips text={[e.load, e.notes].filter(Boolean).join(" + ")} />
                   </span>
                 </li>
               ))}
@@ -237,5 +242,6 @@ export default function TrainingHome() {
         </Sheet>
       )}
     </section>
+    </MethodInfoProvider>
   );
 }
