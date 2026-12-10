@@ -25,6 +25,7 @@ import "./styles/community-0712.css";
 import "./styles/ricettario-0712.css";
 import "./styles/cucina-0812.css";
 import "./styles/metodiche-1012.css";
+import "./styles/giro-1012.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import { BRAND } from "./config/brand.js";

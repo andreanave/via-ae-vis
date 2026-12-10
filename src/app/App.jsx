@@ -19,6 +19,7 @@ import CatalogPage from "../features/nutrition/CatalogPage.jsx";
 import TrainingHome from "../features/training/TrainingHome.jsx";
 import GymSession from "../features/training/GymSession.jsx";
 import MyWorkouts from "../features/training/MyWorkouts.jsx";
+import DigestPage from "../features/coach/DigestPage.jsx";
 import WorkoutLog from "../features/training/WorkoutLog.jsx";
 import ProgramEditor from "../features/training/ProgramEditor.jsx";
 import ExerciseCatalog from "../features/training/ExerciseCatalog.jsx";
@@ -97,6 +98,7 @@ function Routed() {
         {isProfessional && <Route path="/atleti/:id/allenamento" element={<ProgramEditor />} />}
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
+        {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
         {isProfessional && <Route path="/ricettario" element={<RecipeBookPage />} />}
         {profile?.is_master && <Route path="/gestione" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

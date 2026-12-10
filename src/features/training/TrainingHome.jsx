@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
+import { supabase } from "../../lib/supabase.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import { nextSession, planForDay, upcomingDays } from "../../lib/trainingRotation.js";
@@ -33,6 +34,12 @@ export default function TrainingHome() {
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
+  // Gruppo Telegram per i video al coach (Nave 10/12: per ora i video passano dal gruppo di ogni atleta).
+  const [videoGroup, setVideoGroup] = useState(null);
+  useEffect(() => {
+    supabase.from("care_links").select("telegram_url").eq("athlete_id", actor.id).eq("status", "active")
+      .contains("modules", ["training"]).limit(1).maybeSingle().then(({ data: l }) => setVideoGroup(l?.telegram_url || null), () => {});
+  }, [actor.id]);
   const [openId, setOpenId] = useState(null);
   const [dayBusy, setDayBusy] = useState(false);
   const [dayError, setDayError] = useState("");
@@ -195,6 +202,22 @@ export default function TrainingHome() {
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                 </Link>
               </li>
+              <li>
+                <Link to="/allenamento/storico?vista=esercizi" className="ios-row rc-all">
+                  <ChartLine size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="day-field-label">Storico per esercizio</span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                </Link>
+              </li>
+              {videoGroup && (
+                <li>
+                  <a href={videoGroup} target="_blank" rel="noreferrer" className="ios-row rc-all">
+                    <Send size={18} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="day-field-label">Video al coach<small className="muted"> · gruppo Telegram</small></span>
+                    <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                  </a>
+                </li>
+              )}
             </ul>
           )}
         </section>

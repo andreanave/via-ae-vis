@@ -12,6 +12,7 @@ import { todayIso } from "../../lib/format.js";
 import { exerciseSummary, moveExercise, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
+import ExerciseHistory from "./ExerciseHistory.jsx";
 import ExercisePicker from "./ExercisePicker.jsx";
 import ExerciseSheet from "./ExerciseSheet.jsx";
 import Band from "../../ui/Band.jsx";
@@ -210,7 +211,10 @@ export default function ProgramEditor({ embedded = false }) {
       <div role="tablist" className="seg pe-tabs">
         <button type="button" role="tab" aria-selected={tab === "program"} className="seg-btn" onClick={() => setTab("program")}>Scheda</button>
         <button type="button" role="tab" aria-selected={tab === "history"} className="seg-btn" onClick={() => setTab("history")}>Sedute svolte</button>
+        <button type="button" role="tab" aria-selected={tab === "exercises"} className="seg-btn" onClick={() => setTab("exercises")}>Esercizi</button>
       </div>
+
+      {tab === "exercises" && <div className="hf-card"><ExerciseHistory athleteId={athleteId} /></div>}
 
       {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} deletable={!readOnly} /></div>}
 
