@@ -122,7 +122,7 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
             </div>
           </div>
         ) : (
-          <button type="button" className="btn link danger block history-delete-btn" onClick={() => setConfirming(true)}>
+          <button type="button" className="btn link block history-delete-btn" onClick={() => setConfirming(true)}>
             <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Elimina la seduta
           </button>
         ))}
