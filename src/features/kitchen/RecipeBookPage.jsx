@@ -139,7 +139,8 @@ export default function RecipeBookPage() {
   const [idea, setIdea] = useState(null); // cottura semplice con gli alimenti del pasto
   const [mine, setMine] = useState([]); // ricette inserite a mano visibili all'utente
   const [home, setHome] = useState(null); // ricettario in cui l'utente può scrivere
-  const [editing, setEditing] = useState(null); // null, "new" o la ricetta da modificare
+  const [editing, setEditing] = useState(() => (params.get("importa") ? "new" : null)); // null, "new" o la ricetta da modificare
+  const importText = params.get("importa") || "";
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
   const isCoach = actor.role === "professional";
@@ -250,7 +251,7 @@ export default function RecipeBookPage() {
         ))}
       </div>
       {home && (
-        <button type="button" className="btn secondary" onClick={() => setEditing("new")}><Plus size={16} strokeWidth={2} aria-hidden="true" />Aggiungi una ricetta</button>
+        <button type="button" className="btn secondary" onClick={() => setEditing("new")}><Plus size={16} strokeWidth={2} aria-hidden="true" />Aggiungi una ricetta, anche da un link</button>
       )}
       <p className="muted hint" style={{ margin: 0 }}>
         {isCoach
@@ -295,7 +296,7 @@ export default function RecipeBookPage() {
         )}
       </Sheet>
       <Sheet open={Boolean(editing)} onClose={() => setEditing(null)} title={editing === "new" ? "Nuova ricetta" : "Modifica ricetta"}>
-        {editing && home && <RecipeEditor key={editing === "new" ? "new" : editing.id} home={home} initial={editing === "new" ? null : editing} onSaved={onSaved} />}
+        {editing && home && <RecipeEditor key={editing === "new" ? "new" : editing.id} home={home} initial={editing === "new" ? null : editing} onSaved={onSaved} importText={editing === "new" ? importText : ""} />}
       </Sheet>
     </section>
   );
