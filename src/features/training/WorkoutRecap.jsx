@@ -59,8 +59,13 @@ export default function WorkoutRecap() {
   };
 
   // "Non hai finito?": riapre la seduta come in corso e torna in palestra.
+  // Se la seduta è già inviata non è più in coda: ci rimette prima le sue serie, come il registro.
   const resume = async () => {
-    data.outbox.putWorkout({ ...workout, status: "in_progress", finished_at: null });
+    if (!data.outbox.get(workout.id)) {
+      data.outbox.putWorkout(workout);
+      for (const s of data.sets.filter(x => x.workout_id === workout.id)) data.outbox.putSet(workout.id, s);
+    }
+    data.outbox.putWorkout({ ...data.outbox.get(workout.id).workout, status: "in_progress", finished_at: null });
     data.setPending(data.outbox.pendingCount());
     data.sync();
     navigate(`/allenamento/seduta/${workout.id}`, { replace: true });

@@ -162,7 +162,9 @@ export default function GymSession() {
       unlockAudio();
       const suggested = propose(ex, i);
       // Un campo svuotato di proposito resta vuoto: la proposta vale solo per i campi mai toccati.
-      if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
+      // Con la resistenza niente kg: nemmeno quelli di una seduta di prima del cambio (non entrano nel volume).
+      if (usesResistance(ex)) patch.load = null;
+      else if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
       if (!current?.repsTouched && (current?.reps == null || current?.reps === "")) patch.reps = suggested.reps;
       if (usesResistance(ex) && !current?.resistanceTouched && !current?.resistance && suggested.resistance) patch.resistance = suggested.resistance;
     }

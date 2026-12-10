@@ -69,6 +69,8 @@ export default function WorkoutLog() {
 
   const session = useMemo(() => data.program?.sessions.find(s => s.id === entry?.workout?.session_id), [data.program, entry]);
   const groups = useMemo(() => logGroups(entry?.sets, session), [entry, session]);
+  // Esercizi a corpo libero con resistenza nella scheda: si scrive la resistenza anche se nella serie manca.
+  const resistanceEx = useMemo(() => new Set((session?.exercises || []).filter(e => e.bodyweight && e.resistance).map(e => e.id)), [session]);
 
   if (entry === undefined) return <p className="muted">Caricamento…</p>;
   if (entry === null) return <div className="notice">Seduta non trovata. <Link to="/allenamento">Torna all'allenamento</Link></div>;
@@ -149,11 +151,11 @@ export default function WorkoutLog() {
                   return (
                     <li key={s.id} className={`wlog-set${s.done_at ? "" : " undone"}${isWarm ? " warm" : ""}`}>
                       <span className="wlog-n num" aria-hidden="true">{isWarm ? "R" : n}</span>
-                      {s.resistance != null ? (<>
+                      {(s.resistance != null || resistanceEx.has(s.session_exercise_id)) ? (<>
                         {/* Corpo libero con elastico (Nave 10/12): la resistenza scritta al posto dei kg. */}
                         <input className="wlog-in wlog-resist" readOnly={readOnly} maxLength={60} aria-label={`${label}, resistenza`}
-                          value={s.resistance} placeholder="resistenza" onFocus={e => e.target.select()}
-                          onChange={e => writeSet(s, { resistance: e.target.value })} />
+                          value={s.resistance ?? ""} placeholder="resistenza" onFocus={e => e.target.select()}
+                          onChange={e => writeSet(s, { resistance: e.target.value.trim() ? e.target.value : null, load: null })} />
                         <span className="wlog-x" aria-hidden="true">×</span>
                       </>) : (<>
                       <input className="wlog-in num" inputMode="decimal" readOnly={readOnly} aria-label={`${label}, carico in kg`}
