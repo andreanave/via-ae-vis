@@ -37,6 +37,7 @@ import "./styles/vetro.css";
 // Dopo vetro.css: chat, titoli a menu delle schede, menu a scomparsa (11/12).
 import "./styles/chat-1112.css";
 import "./styles/report-1112.css";
+import "./styles/fissi-1112.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";

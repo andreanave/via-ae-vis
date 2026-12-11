@@ -254,9 +254,11 @@ export default function TrainingHome() {
                 </li>
               ))}
             </ul>
-            {!readOnly && open?.session_id === openSession.id ? (
+            {/* Il pulsante di avvio resta fermo in fondo al foglio (Nave 11/12): niente scorrere fino all'ultimo esercizio. */}
+            {!readOnly && <div className="sheet-cta">
+            {open?.session_id === openSession.id ? (
               <Link to={`/allenamento/seduta/${open.id}`} className="btn lg block">Riprendi la seduta<ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></Link>
-            ) : !readOnly && (
+            ) : (
               <>
                 {open && openSetsDone > 0 ? (
                   <div className="rc-ask" role="group" aria-label={`${open.session_name} è ancora aperta`}>
@@ -279,6 +281,7 @@ export default function TrainingHome() {
                 )}
               </>
             )}
+            </div>}
           </div>
         </Sheet>
       )}
