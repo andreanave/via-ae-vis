@@ -1,4 +1,4 @@
-import { Apple, Bell, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange } from "lucide-react";
+import { Apple, Bell, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog } from "lucide-react";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 
 // Tutte le schermate dell'atleta, raggruppate sotto la scheda della barra a cui appartengono (Nave 10/12:
@@ -20,6 +20,7 @@ export const ATHLETE_SECTIONS = [
     { to: "/allenamento/storico", label: "Le mie sedute", icon: History },
     { to: "/allenamento/storico?vista=esercizi", label: "I miei esercizi", hint: "Storico e record per esercizio", icon: ListOrdered },
     { to: "/allenamento/mese", label: "Report del mese", hint: "Allenamenti, volume e giorni del mese", icon: CalendarRange },
+    { to: "/allenamento/giorni", label: "I miei giorni", hint: "Correggi i giorni di allenamento", icon: CalendarCog },
   ] },
   { tab: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition", pages: [
     { to: "/alimentazione", label: "Il tuo piano", icon: UtensilsCrossed },
@@ -36,6 +37,8 @@ export const ATHLETE_SECTIONS = [
 
 export const SETTINGS_PAGES = [
   { to: "/collegamenti", label: "Collegamenti", hint: "Notifiche, Telegram, calendario", icon: Link2 },
+  // Nave 11/12: anche dalle impostazioni, se il coach ha sbagliato i giorni.
+  { to: "/allenamento/giorni", label: "Giorni di allenamento", hint: "Correggi i giorni della settimana", icon: CalendarCog, module: "training" },
 ];
 
 export const sectionsFor = modules => ATHLETE_SECTIONS.filter(s => !s.module || !modules || modules.has(s.module));
