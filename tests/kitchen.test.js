@@ -6,7 +6,7 @@ import { cookedFromRaw, foodKey, learnYield, rawFromCooked, yieldFor } from "../
 import { habitChoices, planDays } from "../src/lib/kitchen/planDays.js";
 import { buildPrep, cookableMeals, portionCooked, portionsFor, prepStatus } from "../src/lib/kitchen/mealPrep.js";
 import { aisleOf, buildShopping, formatBuy, manualItem, mergeShopping, shoppingText } from "../src/lib/kitchen/shopping.js";
-import { tomorrowTips } from "../src/lib/kitchen/tomorrow.js";
+import { tomorrowTasks } from "../src/lib/kitchen/tomorrow.js";
 
 const content = parseFiberPlan(readFileSync("tests/fixtures/fiber-finto.txt", "utf8"), { fileName: "3-Prova-Alimentazione-da-2-Marzo-27.pdf" });
 // Piano finto: A B A B A A B da lunedì. Il 1° marzo 2027 è un lunedì.
@@ -115,17 +115,29 @@ describe("lista della spesa", () => {
 });
 
 describe("stasera per domani", () => {
-  it("ricorda di scongelare, cosa cucinare e la porzione già pronta", () => {
-    const { tips, dayType } = tomorrowTips({ content, day: MON });
-    expect(dayType.key).toBe("A");
-    expect(tips[0].kind).toBe("thaw");
-    expect(tips.find(t => t.id === "cook:A.pranzo").detail).toContain("Pasta integrale 100 g crudi");
-    expect(tips.find(t => t.kind === "oats")).toBeTruthy();
+  it("non ripete il piano: senza meal prep né legumi secchi non c'è niente da fare", () => {
+    expect(tomorrowTasks({ content, day: MON })).toEqual([]);
+  });
+
+  it("ricorda il freezer solo per le porzioni del meal prep che erano da congelare", () => {
     const { items } = buildPrep({ content, start: MON, days: 1, meals: ["Pranzo"] });
-    const withPrep = tomorrowTips({ content, day: MON, preps: [{ start_day: MON, items }], away: new Set(["cena"]) });
-    expect(withPrep.tips.find(t => t.kind === "prep").detail).toContain("Pasta integrale 100 g da crudo");
-    expect(withPrep.tips.find(t => t.id === "cook:A.pranzo")).toBeUndefined();
-    expect(withPrep.tips.find(t => t.id === "cook:A.cena").kind).toBe("pack");
+    expect(tomorrowTasks({ content, day: MON, preps: [{ start_day: MON, cooked_on: MON, items }] })).toEqual([]);
+    const old = tomorrowTasks({ content, day: MON, preps: [{ start_day: "2027-02-24", cooked_on: "2027-02-24", items }] });
+    expect(old).toHaveLength(1);
+    expect(old[0]).toMatchObject({ kind: "freezer", title: "Sposta dal freezer al frigo" });
+    expect(old[0].detail).toContain("pranzo di domani");
+  });
+
+  it("ricorda l'ammollo dei legumi secchi del piano, non se sono già cotti nel meal prep", () => {
+    const withCeci = structuredClone(content);
+    const meal = withCeci.dayTypes.find(d => d.key === "A").meals.find(m => /pranzo/i.test(m.name));
+    meal.groups = [{ key: "leg", title: "Proteine", options: [{ key: "c", components: [{ name: "Ceci secchi", qty: 80, unit: "g" }] }] }];
+    const tasks = tomorrowTasks({ content: withCeci, day: MON });
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0].kind).toBe("soak");
+    expect(tasks[0].detail).toContain("Ceci secchi 80 g per pranzo");
+    const ready = [{ start_day: MON, cooked_on: MON, items: [{ name: "Ceci secchi", fridgeDays: 4, portions: [{ day: MON, mealKey: meal.key, mealName: meal.name, raw: 80 }] }] }];
+    expect(tomorrowTasks({ content: withCeci, day: MON, preps: ready })).toEqual([]);
   });
 
   it("planDays segue la settimana del piano", () => {

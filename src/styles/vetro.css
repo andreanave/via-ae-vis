@@ -191,7 +191,7 @@ h2 { font-weight: 600; letter-spacing: -0.025em; }
 
 /* Niente a capo (Nave, 10/12): le file di chip, filtri e giorni stanno su una riga sola.
    Se non ci stanno scorrono di lato, con una sfumatura sul bordo che fa capire che c'è dell'altro. */
-:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .kitchen-away .chips, .recipe-editor .chips) {
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .recipe-editor .chips) {
   flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
   scrollbar-width: none; -webkit-overflow-scrolling: touch;
   padding-block: 2px; padding-right: 1.5rem;
@@ -199,7 +199,7 @@ h2 { font-weight: 600; letter-spacing: -0.025em; }
   mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
 }
 :is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips)::-webkit-scrollbar { display: none; }
-:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .kitchen-away .chips, .recipe-editor .chips) > * { flex: none; scroll-snap-align: start; }
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .recipe-editor .chips) > * { flex: none; scroll-snap-align: start; }
 .chip, .seg-btn, .btn, .tag, .badge { white-space: nowrap; }
 .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .seg::-webkit-scrollbar { display: none; }

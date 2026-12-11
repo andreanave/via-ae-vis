@@ -12,6 +12,7 @@ import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
 import { dayShortLabel } from "../../lib/fiber/planDay.js";
 import { dayOnlyTimes, eatenTotals } from "../../lib/dayPlan.js";
 import { useAthleteDay } from "./useAthleteDay.js";
+import { useTonight } from "./useTonight.js";
 import ChangeDaySheet from "./ChangeDaySheet.jsx";
 import TodayTimesSheet from "./TodayTimesSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
@@ -78,6 +79,7 @@ export default function TodayHome() {
   const [changing, setChanging] = useState(false);
   const [moving, setMoving] = useState(false);
   const videos = useVideoReminders(actor.id, a.training, a.trainingItem);
+  const tonight = useTonight(actor.id, a.plan?.content || null);
   const today = todayIso();
   const now = new Date();
   const dateLabel = `${now.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })} · ore ${now.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`;
@@ -104,7 +106,8 @@ export default function TodayHome() {
     evening?.enabled && { key: "e", done: evening.done, title: "Fine giornata", detail: evening.done ? "Fatto" : `Passi, stress, stanchezza, fame · ${evening.answered}/${evening.total}`, to: evening.done ? "/report" : "/report?flusso=sera" },
     weekly?.enabled && { key: "w", done: weekly.done, title: "Check settimanale", detail: weekly.done ? "Inviato al coach" : "Le medie sono pronte: controlla e invia", to: "/settimanale" },
   ].filter(Boolean);
-  const doneCount = todo.filter(x => x.done).length;
+  const doneCount = todo.filter(x => x.done).length + tonight.tasks.filter(x => x.done).length;
+  const todoTotal = todo.length + tonight.tasks.length;
   const rest = t?.kind === "rest" || (!t && dayType?.training === false);
   // Orario della seduta di oggi: quello spostato solo per oggi, se c'è, altrimenti quello di sempre.
   const trainingAt = items.find(i => i.kind === "training")?.time || a.times?.training || null;
@@ -155,11 +158,11 @@ export default function TodayHome() {
           {a.loading && <p className="muted" style={{ margin: 0 }}>Caricamento…</p>}
         </section>
 
-        {(todo.length > 0 || videos.list.length > 0) && (
+        {(todoTotal > 0 || videos.list.length > 0) && (
           <section className="hf-card today-todo" aria-labelledby="td-todo">
             <div className="hf-head">
               <h2 id="td-todo" className="eyebrow-title">Da fare oggi</h2>
-              {todo.length > 0 && <span className="hf-meta num">{doneCount} di {todo.length}</span>}
+              {todoTotal > 0 && <span className="hf-meta num">{doneCount} di {todoTotal}</span>}
             </div>
             <ul className="hf-rows">
               {todo.map(x => (
@@ -169,6 +172,18 @@ export default function TodayHome() {
                     <span className="hf-row-text"><strong>{x.title}</strong><small className="muted">{x.detail}</small></span>
                     {!x.done && <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />}
                   </Link>
+                </li>
+              ))}
+              {/* Stasera per domani (Nave 11/12): solo freezer e ammollo, quando servono, da spuntare. */}
+              {tonight.tasks.map(x => (
+                <li key={x.id}>
+                  <div className="hf-row">
+                    <button type="button" className={`today-check${x.done ? " on" : ""}`} disabled={readOnly}
+                      aria-pressed={x.done} aria-label={`${x.title}: ${x.done ? "fatto" : "da fare"}`} onClick={() => tonight.toggle(x.id)}>
+                      {x.done && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+                    </button>
+                    <span className="hf-row-text"><strong>Stasera · {x.title}</strong><small className="muted">{x.detail}</small></span>
+                  </div>
                 </li>
               ))}
               {videos.list.map(v => (
