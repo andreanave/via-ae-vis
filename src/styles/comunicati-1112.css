@@ -229,3 +229,28 @@
 .since-visit li.warn svg { color: #a85d16; }
 :root[data-theme="dark"] .since-visit li.warn svg { color: #f2a65a; }
 .since-visit-empty { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+
+/* ---------- Sondaggi del coach nella community */
+.poll-compose { display: grid; gap: 0.5rem; }
+.poll-compose-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.poll-compose-row .input { flex: 1; min-width: 0; min-height: 44px; }
+.poll-multi { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; min-height: 44px; }
+.poll { display: grid; gap: 0.5rem; }
+.poll-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.poll-options li { display: grid; gap: 0.2rem; }
+.community-post .poll-option { position: relative; overflow: hidden; display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 48px;
+  padding: 0.6rem 0.9rem; border-radius: var(--radius-sm); border: 1px solid var(--border, var(--surface-2)); background: var(--surface);
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.community-post .poll-option:disabled { cursor: default; color: inherit; opacity: 1; }
+.poll-bar { position: absolute; inset: 0 auto 0 0; background: var(--surface-2); transition: width 0.3s ease; }
+.community-post .poll-option.mine { border-color: var(--accent); }
+.poll-option.mine .poll-bar { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.poll-label, .poll-pct { position: relative; }
+.poll-label { flex: 1; display: inline-flex; align-items: center; gap: 0.35rem; }
+.poll-label svg { color: var(--accent); flex: none; }
+.poll-option.lead .poll-label { font-weight: 700; }
+.poll-pct { font-weight: 600; color: var(--text-2); }
+.poll-who { padding-left: 0.9rem; }
+.poll-foot { margin: 0; font-size: 0.88rem; display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+.poll-foot .btn.link { min-height: 32px; padding: 0; font-size: 0.88rem; }
+.community-result.poll-tag svg { color: var(--accent); }

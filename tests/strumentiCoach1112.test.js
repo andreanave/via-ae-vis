@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { pinnedByCoach, readCounts, readLabel, recipients } from "../src/lib/announcements.js";
 import { changeLabel, placeChanges } from "../src/lib/planChanges.js";
+import { cleanOptions, pollTally, votesLabel } from "../src/lib/poll.js";
 import { sinceVisit, visitLabel } from "../src/lib/sinceVisit.js";
 import { queueLabel, reviewQueue } from "../src/lib/checkinReview.js";
 import { newsItem, pendingNews, programDiff } from "../src/lib/whatsNew.js";
@@ -213,5 +214,17 @@ describe("dall'ultima visita", () => {
     const now = new Date("2026-12-11T10:00:00");
     expect(visitLabel(new Date("2026-12-10T18:20:00").toISOString(), now)).toBe("ieri alle 18:20");
     expect(visitLabel(new Date("2026-11-20T18:20:00").toISOString(), now)).toBe("20 novembre");
+  });
+});
+
+describe("sondaggi della community", () => {
+  it("conta voti, percentuali e il mio voto", () => {
+    const t = pollTally(["9:00", "10:30", "17:00"], [{ option: 1, votes: 3 }, { option: 2, votes: 1 }], [1]);
+    expect(t.total).toBe(4);
+    expect(t.rows.map(r => [r.votes, r.pct, r.mine, r.lead])).toEqual([[0, 0, false, false], [3, 75, true, true], [1, 25, false, false]]);
+    expect(votesLabel(1)).toBe("1 voto");
+  });
+  it("pulisce le risposte: niente vuote, niente doppioni, al massimo 6", () => {
+    expect(cleanOptions([" Sì ", "", "sì", "No", "a", "b", "c", "d", "e"])).toEqual(["Sì", "No", "a", "b", "c", "d"]);
   });
 });

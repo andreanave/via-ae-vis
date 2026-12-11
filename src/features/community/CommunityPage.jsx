@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ImagePlus, MessageCircle, Pin, PinOff, Send, Trash2, Trophy, X } from "lucide-react";
+import { Check, ChartBarBig, ImagePlus, Lock, MessageCircle, Pin, PinOff, Plus, Send, Trash2, Trophy, X } from "lucide-react";
+import { cleanOptions, pollTally, votesLabel } from "../../lib/poll.js";
+import "../../styles/comunicati-1112.css";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { useDraft } from "../../lib/useDraft.js";
@@ -96,7 +98,12 @@ function Feed({ community, focusPost }) {
   const [photo, setPhoto] = useState(null); // File
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [options, setOptions] = useState(["", ""]);
+  const [multi, setMulti] = useState(false);
   const fileRef = useRef(null);
+  const isPoll = kind === "poll";
+  const pollOptions = cleanOptions(options);
+  const ready = isPoll ? draft.trim() && pollOptions.length >= 2 : draft.trim() || photo;
 
   const reload = useCallback(() => loadFeed(studioId).then(setFeed).catch(() => setError("Non riesco a caricare la bacheca.")), [studioId]);
   useEffect(() => { reload(); }, [reload]);
@@ -112,6 +119,7 @@ function Feed({ community, focusPost }) {
     const channel = supabase.channel(`community-${studioId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "community_posts", filter: `studio_id=eq.${studioId}` }, soon)
       .on("postgres_changes", { event: "*", schema: "public", table: "community_comments" }, soon)
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_poll_votes" }, soon)
       .subscribe();
     return () => { clearTimeout(t); supabase.removeChannel(channel); };
   }, [studioId, reload]);
@@ -139,14 +147,15 @@ function Feed({ community, focusPost }) {
 
   const publish = async e => {
     e.preventDefault();
-    if (busy || (!draft.trim() && !photo)) return;
+    if (busy || !ready) return;
     setBusy(true); setError("");
     try {
-      const photo_path = photo ? await uploadCommunityPhoto(studioId, actor.id, photo) : null;
+      const photo_path = photo && !isPoll ? await uploadCommunityPhoto(studioId, actor.id, photo) : null;
       const { error: err } = await supabase.from("community_posts")
-        .insert({ studio_id: studioId, author_id: actor.id, kind, body: draft.trim(), photo_path });
+        .insert({ studio_id: studioId, author_id: actor.id, kind, body: draft.trim(), photo_path,
+          ...(isPoll ? { poll_options: pollOptions, poll_multi: multi } : {}) });
       if (err) throw err;
-      setDraft(""); setPhoto(null); setKind("post");
+      setDraft(""); setPhoto(null); setKind("post"); setOptions(["", ""]); setMulti(false);
       await reload();
     } catch {
       setError("Post non pubblicato. Controlla la connessione e riprova.");
@@ -180,6 +189,29 @@ function Feed({ community, focusPost }) {
     if (err) { setError("Non sono riuscito a eliminare il commento."); return; }
     reload();
   };
+  // Voto a un tocco: toccare la propria risposta la toglie; con una scelta sola, un'altra risposta sostituisce.
+  const vote = async (post, option, on) => {
+    setFeed(f => {
+      const others = f.votes.filter(v => !(v.post_id === post.id && v.profile_id === actor.id && (v.option === option || !post.poll_multi)));
+      const mineBefore = f.votes.filter(v => v.post_id === post.id && v.profile_id === actor.id).map(v => v.option);
+      const results = f.results.map(r => (r.post_id !== post.id ? r
+        : { ...r, votes: r.votes - (mineBefore.includes(r.option) && (r.option === option || !post.poll_multi) ? 1 : 0) + (on && r.option === option ? 1 : 0) }));
+      if (on && !results.some(r => r.post_id === post.id && r.option === option)) results.push({ post_id: post.id, option, votes: 1 });
+      return { ...f, votes: on ? [...others, { post_id: post.id, profile_id: actor.id, option }] : others, results };
+    });
+    const q = on
+      ? supabase.from("community_poll_votes").insert({ post_id: post.id, profile_id: actor.id, option })
+      : supabase.from("community_poll_votes").delete().eq("post_id", post.id).eq("profile_id", actor.id).eq("option", option);
+    const { error: err } = await q;
+    if (err) setError("Voto non registrato: il sondaggio potrebbe essere chiuso.");
+    reload();
+  };
+  const closePoll = async post => {
+    const { error: err } = await supabase.from("community_posts").update({ poll_closes_at: new Date().toISOString() }).eq("id", post.id);
+    if (err) { setError("Non sono riuscito a chiudere il sondaggio."); return; }
+    reload();
+  };
+
   const pin = async (post, on) => {
     const { error: err } = await supabase.from("community_posts").update({ pinned: on }).eq("id", post.id);
     if (err) { setError("Non sono riuscito a fissare il post."); return; }
@@ -194,8 +226,29 @@ function Feed({ community, focusPost }) {
         <form className="hf-card community-new" onSubmit={publish}>
           <label htmlFor="community-new" className="sr-only">Nuovo post nella community</label>
           <textarea id="community-new" className="input" rows={3} value={draft} onChange={e => setDraft(e.target.value)}
-            placeholder={kind === "result" ? "Il risultato da festeggiare: un record, un obiettivo raggiunto, un prima e dopo" : isStaff ? "Scrivi a tutti gli iscritti dello studio" : "Condividi un allenamento, un pasto, un traguardo"} />
-          {preview && (
+            placeholder={isPoll ? "La domanda del sondaggio, per esempio: che orario preferite domenica?" : kind === "result" ? "Il risultato da festeggiare: un record, un obiettivo raggiunto, un prima e dopo" : isStaff ? "Scrivi a tutti gli iscritti dello studio" : "Condividi un allenamento, un pasto, un traguardo"} />
+          {isPoll && (
+            <div className="poll-compose">
+              {options.map((o, i) => (
+                <div key={i} className="poll-compose-row">
+                  <input className="input" aria-label={`Risposta ${i + 1}`} placeholder={`Risposta ${i + 1}`} maxLength={120} value={o}
+                    onChange={e => setOptions(list => list.map((x, j) => (j === i ? e.target.value : x)))} />
+                  {options.length > 2 && (
+                    <button type="button" className="icon-btn" aria-label={`Togli la risposta ${i + 1}`} onClick={() => setOptions(list => list.filter((_, j) => j !== i))}>
+                      <X size={18} strokeWidth={1.75} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div className="poll-compose-row">
+                {options.length < 6 && (
+                  <button type="button" className="btn ghost sm" onClick={() => setOptions(list => [...list, ""])}><Plus size={16} aria-hidden="true" />Risposta</button>
+                )}
+                <label className="poll-multi"><input type="checkbox" role="switch" className="ios-switch" checked={multi} onChange={e => setMulti(e.target.checked)} />Più risposte</label>
+              </div>
+            </div>
+          )}
+          {preview && !isPoll && (
             <div className="community-preview">
               <img src={preview} alt="Foto scelta per il post" />
               <button type="button" className="icon-btn" aria-label="Togli la foto" onClick={() => setPhoto(null)}><X size={18} strokeWidth={1.75} /></button>
@@ -203,14 +256,24 @@ function Feed({ community, focusPost }) {
           )}
           <div className="community-new-row">
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { setPhoto(e.target.files?.[0] || null); e.target.value = ""; }} />
-            <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>
-              <ImagePlus size={20} strokeWidth={1.5} aria-hidden="true" />Foto
-            </button>
-            <button type="button" className={`btn ${kind === "result" ? "secondary" : "ghost"}`} aria-pressed={kind === "result"}
-              onClick={() => setKind(kind === "result" ? "post" : "result")}>
-              <Trophy size={20} strokeWidth={1.5} aria-hidden="true" />Risultato
-            </button>
-            <button type="submit" className="btn" disabled={busy || (!draft.trim() && !photo)}>{busy ? "Pubblico…" : "Pubblica"}</button>
+            {!isPoll && (
+              <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>
+                <ImagePlus size={20} strokeWidth={1.5} aria-hidden="true" />Foto
+              </button>
+            )}
+            {!isPoll && (
+              <button type="button" className={`btn ${kind === "result" ? "secondary" : "ghost"}`} aria-pressed={kind === "result"}
+                onClick={() => setKind(kind === "result" ? "post" : "result")}>
+                <Trophy size={20} strokeWidth={1.5} aria-hidden="true" />Risultato
+              </button>
+            )}
+            {isStaff && (
+              <button type="button" className={`btn ${isPoll ? "secondary" : "ghost"}`} aria-pressed={isPoll}
+                onClick={() => setKind(isPoll ? "post" : "poll")}>
+                <ChartBarBig size={20} strokeWidth={1.5} aria-hidden="true" />Sondaggio
+              </button>
+            )}
+            <button type="submit" className="btn" disabled={busy || !ready}>{busy ? "Pubblico…" : "Pubblica"}</button>
           </div>
         </form>
       )}
@@ -223,6 +286,8 @@ function Feed({ community, focusPost }) {
         <Post key={p.id} post={p} actorId={actor.id} nameOf={nameOf} fullOf={id => shownName(byId[id])} isStaffOf={id => byId[id]?.level === "staff"}
           comments={feed.comments.filter(c => c.post_id === p.id)}
           cheers={feed.cheers.filter(c => c.post_id === p.id)}
+          votes={feed.votes.filter(v => v.post_id === p.id)} results={feed.results.filter(r => r.post_id === p.id)}
+          onVote={vote} onClosePoll={closePoll}
           canWrite={!readOnly} canModerate={!readOnly && (isStaff || p.author_id === actor.id)} isStaff={isStaff && !readOnly}
           onCheer={cheer} onComment={comment} onRemove={remove} onRemoveComment={removeComment} onPin={pin}
           open={focusPost === p.id} />
@@ -241,7 +306,41 @@ function Photo({ path }) {
   return <div className="community-photo">{url ? <img src={url} alt="Foto del post" loading="lazy" /> : null}</div>;
 }
 
-function Post({ post: p, actorId, nameOf, fullOf, isStaffOf, comments, cheers, canWrite, canModerate, isStaff, onCheer, onComment, onRemove, onRemoveComment, onPin, open }) {
+// Il sondaggio dentro il post: le risposte sono pulsanti, la barra mostra quanti l'hanno scelta.
+function Poll({ post: p, votes, results, actorId, canWrite, isStaff, nameOf, onVote, onClose }) {
+  const [who, setWho] = useState(false);
+  const closed = Boolean(p.poll_closes_at && new Date(p.poll_closes_at) <= new Date());
+  const mine = votes.filter(v => v.profile_id === actorId).map(v => v.option);
+  const tally = pollTally(p.poll_options, results, mine);
+  const canVote = canWrite && !closed;
+  return (
+    <div className="poll" role="group" aria-label="Sondaggio">
+      <ul className="poll-options">
+        {tally.rows.map(r => (
+          <li key={r.i}>
+            <button type="button" className={`poll-option${r.mine ? " mine" : ""}${r.lead && closed ? " lead" : ""}`} aria-pressed={r.mine} disabled={!canVote}
+              onClick={() => onVote(p, r.i, !r.mine)}>
+              <span className="poll-bar" style={{ width: `${r.pct}%` }} aria-hidden="true" />
+              <span className="poll-label">{r.mine && <Check size={16} strokeWidth={2.25} aria-hidden="true" />}{r.label}</span>
+              <span className="poll-pct num">{tally.total ? `${r.pct}%` : ""}</span>
+            </button>
+            {isStaff && who && (
+              <small className="poll-who muted">{votes.filter(v => v.option === r.i).map(v => nameOf(v.profile_id)).join(", ") || "Nessuno"}</small>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="poll-foot muted">
+        {votesLabel(tally.total)}{p.poll_multi ? " · più risposte" : ""}
+        {closed ? <> · <Lock size={13} aria-hidden="true" /> chiuso</> : canVote ? " · tocca per votare" : ""}
+        {isStaff && tally.total > 0 && <> · <button type="button" className="btn link" onClick={() => setWho(w => !w)}>{who ? "Nascondi chi ha votato" : "Chi ha votato"}</button></>}
+        {isStaff && !closed && <> · <button type="button" className="btn link" onClick={() => onClose(p)}>Chiudi il sondaggio</button></>}
+      </p>
+    </div>
+  );
+}
+
+function Post({ post: p, votes = [], results = [], onVote, onClosePoll, actorId, nameOf, fullOf, isStaffOf, comments, cheers, canWrite, canModerate, isStaff, onCheer, onComment, onRemove, onRemoveComment, onPin, open }) {
   const [showAll, setShowAll] = useState(open);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
@@ -266,9 +365,14 @@ function Post({ post: p, actorId, nameOf, fullOf, isStaffOf, comments, cheers, c
         </span>
         {p.pinned && <Pin size={16} strokeWidth={1.75} className="community-pin" aria-label="Fissato in alto" />}
       </header>
+      {p.kind === "poll" && <span className="community-result poll-tag"><ChartBarBig size={14} strokeWidth={2} aria-hidden="true" />Sondaggio</span>}
       {p.kind === "result" && <span className="community-result"><Trophy size={14} strokeWidth={2} aria-hidden="true" />Risultato</span>}
       {p.body && <p className="post-body pre">{p.body}</p>}
       {p.photo_path && <Photo path={p.photo_path} />}
+      {p.kind === "poll" && (
+        <Poll post={p} votes={votes} results={results} actorId={actorId} canWrite={canWrite} isStaff={isStaff}
+          nameOf={nameOf} onVote={onVote} onClose={onClosePoll} />
+      )}
       <div className="community-actions">
         <button type="button" className={`btn ghost sm cheer${mine ? " on" : ""}`} aria-pressed={mine} disabled={!canWrite}
           onClick={() => onCheer(p, !mine)} aria-label={`Forza${cheers.length ? `, ${cheers.length}` : ""}`}>
