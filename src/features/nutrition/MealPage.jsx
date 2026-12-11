@@ -14,7 +14,7 @@ import { RECIPES } from "../../lib/recipeBook/recipes.js";
 import { loadRecipes } from "../kitchen/recipeApi.js";
 import { RecipeDetail, fitNote } from "../kitchen/RecipeBookPage.jsx";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
-import { componentGrams, equalKcalGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
+import { equalKcalGrams, swapGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import { MealComposer, RecalibrateCard, planSeed } from "./MealRecalc.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
@@ -24,7 +24,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import { recipeIdeas, scaleMacros, scaleQty } from "../../lib/recipes.js";
-import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
+import { freeTextGroup, fruitBase, groupTitle, textOf } from "../../lib/mealChecklist.js";
 import ProducePicker from "./ProducePicker.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -41,9 +41,9 @@ const inlineNote = note => (noteLinks(note).length || noteText(note).length > 64
 const customOf = v => (v && typeof v === "object" ? v.custom : null);
 const customOption = sw => ({ key: `custom:${sw.foodId}`, custom: sw, notes: [], components: [{ name: sw.name, qty: sw.grams, unit: "g" }] });
 // Sostituibile se l'opzione è un solo alimento in grammi.
-const swappable = o => o && !o.custom && o.components.length === 1 && componentGrams(o.components[0]) !== null && !noSwap(o.components[0].name);
+const swappable = o => o && !o.custom && o.components.length === 1 && swapGrams(o.components[0]) !== null && !noSwap(o.components[0].name);
 // Opzione composta ("Tonno rosso 130g + Olive verdi 30g"): si cambia un alimento alla volta (Nave 10/12).
-const partSwappable = c => componentGrams(c) !== null && !noSwap(c.name);
+const partSwappable = c => swapGrams(c) !== null && !noSwap(c.name);
 const swappableParts = o => (o && !o.custom && o.components.length > 1 ? o.components.map((c, i) => ({ c, i })).filter(({ c }) => partSwappable(c)) : []);
 // Titolo del "gruppo" di un solo alimento, per dare al motore il ruolo giusto (le olive sono grassi, non pesce).
 const partTitle = c => groupTitle({ options: [{ components: [c] }] });
@@ -138,6 +138,9 @@ export default function MealPage() {
     const sw = customOf(choices[g.key]);
     return sw ? customOption(sw) : withParts(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);
   };
+  // Tabella delle porzioni di frutta (o verdura) del nutrizionista per quel gruppo.
+  const produceTable = g => (data.plan.content.portionTables || []).find(t => t.key === g.options[0].components[0]?.portionRef)
+    || (data.plan.content.portionTables || []).find(t => /frutt/i.test(t.key));
   // L'opzione del piano da cui parte la sostituzione: quella scelta prima, o la prima.
   const planOption = g => g.options.find(o => o.key === (customOf(choices[g.key])?.optionKey || choices[g.key])) || g.options[0];
   // Sostituzioni usate di recente per questo gruppo (dal diario della settimana), da riproporre.
@@ -284,14 +287,45 @@ export default function MealPage() {
           const canSwap = !locked && (swappable(planOption(g)) || Boolean(current.custom) || swappableParts(planOption(g)).length > 0);
           // Frutta e verdura: si scrive cosa si è mangiato (una mela, i fagiolini).
           if (freeTextGroup(g)) {
+            const fruit = !/verdur/i.test(optionLabel(g.options[0]));
+            const sw = customOf(choices[g.key]);
             return (
               <section key={g.key} className="meal-check-group" aria-label={groupTitle(g)}>
                 <h3 className="ios-header">{groupTitle(g)}<span className="qty num">{optionQty(g.options[0])}</span></h3>
-                <ProducePicker kind={/verdur/i.test(optionLabel(g.options[0])) ? "veg" : "fruit"} value={choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key] : null}
-                  table={(data.plan.content.portionTables || []).find(t => t.key === g.options[0].components[0]?.portionRef) || (data.plan.content.portionTables || []).find(t => /frutt/i.test(t.key))}
-                  portions={g.options[0].components[0]?.unit === "porzione" ? Number(g.options[0].components[0].qty) || 1 : 1}
-                  planned={g.options[0].components[0]?.unit === "g" ? Number(g.options[0].components[0].qty) || null : null}
-                  disabled={locked} onSave={v => setChoice(g.key, v)} />
+                {sw ? (
+                  <div className="ios-group">
+                    <div className="ios-row alt-row single">
+                      <span className="meal-food"><strong>{sw.name}</strong><small>Al posto della frutta, stessi carboidrati</small></span>
+                      <span className="qty num">{sw.grams} g</span>
+                    </div>
+                    {!locked && (
+                      <>
+                        <button type="button" className="ios-row meal-other" onClick={() => { setPart(null); setOpen(g.key); }}>
+                          <ArrowLeftRight size={16} strokeWidth={1.75} aria-hidden="true" /><span>Cambia la sostituzione</span>
+                          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                        </button>
+                        <button type="button" className="ios-row meal-other" onClick={() => setChoice(g.key, undefined)}>
+                          <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" /><span>Torna alla frutta</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <ProducePicker kind={fruit ? "fruit" : "veg"} value={choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key] : null}
+                    table={produceTable(g)}
+                    portions={g.options[0].components[0]?.unit === "porzione" ? Number(g.options[0].components[0].qty) || 1 : 1}
+                    planned={g.options[0].components[0]?.unit === "g" ? Number(g.options[0].components[0].qty) || null : null}
+                    disabled={locked} onSave={v => setChoice(g.key, v)} />
+                )}
+                {/* Anche la frutta si cambia per macronutrienti (Nave 11/12): un altro alimento con gli stessi carboidrati. */}
+                {fruit && !sw && !locked && (
+                  <div className="ios-group">
+                    <button type="button" className="ios-row meal-other" onClick={() => { setPart(null); setOpen(g.key); }}>
+                      <ArrowLeftRight size={16} strokeWidth={1.75} aria-hidden="true" /><span>Un altro alimento</span>
+                      <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                    </button>
+                  </div>
+                )}
               </section>
             );
           }
@@ -393,7 +427,24 @@ export default function MealPage() {
       )}
 
       <Sheet open={Boolean(group)} onClose={() => { setOpen(null); setPart(null); }} title={group ? `Cambia ${(part !== null ? planOption(group).components[part]?.name || "" : optionLabel(chosen(group))).toLowerCase()}` : ""}>
-        {group && (() => {
+        {group && freeTextGroup(group) && (() => {
+          const base = fruitBase(group, choices[group.key], produceTable(group));
+          const sw = customOf(choices[group.key]);
+          return (
+            <div className="stack food-sheet">
+              {sw && (
+                <div className="ios-group">
+                  <div className="ios-row"><span className="meal-food"><strong>{sw.name}</strong><small>Al posto della frutta</small></span></div>
+                  <div className="ios-row"><AdjustSwap sw={sw} onChange={next => setChoice(group.key, { custom: next })} /></div>
+                </div>
+              )}
+              <SubstitutePanel inSheet mealName={meal.name} groupTitle="Frutta" athleteId={actor.id} component={base} grams={base.qty}
+                onClose={() => setOpen(null)}
+                onPick={next => { setChoice(group.key, { custom: { ...next, optionKey: group.options[0].key } }); setOpen(null); }} />
+            </div>
+          );
+        })()}
+        {group && !freeTextGroup(group) && (() => {
           const current = chosen(group);
           const base = planOption(group);
           const parts = swappableParts(base);
@@ -417,7 +468,7 @@ export default function MealPage() {
                   </div>
                 )}
                 <h3 className="ios-header"><ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" /> Al posto di {c.name.toLowerCase()}</h3>
-                <SubstitutePanel inSheet mealName={meal.name} groupTitle={partTitle(c)} athleteId={actor.id} component={c} grams={componentGrams(c)}
+                <SubstitutePanel inSheet mealName={meal.name} groupTitle={partTitle(c)} athleteId={actor.id} component={c} grams={swapGrams(c)}
                   onClose={() => setPart(null)}
                   onPick={next => { setChoice(key, { custom: { ...next, optionKey: base.key, part } }); setPart(null); setOpen(null); }} />
               </div>
@@ -473,7 +524,7 @@ export default function MealPage() {
               {swappable(planOption(group)) && (
                 <>
                   <h3 className="ios-header"><ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" /> Un altro alimento</h3>
-                  <SubstitutePanel inSheet mealName={meal.name} groupTitle={groupTitle(group)} athleteId={actor.id} component={planOption(group).components[0]} grams={componentGrams(planOption(group).components[0])}
+                  <SubstitutePanel inSheet mealName={meal.name} groupTitle={groupTitle(group)} athleteId={actor.id} component={planOption(group).components[0]} grams={swapGrams(planOption(group).components[0])}
                     onClose={() => setOpen(null)}
                     onPick={sw => { setChoice(group.key, { custom: { ...sw, optionKey: planOption(group).key } }); setOpen(null); }} />
                 </>
