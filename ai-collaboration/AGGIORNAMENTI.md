@@ -2,9 +2,20 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-11 (mattina): chat, menu delle schede, impaginazione (#173)
+
+`main` @ `518d9b4`, allineato su `ai/review` con questo aggiornamento.
+
+- **Chat rifatta** (`src/features/messages/Chat.jsx`, `.chat-v3`): intestazione compatta di vetro, bolle a gruppi con le iniziali, data e ora solo quando cambia il giorno o passa un'ora, «Letto/Consegnato» sotto l'ultimo messaggio, casella a pillola con + (Programma l'invio, Nuovo post).
+- **Menu dentro ogni scheda** (`src/ui/SectionTitle.jsx`, `src/app/sectionNav.jsx`): il titolo grande delle schermate principali dell'atleta apre le altre schermate della stessa scheda (elenco in `src/app/sections.js`).
+- **Menu del cerchio più corto** (`src/ui/ProfileMenu.jsx`): sezioni a scomparsa, profilo a scomparsa.
+- **Impaginazione:** l'elenco esercizi dei Programmi torna su due righe (`vetro.css` toglieva il taglio e il testo finiva sopra la riga sotto); «Aspetto» nella barra laterale del coach senza testi sovrapposti.
+- CSS in `src/styles/chat-1112.css`, importato dopo `vetro.css`.
+- **Da guardare:** accessibilità del titolo a menu e delle sezioni `<details>`; altre regole di `vetro.css` che mettono `overflow: visible` su testi tagliati.
+
 ## 2026-12-11: dal 7/12 al giro di sicurezza (#131-#171)
 
-`main` @ `2edd66e`, allineato su `ai/review` con questo aggiornamento. Quaranta PR in quattro giorni: qui le aree, il dettaglio è nelle descrizioni delle PR su GitHub.
+`main` @ `2edd66e`. Quaranta PR in quattro giorni: qui le aree, il dettaglio è nelle descrizioni delle PR su GitHub.
 
 | PR | Area | Cosa cambia | Da guardare |
 |---|---|---|---|

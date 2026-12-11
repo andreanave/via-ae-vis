@@ -1,6 +1,6 @@
 # Stato del progetto
 
-- **Allineato a:** `main` @ `2edd66e` (fino alla #171, 11/12; dettagli in `AGGIORNAMENTI.md`)
+- **Allineato a:** `main` @ `518d9b4` (fino alla #173, 11/12; dettagli in `AGGIORNAMENTI.md`)
 - **Giri di revisione precedenti:** 29/11, 30/11, 5/12 sera, 6/12 (parte atleta). Le proposte del 6/12 sono considerate superate (Nave, 10/12): vanno rifatte sul codice attuale.
 - **Fase:** app usata davvero da Nave (Nave Test) e da account di prova; atleti veri previsti a inizio 2027.
 - **Prima degli atleti veri (deciso o in attesa di Nave):** Supabase Pro, SMTP Brevo, consenso GDPR per i dati di salute, dominio proprio con hosting che permetta intestazioni di sicurezza, secondo fattore per coach e master. App nativa (Capacitor) rimandata: si rifinisce la PWA.
