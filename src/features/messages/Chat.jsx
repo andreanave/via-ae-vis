@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/useDraft.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUp, ChevronLeft, Clock, CornerUpLeft, Dumbbell, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck, Clock, CornerUpLeft, Dumbbell, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 import Menu from "../../ui/Menu.jsx";
 import { callName, initials } from "../../lib/format.js";
 import SavedReplies, { mergeReply } from "./SavedReplies.jsx";
+import RecurringMessages, { RecurringIcon } from "./RecurringMessages.jsx";
 import { VoicePlayer, useVoiceRecorder } from "./Voice.jsx";
 import { VOICE_BUCKET, VOICE_MAX_SECONDS, baseMime, canRecord, clock, voiceBody, voicePath, voiceSeconds } from "../../lib/voice.js";
 import { REACTIONS, reactionSummary, searchMessages } from "../../lib/chatTools.js";
@@ -50,6 +51,8 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const [, setTick] = useState(0);
   const [reactions, setReactions] = useState([]);
   const [savedOpen, setSavedOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(false);
+  const [asRequest, setAsRequest] = useState(false); // richiesta con «Fatto» (solo il coach)
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [failedVoice, setFailedVoice] = useState(null);
@@ -148,8 +151,10 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       if (!(d.getTime() > Date.now() + 60000)) { setError("Scegli un'ora futura per programmare il messaggio."); return; }
       at = d.toISOString();
     }
-    const extra = { ...(reply ? { reply_to: reply } : {}), ...(kind !== "chat" ? { kind } : {}) };
-    const row = { id: newId(), care_link_id: linkId, sender_id: actor.id, body, created_at: at || new Date().toISOString(), pending: true, kind, reply_to: reply };
+    const request = asRequest && kind === "chat" && !opts.body;
+    const extra = { ...(reply ? { reply_to: reply } : {}), ...(kind !== "chat" ? { kind } : {}), ...(request ? { is_request: true } : {}) };
+    const row = { id: newId(), care_link_id: linkId, sender_id: actor.id, body, created_at: at || new Date().toISOString(), pending: true, kind, reply_to: reply, is_request: request };
+    if (request) setAsRequest(false);
     setMessages(list => [...list, row].sort(byTime)); if (!opts.body) setText(""); setError(""); setSchedule(null);
     if (opts.replyTo === undefined) setReplyTo(null);
     const { error: err } = await supabase.from("messages").insert({ id: row.id, care_link_id: linkId, sender_id: actor.id, body, ...extra, ...(at ? { created_at: at } : {}) });
@@ -206,6 +211,35 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
         ? await q.update({ emoji }).eq("message_id", m.id).eq("profile_id", actor.id)
         : await q.insert({ message_id: m.id, care_link_id: linkId, emoji });
     if (err) { setReactions(before); setError("Reazione non salvata. Riprova."); }
+  };
+
+  // «Fatto» dell'atleta su una richiesta del coach; un secondo tocco lo toglie.
+  const markDone = async m => {
+    setError("");
+    const value = m.done_at ? null : new Date().toISOString();
+    setMessages(list => list.map(x => (x.id === m.id ? { ...x, done_at: value } : x)));
+    const { error: err } = await supabase.from("messages").update({ done_at: value }).eq("id", m.id);
+    if (err) {
+      setMessages(list => list.map(x => (x.id === m.id ? { ...x, done_at: m.done_at } : x)));
+      setError("Non sono riuscito a segnarlo. Riprova.");
+    }
+  };
+  const doneWhen = iso => new Date(iso).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(/\./g, "");
+  const requestLine = m => {
+    if (!m.is_request || isFuture(m)) return null;
+    if (m.sender_id === actor.id || readOnly) {
+      return (
+        <span className={`req-state${m.done_at ? " done" : ""}`}>
+          {m.done_at ? <CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" /> : <CircleDashed size={14} strokeWidth={2} aria-hidden="true" />}
+          {m.done_at ? `Fatto · ${doneWhen(m.done_at)}` : "Richiesta in attesa"}
+        </span>
+      );
+    }
+    return (
+      <button type="button" className={`req-done${m.done_at ? " done" : ""}`} aria-pressed={Boolean(m.done_at)} disabled={closed} onClick={() => markDone(m)}>
+        <Check size={18} strokeWidth={2.25} aria-hidden="true" />{m.done_at ? `Fatto · ${doneWhen(m.done_at)}` : "Segna come fatto"}
+      </button>
+    );
   };
 
   const pin = async (m, on) => {
@@ -306,6 +340,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}${cls}`}
       onClick={() => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id)}>
       {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
+      {m.is_request && <span className="msg-req-tag"><ClipboardCheck size={13} strokeWidth={2} aria-hidden="true" />Richiesta</span>}
       {quote(m)}
       <span className="msg-body">{m.body}</span>
       <span className="sr-only">, {name(m.sender_id)}, {time(m.created_at)}</span>
@@ -412,6 +447,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
                 {bubble(m, cls)}
               </div>
               {chips(m)}
+              {requestLine(m)}
               {selected === m.id && <span className="msg-time num">{time(m.created_at)}{mine && m.read_at ? " · letto" : ""}</span>}
               {actions(m)}
               {status && <span className="msg-status">{status}</span>}
@@ -424,7 +460,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
             {scheduled.map(m => (
               <div key={m.id} className="msg-wrap mine group-end">
                 <div className="msg-row">{bubble(m)}</div>
-                <span className="msg-status">Parte {when(m.created_at)}</span>
+                <span className="msg-status">Parte {when(m.created_at)}{m.is_request ? " · richiesta" : ""}</span>
                 {actions(m)}
               </div>
             ))}
@@ -465,6 +501,13 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
               <button type="button" className="icon-btn" aria-label="Annulla la risposta" onClick={() => setReplyTo(null)}><X size={18} strokeWidth={1.5} /></button>
             </div>
           )}
+          {asRequest && (
+            <div className="schedule-row request-row">
+              <ClipboardCheck size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span>Richiesta: l'atleta la conferma con «Fatto» e tu vedi quando.</span>
+              <button type="button" className="btn ghost sm" onClick={() => setAsRequest(false)}>Togli</button>
+            </div>
+          )}
           {schedule !== null && (
             <div className="schedule-row">
               <label htmlFor="chat-when">Invia il</label>
@@ -473,10 +516,14 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
               <button type="button" className="btn ghost sm" onClick={() => setSchedule(null)}>Subito</button>
             </div>
           )}
-          <Menu label="Altro" icon={Plus} buttonClass={`composer-round${schedule !== null ? " on" : ""}`} items={[
+          <Menu label="Altro" icon={Plus} buttonClass={`composer-round${schedule !== null || asRequest ? " on" : ""}`} items={[
             { label: schedule === null ? "Programma l'invio" : "Invia subito", hint: schedule === null ? "Parte all'ora che scegli" : null, icon: Clock, onSelect: () => setSchedule(schedule === null ? tomorrowAt8() : null) },
             { label: "Nuovo post", hint: "Un argomento con il suo filo di risposte", icon: MessagesSquare, onSelect: () => setView("post") },
-            ...(iAmCoach ? [{ label: "Risposte salvate", hint: "I testi che scrivi più spesso", icon: MessageSquareText, onSelect: () => setSavedOpen(true) }] : []),
+            ...(iAmCoach ? [
+              { label: asRequest ? "Messaggio normale" : "Richiesta con «Fatto»", hint: asRequest ? null : "Foto, misure, video, report: vedi chi ha risposto", icon: ClipboardCheck, onSelect: () => setAsRequest(!asRequest) },
+              { label: "Risposte salvate", hint: "I testi che scrivi più spesso", icon: MessageSquareText, onSelect: () => setSavedOpen(true) },
+              { label: "Messaggi ricorrenti", hint: "Es. richiesta del report ogni lunedì", icon: RecurringIcon, onSelect: () => setRecurringOpen(true) },
+            ] : []),
           ]} />
           <div className="composer-field">
             <textarea ref={field} id={`composer-${linkId}`} className="input" aria-label="Scrivi un messaggio" placeholder={schedule !== null ? "Messaggio da programmare" : "Messaggio…"} rows={1} value={text}
@@ -495,6 +542,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
           )}
         </form>
       )}
+      {iAmCoach && <RecurringMessages open={recurringOpen} onClose={() => setRecurringOpen(false)} linkId={linkId} athleteName={athleteName} />}
       {iAmCoach && (
         <SavedReplies open={savedOpen} onClose={() => setSavedOpen(false)} draft={text} athleteName={athleteName}
           onPick={t => { setText(mergeReply(text, t)); setSavedOpen(false); setTimeout(() => field.current?.focus(), 0); }} />

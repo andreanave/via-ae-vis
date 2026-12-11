@@ -79,3 +79,20 @@ describe("reazioni e ricerca", () => {
     expect(searchMessages(msgs, "vocale")).toEqual([]);
   });
 });
+
+import { nextSend, recurringLabel } from "../src/lib/recurring.js";
+describe("messaggi ricorrenti", () => {
+  it("descrive i giorni in italiano, da lunedì", () => {
+    expect(recurringLabel({ weekdays: [1], send_at: "08:00:00" })).toBe("Ogni lunedì alle 08:00");
+    expect(recurringLabel({ weekdays: [0, 3], send_at: "19:30" })).toBe("Ogni mercoledì e domenica alle 19:30");
+    expect(recurringLabel({ weekdays: [1, 2, 3, 4, 5], send_at: "07:00" })).toBe("Dal lunedì al venerdì alle 07:00");
+    expect(recurringLabel({ weekdays: [0, 1, 2, 3, 4, 5, 6], send_at: "07:00" })).toBe("Ogni giorno alle 07:00");
+  });
+  it("prossimo invio: salta oggi se è già partito o l'ora è passata", () => {
+    const fri = new Date(2026, 11, 11, 9, 0); // venerdì 11/12 ore 9
+    expect(nextSend({ weekdays: [5], send_at: "10:00" }, fri).getDate()).toBe(11);
+    expect(nextSend({ weekdays: [5], send_at: "08:00" }, fri).getDate()).toBe(18);
+    expect(nextSend({ weekdays: [5], send_at: "10:00", last_sent_on: "2026-12-11" }, fri).getDate()).toBe(18);
+    expect(nextSend({ weekdays: [1], send_at: "08:00" }, fri).getDate()).toBe(14);
+  });
+});

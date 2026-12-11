@@ -155,3 +155,81 @@ describe("reazioni ai messaggi", () => {
     await expect(rows("coach", `insert into message_reactions (message_id, care_link_id, emoji) values ('${future}', '${link}', '👍')`)).rejects.toThrow();
   });
 });
+
+describe("messaggi ricorrenti (11/12)", () => {
+  // Lunedì 14 dicembre 2026, ore di Roma.
+  const at = hm => `2026-12-14T${hm}:00+01:00`;
+  let rule;
+  beforeAll(async () => {
+    await db.exec(`update profiles set full_name = 'Dott. Andrea Navetta', nickname = null where id = '${ids.athlete}'`);
+  });
+
+  it("il coach crea una regola sulla sua conversazione; l'atleta e gli altri coach non la vedono", async () => {
+    [{ id: rule }] = await rows("coach", `insert into recurring_messages (care_link_id, title, body, weekdays, send_at)
+      values ('${link}', 'Report', 'Buongiorno {nome}, mi mandi il report e le foto?', '{1}', '08:00') returning id`);
+    expect(await rows("athlete", "select id from recurring_messages")).toEqual([]);
+    expect(await rows("coach2", "select id from recurring_messages")).toEqual([]);
+    expect(await rows("master", "select id from recurring_messages")).toHaveLength(1);
+  });
+
+  it("nessuno crea regole su conversazioni non sue, chiuse, o a nome di altri", async () => {
+    await expect(rows("coach2", `insert into recurring_messages (care_link_id, body, weekdays) values ('${link}', 'x', '{1}')`)).rejects.toThrow();
+    await expect(rows("athlete", `insert into recurring_messages (care_link_id, body, weekdays) values ('${link}', 'x', '{1}')`)).rejects.toThrow();
+    await expect(rows("coach2", `insert into recurring_messages (care_link_id, body, weekdays) values ('${closed}', 'x', '{1}')`)).rejects.toThrow();
+    await expect(rows("coach", `insert into recurring_messages (care_link_id, owner_id, body, weekdays) values ('${link}', '${ids.coach2}', 'x', '{1}')`)).rejects.toThrow();
+    await expect(rows("coach", `insert into recurring_messages (care_link_id, body, weekdays) values ('${link}', 'x', '{8}')`)).rejects.toThrow();
+    await expect(rows("coach", `update recurring_messages set last_sent_on = '2026-12-14'`)).rejects.toThrow();
+    await expect(rows("coach", "select recurring_run()")).rejects.toThrow();
+  });
+
+  it("parte all'ora del giorno giusto, una sola volta, col nome dell'atleta e la notifica", async () => {
+    expect((await db.query(`select recurring_run('${at("07:55")}') n`)).rows[0].n).toBe(0);
+    expect((await db.query(`select recurring_run('2026-12-15T08:05:00+01:00') n`)).rows[0].n).toBe(0); // martedì
+    expect((await db.query(`select recurring_run('${at("08:05")}') n`)).rows[0].n).toBe(1);
+    expect((await db.query(`select recurring_run('${at("08:10")}') n`)).rows[0].n).toBe(0);
+    const [m] = (await db.query(`select body, sender_id from messages where body like 'Buongiorno%'`)).rows;
+    expect(m).toEqual({ body: "Buongiorno Andrea, mi mandi il report e le foto?", sender_id: ids.coach });
+    expect((await db.query(`select title from notifications where recipient_id = '${ids.athlete}' and body like 'Buongiorno%'`)).rows).toHaveLength(1);
+  });
+
+  it("spenta o fuori dall'ora non parte; il coach la spegne e la cancella", async () => {
+    await rows("coach", `update recurring_messages set active = false where id = '${rule}'`);
+    expect((await db.query(`select recurring_run('2026-12-21T08:05:00+01:00') n`)).rows[0].n).toBe(0);
+    await rows("coach", `update recurring_messages set active = true where id = '${rule}'`);
+    expect((await db.query(`select recurring_run('2026-12-21T09:30:00+01:00') n`)).rows[0].n).toBe(0); // oltre l'ora di margine
+    await rows("athlete", `delete from recurring_messages`);
+    expect(await rows("coach", "select id from recurring_messages")).toHaveLength(1);
+    await rows("coach", `delete from recurring_messages`);
+    expect(await rows("coach", "select id from recurring_messages")).toEqual([]);
+  });
+});
+
+describe("richieste con «Fatto» (11/12)", () => {
+  const req = uuid(40);
+  it("il coach manda una richiesta, l'atleta no", async () => {
+    await rows("coach", `insert into messages (id, care_link_id, sender_id, body, is_request) values ('${req}', '${link}', '${ids.coach}', 'Foto del check-in', true)`);
+    await expect(rows("athlete", `insert into messages (care_link_id, sender_id, body, is_request) values ('${link}', '${ids.athlete}', 'x', true)`)).rejects.toThrow();
+    await expect(rows("coach", `insert into messages (care_link_id, sender_id, body, is_request, done_at) values ('${link}', '${ids.coach}', 'y', true, now())`)
+      .then(() => rows("coach", "select done_at from messages where body = 'y'"))).resolves.toEqual([{ done_at: null }]);
+  });
+
+  it("l'atleta segna Fatto (con l'ora vera) e il coach riceve l'avviso; il coach non lo segna al posto suo", async () => {
+    await rows("coach", `update messages set done_at = now() where id = '${req}'`);
+    expect((await rows("athlete", `select done_at from messages where id = '${req}'`))[0].done_at).toBeNull();
+    await rows("athlete", `update messages set done_at = '2020-01-01' where id = '${req}'`);
+    const [m] = await rows("coach", `select done_at from messages where id = '${req}'`);
+    expect(new Date(m.done_at).getFullYear()).toBeGreaterThan(2025);
+    const n = await rows("coach", `select title from notifications where link like '%${req}'`);
+    expect(n).toEqual([{ title: "Andrea · fatto" }]);
+  });
+
+  it("Fatto solo sulle richieste", async () => {
+    await expect(rows("athlete", `update messages set done_at = now() where id = '${uuid(20)}'`)).rejects.toThrow();
+  });
+
+  it("un ricorrente può partire come richiesta", async () => {
+    await rows("coach", `insert into recurring_messages (care_link_id, body, weekdays, send_at, as_request) values ('${link}', 'Misure di {nome}', '{2}', '07:00', true)`);
+    expect((await db.query(`select recurring_run('2026-12-15T07:01:00+01:00') n`)).rows[0].n).toBe(1);
+    expect((await db.query(`select is_request from messages where body = 'Misure di Andrea'`)).rows).toEqual([{ is_request: true }]);
+  });
+});
