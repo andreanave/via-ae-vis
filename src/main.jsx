@@ -38,6 +38,7 @@ import "./styles/vetro.css";
 import "./styles/chat-1112.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
+import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
 import { sharedImport } from "./lib/recipeImport.js";
@@ -70,8 +71,13 @@ registerSW({
   },
 });
 
+// Dopo un aggiornamento un pezzo dell'app con il nome vecchio può non esserci più: ricarico una volta.
+window.addEventListener("vite:preloadError", event => { if (reloadOnceForChunk()) event.preventDefault(); });
+
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );
