@@ -27,6 +27,8 @@ export default defineConfig({
         display: "standalone",
         background_color: "#f8f7f4",
         theme_color: "#f8f7f4",
+        // Android: l'app compare nel menu Condividi (link o testo di una ricetta). Su iPhone non c'è: si incolla.
+        share_target: { action: base, method: "GET", params: { title: "ricetta_titolo", text: "ricetta_testo", url: "ricetta_link" } },
         icons: [
           { src: "brand/icona-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
           { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },

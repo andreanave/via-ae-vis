@@ -15,9 +15,14 @@ export function useTrainingData(athleteId) {
   const [loading, setLoading] = useState(true);
   const [version, setVersion] = useState(0);
   const [pending, setPending] = useState(() => outbox.pendingCount());
+  // L'ultimo invio non è riuscito pur essendo online: lo si dice, invece di restare su "invio in corso" (Nave 8/12).
+  const [syncFailed, setSyncFailed] = useState(false);
 
   const sync = useCallback(async () => {
-    if (outbox.pendingCount()) await outbox.flush(supabase);
+    if (outbox.pendingCount()) {
+      const r = await outbox.flush(supabase);
+      setSyncFailed(Boolean(r?.failed));
+    } else setSyncFailed(false);
     setPending(outbox.pendingCount());
   }, [outbox]);
 
@@ -62,5 +67,5 @@ export function useTrainingData(athleteId) {
     return { ...base, workouts, sets };
   }, [remote, outbox, pending, version]);
 
-  return { ...merged, outbox, loading, offline, pending, sync, reload: () => setVersion(v => v + 1), setPending };
+  return { ...merged, outbox, loading, offline, pending, syncFailed, sync, reload: () => setVersion(v => v + 1), setPending };
 }

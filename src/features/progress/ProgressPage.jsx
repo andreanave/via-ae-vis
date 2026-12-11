@@ -7,7 +7,7 @@ export default function ProgressPage() {
   const actor = useActor();
   return (
     <section className="hf-page">
-      <Band back={{ to: "/", label: "Report" }} eyebrow="Peso, sonno e passi" title="Andamento" />
+      <Band back={{ to: "/dashboard", label: "Dashboard" }} eyebrow="Peso, sonno e passi" title="Andamento" />
       <div className="hf-cards">
         <ProgressView athleteId={actor.id} />
       </div>

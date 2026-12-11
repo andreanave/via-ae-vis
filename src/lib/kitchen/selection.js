@@ -74,6 +74,12 @@ export function moveOne(group, choice = {}, count = 0, optionKey, avoid = null) 
   return split;
 }
 
+// I giorni in cui conto il pasto: quelli del gruppo meno quelli tolti (choice.off), fino a choice.count.
+export function activeDays(slot, choice = {}) {
+  const off = new Set(choice?.off || []);
+  return slot.days.filter(d => !off.has(d)).slice(0, Math.max(0, choice?.count || 0));
+}
+
 // Selezione di partenza: i pasti indicati (o tutti) con una porzione per ogni giorno in cui capitano.
 export function defaultSelection(slots, onlyMeals = null) {
   const only = onlyMeals ? new Set(onlyMeals.map(mealId)) : null;
@@ -85,7 +91,8 @@ export function selectedPortions(slots, selection, avoid = null) {
   const out = [];
   for (const s of slots) {
     const choice = selection[s.key];
-    const count = Math.min(choice?.count || 0, s.days.length);
+    const days = activeDays(s, choice);
+    const count = days.length;
     // Per ogni riga, l'elenco delle opzioni porzione per porzione (prima quella della tendina, poi le alternative).
     const perGroup = s.meal.groups.map(g => {
       const plan = splitPlan(g, choice, count, avoid);
@@ -93,7 +100,7 @@ export function selectedPortions(slots, selection, avoid = null) {
       return { g, seq, base: slotChoice(g, choice, avoid) };
     });
     for (let i = 0; i < count; i++) {
-      out.push({ day: s.days[i], slot: s.key, mealKey: s.meal.key, mealName: s.name, order: s.order,
+      out.push({ day: days[i], slot: s.key, mealKey: s.meal.key, mealName: s.name, order: s.order,
         components: perGroup.flatMap(({ g, seq, base }) => {
           const o = seq[i];
           if (!o || o.key === base.option?.key) return base.components;

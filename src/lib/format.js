@@ -1,5 +1,19 @@
+// Titoli davanti al nome ("Dott. Ruggero Fattore"): non contano per le iniziali né per il nome con cui salutare.
+const TITLE = /^(dott|dott\.ssa|dottssa|dr|dr\.ssa|prof|prof\.ssa|ing|avv|sig|sig\.ra)\.?$/i;
+const nameParts = name => (name || "").trim().split(/\s+/).filter(Boolean);
+const withoutTitles = name => { const parts = nameParts(name); const rest = parts.filter(p => !TITLE.test(p)); return rest.length ? rest : parts; };
+
 export const initials = name =>
-  (name || "?").trim().split(/\s+/).map(p => p[0]).join("").slice(0, 2).toUpperCase() || "?";
+  withoutTitles(name || "?").map(p => p[0]).join("").slice(0, 2).toUpperCase() || "?";
+
+// Come chiamare la persona nell'app: il soprannome se c'è («Nave»), altrimenti il primo nome senza titolo.
+export const callName = (fullName, nickname) => (nickname || "").trim() || withoutTitles(fullName)[0] || "";
+
+// Nome completo con il soprannome accanto, per gli elenchi del coach: "Andrea Navetta «Nave»".
+export const nameWithNickname = (fullName, nickname) => {
+  const nick = (nickname || "").trim();
+  return nick && nick !== (fullName || "").trim() ? `${fullName || ""} «${nick}»`.trim() : (fullName || "");
+};
 
 const dayFmt = new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short" });
 export const formatDay = iso => (iso ? dayFmt.format(new Date(`${iso}T12:00:00`)) : "");

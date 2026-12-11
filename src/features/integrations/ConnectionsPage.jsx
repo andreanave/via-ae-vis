@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, CalendarDays, Check, Copy, HeartPulse, Send, Share, SquarePlus, Users } from "lucide-react";
+import { BellRing, CalendarDays, Check, Copy, HeartPulse, Search, Send, Share, SquarePlus, Users } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import {
   calendarUrl, googleCalendarUrl, HEALTH_ENABLED, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
 } from "../../lib/connections.js";
 import Band from "../../ui/Band.jsx";
+import ReminderCard from "../reminders/ReminderCard.jsx";
 import { supabase } from "../../lib/supabase.js";
 import ConnectionStatus from "../master/ConnectionStatus.jsx";
 import {
@@ -112,11 +113,25 @@ function PushCard() {
 }
 
 // Gruppi Telegram coach-atleta: il coach aggiunge il bot al gruppo, lo nomina amministratore e scrive /collega CODICE.
+// Nave 10/12: una riga per atleta non scala. Elenco compatto con ricerca e filtri (da confermare, da collegare,
+// collegati), righe su una sola linea e al massimo GROUPS_PAGE righe alla volta.
+const GROUPS_PAGE = 8;
+const groupState = (r, codes) => (r.group?.confirmed_at ? "on" : r.group?.linked_at ? "check" : codes[r.linkId] ? "code" : "off");
+const GROUP_FILTERS = [
+  ["check", "Da confermare", s => s === "check"],
+  ["off", "Da collegare", s => s === "off" || s === "code"],
+  ["on", "Collegati", s => s === "on"],
+  ["all", "Tutti", () => true],
+];
+
 function GroupsCard({ coachId, bot, tgLinked }) {
   const [rows, setRows] = useState(null);
   const [codes, setCodes] = useState({});
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState(null);
+  const [all, setAll] = useState(false);
   const refresh = useCallback(() => loadAthleteGroups(coachId).then(setRows).catch(() => setRows([])), [coachId]);
   useEffect(() => { refresh(); }, [refresh]);
   // Mentre c'è un codice aperto controllo ogni pochi secondi se il gruppo si è collegato.
@@ -131,55 +146,91 @@ function GroupsCard({ coachId, bot, tgLinked }) {
     try { await fn(); } catch { setError("Operazione non riuscita. Riprova."); }
     await refresh(); setBusy("");
   };
-  const linked = (rows || []).filter(r => r.group?.confirmed_at).length;
+  const list = rows || [];
+  const counts = Object.fromEntries(GROUP_FILTERS.map(([k, , test]) => [k, list.filter(r => test(groupState(r, codes))).length]));
+  // Filtro proposto: prima i gruppi da confermare, poi quelli da collegare, altrimenti tutti.
+  const active = filter || (counts.check ? "check" : counts.off ? "off" : "all");
+  const q = query.trim().toLowerCase();
+  const test = GROUP_FILTERS.find(([k]) => k === active)[2];
+  const found = list.filter(r => test(groupState(r, codes)) && (!q || r.name.toLowerCase().includes(q) || (r.group?.title || "").toLowerCase().includes(q)));
+  const shown = all || q ? found : found.slice(0, GROUPS_PAGE);
   return (
     <section className="hf-card conn-card" aria-labelledby="conn-groups">
       <div className="conn-head">
         <Users strokeWidth={1.6} aria-hidden="true" />
         <h2 id="conn-groups" className="hf-card-title">Gruppi Telegram degli atleti</h2>
-        <span className={`conn-state${linked ? " on" : ""}`}>{rows ? `${linked} di ${rows.length}` : "…"}</span>
+        <span className={`conn-state${counts.on ? " on" : ""}`}>{rows ? `${counts.on} di ${list.length}` : "…"}</span>
       </div>
-      <p className="muted">Il gruppo che hai con ogni atleta diventa uno specchio della chat dell'app: quello che scrivete nell'app arriva nel gruppo e quello che scrivete nel gruppo arriva nell'app. Passano solo i messaggi, mai check-in o altri dati. Gli altri avvisi arrivano nel gruppo senza titoli, solo per gli atleti seguiti solo da te.</p>
+      <p className="muted">Ogni gruppo con un atleta fa da specchio alla chat dell'app. Passano solo i messaggi, mai check-in o altri dati.</p>
       {!tgLinked && <div className="notice warning">Prima collega il tuo Telegram qui sopra: il bot accetta /collega solo da te.</div>}
       <details className="conn-help">
         <summary>Come si collega un gruppo</summary>
         <ol>
           <li>Nel gruppo con l'atleta: aggiungi <strong>@{bot?.bot || "il bot"}</strong> e nominalo amministratore.</li>
-          <li>Qui sotto tocca «Collega gruppo» accanto all'atleta: esce un codice valido 30 minuti.</li>
+          <li>Qui sotto tocca «Collega» accanto all'atleta: esce un codice valido 30 minuti.</li>
           <li>Nel gruppo scrivi <code className="num">/collega CODICE</code>.</li>
           <li>Torna qui e tocca «Conferma» accanto all'atleta, controllando il nome del gruppo: solo dopo passano i messaggi.</li>
           <li>Anche l'atleta collega il proprio Telegram in Collegamenti, così i suoi messaggi nel gruppo arrivano nell'app a suo nome.</li>
         </ol>
+        <p className="muted small">Quello che scrivete nell'app arriva nel gruppo e quello che scrivete nel gruppo arriva nell'app. Gli altri avvisi arrivano nel gruppo senza titoli, solo per gli atleti seguiti solo da te.</p>
       </details>
       {error && <div className="notice error" role="alert">{error}</div>}
-      {!rows ? <p className="muted">Caricamento…</p> : rows.length === 0 ? <p className="muted">Nessun atleta attivo.</p> : (
-        <ul className="lines">
-          {rows.map(r => (
-            <li key={r.linkId} className="conn-group">
-              <span className="conn-group-name">
-                <strong>{r.name}</strong>
-                <small className="muted">
-                  {r.group?.confirmed_at ? `Gruppo «${r.group.title || "senza nome"}» dal ${when(r.group.confirmed_at)}${r.group.mirror_ok_at ? "" : " · la chat si copia quando l'atleta lo permette"}`
-                    : r.group?.linked_at ? `Gruppo «${r.group.title || "senza nome"}» da confermare`
-                    : codes[r.linkId] ? <>Nel gruppo scrivi <code className="num">/collega {codes[r.linkId]}</code></> : "Nessun gruppo collegato"}
-                </small>
-              </span>
-              {r.group?.linked_at && !r.group?.confirmed_at ? (
-                <span className="conn-group-actions">
-                  <button type="button" className="btn sm" disabled={busy === r.linkId} onClick={() => act(r.linkId, () => confirmGroup(r.linkId))}>Conferma</button>
-                  <button type="button" className="btn ghost sm" disabled={busy === r.linkId} onClick={() => act(r.linkId, () => unlinkGroup(r.linkId))}>Non è lui</button>
-                </span>
-              ) : r.group?.linked_at ? (
-                <button type="button" className="btn ghost" disabled={busy === r.linkId} onClick={() => act(r.linkId, async () => { await unlinkGroup(r.linkId); })}>Scollega</button>
-              ) : (
-                <button type="button" className="btn ghost" disabled={busy === r.linkId || !tgLinked}
-                  onClick={() => act(r.linkId, async () => { const c = await groupCode(r.linkId); setCodes(prev => ({ ...prev, [r.linkId]: c })); })}>
-                  {codes[r.linkId] ? "Nuovo codice" : "Collega gruppo"}
+      {!rows ? <p className="muted">Caricamento…</p> : list.length === 0 ? <p className="muted">Nessun atleta attivo.</p> : (
+        <>
+          <div className="conn-groups-tools">
+            {list.length > GROUPS_PAGE && (
+              <label className="search-pill">
+                <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+                <input type="search" placeholder="Cerca atleta o gruppo" aria-label="Cerca un atleta o un gruppo" value={query} onChange={e => setQuery(e.target.value)} />
+              </label>
+            )}
+            <div className="chips conn-groups-filters" role="group" aria-label="Filtra i gruppi">
+              {GROUP_FILTERS.filter(([k]) => k === "all" || k === active || counts[k] > 0).map(([k, label]) => (
+                <button key={k} type="button" className="chip" aria-pressed={active === k} onClick={() => { setFilter(k); setAll(false); }}>
+                  {label} <span className="num">{counts[k]}</span>
                 </button>
-              )}
-            </li>
-          ))}
-        </ul>
+              ))}
+            </div>
+          </div>
+          {found.length === 0 ? <p className="muted">{q ? "Nessun atleta con questo nome." : "Nessun atleta in questo elenco."}</p> : (
+            <ul className="conn-groups">
+              {shown.map(r => {
+                const st = groupState(r, codes);
+                const off = busy === r.linkId;
+                return (
+                  <li key={r.linkId} className={`conn-group-row st-${st}`}>
+                    <span className={`conn-dot st-${st}`} aria-hidden="true" />
+                    <span className="conn-group-name">
+                      <strong>{r.name}</strong>
+                      <small className="muted">
+                        {st === "on" ? <>«{r.group.title || "senza nome"}»{r.group.mirror_ok_at ? "" : " · chat non ancora permessa dall'atleta"}</>
+                          : st === "check" ? <>«{r.group.title || "senza nome"}» da confermare</>
+                          : st === "code" ? <>Nel gruppo scrivi <code className="num">/collega {codes[r.linkId]}</code></> : "Nessun gruppo"}
+                      </small>
+                    </span>
+                    {st === "check" ? (
+                      <span className="conn-group-actions">
+                        <button type="button" className="btn sm" disabled={off} onClick={() => act(r.linkId, () => confirmGroup(r.linkId))}>Conferma</button>
+                        <button type="button" className="btn ghost sm" disabled={off} onClick={() => act(r.linkId, () => unlinkGroup(r.linkId))}>Non è lui</button>
+                      </span>
+                    ) : st === "on" ? (
+                      <button type="button" className="btn ghost sm" disabled={off} aria-label={`Scollega il gruppo di ${r.name}`}
+                        onClick={() => act(r.linkId, async () => { await unlinkGroup(r.linkId); })}>Scollega</button>
+                    ) : (
+                      <button type="button" className={`btn sm${st === "code" ? " ghost" : " secondary"}`} disabled={off || !tgLinked} aria-label={`${st === "code" ? "Nuovo codice" : "Collega il gruppo"} di ${r.name}`}
+                        onClick={() => act(r.linkId, async () => { const c = await groupCode(r.linkId); setCodes(prev => ({ ...prev, [r.linkId]: c })); })}>
+                        {st === "code" ? "Nuovo codice" : "Collega"}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!all && !q && found.length > GROUPS_PAGE && (
+            <button type="button" className="btn ghost block" onClick={() => setAll(true)}>Mostra altri {found.length - GROUPS_PAGE}</button>
+          )}
+        </>
       )}
     </section>
   );
@@ -343,6 +394,7 @@ export default function ConnectionsPage() {
       {!conns ? <p className="muted">Caricamento…</p> : (
         <div className="hf-cards">
           <PushCard />
+          <ReminderCard userId={actor.id} professional={isPro} />
           {/* ---------------------------------------------------------------- Telegram */}
           <section className="hf-card conn-card" aria-labelledby="conn-tg">
             <div className="conn-head">

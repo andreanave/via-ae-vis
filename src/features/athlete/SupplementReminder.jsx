@@ -3,7 +3,7 @@ import { Check, Pill } from "lucide-react";
 import { supplementReminders, toMinutes } from "../../lib/dayPlan.js";
 import { askNotificationPermission, notificationPermission, showLocalNotification } from "../../lib/gymSignals.js";
 import { todayIso } from "../../lib/format.js";
-import { deleteMealLog, saveMealLog } from "../nutrition/mealLogApi.js";
+import { setSupplementTaken } from "../nutrition/mealLogApi.js";
 
 const lateText = m => (m < 5 ? "adesso" : m < 60 ? `da ${m} min` : `da ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 
@@ -33,10 +33,7 @@ export default function SupplementReminder({ items, actor, plan, logs, reload })
     if (actor.assisting) return;
     setBusy(list.map(s => s.id).join());
     try {
-      for (const s of list) {
-        if (done) await saveMealLog({ athleteId: actor.id, day: todayIso(), kind: "supplement", key: s.supplementKey, name: s.title, planId: plan?.id });
-        else { const log = logs.find(l => l.kind === "supplement" && l.item_key === (s.logKey || s.supplementKey)); if (log) await deleteMealLog(log.id); }
-      }
+      for (const s of list) await setSupplementTaken({ athleteId: actor.id, day: todayIso(), item: s, taken: done, logs, planId: plan?.id });
       reload();
     } finally { setBusy(null); }
   };

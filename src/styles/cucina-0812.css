@@ -1,0 +1,26 @@
+/* Cucina e ricette riordinate (Nave 8/12): voci in fondo al piano, sezioni di Spesa e meal prep, "Dove lo uso?". */
+
+/* In fondo al piano: Spesa e meal prep largo, sotto Ricette e Alimenti affiancati. */
+.hf-quick.plan-kitchen .hf-q.wide { grid-column: 1 / -1; }
+@media (min-width: 700px) { .hf-quick.plan-kitchen .hf-q.wide { grid-column: span 2; } }
+
+/* Le due sezioni nella fascia del titolo. */
+.kitchen-tabs { margin-top: 0.75rem; }
+.kitchen-tabs .seg-btn { min-height: 44px; }
+
+/* Ricette: le cotture con gli alimenti del pasto si distinguono appena dalle ricette del ricettario. */
+.recipe-tile.plan-idea { background: var(--surface-2); }
+
+/* Dove lo uso? */
+.food-use { display: grid; gap: 0.5rem; }
+.food-use .ios-header { margin: 0; }
+.food-use-row { align-items: center; gap: 0.75rem; min-height: 64px; }
+.food-use-row .meal-food { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+.food-use-row .meal-food small strong { font-weight: 600; color: var(--text); }
+.food-use-days { font-weight: 400; font-size: 0.85em; }
+.food-use-row .btn.sm { min-height: 40px; white-space: nowrap; }
+.food-use-row .badge { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem; }
+.food-use-wait { margin: 0; }
+.food-values { border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.food-values > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--text-2); }
+.food-values .food-detail { margin-top: 0.5rem; }

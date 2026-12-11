@@ -1,7 +1,7 @@
 # Stato del progetto
 
-- **Giri di revisione:** 2026-11-29 (primo giro, 5 proposte) e 2026-11-30 (4 proposte), entrambi su `ai/review` @ `d1de39b`
-- **Allineato a:** `main` @ `69621fd` (fino alla #100; dettagli in `AGGIORNAMENTI.md`)
-- **Fasi su main:** 0-6 (vedi `PROJECT_CONTEXT.md`)
-- **Aperto:** notifiche push, modelli di check-in, marchio della piattaforma, SMTP proprio
-- **Proposte aperte:** 5 del 2026-11-29 accettate (bozza del check-in, chat lunghe, errore di salvataggio offline, focus di fine seduta, campi palestra a 56 px), da fare su `main`; del 2026-11-30 restano contrasto del colore dello studio e misura delle rotte (in backlog). Chiuse: sincronizzazione della seduta (#60) e test del seed (#59)
+- **Allineato a:** `main` @ `2edd66e` (fino alla #171, 11/12; dettagli in `AGGIORNAMENTI.md`)
+- **Giri di revisione precedenti:** 29/11, 30/11, 5/12 sera, 6/12 (parte atleta). Le proposte del 6/12 sono considerate superate (Nave, 10/12): vanno rifatte sul codice attuale.
+- **Fase:** app usata davvero da Nave (Nave Test) e da account di prova; atleti veri previsti a inizio 2027.
+- **Prima degli atleti veri (deciso o in attesa di Nave):** Supabase Pro, SMTP Brevo, consenso GDPR per i dati di salute, dominio proprio con hosting che permetta intestazioni di sicurezza, secondo fattore per coach e master. App nativa (Capacitor) rimandata: si rifinisce la PWA.
+- **Giro di sicurezza 10-11/12 (#171):** chiusi collegamento coach-atleta modificabile, registrazione senza invito, PDF.js vulnerabile, catalogo aperto a chiunque; restano bassi `auth_rls_initplan` (105 regole), `pg_net` in public, SSRF teorico in `ricetta-link`.

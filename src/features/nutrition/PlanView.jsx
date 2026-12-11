@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
+import { supplementShop } from "../../lib/fiber/supplementLinks.js";
+import { linkLabel } from "../../ui/NoteText.jsx";
 import { addAlternative, removeAlternative } from "../../lib/planEdit.js";
 import { componentGrams } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
@@ -108,8 +110,16 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
                 <div className="muted" style={{ fontSize: "0.85rem" }}>
                   {[s.product, s.brand].filter(Boolean).join(" – ")}
                   {s.instructions ? ` · ${s.instructions}` : ""}
+                  {(s.alternatives || []).map(a => ` · oppure ${[a.product, a.brand].filter(Boolean).join(" – ")}${a.dose ? ` ${formatQty(a.dose)}` : ""}${a.instructions ? ` ${a.instructions}` : ""}`).join("")}
                   {s.schedule === "alternate" ? (date ? (s.today ? " · oggi sì" : " · oggi no") : " · a giorni alterni") : ""}
                 </div>
+                {(() => { const shop = supplementShop(content, s); return shop ? (
+                  <div className="muted" style={{ fontSize: "0.85rem" }}>
+                    {shop.url && <a href={shop.url} target="_blank" rel="noreferrer noopener">{linkLabel(shop.url)}</a>}
+                    {shop.url && shop.discount ? " · " : ""}
+                    {shop.discount && <>codice <strong className="num">{shop.discount.code}</strong>{shop.discount.percent ? ` (${shop.discount.percent}%)` : ""}</>}
+                  </div>
+                ) : null; })()}
               </li>
             ))}
           </ul>

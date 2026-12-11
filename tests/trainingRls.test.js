@@ -105,6 +105,17 @@ describe("sedute registrate", () => {
     await expect(rows("coach", `insert into set_logs (id, workout_id, set_index) values ('${uuid(8)}', '${workout}', 1)`)).rejects.toThrow();
   });
 
+  it("serie aggiunta in seduta: la scrive l'atleta, il coach la legge con il tipo, altri valori rifiutati", async () => {
+    await rows("athlete", `insert into set_logs (id, workout_id, session_exercise_id, exercise_name, set_index, load, reps, extra, kind)
+      values ('${uuid(20)}', '${workout}', '${exerciseRowId}', 'Squat', 5, 40, 10, true, 'warmup')`);
+    expect(await rows("coach", `select extra, kind from set_logs where id = '${uuid(20)}'`)).toEqual([{ extra: true, kind: "warmup" }]);
+    expect(await rows("other", `select id from set_logs where id = '${uuid(20)}'`)).toHaveLength(0);
+    await expect(rows("athlete", `insert into set_logs (id, workout_id, set_index, kind) values ('${uuid(21)}', '${workout}', 6, 'boh')`)).rejects.toThrow();
+    await expect(rows("coach", `update set_logs set kind = 'work' where id = '${uuid(20)}' returning id`)).resolves.toHaveLength(0);
+    expect(await rows("athlete", `select kind from set_logs where id = '${uuid(20)}'`)).toEqual([{ kind: "warmup" }]);
+    expect(await rows("athlete", "select kind, extra from set_logs where set_index = 0")).toEqual([{ kind: "work", extra: false }]);
+  });
+
   it("l'atleta sposta un allenamento; coach e nutrizionista vedono il calendario", async () => {
     await rows("athlete", `insert into schedule_overrides (athlete_id, day, kind) values ('${ids.athlete}', '2026-12-01', 'training')`);
     expect(await rows("coach", "select kind from schedule_overrides")).toHaveLength(1);
@@ -157,5 +168,51 @@ describe("gruppo muscolare degli esercizi", () => {
     expect((await rows("coach", `select muscle_group from exercises where id = '${ex.id}'`))[0].muscle_group).toBe("Deltoidi");
     expect(await rows("other", `select id from exercises where id = '${ex.id}'`)).toHaveLength(0);
     await expect(rows("coach", `update exercises set muscle_group = '' where id = '${ex.id}'`)).rejects.toThrow();
+  });
+});
+
+describe("attrezzo degli esercizi (10/12)", () => {
+  it("il coach lo imposta da una lista chiusa; un altro professionista non tocca il suo catalogo", async () => {
+    const [ex] = await rows("coach", `insert into exercises (owner_id, name, equipment) values ('${ids.coach}', 'Rematore', 'Manubri') returning id, equipment`);
+    expect(ex.equipment).toBe("Manubri");
+    await expect(rows("coach", `update exercises set equipment = 'Trave' where id = '${ex.id}'`)).rejects.toThrow();
+    expect(await rows("other", `update exercises set equipment = 'Cavi' where id = '${ex.id}' returning id`)).toHaveLength(0);
+  });
+});
+
+describe("eliminare una seduta registrata (10/12)", () => {
+  const w1 = uuid(201), w2 = uuid(202), s1 = uuid(211);
+  const insertWorkout = id => rows("athlete", `insert into workout_logs (id, athlete_id, performed_on, status) values ('${id}', '${ids.athlete}', '2026-12-09', 'done')
+    on conflict (id) do update set status = excluded.status`);
+  const insertSet = (id, workout) => rows("athlete", `insert into set_logs (id, workout_id, set_index, load, reps) values ('${id}', '${workout}', 0, 50, 8)
+    on conflict (id) do update set load = excluded.load`);
+
+  it("l'atleta elimina la sua seduta e le serie se ne vanno con lei", async () => {
+    await insertWorkout(w1);
+    await insertSet(s1, w1);
+    expect(await rows("athlete", `delete from workout_logs where id = '${w1}' returning id`)).toHaveLength(1);
+    expect(await rows("athlete", `select id from set_logs where workout_id = '${w1}'`)).toHaveLength(0);
+    expect(await rows("coach", `select deleted_by from deleted_workouts where id = '${w1}'`)).toEqual([{ deleted_by: ids.athlete }]);
+  });
+
+  it("un reinvio dalla coda del telefono non la fa ricomparire e non dà errore", async () => {
+    await insertWorkout(w1);
+    await insertSet(s1, w1);
+    expect(await rows("athlete", `select id from workout_logs where id = '${w1}'`)).toHaveLength(0);
+    expect(await rows("athlete", `select id from set_logs where id = '${s1}'`)).toHaveLength(0);
+  });
+
+  it("il coach dell'allenamento la elimina da dentro l'atleta; nutrizionista ed estranei no", async () => {
+    await insertWorkout(w2);
+    expect(await rows("nutri", `delete from workout_logs where id = '${w2}' returning id`)).toHaveLength(0);
+    expect(await rows("other", `delete from workout_logs where id = '${w2}' returning id`)).toHaveLength(0);
+    expect(await rows("athlete", `select id from workout_logs where id = '${w2}'`)).toHaveLength(1);
+    expect(await rows("coach", `delete from workout_logs where id = '${w2}' returning id`)).toHaveLength(1);
+    expect(await rows("nutri", "select id from deleted_workouts")).toHaveLength(0);
+    expect(await rows("other", "select id from deleted_workouts")).toHaveLength(0);
+  });
+
+  it("nessuno scrive a mano nell'elenco delle sedute eliminate", async () => {
+    await expect(rows("athlete", `insert into deleted_workouts (id, athlete_id) values ('${uuid(299)}', '${ids.athlete}')`)).rejects.toThrow();
   });
 });

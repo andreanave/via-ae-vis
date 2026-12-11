@@ -4,20 +4,25 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
-import { Apple, CalendarDays, Check, ChefHat, ChevronRight, Droplet, Drumstick, Eye, FileText, Info, Pill, ScanBarcode, Search, ShoppingBasket, Table2, Wheat } from "lucide-react";
+import { Apple, BookOpen, Check, ChevronRight, Clock, CookingPot, Droplet, Drumstick, Eye, FileText, Info, Pill, ScanBarcode, Search, Table2, Wheat } from "lucide-react";
 import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
 import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
+import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
+import SeasonalPortions from "./SeasonalPortions.jsx";
 import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit } from "../../lib/dayPlan.js";
-import { dayShortLabel, dayTypeFor, formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
+import { buildDay, dayOnlyTimes, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay } from "../../lib/dayPlan.js";
+import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
+import SupplementShop from "./SupplementShop.jsx";
+import { dayShortLabel, dayTypeFor, formatQty, supplementsFor, withAlternation } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { supabase } from "../../lib/supabase.js";
-import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog } from "./mealLogApi.js";
+import { inLabel, nearestMeal, readMealNowFirst, writeMealNowFirst } from "../../lib/nearestMeal.js";
+import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, setSupplementTaken } from "./mealLogApi.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -58,7 +63,7 @@ function DayMacros({ values, eaten }) {
 // Un pasto come scheda: orario, nome, alimenti con grammature in colonna, e si apre sulla pagina del pasto.
 // compact: pasto già fatto, solo la riga del titolo. next: il prossimo, con le alternative già nel piano
 // ("oppure") e la frutta o verdura scelta (revisione 6/12).
-function MealCard({ meal, time, to, log, done, next, compact }) {
+function MealCard({ meal, time, to, log, done, next, compact, badge, when }) {
   const alts = meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
   const p = meal.printed;
   const picked = g => log?.choices?.[g.key];
@@ -68,7 +73,7 @@ function MealCard({ meal, time, to, log, done, next, compact }) {
         <div className="plan-meal-head">
           <span className="time">{time}</span>
           <strong>{meal.name}</strong>
-          {next && <span className="badge plan-next">Prossimo</span>}
+          {next && <span className="badge plan-next">{badge || "Prossimo"}</span>}
           {log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">Fuori piano</span>}
           {done && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
           {log?.status === "skipped" && <span className="badge">Saltato</span>}
@@ -91,6 +96,7 @@ function MealCard({ meal, time, to, log, done, next, compact }) {
         </ul>
         <div className="plan-meal-foot">
           {p && <span className="num">{p.kcal} kcal · C {p.carbs} · P {p.protein} · G {p.fat}</span>}
+          {when && <span className="plan-when-left">{when}</span>}
           {!next && alts > 0 && <span>{alts} {alts === 1 ? "alternativa" : "alternative"}</span>}
         </div>
       </Link>
@@ -106,6 +112,7 @@ export default function AthletePlan() {
   const today = todayIso();
   const [data, setData] = useState(undefined);
   const [changing, setChanging] = useState(false);
+  const [moving, setMoving] = useState(false);
   const training = useTrainingData(actor.id);
   const [panel, setPanel] = useState(null);
   const navigate = useNavigate();
@@ -118,6 +125,9 @@ export default function AthletePlan() {
   const setDayKey = k => setParam("guarda", k);
   const [busy, setBusy] = useState(null);
   const [version, setVersion] = useState(0);
+  // Pasto dell'ora in cima (Nave 10/12): si accende e si spegne, e il telefono se lo ricorda.
+  const [nowFirst, setNowFirst] = useState(readMealNowFirst);
+  const toggleNowFirst = on => { setNowFirst(on); writeMealNowFirst(on); };
 
   // La notifica degli integratori apre direttamente il pannello, dove si segnano come presi.
   useEffect(() => {
@@ -153,14 +163,14 @@ export default function AthletePlan() {
   const head = <Band eyebrow="Nutrizione" title="Il tuo piano" />;
 
   if (data === undefined) return <section className="hf-page plan-page">{head}<div className="hf-cards"><div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div></div></section>;
-  // Scorciatoie della settimana (vocale 30/11): menu che ripete gli alimenti, spesa da quel menu, cucina.
+  // In fondo al piano (Nave 8/12): spesa e meal prep in una voce (dentro le due sezioni, con il crudo e cotto
+  // nel meal prep), le ricette e "Dove lo uso?" per un alimento cercato o scansionato.
   const kitchen = (
-    <nav className="hf-quick" aria-label="Cucina">
-      {[["/cucina/prep", CalendarDays, "Meal prep", "Cucina più giorni in una volta"],
-        ["/cucina/spesa", ShoppingBasket, "Spesa", "Dai pasti che scegli"],
-        ["/cucina/crudo-cotto", ChefHat, "Crudo e cotto", "Le tue pesate"],
-        ["/catalogo", Search, "Alimenti", "Cerca o leggi un codice"]].map(([to, Icon, title, detail]) => (
-        <Link key={to} to={to} className="hf-q">
+    <nav className="hf-quick plan-kitchen" aria-label="Cucina e ricette">
+      {[["/cucina", CookingPot, "Spesa e meal prep", "Lista per reparto, cucina più giorni, crudo e cotto", " wide"],
+        ["/cucina/ricette", BookOpen, "Ricette", "Ricette fit e cotture con i grammi del pasto", ""],
+        ["/catalogo", ScanBarcode, "Alimenti", "Cerca o scansiona: ti dico dove usarlo", ""]].map(([to, Icon, title, detail, wide]) => (
+        <Link key={to} to={to} className={`hf-q${wide}`}>
           <span className="hf-head-icon" aria-hidden="true"><Icon size={16} strokeWidth={2} /></span>
           <strong>{title}</strong><small>{detail}</small>
         </Link>
@@ -194,12 +204,16 @@ export default function AthletePlan() {
   const day = view === "tomorrow" ? tomorrowType : days.find(d => d.key === dayKey) || todayType;
   const isToday = view === "today" && day?.key === todayType?.key;
   const fruitTable = (content.portionTables || []).find(t => /frutt/i.test(t.key) || /frutt/i.test(t.title || ""));
-  const supplements = supplementsFor(content, new Date());
+  const vegTable = (content.portionTables || []).find(t => /verdur|ortagg/i.test(t.key) || /verdur|ortagg/i.test(t.title || ""));
+  const supplements = supplementsFor(content, new Date(), data.times);
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello.
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello. Una dose divisa ha più righe.
   const suppItems = buildDay({ content, times: data.times, logs: data.logs, overrides }).items.filter(i => i.kind === "supplement");
   const suppToday = Object.fromEntries(suppItems.map(i => [i.supplementKey, i]));
-  const mealTimesToday = (todayType?.meals || []).map(m => ({ name: m.name, time: mealTime(m, data.times) }));
+  // Orari di oggi: le fasce di sempre più quelli spostati solo per oggi (allenamento spostato, pasti scambiati).
+  const todayTimes = timesForDay(data.times, today);
+  const shownTimes = view === "tomorrow" ? timesForDay(data.times, tomorrow) : isToday ? todayTimes : data.times;
+  const mealTimesToday = (todayType?.meals || []).map(m => ({ name: m.name, time: mealTime(m, todayTimes) }));
   const setSplit = async (x, n) => {
     if (actor.assisting) return;
     const times = { ...data.times };
@@ -213,13 +227,35 @@ export default function AthletePlan() {
     setData(d => ({ ...d, times }));
     try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
   };
+  // Orario di un integratore preso tutto insieme: null torna a quello del piano (Nave 7/12).
+  const setSuppTime = async (x, value) => {
+    if (actor.assisting) return;
+    const times = { ...data.times };
+    if (value) times[suppTimeKey(x.name)] = value; else delete times[suppTimeKey(x.name)];
+    setData(d => ({ ...d, times }));
+    try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
+  };
+  // Integratore a giorni alterni capitato nel giorno sbagliato (Nave 8/12): da oggi l'alternanza riparte da qui.
+  const flipAlternate = async x => {
+    if (actor.assisting) return;
+    const times = withAlternation(data.times, x, today, !x.today);
+    setData(d => ({ ...d, times }));
+    try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
+  };
+  // Spunta a mano o in automatico (Nave 7/12): l'avviso arriva in tutti e due i casi.
+  const setSuppMode = async auto => {
+    if (actor.assisting) return;
+    const times = { ...data.times };
+    if (auto) times[SUPP_MODE_KEY] = "auto"; else delete times[SUPP_MODE_KEY];
+    setData(d => ({ ...d, times }));
+    try { await saveDayTimes(actor.id, times); } catch { setVersion(v => v + 1); }
+  };
   const takenCount = Object.values(suppToday).filter(i => i.done).length;
   const markSupp = async (item, done) => {
     if (actor.assisting) return;
     setBusy(item.id);
     try {
-      if (done) await saveMealLog({ athleteId: actor.id, day: today, kind: "supplement", key: item.supplementKey, name: item.title, planId: data.plan.id });
-      else { const log = data.logs.find(l => l.kind === "supplement" && l.item_key === (item.logKey || item.supplementKey) && l.day === today); if (log) await deleteMealLog(log.id); }
+      await setSupplementTaken({ athleteId: actor.id, day: today, item, taken: done, logs: data.logs, planId: data.plan.id });
       setVersion(v => v + 1);
     } finally { setBusy(null); }
   };
@@ -232,12 +268,17 @@ export default function AthletePlan() {
   const isDone = m => Boolean(mealItem(m.key)?.done);
   const eaten = isToday && day ? eatenTotals(todayItems) : null;
   const nextMeal = isToday ? todayItems.find(i => i.kind === "meal" && !i.done && !i.skipped)?.meal?.key : null;
+  const clock = new Date();
+  const nowLabel = clock.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const nearest = isToday ? nearestMeal(todayItems, clock.getHours() * 60 + clock.getMinutes()) : null;
+  const featuredKey = nowFirst && nearest ? nearest.item.meal.key : null;
+  const mealLink = meal => `/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`;
   return (
     <section className="hf-page plan-page">
       <Band eyebrow={`Nutrizione · ${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano"
         actions={<Menu label="Altro del piano" buttonClass="icon-btn on-band" items={[
           ...(supplements.length ? [{ label: "Integrazione", icon: Pill, onSelect: () => setPanel("supps") }] : []),
-          ...(content.portionTables || []).map(t => ({ label: t.title, icon: Table2, onSelect: () => setPanel(`table:${t.key}`) })),
+          ...(content.portionTables || []).map(t => ({ label: t.title, icon: Table2, onSelect: () => setPanel(t === fruitTable || t === vegTable ? "season" : `table:${t.key}`) })),
           ...((content.notes || []).length ? [{ label: "Note del nutrizionista", icon: Info, onSelect: () => setPanel("notes") }] : []),
           ...(pdfs ? [{ label: "PDF del piano e storico", icon: FileText, onSelect: () => setPanel("pdf") }] : []),
           ...(days.length > 1 ? ["-", ...days.map(d => ({ label: `Guarda il giorno ${d.key} · ${dayShortLabel(d).toLowerCase()}`, icon: Eye, onSelect: () => setParams(prev => { const n = new URLSearchParams(prev); n.delete("vista"); n.set("guarda", d.key); return n; }, { replace: true }) }))] : []),
@@ -260,13 +301,38 @@ export default function AthletePlan() {
         </button>
       )}
       {day && <DayMacros values={day.printed} eaten={eaten} />}
-      {view === "today" && isToday && (fruitTable || supplements.length > 0) && (
+      {isToday && (
+        <section className="meal-now" aria-label="Pasto dell'ora">
+          <label className="meal-now-toggle">
+            <input type="checkbox" role="switch" className="ios-switch" checked={nowFirst} onChange={e => toggleNowFirst(e.target.checked)} />
+            <span>Pasto dell'ora per primo</span>
+            <span className="num muted">ore {nowLabel}</span>
+          </label>
+          {featuredKey && (
+            <ol className="plan-meals meal-now-card">
+              <MealCard meal={nearest.item.meal} time={nearest.item.time} log={logFor(featuredKey)} done={false} next
+                badge={nearest.when === "now" ? "Adesso" : "Prossimo"}
+                when={nearest.when === "next" ? inLabel(nearest.in) : null} to={mealLink(nearest.item.meal)} />
+            </ol>
+          )}
+          {nowFirst && !nearest && <p className="muted meal-now-empty">Per oggi i pasti sono finiti.</p>}
+        </section>
+      )}
+      {view === "today" && isToday && (
         <nav className="hf-card plan-quick" aria-label="Porzioni e integrazione">
           <ul className="hf-rows">
-            {fruitTable && (
-              <li><button type="button" className="hf-row" onClick={() => setPanel(`table:${fruitTable.key}`)}>
+            {(
+              <li><button type="button" className="hf-row" onClick={() => setPanel("season")}>
                 <span className="hf-head-icon" aria-hidden="true"><Apple size={16} strokeWidth={2} /></span>
-                <span className="hf-row-text"><strong>Porzioni frutta</strong><small className="muted">Quanti grammi per ogni frutto</small></span>
+                <span className="hf-row-text"><strong>Frutta e verdura di stagione</strong><small className="muted">{fruitTable ? "Porzioni del piano e calcolo del mix" : "Cosa scegliere in questo periodo"}</small></span>
+                <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
+              </button></li>
+            )}
+            {/* Pasti fatti a un altro orario o scambiati, allenamento spostato: solo per oggi (Nave 10/12). */}
+            {!actor.assisting && (
+              <li><button type="button" className="hf-row" onClick={() => setMoving(true)}>
+                <span className="hf-head-icon" aria-hidden="true"><Clock size={16} strokeWidth={2} /></span>
+                <span className="hf-row-text"><strong>Orari di oggi</strong><small className="muted">{Object.keys(dayOnlyTimes(data.times, today)).length ? "Cambiati solo per oggi" : "Sposta o scambia i pasti di oggi"}</small></span>
                 <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
               </button></li>
             )}
@@ -283,18 +349,20 @@ export default function AthletePlan() {
       )}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
-          {[...day.meals].sort((a, b) => toMinutes(mealTime(a, data.times)) - toMinutes(mealTime(b, data.times))).map(meal => (
-            <MealCard key={meal.key} meal={meal} time={mealTime(meal, data.times)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)} next={meal.key === nextMeal}
-              compact={isToday && isDone(meal) && meal.key !== nextMeal}
-              to={`/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`} />
+          {[...day.meals].filter(m => m.key !== featuredKey).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
+            <MealCard key={meal.key} meal={meal} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
+              next={!featuredKey && meal.key === nextMeal}
+              compact={isToday && isDone(meal) && (featuredKey || meal.key !== nextMeal)}
+              to={mealLink(meal)} />
           ))}
         </ol>
       )}
       {kitchen}
-      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
+      <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "season" ? "Frutta e verdura" : panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
         : (content.portionTables || []).find(t => `table:${t.key}` === panel)?.title || ""}>
         {panel === "supps" && (
           <div className="stack supp-sheet">
+            <SupplementModePicker times={data.times} disabled={actor.assisting} onChange={setSuppMode} />
             {supplements.map(x => {
               const rows = suppItems.filter(i => i.name === x.name);
               const split = splitTimes(data.times, x.name);
@@ -303,7 +371,11 @@ export default function AthletePlan() {
                 <section key={x.raw || x.name} className={`ios-group supp-block${x.today ? "" : " muted"}`} aria-label={x.name}>
                   <div className="ios-row supp-head">
                     <span className="ios-label"><strong>{x.name}{x.dose ? ` · ${formatQty(x.dose)}` : ""}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
-                      <small>{[isWorkoutSupplement(x) ? "Si spunta nella seduta" : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions].filter(Boolean).join(" · ")}</small></span>
+                      <small>{[isWorkoutSupplement(x) ? (supplementsAuto(data.times) ? "Segnato preso quando inizi la seduta" : "Si spunta nella seduta") : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions, ...(x.alternatives || []).map(a => `oppure ${a.product}${a.dose ? ` ${formatQty(a.dose)}` : ""}`)].filter(Boolean).join(" · ")}</small></span>
+                    <SupplementShop content={content} supplement={x} />
+                    {x.schedule === "alternate" && !actor.assisting && (
+                      <button type="button" className="btn link sm supp-flip" onClick={() => flipAlternate(x)}>{x.today ? "Oggi no" : "Prendila oggi"}</button>
+                    )}
                   </div>
                   {canSplit && (
                     <div className="ios-row supp-split-row">
@@ -320,7 +392,9 @@ export default function AthletePlan() {
                     <div key={r.supplementKey} className="ios-row supp-row">
                       {split && !actor.assisting ? (
                         <input type="time" className="supp-time num" value={r.time} aria-label={`Orario ${i + 1} di ${split.length}`} onChange={e => e.target.value && setSplitTime(x, i, e.target.value)} />
-                      ) : <span className="supp-time num">{r.time}</span>}
+                      ) : !actor.assisting && !r.workout ? (
+                        <input type="time" className="supp-time num" value={r.time} aria-label={`Orario di ${x.name}`} onChange={e => e.target.value && setSuppTime(x, e.target.value)} />
+                      ) : r.workout ? <span className="supp-time supp-seduta">Seduta</span> : <span className="supp-time num">{r.time}</span>}
                       <span className="ios-label">{r.dose || x.name}{r.part ? <small>{r.part} di {r.parts}</small> : null}</span>
                       {r.done ? (
                         <button type="button" className="supp-done" disabled={Boolean(busy) || actor.assisting} onClick={() => markSupp(r, false)}
@@ -331,11 +405,15 @@ export default function AthletePlan() {
                       )}
                     </div>
                   ))}
+                  {!split && !actor.assisting && data.times?.[suppTimeKey(x.name)] && (
+                    <button type="button" className="ios-row supp-reset" onClick={() => setSuppTime(x, null)}>Torna all'orario del piano</button>
+                  )}
                 </section>
               );
             })}
           </div>
         )}
+        {panel === "season" && <SeasonalPortions fruitTable={fruitTable} vegTable={vegTable} />}
         {panel === "pdf" && pdfs}
         {panel === "notes" && <div className="stack">{(content.notes || []).map(n => <p key={n} style={{ margin: 0 }}>{n}</p>)}</div>}
         {(content.portionTables || []).filter(t => `table:${t.key}` === panel).map(t => (
@@ -350,6 +428,11 @@ export default function AthletePlan() {
           </div>
         ))}
       </Sheet>
+      {isToday && !actor.assisting && (
+        <TodayTimesSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={data.times || {}}
+          meals={todayType?.meals || []} items={todayItems} content={content} training={todayType?.training !== false}
+          onChanged={() => setVersion(v => v + 1)} />
+      )}
       <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={content}
         weekdays={training.program?.training_weekdays || []} overrides={overrides} />
       </div>

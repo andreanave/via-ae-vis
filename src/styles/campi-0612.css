@@ -82,3 +82,10 @@ select { appearance: none; -webkit-appearance: none; min-height: 44px; padding: 
 .menu-list .theme-picker-head { min-height: 48px; }
 .menu-list .theme-picker-head span { font-weight: 400; gap: 0.1rem; }
 .menu-list .theme-seg { margin-left: calc(20px + 0.85rem); width: auto; max-width: calc(100% - 20px - 0.85rem); box-sizing: border-box; }
+
+/* Soprannome nel menu del profilo (7/12): campo e Salva sulla stessa riga, il messaggio sotto. */
+.nickname-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; padding: 0 0.75rem 1rem; }
+.nickname-form .field { flex: 1 1 200px; margin: 0; }
+.nickname-form .field > span small { display: block; font-weight: 400; font-size: 0.85rem; }
+.nickname-form .btn { min-height: 48px; }
+.nickname-form p { flex-basis: 100%; margin: 0; }

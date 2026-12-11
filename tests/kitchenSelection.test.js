@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseFiberPlan } from "../src/lib/fiber/parseFiber.js";
-import { defaultSelection, mealSlots, moveOne, prepFromPortions, selectedPortions, shoppingFromPortions, slotChoice, splitPlan } from "../src/lib/kitchen/selection.js";
+import { activeDays, defaultSelection, mealSlots, moveOne, prepFromPortions, selectedPortions, shoppingFromPortions, slotChoice, splitPlan } from "../src/lib/kitchen/selection.js";
 
 const content = parseFiberPlan(readFileSync("tests/fixtures/fiber-finto.txt", "utf8"), { fileName: "3-Prova-Alimentazione-da-2-Marzo-27.pdf" });
 const MON = "2027-03-01"; // lun A, mar B, mer A
@@ -24,6 +24,14 @@ describe("pasti a scelta", () => {
     const portions = selectedPortions(slots, sel);
     expect(portions).toHaveLength(3);
     expect(portions[0].components[0].name).toBe("Pasta integrale");
+  });
+
+  it("un giorno tolto dal pasto non entra nelle porzioni (scelta dei giorni, 10/12)", () => {
+    const sel = defaultSelection(slots, ["Pranzo"]);
+    sel[pranzoA.key] = { ...sel[pranzoA.key], count: 1, off: ["2027-03-01"] };
+    expect(activeDays(pranzoA, sel[pranzoA.key])).toEqual(["2027-03-03"]);
+    const days = selectedPortions(slots, sel).filter(p => p.slot === pranzoA.key).map(p => p.day);
+    expect(days).toEqual(["2027-03-03"]);
   });
 
   it("le alternative si distribuiscono porzione per porzione: due tocchi sulla seconda danno 1 + 2 (revisione 6/12)", () => {

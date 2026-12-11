@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, MessageSquareText, NotebookPen, Send, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
-import { MODULE_LABELS, initials } from "../../lib/format.js";
+import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
 import TaskList from "./TaskList.jsx";
 import CheckinSummary from "../checkin/CheckinSummary.jsx";
 import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
@@ -13,6 +13,11 @@ import CoachCharts from "../progress/CoachCharts.jsx";
 import ToAnswer from "./ToAnswer.jsx";
 import Chat from "../messages/Chat.jsx";
 import Sheet from "../../ui/Sheet.jsx";
+import CoachSetup from "../onboarding/CoachSetup.jsx";
+import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
+import CommunitySwitch from "../community/CommunitySwitch.jsx";
+import { LEVEL_LABELS } from "../community/communityApi.js";
+import { keepTogether } from "../../ui/text.js";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -40,6 +45,8 @@ export default function AthleteCard() {
   const [sheet, setSheet] = useState(null); // null | "note" | "ask"
   // /atleti/ID?apri=note (dall'agenda): apre subito note e promemoria.
   const [checkinVersion, setCheckinVersion] = useState(0);
+  const [intake, setIntake] = useState(null);
+  const [intakeVersion, setIntakeVersion] = useState(0);
   const [params, setParams] = useSearchParams();
   const askedOpen = params.get("apri");
   useEffect(() => { if (askedOpen === "note") setSheet("note"); }, [id, askedOpen]);
@@ -47,20 +54,22 @@ export default function AthleteCard() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      supabase.from("profiles").select("id, full_name").eq("id", id).maybeSingle(),
-      supabase.from("care_links").select("id, modules, telegram_url, started_at")
+      supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
+      supabase.from("care_links").select("id, modules, telegram_url, started_at, setup_done_at, studio_id, community")
         .eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
       supabase.from("coach_notes").select("body").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
-    ]).then(([p, l, n]) => {
+      supabase.from("athlete_intakes").select("id, form, answers, status, submitted_at").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
+    ]).then(([p, l, n, ik]) => {
       if (!active) return;
       setAthlete(p.data || null);
       setLink(l.data || null);
       setTelegram(l.data?.telegram_url || "");
       savedNote.current = n.data?.body || "";
       setNote(savedNote.current);
+      setIntake(ik.data || null);
     });
     return () => { active = false; };
-  }, [id, actor.id]);
+  }, [id, actor.id, intakeVersion]);
 
   const saveNote = async () => {
     if (readOnly || note === savedNote.current) return;
@@ -104,12 +113,20 @@ export default function AthleteCard() {
         <div className="athlete-head">
           <span className="avatar xl" aria-hidden="true">{initials(athlete.full_name)}</span>
           <div className="page-head" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
-            <span className="hf-date">{link.modules.map(m => MODULE_LABELS[m]).join(" · ")}</span>
-            <h1>{athlete.full_name || "Atleta"}</h1>
+            <span className="hf-date">{keepTogether(link.modules.map(m => MODULE_LABELS[m]).join(" · "))}</span>
+            <h1>{nameWithNickname(athlete.full_name, athlete.nickname) || "Atleta"}</h1>
           </div>
           <div className="athlete-head-actions">
+            {link.setup_done_at && intake && (
+              <button type="button" className="btn ghost" onClick={() => setSheet("intake")}>
+                <ClipboardList strokeWidth={1.5} aria-hidden="true" />Anamnesi
+              </button>
+            )}
             <button type="button" className="btn ghost" onClick={() => setSheet("note")}>
               <NotebookPen strokeWidth={1.5} aria-hidden="true" />Note e promemoria
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setSheet("community")}>
+              <UsersRound strokeWidth={1.5} aria-hidden="true" />Community{link.community && link.community !== "off" ? ` · ${LEVEL_LABELS[link.community]}` : ""}
             </button>
             {link.telegram_url && (
               <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer"><Send strokeWidth={1.5} aria-hidden="true" />Video</a>
@@ -117,6 +134,12 @@ export default function AthleteCard() {
           </div>
         </div>
       </div>
+
+      {!link.setup_done_at && (
+        <CoachSetup athleteId={id} athleteName={athlete.full_name} athleteNickname={athlete.nickname} link={link} actorId={actor.id} readOnly={readOnly}
+          refreshKey={`${checkinVersion}-${current}-${sheet}`} onOpenSection={open} onOpenAsk={() => setSheet("ask")}
+          onFinished={() => { setLink({ ...link, setup_done_at: new Date().toISOString() }); setIntakeVersion(v => v + 1); }} />
+      )}
 
       <nav aria-label="Sezioni della scheda" className="subnav">
         {sections.map(x => (
@@ -168,6 +191,17 @@ export default function AthleteCard() {
       <Sheet open={sheet === "ask"} onClose={() => setSheet(null)} title="Cosa chiedere nei report" wide>
         <CheckinSettingsEditor athleteId={id} readOnly={readOnly}
           onSaved={() => setCheckinVersion(v => v + 1)} />
+      </Sheet>
+
+      {intake && (
+        <Sheet open={sheet === "intake"} onClose={() => setSheet(null)} title="Scheda anamnestica" wide>
+          <IntakeAnswers intake={intake} athleteId={id} actorId={actor.id} readOnly={readOnly}
+            canNutrition={link.modules.includes("nutrition")} onChanged={() => { setSheet(null); setIntakeVersion(v => v + 1); }} />
+        </Sheet>
+      )}
+
+      <Sheet open={sheet === "community"} onClose={() => setSheet(null)} title="Community dello studio">
+        <CommunitySwitch link={link} readOnly={readOnly} onChanged={v => setLink(l => ({ ...l, community: v }))} />
       </Sheet>
 
       <Sheet open={sheet === "note"} onClose={() => setSheet(null)} title="Note e promemoria">

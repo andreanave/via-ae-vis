@@ -27,6 +27,8 @@ const freshDb = async () => {
     insert into auth.users (id, email, raw_user_meta_data) values
       ('00000000-0000-0000-0000-0000000000c1', 'rugge@test.it', '{"full_name":"Rugge (test)"}'),
       ('00000000-0000-0000-0000-0000000000a1', 'atleta@test.it', '{"full_name":"Nave Test"}');
+    insert into auth.identities (provider_id, user_id, identity_data, provider) values ('00000000-0000-0000-0000-0000000000a1',
+      '00000000-0000-0000-0000-0000000000a1', '{"sub":"00000000-0000-0000-0000-0000000000a1","email":"atleta@test.it"}', 'email');
     update profiles set role = 'professional' where id = '00000000-0000-0000-0000-0000000000c1';
     insert into studios (id, name, created_by) values ('00000000-0000-0000-0000-0000000000d1', 'Vis ae Vis', '00000000-0000-0000-0000-0000000000c1');
     insert into studio_members values ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1', 'owner'),
@@ -67,20 +69,20 @@ describe("seed dei dati di prova", () => {
   it("crea atleti, check-in, sedute, chat e agenda", async () => {
     await db.exec(SEED);
     const t = await totals();
-    expect(t.athletes).toBe(6);
+    expect(t.athletes).toBe(9);
     expect(t.daily).toBeGreaterThan(5 * 30);
-    expect(t.weekly).toBeGreaterThanOrEqual(19);
+    expect(t.weekly).toBeGreaterThanOrEqual(16);
     expect(t.workouts).toBeGreaterThan(30);
     expect(t.sets).toBeGreaterThan(100);
     expect(t.messages).toBe(16);
-    expect(t.notifications).toBe(4);
+    expect(t.notifications).toBe(3);
     expect(t.tasks).toBe(5);
     // Diario dei pasti: il numero esatto dipende dai giorni A/B della settimana (vedi il blocco sotto).
     expect(t.meals).toBe(await expectedMeals(db));
     expect(t.mealNotes).toBeGreaterThan(0);
     expect(t.supplements).toBeGreaterThan(5);
     const [snap] = (await db.query(`select snapshot from weekly_checkins w join auth.users u on u.id = w.athlete_id
-      where u.email = 'atleta@test.it' order by week_end desc limit 1`)).rows;
+      where u.email = 'marco.riva@test.it' order by week_end desc limit 1`)).rows;
     expect(snap.snapshot.weight.count).toBeGreaterThan(0);
     expect(snap.snapshot.workouts_done.origin).toBe("override");
     // I trigger delle notifiche tornano attivi.
@@ -88,21 +90,146 @@ describe("seed dei dati di prova", () => {
     expect(triggers).toBe(4);
   });
 
-  it("Valentina Test: solo alimentazione e check-in, nessun dato finto", async () => {
+  it("Valentina Navetta (vals@test.it): solo alimentazione e check-in, nessun dato finto", async () => {
     const [v] = (await db.query(`select p.full_name, p.role, cl.modules, cl.studio_id, u.encrypted_password
-      from auth.users u join profiles p on p.id = u.id join care_links cl on cl.athlete_id = u.id where u.email = 'comune@test.it'`)).rows;
-    expect(v).toMatchObject({ full_name: "Valentina Test", role: "athlete", modules: ["nutrition", "checkin"] });
+      from auth.users u join profiles p on p.id = u.id join care_links cl on cl.athlete_id = u.id where u.email = 'vals@test.it'`)).rows;
+    expect(v).toMatchObject({ full_name: "Valentina Navetta", role: "athlete", modules: ["nutrition", "checkin"] });
     expect(v.studio_id).toBe("00000000-0000-0000-0000-0000000000d1");
     // Nel file c'è solo l'impronta bcrypt, non la password.
     expect(v.encrypted_password).toMatch(/^\$2a\$10\$/);
-    expect(SEED).not.toMatch(/Test123456Comune/);
-    const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'comune@test.it'`);
+    expect(SEED).not.toMatch(/Test123456Comune|1234psw/);
+    const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'vals@test.it'`);
     expect(await mine("checkin_settings")).toBe(1);
-    const [{ config }] = (await db.query(`select c.config from checkin_settings c join auth.users u on u.id = c.athlete_id where u.email = 'comune@test.it'`)).rows;
+    const [{ config }] = (await db.query(`select c.config from checkin_settings c join auth.users u on u.id = c.athlete_id where u.email = 'vals@test.it'`)).rows;
     const asked = [...config.evening, ...config.weekly.map(w => w.key ?? w)];
     for (const k of ["training_enjoyment", "workouts_done", "workouts_comment"]) expect(asked).not.toContain(k);
     expect(asked).toContain("steps");
     for (const t of ["nutrition_plans", "meal_logs", "daily_entries", "weekly_checkins", "programs"]) expect(await mine(t)).toBe(0);
+  });
+
+  it("Andrea Navetta (nave@test.it): scheda Upper / Lower dalle sue schermate, nessuno storico finto", async () => {
+    const [p] = (await db.query(`select p.id, p.name, p.status, p.training_weekdays from programs p join auth.users u on u.id = p.athlete_id
+      where u.email = 'nave@test.it'`)).rows;
+    expect(p).toMatchObject({ name: "Upper / Lower", status: "active" });
+    const sessions = (await db.query(`select s.name, count(e.id)::int n from program_sessions s join session_exercises e on e.session_id = s.id
+      where s.program_id = $1 group by s.name, s.position order by s.position`, [p.id])).rows;
+    expect(sessions).toEqual([{ name: "Upper 1", n: 7 }, { name: "Lower 1", n: 8 }, { name: "Upper 2", n: 6 }, { name: "Lower 2", n: 7 }]);
+    // Ogni esercizio è nel catalogo del coach con il gruppo muscolare; i video sono quelli del catalogo.
+    const loose = await count(`select count(*) n from session_exercises e left join exercises x on x.id = e.exercise_id
+      join program_sessions s on s.id = e.session_id where s.program_id = '${p.id}' and (x.id is null or x.muscle_group is null)`);
+    expect(loose).toBe(0);
+    const [legCurl] = (await db.query(`select e.sets, e.set_details from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = $1 and s.name = 'Lower 2' and e.name = 'Leg-curl sdraiata'`, [p.id])).rows;
+    // Nave 7/12: 3 serie totali, due top set e un back-off.
+    expect(legCurl.sets).toBe(3);
+    expect(legCurl.set_details).toHaveLength(3);
+    expect(legCurl.set_details.at(-1)).toMatchObject({ reps: "12-15", rir: "0", tempo: "2-0-1-0" });
+    const jump = (await db.query(`select e.group_label from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = $1 and s.name = 'Upper 1' and e.group_label is not null order by e.position`, [p.id])).rows;
+    expect(jump.map(r => r.group_label)).toEqual(["A1", "A2"]);
+    const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'nave@test.it'`);
+    for (const t of ["daily_entries", "weekly_checkins", "workout_logs", "meal_logs"]) expect(await mine(t)).toBe(0);
+    // Gli altri atleti tengono la loro copia della scheda vecchia; Toty ha la sua (10/12).
+    expect(await count(`select count(*) n from programs where status = 'active'`)).toBe(5);
+  });
+
+  it("Andrea Totaro (toty@test.it): Push / Pull / Lower con la Push che si ripete, esercizi dal catalogo unico", async () => {
+    const p = (await db.query(`select p.* from programs p join auth.users u on u.id = p.athlete_id
+      where u.email = 'toty@test.it' and p.status = 'active'`)).rows[0];
+    expect(p).toMatchObject({ name: "Push / Pull / Lower", training_weekdays: [1, 2, 4, 5, 6] });
+    const sessions = (await db.query(`select id, name from program_sessions where program_id = $1 order by position`, [p.id])).rows;
+    expect(sessions.map(x => x.name)).toEqual(["Push", "Pull 1", "Pull 2", "Lower"]);
+    const byId = Object.fromEntries(sessions.map(x => [x.id, x.name]));
+    expect(p.rotation.map(id => byId[id])).toEqual(["Push", "Pull 1", "Push", "Pull 2", "Lower"]);
+    const n = name => count(`select count(*) n from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = '${p.id}' and s.name = '${name}'`);
+    expect([await n("Push"), await n("Pull 1"), await n("Pull 2"), await n("Lower")]).toEqual([7, 7, 6, 6]);
+    // Esercizi già nel catalogo (stesso video): stessa voce, il nome della riga resta quello di Toty.
+    const crunch = (await db.query(`select e.name, c.name catalog from session_exercises e join program_sessions s on s.id = e.session_id
+      join exercises c on c.id = e.exercise_id where s.program_id = $1 and e.name like 'Crunch%'`, [p.id])).rows[0];
+    expect(crunch).toEqual({ name: "Crunch al cavo con vulken", catalog: "Crunch al cavo" });
+    expect(await count(`select count(*) n from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = '${p.id}' and e.exercise_id is null`)).toBe(0);
+    expect(await count(`select count(*) n from exercises where name in ('Plank', 'Crunch al cavo', 'Affondi in camminata')`)).toBe(3);
+    expect(await count(`select count(*) n from exercises where name = 'Affondi camminati'`)).toBe(0);
+  });
+
+  it("Andrea Navetta (nave@test.it): toglie lo storico prima del 7/12 e tiene quello di oggi, una volta sola", async () => {
+    const local = await freshDb();
+    const nave = "00000000-0000-0000-0000-0000000000a1";
+    await local.exec(`
+      insert into daily_entries (athlete_id, day, moment, "values", status) values
+        ('${nave}', '2026-12-01', 'morning', '{"weight":{"v":81}}', 'done'),
+        ('${nave}', '2026-12-07', 'morning', '{"weight":{"v":80.35}}', 'done');
+      insert into workout_logs (id, athlete_id, program_id, session_name, performed_on, status) values
+        ('00000000-0000-0000-0000-0000000000f1', '${nave}', '00000000-0000-0000-0000-0000000000b1', 'A · Spinta', '2026-12-06', 'done');
+      insert into schedule_overrides (athlete_id, day, kind, source, day_type) values
+        ('${nave}', '2026-12-07', 'training', 'manual', 'A'), ('${nave}', '2026-12-10', 'training', null, null);
+    `);
+    await local.exec(SEED);
+    const days = (await local.query(`select day::text from daily_entries where athlete_id = '${nave}'`)).rows.map(r => r.day);
+    expect(days).toEqual(["2026-12-07"]);
+    expect(Number((await local.query(`select count(*) n from workout_logs where athlete_id = '${nave}'`)).rows[0].n)).toBe(0);
+    expect((await local.query(`select day::text from schedule_overrides where athlete_id = '${nave}'`)).rows).toEqual([{ day: "2026-12-07" }]);
+    // Rieseguito non tocca più niente: quello che Nave registra dopo resta.
+    await local.exec(`insert into daily_entries (athlete_id, day, moment, "values", status) values ('${nave}', '2026-12-06', 'evening', '{}', 'done')`);
+    await local.exec(SEED);
+    expect(Number((await local.query(`select count(*) n from daily_entries where athlete_id = '${nave}'`)).rows[0].n)).toBe(2);
+    // Il Leg-curl caricato il 7/12 con 4 serie passa a 3 (due top set e un back-off).
+    await local.exec(`update session_exercises set sets = 4, notes = '3 serie a 7-10 e poi 1 di back-off a 12-15.',
+      set_details = '[{},{},{},{}]' where id = md5('seed:nave:sx:4:5')::uuid`);
+    await local.exec(SEED);
+    const [lc] = (await local.query(`select sets, jsonb_array_length(set_details) n from session_exercises where id = md5('seed:nave:sx:4:5')::uuid`)).rows;
+    expect(lc).toEqual({ sets: 3, n: 3 });
+    await local.close();
+  }, 60_000);
+
+  it("account del 7/12: nomi, soprannomi, indirizzi nuovi e tutti nello studio di Ruggero", async () => {
+    const people = (await db.query(`select u.email, p.full_name, p.nickname, p.role, u.encrypted_password pw,
+        (select count(*)::int from auth.identities i where i.user_id = u.id and i.identity_data->>'email' = u.email) ids,
+        (select count(*)::int from studio_members m where m.profile_id = u.id and m.studio_id = '00000000-0000-0000-0000-0000000000d1') studio
+      from auth.users u join profiles p on p.id = u.id order by u.email`)).rows;
+    const by = Object.fromEntries(people.map(r => [r.email, r]));
+    expect(by["atleta@test.it"]).toBeUndefined();
+    expect(by["comune@test.it"]).toBeUndefined();
+    // Stesso account di prima: l'id non cambia, solo l'indirizzo.
+    expect((await db.query(`select id from auth.users where email = 'nave@test.it'`)).rows[0].id).toBe("00000000-0000-0000-0000-0000000000a1");
+    expect(by["nave@test.it"]).toMatchObject({ full_name: "Andrea Navetta", nickname: "Nave", role: "athlete" });
+    expect(by["rugge@test.it"]).toMatchObject({ full_name: "Dott. Ruggero Fattore", role: "professional" });
+    expect(by["vals@test.it"]).toMatchObject({ full_name: "Valentina Navetta", nickname: "Vals", role: "athlete" });
+    expect(by["pino@test.it"]).toMatchObject({ full_name: "Daniele Franco", nickname: "Pino", role: "athlete" });
+    for (const r of people) {
+      expect(r.studio, r.email).toBe(1);
+      expect(r.pw, r.email).toMatch(/^\$2a\$10\$/);
+    }
+    for (const e of ["nave@test.it", "vals@test.it", "pino@test.it"]) expect(by[e].ids, e).toBe(1);
+    const [pino] = (await db.query(`select cl.modules from care_links cl join auth.users u on u.id = cl.athlete_id where u.email = 'pino@test.it'`)).rows;
+    expect(pino.modules).toEqual(["training", "nutrition", "checkin"]);
+    // Pino parte vuoto, come Nave e Vals.
+    const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'pino@test.it'`);
+    for (const t of ["nutrition_plans", "programs", "daily_entries", "weekly_checkins", "meal_logs"]) expect(await mine(t), t).toBe(0);
+    expect(await mine("checkin_settings")).toBe(1);
+    // Toty come Pino; Avvio parte da zero: avvio aperto, niente Report e niente soprannome.
+    expect(by["toty@test.it"]).toMatchObject({ full_name: "Andrea Totaro", nickname: "Toty", role: "athlete", studio: 1 });
+    expect(by["avvio@test.it"]).toMatchObject({ full_name: "Avvio Nome Avvio Cognome", nickname: null, role: "athlete", studio: 1 });
+    const of = (email, t) => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = '${email}'`);
+    expect(await of("toty@test.it", "checkin_settings")).toBe(1);
+    expect(await of("avvio@test.it", "checkin_settings")).toBe(0);
+    for (const e of ["toty@test.it", "avvio@test.it"]) {
+      // Toty ha la sua scheda vera dal 10/12 (test sopra); il resto parte vuoto.
+      for (const t of ["nutrition_plans", ...(e === "avvio@test.it" ? ["programs"] : []), "daily_entries", "weekly_checkins", "meal_logs"]) expect(await of(e, t), `${e} ${t}`).toBe(0);
+    }
+    const open = (await db.query(`select u.email from care_links cl join auth.users u on u.id = cl.athlete_id
+      where cl.setup_done_at is null order by u.email`)).rows.map(r => r.email);
+    expect(open).toEqual(expect.arrayContaining(["avvio@test.it", "pino@test.it", "toty@test.it"]));
+  });
+
+  it("nome, soprannome e password cambiati dall'app restano dopo un nuovo seed", async () => {
+    await db.exec(`update profiles set nickname = 'Andre', full_name = 'Andrea N.' where id = '00000000-0000-0000-0000-0000000000a1';
+      update auth.users set encrypted_password = 'cambiata' where email = 'nave@test.it'`);
+    await db.exec(SEED);
+    const [r] = (await db.query(`select p.full_name, p.nickname, u.encrypted_password pw from auth.users u join profiles p on p.id = u.id where u.email = 'nave@test.it'`)).rows;
+    expect(r).toEqual({ full_name: "Andrea N.", nickname: "Andre", pw: "cambiata" });
   });
 
   it("rieseguito non crea doppioni", async () => {
@@ -126,7 +253,7 @@ describe("seed dei dati di prova", () => {
 const expectedMeals = async (db, today) => {
   const ref = today ?? (await db.query("select current_date::text d")).rows[0].d;
   const plans = (await db.query(`select np.content from nutrition_plans np join auth.users u on u.id = np.athlete_id
-    where np.status = 'active' and u.email like '%@test.it'`)).rows;
+    where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')`)).rows;
   let n = 0;
   for (const { content } of plans) {
     for (let i = 1; i <= 6; i++) {

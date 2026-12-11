@@ -3,7 +3,7 @@ import { Check, Pill } from "lucide-react";
 import { buildDay } from "../../lib/dayPlan.js";
 import { todayIso } from "../../lib/format.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
-import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "../nutrition/mealLogApi.js";
+import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog, setSupplementTaken } from "../nutrition/mealLogApi.js";
 
 // Integratori pre/intra/post allenamento dentro la seduta (prove iPhone 5/12 sera): si vedono qui e si spuntano
 // come presi, invece di arrivare come promemoria a orario. Anche il pasto "intra-workout" del piano, se c'è.
@@ -29,12 +29,13 @@ export default function WorkoutSupplements({ athleteId, readOnly }) {
     if (readOnly) return;
     setBusy(item.id);
     try {
-      const kind = item.kind === "meal" ? "meal" : "supplement";
-      const key = item.kind === "meal" ? item.meal.key : item.supplementKey;
-      const log = state.logs.find(l => l.kind === kind && l.item_key === key);
-      const taken = item.kind === "meal" ? log?.status === "done" : item.done;
-      if (taken && log) await deleteMealLog(log.id);
-      else await saveMealLog({ athleteId, day, kind, key, name: item.title, planId: state.plan.id });
+      if (item.kind === "supplement") {
+        await setSupplementTaken({ athleteId, day, item, taken: !item.done, logs: state.logs, planId: state.plan.id });
+      } else {
+        const log = state.logs.find(l => l.kind === "meal" && l.item_key === item.meal.key);
+        if (log?.status === "done") await deleteMealLog(log.id);
+        else await saveMealLog({ athleteId, day, kind: "meal", key: item.meal.key, name: item.title, planId: state.plan.id });
+      }
       setVersion(v => v + 1);
     } finally { setBusy(null); }
   };

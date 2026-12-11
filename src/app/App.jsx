@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider.jsx";
 import { AssistProvider, useActor } from "../lib/assist.jsx";
@@ -7,19 +8,24 @@ import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
 import CoachConsole from "../features/coach/CoachConsole.jsx";
-import AthleteCard from "../features/coach/AthleteCard.jsx";
-import Agenda from "../features/coach/Agenda.jsx";
+const AthleteCard = lazy(() => import("../features/coach/AthleteCard.jsx"));
+const Agenda = lazy(() => import("../features/coach/Agenda.jsx"));
 import ReportHome from "../features/report/ReportHome.jsx";
-import TodayHome from "../features/athlete/TodayHome.jsx";
-import MasterConsole from "../features/master/MasterConsole.jsx";
+import AthleteHome from "../features/onboarding/AthleteHome.jsx";
+import IntakePage from "../features/onboarding/IntakePage.jsx";
+const MasterConsole = lazy(() => import("../features/master/MasterConsole.jsx"));
 import DailyCheckin from "../features/checkin/DailyCheckin.jsx";
 import WeeklyCheckin from "../features/checkin/WeeklyCheckin.jsx";
 import CatalogPage from "../features/nutrition/CatalogPage.jsx";
 import TrainingHome from "../features/training/TrainingHome.jsx";
 import GymSession from "../features/training/GymSession.jsx";
 import MyWorkouts from "../features/training/MyWorkouts.jsx";
-import ProgramEditor from "../features/training/ProgramEditor.jsx";
-import ExerciseCatalog from "../features/training/ExerciseCatalog.jsx";
+import MonthReport from "../features/training/MonthReport.jsx";
+const DigestPage = lazy(() => import("../features/coach/DigestPage.jsx"));
+import WorkoutRecap from "../features/training/WorkoutRecap.jsx";
+import WorkoutLog from "../features/training/WorkoutLog.jsx";
+const ProgramEditor = lazy(() => import("../features/training/ProgramEditor.jsx"));
+const ExerciseCatalog = lazy(() => import("../features/training/ExerciseCatalog.jsx"));
 import Conversations from "../features/messages/Conversations.jsx";
 import Chat from "../features/messages/Chat.jsx";
 import NotificationsPage from "../features/messages/NotificationsPage.jsx";
@@ -27,16 +33,19 @@ import AthletePlan from "../features/nutrition/AthletePlan.jsx";
 import MealPage from "../features/nutrition/MealPage.jsx";
 import DayTimes from "../features/athlete/DayTimes.jsx";
 import ProgressPage from "../features/progress/ProgressPage.jsx";
+import DashboardPage from "../features/dashboard/DashboardPage.jsx";
 import WeekValuesPage from "../features/report/WeekValuesPage.jsx";
 import KitchenHome from "../features/kitchen/KitchenHome.jsx";
 import PrepPage from "../features/kitchen/PrepPage.jsx";
 import ShoppingPage from "../features/kitchen/ShoppingPage.jsx";
 import RawCookedPage from "../features/kitchen/RawCookedPage.jsx";
+import RecipeBookPage from "../features/kitchen/RecipeBookPage.jsx";
 import ConnectionsPage from "../features/integrations/ConnectionsPage.jsx";
+import CommunityPage from "../features/community/CommunityPage.jsx";
 
 function Home() {
   const actor = useActor();
-  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <TodayHome />;
+  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <AthleteHome />;
 }
 
 function Routed() {
@@ -66,15 +75,21 @@ function Routed() {
         <Route path="/catalogo" element={<CatalogPage />} />
         <Route path="/allenamento" element={<TrainingHome />} />
         <Route path="/allenamento/seduta/:workoutId" element={<GymSession />} />
+        <Route path="/allenamento/riepilogo/:workoutId" element={<WorkoutRecap />} />
         <Route path="/allenamento/storico" element={<MyWorkouts />} />
+        <Route path="/allenamento/mese" element={<MonthReport />} />
+        <Route path="/allenamento/registro/:workoutId" element={<WorkoutLog />} />
         <Route path="/messaggi" element={<Conversations />} />
         <Route path="/messaggi/:linkId" element={<Chat />} />
         <Route path="/notifiche" element={<NotificationsPage />} />
+        <Route path="/community" element={<CommunityPage />} />
         <Route path="/alimentazione" element={<AthletePlan />} />
         <Route path="/alimentazione/pasto/:mealKey" element={<MealPage />} />
         <Route path="/orari" element={<DayTimes />} />
+        <Route path="/avvio/questionario" element={<IntakePage />} />
         <Route path="/collegamenti" element={<ConnectionsPage />} />
         <Route path="/andamento" element={<ProgressPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/settimana" element={<WeekValuesPage />} />
         <Route path="/report" element={<ReportHome />} />
         <Route path="/cucina" element={<KitchenHome />} />
@@ -83,10 +98,13 @@ function Routed() {
         <Route path="/cucina/spesa" element={<ShoppingPage />} />
         <Route path="/cucina/menu" element={<Navigate to="/cucina/spesa" replace />} />
         <Route path="/cucina/crudo-cotto" element={<RawCookedPage />} />
+        <Route path="/cucina/ricette" element={<RecipeBookPage />} />
         {isProfessional && <Route path="/atleti/:id" element={<AthleteCard />} />}
         {isProfessional && <Route path="/atleti/:id/allenamento" element={<ProgramEditor />} />}
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
+        {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
+        {isProfessional && <Route path="/ricettario" element={<RecipeBookPage />} />}
         {profile?.is_master && <Route path="/gestione" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

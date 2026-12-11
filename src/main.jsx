@@ -12,14 +12,34 @@ import "./styles/dettagli.css";
 import "./styles/ios.css";
 import "./styles/assistente.css";
 import "./styles/collegamenti.css";
+import "./styles/seduta.css";
 import "./styles/master.css";
 import "./styles/prove-0512.css";
 import "./styles/oggi-0612.css";
 import "./styles/campi-0612.css";
+import "./styles/notte-0612.css";
+import "./styles/note-0712.css";
+import "./styles/avvio-0712.css";
+import "./styles/allenamento-0712.css";
+import "./styles/community-0712.css";
+import "./styles/ricettario-0712.css";
+import "./styles/cucina-0812.css";
+import "./styles/andamento-1012.css";
+import "./styles/ricette-link-1012.css";
+import "./styles/metodiche-1012.css";
+import "./styles/giro-1012.css";
+import "./styles/grafica-coach-1012.css";
+import "./styles/rotazione-1012.css";
+import "./styles/ricerca-alimenti-1012.css";
+import "./styles/palestre-1012.css";
+import "./styles/riepilogo-1012.css";
+import "./styles/vetro.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
+import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
+import { sharedImport } from "./lib/recipeImport.js";
 
 document.title = BRAND.name;
 
@@ -28,6 +48,11 @@ document.title = BRAND.name;
 const inviteToken = new URLSearchParams(window.location.search).get("invito");
 if (inviteToken && !window.location.hash.startsWith("#/invito/")) {
   window.location.hash = `#/invito/${inviteToken}`;
+}
+// Ricetta condivisa da un'altra app (Android, menu Condividi): apro Ricette con il testo da leggere.
+const sharedRecipe = sharedImport(window.location.search);
+if (sharedRecipe) {
+  window.history.replaceState(null, "", `${window.location.pathname}#/cucina/ricette?importa=${encodeURIComponent(sharedRecipe.slice(0, 6000))}`);
 }
 applyTheme(loadThemePreference());
 
@@ -44,8 +69,13 @@ registerSW({
   },
 });
 
+// Dopo un aggiornamento un pezzo dell'app con il nome vecchio può non esserci più: ricarico una volta.
+window.addEventListener("vite:preloadError", event => { if (reloadOnceForChunk()) event.preventDefault(); });
+
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );
