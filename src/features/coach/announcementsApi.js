@@ -4,11 +4,11 @@ import { readCounts } from "../../lib/announcements.js";
 // Atleti attivi del coach con l'id del percorso (care_link), che serve per i gruppi e i comunicati.
 export async function loadLinks(professionalId) {
   const { data, error } = await supabase.from("care_links")
-    .select("id, athlete:profiles!care_links_athlete_id_fkey(id, full_name, nickname)")
+    .select("id, modules, athlete:profiles!care_links_athlete_id_fkey(id, full_name, nickname)")
     .eq("professional_id", professionalId).eq("status", "active");
   if (error) throw error;
   return (data || []).filter(l => l.athlete)
-    .map(l => ({ linkId: l.id, id: l.athlete.id, full_name: l.athlete.full_name, nickname: l.athlete.nickname }))
+    .map(l => ({ linkId: l.id, id: l.athlete.id, full_name: l.athlete.full_name, nickname: l.athlete.nickname, modules: l.modules || [] }))
     .sort((a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it"));
 }
 

@@ -218,6 +218,8 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       {/* Comunicato del coach a tutti i suoi atleti (Nave 11/12). */}
       {m.kind === "announcement" && <span className="msg-tag"><Megaphone size={13} strokeWidth={2} aria-hidden="true" />Comunicato{m.pinned_at ? " · fissato" : ""}</span>}
       {quote(m)}
+      {/* Dato del report o della seduta citato dal coach con «Rispondi in chat» (Nave 11/12). */}
+      {m.context?.type === "data" && <span className="msg-quote msg-data"><strong>{m.context.label}</strong>{m.context.value ? `: ${m.context.value}` : ""}</span>}
       <span className="msg-body">{m.body}</span>
       <span className="sr-only">, {name(m.sender_id)}, {time(m.created_at)}</span>
     </button>

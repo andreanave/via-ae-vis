@@ -19,6 +19,7 @@ import { writeActiveWorkout } from "../../app/sections.js";
 import { keepTogether } from "../../ui/text.js";
 import DayStrip from "./DayStrip.jsx";
 import DaySheet from "./DaySheet.jsx";
+import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
@@ -101,6 +102,7 @@ export default function TrainingHome() {
       <Band title="Allenamento" />
       <div className="hf-cards">
         <SyncNotice pending={data.pending} offline={data.offline} failed={data.syncFailed} onSync={() => data.sync().then(data.reload)} />
+        <ChangeNoteCard athleteId={actor.id} area="training" />
 
         {/* Una sola azione per oggi: riprendi, inizia la seduta prevista, oppure giorno di riposo. */}
         {open ? (

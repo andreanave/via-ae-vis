@@ -33,3 +33,22 @@ export const pinnedByCoach = (messages, links) => {
     .filter(m => m.pinned_at && coachOf[m.care_link_id] && m.pinned_by === coachOf[m.care_link_id])
     .sort((a, b) => b.pinned_at.localeCompare(a.pinned_at));
 };
+
+// Citazione di un dato (report o seduta) dentro un messaggio della chat: va in messages.context.
+export const dataQuote = ({ label, value, source, day }) => ({
+  type: "data", source: source || "report", label: String(label || "").slice(0, 200), value: String(value ?? "").slice(0, 400),
+  ...(day ? { day } : {}),
+});
+
+// Peso per il riquadro accanto alla chat: ultima pesata, media degli ultimi 7 giorni e differenza con i 7 prima.
+export function asideWeight(entries, today) {
+  const pts = entries
+    .map(e => ({ day: e.day, value: Number(e.values?.weight?.v) }))
+    .filter(p => Number.isFinite(p.value) && p.value > 0)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const avg = list => (list.length ? Math.round((list.reduce((s, p) => s + p.value, 0) / list.length) * 10) / 10 : null);
+  const cut = d => { const x = new Date(`${today}T12:00:00`); x.setDate(x.getDate() - d); return x.toISOString().slice(0, 10); };
+  const last7 = pts.filter(p => p.day > cut(7)), prev7 = pts.filter(p => p.day <= cut(7) && p.day > cut(14));
+  const a = avg(last7), b = avg(prev7);
+  return { last: pts.at(-1) || null, avg7: a, delta: a != null && b != null ? Math.round((a - b) * 10) / 10 : null };
+}

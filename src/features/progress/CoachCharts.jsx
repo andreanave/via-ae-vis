@@ -115,7 +115,7 @@ export default function CoachCharts({ athleteId, professionalId, readOnly }) {
         supabase.from("nutrition_plans").select("id, title, version, status, valid_from, activated_at, created_at, content").eq("athlete_id", athleteId).neq("status", "draft").then(r => r.data || []),
         supabase.from("coach_notes").select("chart_ranges").eq("athlete_id", athleteId).eq("professional_id", professionalId).maybeSingle()
           .then(r => r.data?.chart_ranges || {}, () => ({})),
-        supabase.from("plan_changes").select("area, kind, title, changed_on").eq("athlete_id", athleteId).gte("changed_on", from)
+        supabase.from("plan_changes").select("area, kind, title, changed_on, note, note_seen_at").eq("athlete_id", athleteId).gte("changed_on", from)
           .then(r => r.data || [], () => []),
       ]);
       if (!active) return;
@@ -170,7 +170,11 @@ export default function CoachCharts({ athleteId, professionalId, readOnly }) {
                 <li key={`${m.area}${m.day}`} className={`plan-mark-row ${m.area}`}>
                   <span className="plan-mark-dot" aria-hidden="true">{CHANGE_AREAS[m.area].short}</span>
                   <span className="num">{short(m.day)}</span>
-                  <span>{m.items.map(changeLabel).join(" · ")}</span>
+                  <span>{m.items.map(changeLabel).join(" · ")}
+                    {m.items.filter(c => c.note).map((c, i) => (
+                      <span key={i} className="plan-mark-note">«{c.note}»{c.note_seen_at ? " · letta" : " · non ancora letta"}</span>
+                    ))}
+                  </span>
                 </li>
               ))}
             </ul>

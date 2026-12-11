@@ -81,3 +81,60 @@ describe("confronto tra due settimane", () => {
     expect(diffLabel(2, FIELD_BY_KEY.steps)).toBe("+2");
   });
 });
+
+import { asideWeight, dataQuote } from "../src/lib/announcements.js";
+import { buildWeekGrid, mondayOf, nudgeText, DEFAULT_NUDGE } from "../src/lib/weekGrid.js";
+import { fromDay, groupNotesByMonth } from "../src/lib/datedNotes.js";
+
+describe("quinto giro", () => {
+  it("settimana degli atleti: sedute mancate, check-in e report, con il sollecito già scritto", () => {
+    expect(mondayOf("2026-12-11")).toBe("2026-12-07"); // venerdì → lunedì
+    expect(mondayOf("2026-12-13")).toBe("2026-12-07"); // domenica
+    const athletes = [
+      { id: "a", linkId: "la", full_name: "Anna", modules: ["training", "checkin"] },
+      { id: "b", linkId: "lb", full_name: "Bruno", modules: ["nutrition", "checkin"] },
+    ];
+    const rows = buildWeekGrid({
+      athletes, monday: "2026-12-07", today: "2026-12-11",
+      programs: [{ athlete_id: "a", status: "active", training_weekdays: [1, 3, 5] }],
+      workouts: [{ athlete_id: "a", performed_on: "2026-12-07", status: "done" }],
+      entries: ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"].map(day => ({ athlete_id: "b", day, moment: "morning", status: "done" }))
+        .concat([{ athlete_id: "a", day: "2026-12-07", moment: "evening", status: "done" }]),
+      weeklies: [],
+    });
+    const [a, b] = rows;
+    expect(a.planned).toBe(3);
+    expect(a.done).toBe(1);
+    // Mercoledì saltato; venerdì è oggi e non conta ancora.
+    expect(a.missing).toEqual(["1 seduta", "i check-in di 3 giorni"]);
+    expect(a.cells[4]).toMatchObject({ today: true, planned: true, workout: null });
+    expect(b.missing).toEqual([]);
+    expect(b.weekly).toBe("pending");
+    expect(nudgeText(DEFAULT_NUDGE, "Anna", a.missing)).toBe("Ciao Anna, questa settimana mi mancano 1 seduta e i check-in di 3 giorni. Riesci a recuperare? Se c'è qualcosa che non va scrivimi pure.");
+    // Settimana passata: il report non inviato manca.
+    const past = buildWeekGrid({ athletes: [athletes[1]], monday: "2026-11-30", today: "2026-12-11", weeklies: [{ athlete_id: "b", week_end: "2026-12-06", status: "draft" }] });
+    expect(past[0].weekly).toBe("draft");
+    expect(past[0].missing).toContain("il report settimanale");
+  });
+
+  it("peso accanto alla chat e citazione di un dato", () => {
+    const entries = [
+      { day: "2026-12-01", values: { weight: { v: 72 } } }, { day: "2026-12-03", values: { weight: { v: 71.8 } } },
+      { day: "2026-12-08", values: { weight: { v: 71.4 } } }, { day: "2026-12-10", values: { weight: { v: 71.2 } } },
+      { day: "2026-12-10", values: { steps: { v: 9000 } } },
+    ];
+    const w = asideWeight(entries, "2026-12-11");
+    expect(w.last).toEqual({ day: "2026-12-10", value: 71.2 });
+    expect(w.avg7).toBe(71.3);
+    expect(w.delta).toBe(-0.6);
+    expect(dataQuote({ label: "Peso", value: 70.4, source: "report" })).toEqual({ type: "data", source: "report", label: "Peso", value: "70.4" });
+  });
+
+  it("note datate raggruppate per mese, dalla più recente", () => {
+    const g = groupNotesByMonth([{ noted_on: "2026-11-20" }, { noted_on: "2026-12-02" }, { noted_on: "2026-12-09" }]);
+    expect(g.map(x => [x.month, x.notes.length])).toEqual([["2026-12", 2], ["2026-11", 1]]);
+    expect(g[0].label).toBe("Dicembre 2026");
+    expect(fromDay("2026-12-11")).toBe("dall'11 dicembre");
+    expect(fromDay("2026-12-10")).toBe("dal 10 dicembre");
+  });
+});

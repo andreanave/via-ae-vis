@@ -5,6 +5,7 @@ import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
 import TaskList from "./TaskList.jsx";
+import DatedNotes from "./DatedNotes.jsx";
 import CheckinSummary from "../checkin/CheckinSummary.jsx";
 import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
 import NutritionPanel from "../nutrition/NutritionPanel.jsx";
@@ -158,7 +159,7 @@ export default function AthleteCard() {
                   <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />Cosa chiedere
                 </button>
               </div>
-              <CheckinSummary athleteId={id} refreshKey={checkinVersion} />
+              <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} />
             </section>
           )}
           <section className="panel" aria-labelledby="p-charts">
@@ -209,6 +210,12 @@ export default function AthleteCard() {
           <section aria-labelledby="p-tasks">
             <h3 id="p-tasks" className="panel-title">Promemoria</h3>
             <TaskList professionalId={actor.id} athleteId={id} readOnly={readOnly} />
+          </section>
+
+          <section aria-labelledby="p-dated" className="stack" style={{ gap: "0.5rem" }}>
+            <h3 id="p-dated" className="panel-title">Note per data</h3>
+            <p className="muted hint" style={{ margin: 0 }}>Visibili solo a te, una per visita, telefonata o cosa da ricordare.</p>
+            <DatedNotes athleteId={id} professionalId={actor.id} readOnly={readOnly} />
           </section>
 
           <section aria-labelledby="p-note" className="stack" style={{ gap: "0.5rem" }}>

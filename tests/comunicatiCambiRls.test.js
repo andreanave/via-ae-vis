@@ -163,3 +163,43 @@ describe("gruppi di atleti", () => {
     expect(await rows("master", "select name from athlete_groups")).toEqual([{ name: "Gara di marzo" }]);
   });
 });
+
+describe("nota del coach sul cambio", () => {
+  it("il coach scrive la nota sull'ultimo cambio della scheda, l'atleta la legge e la segna come letta", async () => {
+    const [{ id: program }] = await rows("coach", "select id from programs where name = 'Upper/Lower'");
+    const [{ note_plan_change: change }] = await rows("coach", "select note_plan_change($1, $2)", [program, "Ho tolto la panca piana: spalla."]);
+    expect(change).toBeTruthy();
+    const [c] = await rows("anna", "select kind, note, note_seen_at from plan_changes where id = $1", [change]);
+    expect(c).toMatchObject({ kind: "exercises", note: "Ho tolto la panca piana: spalla.", note_seen_at: null });
+    // Bruno non può segnarla, Anna sì.
+    await rows("bruno", "select seen_plan_change($1)", [change]);
+    expect((await rows("anna", "select note_seen_at from plan_changes where id = $1", [change]))[0].note_seen_at).toBeNull();
+    await rows("anna", "select seen_plan_change($1)", [change]);
+    expect((await rows("anna", "select note_seen_at from plan_changes where id = $1", [change]))[0].note_seen_at).not.toBeNull();
+    // Cambiare la nota la rimette da leggere.
+    await rows("coach", "select note_plan_change($1, $2)", [program, "Ho tolto la panca piana per la spalla, riprova tra 3 settimane."]);
+    expect((await rows("anna", "select note_seen_at from plan_changes where id = $1", [change]))[0].note_seen_at).toBeNull();
+  });
+
+  it("un altro coach, il nutrizionista sulla scheda e l'atleta non possono scriverla", async () => {
+    const [{ id: program }] = await rows("coach", "select id from programs where name = 'Upper/Lower'");
+    expect(await fails("coach2", "select note_plan_change($1, 'x')", [program])).toBeTruthy();
+    expect(await fails("nutri", "select note_plan_change($1, 'x')", [program])).toBeTruthy();
+    expect(await fails("anna", "select note_plan_change($1, 'x')", [program])).toBeTruthy();
+    expect(await fails("anna", "update plan_changes set note = 'mia'")).toBeTruthy();
+  });
+});
+
+describe("note private datate", () => {
+  it("il coach scrive note datate sui suoi atleti; l'atleta, gli altri coach e il nutrizionista non le vedono", async () => {
+    await rows("coach", `insert into coach_note_entries (athlete_id, professional_id, noted_on, body) values ('${ids.anna}', '${ids.coach}', '2026-12-01', 'Prima visita: obiettivo gara')`);
+    await rows("coach", `insert into coach_note_entries (athlete_id, professional_id, body) values ('${ids.anna}', '${ids.coach}', 'Spalla dolorante')`);
+    expect(await rows("coach", "select body from coach_note_entries order by noted_on desc")).toHaveLength(2);
+    expect(await rows("anna", "select id from coach_note_entries")).toHaveLength(0);
+    expect(await rows("nutri", "select id from coach_note_entries")).toHaveLength(0);
+    expect(await rows("coach2", "select id from coach_note_entries")).toHaveLength(0);
+    expect(await rows("master", "select id from coach_note_entries")).toHaveLength(2);
+    expect(await fails("coach", `insert into coach_note_entries (athlete_id, professional_id, body) values ('${ids.esterno}', '${ids.coach}', 'Non mio')`)).toBeTruthy();
+    expect(await fails("coach2", `insert into coach_note_entries (athlete_id, professional_id, body) values ('${ids.anna}', '${ids.coach}', 'Finto')`)).toBeTruthy();
+  });
+});

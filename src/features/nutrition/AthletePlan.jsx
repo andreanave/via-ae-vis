@@ -23,6 +23,7 @@ import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { supabase } from "../../lib/supabase.js";
 import { inLabel, nearestMeal, readMealNowFirst, writeMealNowFirst } from "../../lib/nearestMeal.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, setSupplementTaken } from "./mealLogApi.js";
+import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -292,6 +293,7 @@ export default function AthletePlan() {
         </div>
       </Band>
       <div className="hf-cards">
+      <ChangeNoteCard athleteId={actor.id} area="nutrition" />
       {view === "tomorrow" && <p className="notice plan-other" role="status">Domani, {new Date(`${tomorrow}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric" })}: giorno {tomorrowType?.key} ({dayShortLabel(tomorrowType).toLowerCase()}). Solo da guardare: qui non si registra niente e oggi resta il giorno {todayType?.key}.</p>}
       {view === "today" && !isToday && <p className="notice plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}), solo da consultare. Oggi segui il giorno {todayType.key}.</p>}
       {view === "today" && (

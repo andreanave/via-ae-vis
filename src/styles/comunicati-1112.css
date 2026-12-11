@@ -73,3 +73,95 @@
 .week-compare-table tbody th { font-weight: 500; }
 @media (max-width: 480px) { .week-compare-table { font-size: 0.88rem; } }
 .week-compare-table td.n { white-space: nowrap; }
+
+/* ---------- Nota del coach sul cambio di scheda o dieta */
+.change-note-card { display: grid; gap: 0.6rem; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.change-note-head { display: flex; align-items: center; gap: 0.75rem; }
+.change-note-head .ios-label { display: grid; gap: 0.1rem; }
+.change-note-head .eyebrow { color: var(--text-2); }
+.change-note-body { margin: 0; line-height: 1.45; }
+.change-note-card .btn { justify-self: start; min-height: 44px; }
+.plan-mark-note { display: block; color: var(--text-2); font-size: 0.85rem; white-space: pre-line; }
+
+/* ---------- «Rispondi in chat» da un dato */
+.reply-about-quote { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0 0.25rem; padding: 0.7rem 0.85rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--radius-sm); }
+.reply-about-quote svg { flex: none; margin-top: 0.2rem; color: var(--text-2); }
+.chat-v3 .msg-data { display: block; }
+.reply-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.reply-chips .chip { min-height: 40px; display: inline-flex; align-items: center; gap: 0.35rem; }
+.reply-chips .chip svg { color: var(--text-2); }
+.snap-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.snap-ex-head h3 { margin: 0; }
+
+/* ---------- Note private datate */
+.dated-notes { display: grid; gap: 0.75rem; }
+.dated-notes > .btn { justify-self: start; }
+.dated-note-month h4 { margin: 0 0 0.35rem; }
+.dated-note-month ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.dated-note { display: grid; grid-template-columns: 3.6rem 1fr auto; gap: 0.6rem; align-items: start; padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.dated-note p { margin: 0; line-height: 1.4; }
+.dated-note-day { color: var(--text-2); font-size: 0.85rem; padding-top: 0.1rem; }
+.dated-note .icon-btn { min-width: 40px; min-height: 40px; }
+.dated-note-form { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.dated-note-form textarea { width: 100%; padding: 0.6rem; resize: vertical; }
+.dated-note-row { display: flex; align-items: center; gap: 0.6rem; }
+.dated-note-row input { max-width: 12rem; }
+.dated-note-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+
+/* ---------- Dati dell'atleta accanto alla chat (coach su PC) */
+.chat-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
+.athlete-aside {
+  position: sticky; top: 0.75rem; display: grid; gap: 1rem; padding: 1rem; border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--border); max-height: calc(100dvh - 1.5rem); overflow: auto;
+}
+.aside-open { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-weight: 600; text-decoration: none; }
+.aside-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; }
+.aside-facts li { display: grid; grid-template-columns: 22px 1fr; gap: 0.6rem; align-items: start; }
+.aside-facts li > svg { color: var(--text-2); margin-top: 0.15rem; }
+.aside-facts li > span { display: grid; gap: 0.1rem; min-width: 0; }
+.aside-facts small { color: var(--text-2); font-size: 0.78rem; }
+.aside-facts .muted { font-size: 0.85rem; }
+.aside-notes { display: grid; gap: 0.5rem; }
+.aside-notes h3 { display: flex; align-items: center; gap: 0.3rem; margin: 0; }
+.aside-general { margin: 0; padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.92rem; }
+.athlete-aside .dated-note { grid-template-columns: 3.2rem 1fr; font-size: 0.9rem; }
+
+/* ---------- Settimana di tutti gli atleti */
+.week-grid-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.week-nav { display: flex; align-items: center; gap: 0.25rem; }
+.week-nav .icon-btn { min-width: 44px; min-height: 44px; }
+.week-grid-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.week-grid-filters .chip { min-height: 44px; }
+.week-grid-filters .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.week-grid-card { padding: 0.5rem 0.25rem 0.75rem; }
+.wgrid { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.wgrid th, .wgrid td { padding: 0.45rem 0.3rem; text-align: center; border-bottom: 1px solid var(--border); }
+.wgrid thead th { font-weight: 600; font-size: 0.78rem; color: var(--text-2); }
+.wgrid thead th small { display: block; font-weight: 400; }
+.wgrid th.today, .wgrid td.today { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.wgrid .wg-name { text-align: left; min-width: 11rem; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.wg-pick { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
+.wg-pick input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.wg-pick span { display: grid; gap: 0.1rem; }
+.wg-pick a { color: var(--text); text-decoration: none; font-weight: 600; }
+.wg-pick small { color: var(--warning); font-weight: 500; font-size: 0.75rem; line-height: 1.25; }
+.wg-cell-in { display: inline-grid; justify-items: center; gap: 0.25rem; min-width: 32px; }
+.wg-done { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.wg-skip { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
+.wg-ring { display: block; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--border-strong); }
+.wg-ring.missed { box-shadow: inset 0 0 0 2px var(--warning-dot); }
+.wg-none { display: block; width: 22px; height: 22px; }
+.wg-dots { display: flex; gap: 3px; }
+.wg-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); opacity: 0.6; }
+.wg-dot.on { background: var(--accent); opacity: 1; }
+.wg-count { font-weight: 600; white-space: nowrap; }
+.wg-weekly { font-size: 0.82rem; white-space: nowrap; }
+.wg-weekly.sent { color: var(--success); font-weight: 600; }
+.wg-weekly.missing { color: var(--warning); font-weight: 600; }
+.wg-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.6rem 0.75rem 0; align-items: center; }
+.wg-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.wg-legend .wg-ring, .wg-legend .wg-done { width: 14px; height: 14px; }
+.wg-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.wg-actions .btn { min-height: 48px; padding-inline: 1rem; }
+@media (max-width: 600px) { .wg-actions .btn { flex: 1; font-size: 0.9rem; padding-inline: 0.6rem; } }
+.dark .wgrid .wg-name, :root[data-theme="dark"] .wgrid .wg-name { background: var(--surface); }
