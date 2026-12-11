@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
-import { groupBlocks, previousSets, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
+import { groupBlocks, previousNote, previousSets, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
 import { progressionFor, repsCheck, repsGoal, rmMethod } from "../../lib/progression.js";
 import { unlockAudio, useWakeLock } from "../../lib/gymSignals.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
@@ -15,9 +15,9 @@ import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
 import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
-import { todayIso } from "../../lib/format.js";
+import { formatDay, todayIso } from "../../lib/format.js";
 import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
-import { ArrowLeft, ArrowRight, ArrowUp, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, History, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
 import { setVolume } from "../../lib/monthReport.js";
@@ -393,6 +393,18 @@ export default function GymSession() {
                     <p className="pre">{ex.film && <strong>Filma: {ex.film}. </strong>}{ex.notes}</p>
                   </div>
                 )}
+
+                {(() => {
+                  // La nota scritta l'ultima volta su questo esercizio (Nave 11/12): si rilegge prima di iniziare.
+                  const last = previousNote({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
+                  if (!last) return null;
+                  return (
+                    <div className="prev-note" role="note" aria-label={`La tua nota del ${formatDay(last.day)}`}>
+                      <History size={18} strokeWidth={1.5} aria-hidden="true" />
+                      <p><span className="eyebrow">La volta scorsa · {formatDay(last.day)}</span><span className="pre">{last.text}</span></p>
+                    </div>
+                  );
+                })()}
 
                 <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.assisting} />
 

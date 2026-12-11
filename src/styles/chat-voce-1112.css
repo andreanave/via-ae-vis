@@ -1,0 +1,91 @@
+/* Nave 11/12: nota della volta scorsa in seduta, risposte salvate, vocali, reazioni e ricerca nella chat.
+   Importato dopo chat-1112.css. */
+
+/* Seduta: la nota dell'ultima volta, prima delle regolazioni. */
+.gym .gym-ex > .prev-note {
+  display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.85rem 1rem; border-radius: var(--radius);
+  background: var(--surface-2, color-mix(in srgb, var(--text) 5%, var(--surface))); color: var(--text);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.gym .gym-ex > .prev-note svg { flex: none; margin-top: 2px; color: var(--accent); }
+.gym .gym-ex > .prev-note p { margin: 0; display: grid; gap: 0.2rem; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.gym .gym-ex > .prev-note .eyebrow { margin: 0; }
+
+/* Risposte salvate */
+.saved-replies-btn { justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; }
+.saved-reply-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.saved-reply-list li { display: flex; align-items: center; gap: 0.25rem; border-radius: 16px; background: var(--glass-fill, var(--surface-2)); }
+.saved-reply {
+  flex: 1; min-width: 0; min-height: 56px; display: grid; gap: 0.15rem; padding: 0.7rem 0.4rem 0.7rem 1rem; border: 0; background: none;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 16px;
+}
+.saved-reply strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-reply span { font-size: 0.88rem; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.saved-reply:active { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.saved-reply-form .hint .btn.link { min-height: 0; padding: 0; }
+
+/* Barra sopra la chat: Chat / Post al centro, lente a destra. */
+.chat-v3 > .chat-bar { display: grid; grid-template-columns: 48px auto 48px; justify-content: center; align-items: center; gap: 0.5rem; }
+.chat-v3 > .chat-bar::before { content: ""; }
+.chat-embedded.chat-v3 > .chat-bar { justify-content: start; grid-template-columns: auto 48px; }
+.chat-embedded.chat-v3 > .chat-bar::before { display: none; }
+.chat-search-btn {
+  width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--text);
+  background: var(--glass); box-shadow: var(--glass-edge), var(--glass-line);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.chat-search-btn.on { background: var(--accent); color: var(--on-accent, #fff); }
+.chat-search { display: grid; gap: 0.5rem; }
+.chat-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 50vh; overflow-y: auto; border-radius: 16px; background: var(--glass-fill, var(--surface-2)); }
+.chat-found button {
+  width: 100%; min-height: 56px; display: grid; gap: 0.15rem; padding: 0.6rem 1rem; border: 0; background: none; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; line-height: 1.4; overflow-wrap: anywhere;
+}
+.chat-found li + li button { border-top: 1px solid var(--border); }
+.chat-found small { font-size: 0.75rem; }
+.chat-found mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 4px; padding: 0 1px; }
+.chat-found-none { margin: 0.25rem 0.5rem; }
+@media (max-width: 899px) {
+  .chat-page.chat-v3 > .chat-bar, .chat-page.chat-v3 > .chat-search { flex: none; }
+}
+
+/* Vocali */
+.chat-v3 .msg.msg-voice { padding: 0.45rem 0.9rem 0.45rem 0.45rem; min-width: 220px; white-space: normal; }
+.voice { display: flex; align-items: center; gap: 0.65rem; width: 100%; }
+.voice-play {
+  flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: var(--accent); color: var(--on-accent, #fff);
+}
+.voice.mine .voice-play { background: color-mix(in srgb, var(--bubble-mine-text, #fff) 92%, transparent); color: var(--bubble-mine, var(--accent)); }
+.voice-track { flex: 1; min-width: 70px; height: 4px; border-radius: 2px; background: color-mix(in srgb, currentColor 22%, transparent); overflow: hidden; }
+.voice-track > span { display: block; height: 100%; background: currentColor; border-radius: 2px; transition: width 240ms linear; }
+.voice-time { flex: none; font-size: 0.82rem; min-width: 2.6rem; text-align: right; }
+.voice-recording .voice-live { gap: 0.6rem; padding-right: 1.1rem; }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #d64545; animation: rec-pulse 1.2s ease-in-out infinite; flex: none; }
+@keyframes rec-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
+.chat-v3 .composer-round.mic { background: var(--accent); color: var(--on-accent, #fff); }
+:root[data-theme="dark"] .chat-v3 .composer-round.mic { background: #3d7560; color: #fff; }
+.voice-retry { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.voice-retry > span { flex: 1 1 auto; }
+
+/* Reazioni rapide */
+.chat-v3 .msg-actions { align-items: center; }
+.react-bar {
+  flex: 1 0 100%; display: flex; gap: 2px; padding: 3px; border-radius: 999px; width: max-content; max-width: 100%;
+  background: var(--glass); box-shadow: var(--glass-edge), var(--glass-line), var(--glass-drop);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.msg-actions.mine .react-bar { margin-left: auto; }
+.react-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; font-size: 1.35rem; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.react-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.react-btn:active { transform: scale(0.9); }
+.react-chips { display: flex; gap: 4px; margin: -6px 0.6rem 0; position: relative; z-index: 1; }
+.msg-wrap:not(.mine) > .react-chips { margin-left: calc(30px + 0.5rem + 0.4rem); }
+.react-chip {
+  display: inline-flex; align-items: center; gap: 2px; min-height: 26px; padding: 0 0.45rem; border-radius: 999px; font-size: 0.95rem;
+  background: var(--surface, #fff); box-shadow: 0 0 0 2px var(--bg), 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.react-chip.mine { background: color-mix(in srgb, var(--accent) 16%, var(--surface, #fff)); }
+.react-chip .num { font-size: 0.75rem; color: var(--text-2); }
+.saved-reply span.saved-reply-only { font-size: 1rem; color: var(--text); }

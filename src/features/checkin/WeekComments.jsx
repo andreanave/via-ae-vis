@@ -3,6 +3,7 @@ import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { useActor } from "../../lib/assist.jsx";
 import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
+import { SavedRepliesButton, mergeReply, useCallName } from "../messages/SavedReplies.jsx";
 
 const when = iso => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -20,6 +21,7 @@ export default function WeekComments({ weeklyId, athleteId, fieldKeys = [] }) {
   const [error, setError] = useState("");
   const isAthlete = actor.id === athleteId;
   const canWrite = !actor.assisting;
+  const athleteName = useCallName(athleteId, !isAthlete && canWrite);
 
   const load = async () => {
     const { data } = await supabase.from("checkin_comments")
@@ -86,6 +88,7 @@ export default function WeekComments({ weeklyId, athleteId, fieldKeys = [] }) {
             </select>
           </div>
           <textarea className="input" rows={3} aria-label="Testo" value={body} onChange={e => setBody(e.target.value)} />
+          <SavedRepliesButton draft={body} athleteName={athleteName} onPick={t => setBody(mergeReply(body, t))} />
           <button className="btn" type="submit" disabled={!body.trim()}>
             {kind === "question" ? "Invia la domanda" : "Aggiungi il commento"}
           </button>
