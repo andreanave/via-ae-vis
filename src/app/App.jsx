@@ -43,6 +43,7 @@ import RawCookedPage from "../features/kitchen/RawCookedPage.jsx";
 import RecipeBookPage from "../features/kitchen/RecipeBookPage.jsx";
 import ConnectionsPage from "../features/integrations/ConnectionsPage.jsx";
 import CommunityPage from "../features/community/CommunityPage.jsx";
+const ExportPage = lazy(() => import("../features/export/ExportPage.jsx"));
 
 function Home() {
   const actor = useActor();
@@ -90,6 +91,7 @@ function Routed() {
         <Route path="/orari" element={<DayTimes />} />
         <Route path="/avvio/questionario" element={<IntakePage />} />
         <Route path="/collegamenti" element={<ConnectionsPage />} />
+        <Route path="/esporta" element={<ExportPage />} />
         <Route path="/andamento" element={<ProgressPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/settimana" element={<WeekValuesPage />} />

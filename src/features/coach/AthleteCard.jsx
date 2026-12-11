@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ClipboardList, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, FileSpreadsheet, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -18,6 +18,7 @@ import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
 import CommunitySwitch from "../community/CommunitySwitch.jsx";
 import { LEVEL_LABELS } from "../community/communityApi.js";
 import { keepTogether } from "../../ui/text.js";
+import ExportPanel from "../export/ExportPanel.jsx";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -128,6 +129,9 @@ export default function AthleteCard() {
             <button type="button" className="btn ghost" onClick={() => setSheet("community")}>
               <UsersRound strokeWidth={1.5} aria-hidden="true" />Community{link.community && link.community !== "off" ? ` · ${LEVEL_LABELS[link.community]}` : ""}
             </button>
+            <button type="button" className="btn ghost" onClick={() => setSheet("export")}>
+              <FileSpreadsheet strokeWidth={1.5} aria-hidden="true" />Esporta
+            </button>
             {link.telegram_url && (
               <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer"><Send strokeWidth={1.5} aria-hidden="true" />Video</a>
             )}
@@ -199,6 +203,11 @@ export default function AthleteCard() {
             canNutrition={link.modules.includes("nutrition")} onChanged={() => { setSheet(null); setIntakeVersion(v => v + 1); }} />
         </Sheet>
       )}
+
+      {/* Nave 11/12: report, sedute, check-in e schede dell'atleta in Excel. */}
+      <Sheet open={sheet === "export"} onClose={() => setSheet(null)} title="Esporta in Excel">
+        <ExportPanel inSheet mode="athlete" athleteIds={[id]} label={athlete.nickname || athlete.full_name} modules={link.modules} />
+      </Sheet>
 
       <Sheet open={sheet === "community"} onClose={() => setSheet(null)} title="Community dello studio">
         <CommunitySwitch link={link} readOnly={readOnly} onChanged={v => setLink(l => ({ ...l, community: v }))} />
