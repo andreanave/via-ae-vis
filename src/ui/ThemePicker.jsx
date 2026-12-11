@@ -18,7 +18,7 @@ export default function ThemePicker({ className = "" }) {
       <div className="seg theme-seg" role="radiogroup" aria-labelledby="theme-picker-label">
         {THEME_OPTIONS.map(o => (
           <button key={o.value} type="button" role="radio" className="seg-btn" aria-checked={theme === o.value}
-            aria-selected={theme === o.value} onClick={() => choose(o.value)}>{o.label}</button>
+            aria-selected={theme === o.value} onClick={() => choose(o.value)}>{className.includes("side") && o.value === "system" ? <><span aria-hidden="true">Auto</span><span className="sr-only">{o.label}</span></> : o.label}</button>
         ))}
       </div>
     </div>

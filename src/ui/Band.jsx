@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { useBack } from "../lib/backNav.js";
+import SectionTitle from "./SectionTitle.jsx";
 
 // Fascia colorata in cima alle schermate (stile HubFit, 4/12): link per tornare indietro,
 // data o contesto in piccolo, titolo grande, una riga di spiegazione e sotto quello che serve
@@ -17,7 +18,7 @@ export default function Band({ eyebrow, title, sub, back, actions, flat, childre
       )}
       {eyebrow && <span className="hf-date">{eyebrow}</span>}
       <div className="hf-title-row">
-        <h1>{title}</h1>
+        <SectionTitle>{title}</SectionTitle>
         {actions && <div className="hf-actions">{actions}</div>}
       </div>
       {sub && <p className="hf-sub">{sub}</p>}
