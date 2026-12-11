@@ -1,0 +1,58 @@
+/* Report dell'atleta e fogli delle voci (Nave 11/12: impaginazione della lista e del foglio che si apre).
+   Importato dopo chat-1112.css. */
+
+/* La lista delle voci sta dentro la card «Oggi»: niente seconda card annidata (vetro.css la ridisegnava). */
+.day-report .ios-group.day-fields { background: none; box-shadow: none; border: 0; border-radius: 0; margin: 0 -0.25rem; }
+.day-report .day-moment { padding: 1.25rem 0.25rem 0; font-size: 1.15rem; }
+.day-report .day-fields > li:first-child .day-moment { padding-top: 0.15rem; }
+.day-report .day-group { padding: 0.75rem 0.25rem 0.2rem; }
+.day-report .day-field { min-height: 56px; }
+.day-report .day-field-label { text-wrap: pretty; }
+.day-report .day-field-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-report .day-field-value { font-size: 1rem; }
+
+/* «Mancano 7 · inizia da …»: numero in un cerchio, testo su due righe che non si spezza male. */
+.day-missing.v2 { display: flex; align-items: center; gap: 0.8rem; min-height: 64px; padding: 0.65rem 0.9rem 0.65rem 0.7rem; border-radius: 18px;
+  background: var(--glass-fill); box-shadow: var(--glass-edge); color: var(--text); text-align: left; }
+.day-missing.v2 .day-missing-count { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent, #fff); font-size: 1.05rem; font-weight: 700; }
+:root[data-theme="dark"] .day-missing.v2 .day-missing-count { background: #2f5d4b; color: #f4f3ef; }
+.day-missing.v2 .day-missing-text { flex: 1; min-width: 0; display: grid; gap: 1px; font-size: 1rem; }
+.day-missing.v2 .day-missing-text small { font-size: 0.78rem; color: var(--text-2); }
+.day-missing.v2 .day-missing-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.day-missing.v2 svg { color: var(--text-2); }
+
+/* Foglio della voce: il valore grande al centro, unità accanto, − e + ai lati quando ci sono. */
+.day-field-sheet .qfield { border-top: 0; padding: 0; }
+.day-field-sheet .num-field {
+  justify-content: center; gap: 0.6rem; min-height: 96px; padding: 0.75rem 1rem; box-sizing: border-box; border-radius: 24px;
+  background: var(--glass-fill); box-shadow: var(--glass-edge);
+}
+.day-field-sheet .num-field .input {
+  flex: 0 1 auto; width: 7ch; max-width: 60%; min-height: 64px; padding: 0; border: 0; background: transparent; box-shadow: none;
+  text-align: center; font-size: 2.6rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+}
+.day-field-sheet .num-field.stepper .input { width: 5ch; font-size: 2.4rem; }
+.day-field-sheet .num-field .input:focus { outline: none; }
+.day-field-sheet .num-field:focus-within { box-shadow: var(--glass-edge), 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent); }
+.day-field-sheet .num-field .unit { margin: 0; font-size: 1.1rem; font-weight: 500; }
+.day-field-sheet .num-field .step-btn { width: 52px; height: 52px; border: 0; font-size: 1.4rem; background: var(--glass); box-shadow: var(--glass-edge), var(--glass-line); }
+.day-field-sheet .num-field.stepper { justify-content: space-between; }
+.day-field-sheet .num-field.duration { justify-content: center; }
+.day-field-sheet .num-field.duration .input { width: 2.6ch; font-size: 2.2rem; }
+.day-field-sheet .num-field.duration .step-btn:first-child { margin-right: auto; }
+.day-field-sheet .num-field.duration .step-btn:last-child { margin-left: auto; }
+.day-field-sheet .scale { padding: 0.9rem 1rem 0.6rem; border-radius: 24px; background: var(--glass-fill); box-shadow: var(--glass-edge); }
+.day-field-sheet .opt-badge { justify-self: start; }
+.day-field-sheet .num-field .input::placeholder { color: var(--text-2); opacity: 0.45; }
+.day-field-sheet .num-field.stepper:not(.duration) .unit { margin-right: auto; }
+.day-field-sheet .num-field.stepper:not(.duration) .input { margin-left: auto; text-align: right; width: 4.5ch; }
+/* campi-0612.css fissa 16px su tutti gli input con un selettore molto specifico: qui serve lo stesso peso. */
+.day-field-sheet .num-field input.input.num { font-size: 2.6rem; font-weight: 700; }
+.day-field-sheet .num-field.stepper input.input.num { font-size: 2.4rem; }
+.day-field-sheet .num-field.duration input.input.num { font-size: 2.2rem; }
+.day-field-sheet .num-field:not(.stepper) input.input.num { width: 6.2ch; text-align: right; }
+.day-field-sheet .num-field.duration { gap: 0.3rem; }
+.day-field-sheet .num-field.duration input.input.num { flex: none; width: 1.6em; min-width: 0; max-width: none; text-align: right; }
+.day-field-sheet .num-field.duration input.input.num + .unit { margin-right: 0.5rem; }
+.day-field-sheet .num-field .unit { white-space: nowrap; }
