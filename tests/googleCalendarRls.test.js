@@ -89,18 +89,18 @@ describe("Google Calendar", () => {
     const q = (await db.query(`select due_at > now() + interval '50 seconds' and due_at < now() + interval '70 seconds' ok from google_sync_queue where user_id = '${ids.coach}'`)).rows;
     expect(q).toEqual([{ ok: true }]); // riprova fra un minuto
     expect((await db.query(`select fail_count from google_accounts where user_id = '${ids.coach}'`)).rows[0].fail_count).toBe(1);
-    // Servizio di nuovo disponibile: riprende e si toglie dalla coda.
+    // Servizio di nuovo disponibile: riprende e la prossima rilettura di Google è fra 15 minuti.
     await db.exec("update google_sync_queue set due_at = now()");
     [d] = await service("select user_id, lease from google_sync_due()");
     await service("select google_sync_result($1, null, null, $2)", [ids.coach, d.lease]);
-    expect((await db.query("select count(*)::int n from google_sync_queue")).rows[0].n).toBe(0);
+    expect((await db.query(`select due_at > now() + interval '14 minutes' and due_at < now() + interval '16 minutes' ok from google_sync_queue where user_id = '${ids.coach}'`)).rows).toEqual([{ ok: true }]);
     expect((await db.query(`select fail_count from google_accounts where user_id = '${ids.coach}'`)).rows[0].fail_count).toBe(0);
-    // Modifica nell'agenda mentre il giro è in corso: a fine giro la riga resta.
-    await db.exec(`insert into google_sync_queue values ('${ids.coach}', now())`);
+    // Modifica nell'agenda mentre il giro è in corso: a fine giro la riga resta, da rileggere subito.
+    await db.exec(`update google_sync_queue set due_at = now() where user_id = '${ids.coach}'`);
     [d] = await service("select user_id, lease from google_sync_due()");
     await service(`select google_enqueue('${ids.coach}')`);
     await service("select google_sync_result($1, null, null, $2)", [ids.coach, d.lease]);
-    expect((await db.query("select count(*)::int n from google_sync_queue")).rows[0].n).toBe(1);
+    expect((await db.query(`select due_at < now() + interval '1 minute' soon from google_sync_queue where user_id = '${ids.coach}'`)).rows).toEqual([{ soon: true }]);
   });
 
   it("spostamenti e annullamenti fatti dal coach su Google tornano in agenda, con un solo avviso all'atleta", async () => {

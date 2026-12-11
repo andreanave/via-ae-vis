@@ -2,17 +2,23 @@
 // Gli orari vengono dalle fasce scelte dall'atleta (profiles.day_times) oppure da orari standard.
 import { dayTypeFor, formatQty, supplementsFor } from "./fiber/planDay.js";
 import { mealMacros } from "./substitution.js";
+import { usualTimesFor } from "./dayVariants.js";
 
+// [nome del pasto, orario standard, fascia]. La fascia "slot:<nome>" in day_times è l'orario indicato dall'atleta
+// prima di avere il piano (scheda anamnestica, Nave 10/12): vale per tutti i pasti di quella fascia, finché
+// l'atleta non sceglie l'orario del pasto. Pre e post workout seguono l'allenamento (45 minuti prima, 90 dopo).
 const MEAL_DEFAULTS = [
-  [/colazione/i, "07:30"],
-  [/spuntino.*(mattin|mattut|metà)|spuntino$/i, "10:30"],
-  [/pranzo/i, "13:00"],
-  [/(spuntino.*pomerig|merenda)/i, "16:30"],
-  [/pre.?workout|pre.?allenamento/i, "17:45"],
-  [/post.?workout|post.?allenamento/i, "20:00"],
-  [/cena/i, "20:30"],
-  [/(spuntino.*ser|prima di dormire)/i, "22:30"],
+  [/colazione/i, "07:30", "colazione"],
+  [/spuntino.*(mattin|mattut|metà)|spuntino$/i, "10:30", "spuntino"],
+  [/pranzo/i, "13:00", "pranzo"],
+  [/(spuntino.*pomerig|merenda)/i, "16:30", "merenda"],
+  [/pre.?workout|pre.?allenamento/i, -45, null],
+  [/post.?workout|post.?allenamento/i, 90, null],
+  [/cena/i, "20:30", "cena"],
+  [/(spuntino.*ser|prima di dormire)/i, "22:30", null],
 ];
+export const MEAL_SLOTS = ["colazione", "spuntino", "pranzo", "merenda", "cena"];
+export const slotKey = slot => `slot:${slot}`;
 // Ruolo di un pasto per l'orario: la prima parte del nome. "Pranzo / Cena" è un pranzo, "Cena / Pranzo" una cena
 // (piani con i due pasti che si scambiano: l'atleta inverte gli orari nelle sue fasce se le va).
 export const mealRole = name => String(name || "").split("/")[0].trim();
@@ -27,6 +33,8 @@ export const isWorkoutSupplement = s => /allenament|workout|intra/i.test(`${s?.m
 // Dose divisa in più momenti (es. creatina 3 capsule: una a colazione, una a pranzo, una a cena).
 // Gli orari scelti dall'atleta stanno in day_times sotto "split:<nome>" come elenco di HH:MM.
 export const splitKey = name => `split:${name}`;
+// Orario scelto dall'atleta per un integratore preso tutto insieme (Nave 7/12): "supp:<nome>" in day_times.
+export const suppTimeKey = name => `supp:${name}`;
 export const splitTimes = (times, name) => {
   const t = times?.[splitKey(name)];
   return Array.isArray(t) && t.length > 1 ? t : null;
@@ -63,6 +71,40 @@ export const suggestSplit = (n, mealTimes, supplement = null, trainingTime = DEF
 // Fascia di un orario, per i pasti che si scambiano: prima delle 16 è pranzo, dopo è cena.
 const slotOf = time => ((toMinutes(time) ?? 0) < 16 * 60 ? "pranzo" : "cena");
 
+// Orari di un giorno solo (Nave 7/12: "oggi mi alleno al mattino"): stanno in day_times sotto "day:<data>" come
+// { training: "09:00", "meal:pre-workout": "08:15", ... } e valgono solo quel giorno, sopra le fasce di sempre.
+// Gli integratori dell'allenamento e l'intra-workout seguono l'orario della seduta; gli altri pasti restano dove sono
+// finché l'atleta non li sposta a mano.
+export const dayTimesKey = iso => `day:${iso}`;
+const HM = /^\d{2}:\d{2}$/;
+export const isoOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+export const dayOnlyTimes = (times, iso) => {
+  const d = times?.[dayTimesKey(iso)];
+  return d && typeof d === "object" && !Array.isArray(d) ? Object.fromEntries(Object.entries(d).filter(([, v]) => HM.test(v))) : {};
+};
+// Orari di un giorno: quelli di sempre, poi le varianti del giorno (sabato, turno, periodo: dayVariants.js),
+// poi quelli spostati solo per quel giorno.
+export const timesForDay = (times = {}, iso) => {
+  const usual = usualTimesFor(times, iso);
+  const d = dayOnlyTimes(times, iso);
+  return Object.keys(d).length ? { ...usual, ...d } : usual;
+};
+// Salva gli orari di un giorno: tiene solo quelli diversi dagli orari di sempre di quel giorno e toglie i giorni già passati.
+export function withDayTimes(times = {}, iso, changes) {
+  const out = Object.fromEntries(Object.entries(times).filter(([k]) => !k.startsWith("day:") || k.slice(4) >= iso));
+  const usual = usualTimesFor(times, iso);
+  const clean = Object.fromEntries(Object.entries(changes || {}).filter(([k, v]) => HM.test(v) && v !== usual[k]));
+  if (Object.keys(clean).length) out[dayTimesKey(iso)] = clean; else delete out[dayTimesKey(iso)];
+  return out;
+}
+
+// Integratori: con "auto" si danno per presi passato l'orario (come i pasti), l'avviso arriva comunque e
+// l'atleta può togliere la spunta; altrimenti (predefinito) si spuntano a mano quando li prende davvero (Nave 7/12).
+export const SUPP_MODE_KEY = "pref:integratori";
+export const supplementsAuto = times => times?.[SUPP_MODE_KEY] === "auto";
+// Pasti che di solito stanno attaccati alla seduta: si propone di spostarli con lei, senza farlo da soli.
+export const isWorkoutMeal = name => /(pre|post).?(workout|allenament)/i.test(name || "");
+
 export const toMinutes = hhmm => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
@@ -74,7 +116,16 @@ export const mealTimeKey = meal => `meal:${(meal.name || meal.key).trim().toLowe
 export const mealTime = (meal, times = {}, trainingTime = DEFAULT_TRAINING_TIME) => {
   if (times[mealTimeKey(meal)]) return times[mealTimeKey(meal)];
   if (isIntra(meal.name)) return times.training || trainingTime;
-  return MEAL_DEFAULTS.find(([re]) => re.test(mealRole(meal.name)))?.[1] || "12:00";
+  const found = MEAL_DEFAULTS.find(([re]) => re.test(mealRole(meal.name)));
+  if (!found) return "12:00";
+  const [, def, slot] = found;
+  if (slot && HM.test(times[slotKey(slot)] || "")) return times[slotKey(slot)];
+  if (typeof def === "number") {
+    const m = (toMinutes(times.training || "") ?? toMinutes(DEFAULT_TRAINING_TIME)) + def;
+    const v = ((m % 1440) + 1440) % 1440;
+    return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
+  }
+  return def;
 };
 
 // Orario di un integratore dal testo del momento ("dopo cena", "prima di dormire"...).
@@ -94,6 +145,14 @@ export const supplementTime = (supplement, mealTimes, trainingTime) => {
 // Pasto dell'altro giorno fatto oggi al posto del proprio (es. il pranzo del giorno B in un giorno A):
 // nel diario resta sotto la chiave del pasto di oggi, con choices["@giorno"] = tipo di giorno di origine.
 export const OTHER_DAY = "@giorno";
+// Pasto costruito dall'atleta sul target del piano (Nave 7/12): choices["@composto"] = { items: [{ name, grams, per100, ... }] }.
+// Al posto dei gruppi del piano valgono quegli alimenti, e i valori sono la loro somma.
+export const COMPOSED = "@composto";
+export const composedOf = choices => (choices?.[COMPOSED]?.items?.length ? choices[COMPOSED] : null);
+export function composedMacros(composed) {
+  const sum = k => (composed?.items || []).reduce((n, i) => n + ((Number(i.per100?.[k]) || 0) * (Number(i.grams) || 0)) / 100, 0);
+  return { kcal: Math.round(sum("kcal")), carbs: Math.round(sum("carbs_g")), protein: Math.round(sum("protein_g")), fat: Math.round(sum("fat_g")) };
+}
 export function effectiveMeal(content, meal, choices) {
   const from = choices?.[OTHER_DAY];
   if (!from || !meal) return meal;
@@ -103,13 +162,35 @@ export function effectiveMeal(content, meal, choices) {
 // Il pasto di oggi che un pasto dell'altro giorno può sostituire: quello con lo stesso nome.
 export const counterpart = (todayType, meal) => todayType?.meals.find(m => m.name === meal?.name) || null;
 
-export const mealSummary = (meal, choices = {}) =>
-  (meal?.groups || []).map(g => {
+// Un solo alimento di un'opzione composta cambiato dall'atleta ("Olive verdi" → "Mandorle"):
+// in choices["<gruppo>~<posizione>"] = { custom: { ...sostituto, optionKey, part } }. Vale finché resta quell'opzione.
+export const partKey = (groupKey, index) => `${groupKey}~${index}`;
+const customAt = (choices, key) => (choices?.[key] && typeof choices[key] === "object" ? choices[key].custom : null);
+export function partSwaps(group, option, choices) {
+  if (!option || option.custom || (option.components || []).length < 2) return [];
+  return option.components.map((_, i) => customAt(choices, partKey(group.key, i))).filter(sw => sw && sw.optionKey === option.key);
+}
+// L'opzione con dentro i sostituti dei singoli alimenti (parts = sostituzioni usate).
+export function withParts(group, option, choices) {
+  const parts = partSwaps(group, option, choices);
+  if (!parts.length) return option;
+  return {
+    ...option, parts,
+    components: option.components.map((c, i) => {
+      const sw = parts.find(p => p.part === i);
+      return sw ? { name: sw.name, qty: sw.grams, unit: "g", swap: sw } : c;
+    }),
+  };
+}
+
+export const mealSummary = (meal, choices = {}) => composedOf(choices)
+  ? composedOf(choices).items.map(i => `${i.name} ${i.grams} g`).join(", ")
+  : (meal?.groups || []).map(g => {
     const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
     if (sw) return `${sw.name} ${sw.grams} g`;
     const text = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].text : null;
     if (text) return text;
-    const option = g.options.find(o => o.key === choices[g.key]) || g.options[0];
+    const option = withParts(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);
     return option?.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
   }).filter(Boolean).join(", ");
 
@@ -118,10 +199,13 @@ export const mealSummary = (meal, choices = {}) =>
  * plan: piano attivo (content) o null; training: { kind, label, to, done } o null;
  * checkin: { morning, evening, weekly } con { enabled, done } ciascuno; logs: righe di meal_logs del giorno.
  */
-export function buildDay({ content = null, date = new Date(), now = date, times = {}, training = null, checkin = null, logs = [], overrides = [] }) {
+export function buildDay({ content = null, date = new Date(), now = date, times: baseTimes = {}, training = null, checkin = null, logs = [], overrides = [] }) {
   const items = [];
+  const times = timesForDay(baseTimes, isoOf(date));
+  const auto = supplementsAuto(times);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const trainingTime = times.training || DEFAULT_TRAINING_TIME;
+  // Seduta già iniziata oggi: conta l'ora vera (Nave 8/12: "mi sono allenato alle 12 invece che alle 20").
+  const trainingTime = (HM.test(training?.at || "") ? training.at : null) || times.training || DEFAULT_TRAINING_TIME;
   const dayType = content ? dayTypeFor(content, date, overrides) : null;
   const logFor = (kind, key) => logs.find(l => l.kind === kind && l.item_key === key);
 
@@ -133,7 +217,8 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
     const eaten = effectiveMeal(content, meal, log?.choices);
     // Con le sostituzioni dell'atleta i valori del pasto vanno ricalcolati.
     const swaps = Object.values(log?.choices || {}).map(v => (v && typeof v === "object" ? v.custom : null)).filter(Boolean);
-    const macros = swaps.length ? mealMacros(eaten.printed || {}, swaps) : eaten.printed || null;
+    const composed = composedOf(log?.choices);
+    const macros = composed ? composedMacros(composed) : swaps.length ? mealMacros(eaten.printed || {}, swaps) : eaten.printed || null;
     items.push({
       id: `meal:${meal.key}`, kind: "meal", time, title: meal.name,
       detail: (eaten !== meal ? `Dal giorno ${log.choices[OTHER_DAY]}: ` : "") + mealSummary(eaten, log?.choices), macros,
@@ -147,19 +232,24 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
 
   if (content) {
     const trainingDay = !training || ["training", "resume", "done"].includes(training.kind);
-    for (const s of supplementsFor(content, date).filter(x => x.today)) {
+    for (const s of supplementsFor(content, date, times).filter(x => x.today)) {
       const workout = isWorkoutSupplement(s);
       if (workout && !trainingDay) continue;
       const split = workout ? null : splitTimes(times, s.name);
       const parts = split ? split.map((t, i) => ({ key: `${s.name}#${i + 1}`, time: t, dose: splitDose(s.dose, split.length), part: i + 1 }))
-        : [{ key: s.name, time: supplementTime(s, meals, trainingTime), dose: s.dose, part: null }];
+        : [{ key: s.name, time: (!workout && /^\d{2}:\d{2}$/.test(times?.[suppTimeKey(s.name)] || "") ? times[suppTimeKey(s.name)] : null) || supplementTime(s, meals, trainingTime), dose: s.dose, part: null }];
       // Dose già presa intera e poi divisa in più momenti (o il contrario): la spunta resta (revisione 6/12).
       const whole = logFor("supplement", s.name)?.status === "done";
       const partsTaken = split ? 0 : logs.filter(l => l.kind === "supplement" && l.status === "done" && l.item_key?.startsWith(`${s.name}#`)).length;
       for (const p of parts) {
         const dose = p.dose ? formatQty(p.dose) : "";
-        const own = logFor("supplement", p.key)?.status === "done";
+        const ownLog = logFor("supplement", p.key);
+        const own = ownLog?.status === "done";
         const byWhole = Boolean(split) && !own && whole;
+        // Presi in automatico: quelli dell'allenamento da quando la seduta parte (o, senza seduta nota, dall'orario),
+        // gli altri dall'orario. Una riga "skipped" vuol dire che l'atleta ha tolto la spunta.
+        const reached = workout && training ? ["resume", "done"].includes(training.kind) : toMinutes(p.time) <= nowMin;
+        const autoDone = auto && reached && !own && !byWhole && ownLog?.status !== "skipped";
         items.push({
           id: `supplement:${p.key}`, kind: "supplement", time: p.time,
           title: [s.name, dose].filter(Boolean).join(" "),
@@ -167,7 +257,7 @@ export function buildDay({ content = null, date = new Date(), now = date, times 
           part: p.part, parts: split ? split.length : 1,
           detail: [p.part ? `${p.part} di ${split.length}` : s.moment, byWhole ? "dose già presa intera" : "",
             partsTaken ? `${partsTaken === 1 ? "una parte già presa" : `${partsTaken} parti già prese`}` : "", s.instructions].filter(Boolean).join(" · "),
-          done: own || byWhole,
+          done: own || byWhole || autoDone, auto: autoDone, autoMode: auto, reached,
           supplementKey: p.key,
           logKey: byWhole ? s.name : p.key, // la riga del diario da togliere se l'atleta toglie la spunta
         });

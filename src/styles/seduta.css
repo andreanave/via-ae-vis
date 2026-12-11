@@ -1,0 +1,81 @@
+/* Seduta 7/12 (spunti da Rep Count): swipe per segnare la serie, serie aggiunte, orari, timer ridotto con scorciatoie. */
+
+/* Swipe verso destra sulla riga della serie = Fatto. */
+.set-swipe { position: relative; overflow: hidden; border-radius: 12px; }
+.set-swipe-under {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 0.5rem; padding-left: 1rem;
+  background: var(--accent); color: var(--on-accent); font: 600 0.95rem var(--font); transition: opacity 120ms;
+}
+.set-swipe.is-done .set-swipe-under { background: #5d5d62; color: #fff; }
+.set-swipe.armed .set-swipe-under svg { transform: scale(1.15); }
+.set-swipe-front { position: relative; background: var(--surface); transition: transform 280ms var(--spring); touch-action: pan-y; }
+.set-swipe-front.dragging { transition: none; }
+.gym .set-swipe-front { background: var(--bg); }
+.gym-block .set-swipe-front, .gym-ex .set-swipe-front { background: inherit; }
+
+/* Serie aggiunte in seduta: allenante o riscaldamento, si possono togliere. */
+.set.extra .set-n { color: var(--accent); font-weight: 700; }
+.set.warm .gym-input { font-style: italic; }
+.set-extra { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-left: 28px; }
+.set-extra .seg-btn { min-height: 44px; padding: 0 0.9rem; }
+.set-extra .icon-btn { width: 48px; height: 48px; color: var(--text-2); }
+.set-extra-tag { padding-left: 28px; }
+.add-set { justify-self: start; min-height: 48px; gap: 0.4rem; }
+.add-set-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* Orari della seduta nella schermata di chiusura. */
+.gym-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.gym-times .field { display: grid; gap: 0.35rem; }
+.gym-times .input { min-height: 52px; font-size: 1.15rem; }
+.gym-times .hint { grid-column: 1 / -1; margin: 0; }
+
+/* Timer ridotto: pillola + scorciatoie (−15, +15, chiudi), tutto in alto e poco invadente. */
+.rt-mini { justify-self: center; display: inline-flex; align-items: center; gap: 0.35rem; animation: rt-in 260ms var(--spring) both; }
+.rt-mini .rt-pill { animation: none; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 10px 30px rgb(0 0 0 / 0.3); }
+.rt-mini-btn {
+  min-width: 48px; height: 44px; padding: 0 0.6rem; border: 0; border-radius: 999px; display: inline-grid; place-items: center;
+  background: rgb(20 20 19 / 0.9); color: #f4f3ef; font: 600 0.95rem var(--font); cursor: pointer;
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 10px 30px rgb(0 0 0 / 0.25);
+}
+.rt-mini-btn:active { transform: scale(0.94); }
+.rt-mini.over .rt-pill { background: #1c3d32; }
+
+/* Storico: la seduta si apre in un pannello, come una fotografia. */
+.snap-head { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0; }
+.snap-head > div { display: grid; gap: 0.15rem; padding: 0.7rem 0.8rem; border-radius: 14px; background: var(--surface-2); }
+.snap-head dt { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+.snap-head dd { margin: 0; font-size: 1.1rem; font-weight: 600; }
+.snap-ex { display: grid; gap: 0.35rem; padding: 0.9rem 0; border-top: 1px solid var(--border); }
+.snap-ex h3 { margin: 0; font-size: 1rem; }
+.snap-sets { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.2rem; }
+.snap-sets li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.5rem; align-items: baseline; }
+.snap-sets .snap-n { color: var(--text-2); font-size: 0.85rem; }
+.snap-tag { margin-left: 0.4rem; font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+.history-toggle .history-chev { transform: rotate(-90deg); }
+
+/* Registro di una seduta fatta (Nave 8/12): riepilogo su una pagina, numeri correggibili al tocco. */
+.wlog .hf-cards { gap: 0.6rem; }
+.wlog-card { display: grid; gap: 0.5rem; }
+.wlog-head { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; }
+.wlog-head div { display: grid; gap: 2px; min-width: 3.5rem; }
+.wlog-head dt { font-size: 0.75rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.wlog-head dd { margin: 0; font-weight: 600; }
+.wlog-time { font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 0; border-bottom: 1px dashed var(--border-strong); padding: 0; min-height: 36px; width: 6.5rem; }
+.wlog-note, .wlog-exnote { margin: 0; font-size: 0.9rem; }
+.wlog-status { font-size: 0.75rem; min-height: 1em; }
+.wlog-ex { display: grid; gap: 0.25rem; padding-block: 0.75rem; }
+.wlog-ex-name { font-size: 1rem; margin: 0; font-weight: 600; }
+.wlog-warm { margin: 0; font-size: 0.85rem; }
+.wlog-sets { list-style: none; margin: 0; padding: 0; display: grid; }
+.wlog-set { display: grid; grid-template-columns: 1.5rem 4rem auto 3rem 1fr; align-items: center; gap: 0.15rem; border-top: 1px solid var(--border); min-height: 46px; }
+.wlog-set:first-child { border-top: 0; }
+.wlog-set.undone { opacity: 0.55; }
+.wlog-set.warm .wlog-n { color: var(--text-2); }
+.wlog-n { font-size: 0.85rem; color: var(--text-2); text-align: center; }
+.wlog-in { font: inherit; font-size: 1rem; font-weight: 600; color: var(--text); text-align: right; background: transparent; border: 0; border-radius: 8px; padding: 0.4rem 0.35rem; min-height: 44px; width: 100%; }
+.wlog-in:focus { outline: 2px solid var(--accent); background: var(--surface-2); }
+.wlog-in[readonly]:focus { outline: none; background: transparent; }
+.wlog-x { font-size: 0.8rem; color: var(--text-2); }
+.wlog-in + .wlog-x + .wlog-in { text-align: left; }
+.wlog-tag { font-size: 0.75rem; text-align: right; }
+.wlog-full { margin-top: 0.25rem; }

@@ -110,6 +110,16 @@ describe("visibilità", () => {
     await rows("athlete", `update profiles set full_name = 'Andrea' where id = '${ids.athlete}'`);
     expect((await rows("athlete", `select full_name from profiles where id = '${ids.athlete}'`))[0].full_name).toBe("Andrea");
   });
+
+  it("il soprannome lo cambia solo la persona stessa, il coach lo legge", async () => {
+    await rows("athlete", `update profiles set nickname = 'Nave' where id = '${ids.athlete}'`);
+    expect((await rows("coach", `select nickname from profiles where id = '${ids.athlete}'`))[0].nickname).toBe("Nave");
+    // Il coach non può cambiare il soprannome dell'atleta: la riga non è sua, l'aggiornamento non tocca niente.
+    await rows("coach", `update profiles set nickname = 'Altro' where id = '${ids.athlete}'`);
+    expect((await rows("athlete", `select nickname from profiles where id = '${ids.athlete}'`))[0].nickname).toBe("Nave");
+    expect(await rows("other", `select nickname from profiles where id = '${ids.athlete}'`)).toHaveLength(0);
+    await expect(rows("athlete", `update profiles set nickname = '   ' where id = '${ids.athlete}'`)).rejects.toThrow();
+  });
 });
 
 describe("note e promemoria del coach", () => {

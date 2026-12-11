@@ -67,7 +67,7 @@ export default function RawCookedPage() {
 
   return (
     <section className="hf-page hf-flow kitchen">
-      <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Le tue pesate" title="Crudo e cotto"
+      <Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow="Le tue pesate" title="Crudo e cotto"
         actions={!readOnly && <button type="button" className="icon-btn on-band" aria-label="Registra una cottura" onClick={() => setEditing({})}><Plus size={22} strokeWidth={2} /></button>} />
 
       {!readOnly && (

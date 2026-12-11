@@ -22,3 +22,20 @@ describe("frutta di stagione e porzione divisa", () => {
     expect(splitPortion(["Arancia"], null)[0]).toMatchObject({ grams: 150, estimate: true });
   });
 });
+
+describe("frutta e verdura per stagione (giro iPhone 6/12 notte)", async () => {
+  const { sameProduce, seasonsOf, inSeason, seasonLabel } = await import("../src/lib/seasons.js");
+  it("riconosce lo stesso frutto al singolare e al plurale", () => {
+    expect(sameProduce("Albicocche", "Albicocca")).toBe(true);
+    expect(sameProduce("Fico", "Fichi")).toBe(true);
+    expect(sameProduce("Uva bianca", "Uva")).toBe(true);
+    expect(sameProduce("Mela", "Melone")).toBe(false);
+  });
+  it("stagioni di un frutto, e quelli di tutto l'anno", () => {
+    expect(seasonsOf("fruit", "Arance")).toContain("inverno");
+    expect(inSeason("fruit", "Banana", "estate")).toBe(true);
+    expect(inSeason("fruit", "Anguria", "inverno")).toBe(false);
+    expect(seasonLabel("fruit", "Banana")).toBe("tutto l'anno");
+    expect(inSeason("veg", "Zucca", "autunno")).toBe(true);
+  });
+});

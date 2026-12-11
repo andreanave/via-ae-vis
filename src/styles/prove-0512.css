@@ -142,8 +142,6 @@ input.supp-time { width: 6.75rem; min-height: 40px; border: 1px solid var(--bord
 .produce-sheet .seg-btn { white-space: nowrap; font-size: 0.85rem; padding-inline: 0.4rem; }
 
 /* Catalogo: collega un prodotto come alternativa a un alimento del piano */
-.link-plan { display: grid; gap: 0.5rem; margin-top: 1rem; padding: 0.85rem 1rem; border-radius: 14px; background: var(--surface-2); }
-.link-plan select { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; padding: 0 0.6rem; }
 
 /* Crudo e cotto: tendina e porzioni prese */
 .cook-quick { display: grid; gap: 0.6rem; }

@@ -8,6 +8,7 @@ import { createList, loadLatestList, updateList } from "./kitchenApi.js";
 import { useKitchen } from "./useKitchen.js";
 import MealPicker, { AvoidNote } from "./MealPicker.jsx";
 import Band from "../../ui/Band.jsx";
+import KitchenTabs, { KITCHEN_BACK, KITCHEN_TITLE } from "./KitchenTabs.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
@@ -24,7 +25,7 @@ function ListSetup({ k, list, onCreate, busy }) {
     setSelection(prev => {
       const base = defaultSelection(slots);
       if (!prev) return base;
-      return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: prev[s.key].count === 0 ? 0 : s.days.length } : base[s.key]]));
+      return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: prev[s.key].count === 0 ? 0 : s.days.length, off: (prev[s.key].off || []).filter(d => s.days.includes(d)) } : base[s.key]]));
     });
   }, [slots]);
   if (!selection) return null;
@@ -53,9 +54,7 @@ function ListSetup({ k, list, onCreate, busy }) {
           <input type="checkbox" className="ios-switch" checked={supps} onChange={e => setSupps(e.target.checked)} />
         </label>
       </div>
-      <h3 className="ios-header">Pasti da comprare</h3>
-      <AvoidNote k={k} />
-      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
+      <MealPicker title="Pasti da comprare" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
       <button type="button" className="btn lg" disabled={busy || !portions.length} onClick={create}>
         {list ? "Rifai la lista" : "Crea la lista"} · {portions.length} {portions.length === 1 ? "pasto" : "pasti"}
       </button>
@@ -111,12 +110,12 @@ export default function ShoppingPage() {
   const left = list?.items.filter(i => !i.checked).length || 0;
   const total = list?.items.length || 0;
   const head = (
-    <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow={list ? `Dal ${shortDay(list.start_day)} · ${list.days} giorni` : "Dal tuo piano"} title="Lista della spesa"
+    <Band back={KITCHEN_BACK} eyebrow={list ? `Spesa dal ${shortDay(list.start_day)} · ${list.days} giorni` : "Spesa dal tuo piano"} title={KITCHEN_TITLE}
       actions={list && !readOnly && <Menu label="Azioni sulla lista" buttonClass="icon-btn on-band" items={[
         { label: copied ? "Copiata" : "Condividi", icon: Share2, onSelect: share },
         { label: "Nuova lista", icon: ListRestart, onSelect: () => setSetupOpen(true) },
         ...(list.items.some(i => i.checked) ? [{ label: "Togli le voci spuntate", icon: Trash2, onSelect: () => save(list.items.filter(i => !i.checked)) }] : []),
-      ]} />} />
+      ]} />}><KitchenTabs current="spesa" /></Band>
   );
   if (k.loading || list === undefined) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
   if (!k.content) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Serve un piano alimentare attivo.</p></section>;
@@ -132,11 +131,14 @@ export default function ShoppingPage() {
             <span className="stat-bar" aria-hidden="true"><span style={{ width: `${total ? ((total - left) / total) * 100 : 0}%` }} /></span>
           </div>
           {AISLES.map(([key, label]) => {
-            const items = list.items.filter(i => i.aisle === key);
-            if (!items.length) return null;
+            const all = list.items.filter(i => i.aisle === key);
+            if (!all.length) return null;
+            // Al supermercato la lista deve accorciarsi: quello che hai già preso scende in fondo al reparto.
+            const items = [...all.filter(i => !i.checked), ...all.filter(i => i.checked)];
+            const done = all.length - all.filter(i => !i.checked).length;
             return (
-              <section key={key} aria-label={label} className="shop-aisle">
-                <h3 className="ios-header">{label}</h3>
+              <section key={key} aria-label={label} className={`shop-aisle${done === all.length ? " all-done" : ""}`}>
+                <h3 className="ios-header">{label}<span className="num">{done} di {all.length}</span></h3>
                 <div className="ios-group">
                   {items.map(i => {
                     const hint = portionHint(k.content, i.name);

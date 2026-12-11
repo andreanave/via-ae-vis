@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Archive, Check, CookingPot, Scale, Snowflake, Trash2 } from "lucide-react";
+import { Archive, Check, ChevronDown, CookingPot, Scale, Snowflake, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { addDays, shortDay, weekdayName } from "../../lib/kitchen/planDays.js";
@@ -14,6 +14,7 @@ import Band from "../../ui/Band.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
+import "../../styles/orari-prep-1012.css";
 
 const fmt = g => Number(g).toLocaleString("it-IT");
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -32,7 +33,7 @@ function NewPrep({ k, actor }) {
     setSelection(prev => {
       const base = defaultSelection(slots, cookable.filter(n => /pranzo|cena/i.test(n)).length ? cookable.filter(n => /pranzo|cena/i.test(n)) : cookable);
       if (!prev) return base;
-      return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: Math.min(prev[s.key].count, s.days.length) } : base[s.key]]));
+      return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: prev[s.key].count === 0 ? 0 : s.days.length, off: (prev[s.key].off || []).filter(d => s.days.includes(d)) } : base[s.key]]));
     });
   }, [slots, cookable]);
   const [busy, setBusy] = useState(false);
@@ -54,7 +55,7 @@ function NewPrep({ k, actor }) {
 
   return (
     <>
-      <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Meal prep" title="Cucina per più giorni" />
+      <Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow="Meal prep" title="Cucina per più giorni" />
       <div className="ios-group">
         <div className="ios-row">
           <span className="ios-label">Da</span>
@@ -69,18 +70,16 @@ function NewPrep({ k, actor }) {
         </div>
       </div>
 
-      <h3 className="ios-header">Pasti e porzioni</h3>
-      <AvoidNote k={k} />
-      <MealPicker content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
+      <MealPicker title="Cosa prepari" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
       {days > 3 && <p className="hint">Oltre i 3 giorni carne e cereali cotti è meglio congelarli: te lo segno sui contenitori.</p>}
 
       {prep.items.length > 0 && (
         <>
-          <h3 className="ios-header">Da cuocere · {portions.length} {portions.length === 1 ? "porzione" : "porzioni"}</h3>
+          <h3 className="ios-header">Da cuocere in tutto</h3>
           <div className="ios-group">
             {prep.items.map(item => (
               <div key={item.key} className="ios-row">
-                <span className="ios-label"><strong>{item.name}</strong><small>{item.portions.length} {item.portions.length === 1 ? "porzione" : "porzioni"}</small></span>
+                <span className="ios-label"><strong>{item.name}</strong><small>{item.portions.length === 1 ? "per 1 pasto" : `per ${item.portions.length} pasti`}</small></span>
                 <span className="ios-value num">{fmt(item.rawTotal)} g crudi</span>
               </div>
             ))}
@@ -89,7 +88,7 @@ function NewPrep({ k, actor }) {
       )}
       {prep.extras.length > 0 && (
         <details className="ios-details">
-          <summary>Da aggiungere al momento ({prep.extras.length})</summary>
+          <summary>Da aggiungere al momento · {prep.extras.length}<ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></summary>
           <div className="ios-group">
             {prep.extras.map(e => (
               <div key={`${e.name}${e.unit}`} className="ios-row"><span className="ios-label">{e.name}</span>
@@ -101,9 +100,9 @@ function NewPrep({ k, actor }) {
       {portions.length > 0 && prep.items.length === 0 && <p className="muted">In questi pasti non c'è niente da cuocere.</p>}
       {error && <div className="notice error" role="alert">{error}</div>}
       {!actor.assisting && (
-        <div className="sticky-actions">
+        <div className="sticky-actions mp-cta">
           <button type="button" className="btn lg" style={{ flex: 1 }} disabled={busy || !prep.items.length} onClick={save}>
-            Inizio a cucinare{prep.items.length ? ` · ${prep.items.length} ${prep.items.length === 1 ? "pentola" : "pentole"}` : ""}
+            Inizio a cucinare{portions.length ? ` · ${portions.length} ${portions.length === 1 ? "contenitore" : "contenitori"}` : ""}
           </button>
         </div>
       )}
@@ -151,7 +150,7 @@ function SavedPrep({ id, k, actor }) {
 
   return (
     <>
-      <Band back={{ to: "/cucina", label: "Cucina" }} eyebrow={`Meal prep · cucinato ${shortDay(prep.cooked_on)}`} title={prep.title}
+      <Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow={`Meal prep · cucinato ${shortDay(prep.cooked_on)}`} title={prep.title}
         actions={editable && <Menu label="Azioni sul meal prep" buttonClass="icon-btn on-band" items={[
           { label: "Ho finito le porzioni", icon: Archive, onSelect: archive },
           "-",
@@ -226,8 +225,8 @@ export default function PrepPage() {
   const k = useKitchen(actor.id);
   return (
     <section className="hf-page hf-flow kitchen">
-      {k.loading ? <><Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Meal prep" title="Meal prep" /><p className="muted">Caricamento…</p></>
-        : !k.content ? <><Band back={{ to: "/cucina", label: "Cucina" }} eyebrow="Meal prep" title="Meal prep" /><p className="muted">Serve un piano alimentare attivo.</p></>
+      {k.loading ? <><Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow="Meal prep" title="Meal prep" /><p className="muted">Caricamento…</p></>
+        : !k.content ? <><Band back={{ to: "/cucina", label: "Meal prep" }} eyebrow="Meal prep" title="Meal prep" /><p className="muted">Serve un piano alimentare attivo.</p></>
           : id ? <SavedPrep id={id} k={k} actor={actor} /> : <NewPrep k={k} actor={actor} />}
     </section>
   );

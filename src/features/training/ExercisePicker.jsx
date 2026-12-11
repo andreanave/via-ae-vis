@@ -1,13 +1,20 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Dumbbell, Plus, Search } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { groupCatalog } from "../../lib/programEdit.js";
+import { AREAS, NO_GROUP, areaOf, equipmentOf, searchExercises } from "../../lib/exerciseCatalog.js";
+import { availableOnly, countMarks, gymStatus } from "../../lib/gyms.js";
 
 // Scelta degli esercizi dalla libreria del coach (5/12, come le app che usa Nave):
 // gruppi muscolari, poi gli esercizi del gruppo; la ricerca scavalca i gruppi.
 // "multi": si spuntano più esercizi e si aggiungono insieme, da soli o in superset.
 // Senza "multi" (per cambiare esercizio) il tocco sceglie subito.
-export default function ExercisePicker({ open, onClose, catalog, multi = true, onPick, title = "Aggiungi esercizi" }) {
+// gym ({ name, marks }): palestra dell'atleta (10/12). Ogni riga dice se c'è; quelli che mancano si nascondono di base.
+export default function ExercisePicker({ open, onClose, catalog: full, gym = null, multi = true, onPick, title = "Aggiungi esercizi" }) {
+  const [onlyGym, setOnlyGym] = useState(true);
+  const marks = gym?.marks || null;
+  const hidden = marks ? countMarks(full, marks).no : 0;
+  const catalog = useMemo(() => (marks && onlyGym ? availableOnly(full, marks) : full), [full, marks, onlyGym]);
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState(null);
   const [picked, setPicked] = useState([]);
@@ -15,8 +22,9 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
 
   const groups = useMemo(() => groupCatalog(catalog), [catalog]);
   const q = query.trim().toLowerCase();
+  // Ricerca che ignora accenti e trattini e cerca anche gruppo e attrezzo ("curl cavo", "leg press").
   const list = q
-    ? catalog.filter(c => c.name.toLowerCase().includes(q))
+    ? searchExercises(catalog, query)
     : group ? (groups.find(([g]) => g === group)?.[1] || []) : null;
 
   const close = () => { setQuery(""); setGroup(null); setPicked([]); setSuperset(false); onClose(); };
@@ -25,7 +33,7 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
     setPicked(p => (p.some(x => x.key === item.key) ? p.filter(x => x.key !== item.key) : [...p, item]));
   };
   const asItem = c => ({ key: c.id, name: c.name, exercise_id: c.id, bodyweight: c.bodyweight });
-  const free = q && !catalog.some(c => c.name.toLowerCase() === q) ? { key: `libero:${q}`, name: query.trim(), exercise_id: null, bodyweight: false } : null;
+  const free = q && !full.some(c => c.name.toLowerCase() === q) ? { key: `libero:${q}`, name: query.trim(), exercise_id: null, bodyweight: false } : null;
   const isPicked = key => picked.some(x => x.key === key);
 
   return (
@@ -36,33 +44,51 @@ export default function ExercisePicker({ open, onClose, catalog, multi = true, o
           <input type="search" placeholder="Cerca esercizi" aria-label="Cerca esercizi" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
 
+        {gym && (
+          <label className="picker-gym">
+            <Dumbbell size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span>Solo ciò che c'è in palestra<small>{gym.name}{!marks ? "" : hidden ? ` · ${hidden} ${hidden === 1 ? "esercizio non c'è" : "esercizi non ci sono"}` : " · nessuno segnato come assente"}</small></span>
+            <input type="checkbox" role="switch" className="ios-switch" checked={onlyGym} onChange={e => setOnlyGym(e.target.checked)} />
+          </label>
+        )}
+
         {group && !q && (
           <button type="button" className="ios-back" onClick={() => setGroup(null)}><ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />Gruppi</button>
         )}
 
-        {!list && (
-          <ul className="ios-group">
-            {groups.map(([g, items]) => (
-              <li key={g}>
-                <button type="button" className="ios-row" onClick={() => setGroup(g)}>
-                  <span className="ios-label">{g}</span>
-                  <span className="ios-value">{items.length}</span>
-                  <ChevronRight size={18} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-            {groups.length === 0 && <li className="ios-row muted">La libreria è vuota: scrivi il nome dell'esercizio qui sopra.</li>}
-          </ul>
-        )}
+        {/* Gruppi divisi per zona del corpo (10/12): due livelli, come nel catalogo. */}
+        {!list && groups.length === 0 && <ul className="ios-group"><li className="ios-row muted">La libreria è vuota: scrivi il nome dell'esercizio qui sopra.</li></ul>}
+        {!list && [...AREAS.map(a => a.name), NO_GROUP].map(area => {
+          const inArea = groups.filter(([g]) => areaOf(g) === area);
+          if (!inArea.length) return null;
+          return (
+            <div key={area}>
+              <h3 className="ios-header">{area}</h3>
+              <ul className="ios-group">
+                {inArea.map(([g, items]) => (
+                  <li key={g}>
+                    <button type="button" className="ios-row" onClick={() => setGroup(g)}>
+                      <span className="ios-label">{g}</span>
+                      <span className="ios-value">{items.length}</span>
+                      <ChevronRight size={18} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
 
         {list && (
           <ul className="ios-group">
             {list.map(c => {
               const it = asItem(c);
+              const here = gym ? gymStatus(marks, c.id) : "";
               return (
                 <li key={c.id}>
                   <button type="button" className="ios-row" aria-pressed={multi ? isPicked(it.key) : undefined} onClick={() => choose(it)}>
-                    <span className="ios-label">{c.name}{c.muscle_group && q && <small>{c.muscle_group}</small>}</span>
+                    <span className="ios-label">{c.name}<small>{[q && c.muscle_group, equipmentOf(c)].filter(Boolean).join(" · ")}</small></span>
+                    {here && <span className={`gym-badge ${here}`}>{here === "si" ? "C'è" : "Non c'è"}</span>}
                     {multi && <span className={`ios-tick${isPicked(it.key) ? " on" : ""}`} aria-hidden="true">{isPicked(it.key) && <Check size={14} strokeWidth={3} />}</span>}
                   </button>
                 </li>

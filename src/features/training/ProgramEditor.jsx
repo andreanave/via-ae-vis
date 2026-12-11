@@ -1,24 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
-  NotebookPen, Pencil, Plus, Trash2, Zap,
+  ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, Dumbbell, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
+  NotebookPen, Pencil, Plus, Repeat, Trash2, TriangleAlert, X, Zap,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 import { WEEKDAYS } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
+import { rotationSlots } from "../../lib/trainingRotation.js";
 import { exerciseSummary, moveExercise, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
+import ExerciseHistory from "./ExerciseHistory.jsx";
 import ExercisePicker from "./ExercisePicker.jsx";
 import ExerciseSheet from "./ExerciseSheet.jsx";
+import GymSheet from "./GymSheet.jsx";
+import { loadAthleteGym, loadGymMarks, loadGyms, setAthleteGym } from "./gymApi.js";
+import { gymStatus } from "../../lib/gyms.js";
 import Band from "../../ui/Band.jsx";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import SwipeRow from "../../ui/SwipeRow.jsx";
 import useReorder from "../../ui/useReorder.js";
+import { keepTogether } from "../../ui/text.js";
 
 const STATUS = { draft: "Bozza", active: "Attiva", archived: "Archiviata" };
 const LETTERS = "ABCDEFGHIJ";
@@ -33,6 +39,10 @@ const newProgram = (athleteId, professionalId) => ({
 // Creatore di schede, rifatto il 5/12 sul modello delle app di allenamento per iPhone:
 // le sedute sono schede in alto, gli esercizi righe compatte da trascinare o scorrere,
 // ogni dettaglio si apre in un pannello. La scheda si salva dalla barra in basso.
+// Corpo libero dal catalogo; Ab roller sempre a corpo libero con resistenza (elastico), come deciso da Nave 10/12.
+const bodyweightOf = it => (/ab[ -]?roll/i.test(it.name || "") ? { bodyweight: true, resistance: true }
+  : { bodyweight: Boolean(it.bodyweight), resistance: false });
+
 export default function ProgramEditor({ embedded = false }) {
   const { id: athleteId } = useParams();
   const navigate = useNavigate();
@@ -49,7 +59,12 @@ export default function ProgramEditor({ embedded = false }) {
   const [si, setSi] = useState(0);
   const [editing, setEditing] = useState(null); // id dell'esercizio aperto
   const [picker, setPicker] = useState(null); // null | "add" | "replace"
-  const [sheet, setSheet] = useState(null); // null | "notes" | "session-notes" | "programs"
+  const [sheet, setSheet] = useState(null); // null | "notes" | "session-notes" | "programs" | "gym"
+  // Palestra dell'atleta (Nave 10/12): cosa c'è dove si allena, per scegliere gli esercizi possibili.
+  const [gyms, setGyms] = useState([]);
+  const [gymLink, setGymLink] = useState(null); // { id, gym_id } del collegamento con questo coach
+  const [marks, setMarks] = useState(null);
+  const gym = gyms.find(g => g.id === gymLink?.gym_id) || null;
 
   const loadList = async () => {
     const { data } = await supabase.from("programs").select("id, name, status, starts_on, updated_at")
@@ -65,11 +80,25 @@ export default function ProgramEditor({ embedded = false }) {
   useEffect(() => {
     supabase.from("profiles").select("id, full_name").eq("id", athleteId).maybeSingle().then(({ data }) => setAthlete(data));
     loadCatalog(actor.id).then(setCatalog).catch(() => {});
+    loadGyms(actor.id).then(setGyms).catch(() => {});
+    loadAthleteGym(athleteId, actor.id).then(setGymLink).catch(() => {});
     loadList().then(list => {
       const first = list.find(p => p.status === "active") || list[0];
       if (first) open(first.id);
     });
   }, [athleteId, actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setMarks(null);
+    if (gymLink?.gym_id) loadGymMarks(gymLink.gym_id).then(setMarks).catch(() => {});
+  }, [gymLink?.gym_id]);
+  const chooseGym = async gymId => {
+    if (!gymLink) return;
+    const before = gymLink;
+    setGymLink({ ...gymLink, gym_id: gymId }); setSheet(null);
+    try { await setAthleteGym(gymLink.id, gymId); } catch { setGymLink(before); setMessage("Non riesco a salvare la palestra. Riprova."); }
+  };
+  const missing = ex => gym && gymStatus(marks, ex.exercise_id) === "no";
 
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
   const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
@@ -132,15 +161,15 @@ export default function ProgramEditor({ embedded = false }) {
 
   const addPicked = (items, asSuperset) => updateExercises(list => {
     const added = items.map(it => ({
-      ...emptyExercise(), name: it.name, exercise_id: it.exercise_id, bodyweight: Boolean(it.bodyweight),
-      load: it.bodyweight ? "Corpo libero" : "",
+      ...emptyExercise(), name: it.name, exercise_id: it.exercise_id, ...bodyweightOf(it),
+      load: bodyweightOf(it).bodyweight ? "Corpo libero" : "",
     }));
     const all = [...list, ...added];
     const l = supersetLinks(list).concat(added.map((_, k) => asSuperset && k > 0));
     return relabel(all, l);
   });
   const replaceWith = ([it]) => updateExercises(list => list.map(e => (e.id === editing
-    ? { ...e, name: it.name, exercise_id: it.exercise_id, bodyweight: Boolean(it.bodyweight), video_url: "" } : e)));
+    ? { ...e, name: it.name, exercise_id: it.exercise_id, ...bodyweightOf(it), video_url: "" } : e)));
   const duplicateEx = id => updateExercises(list => {
     const i = list.findIndex(e => e.id === id);
     const copy = { ...structuredClone(list[i]), id: newId() };
@@ -167,7 +196,11 @@ export default function ProgramEditor({ embedded = false }) {
   ];
 
   const addSession = () => {
-    update(d => { d.sessions.push({ id: newId(), name: `Seduta ${LETTERS[d.sessions.length] || d.sessions.length + 1}`, notes: "", exercises: [] }); });
+    update(d => {
+      const id = newId();
+      d.sessions.push({ id, name: `Seduta ${LETTERS[d.sessions.length] || d.sessions.length + 1}`, notes: "", exercises: [] });
+      if (d.rotation?.length) d.rotation.push(id);
+    });
     setSi(draft.sessions.length);
   };
   const sessionMenu = [
@@ -175,8 +208,14 @@ export default function ProgramEditor({ embedded = false }) {
     { label: "Duplica seduta", icon: Copy, onSelect: () => { update(d => { const s = structuredClone(d.sessions[sIndex]); s.id = newId(); s.name = `${s.name} (copia)`; s.exercises = s.exercises.map(e => ({ ...e, id: newId() })); d.sessions.splice(sIndex + 1, 0, s); }); setSi(sIndex + 1); } },
     { label: "Sposta a sinistra", icon: ArrowUp, disabled: sIndex === 0, onSelect: () => { update(d => { d.sessions = moveItem(d.sessions, sIndex, sIndex - 1); }); setSi(sIndex - 1); } },
     { label: "Sposta a destra", icon: ArrowDown, disabled: !draft || sIndex === draft.sessions.length - 1, onSelect: () => { update(d => { d.sessions = moveItem(d.sessions, sIndex, sIndex + 1); }); setSi(sIndex + 1); } },
+    { label: "Ripeti nella settimana", hint: "La stessa seduta torna un altro giorno", icon: Repeat, onSelect: () => update(d => {
+      d.rotation = [...(d.rotation?.length ? d.rotation : d.sessions.map(x => x.id)), d.sessions[sIndex].id];
+    }) },
     "-",
-    { label: "Elimina seduta", icon: Trash2, danger: true, disabled: !draft || draft.sessions.length < 2, onSelect: () => { update(d => { d.sessions.splice(sIndex, 1); }); setSi(Math.max(0, sIndex - 1)); } },
+    { label: "Elimina seduta", icon: Trash2, danger: true, disabled: !draft || draft.sessions.length < 2, onSelect: () => { update(d => {
+      const [gone] = d.sessions.splice(sIndex, 1);
+      if (d.rotation) d.rotation = d.rotation.filter(id => id !== gone.id);
+    }); setSi(Math.max(0, sIndex - 1)); } },
   ];
   const programMenu = [
     programs?.length > 0 && { label: "Tutte le schede", hint: `${programs.length} per questo atleta`, icon: ListChecks, onSelect: () => setSheet("programs") },
@@ -187,6 +226,14 @@ export default function ProgramEditor({ embedded = false }) {
     !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
     !readOnly && draft && draft.status === "active" && { label: "Archivia", icon: Archive, onSelect: archive },
   ];
+
+  // Rotazione con sedute ripetute (Push lunedì e giovedì): giorno della settimana di ogni posto, se tornano i conti.
+  const rotation = useMemo(() => {
+    if (!draft) return { slots: [], days: [], repeats: false };
+    const slots = rotationSlots(draft.sessions.map((x, i) => ({ ...x, position: i })), draft);
+    const week = WEEK_ORDER.filter(d => draft.training_weekdays.includes(d));
+    return { slots, days: slots.length === week.length ? week : [], repeats: slots.length > draft.sessions.length };
+  }, [draft]);
 
   const statusPill = draft && <span className={`status-chip ${draft.status || "draft"}`}>{STATUS[draft.status] || "Bozza"}</span>;
   const head = embedded ? (
@@ -210,9 +257,12 @@ export default function ProgramEditor({ embedded = false }) {
       <div role="tablist" className="seg pe-tabs">
         <button type="button" role="tab" aria-selected={tab === "program"} className="seg-btn" onClick={() => setTab("program")}>Scheda</button>
         <button type="button" role="tab" aria-selected={tab === "history"} className="seg-btn" onClick={() => setTab("history")}>Sedute svolte</button>
+        <button type="button" role="tab" aria-selected={tab === "exercises"} className="seg-btn" onClick={() => setTab("exercises")}>Esercizi</button>
       </div>
 
-      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} /></div>}
+      {tab === "exercises" && <div className="hf-card"><ExerciseHistory athleteId={athleteId} /></div>}
+
+      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} deletable={!readOnly} /></div>}
 
       {tab === "program" && programs === undefined && <p className="muted">Caricamento…</p>}
       {tab === "program" && programs?.length === 0 && !draft && (
@@ -232,6 +282,16 @@ export default function ProgramEditor({ embedded = false }) {
               <label className="ios-label" htmlFor="p-name">Nome</label>
               <input id="p-name" className="ios-input strong" readOnly={readOnly} value={draft.name} onChange={e => update(d => { d.name = e.target.value; })} />
             </li>
+            {gymLink && (
+              <li>
+                <button type="button" className="ios-row" onClick={() => setSheet("gym")} disabled={readOnly}>
+                  <Dumbbell size={18} strokeWidth={1.75} className="pe-gym-icon" aria-hidden="true" />
+                  <span className="ios-label">Palestra<small>{gym ? [gym.city, "vale per tutte le schede"].filter(Boolean).join(" · ") : "Abbinala per vedere quali esercizi ci sono"}</small></span>
+                  <span className="ios-value">{gym ? gym.name : "Nessuna"}</span>
+                  {!readOnly && <ChevronRight size={18} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />}
+                </button>
+              </li>
+            )}
             <li className="ios-row stacked">
               <span className="ios-label">Giorni di allenamento<small>Le sedute si alternano in ordine; un giorno saltato slitta al successivo.</small></span>
               <div className="pe-days" role="group" aria-label="Giorni di allenamento">
@@ -246,6 +306,25 @@ export default function ProgramEditor({ embedded = false }) {
                 })}
               </div>
             </li>
+            {rotation.repeats && (
+              <li className="ios-row stacked">
+                <span className="ios-label">Ordine delle sedute<small>Una seduta che si ripete resta una sola: la modifichi una volta e vale per tutti i suoi giorni.</small></span>
+                <ol className="pe-rotation" aria-label="Ordine delle sedute">
+                  {rotation.slots.map((slot, i) => (
+                    <li key={`${slot.id}-${i}`} className="pe-rot">
+                      {rotation.days[i] != null && <small>{WEEKDAYS[rotation.days[i]].slice(0, 3)}</small>}
+                      <span>{slot.name}</span>
+                      {!readOnly && rotation.slots.filter(x => x.id === slot.id).length > 1 && (
+                        <button type="button" className="pe-rot-x" aria-label={`Togli ${slot.name} da questa posizione`}
+                          onClick={() => update(d => { d.rotation = rotation.slots.map(x => x.id).filter((_, j) => j !== i); })}>
+                          <X size={14} strokeWidth={2.25} aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </li>
+            )}
             <li>
               <button type="button" className="ios-row" onClick={() => setSheet("notes")}>
                 <span className="ios-label">Note per l'atleta<small>{draft.notes ? draft.notes.slice(0, 80) + (draft.notes.length > 80 ? "…" : "") : "Nessuna nota"}</small></span>
@@ -293,7 +372,8 @@ export default function ProgramEditor({ embedded = false }) {
                           {ex.group_label && <span className="pe-group">{ex.group_label}</span>}
                           <span className="pe-text">
                             <strong>{ex.name || "Esercizio senza nome"}</strong>
-                            <small>{exerciseSummary(ex)}</small>
+                            <small>{keepTogether(exerciseSummary(ex))}</small>
+                            {missing(ex) && <small className="pe-gym-miss"><TriangleAlert size={13} strokeWidth={2} aria-hidden="true" />Non c'è a {gym.name}</small>}
                             {(ex.notes || ex.film) && <small className="pe-extra">{[ex.notes, ex.film && `Filmare: ${ex.film}`].filter(Boolean).join(" · ")}</small>}
                           </span>
                         </button>
@@ -329,7 +409,7 @@ export default function ProgramEditor({ embedded = false }) {
         </>
       )}
 
-      <ExercisePicker open={picker !== null} catalog={catalog} multi={picker === "add"} title={picker === "replace" ? "Cambia esercizio" : "Aggiungi esercizi"}
+      <ExercisePicker open={picker !== null} catalog={catalog} gym={gym && { name: gym.name, marks }} multi={picker === "add"} title={picker === "replace" ? "Cambia esercizio" : "Aggiungi esercizi"}
         onClose={() => setPicker(null)} onPick={(items, ss) => (picker === "replace" ? replaceWith(items) : addPicked(items, ss))} />
 
       <ExerciseSheet key={editing || "none"} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
@@ -351,6 +431,8 @@ export default function ProgramEditor({ embedded = false }) {
           <button type="button" className="btn block" onClick={() => setSheet(null)}>Fatto</button>
         </div>
       </Sheet>
+      <GymSheet open={sheet === "gym"} onClose={() => setSheet(null)} ownerId={actor.id} gyms={gyms} currentId={gymLink?.gym_id || null}
+        athleteName={athlete?.full_name} onChoose={chooseGym} onChanged={() => loadGyms(actor.id).then(setGyms)} />
       <Sheet open={sheet === "programs"} onClose={() => setSheet(null)} title="Schede dell'atleta">
         <ul className="ios-group">
           {(programs || []).map(p => (

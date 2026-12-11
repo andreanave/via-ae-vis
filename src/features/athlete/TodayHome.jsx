@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Dumbbell, Moon, Send, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, Send, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { newId } from "../../lib/trainingOutbox.js";
-import { todayIso } from "../../lib/format.js";
+import { callName, todayIso } from "../../lib/format.js";
 import { addDays, formatNumber } from "../../lib/checkinMath.js";
 import { cellOf, shortValue } from "../../lib/dayReport.js";
 import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
 import { dayShortLabel } from "../../lib/fiber/planDay.js";
-import { eatenTotals } from "../../lib/dayPlan.js";
+import { dayOnlyTimes, eatenTotals } from "../../lib/dayPlan.js";
 import { useAthleteDay } from "./useAthleteDay.js";
 import ChangeDaySheet from "./ChangeDaySheet.jsx";
+import TodayTimesSheet from "./TodayTimesSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
@@ -19,7 +20,26 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT",
 
 // Video da caricare (revisione 6/12): esercizi con "Filma" nelle sedute fatte negli ultimi 14 giorni, finché
 // l'atleta non spunta di averlo mandato (un post "video" in chat, come dalla seduta). Anche per sedute passate.
-function useVideoReminders(athleteId, training) {
+// Nei giorni di allenamento compaiono già dal mattino, per la seduta prevista oggi (Nave 10/12).
+export const videoReminders = ({ training, sent, today, planned }) => {
+  if (!sent || !training?.program) return [];
+  const since = addDays(today, -14);
+  const exercises = Object.fromEntries((training.program.sessions || []).map(s => [s.id, s.exercises || []]));
+  const done = (training.workouts || [])
+    .filter(w => w.status === "done" && w.performed_on >= since)
+    .sort((a, b) => b.performed_on.localeCompare(a.performed_on))
+    .flatMap(w => (exercises[w.session_id] || []).filter(ex => ex.film).map(ex => ({ w, ex })));
+  // Seduta di oggi ancora da fare o in corso: la riga c'è da subito; finita la seduta resta la stessa voce.
+  const todayPlan = planned?.session && !done.some(x => x.w.performed_on === today && x.w.session_id === planned.session.id)
+    ? (planned.session.exercises || []).filter(ex => ex.film).map(ex => ({
+      w: planned.workout || { id: `oggi-${planned.session.id}`, session_id: planned.session.id, session_name: planned.session.name, performed_on: today, planned: true },
+      ex,
+    }))
+    : [];
+  return [...todayPlan, ...done].filter(({ w, ex }) => !sent.some(c => c.exercise === ex.name && c.day === w.performed_on));
+};
+
+function useVideoReminders(athleteId, training, planned) {
   const [sent, setSent] = useState(null);
   const [link, setLink] = useState(null);
   const [version, setVersion] = useState(0);
@@ -36,16 +56,7 @@ function useVideoReminders(athleteId, training) {
     }).catch(() => active && setSent([]));
     return () => { active = false; };
   }, [athleteId, version]);
-  const list = useMemo(() => {
-    if (!sent || !training?.program) return [];
-    const since = addDays(todayIso(), -14);
-    const exercises = Object.fromEntries((training.program.sessions || []).map(s => [s.id, s.exercises || []]));
-    return (training.workouts || [])
-      .filter(w => w.status === "done" && w.performed_on >= since)
-      .sort((a, b) => b.performed_on.localeCompare(a.performed_on))
-      .flatMap(w => (exercises[w.session_id] || []).filter(ex => ex.film).map(ex => ({ w, ex })))
-      .filter(({ w, ex }) => !sent.some(c => c.exercise === ex.name && c.day === w.performed_on));
-  }, [sent, training]);
+  const list = useMemo(() => videoReminders({ training, sent, today: todayIso(), planned }), [sent, training, planned]);
   const markSent = async ({ w, ex }) => {
     if (!link) return;
     const context = { type: "video", exercise: ex.name, session: w.session_name || "", day: w.performed_on, sets: "" };
@@ -64,7 +75,8 @@ export default function TodayHome() {
   const readOnly = actor.assisting;
   const a = useAthleteDay(actor.id);
   const [changing, setChanging] = useState(false);
-  const videos = useVideoReminders(actor.id, a.training);
+  const [moving, setMoving] = useState(false);
+  const videos = useVideoReminders(actor.id, a.training, a.trainingItem);
   const today = todayIso();
   const now = new Date();
   const dateLabel = `${now.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })} · ore ${now.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`;
@@ -93,12 +105,15 @@ export default function TodayHome() {
   ].filter(Boolean);
   const doneCount = todo.filter(x => x.done).length;
   const rest = t?.kind === "rest" || (!t && dayType?.training === false);
+  // Orario della seduta di oggi: quello spostato solo per oggi, se c'è, altrimenti quello di sempre.
+  const trainingAt = items.find(i => i.kind === "training")?.time || a.times?.training || null;
+  const movedToday = Object.keys(dayOnlyTimes(a.times, today)).length > 0;
 
   return (
     <section className="hf-page today-home">
       <header className="hf-band">
         <span className="hf-date">{dateLabel}</span>
-        <h1>{greeting()}{actor.fullName ? `, ${actor.fullName.split(" ")[0]}` : ""}</h1>
+        <h1>{greeting()}{callName(actor.fullName, actor.nickname) ? `, ${callName(actor.fullName, actor.nickname)}` : ""}</h1>
       </header>
 
       <div className="hf-cards">
@@ -118,7 +133,7 @@ export default function TodayHome() {
               <Link to={t?.to || "/allenamento"} className="today-day-col">
                 <small className="muted">{rest ? <Moon size={14} strokeWidth={1.75} aria-hidden="true" /> : <Dumbbell size={14} strokeWidth={1.75} aria-hidden="true" />} Allenamento</small>
                 <strong>{rest ? "Riposo" : (t?.label || "Allenamento").replace(/^Allenamento · /, "")}</strong>
-                <small className="muted">{t?.detail || (rest ? "Goditi il recupero" : a.times?.training ? `ore ${a.times.training}` : "Tocca per iniziare")}</small>
+                <small className="muted">{t?.detail || (rest ? "Goditi il recupero" : trainingAt ? `ore ${trainingAt}${movedToday ? " · solo oggi" : ""}` : "Tocca per iniziare")}</small>
               </Link>
             )}
             {a.plan && dayType && (
@@ -130,6 +145,12 @@ export default function TodayHome() {
               </Link>
             )}
           </div>
+          {/* Sempre a portata (Nave 8/12): anche dopo la seduta si spostano pasti, spuntini e integratori di oggi. */}
+          {!readOnly && (a.plan || program) && (
+            <button type="button" className="btn link today-move" onClick={() => setMoving(true)}>
+              <Clock size={16} strokeWidth={1.75} aria-hidden="true" />{movedToday ? "Orari di oggi · cambiati" : "Sposta gli orari di oggi"}
+            </button>
+          )}
           {a.loading && <p className="muted" style={{ margin: 0 }}>Caricamento…</p>}
         </section>
 
@@ -155,7 +176,7 @@ export default function TodayHome() {
                     <button type="button" className="today-check" disabled={readOnly || !videos.link}
                       aria-label={`Ho caricato il video di ${v.ex.name}`} onClick={() => videos.markSent(v)} />
                     <span className="hf-row-text"><strong>Video da caricare</strong>
-                      <small className="muted">{v.ex.name} · {v.w.session_name} di {v.w.performed_on === today ? "oggi" : shortDate(v.w.performed_on)}</small></span>
+                      <small className="muted">{v.ex.name} · {v.w.session_name} di {v.w.performed_on === today ? "oggi" : shortDate(v.w.performed_on)}{v.w.status !== "done" ? " · da filmare in seduta" : ""}</small></span>
                     {videos.link?.telegram_url && (
                       <a className="btn secondary sm" href={videos.link.telegram_url} target="_blank" rel="noreferrer"><Send size={16} strokeWidth={1.75} aria-hidden="true" />Apri</a>
                     )}
@@ -180,6 +201,9 @@ export default function TodayHome() {
         </nav>
       </div>
 
+      <TodayTimesSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={a.times || {}}
+        meals={dayType?.meals || []} items={items} content={a.plan?.content || null}
+        training={t?.kind === "training"} onChanged={a.reload} />
       <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={a.plan?.content || null}
         weekdays={program?.training_weekdays || []} overrides={a.training?.overrides || []} onChanged={a.reload} />
     </section>

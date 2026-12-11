@@ -22,18 +22,20 @@ afterEach(() => vi.useRealTimers());
 const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const deferred = () => { let open; const promise = new Promise(r => { open = r; }); return { promise, open }; };
 
-// Client con la stessa forma di supabase-js per upsert e delete. Ogni richiesta aspetta il "cancello":
+// Client con la stessa forma di supabase-js per upsert e delete. Come PostgREST, un invio di più righe usa
+// l'unione delle colonne e mette NULL dove una riga non ne ha una (Nave 8/12: seduta ferma su "invio in corso"). Ogni richiesta aspetta il "cancello":
 // così il test decide quale invio arriva per primo al server.
 const makeClient = gate => ({
   from: table => ({
     upsert: async rows => {
       await gate?.promise;
       try {
-        for (const r of [].concat(rows)) {
-          const cols = Object.keys(r);
+        const all = [].concat(rows);
+        const cols = [...new Set(all.flatMap(r => Object.keys(r)))];
+        for (const r of all) {
           await db.query(`insert into ${table} (${cols.join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")})
             on conflict (id) do update set ${cols.filter(c => c !== "id").map(c => `${c} = excluded.${c}`).join(", ")}`,
-          cols.map(c => r[c]));
+          cols.map(c => r[c] ?? null));
         }
         return { error: null };
       } catch (error) { return { error }; }
@@ -224,5 +226,41 @@ describe("seduta chiusa: la copia sul telefono si aggiorna subito", () => {
     expect(outbox.get(w)).toBeNull();
     const cached = outbox.cache().workouts.find(x => x.id === w);
     expect(cached.status).toBe("done");
+  });
+});
+
+describe("serie aggiunte insieme a quelle del programma (Nave 8/12)", () => {
+  it("un riscaldamento aggiunto non blocca l'invio delle altre serie", async () => {
+    const w = uuid(), a = uuid(), b = uuid();
+    const box = createOutbox(ATHLETE, memory());
+    box.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-12-08", status: "done" });
+    box.putSet(w, { id: a, set_index: 0, load: 80, reps: 8, done_at: "2026-12-08T12:10:00Z" });
+    box.putSet(w, { id: b, set_index: -1, load: 40, reps: 12, extra: true, kind: "warmup" });
+    const result = await box.flush(makeClient());
+    expect(result.failed).toBe(0);
+    expect(box.pendingCount()).toBe(0);
+    const rows = (await db.query("select id, extra, kind from set_logs where workout_id = $1 order by set_index", [w])).rows;
+    expect(rows).toEqual([{ id: b, extra: true, kind: "warmup" }, { id: a, extra: false, kind: "work" }]);
+  });
+});
+
+describe("seduta eliminata (Nave 10/12)", () => {
+  it("se il telefono la reinvia, il server la ignora e lei esce dalla coda e dal registro sul telefono", async () => {
+    const w = "30000000-0000-0000-0000-000000000001", s = "30000000-0000-0000-0000-000000000002";
+    const storage = memory();
+    const box = createOutbox(ATHLETE, storage);
+    box.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-12-09", status: "done" });
+    box.putSet(w, { id: s, set_index: 0, load: 60, reps: 10 });
+    await box.flush(makeClient());
+    // Eliminata (per esempio dal coach) mentre il telefono ne ha ancora una modifica da inviare.
+    box.putWorkout({ id: w, athlete_id: ATHLETE, performed_on: "2026-12-09", status: "done" });
+    box.putSet(w, { id: s, set_index: 0, load: 62.5, reps: 10 });
+    box.cache({ workouts: [{ id: w, performed_on: "2026-12-09" }], sets: [{ id: s, workout_id: w }] });
+    await db.query(`delete from workout_logs where id = $1`, [w]);
+    expect(await box.flush(makeClient())).toEqual({ sent: 1, failed: 0 });
+    expect((await db.query(`select id from workout_logs where id = $1`, [w])).rows).toHaveLength(0);
+    expect((await db.query(`select id from set_logs where id = $1`, [s])).rows).toHaveLength(0);
+    expect(box.get(w)).toBeNull();
+    expect(box.cache()).toEqual({ workouts: [], sets: [] });
   });
 });

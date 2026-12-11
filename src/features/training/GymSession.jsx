@@ -3,28 +3,60 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
-import { groupBlocks, previousSets, repsOutOfRange, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
+import { groupBlocks, previousSets, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
+import { progressionFor, repsCheck, repsGoal, rmMethod } from "../../lib/progression.js";
 import { unlockAudio, useWakeLock } from "../../lib/gymSignals.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
 import { useTrainingData } from "./useTrainingData.js";
-import RestTimer, { TimerSettingsButton, readRest, writeRest } from "./RestTimer.jsx";
+import RestTimer, { FreeTimerButton, TimerSettingsButton, readRest, writeRest } from "./RestTimer.jsx";
 import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
-import { exerciseRows } from "../../lib/programEdit.js";
+import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { todayIso } from "../../lib/format.js";
-import { ArrowLeft, ArrowRight, Check, Info, Pencil, PlayCircle, Video, X } from "lucide-react";
+import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
+import SetSwipe from "./SetSwipe.jsx";
+import useMinuteTick from "../../ui/useMinuteTick.js";
+import { setVolume } from "../../lib/monthReport.js";
+import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
+import { blockMethod, methodById } from "../../lib/trainingMethods.js";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
+// Ora "hh:mm" di un istante salvato, e lo stesso giorno con un'altra ora (per correggere inizio e fine).
+const hhmm = iso => { if (!iso) return ""; const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const withTime = (iso, day, value) => {
+  const [h, m] = value.split(":").map(Number);
+  const d = iso ? new Date(iso) : new Date(`${day}T12:00:00`);
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+};
+// Invio sul tastierino: passa al campo dopo (kg → rip. → serie dopo), come le frecce di Rep Count.
+const focusNext = e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const all = [...document.querySelectorAll(".gym .gym-input:not([readonly])")];
+  const next = all[all.indexOf(e.currentTarget) + 1];
+  if (next) next.focus(); else e.currentTarget.blur();
+};
 
 // Seduta in palestra: funziona senza rete, salva ogni serie sul telefono e la invia appena può.
+// "42 min" oppure "1 h 05": dall'inizio della seduta a ora (o alla fine, se è chiusa).
+function durationText(w) {
+  if (!w.started_at) return "—";
+  const end = w.finished_at ? new Date(w.finished_at) : new Date();
+  const min = Math.max(0, Math.round((end - new Date(w.started_at)) / 60000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}
+
 export default function GymSession() {
   const { workoutId } = useParams();
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
+  useMinuteTick(); // la durata in cima si aggiorna ogni minuto
   const { outbox } = data;
   const [entry, setEntry] = useState(() => outbox.get(workoutId));
   const [rest, setRestState] = useState(readRest);
@@ -32,8 +64,23 @@ export default function GymSession() {
   const [infoOpen, setInfoOpen] = useState({});
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [step, setStep] = useState(null);
+  // Proposte di aumento del carico accettate ("yes") o rifiutate ("no") in questa seduta, per esercizio.
+  const progKey = `vav.progressione.${workoutId}`;
+  const [progChoice, setProgChoiceState] = useState(() => { try { return JSON.parse(localStorage.getItem(progKey) || "{}"); } catch { return {}; } });
+  const setProgChoice = (exId, value) => setProgChoiceState(cur => {
+    const next = { ...cur, [exId]: value };
+    try { localStorage.setItem(progKey, JSON.stringify(next)); } catch { /* solo in memoria */ }
+    return next;
+  });
   const timer = useRef(null);
   const readOnly = actor.assisting || entry?.workout?.status === "done";
+  // La scheda Allenamento della barra riporta qui finché la seduta è aperta (Nave 10/12).
+  const wStatus = entry?.workout?.status;
+  useEffect(() => {
+    if (actor.assisting || !wStatus) return;
+    if (wStatus === "in_progress") writeActiveWorkout(actor.id, `/allenamento/seduta/${workoutId}`);
+    else if (readActiveWorkout(actor.id) === `/allenamento/seduta/${workoutId}`) writeActiveWorkout(actor.id, null);
+  }, [wStatus, workoutId, actor.id, actor.assisting]);
 
   // Seduta aperta su un altro dispositivo: la scarica e la mette nella coda locale.
   useEffect(() => {
@@ -73,12 +120,51 @@ export default function GymSession() {
   const w = entry.workout;
   const findIn = (sets, ex, i) => Object.values(sets || {}).find(s => !s.deleted && s.session_exercise_id === ex.id && s.set_index === i);
   const findSet = (ex, i) => findIn(entry.sets, ex, i);
+  const prevOf = ex => previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
+  // Valori proposti per una serie: quelli dell'ultima seduta, con l'aumento di carico se l'atleta l'ha accettato.
+  // Metodo RM (Nave 10/12): dalla seconda serie lo stesso peso della prima di oggi.
+  const propose = (ex, i, prev = prevOf(ex)) => {
+    const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+    const prog = progChoice[ex.id] === "yes" ? progressionFor(ex, prev) : null;
+    let load = prog?.loads[i] ?? sug.load;
+    if (rmMethod(ex) && i > 0 && i < ex.sets) {
+      const first = findSet(ex, 0);
+      const firstLoad = first?.load != null && first.load !== "" ? first.load : (prog?.loads[0] ?? suggestedSet(prev, 0, { bodyweight: ex.bodyweight }).load);
+      if (firstLoad != null) load = firstLoad;
+    }
+    return { load, reps: sug.reps, resistance: sug.resistance ?? null };
+  };
+  // Corpo libero con elastico (Nave 10/12): al posto della zavorra in kg si scrive la resistenza.
+  const usesResistance = ex => Boolean(ex.bodyweight && ex.resistance);
 
   const writeSet = (ex, i, patch) => {
     if (readOnly) return;
     // Parte dalla copia in coda, non da quella sullo schermo: può essere stata allineata al server.
     const current = findIn(outbox.get(workoutId)?.sets, ex, i);
     outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
+    setEntry(outbox.get(workoutId));
+    data.setPending(outbox.pendingCount());
+    scheduleSync();
+  };
+
+  // Serie aggiunte in seduta (7/12): oltre a quelle della scheda, allenanti o di riscaldamento. Il coach le vede.
+  const extrasOf = ex => Object.values(entry.sets || {}).filter(x => !x.deleted && x.session_exercise_id === ex.id && x.set_index >= ex.sets)
+    .sort((a, b) => a.set_index - b.set_index);
+  // Ordine delle righe (Nave 8/12): i riscaldamenti aggiunti in testa, poi le serie della scheda, poi le serie in più.
+  const rowsOf = ex => {
+    const extras = extrasOf(ex);
+    return [...extras.filter(x => x.kind === "warmup").map(x => x.set_index), ...Array.from({ length: ex.sets }, (_, i) => i),
+      ...extras.filter(x => x.kind !== "warmup").map(x => x.set_index)];
+  };
+  const addSet = (ex, kind = "work") => {
+    // Indice mai usato nella seduta, nemmeno da una serie tolta: sul server la riga tolta sparisce dopo.
+    const used = Object.values(outbox.get(workoutId)?.sets || {}).filter(x => x.session_exercise_id === ex.id).map(x => x.set_index);
+    const i = Math.max(ex.sets - 1, ...used) + 1;
+    writeSet(ex, i, { extra: true, kind });
+  };
+  const removeExtra = set => {
+    if (readOnly) return;
+    outbox.removeSet(workoutId, set.id);
     setEntry(outbox.get(workoutId));
     data.setPending(outbox.pendingCount());
     scheduleSync();
@@ -93,11 +179,13 @@ export default function GymSession() {
     const patch = { done_at: wasDone ? null : new Date().toISOString() };
     if (!wasDone) {
       unlockAudio();
-      const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
-      const suggested = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+      const suggested = propose(ex, i);
       // Un campo svuotato di proposito resta vuoto: la proposta vale solo per i campi mai toccati.
-      if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
+      // Con la resistenza niente kg: nemmeno quelli di una seduta di prima del cambio (non entrano nel volume).
+      if (usesResistance(ex)) patch.load = null;
+      else if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
       if (!current?.repsTouched && (current?.reps == null || current?.reps === "")) patch.reps = suggested.reps;
+      if (usesResistance(ex) && !current?.resistanceTouched && !current?.resistance && suggested.resistance) patch.resistance = suggested.resistance;
     }
     writeSet(ex, i, patch);
     // Dopo l'ultima serie si resta sull'esercizio (note, parere del coach): si va avanti con "Prossimo esercizio".
@@ -106,9 +194,10 @@ export default function GymSession() {
       if (rest?.setKey === key) setRest(null);
       return;
     }
-    // Nei jump set il recupero parte dopo l'ultimo esercizio del blocco.
+    // Superserie e drop meccanico: il recupero parte dopo l'ultimo esercizio del blocco. Jump set (documento di Nave 10/12):
+    // si recupera dopo ogni esercizio, ciascuno col suo recupero.
     const last = blockItems[blockItems.length - 1].id === ex.id;
-    if (!last) return;
+    if (!last && blockMethod(blockItems) !== "jump-set") return;
     const now = Date.now();
     setRest(ex.rest_seconds
       ? { endsAt: now + ex.rest_seconds * 1000, startedAt: now, label: ex.name, total: ex.rest_seconds, setKey: key }
@@ -116,11 +205,20 @@ export default function GymSession() {
   };
 
   const finish = async status => {
-    outbox.putWorkout({ id: workoutId, status, finished_at: new Date().toISOString() });
+    // La fine scritta a mano nella schermata di chiusura resta; altrimenti è adesso.
+    outbox.putWorkout({ id: workoutId, status, finished_at: outbox.get(workoutId)?.workout?.finished_at || new Date().toISOString() });
     setEntry(outbox.get(workoutId));
     setRest(null);
     await data.sync();
-    navigate("/allenamento", { replace: true });
+    // Seduta completata: il riepilogo motivante (Nave 10/12); saltata: si torna all'allenamento.
+    navigate(status === "done" ? `/allenamento/riepilogo/${workoutId}` : "/allenamento", { replace: true });
+  };
+
+  const saveTimes = patch => {
+    outbox.putWorkout({ id: workoutId, ...patch });
+    setEntry(outbox.get(workoutId));
+    data.setPending(outbox.pendingCount());
+    scheduleSync();
   };
 
   const saveNotes = notes => {
@@ -154,7 +252,8 @@ export default function GymSession() {
   };
 
   const doneCount = Object.values(entry.sets).filter(s => !s.deleted && s.done_at).length;
-  const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0);
+  const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0)
+    + Object.values(entry.sets).filter(s => !s.deleted && s.extra).length;
 
   // Un blocco alla volta (esercizio singolo o jump set), come nel design; l'ultimo passo è la chiusura.
   const blockDone = block => block.items.every(ex => Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)?.done_at).every(Boolean));
@@ -164,6 +263,11 @@ export default function GymSession() {
   const goTo = i => { setStep(i); setConfirmEnd(false); window.scrollTo({ top: 0 }); };
   // Prossima serie da registrare: nei jump set si alterna, serie 1 di A1, serie 1 di A2, poi serie 2...
   const nextSet = block && (() => {
+    // Prima i riscaldamenti aggiunti e non ancora fatti.
+    for (const ex of block.items) {
+      const warm = extrasOf(ex).find(x => x.kind === "warmup" && !x.done_at);
+      if (warm) return { ex, i: warm.set_index, warm: true };
+    }
     const rounds = Math.max(...block.items.map(ex => ex.sets));
     for (let i = 0; i < rounds; i++) for (const ex of block.items) if (i < ex.sets && !findSet(ex, i)?.done_at) return { ex, i };
     return null;
@@ -181,25 +285,31 @@ export default function GymSession() {
     if (!upcoming) return "fine della seduta";
     const { ex, i } = upcoming;
     const saved = findSet(ex, i);
-    const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
-    const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+    const sug = propose(ex, i);
     const load = saved?.load ?? sug.load;
     const reps = saved?.reps ?? sug.reps ?? setTarget(ex, i).reps;
     const values = [load != null && `${num(load)} kg`, reps !== "" && reps != null && `${reps}`].filter(Boolean).join(" × ");
     return `${ex.name} · serie ${i + 1}${values ? ` · ${values}` : ""}`;
   })();
   const status = data.offline ? "Offline, salvato" : data.pending ? "Salvataggio…" : "Salvato";
-  const restLabel = ex => ex.rest_seconds ? (ex.rest_seconds < 60 ? `${ex.rest_seconds} s` : `${Math.floor(ex.rest_seconds / 60)}:${String(ex.rest_seconds % 60).padStart(2, "0")}`) : "—";
 
   return (
+    <MethodInfoProvider>
     <section className="gym">
       <div className="gym-top">
         <Link to="/allenamento" className="round-btn" aria-label="Chiudi la seduta, le serie restano salvate"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
         <span className="eyebrow gym-where">{w.session_name} · {Math.min(current + 1, blocks.length)}/{blocks.length || 1}</span>
         <span className={`gym-status${data.offline ? " off" : ""}`} role="status"><span className="dot" aria-hidden="true" />{status}</span>
+        <FreeTimerButton onStart={setRest} running={Boolean(rest)} />
         <TimerSettingsButton />
       </div>
       <div className="progress thin" role="img" aria-label={`${doneCount} serie su ${totalSets}`}><span style={{ "--value": `${totalSets ? Math.round((doneCount / totalSets) * 100) : 0}%` }} /></div>
+      {/* Durata, volume e serie fatte, come in cima al registro di Hevy (Nave 10/12). */}
+      <dl className="gym-stats" aria-label="Seduta finora">
+        <div><dt>Durata</dt><dd className="num">{durationText(w)}</dd></div>
+        <div><dt>Volume</dt><dd className="num">{Math.round(Object.values(entry.sets).filter(s => !s.deleted && s.done_at && (s.kind || "work") === "work").reduce((t, s) => t + setVolume(s), 0)).toLocaleString("it-IT")} kg</dd></div>
+        <div><dt>Serie</dt><dd className="num">{doneCount}<span className="muted">/{totalSets}</span></dd></div>
+      </dl>
       {data.offline && <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync()} />}
       {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} />}
       {!session && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
@@ -224,12 +334,22 @@ export default function GymSession() {
         <div className={`gym-block${block.items.length > 1 ? " jump" : ""}`}>
           {block.items.length > 1 && (
             <div className="gym-jump-head">
-              <strong>Jump set {block.letter} · {block.items.length} esercizi</strong>
-              <span>{block.items.map(x => x.group_label || x.name).join(" → ")} · alterna, recupera alla fine del giro</span>
+              {(() => {
+                const kind = blockMethod(block.items);
+                const how = kind === "jump-set" ? "alterna, recupera dopo ogni esercizio" : kind === "superserie" ? "senza recupero tra gli esercizi, recupera alla fine del giro" : "secondo esercizio subito, con lo stesso carico";
+                return (
+                  <>
+                    <strong><MethodLink id={kind}>{methodById(kind).name}</MethodLink> {block.letter} · {block.items.length} esercizi</strong>
+                    <span>{block.items.map(x => x.group_label || x.name).join(" → ")} · {how}</span>
+                  </>
+                );
+              })()}
             </div>
           )}
           {block.items.map(ex => {
-            const prev = previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
+            const prev = prevOf(ex);
+            const prog = readOnly ? null : progressionFor(ex, prev);
+            const rm = rmMethod(ex);
             const info = catalog[ex.exercise_id];
             const video = ex.video_url || info?.video_url;
             return (
@@ -237,7 +357,8 @@ export default function GymSession() {
                 <div className="gym-ex-head">
                   {ex.group_label && <span className="num tag">{ex.group_label}</span>}
                   {/* Vocale 30/11: il video si apre toccando il nome dell'esercizio. */}
-                  <h1>{video ? <a className="ex-name-link" href={video} target="_blank" rel="noreferrer">{ex.name}<PlayCircle strokeWidth={1.5} aria-label="Guarda il video" /></a> : ex.name}</h1>
+                  {/* Il video si apre dal nome o da "Guarda la tecnica": niente seconda icona a fine titolo (Nave 10/12). */}
+                  <h1>{video ? <a className="ex-name-link" href={video} target="_blank" rel="noreferrer">{ex.name}</a> : ex.name}</h1>
                   {(video || info?.instructions) && (
                     <div className="gym-links">
                       {video && <a href={video} target="_blank" rel="noreferrer"><PlayCircle size={16} strokeWidth={1.5} aria-hidden="true" />Guarda la tecnica</a>}
@@ -256,11 +377,13 @@ export default function GymSession() {
                   const multi = rows.length > 1;
                   const join = f => rows.map(r => r[f] || "—").join(" / ");
                   return (
+                // L'approccio sempre per primo (Nave 10/12), poi serie, RIR, TUT e recupero.
                 <dl className="gym-spec">
-                  <div><dt>Serie</dt><dd className="num">{multi ? rows.map(r => `${r.sets}×${r.reps || "—"}`).join(" + ") : `${ex.sets}×${ex.reps || "—"}`}</dd></div>
-                  <div><dt>{ex.load ? "Approccio" : "TUT"}</dt><dd className="num">{ex.load || (multi ? join("tempo") : ex.tempo) || "—"}</dd></div>
-                  <div><dt>RIR</dt><dd className="num">{(multi ? join("rir") : ex.rir) || "—"}</dd></div>
-                  <div><dt>Recupero</dt><dd className="num">{restLabel(ex)}</dd></div>
+                  {ex.load && <div className="gym-spec-approach"><dt>Approccio</dt><dd><ApproachText text={ex.load} /></dd></div>}
+                  <div><dt><MethodLink id="volume">Serie</MethodLink></dt><dd className="num">{multi ? rows.map(r => `${r.sets}×${r.reps || "—"}`).join(" + ") : `${ex.sets}×${ex.reps || "—"}`}</dd></div>
+                  <div><dt><MethodLink id={/rpe/i.test(ex.rir || "") ? "rpe" : "rir"}>{/rpe/i.test(ex.rir || "") ? "RPE" : "RIR"}</MethodLink></dt><dd className="num">{(multi ? join("rir") : ex.rir) || "—"}</dd></div>
+                  <div><dt><MethodLink id="tut">TUT</MethodLink></dt><dd className="num">{(multi ? join("tempo") : ex.tempo) || "—"}</dd></div>
+                  <div><dt><MethodLink id="recupero">REC</MethodLink></dt><dd className="num">{restLabel(ex.rest_seconds) || "—"}</dd></div>
                 </dl>
                   );
                 })()}
@@ -276,7 +399,7 @@ export default function GymSession() {
                 {ex.warmup_sets > 0 && !ex.bodyweight && (() => {
                   // Carico allenante: quello scritto nella prima serie, altrimenti quello proposto dall'ultima seduta.
                   const first = findSet(ex, 0);
-                  const work = first?.load ?? suggestedSet(prev, 0, { bodyweight: ex.bodyweight }).load;
+                  const work = first?.load ?? propose(ex, 0, prev).load;
                   const saved = w.warmups?.[ex.id] || [];
                   const ramp = warmupSets(work, ex.warmup_sets);
                   // Righe già toccate o confermate restano come le ha lasciate l'atleta, anche se il carico allenante cambia.
@@ -317,45 +440,107 @@ export default function GymSession() {
                   );
                 })()}
 
+                {rm && (
+                  <p className="rm-hint muted">
+                    Serie target: stesso carico in tutte le serie, ognuna fino al cedimento (le ripetizioni scendono, va bene così).
+                    {rm.rm ? ` Si sale quando nella prima serie arrivi a ${rm.rm + 5}.` : ""}
+                  </p>
+                )}
+                {prog && (() => {
+                  const choice = progChoice[ex.id];
+                  const kg = v => `${num(v)} kg`;
+                  if (choice === "no") return (
+                    <p className="prog-done muted">Carico della volta scorsa. <button type="button" className="btn link" onClick={() => setProgChoice(ex.id, "yes")}>Usa {kg(prog.to)}</button></p>
+                  );
+                  if (choice === "yes") return (
+                    <p className="prog-done muted"><ArrowUp size={14} strokeWidth={2} aria-hidden="true" />Carico aumentato a {kg(prog.to)}. <button type="button" className="btn link" onClick={() => setProgChoice(ex.id, "no")}>Torna a {kg(prog.from)}</button></p>
+                  );
+                  return (
+                    <div className="prog-card" role="note" aria-label={`Proposta: ${kg(prog.to)}`}>
+                      <span className="prog-icon" aria-hidden="true"><ArrowUp size={18} strokeWidth={2} /></span>
+                      <div className="prog-text">
+                        <strong>Prova {kg(prog.to)} <span className="num">(+{num(prog.step)})</span>{prog.partial ? ` nella serie ${Object.keys(prog.loads).map(n => Number(n) + 1).join(" e ")}` : ""}</strong>
+                        <span>{prog.reason}</span>
+                      </div>
+                      <div className="prog-actions">
+                        <button type="button" className="btn sm" onClick={() => setProgChoice(ex.id, "yes")}>Usa {kg(prog.to)}</button>
+                        <button type="button" className="btn ghost sm" onClick={() => setProgChoice(ex.id, "no")}>Tengo {kg(prog.from)}</button>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
-                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
-                  {Array.from({ length: ex.sets }, (_, i) => {
+                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
+                  {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
-                    const target = setTarget(ex, i);
+                    const extra = i >= ex.sets;
+                    const warm = extra && s?.kind === "warmup";
+                    // Numero della serie contando solo quelle allenanti: i riscaldamenti hanno la "R".
+                    const pos = all.filter(j => !(j >= ex.sets && findSet(ex, j)?.kind === "warmup")).indexOf(i);
+                    const setName = warm ? "Riscaldamento" : `Serie ${pos + 1}`;
+                    // Il riscaldamento non ha obiettivi della scheda: niente avvisi su ripetizioni, RIR o TUT.
+                    const target = warm ? { reps: "", load: "", rir: "", note: "", tempo: "" } : setTarget(ex, i);
                     const prevSet = prev?.sets.find(p => p.set_index === i);
-                    const sug = suggestedSet(prev, i, { bodyweight: ex.bodyweight });
+                    const sug = propose(ex, i, prev);
                     const id = `set-${ex.id}-${i}`;
                     const done = Boolean(s?.done_at);
                     const isNext = nextSet && nextSet.ex.id === ex.id && nextSet.i === i;
                     // Finché l'atleta non scrive, i campi mostrano i valori proposti dall'ultima seduta.
                     const loadSaved = s?.loadText ?? num(s?.load);
                     const loadSuggested = !done && !readOnly && !s?.loadTouched && loadSaved === "" && sug.load != null;
+                    const resistSuggested = usesResistance(ex) && !done && !readOnly && !s?.resistanceTouched && !s?.resistance && Boolean(sug.resistance);
                     const repsSuggested = !done && !readOnly && !s?.repsTouched && s?.reps == null && sug.reps != null;
-                    const outOfRange = repsOutOfRange(s?.reps, target.reps);
+                    const outOfRange = warm ? null : repsCheck(ex, i, s?.reps);
+                    const goal = warm ? "" : repsGoal(ex, i);
                     return (
-                      <div key={i} className={`set${done ? " done" : ""}${isNext ? " next" : ""}`}>
+                      <div key={i} className={`set${done ? " done" : ""}${isNext ? " next" : ""}${extra ? " extra" : ""}${warm ? " warm" : ""}`}>
+                        <SetSwipe done={done} disabled={readOnly} onToggle={() => complete(ex, i, block.items)}>
                         <div className="set-row">
-                          <span className="num set-n">{i + 1}</span>
-                          <span className="num set-prev">{prevSet ? `${num(prevSet.load) || "0"} × ${prevSet.reps ?? "—"}` : "—"}</span>
+                          <span className="num set-n" title={extra ? (warm ? "Riscaldamento aggiunto" : "Serie aggiunta") : undefined}>{warm ? "R" : pos + 1}</span>
+                          <span className="num set-prev">{prevSet ? `${usesResistance(ex) ? prevSet.resistance || "—" : num(prevSet.load) || "0"} × ${prevSet.reps ?? "—"}` : "—"}</span>
+                          {usesResistance(ex) ? (
+                            <input id={`${id}-load`} className={`input gym-input gym-resist${resistSuggested ? " suggested" : ""}`} readOnly={readOnly} maxLength={60}
+                              aria-label={`Resistenza serie ${i + 1}, per esempio elastico giallo 5 kg${resistSuggested ? ", proposta dall'ultima seduta" : ""}`}
+                              placeholder="es. giallo"
+                              value={resistSuggested ? sug.resistance : s?.resistance ?? ""}
+                              enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
+                              onChange={e => writeSet(ex, i, { resistanceTouched: true, resistance: e.target.value.trim() ? e.target.value : null, load: null })} />
+                          ) : (
                           <input id={`${id}-load`} className={`input gym-input${loadSuggested ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
                             aria-label={`${ex.bodyweight ? "Zavorra" : "Carico"} serie ${i + 1} in kg${loadSuggested ? ", proposto dall'ultima seduta" : ""}`}
-                            placeholder={ex.bodyweight ? "0" : target.load || "–"}
+                            placeholder={ex.bodyweight ? "0" : (warm ? "" : ex.set_details?.[i]?.load) || "–"}
                             value={loadSuggested ? num(sug.load) : loadSaved}
-                            onFocus={e => e.target.select()}
+                            enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
+                          )}
                           <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
-                            aria-label={`Ripetizioni serie ${i + 1}${target.reps ? `, obiettivo ${target.reps}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
+                            aria-label={`Ripetizioni serie ${i + 1}${goal === "max" ? ", più che puoi con lo stesso peso" : goal ? `, obiettivo ${goal}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
                             aria-describedby={outOfRange ? `${id}-warn` : undefined}
-                            placeholder={target.reps || "–"}
+                            placeholder={goal || "–"}
                             value={repsSuggested ? String(sug.reps) : s?.reps ?? ""}
-                            onFocus={e => e.target.select()}
+                            enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { repsTouched: true, reps: v === "" ? null : Number(v) }); }} />
                           <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}
-                            aria-label={`Serie ${i + 1} ${done ? "fatta, tocca per annullare" : "da fare, segna come fatta"}`}
+                            aria-label={`${setName} ${done ? "fatta, tocca per annullare" : "da fare, segna come fatta"}`}
                             onClick={() => complete(ex, i, block.items)}>
                             <Check size={22} strokeWidth={done ? 2 : 1.5} aria-hidden="true" />
                           </button>
                         </div>
+                        </SetSwipe>
+                        {extra && !readOnly && (
+                          <div className="set-extra">
+                            <div className="seg" role="radiogroup" aria-label={`Tipo: ${setName.toLowerCase()} aggiunta`}>
+                              {[["work", "Allenante"], ["warmup", "Riscaldamento"]].map(([k, label]) => (
+                                <button key={k} type="button" role="radio" className="seg-btn" aria-checked={(s?.kind || "work") === k} aria-selected={(s?.kind || "work") === k}
+                                  onClick={() => writeSet(ex, i, { kind: k })}>{label}</button>
+                              ))}
+                            </div>
+                            <button type="button" className="icon-btn" aria-label={`Togli ${warm ? "il riscaldamento aggiunto" : `la serie aggiunta ${pos + 1}`}`} onClick={() => removeExtra(s)}>
+                              <Trash2 size={18} strokeWidth={1.5} aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
+                        {extra && readOnly && <span className="muted hint set-extra-tag">{warm ? "Riscaldamento aggiunto in seduta" : "Serie aggiunta in seduta"}</span>}
                         {outOfRange && (
                           <p id={`${id}-warn`} className="set-warn" role="status">
                             {outOfRange === "low" ? `Sotto il minimo prescritto (${target.reps}).` : `Sopra il massimo prescritto (${target.reps}).`} Resta salvato il numero che hai scritto.
@@ -373,13 +558,23 @@ export default function GymSession() {
                     );
                   })}
                 </div>
+                {!readOnly && (
+                  <div className="add-set-row">
+                    <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex, "warmup")}>
+                      <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Riscaldamento
+                    </button>
+                    <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex)}>
+                      <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Serie
+                    </button>
+                  </div>
+                )}
 
                 {(() => {
                   const note = w.exercise_notes?.[ex.id] || "";
                   const nid = `exnote-${ex.id}`;
                   if (actor.assisting && !note) return null;
-                  const setsText = Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)).filter(x => x?.done_at)
-                    .map(x => `${num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
+                  const setsText = [...Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)), ...extrasOf(ex)].filter(x => x?.done_at && x.kind !== "warmup")
+                    .map(x => `${x.resistance || num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
                   const ask = !actor.assisting && (<>
                     <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />
                     {ex.film && <VideoSent athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />}
@@ -418,6 +613,19 @@ export default function GymSession() {
             <span className="eyebrow">Fine seduta · {doneCount}/{totalSets} serie</span>
             <h1>{w.session_name}</h1>
           </div>
+          <div className="gym-times" role="group" aria-label="Orari della seduta">
+            <label className="field">
+              <span className="eyebrow">Inizio</span>
+              <input type="time" className="input num" readOnly={readOnly} value={hhmm(w.started_at)}
+                onChange={e => e.target.value && saveTimes({ started_at: withTime(w.started_at, w.performed_on, e.target.value) })} />
+            </label>
+            <label className="field">
+              <span className="eyebrow">Fine</span>
+              <input type="time" className="input num" readOnly={readOnly} value={hhmm(w.finished_at)} placeholder="quando termini"
+                onChange={e => e.target.value && saveTimes({ finished_at: withTime(w.finished_at || w.started_at, w.performed_on, e.target.value) })} />
+            </label>
+            {!readOnly && <p className="muted hint">L'inizio è quando hai avviato la seduta, la fine si segna da sola quando la termini. Se te ne sei dimenticato, correggile qui.</p>}
+          </div>
           <div className="qfield field">
             <label htmlFor="w-notes">Note sulla seduta</label>
             <textarea id="w-notes" className="input" rows={4} readOnly={readOnly}
@@ -434,7 +642,7 @@ export default function GymSession() {
         </div>
       )}
 
-      <nav className="gym-steps" aria-label="Esercizi della seduta">
+      <nav className="gym-pager" aria-label="Esercizio precedente o successivo">
         <button type="button" className="btn ghost" disabled={current === 0} onClick={() => goTo(current - 1)}>
           <ArrowLeft size={18} strokeWidth={1.5} aria-hidden="true" />Precedente
         </button>
@@ -449,12 +657,13 @@ export default function GymSession() {
         <RestTimer rest={rest} onChange={setRest} next={upcomingText} />
         {block && !readOnly && (nextSet
           ? <button type="button" className="btn lg block" onClick={() => complete(nextSet.ex, nextSet.i, block.items)}>
-              Registra serie {nextSet.i + 1}{block.items.length > 1 ? ` · ${nextSet.ex.group_label || nextSet.ex.name}` : ""}
+              {nextSet.warm ? "Registra il riscaldamento" : `Registra serie ${nextSet.i + 1}`}{block.items.length > 1 ? ` · ${nextSet.ex.group_label || nextSet.ex.name}` : ""}
             </button>
           : <button type="button" className="btn lg block" onClick={() => goTo(current + 1)}>
               {current + 1 < blocks.length ? "Prossimo esercizio" : "Vai alla fine della seduta"}<ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>)}
       </div>
     </section>
+    </MethodInfoProvider>
   );
 }

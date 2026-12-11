@@ -2,6 +2,23 @@
 -- Li applica .github/workflows/seed.yml quando questo file cambia su main.
 -- Si può rieseguire: gli identificativi sono fissi e ogni inserimento salta le righe già presenti.
 -- Le date sono relative al giorno in cui gira lo script.
+
+-- Account rinominati il 7/12 (richiesta di Nave): atleta@test.it diventa nave@test.it, comune@test.it diventa
+-- vals@test.it. Gira prima di tutto il resto, così i blocchi sotto trovano gli account con l'indirizzo nuovo
+-- invece di crearne dei doppioni. Stesso id: dieta, scheda, Report e chat restano dove sono.
+do $rinomina$
+declare
+  r record;
+begin
+  for r in select * from (values ('atleta@test.it', 'nave@test.it'), ('comune@test.it', 'vals@test.it')) v(old_email, new_email) loop
+    if exists (select 1 from auth.users where email = r.new_email) then continue; end if;
+    update auth.identities set identity_data = identity_data || jsonb_build_object('email', r.new_email)
+    where provider = 'email' and user_id = (select id from auth.users where email = r.old_email);
+    update auth.users set email = r.new_email, updated_at = now() where email = r.old_email;
+  end loop;
+end;
+$rinomina$;
+
 do $seed$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
@@ -37,7 +54,7 @@ begin
   -- weight/trend: peso iniziale e variazione al giorno; skip: quota di giorni senza check-in;
   -- factor: carichi rispetto alla scheda; last_weeks: settimane confermate (le più recenti possono mancare).
   for ath in select * from (values
-    ('atleta@test.it',        'Nave Test',    array['training','nutrition','checkin'], 82.8, -0.04, 0.10, 1.00, 5, 'Lavora in ufficio, si allena la sera. Gomito destro da monitorare sui curl. Preferisce pranzi veloci.'),
+    ('nave@test.it',        'Andrea Navetta',  array['training','nutrition','checkin'], 82.8, -0.04, 0.10, 1.00, 5, 'Lavora in ufficio, si allena la sera. Gomito destro da monitorare sui curl. Preferisce pranzi veloci.'),
     ('giulia.bassi@test.it',  'Giulia Bassi', array['training','checkin'],             61.6, -0.02, 0.08, 0.55, 5, 'Ex pallavolista. Obiettivo: forza sui fondamentali, mantenere il peso. Ginocchio sinistro operato nel 2022.'),
     ('marco.riva@test.it',    'Marco Riva',   array['training','nutrition','checkin'], 87.5,  0.03, 0.05, 1.15, 5, 'Fase di massa pulita fino a febbraio. Turni in ospedale: allenamenti spesso al mattino.'),
     ('sara.lodi@test.it',     'Sara Lodi',    array['training','checkin'],             58.2, -0.01, 0.15, 0.60, 4, 'Corre 2 volte a settimana oltre ai pesi. Allergia alla frutta a guscio.'),
@@ -89,6 +106,9 @@ begin
     update public.checkin_settings set config = jsonb_set(config, '{evening}', coalesce(config->'evening', '[]'::jsonb) || '["gut_notes","nutrition_notes"]'::jsonb)
     where athlete_id = a and not coalesce(config->'evening', '[]'::jsonb) ? 'nutrition_notes';
 
+    -- Nave Test dal 7/12 si allena e compila il Report davvero: niente storico finto (vedi il blocco $navetest$ in fondo).
+    continue when ath.email = 'nave@test.it';
+
     -- Check-in giornalieri delle ultime 6 settimane (oggi solo il mattino).
     for i in 0..41 loop
       d := current_date - i;
@@ -128,7 +148,7 @@ begin
       select id into prog from public.programs where athlete_id = a and status = 'active' limit 1;
       if prog is null then
         select p.id into src_program from public.programs p join auth.users u on u.id = p.athlete_id
-          where u.email = 'atleta@test.it' and p.status = 'active' limit 1;
+          where u.email = 'nave@test.it' and p.status = 'active' limit 1;
         if src_program is not null then
           prog := md5('seed:program:' || a)::uuid;
           insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on, created_at)
@@ -231,7 +251,7 @@ begin
                                     when 'Luca Ferri' then 'Questa settimana sono stato fuori per lavoro, posso mandare il check-in lunedì?'
                                     else 'Ok, grazie!' end, interval '20 hours', ath.full_name in ('Giulia Bassi', 'Luca Ferri'))
     ) m(n, from_coach, body, ago, unread)
-    where link is not null and ath.email <> 'atleta@test.it'
+    where link is not null and ath.email <> 'nave@test.it'
     on conflict do nothing;
   end loop;
 
@@ -240,7 +260,7 @@ begin
   select md5('seed:comment:' || w.id)::uuid, w.id, coach, 'weight', 'comment',
     'Peso in calo regolare, ottimo. Teniamo così anche la prossima settimana.', w.confirmed_at + interval '14 hours'
   from public.weekly_checkins w join auth.users u on u.id = w.athlete_id
-  where u.email = 'atleta@test.it' and w.week_end = cur_end - 7
+  where u.email = 'nave@test.it' and w.week_end = cur_end - 7
   on conflict do nothing;
   insert into public.checkin_comments (id, weekly_checkin_id, author_id, field_key, kind, body, created_at)
   select md5('seed:question:' || w.id)::uuid, w.id, coach, 'sleep_hours', 'question',
@@ -254,7 +274,7 @@ begin
   select md5('seed:task:' || t.title)::uuid, coach, (select id from auth.users where email = t.email), t.title,
     current_date + t.due, case when t.done then now() - interval '1 day' end, now() - interval '5 days'
   from (values
-    ('atleta@test.it', 'Rivedere il pranzo dei giorni di riposo', 1, false),
+    ('nave@test.it', 'Rivedere il pranzo dei giorni di riposo', 1, false),
     ('giulia.bassi@test.it', 'Preparare la scheda del blocco 2', 3, false),
     ('luca.ferri@test.it', 'Sentire Luca per i check-in mancanti', -1, false),
     ('marco.riva@test.it', 'Aumentare le kcal di 150 nei giorni di allenamento', 5, false),
@@ -303,12 +323,6 @@ begin
   cross join lateral (select case n.kind when 'message' then '/messaggi/' || x.lid else '/atleti/' || x.aid end link) y
   where not exists (select 1 from public.notifications o where o.recipient_id = coach and o.title = n.title and o.link = y.link);
 
-  insert into public.notifications (recipient_id, kind, title, body, link, created_at)
-  select u.id, 'checkin_comment', 'Rugge (test) ha commentato il tuo check-in',
-    'Peso in calo regolare, ottimo. Teniamo così anche la prossima settimana.', '/settimanale?settimana=' || (cur_end - 7), now() - interval '5 days'
-  from auth.users u where u.email = 'atleta@test.it'
-    and not exists (select 1 from public.notifications o where o.recipient_id = u.id and o.kind = 'checkin_comment');
-
   alter table public.weekly_checkins enable trigger weekly_notify;
   alter table public.checkin_comments enable trigger checkin_comment_notify;
   alter table public.messages enable trigger messages_notify;
@@ -324,20 +338,20 @@ select cl.athlete_id, cl.professional_id, 'Piano alimentare (prova)', 1, current
 from public.care_links cl
 join auth.users u on u.id = cl.athlete_id
 where cl.status = 'active' and 'nutrition' = any(cl.modules)
-  and u.email like '%@test.it' and u.email not in ('atleta@test.it', 'comune@test.it')
+  and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
   and not exists (select 1 from public.nutrition_plans np where np.athlete_id = cl.athlete_id);
 
 
--- Diario dei pasti degli ultimi 6 giorni per gli atleti di prova con un piano attivo.
--- I pasti e le alternative si leggono dal piano già nel database (per Nave Test è il suo,
--- importato dal PDF): qui non c'è nessun dato della dieta. Qualche pasto saltato e qualche nota
+-- Diario dei pasti degli ultimi 6 giorni per gli atleti di prova con un piano attivo (non Nave Test, che dal 7/12
+-- usa l'app davvero, né Valentina Test). I pasti e le alternative si leggono dal piano già nel database:
+-- qui non c'è nessun dato della dieta. Qualche pasto saltato e qualche nota
 -- per il coach. Senza notifiche, per non riempire la campanella del coach.
 alter table public.meal_logs disable trigger meal_note_notify;
 
 with ath as (
   select np.athlete_id, np.id plan_id, np.content
   from public.nutrition_plans np join auth.users u on u.id = np.athlete_id
-  where np.status = 'active' and u.email like '%@test.it' and u.email <> 'comune@test.it'
+  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
 ), days as (
   select a.*, d::date as day,
     coalesce(
@@ -379,7 +393,7 @@ from public.nutrition_plans np
 join auth.users u on u.id = np.athlete_id
 cross join generate_series(current_date - 6, current_date - 1, interval '1 day') d
 cross join lateral jsonb_array_elements(coalesce(np.content->'supplements', '[]')) s
-where np.status = 'active' and u.email like '%@test.it' and u.email <> 'comune@test.it'
+where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
   and abs(hashtext(np.athlete_id::text || d::text || (s->>'name'))) % 6 <> 0
 on conflict (athlete_id, day, kind, item_key) do nothing;
 
@@ -395,38 +409,38 @@ begin
     select u.id, y.food_key, y.method, y.factor, y.samples, y.raw, y.cooked, now() - interval '3 days'
     from auth.users u
     cross join (values ('riso basmati', 'bollito', 2.65, 2, 270, 715), ('petto pollo', 'piastra', 0.72, 3, 450, 324)) y(food_key, method, factor, samples, raw, cooked)
-    where u.email like '%@test.it' and u.email <> 'comune@test.it' and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
+    where u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
     on conflict (athlete_id, food_key, method) do nothing
   $q$;
 end;
 $kitchen$;
 
 
--- Valentina Test (comune@test.it), seguita da Rugge solo per alimentazione e check-in: niente Allenamento.
+-- Valentina Navetta «Vals» (vals@test.it, prima comune@test.it), seguita da Rugge solo per alimentazione e check-in: niente Allenamento.
 -- Account per le prove di Nave: parte vuoto (nessuno storico finto, nessun piano finto); il piano alimentare
 -- lo importa il coach dall'app. Qui c'è solo l'impronta bcrypt della password, mai la password in chiaro.
 do $valentina$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
   luca uuid := (select id from auth.users where email = 'luca.ferri@test.it');
-  a uuid := md5('seed:user:comune@test.it')::uuid;
+  a uuid := md5('seed:user:vals@test.it')::uuid;
   s uuid;
 begin
   if coach is null then return; end if;
   select studio_id into s from public.studio_members where profile_id = coach and role = 'owner' limit 1;
-  if not exists (select 1 from auth.users where email = 'comune@test.it') then
+  if not exists (select 1 from auth.users where email = 'vals@test.it') then
     insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
       email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
-    values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', 'comune@test.it',
-      '$2a$10$VNOccZwMfkDaDeHl/piueuW42nLSm1t3spgERAN.bQfjIqnEvgE3a', now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      jsonb_build_object('full_name', 'Valentina Test'), now(), now(), '', '', '', '', '', '', '', '');
+    values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', 'vals@test.it',
+      '$2a$10$00i/tL.QSuIKmqqYX2Dyaewj8L3y/f3slaIH7J0Z.4ubjSZTqaa5a', now(), '{"provider":"email","providers":["email"]}'::jsonb,
+      jsonb_build_object('full_name', 'Valentina Navetta'), now(), now(), '', '', '', '', '', '', '', '');
     insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
-    values (a::text, a, jsonb_build_object('sub', a::text, 'email', 'comune@test.it', 'email_verified', true), 'email', now(), now(), now());
-    insert into public.profiles (id, full_name) values (a, 'Valentina Test') on conflict (id) do nothing;
-    update public.profiles set full_name = 'Valentina Test', role = 'athlete' where id = a;
+    values (a::text, a, jsonb_build_object('sub', a::text, 'email', 'vals@test.it', 'email_verified', true), 'email', now(), now(), now());
+    insert into public.profiles (id, full_name) values (a, 'Valentina Navetta') on conflict (id) do nothing;
+    update public.profiles set full_name = 'Valentina Navetta', role = 'athlete' where id = a;
   end if;
-  select id into a from auth.users where email = 'comune@test.it';
+  select id into a from auth.users where email = 'vals@test.it';
   if s is not null then
     insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
   end if;
@@ -448,3 +462,326 @@ begin
       where coalesce(w->>'key', w #>> '{}') in ('training_enjoyment', 'workouts_done', 'workouts_comment')));
 end;
 $valentina$;
+
+-- Andrea Navetta «Nave» (nave@test.it, prima atleta@test.it, «Nave Test») riparte da zero il 7/12 con le sue 4 sedute vere (Upper 1, Lower 1, Upper 2, Lower 2),
+-- copiate dalle sue schermate. Toglie lo storico prima del 7/12 (Report, settimanali, sedute, diario pasti, cucina,
+-- salute, cambi di giorno vecchi); restano il piano alimentare, la chat, gli appuntamenti e quello inserito dal 7/12.
+-- Gira una volta sola: se la scheda Upper / Lower c'è già non fa niente.
+do $navetest$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  a uuid := (select id from auth.users where email = 'nave@test.it');
+  prog uuid := md5('seed:nave:upper-lower')::uuid;
+  cutoff date := date '2026-12-07';
+  wdays int[];
+begin
+  if coach is null or a is null then return; end if;
+  if exists (select 1 from public.programs where id = prog) then return; end if;
+  wdays := coalesce((select training_weekdays from public.programs where athlete_id = a and status = 'active' limit 1), array[1, 2, 4, 6]);
+
+  delete from public.workout_logs where athlete_id = a and performed_on < cutoff;
+  delete from public.programs where athlete_id = a;
+  delete from public.schedule_overrides where athlete_id = a and day <> cutoff;
+  delete from public.daily_entries where athlete_id = a and day < cutoff;
+  delete from public.weekly_checkins where athlete_id = a and week_end < cutoff;
+  delete from public.meal_logs where athlete_id = a and day < cutoff;
+  delete from public.health_daily where athlete_id = a and day < cutoff;
+  delete from public.health_samples where athlete_id = a and day < cutoff;
+  delete from public.cooking_logs where athlete_id = a and created_at < cutoff;
+  delete from public.meal_preps where athlete_id = a and created_at < cutoff;
+  delete from public.shopping_lists where athlete_id = a and created_at < cutoff;
+  delete from public.food_yields where athlete_id = a and updated_at < cutoff;
+  delete from public.notifications where recipient_id = a and kind = 'checkin_comment' and created_at < cutoff;
+
+  -- Esercizi nel catalogo di Rugge, con gruppo muscolare e video (link controllati uno per uno).
+  insert into public.exercises (id, owner_id, name, instructions, video_url, bodyweight, muscle_group)
+  select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', e.video, e.bw, e.mg
+  from (values
+    ('Scott-curl unilaterale con manubrio', 'https://youtube.com/shorts/9MYDPPbsAAI', false, 'Bicipiti'),
+    ('Alzate laterali su panca ai cavi doppi', 'https://youtube.com/shorts/l7adlq7fIps', false, 'Deltoidi'),
+    ('Seal-row con bilanciere sagomato', null, false, 'Upper-back'),
+    ('Spinte su panca 30° con manubri', 'https://youtu.be/qY4hlQn5Dak', false, 'Pettorali'),
+    ('Pull-down sagittale unilaterale con maniglia', 'https://youtu.be/tffImWNPrOs', false, 'Dorsali'),
+    ('Crunch al cavo', 'https://youtube.com/shorts/1o2g5SZd6Gs', false, 'Addominali'),
+    ('Flesso-estensione spinale alla panca romana', 'https://youtube.com/shorts/zNhG70AyEAw', false, 'Erettori spinali'),
+    ('Push-down su panca al cavo', 'https://youtube.com/shorts/G3O2wUrihQU', false, 'Tricipiti'),
+    ('French-press al cavo', null, false, 'Tricipiti'),
+    ('Plank', 'https://youtu.be/KyClvRbkf3M', true, 'Core'),
+    ('Calf-raise alla leg-press orizzontale', 'https://youtu.be/YEi_UUE52-I', false, 'Polpacci'),
+    ('Leg-curl sdraiata', null, false, 'Ischiocrurali'),
+    ('Hip-hinge alla panca romana', 'https://youtu.be/lNig-XSIo8Q', false, 'Glutei'),
+    ('Adductor machine', null, false, 'Adduttori coscia'),
+    ('Squat bulgaro al multipower', null, false, 'Quadricipiti'),
+    ('Curl unilaterale con maniglia al cavo alto', 'https://youtube.com/shorts/m1H-5h76YqI', false, 'Bicipiti'),
+    ('Hammer-curl con corda al cavo basso', null, false, 'Bicipiti'),
+    ('Spinte su panca 80° ai cavi doppi regolabili con maniglie', 'https://youtu.be/DEQxbNe2YFM', false, 'Deltoidi'),
+    ('Trazioni alla sbarra presa neutra', null, true, 'Dorsali'),
+    ('Ab-roller', 'https://youtu.be/KyClvRbkf3M', true, 'Addominali'),
+    ('Stacchi a gambe semi-tese con bilanciere', 'https://youtu.be/-kALeMFdOBA', false, 'Ischiocrurali'),
+    ('Affondi in camminata', null, false, 'Quadricipiti')
+  ) e(name, video, bw, mg)
+  on conflict (id) do update set video_url = coalesce(public.exercises.video_url, excluded.video_url),
+    muscle_group = coalesce(public.exercises.muscle_group, excluded.muscle_group);
+
+  insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on)
+  values (prog, a, coach, 'Upper / Lower', 'Rotazione: Upper 1, Lower 1, Upper 2, Lower 2.', wdays, 'active', cutoff);
+  insert into public.program_sessions (id, program_id, position, name)
+  select md5('seed:nave:session:' || s.pos)::uuid, prog, s.pos, s.name
+  from (values (1, 'Upper 1'), (2, 'Lower 1'), (3, 'Upper 2'), (4, 'Lower 2')) s(pos, name);
+
+  insert into public.session_exercises (id, session_id, position, exercise_id, name, group_label, sets, reps, load, tempo, rir,
+    rest_seconds, notes, film, video_url, bodyweight, set_details)
+  select md5('seed:nave:sx:' || x.s || ':' || x.p)::uuid, md5('seed:nave:session:' || x.s)::uuid, x.p,
+    md5('seed:exercise:' || x.name)::uuid, x.name, x.g, x.sets, x.reps, x.load, x.tempo, x.rir, x.rest, x.notes, x.film,
+    (select video_url from public.exercises where id = md5('seed:exercise:' || x.name)::uuid),
+    (select bodyweight from public.exercises where id = md5('seed:exercise:' || x.name)::uuid), x.det::jsonb
+  from (values
+    -- Upper 1
+    (1, 1, 'Scott-curl unilaterale con manubrio', null, 2, '7-11', 'Carico fisso', '3-1-1-1', '0-0', 90, '', '', '[]'),
+    (1, 2, 'Alzate laterali su panca ai cavi doppi', null, 2, '7-11', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (1, 3, 'Seal-row con bilanciere sagomato', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    (1, 4, 'Spinte su panca 30° con manubri', null, 2, '7-10', 'Carico fisso', '3-2-1-0', '1-1', 150, '', '', '[]'),
+    (1, 5, 'Pull-down sagittale unilaterale con maniglia', null, 2, '8-12', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (1, 6, 'Crunch al cavo', 'A1', 2, '8-12', 'Carico fisso', '3-1-2-1', '0-0', 90, 'Jump set con la flesso-estensione spinale.', '', '[]'),
+    (1, 7, 'Flesso-estensione spinale alla panca romana', 'A2', 2, '7-10', 'Carico fisso', '3-2-2-1', '1-1', 90, 'Jump set con il crunch al cavo.', '', '[]'),
+    -- Lower 1
+    (2, 1, 'Push-down su panca al cavo', 'A1', 3, '10-15', 'Carico fisso + drop meccanico', '2-1-1-1', '2-2-2', 0, 'Drop meccanico: passa subito al french-press al cavo.', '', '[]'),
+    (2, 2, 'French-press al cavo', 'A2', 3, 'MAX', 'Carico fisso + drop meccanico', '2-1-1-1', '0-0-0', 120, 'Drop meccanico: subito dopo il push-down, stesso carico.', '', '[]'),
+    (2, 3, 'Plank', null, 2, '45-75 s', 'Carico fisso', '', '', null, 'RPE 8-9.', 'Ultima serie di lato', '[]'),
+    (2, 4, 'Calf-raise alla leg-press orizzontale', null, 3, '12', 'Target set @ 12RM', '3-3-1-1', '', 40, '', '', '[]'),
+    (2, 5, 'Leg-curl sdraiata', null, 2, '8-11', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (2, 6, 'Hip-hinge alla panca romana', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 150, '', 'Ultima serie di lato', '[]'),
+    (2, 7, 'Adductor machine', null, 3, '10', 'Target set @ 10RM', '3-1-2-2', '', 30, '', '', '[]'),
+    (2, 8, 'Squat bulgaro al multipower', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    -- Upper 2
+    (3, 1, 'Curl unilaterale con maniglia al cavo alto', null, 2, '8-12', 'Carico fisso', '3-1-2-1', '0-0', 90, '', '', '[]'),
+    (3, 2, 'Hammer-curl con corda al cavo basso', null, 2, '7-11', 'Carico fisso', '2-0-1-1', '0-0', 120, '', '', '[]'),
+    (3, 3, 'Seal-row con bilanciere sagomato', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    (3, 4, 'Spinte su panca 80° ai cavi doppi regolabili con maniglie', null, 2, '7-11', 'Carico fisso', '3-1-2-1', '0-0', 120, '', '', '[]'),
+    (3, 5, 'Trazioni alla sbarra presa neutra', null, 3, 'MAX', 'Corpo libero', '3-1-1-1', '1-1', 120, '', 'Ultima serie di lato', '[]'),
+    (3, 6, 'Ab-roller', null, 2, 'MAX', 'Target set · corpo libero', '', '', 120, '', 'Prima serie di lato',
+      '[{"note": "In piedi con elastico"}, {"note": "In ginocchio"}]'),
+    -- Lower 2
+    (4, 1, 'Push-down su panca al cavo', 'A1', 3, '10-15', 'Carico fisso + drop meccanico', '2-1-1-1', '2-2-2', 0, 'Drop meccanico: passa subito al french-press al cavo.', '', '[]'),
+    (4, 2, 'French-press al cavo', 'A2', 3, 'MAX', 'Carico fisso + drop meccanico', '2-1-1-1', '0-0-0', 120, 'Drop meccanico: subito dopo il push-down, stesso carico.', '', '[]'),
+    (4, 3, 'Plank', null, 2, '45-75 s', 'Carico fisso', '', '', null, 'RPE 8-9.', '', '[]'),
+    (4, 4, 'Calf-raise alla leg-press orizzontale', null, 3, '12', 'Target set @ 12RM', '3-3-1-1', '', 40, '', '', '[]'),
+    (4, 5, 'Leg-curl sdraiata', null, 3, '7-10', 'Carico fisso + back-off', '3-1-1-1', '1', 120, '2 top set a 7-10 e poi 1 back-off a 12-15.', 'Ultima serie di lato',
+      '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "12-15", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (4, 6, 'Stacchi a gambe semi-tese con bilanciere', null, 2, '5-7', 'Back-off', '3-1-1-1', '1', 240, '', 'Ultima serie di lato',
+      '[{"row": 0, "reps": "5-7", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-11", "rir": "1", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (4, 7, 'Affondi in camminata', null, 2, '7-10 per gamba', 'Carico fisso', '', '1-1', 120, '', '', '[]')
+  ) x(s, p, name, g, sets, reps, load, tempo, rir, rest, notes, film, det);
+end;
+$navetest$;
+
+-- Daniele Franco «Pino» (pino@test.it) e Andrea Totaro «Toty» (toty@test.it), atleti di Ruggero nello studio
+-- Vis ae Vis con tutti i moduli. Partono vuoti come Nave e Vals: nessuno storico finto, scheda e piano li scrive
+-- il coach dall'app (avvio aperto). Avvio Nome Avvio Cognome (avvio@test.it) è il nuovo utente "da zero": avvio
+-- aperto, nessuna voce del Report e nessun soprannome, tutto da compilare nel primo avvio.
+do $pino$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  marco uuid := (select id from auth.users where email = 'marco.riva@test.it');
+  r record;
+  a uuid;
+  s uuid;
+begin
+  if coach is null then return; end if;
+  select studio_id into s from public.studio_members where profile_id = coach and role = 'owner' limit 1;
+  for r in select * from (values
+    ('pino@test.it',  'Daniele Franco',           '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu', true),
+    ('toty@test.it',  'Andrea Totaro',            '$2a$10$dYWB1mE8rhO.Q9TsIueTwuoCvXaMb463pgSaJCVB9KSlqrq.ZVt1.', true),
+    ('avvio@test.it', 'Avvio Nome Avvio Cognome', '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS', false)
+  ) v(email, full_name, pw, report) loop
+    a := md5('seed:user:' || r.email)::uuid;
+    if not exists (select 1 from auth.users where email = r.email) then
+      insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+        raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
+        email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+      values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', r.email,
+        r.pw, now(), '{"provider":"email","providers":["email"]}'::jsonb,
+        jsonb_build_object('full_name', r.full_name), now(), now(), '', '', '', '', '', '', '', '');
+      insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+      values (a::text, a, jsonb_build_object('sub', a::text, 'email', r.email, 'email_verified', true), 'email', now(), now(), now());
+      insert into public.profiles (id, full_name) values (a, r.full_name) on conflict (id) do nothing;
+      update public.profiles set full_name = r.full_name, role = 'athlete' where id = a;
+    end if;
+    select id into a from auth.users where email = r.email;
+    if s is not null then
+      insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
+    end if;
+    insert into public.care_links (athlete_id, professional_id, studio_id, modules)
+    values (a, coach, s, array['training', 'nutrition', 'checkin'])
+    on conflict (athlete_id, professional_id) do nothing;
+    -- Report come gli altri atleti di Ruggero con tutti i moduli (stessa configurazione di Marco Riva).
+    if r.report then
+      insert into public.checkin_settings (athlete_id, config, updated_by)
+      select a, config, coach from public.checkin_settings where athlete_id = marco
+      on conflict (athlete_id) do nothing;
+    end if;
+  end loop;
+end;
+$pino$;
+
+-- Nomi, soprannomi e password del 7/12. Qui ci sono solo le impronte bcrypt, mai le password in chiaro.
+-- Password e nome si impostano una volta sola per account (segno "credenziali" nei metadati dell'account):
+-- se poi qualcuno li cambia dall'app, rieseguire il seed non li riporta indietro.
+-- Gli atleti simulati (Giulia, Marco, Sara, Luca) prendono una password comune per poterci entrare.
+do $credenziali$
+declare
+  r record;
+begin
+  for r in select * from (values
+    ('nave@test.it',         'Andrea Navetta',        'Nave', '$2a$10$O71BGpzluJNrhzdt6EXlv.07pP2rfNGJp.dXTDQn4Jbd9HsxEB/mu'),
+    ('rugge@test.it',        'Dott. Ruggero Fattore', null,   '$2a$10$CK/AEF72iGosAb2FLTXa7OJPTVjqzyecRkY2Fd6zsnmRSJ7QmHiMe'),
+    ('vals@test.it',         'Valentina Navetta',     'Vals', '$2a$10$00i/tL.QSuIKmqqYX2Dyaewj8L3y/f3slaIH7J0Z.4ubjSZTqaa5a'),
+    ('pino@test.it',         'Daniele Franco',        'Pino', '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu'),
+    ('toty@test.it',         'Andrea Totaro',         'Toty', '$2a$10$dYWB1mE8rhO.Q9TsIueTwuoCvXaMb463pgSaJCVB9KSlqrq.ZVt1.'),
+    ('avvio@test.it',        'Avvio Nome Avvio Cognome', null, '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS'),
+    ('giulia.bassi@test.it', 'Giulia Bassi',          null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
+    ('marco.riva@test.it',   'Marco Riva',            null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
+    ('sara.lodi@test.it',    'Sara Lodi',             null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
+    ('luca.ferri@test.it',   'Luca Ferri',            null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm')
+  ) v(email, full_name, nickname, pw) loop
+    update public.profiles p set full_name = r.full_name
+    from auth.users u where u.id = p.id and u.email = r.email
+      and coalesce(u.raw_app_meta_data->>'credenziali', '') <> '0712';
+    update auth.users set encrypted_password = r.pw, email_confirmed_at = coalesce(email_confirmed_at, now()),
+      raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('full_name', r.full_name),
+      raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"credenziali":"0712"}'::jsonb, updated_at = now()
+    where email = r.email and coalesce(raw_app_meta_data->>'credenziali', '') <> '0712';
+    -- Il soprannome solo se manca (e solo quando la migrazione del soprannome è già applicata).
+    if r.nickname is not null and exists (select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'profiles' and column_name = 'nickname') then
+      execute 'update public.profiles p set nickname = $1 from auth.users u where u.id = p.id and u.email = $2 and p.nickname is null'
+        using r.nickname, r.email;
+    end if;
+  end loop;
+end;
+$credenziali$;
+
+-- Leg-curl del Lower 2 di Nave Test (Nave 7/12): 3 serie totali, due top set e un back-off. Il blocco sopra gira una
+-- volta sola ed era già passato con 4 serie: qui lo correggo, solo se la riga è ancora quella caricata allora.
+update public.session_exercises
+set sets = 3, notes = '2 top set a 7-10 e poi 1 back-off a 12-15.',
+  set_details = '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "12-15", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}]'::jsonb
+where id = md5('seed:nave:sx:4:5')::uuid and sets = 4 and notes = '3 serie a 7-10 e poi 1 di back-off a 12-15.';
+
+-- Link degli integratori di Nave e Vals (Nave 10/12). I loro piani sono stati importati prima che l'app leggesse i link
+-- cliccabili del PDF di Fiber: aggiungo l'indirizzo del prodotto (pagina pubblica del negozio) agli integratori che
+-- non ce l'hanno. Il codice sconto l'app lo legge già dalle note del piano. Rigirarlo non cambia niente.
+update public.nutrition_plans np
+set content = jsonb_set(np.content, '{supplements}', (
+    select jsonb_agg(case
+      when coalesce(s->>'url', '') = '' and coalesce(s->>'brand', '') ilike '%nutraff%' and m.url is not null
+        then s || jsonb_build_object('url', m.url)
+      else s end order by i)
+    from jsonb_array_elements(np.content->'supplements') with ordinality e(s, i)
+    left join (values
+      ('creatina x3', 'https://www.nutraff.com/products/creatina-x3'),
+      ('magnesio bisglicinato', 'https://www.nutraff.com/products/magnesio-bisglicinato'),
+      ('vitamina d3 + k2 mk7', 'https://www.nutraff.com/products/vitamina-d3-k2-mk7')
+    ) m(product, url) on lower(trim(s->>'product')) = m.product)),
+  updated_at = now()
+from auth.users u
+where u.id = np.athlete_id and u.email in ('nave@test.it', 'vals@test.it')
+  and jsonb_typeof(np.content->'supplements') = 'array' and jsonb_array_length(np.content->'supplements') > 0
+  and exists (select 1 from jsonb_array_elements(np.content->'supplements') s
+    where coalesce(s->>'url', '') = '' and coalesce(s->>'brand', '') ilike '%nutraff%'
+      and lower(trim(s->>'product')) in ('creatina x3', 'magnesio bisglicinato', 'vitamina d3 + k2 mk7'));
+
+-- Andrea Totaro «Toty» (toty@test.it): la sua scheda vera dalle schermate di Nave (10/12), cinque giorni con la Push
+-- che si ripete: lunedì Push, martedì Pull 1, giovedì Push, venerdì Pull 2, sabato Lower. La Push è una seduta sola
+-- che compare due volte nella rotazione (programs.rotation). Gli esercizi stanno nel catalogo unico di Ruggero:
+-- quelli che c'erano già (stesso video) vengono riusati, serie, ripetizioni e metodiche restano di Toty.
+-- La scheda di prova "PULL" dell'8/12 viene archiviata, non cancellata: la seduta registrata resta nello storico.
+-- Gira una volta sola: se la scheda c'è già non fa niente.
+do $toty$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  a uuid := (select id from auth.users where email = 'toty@test.it');
+  prog uuid := md5('seed:toty:push-pull-lower')::uuid;
+  sess uuid[];
+begin
+  if coach is null or a is null then return; end if;
+  if exists (select 1 from public.programs where id = prog) then return; end if;
+
+  -- Doppione nel catalogo: "Affondi camminati" (vuoto, mai usato) è lo stesso di "Affondi in camminata".
+  delete from public.exercises e where e.owner_id = coach and e.name = 'Affondi camminati'
+    and not exists (select 1 from public.session_exercises se where se.exercise_id = e.id)
+    and exists (select 1 from public.exercises x where x.owner_id = coach and x.name = 'Affondi in camminata');
+
+  -- Esercizi nuovi nel catalogo di Ruggero (gli altri ci sono già con lo stesso video).
+  insert into public.exercises (id, owner_id, name, instructions, video_url, bodyweight, muscle_group, equipment)
+  select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', e.video, false, e.mg, e.eq
+  from (values
+    ('Alzate a Y su panca 45° con manubri', 'https://youtube.com/shorts/Pd6AFKnSRec', 'Deltoidi', 'Manubri'),
+    ('Spinte su panca 15° con manubri', 'https://youtu.be/qY4hlQn5Dak', 'Pettorali', 'Manubri'),
+    ('Chest-press machine presa prona', null, 'Pettorali', 'Macchina'),
+    ('Chest-supported rear-delt-flyes ai cavi doppi', 'https://youtu.be/3Jp1AywxidQ', 'Deltoidi', 'Cavi'),
+    ('Pull-down al cavo con vulken', 'https://youtube.com/shorts/UjhYYWM0rdw', 'Dorsali', 'Cavi'),
+    ('Lat-machine con sbarra in presa prona larga', 'https://youtu.be/ECx1b61veQg', 'Dorsali', 'Macchina'),
+    ('Chest-supported-row al multipower', 'https://youtube.com/shorts/xtuXTbFqXbE', 'Upper-back', 'Multipower'),
+    ('Stacchi a gambe semi-tese con manubri', 'https://youtu.be/uVmf3OEhJ-A', 'Ischiocrurali', 'Manubri'),
+    ('Seated row plate loaded Prime Strength', null, 'Upper-back', 'Macchina'),
+    ('Nautilus Nitro EVO biceps curl', null, 'Bicipiti', 'Macchina'),
+    ('Calf-raise al multipower', 'https://youtube.com/shorts/wlqTemUXPXY', 'Polpacci', 'Multipower'),
+    ('Leg-curl machine seduta', 'https://youtu.be/xF41JL4o41g', 'Ischiocrurali', 'Macchina'),
+    ('Abductor machine a busto verticale', null, 'Abduttori coscia', 'Macchina'),
+    ('Leg-press inclinata', 'https://youtu.be/8h6VR2Z10x8', 'Quadricipiti', 'Macchina')
+  ) e(name, video, mg, eq)
+  on conflict (id) do nothing;
+  -- Il french-press al cavo non aveva il video: quello di Toty va nel catalogo.
+  update public.exercises set video_url = 'https://youtu.be/poqK6MpECn8'
+  where owner_id = coach and name = 'French-press al cavo' and video_url is null;
+
+  update public.programs set status = 'archived', updated_at = now() where athlete_id = a and status = 'active';
+
+  sess := array[md5('seed:toty:session:1')::uuid, md5('seed:toty:session:2')::uuid, md5('seed:toty:session:3')::uuid, md5('seed:toty:session:4')::uuid];
+  insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on, rotation)
+  values (prog, a, coach, 'Push / Pull / Lower', 'Lunedì Push, martedì Pull 1, giovedì Push, venerdì Pull 2, sabato Lower.',
+    array[1, 2, 4, 5, 6], 'active', date '2026-12-10', array[sess[1], sess[2], sess[1], sess[3], sess[4]]);
+  insert into public.program_sessions (id, program_id, position, name)
+  values (sess[1], prog, 0, 'Push'), (sess[2], prog, 1, 'Pull 1'), (sess[3], prog, 2, 'Pull 2'), (sess[4], prog, 3, 'Lower');
+
+  -- Esercizio del catalogo: per nome (quelli già presenti hanno id casuali o del seed di Nave Test).
+  insert into public.session_exercises (id, session_id, position, exercise_id, name, sets, reps, load, tempo, rir,
+    rest_seconds, notes, film, video_url, bodyweight, warmup_sets)
+  select md5('seed:toty:sx:' || x.s || ':' || x.p)::uuid, sess[x.s], x.p,
+    (select id from public.exercises where owner_id = coach and name = x.cat order by created_at limit 1),
+    x.name, x.sets, x.reps, x.load, x.tempo, '', x.rest, '', x.film, x.video, x.bw, x.warm
+  from (values
+    -- Push (lunedì e giovedì)
+    (1, 0, 'Crunch al cavo con vulken', 'Crunch al cavo', 1, '7-10', 'Carico fisso', '3-1-2-1', null, '', 'https://youtube.com/shorts/1o2g5SZd6Gs', false, 2),
+    (1, 1, 'Alzate a Y su panca 45° con manubri', 'Alzate a Y su panca 45° con manubri', 3, '7-10', 'Carico fisso', '3-1-3-2', 90, '', 'https://youtube.com/shorts/Pd6AFKnSRec', false, 1),
+    (1, 2, 'Alzate laterali su panca ai cavi doppi stretti', 'Alzate laterali su panca ai cavi doppi', 3, '7-11', 'Carico fisso', '3-1-1-1', 120, '', 'https://youtube.com/shorts/l7adlq7fIps', false, 1),
+    (1, 3, 'Spinte su panca 15° con manubri', 'Spinte su panca 15° con manubri', 2, '5-8', 'Carico fisso', '3-2-1-1', 180, 'Ultima serie di lato', 'https://youtu.be/qY4hlQn5Dak', false, 2),
+    (1, 4, 'Chest-press machine presa prona', 'Chest-press machine presa prona', 2, '7-10', 'Carico fisso', '3-1-1-1', 120, '', null, false, 1),
+    (1, 5, 'Push-down su panca al cavo con vulken', 'Push-down su panca al cavo', 3, '10-15', 'Carico fisso', '2-1-1-1', 90, '', 'https://youtube.com/shorts/G3O2wUrihQU', false, 1),
+    (1, 6, 'French-press al cavo', 'French-press al cavo', 3, '10', 'Target set @ 10RM', '3-1-1-1', 60, '', 'https://youtu.be/poqK6MpECn8', false, 0),
+    -- Pull 1 (martedì)
+    (2, 0, 'Chest-supported rear-delt-flyes ai cavi doppi', 'Chest-supported rear-delt-flyes ai cavi doppi', 2, '7-10', 'Carico fisso', '3-1-3-1', 120, '', 'https://youtu.be/3Jp1AywxidQ', false, 1),
+    (2, 1, 'Pull-down al cavo con vulken', 'Pull-down al cavo con vulken', 2, '7-10', 'Carico fisso', '3-1-3-1', 150, '', 'https://youtube.com/shorts/UjhYYWM0rdw', false, 1),
+    (2, 2, 'Lat-machine con sbarra in presa prona larga', 'Lat-machine con sbarra in presa prona larga', 3, '7-10', 'Carico fisso', '2-1-1-1', 120, '', 'https://youtu.be/ECx1b61veQg', false, 1),
+    (2, 3, 'Chest-supported-row al multipower', 'Chest-supported-row al multipower', 3, '7-10', 'Carico fisso', '2-1-1-1', 180, 'Ultima serie postero-laterale', 'https://youtube.com/shorts/xtuXTbFqXbE', false, 1),
+    (2, 4, 'Scott-curl unilaterale con manubrio', 'Scott-curl unilaterale con manubrio', 2, '7-10', 'Carico fisso', '3-1-1-0', 120, '', 'https://youtube.com/shorts/9MYDPPbsAAI', false, 1),
+    (2, 5, 'Plank', 'Plank', 2, '30-60 s', 'Carico fisso', '', 120, '', 'https://youtu.be/KyClvRbkf3M', true, 1),
+    (2, 6, 'Stacchi a gambe semi-tese con manubri', 'Stacchi a gambe semi-tese con manubri', 2, '5-9', 'Carico fisso', '3-1-1-1', 180, 'Ultima serie di lato', 'https://youtu.be/uVmf3OEhJ-A', false, 2),
+    -- Pull 2 (venerdì)
+    (3, 0, 'Chest-supported rear-delt-flyes ai cavi doppi', 'Chest-supported rear-delt-flyes ai cavi doppi', 3, '7-10', 'Carico fisso', '3-1-3-1', 90, '', 'https://youtu.be/8oR39x-45Xw', false, 1),
+    (3, 1, 'Pull-down al cavo con vulken', 'Pull-down al cavo con vulken', 2, '7-10', 'Carico fisso', '3-1-3-1', 150, '', 'https://youtube.com/shorts/UjhYYWM0rdw', false, 1),
+    (3, 2, 'Lat-machine con sbarra in presa prona larga', 'Lat-machine con sbarra in presa prona larga', 3, '7-10', 'Carico fisso', '2-1-1-1', 120, '', 'https://youtu.be/ECx1b61veQg', false, 1),
+    (3, 3, 'Seated row plate loaded Prime Strength', 'Seated row plate loaded Prime Strength', 3, '7-10', 'Carico fisso', '3-1-1-1', 180, '', null, false, 1),
+    (3, 4, 'Nautilus Nitro EVO biceps curl', 'Nautilus Nitro EVO biceps curl', 3, '8-12', 'Carico fisso', '3-1-1-1', 120, '', null, false, 1),
+    (3, 5, 'Flesso-estensione spinale alla panca romana', 'Flesso-estensione spinale alla panca romana', 2, '7-10', 'Carico fisso', '3-1-2-1', 120, '', 'https://youtube.com/shorts/zNhG70AyEAw', false, 0),
+    -- Lower (sabato)
+    (4, 0, 'Plank', 'Plank', 2, '30-60 s', 'Carico fisso', '', 120, 'Ultima serie di lato', 'https://youtu.be/KyClvRbkf3M', true, 1),
+    (4, 1, 'Calf-raise al multipower', 'Calf-raise al multipower', 3, '10', 'Target set @ 10RM', '3-3-1-2', 60, '', 'https://youtube.com/shorts/wlqTemUXPXY', false, 2),
+    (4, 2, 'Leg-curl machine seduta', 'Leg-curl machine seduta', 3, '7-11', 'Carico fisso', '3-1-1-1', 120, '', 'https://youtu.be/xF41JL4o41g', false, 2),
+    (4, 3, 'Abductor machine a busto verticale', 'Abductor machine a busto verticale', 3, '10-15', 'Carico fisso', '3-1-1-1', 90, '', null, false, 1),
+    (4, 4, 'Leg-press inclinata', 'Leg-press inclinata', 2, '7-10', 'Carico fisso', '3-1-1-1', 240, 'Ultima serie di lato', 'https://youtu.be/8h6VR2Z10x8', false, 3),
+    (4, 5, 'Affondi in camminata', 'Affondi in camminata', 1, 'MAX', 'Corpo libero', '', null, '', null, true, 0)
+  ) x(s, p, name, cat, sets, reps, load, tempo, rest, film, video, bw, warm);
+end;
+$toty$;

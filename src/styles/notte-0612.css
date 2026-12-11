@@ -1,0 +1,101 @@
+/* Giro iPhone del 6/12 notte: sovrapposizioni cerchiate da Nave, Dashboard, timer libero, frutta e verdura di stagione. */
+
+/* Cucina in fondo alla Nutrizione: griglia 2×2 vera (prima restava a colonne implicite e le schede si schiacciavano). */
+.hf-quick { grid-auto-flow: row !important; grid-auto-columns: auto !important; margin-inline: 0 !important; padding: 0 !important; scroll-snap-type: none; }
+.hf-quick .hf-q { min-height: 112px; }
+
+/* Oggi | Guarda domani: due metà uguali e aria sotto, prima della scheda che sale sulla fascia. */
+.hf-band:has(.plan-when) { padding-bottom: 4.25rem; }
+.plan-when { display: grid; grid-template-columns: 1fr 1fr; margin-top: 0.9rem; }
+.plan-when .seg-btn { min-height: 44px; }
+
+/* Prossimi giorni: la spunta sta nella riga della seduta, non sopra "OGGI". */
+.rc-day .rc-ok { position: static; display: inline-block; vertical-align: -1px; margin-right: 2px; }
+.rc-day-what { display: inline-flex; align-items: center; justify-content: center; gap: 1px; }
+
+/* Meal prep: il pulsante in fondo alla lista, non più sopra le ultime righe. */
+.end-actions { position: static !important; background: none !important; padding: 1rem 0 0 !important; }
+
+/* Contenitori: "congela" e "mangiato" come etichette in riga, con l'icona accanto al testo. */
+.box-head .badge { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px;
+  font-family: var(--font); font-size: 0.75rem; font-weight: 600; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.box-head .badge.warn { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #2c64c4; }
+:root[data-theme="dark"] .box-head .badge.warn { color: #9cc2ff; }
+.box-head { flex-wrap: nowrap; }
+.box-head strong { min-width: 0; }
+
+/* ------------------------------------------------------------------ Dashboard */
+.dash-grid { display: grid; gap: 0.35rem; }
+.dash-grid-row { display: grid; grid-template-columns: 5.6rem repeat(7, minmax(0, 1fr)); align-items: center; gap: 2px; }
+.dash-grid-row > span { display: grid; justify-items: center; }
+.dash-grid-row > [role="rowheader"] { justify-items: start; font-size: 0.82rem; font-weight: 600; }
+.dash-grid-head > span { font-size: 0.66rem; font-weight: 600; text-transform: uppercase; color: var(--text-2); line-height: 1.2; padding: 0.25rem 0; border-radius: 10px; }
+.dash-grid-head small { display: block; font-size: 0.85rem; color: var(--text); text-transform: none; }
+.dash-grid-head .is-today { background: var(--tint-2, var(--surface-2)); color: var(--text); }
+.dash-dot { width: 18px; height: 18px; border-radius: 50%; display: inline-block; box-sizing: border-box; }
+.dash-dot.is-full { background: var(--accent); }
+:root[data-theme="dark"] .dash-dot.is-full { background: #8fc19c; }
+.dash-dot.is-half { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); box-shadow: inset 0 0 0 2px var(--accent); }
+:root[data-theme="dark"] .dash-dot.is-half { background: linear-gradient(90deg, #8fc19c 50%, transparent 50%); box-shadow: inset 0 0 0 2px #8fc19c; }
+.dash-dot.is-skip { background: color-mix(in srgb, var(--danger, #c0392b) 70%, transparent); width: 10px; height: 10px; }
+.dash-dot.is-todo { box-shadow: inset 0 0 0 2px var(--border-strong, var(--border)); }
+.dash-dot.is-none { width: 6px; height: 2px; border-radius: 1px; background: var(--border); }
+.dash-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.75rem; color: var(--text-2); }
+.dash-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.dash-legend .dash-dot { width: 12px; height: 12px; }
+.dash-legend .dash-dot.is-skip { width: 8px; height: 8px; }
+.dash-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.dash-kpi { gap: 0.15rem; }
+.dash-kpi > small:first-child { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
+.dash-kpi strong { font-size: 1.6rem; font-weight: 700; line-height: 1.15; }
+.dash-kpi strong span { font-size: 0.85rem; font-weight: 500; color: var(--text-2); }
+.dash-kpi small.good { color: var(--success); }
+
+/* ------------------------------------------------------------------ Timer libero */
+.gym-top .icon-btn.on { color: var(--accent); }
+.free-timer .ft-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.ft-preset { min-height: 56px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: 600 1.05rem var(--font); cursor: pointer; }
+.ft-preset:active { transform: scale(0.97); }
+.ft-custom { display: grid; grid-template-columns: 4.5rem 1fr 4.5rem; align-items: center; gap: 0.5rem; }
+.ft-custom .rt-btn { min-height: 56px; }
+.ft-clock { text-align: center; font-size: 2.6rem; font-weight: 700; letter-spacing: -0.02em; }
+.ft-fine { display: flex; justify-content: center; gap: 0.5rem; }
+.free-timer .btn.lg { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 56px; }
+
+/* ------------------------------------------------------------------ Frutta e verdura di stagione */
+.sp .seg { display: grid; grid-template-columns: 1fr 1fr; }
+.sp-seasons { display: flex; gap: 0.5rem; padding-bottom: 2px; }
+.sp-season { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.9rem; border-radius: 999px;
+  border: 1px solid var(--border); background: none; color: var(--text); font: 600 0.9rem var(--font); cursor: pointer; }
+.sp-season small { font-weight: 500; color: var(--text-2); font-size: 0.78rem; }
+.sp-season.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.sp-season.on small { color: color-mix(in srgb, var(--bg) 70%, transparent); }
+.sp-now { font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 999px; background: #3fbf7f; color: #0b2a1b; }
+.sp-search { position: relative; display: block; }
+.sp-search svg { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
+.sp-search .input { width: 100%; padding-left: 2.6rem; min-height: 48px; }
+.sp-rule { border: 0; background: none; padding: 0; text-align: left; color: var(--text-2); font: 0.88rem/1.45 var(--font); cursor: pointer; }
+.sp-rule .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sp-list { list-style: none; margin: 0; padding: 0; }
+.sp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.6rem; min-height: 56px; padding: 0.55rem 1rem; }
+.sp-row + .sp-row { box-shadow: inset 0 1px 0 var(--ios-sep, var(--border)); }
+.sp-row.off .sp-name strong, .sp-row.off .sp-qty { opacity: 0.6; }
+.sp-name { display: grid; min-width: 0; }
+.sp-name strong { font-weight: 600; }
+.sp-name small { font-size: 0.78rem; }
+.sp-qty { font-weight: 600; white-space: nowrap; }
+.sp-mix { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 0.7rem; border-radius: 999px; border: 1px solid var(--border-strong, var(--border));
+  background: none; color: var(--text); font: 600 0.8rem var(--font); cursor: pointer; }
+.sp-mix.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.sp-calc { position: sticky; top: 0; z-index: 1; display: grid; gap: 0.5rem; padding: 0.85rem 1rem; border-radius: 16px; background: var(--surface-2); box-shadow: var(--shadow-card); }
+.sp-calc-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.sp-stepper { display: inline-flex; align-items: center; gap: 0.25rem; }
+.sp-stepper button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; }
+.sp-stepper button:disabled { opacity: 0.4; }
+.sp-stepper span { min-width: 6.2rem; text-align: center; font-size: 0.85rem; font-weight: 600; }
+.sp-calc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.sp-calc-list li { display: flex; justify-content: space-between; font-size: 1rem; }
+.sp-calc-list li span:last-child { font-weight: 700; }
+.sp-calc .btn { justify-self: start; }
+.sp-tips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.sp-tip { padding: 0.35rem 0.75rem; border-radius: 999px; background: var(--surface-2); font-size: 0.85rem; }

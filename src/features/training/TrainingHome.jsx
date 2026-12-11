@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
+import { supabase } from "../../lib/supabase.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import { nextSession, planForDay, upcomingDays } from "../../lib/trainingRotation.js";
@@ -11,20 +12,45 @@ import { isShifted, shiftRows } from "../../lib/dayShift.js";
 import { clearShift, saveOverrides } from "../../lib/dayOverrides.js";
 import { useTrainingData } from "./useTrainingData.js";
 import SyncNotice from "./SyncNotice.jsx";
+import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
+import { methodsIn } from "../../lib/trainingMethods.js";
+import { recLabel } from "../../lib/programEdit.js";
+import { writeActiveWorkout } from "../../app/sections.js";
+import { keepTogether } from "../../ui/text.js";
 
-const restText = s => (!s ? null : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}"`);
 // "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
-const shortName = n => { const t = (n || "Seduta").replace(/^giorno\s+/i, "").split(/\s*[·\-–:]\s*/)[0]; return t.length > 6 ? t.slice(0, 5) + "…" : t; };
+// "Upper 1" → "U1": i nomi lunghi con un numero diventano iniziale + numero, così Upper 1 e Upper 2 restano distinti.
+const shortName = n => {
+  const t = (n || "Seduta").replace(/^(giorno|seduta|allenamento)\s+/i, "").split(/\s*[·\-–:]\s*/)[0];
+  if (t.length <= 5) return t;
+  const m = t.match(/^(\p{L})\p{L}*\s*(\d+)$/u);
+  if (m) return `${m[1].toUpperCase()}${m[2]}`;
+  // "Upper A" → "UA", "Full Body" → "FB": niente puntini nella casella del giorno (Nave 10/12).
+  const words = t.split(/\s+/).filter(Boolean);
+  return words.length > 1 ? words.map(w => (/^\d+$/.test(w) ? w : w[0].toUpperCase())).join("").slice(0, 4) : t.slice(0, 4);
+};
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
 
 // Allenamento dell'atleta, minimo come Rep Count (vocale Nave 5/12): una sola azione per oggi, i prossimi giorni
 // con la seduta prevista dalla rotazione, i Programmi da aprire e il Registro delle sedute fatte.
-// "Oggi riposo" (prove iPhone 5/12 sera) fa di oggi un giorno off, anche per l'alimentazione, e sposta la settimana di un giorno.
+// "Salto l'allenamento di oggi" (prove iPhone 5/12 sera; prima si chiamava "Oggi riposo" e sembrava uno stato) fa di oggi un giorno off, anche per l'alimentazione, e sposta la settimana di un giorno.
 export default function TrainingHome() {
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
+  // Seduta aperta o no: l'icona Allenamento della barra riporta nella seduta solo se è ancora aperta.
+  useEffect(() => {
+    if (data.loading || actor.assisting || !data.workouts) return;
+    const o = data.workouts.find(w => w.status === "in_progress");
+    writeActiveWorkout(actor.id, o ? `/allenamento/seduta/${o.id}` : null);
+  }, [data.loading, data.workouts, actor.id, actor.assisting]);
+  // Gruppo Telegram per i video al coach (Nave 10/12: per ora i video passano dal gruppo di ogni atleta).
+  const [videoGroup, setVideoGroup] = useState(null);
+  useEffect(() => {
+    supabase.from("care_links").select("telegram_url").eq("athlete_id", actor.id).eq("status", "active")
+      .contains("modules", ["training"]).limit(1).maybeSingle().then(({ data: l }) => setVideoGroup(l?.telegram_url || null), () => {});
+  }, [actor.id]);
   const [openId, setOpenId] = useState(null);
   const [dayBusy, setDayBusy] = useState(false);
   const [dayError, setDayError] = useState("");
@@ -38,7 +64,7 @@ export default function TrainingHome() {
   const workouts = [...(data.workouts || [])].sort((a, b) => (b.performed_on || "").localeCompare(a.performed_on || "") || (b.started_at || "").localeCompare(a.started_at || ""));
   // Seduta lasciata aperta (anche di un altro giorno): si riprende, oppure si chiude iniziandone un'altra.
   const open = workouts.find(w => w.status === "in_progress") || null;
-  const suggested = program ? nextSession(sessions, data.workouts, program.id) : null;
+  const suggested = program ? nextSession(sessions, data.workouts, program) : null;
   const lastOf = s => workouts.find(w => w.session_id === s.id && w.status === "done");
   const openSession = sessions.find(s => s.id === openId) || null;
   const overrides = data.overrides || [];
@@ -78,10 +104,11 @@ export default function TrainingHome() {
   };
 
   return (
+    <MethodInfoProvider>
     <section className="hf-page training-home rc">
       <Band title="Allenamento" />
       <div className="hf-cards">
-        <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync().then(data.reload)} />
+        <SyncNotice pending={data.pending} offline={data.offline} failed={data.syncFailed} onSync={() => data.sync().then(data.reload)} />
 
         {/* Una sola azione per oggi: riprendi, inizia la seduta prevista, oppure giorno di riposo. */}
         {open ? (
@@ -98,7 +125,7 @@ export default function TrainingHome() {
                 <small>{exLabel((plan.session.exercises || []).length)} · tocca per vedere e iniziare</small></span>
               <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
             </button>
-            {!readOnly && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={restToday}><Moon size={16} strokeWidth={1.75} aria-hidden="true" />Oggi riposo</button>}
+            {!readOnly && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={restToday}><Moon size={16} strokeWidth={1.75} aria-hidden="true" />Salto l'allenamento di oggi</button>}
           </div>
         ) : plan.kind === "rest" ? (
           <div className="hf-card rc-today is-rest">
@@ -110,9 +137,9 @@ export default function TrainingHome() {
             {!readOnly && shifted && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={undoRest}><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />Annulla, oggi mi alleno</button>}
           </div>
         ) : plan.kind === "done" ? (
-          <Link to={`/allenamento/seduta/${plan.workout.id}`} className="hf-card now-card rc-resume done">
+          <Link to={`/allenamento/registro/${plan.workout.id}`} className="hf-card now-card rc-resume done">
             <span className="now-icon" aria-hidden="true"><Check size={20} strokeWidth={2} /></span>
-            <span className="now-text"><span className="now-eyebrow">Oggi fatto</span><strong>{(plan.workouts || [plan.workout]).map(w => w.session_name).join(" + ")}</strong><small>Tocca per rivedere la seduta</small></span>
+            <span className="now-text"><span className="now-eyebrow">Oggi fatto</span><strong>{(plan.workouts || [plan.workout]).map(w => w.session_name).join(" + ")}</strong><small>Tocca per rivedere o correggere le serie</small></span>
             <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
           </Link>
         ) : null}
@@ -128,8 +155,7 @@ export default function TrainingHome() {
                   <li key={d.day} className={`rc-day is-${d.kind}${d.day === today ? " today" : ""}`}>
                     <span className="rc-day-dow">{d.day === today ? "Oggi" : wd.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")}</span>
                     <span className="rc-day-n num">{wd.getDate()}</span>
-                    <span className="rc-day-what">{d.kind === "training" || d.kind === "done" ? shortName(d.session?.name) : d.kind === "skipped" ? "Salt." : "Off"}</span>
-                    {d.kind === "done" && <Check size={12} strokeWidth={3} aria-label="fatta" className="rc-ok" />}
+                    <span className="rc-day-what">{d.kind === "done" && <Check size={11} strokeWidth={3} aria-label="fatta" className="rc-ok" />}{d.kind === "training" || d.kind === "done" ? shortName(d.session?.name) : d.kind === "skipped" ? "Salt." : "Off"}</span>
                   </li>
                 );
               })}
@@ -154,7 +180,7 @@ export default function TrainingHome() {
                         <strong>{s.name}</strong>
                         {s.id === suggested?.id && <span className="rc-next">Prossimo</span>}
                       </span>
-                      <span className="rc-program-ex">{names.slice(0, 4).join(" · ")}{names.length > 4 ? ` · +${names.length - 4}` : ""}</span>
+                      <span className="rc-program-ex">{keepTogether(names.slice(0, 4).join(" · "))}{names.length > 4 ? ` · +${names.length - 4}` : ""}</span>
                       <span className="rc-program-meta">{exLabel(names.length)}{last ? ` · ultima ${formatDay(last.performed_on)}` : " · mai fatta"}</span>
                     </button>
                   </li>
@@ -162,6 +188,7 @@ export default function TrainingHome() {
               })}
             </ul>
           )}
+          {program && <ul className="ios-group rc-guide"><li><MethodGuideButton /></li></ul>}
         </section>
 
         <section aria-labelledby="rc-log" className="rc-section">
@@ -172,7 +199,7 @@ export default function TrainingHome() {
             <ul className="ios-group rc-log">
               {workouts.slice(0, 4).map(w => (
                 <li key={w.id}>
-                  <Link to={w.status === "skipped" ? "/allenamento/storico" : `/allenamento/seduta/${w.id}`} className="ios-row">
+                  <Link to={w.status === "skipped" ? "/allenamento/storico" : w.status === "in_progress" ? `/allenamento/seduta/${w.id}` : `/allenamento/registro/${w.id}`} className="ios-row">
                     <span className="rc-log-date num"><strong>{Number((w.performed_on || "").slice(8))}</strong><small>{new Date(`${w.performed_on}T12:00:00`).toLocaleDateString("it-IT", { month: "short" })}</small></span>
                     <span className="day-field-label">{w.session_name}<small>{STATUS[w.status] || w.status}</small></span>
                     {w.status === "done" ? <Check size={16} strokeWidth={2.5} aria-hidden="true" className="rc-ok" /> : w.status === "skipped" ? <SkipForward size={16} strokeWidth={1.75} aria-hidden="true" /> : null}
@@ -186,6 +213,29 @@ export default function TrainingHome() {
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                 </Link>
               </li>
+              <li>
+                <Link to="/allenamento/storico?vista=esercizi" className="ios-row rc-all">
+                  <ChartLine size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="day-field-label">Storico per esercizio</span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                </Link>
+              </li>
+              <li>
+                <Link to="/allenamento/mese" className="ios-row rc-all">
+                  <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="day-field-label">Report del mese</span>
+                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                </Link>
+              </li>
+              {videoGroup && (
+                <li>
+                  <a href={videoGroup} target="_blank" rel="noreferrer" className="ios-row rc-all">
+                    <Send size={18} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="day-field-label">Video al coach<small className="muted"> · gruppo Telegram</small></span>
+                    <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                  </a>
+                </li>
+              )}
             </ul>
           )}
         </section>
@@ -197,8 +247,10 @@ export default function TrainingHome() {
             <ul className="ios-group rc-ex">
               {(openSession.exercises || []).map(e => (
                 <li key={e.id} className="ios-row">
-                  <span className="day-field-label">{e.name}
-                    <small>{[e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, restText(e.rest_seconds) && `recupero ${restText(e.rest_seconds)}`].filter(Boolean).join(" · ")}</small>
+                  <span className="day-field-label">{e.group_label && <span className="num rc-ex-group">{e.group_label} </span>}{e.name}
+                    <small>{[!methodsIn(e.load).length && e.load, e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, recLabel(e.rest_seconds)].filter(Boolean).join(" · ")}</small>
+                    {/* Metodiche toccabili (Nave 10/12): il nome dell'approccio apre la spiegazione. */}
+                    <ApproachChips text={[e.load, e.notes].filter(Boolean).join(" + ")} />
                   </span>
                 </li>
               ))}
@@ -232,5 +284,6 @@ export default function TrainingHome() {
         </Sheet>
       )}
     </section>
+    </MethodInfoProvider>
   );
 }

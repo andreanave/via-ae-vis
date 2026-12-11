@@ -1,0 +1,30 @@
+/* Ricerca alimenti comoda e offline (Nave 10/12). */
+.search-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.search-field .input { flex: 1; min-width: 0; padding-right: 2.75rem; }
+.search-field .input::-webkit-search-cancel-button { display: none; }
+.search-clear {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer;
+}
+.search-clear:hover { color: var(--text); }
+
+.food-offline { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.85rem; color: var(--text-2); }
+
+.food-hint { display: flex; align-items: baseline; gap: 0.4rem; margin-top: 3px; font-size: 0.8rem; line-height: 1.35; color: var(--text-2); }
+.food-hint.fits .food-hint-text { color: var(--text); }
+.food-role {
+  flex: none; padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.01em;
+  background: var(--surface-2); color: var(--text-2);
+}
+.food-role.role-protein { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.food-role.role-carbs { background: var(--warning-bg); color: var(--warning); }
+.food-role.role-fat { background: var(--danger-bg); color: var(--danger); }
+.food-role.role-fruit, .food-role.role-veg { background: var(--success-bg); color: var(--success); }
+[data-theme="dark"] .food-role.role-protein { color: var(--text); }
+
+/* Con il suggerimento sotto, i macro stanno su una riga sola accanto al nome e il suggerimento va a tutta larghezza. */
+.food-search .food-row > button { align-items: flex-start; flex-wrap: nowrap; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; }
+.food-search .food-row .food-hint { grid-column: 1 / -1; margin-top: 0.35rem; }
+.food-search .food-macros { font-size: 0.8rem; }
+.food-search .food-macros > .muted { white-space: nowrap; }

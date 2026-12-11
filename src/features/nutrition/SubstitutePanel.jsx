@@ -1,31 +1,13 @@
 import { useEffect, useState } from "react";
-import { getFood, searchFoods } from "../../lib/foodApi.js";
-import { GENERIC, contentWords, matchFood, scoreCandidate, searchQueries } from "../../lib/foodMatch.js";
+import { searchFoods } from "../../lib/foodApi.js";
+import { GENERIC, contentWords, scoreCandidate, searchQueries } from "../../lib/foodMatch.js";
+import { per100Of, reference, setReference, withCategory } from "../../lib/foodReference.js";
 import { linkAlternative, loadAlternatives } from "../../lib/foodAlternatives.js";
-import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, mainMacro, suggestionQueries } from "../../lib/substitution.js";
+import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, suggestionQueries } from "../../lib/substitution.js";
+import { ROLE_LABEL, anchorMacro, isGenericSource, judgeSwap, slotRole, sourceRank } from "../../lib/foodRules.js";
+import { sourceLabel } from "../../lib/foodSources.js";
 
-const per100Of = f => ({ kcal: f.kcal, carbs_g: f.carbs_g, protein_g: f.protein_g, fat_g: f.fat_g });
 const foodLabel = f => [f.name, f.brand].filter(Boolean).join(" · ");
-
-// Valori di riferimento dell'alimento del piano: la voce del catalogo che gli somiglia di più. Cache per sessione.
-const refCache = new Map();
-function reference(name) {
-  if (!refCache.has(name)) {
-    refCache.set(name, (async () => {
-      const [first] = await matchFood(name, q => searchFoods(q, 10));
-      const top = first?.candidates?.[0];
-      // Abbinamento troppo incerto (es. "petto di tacchino" → "pollo, petto"): meglio farlo scegliere all'atleta.
-      if (!top || top.score < 0.6 || top.food.kcal === null) return null;
-      return withCategory(top.food);
-    })().catch(() => null));
-  }
-  return refCache.get(name);
-}
-
-async function withCategory(food) {
-  const full = await getFood(food.id).catch(() => null);
-  return { food, category: full?.category || "", per100: per100Of(food) };
-}
 
 // Primo risultato sensato (crudo, nome vicino) per una parola dei suggerimenti.
 const sugCache = new Map();
@@ -47,11 +29,14 @@ const deltaText = o => [
     .map(([k, l]) => `${signed(o.delta[k])} g ${l}`),
 ].filter(Boolean).join(" · ");
 
+// Da dove arriva il valore per 100 g, e se è un dato generico o l'etichetta di quel prodotto.
+const sourceText = f => [sourceLabel(f.source), isGenericSource(f.source) ? "valori generici" : null].filter(Boolean).join(" · ");
+
 const signed = v => (v === null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(Math.round(v))}`);
 
 // Pannello "Sostituisci con un altro alimento": suggerimenti dello stesso gruppo e ricerca nel catalogo,
 // con la grammatura che dà lo stesso macronutriente principale dell'alimento del piano.
-export default function SubstitutePanel({ component, grams, onPick, onClose, inSheet = false, mealName = "", athleteId = null }) {
+export default function SubstitutePanel({ component, grams, onPick, onClose, inSheet = false, mealName = "", groupTitle = "", athleteId = null }) {
   const [linked, setLinked] = useState([]);
   const [ref, setRef] = useState(undefined);
   const [suggestions, setSuggestions] = useState(null);
@@ -65,15 +50,14 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
       if (!active) return;
       setRef(r);
       if (!r) { setSuggestions([]); return; }
-      const rows = await Promise.all(suggestionQueries(r.per100, r.category, component.name, mealName).map(bestFor));
+      const role = roleOf(r);
+      const rows = await Promise.all(suggestionQueries(r.per100, r.category, component.name, mealName, role).map(bestFor));
       const seen = new Set([r.food.id]);
-      const by = mainMacro(r.per100);
-      // Stessa famiglia, stesso macro principale, e prima quelli con il profilo di macro più simile.
+      // Stesso ruolo nel pasto, sensato in quel pasto, macro entro tolleranza: il resto non si propone.
       const list = rows.filter(f => f && !seen.has(f.id) && seen.add(f.id))
-        .filter(f => by === "weight" || mainMacro(per100Of(f)) === by)
-        .filter(f => macroDistance(r.per100, per100Of(f)) <= 0.6)
-        .sort((a, b) => macroDistance(r.per100, per100Of(a)) - macroDistance(r.per100, per100Of(b)))
-        .map(f => option(r, f)).filter(o => o.food);
+        .map(f => option(r, f)).filter(o => o.food && o.judge.ok)
+        .sort((a, b) => (a.judge.level === b.judge.level ? 0 : a.judge.level === "ok" ? -1 : 1)
+          || macroDistance(r.per100, per100Of(a.food)) - macroDistance(r.per100, per100Of(b.food)));
       if (active) setSuggestions(list);
     });
     return () => { active = false; };
@@ -83,7 +67,10 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
   useEffect(() => {
     if (!athleteId || !ref) { setLinked([]); return undefined; }
     let active = true;
-    loadAlternatives(athleteId, component.name).then(rows => active && setLinked(rows.map(r => ({ ...option(ref, r.food), linkId: r.linkId })).filter(o => o.food))).catch(() => {});
+    // Un'alternativa già concordata con il nutrizionista non si blocca: al massimo si scrive lo scostamento.
+    loadAlternatives(athleteId, component.name).then(rows => active && setLinked(rows
+      .map(r => { const o = option(ref, r.food); return { ...o, linkId: r.linkId, judge: o.judge ? { ...o.judge, ok: true } : o.judge }; })
+      .filter(o => o.food))).catch(() => {});
     return () => { active = false; };
   }, [athleteId, ref, component.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -91,17 +78,27 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
     if (!ref || q.trim().length < 2) { setResults(null); return; }
     let active = true;
     const t = setTimeout(() => {
-      searchFoods(q.trim(), 15).then(rows => active && setResults((rows || []).filter(f => f.kcal !== null).map(f => option(ref, f)).filter(Boolean)))
+      // Nella ricerca si vede tutto, anche quello che non torna: con scritto accanto perché non va bene.
+      const rank = o => (o.judge?.ok ? (o.judge.level === "ok" ? 0 : 1) : 2);
+      searchFoods(q.trim(), 15).then(rows => active && setResults((rows || []).filter(f => f.kcal !== null)
+        .map(f => option(ref, f)).filter(o => o.food).sort((a, b) => rank(a) - rank(b) || sourceRank(a.food.source) - sourceRank(b.food.source))))
         .catch(() => active && setResults([]));
     }, 300);
     return () => { active = false; clearTimeout(t); };
   }, [q, ref]);
 
+  // Ruolo del gruppo del piano: decide il macro da tenere uguale e quali alimenti possono entrare.
+  const roleOf = r => slotRole({ groupTitle, name: component.name, per100: r.per100 });
+
   function option(r, f) {
-    const eq = equivalentGrams(r.per100, grams, per100Of(f));
+    const role = roleOf(r);
+    const anchor = anchorMacro(role);
+    const eq = equivalentGrams(r.per100, grams, per100Of(f), anchor);
     if (!eq) return { food: null };
     const delta = macroDelta(r.per100, grams, per100Of(f), eq.grams);
-    return { food: f, grams: eq.grams, by: eq.by, delta };
+    const judge = judgeSwap({ original: r.per100, grams, replacement: per100Of(f), newGrams: eq.grams, anchor,
+      ctx: { role, mealName, originalName: component.name, candidateName: [f.name, f.brand].filter(Boolean).join(" ") } });
+    return { food: f, grams: eq.grams, by: eq.by, delta, judge, role };
   }
 
   // Un alimento cercato o scansionato scelto come sostituto resta legato a quello del piano, anche per il nutrizionista.
@@ -110,18 +107,24 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
     choose(o);
   };
   const choose = o => onPick({
-    foodId: o.food.id, versionId: o.food.version_id || null, name: foodLabel(o.food), grams: o.grams, unit: "g", by: o.by,
+    foodId: o.food.id, versionId: o.food.version_id || null, source: o.food.source || null, name: foodLabel(o.food), grams: o.grams, unit: "g", by: o.by,
     per100: per100Of(o.food), replaces: { name: component.name, grams, per100: ref.per100, refName: ref.food.name },
   });
 
   const row = o => (
     <li key={o.food.id}>
-      <button type="button" onClick={() => pick(o)}>
+      <button type="button" onClick={() => pick(o)} disabled={o.judge && !o.judge.ok}>
         <span className="line">
           <span>{foodLabel(o.food)}{o.food.state === "cooked" ? " (cotto)" : ""}</span>
           <span className="qty">{o.grams} g</span>
         </span>
         <small className="muted">{deltaText(o)}</small>
+        <small className="muted">{sourceText(o.food)}</small>
+        {o.judge && o.judge.level !== "ok" && (
+          <small className={o.judge.ok ? "freq-warn" : "swap-off"}>
+            {o.judge.reason || `Fuori tolleranza su ${o.judge.warn.map(k => MACRO_LABEL[k]).join(" e ")}.`}
+          </small>
+        )}
       </button>
     </li>
   );
@@ -129,12 +132,16 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
   return (
     <div className="substitute" role="region" aria-label={`Sostituisci ${component.name}`}>
       {ref === undefined && <p className="muted">Cerco i valori di {component.name}…</p>}
-      {ref === null && <PickReference name={component.name} onPick={f => withCategory(f).then(r => { refCache.set(component.name, Promise.resolve(r)); setRef(r); setSuggestions(null); setTick(t => t + 1); })} />}
+      {ref === null && <PickReference name={component.name} onPick={f => withCategory(f).then(r => { setReference(component.name, r); setRef(r); setSuggestions(null); setTick(t => t + 1); })} />}
       {ref && (
         <>
           <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-            Al posto di {component.name} {grams} g. La grammatura tiene uguali {MACRO_LABEL[mainBy(ref)]}
-            {" "}(valori di riferimento: {ref.food.name}). Accanto vedi quanto cambiano le calorie del pasto.
+            Al posto di {component.name} {grams} g, gruppo {ROLE_LABEL[roleOf(ref)]}. La grammatura tiene uguali
+            {" "}{MACRO_LABEL[anchorMacro(roleOf(ref))]} e gli altri valori restano entro la tolleranza; accanto vedi quanto cambiano.
+          </p>
+          <p className="muted" style={{ margin: 0, fontSize: "0.8rem" }}>
+            Valori di riferimento: {ref.food.name} · {sourceText(ref.food)}.
+            {isGenericSource(ref.food.source) && " Se il tuo prodotto ha un'etichetta, aggiungila dal catalogo: i suoi valori battono le tabelle."}
           </p>
           <input className="input ios-search-input" type="search" placeholder="Cerca un alimento nel catalogo" aria-label="Cerca un alimento nel catalogo"
             value={q} onChange={e => setQ(e.target.value)} />
@@ -162,11 +169,6 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
       {!inSheet && <button type="button" className="btn link" onClick={onClose}>Chiudi</button>}
     </div>
   );
-}
-
-function mainBy(ref) {
-  const eq = equivalentGrams(ref.per100, 100, ref.per100);
-  return eq?.by || "weight";
 }
 
 // Quando l'alimento del piano non si abbina con sicurezza: l'atleta sceglie la voce del catalogo che gli corrisponde.
