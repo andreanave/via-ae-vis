@@ -5,6 +5,7 @@ import { initials, nameWithNickname } from "../../lib/format.js";
 import { supabase } from "../../lib/supabase.js";
 import { MODULE_LABELS } from "../../lib/format.js";
 import { loadAttention } from "../../lib/attention.js";
+import { ageLine, loadPlanAges } from "../../lib/planAge.js";
 
 // Atleti seguiti dal professionista, con il numero di cose che lo aspettano (promemoria aperti).
 export function useCoachAthletes(professionalId) {
@@ -31,9 +32,13 @@ export function useCoachAthletes(professionalId) {
       // Motivo dell'attenzione e contatore (messaggi e note da leggere): arriva subito dopo l'elenco.
       loadAttention(professionalId, list).then(att => {
         if (!active) return;
-        setAthletes(list.map(a => ({ ...a, attention: att[a.id] }))
+        setAthletes(cur => (cur || list).map(a => ({ ...a, attention: att[a.id] }))
           .sort((a, b) => (b.attention?.count || 0) - (a.attention?.count || 0)
             || Number(b.attention?.urgent || 0) - Number(a.attention?.urgent || 0) || byName(a, b)));
+      }).catch(() => {});
+      // Da quanto dura la dieta e da quanto la scheda non cambia esercizi (Nave 11/12).
+      loadPlanAges(list).then(ages => {
+        if (active) setAthletes(cur => (cur || list).map(a => ({ ...a, age: ages[a.id] })));
       }).catch(() => {});
     });
     return () => { active = false; };
@@ -48,12 +53,14 @@ const reason = a => a.attention?.reason || (a.pending > 0
   : a.modules.map(m => MODULE_LABELS[m]).join(" · "));
 
 const surname = a => { const parts = (a.full_name || "").trim().split(/\s+/); return (parts.length > 1 ? parts.slice(1).join(" ") : parts[0] || "").toLowerCase(); };
+const oldestDays = a => Math.max(a.age?.diet?.days ?? -1, a.age?.program?.days ?? -1);
 const SORTS = {
   priority: { label: "Da guardare prima", fn: null },
   name: { label: "Nome", fn: (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it") },
   recent: { label: "Ultimi arrivati", fn: (a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) },
   surname: { label: "Cognome", fn: (a, b) => surname(a).localeCompare(surname(b), "it") || (a.full_name || "").localeCompare(b.full_name || "", "it") },
   count: { label: "Più notifiche", fn: (a, b) => (b.attention?.count || 0) - (a.attention?.count || 0) },
+  oldest: { label: "Dieta o scheda più vecchia", fn: (a, b) => oldestDays(b) - oldestDays(a) },
 };
 const FILTERS = {
   all: { label: "Tutti", test: () => true },
@@ -119,6 +126,9 @@ export default function AthleteList({ athletes, current, onInvite }) {
               <span className="athlete-item-text">
                 <span className="athlete-item-name">{nameWithNickname(a.full_name, a.nickname) || "Atleta"}</span>
                 <span className="muted">{reason(a)}</span>
+                {ageLine(a.age) && (
+                  <span className="plan-age-line" title="Da quanto è attivo lo stesso piano alimentare e da quanto la scheda non cambia esercizi">{ageLine(a.age)}</span>
+                )}
                 {/* Stile HubFit: stato a pillola, "Da rivedere" se c'è qualcosa di nuovo. */}
                 {a.inSetup && <span className="status-pill setup">In avvio</span>}
                 {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0

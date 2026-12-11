@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ClipboardList, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -18,6 +18,7 @@ import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
 import CommunitySwitch from "../community/CommunitySwitch.jsx";
 import { LEVEL_LABELS } from "../community/communityApi.js";
 import { keepTogether } from "../../ui/text.js";
+import { loadPlanAges } from "../../lib/planAge.js";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -47,6 +48,7 @@ export default function AthleteCard() {
   const [checkinVersion, setCheckinVersion] = useState(0);
   const [intake, setIntake] = useState(null);
   const [intakeVersion, setIntakeVersion] = useState(0);
+  const [age, setAge] = useState(null);
   const [params, setParams] = useSearchParams();
   const askedOpen = params.get("apri");
   useEffect(() => { if (askedOpen === "note") setSheet("note"); }, [id, askedOpen]);
@@ -70,6 +72,16 @@ export default function AthleteCard() {
     });
     return () => { active = false; };
   }, [id, actor.id, intakeVersion]);
+
+  // Da quanto dura la dieta e da quanto la scheda non cambia esercizi (Nave 11/12); si ricarica cambiando sezione,
+  // così dopo aver salvato la scheda o attivato un piano il dato è già giusto.
+  const askedSection = params.get("sezione");
+  useEffect(() => {
+    if (!link) return undefined;
+    let active = true;
+    loadPlanAges([{ id, modules: link.modules }]).then(a => { if (active) setAge(a[id] || null); }).catch(() => {});
+    return () => { active = false; };
+  }, [id, link, askedSection]);
 
   const saveNote = async () => {
     if (readOnly || note === savedNote.current) return;
@@ -115,6 +127,20 @@ export default function AthleteCard() {
           <div className="page-head" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
             <span className="hf-date">{keepTogether(link.modules.map(m => MODULE_LABELS[m]).join(" · "))}</span>
             <h1>{nameWithNickname(athlete.full_name, athlete.nickname) || "Atleta"}</h1>
+            {(age?.diet || age?.program) && (
+              <div className="plan-age" aria-label="Da quanto durano dieta e scheda">
+                {age.diet && (
+                  <span className="plan-age-pill" title={`Piano alimentare attivo dal ${age.diet.sinceLabel}`}>
+                    <Salad size={14} strokeWidth={1.75} aria-hidden="true" />Stessa dieta {age.diet.long}
+                  </span>
+                )}
+                {age.program && (
+                  <span className="plan-age-pill" title={`Ultimo cambio di esercizi il ${age.program.sinceLabel}`}>
+                    <Dumbbell size={14} strokeWidth={1.75} aria-hidden="true" />Stessi esercizi {age.program.long}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           <div className="athlete-head-actions">
             {link.setup_done_at && intake && (
