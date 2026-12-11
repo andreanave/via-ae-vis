@@ -21,6 +21,25 @@ export const rotationSlots = (sessions, program) => {
   return slots.length ? slots : list;
 };
 
+// Settimana fissa (Nave 11/12, Toty: lun Push, mar Pull 1, gio Push, ven Pull 2, sab Lower): quando la rotazione
+// ha tante sedute quanti sono i giorni di allenamento, ogni giorno ha la sua seduta, da lunedì a domenica,
+// qualunque cosa sia stata fatta prima. Gli altri casi (Upper/Lower che scorre sui giorni) restano a rotazione.
+const MON_FIRST = d => (d + 6) % 7;
+const pinnedWeek = program => {
+  const ids = Array.isArray(program?.rotation) ? program.rotation : [];
+  const weekdays = [...new Set(program?.training_weekdays || [])].sort((a, b) => MON_FIRST(a) - MON_FIRST(b));
+  return ids.length && ids.length === weekdays.length ? { ids, weekdays } : null;
+};
+export const isPinnedWeek = program => Boolean(pinnedWeek(program));
+export const pinnedSession = (day, sessions, program) => {
+  const week = pinnedWeek(program);
+  if (!week) return null;
+  const { ids, weekdays } = week;
+  const i = weekdays.indexOf(weekdayOf(day));
+  if (i === -1) return null;
+  return (sessions || []).find(s => s.id === ids[i]) || null;
+};
+
 // Sedute completate in ordine cronologico. Le saltate non fanno avanzare la rotazione.
 const doneLogs = logs => logs
   .filter(l => l.status === "done")
@@ -70,9 +89,17 @@ export const planForDay = ({ day, program, sessions, logs, overrides }) => {
   const finished = today.filter(l => l.status === "done").sort((a, b) => (a.finished_at || "").localeCompare(b.finished_at || ""));
   if (finished.length) return { kind: "done", workout: finished[finished.length - 1], workouts: finished };
   const skipped = today.find(l => l.status === "skipped");
-  if (skipped) return { kind: "skipped", workout: skipped, session: nextSession(sessions, logs, program) };
+  const session = pinnedSession(day, sessions, program) || nextSession(sessions, logs, program);
+  if (skipped) return { kind: "skipped", workout: skipped, session };
   const training = isTrainingDay(day, program.training_weekdays, overrides);
-  return { kind: training ? "training" : "rest", session: nextSession(sessions, logs, program) };
+  if (!training && isPinnedWeek(program)) {
+    // Settimana fissa: nel giorno di riposo la «prossima seduta» è quella del prossimo giorno di allenamento.
+    for (let n = 1; n <= 7; n++) {
+      const next = addDays(day, n);
+      if (isTrainingDay(next, program.training_weekdays, overrides)) return { kind: "rest", session: pinnedSession(next, sessions, program) || session };
+    }
+  }
+  return { kind: training ? "training" : "rest", session };
 };
 
 // Calendario dei prossimi giorni: ogni giorno di allenamento riceve la seduta successiva della rotazione.
@@ -87,8 +114,9 @@ export const upcomingDays = ({ from, days = 14, program, sessions, logs, overrid
     if (doneToday) { out.push({ day, kind: "done", session: list.find(s => s.id === doneToday.session_id) || null }); continue; }
     if (logs.some(l => l.performed_on === day && l.status === "skipped")) { out.push({ day, kind: "skipped" }); continue; }
     if (isTrainingDay(day, program.training_weekdays, overrides)) {
-      out.push({ day, kind: "training", session: list[i] });
-      i = (i + 1) % list.length;
+      const fixed = pinnedSession(day, sessions, program);
+      if (fixed) out.push({ day, kind: "training", session: fixed });
+      else { out.push({ day, kind: "training", session: list[i] }); i = (i + 1) % list.length; }
     } else out.push({ day, kind: "rest" });
   }
   return out;
