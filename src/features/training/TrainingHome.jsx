@@ -57,7 +57,7 @@ export default function TrainingHome() {
   const workouts = [...(data.workouts || [])].sort((a, b) => (b.performed_on || "").localeCompare(a.performed_on || "") || (b.started_at || "").localeCompare(a.started_at || ""));
   // Seduta lasciata aperta (anche di un altro giorno): si riprende, oppure si chiude iniziandone un'altra.
   const open = workouts.find(w => w.status === "in_progress") || null;
-  const suggested = program ? nextSession(sessions, data.workouts, program) : null;
+  const suggested = program ? nextSession(sessions, data.workouts, program, { day: todayIso(), overrides: data.overrides || [] }) : null;
   const lastOf = s => workouts.find(w => w.session_id === s.id && w.status === "done");
   const openSession = sessions.find(s => s.id === openId) || null;
   const overrides = data.overrides || [];

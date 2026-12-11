@@ -55,3 +55,20 @@ describe("spostare i giorni di allenamento", () => {
     expect(weekdaysLabel([6, 1, 0, 3])).toBe("lun, mer, sab, dom");
   });
 });
+
+describe("rotazione che parte dal giorno della settimana (Toty 11/12)", () => {
+  const ss = [{ id: "push", name: "Push", position: 0 }, { id: "pull1", name: "Pull 1", position: 1 }, { id: "pull2", name: "Pull 2", position: 2 }, { id: "lower", name: "Lower", position: 3 }];
+  const prog = { id: "t", training_weekdays: [1, 2, 4, 5, 6], rotation: ["push", "pull1", "push", "pull2", "lower"] };
+  const wk = (from, l = []) => upcomingDays({ from, days: 7, program: prog, sessions: ss, logs: l, overrides: [] })
+    .map(d => `${d.day.slice(8)}:${d.kind === "training" ? d.session.id : d.kind}`);
+  it("senza sedute fatte, venerdì è Pull 2 e lunedì Push", () => {
+    expect(wk("2026-12-11")).toEqual(["11:pull2", "12:lower", "13:rest", "14:push", "15:pull1", "16:rest", "17:push"]);
+  });
+  it("partendo di domenica, si comincia dal lunedì", () => {
+    expect(wk("2026-12-13")).toEqual(["13:rest", "14:push", "15:pull1", "16:rest", "17:push", "18:pull2", "19:lower"]);
+  });
+  it("con sedute fatte decide lo storico", () => {
+    const l = [{ program_id: "t", session_id: "push", session_name: "Push", performed_on: "2026-12-10", status: "done", finished_at: "x" }];
+    expect(wk("2026-12-11", l)[0]).toBe("11:pull1");
+  });
+});
