@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import ErrorBoundary from "./ErrorBoundary.jsx";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useSwipe } from "../ui/useSwipe.js";
@@ -251,7 +252,9 @@ export default function AppShell() {
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}
         {!isProfessional && !focused && <div className={`home-profile${TAB_ROOTS.includes(pathname) ? "" : " sub"}`}><ProfileMenu unread={unread} sections={sections} /></div>}
-        <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}><Outlet /></div>
+        <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}>
+          <ErrorBoundary resetKey={pathname}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
+        </div>
       </main>
       {showTabs && (
         <nav aria-label="Navigazione principale" className="tabbar">
