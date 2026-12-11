@@ -24,6 +24,7 @@ import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 import { useCatalogSync } from "../lib/useCatalogSync.js";
+import WhatsNew from "../features/athlete/WhatsNew.jsx";
 
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
@@ -253,6 +254,8 @@ export default function AppShell() {
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
         <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}</nav>
       </Sheet>
+      {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
+      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused} />}
       <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}

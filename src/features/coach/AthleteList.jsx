@@ -4,7 +4,8 @@ import { ChartColumn, MessageCircle, NotebookPen, Search, Video } from "lucide-r
 import { initials, nameWithNickname } from "../../lib/format.js";
 import { supabase } from "../../lib/supabase.js";
 import { MODULE_LABELS } from "../../lib/format.js";
-import { loadAttention } from "../../lib/attention.js";
+import { loadAttention, waitLabel } from "../../lib/attention.js";
+import "../../styles/comunicati-1112.css";
 
 // Atleti seguiti dal professionista, con il numero di cose che lo aspettano (promemoria aperti).
 export function useCoachAthletes(professionalId) {
@@ -48,17 +49,25 @@ const reason = a => a.attention?.reason || (a.pending > 0
   : a.modules.map(m => MODULE_LABELS[m]).join(" · "));
 
 const surname = a => { const parts = (a.full_name || "").trim().split(/\s+/); return (parts.length > 1 ? parts.slice(1).join(" ") : parts[0] || "").toLowerCase(); };
+const byName = (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it");
+const waitKey = a => a.attention?.waitingHours ?? -1;
+const checkinKey = a => (!a.modules.includes("checkin") ? -2 : a.attention?.lastCheckinDaysAgo ?? 9999);
+const WAIT_HOURS = 24;
 const SORTS = {
   priority: { label: "Da guardare prima", fn: null },
   name: { label: "Nome", fn: (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it") },
   recent: { label: "Ultimi arrivati", fn: (a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) },
   surname: { label: "Cognome", fn: (a, b) => surname(a).localeCompare(surname(b), "it") || (a.full_name || "").localeCompare(b.full_name || "", "it") },
+  // Chi aspetta una risposta in chat da più tempo (Nave 11/12), poi chi ha il check-in più vecchio.
+  waiting: { label: "Aspetta risposta da più tempo", fn: (a, b) => waitKey(b) - waitKey(a) || byName(a, b) },
+  checkin: { label: "Check-in più vecchio", fn: (a, b) => checkinKey(b) - checkinKey(a) || byName(a, b) },
   count: { label: "Più notifiche", fn: (a, b) => (b.attention?.count || 0) - (a.attention?.count || 0) },
 };
 const FILTERS = {
   all: { label: "Tutti", test: () => true },
   unread: { label: "Da leggere", test: a => (a.attention?.count || 0) > 0 },
   urgent: { label: "Da seguire", test: a => Boolean(a.attention?.urgent) },
+  waiting: { label: "Aspettano risposta da 24 ore", test: a => (a.attention?.waitingHours ?? -1) >= WAIT_HOURS },
   setup: { label: "In avvio", test: a => a.inSetup },
   quiet: { label: "Tutto visto", test: a => a.attention && !(a.attention.count > 0) && !(a.attention.origins?.length > 0) },
 };
@@ -136,6 +145,7 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
                 <span className="muted">{reason(a)}</span>
                 {/* Stile HubFit: stato a pillola, "Da rivedere" se c'è qualcosa di nuovo. */}
                 {a.inSetup && <span className="status-pill setup">In avvio</span>}
+                {(a.attention?.waitingHours ?? -1) >= WAIT_HOURS && <span className="status-pill wait">{waitLabel(a.attention.waitingHours)}</span>}
                 {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0
                   ? <span className="status-pill todo">Da rivedere</span>
                   : <span className="status-pill ok">Tutto visto</span>)}

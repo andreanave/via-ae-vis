@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { pinnedByCoach, readCounts, readLabel, recipients } from "../src/lib/announcements.js";
 import { changeLabel, placeChanges } from "../src/lib/planChanges.js";
+import { newsItem, pendingNews, programDiff } from "../src/lib/whatsNew.js";
 import { compareWeeks, diffLabel } from "../src/lib/weekCompare.js";
 import { FIELD_BY_KEY } from "../src/lib/checkinFields.js";
 
@@ -136,5 +137,27 @@ describe("quinto giro", () => {
     expect(g[0].label).toBe("Dicembre 2026");
     expect(fromDay("2026-12-11")).toBe("dall'11 dicembre");
     expect(fromDay("2026-12-10")).toBe("dal 10 dicembre");
+  });
+});
+
+describe("novità dal coach", () => {
+  it("mostra solo cambi non visti o con una nota nuova, recenti, dal più nuovo", () => {
+    const list = pendingNews([
+      { id: 1, changed_on: "2026-12-01", athlete_seen_at: "x", note: "", note_seen_at: null },
+      { id: 2, changed_on: "2026-12-05", athlete_seen_at: null, note: "" },
+      { id: 3, changed_on: "2026-12-02", athlete_seen_at: "x", note: "Nuova", note_seen_at: null },
+      { id: 4, changed_on: "2026-09-01", athlete_seen_at: null, note: "" },
+    ], "2026-12-11");
+    expect(list.map(c => c.id)).toEqual([2, 3]);
+  });
+  it("confronta le schede per nome, senza doppioni", () => {
+    expect(programDiff(["Panca piana", "Squat", "squat"], ["Squat", "Panca inclinata", "Panca inclinata"]))
+      .toEqual({ added: ["Panca inclinata"], removed: ["Panca piana"] });
+  });
+  it("dà titolo, data e collegamento", () => {
+    expect(newsItem({ area: "nutrition", title: "Dieta v2", changed_on: "2026-12-15" }, "2026-12-11"))
+      .toMatchObject({ title: "Dieta nuova", when: "Vale dal 15 dicembre", to: "/alimentazione" });
+    expect(newsItem({ area: "training", kind: "exercises", title: "Upper", changed_on: "2026-12-11" }, "2026-12-11"))
+      .toMatchObject({ title: "Esercizi cambiati nella scheda", when: "Oggi", to: "/allenamento" });
   });
 });

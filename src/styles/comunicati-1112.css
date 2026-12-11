@@ -165,3 +165,27 @@
 .wg-actions .btn { min-height: 48px; padding-inline: 1rem; }
 @media (max-width: 600px) { .wg-actions .btn { flex: 1; font-size: 0.9rem; padding-inline: 0.6rem; } }
 .dark .wgrid .wg-name, :root[data-theme="dark"] .wgrid .wg-name { background: var(--surface); }
+
+/* ---------- Novità dal coach (finestra all'apertura dell'atleta) */
+.whats-new { display: grid; gap: 0.9rem; }
+.whats-new-lead { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--text-2); }
+.whats-new-lead svg { color: var(--accent); flex: none; }
+.whats-new-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.whats-new-item { display: grid; gap: 0.6rem; }
+.whats-new-head { display: flex; align-items: center; gap: 0.75rem; }
+.whats-new-head .ios-label { display: grid; gap: 0.1rem; min-width: 0; }
+.whats-new-head .eyebrow { color: var(--text-2); }
+.whats-new-diff { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.95rem; }
+.whats-new-diff li { display: flex; align-items: center; gap: 0.45rem; }
+.whats-new-diff li svg { flex: none; border-radius: 999px; padding: 2px; width: 18px; height: 18px; }
+.whats-new-diff li.in svg { background: var(--accent); color: var(--on-accent); }
+.whats-new-diff li.out svg { background: var(--surface-2); color: var(--text-2); }
+.whats-new-diff li.out { color: var(--text-2); }
+.whats-new-note { margin: 0; padding: 0.65rem 0.85rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--radius-sm); display: grid; gap: 0.2rem; line-height: 1.45; }
+.whats-new-note .eyebrow { color: var(--text-2); }
+.whats-new-go { justify-self: start; display: inline-flex; align-items: center; gap: 0.2rem; min-height: 44px; padding-left: 0; }
+.whats-new-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+
+/* ---------- Elenco atleti: chi aspetta una risposta in chat da più di 24 ore */
+.status-pill.wait { background: color-mix(in srgb, var(--c-warn) 14%, var(--surface)); color: #a85d16; }
+:root[data-theme="dark"] .status-pill.wait { color: #f2a65a; }

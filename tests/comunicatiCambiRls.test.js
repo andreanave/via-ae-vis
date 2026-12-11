@@ -203,3 +203,31 @@ describe("note private datate", () => {
     expect(await fails("coach2", `insert into coach_note_entries (athlete_id, professional_id, body) values ('${ids.anna}', '${ids.coach}', 'Finto')`)).toBeTruthy();
   });
 });
+
+describe("novità dal coach", () => {
+  it("il cambio di esercizi ricorda cosa entra e cosa esce; tolto e rimesso si annulla", async () => {
+    const [{ id: program }] = await rows("coach", "select id from programs where name = 'Upper/Lower'");
+    const [c] = await rows("anna", `select added, removed from plan_changes where ref_id = '${program}' and kind = 'exercises'`);
+    expect(c.added.sort()).toEqual(["Curl", "Panca inclinata"]);
+    expect(c.removed).toEqual(["Panca piana"]);
+    // L'editor che risalva la seduta (toglie e rimette lo stesso esercizio) non lascia tracce.
+    await rows("coach", `delete from session_exercises where name = 'Curl'`);
+    await rows("coach", `insert into session_exercises (session_id, position, name) select session_id, 2, 'Curl' from session_exercises where name = 'Rematore'`);
+    const [d] = await rows("anna", `select added, removed from plan_changes where ref_id = '${program}' and kind = 'exercises'`);
+    expect(d.added.sort()).toEqual(["Curl", "Panca inclinata"]);
+    expect(d.removed).toEqual(["Panca piana"]);
+  });
+
+  it("solo l'atleta segna le sue novità come viste, e con loro la nota", async () => {
+    const news = await rows("anna", "select id from plan_changes where athlete_seen_at is null");
+    expect(news.length).toBeGreaterThan(0);
+    const list = `{${news.map(n => n.id).join(",")}}`;
+    await rows("bruno", "select seen_plan_changes($1)", [list]);
+    await rows("coach", "select seen_plan_changes($1)", [list]);
+    expect(await rows("anna", "select id from plan_changes where athlete_seen_at is null")).toHaveLength(news.length);
+    await rows("anna", "select seen_plan_changes($1)", [list]);
+    expect(await rows("anna", "select id from plan_changes where athlete_seen_at is null")).toHaveLength(0);
+    expect(await rows("anna", "select id from plan_changes where note <> '' and note_seen_at is null")).toHaveLength(0);
+    expect(await fails("anna", "update plan_changes set athlete_seen_at = null")).toBeTruthy();
+  });
+});
