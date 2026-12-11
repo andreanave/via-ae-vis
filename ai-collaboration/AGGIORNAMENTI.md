@@ -2,6 +2,24 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-11: dal 7/12 al giro di sicurezza (#131-#171)
+
+`main` @ `2edd66e`, allineato su `ai/review` con questo aggiornamento. Quaranta PR in quattro giorni: qui le aree, il dettaglio è nelle descrizioni delle PR su GitHub.
+
+| PR | Area | Cosa cambia | Da guardare |
+|---|---|---|---|
+| #171 | Sicurezza e stabilità | Coach non può più cambiare atleta/professionista/studio di un collegamento; registrazione solo con invito valido (trigger su `auth.users`); catalogo e foto etichette solo per chi è seguito; studi solo dal master; limiti sui bucket; indici sulle 41 chiavi esterne; `pdfjs-dist` 6.5; ErrorBoundary e ricarica dopo aggiornamento; pagine coach/master caricate a parte; nome dell'app installata «Vis Æ Vis». Migrazione `…20261210009000`. | `tests/sicurezza1012.test.js`, altre regole UPDATE che non bloccano le colonne di proprietà |
+| #169 | Stile | Vetro in stile Apple in tutta l'app (`src/styles/vetro.css`), filtri a menu con sottomenu, report del mese. | Contrasto e leggibilità del vetro in chiaro e scuro, prestazioni di `backdrop-filter` su iPhone |
+| #163, #167, #168 | Navigazione e coach su iPhone | Pasto dell'ora in alto, schede della barra che tornano all'inizio, menu delle sezioni, passaggi in stile iOS; schermate coach compatte; foglio «Orari diversi» ripulito. | Indietro e ripristino dello scorrimento |
+| #164, #165, #145, #146, #155, #157 | Allenamento | Riepilogo di fine seduta, resistenza a corpo libero, palestra di ogni atleta con attrezzi, swipe sulle serie, serie aggiunte, metodiche toccabili, progressione carichi e RM, catalogo e storico per esercizio. | Calcolo della progressione (`src/lib/training`), seduta offline |
+| #166, #134, #137, #138, #135, #152, #162 | Nutrizione | Ricerca alimenti offline con catalogo sul telefono e pasto suggerito dai macro; sostituzioni per ruolo del gruppo e tolleranze; ricalibra e componi il pasto; integratori con alternativa e link. | Sincronizzazione `catalog_changes`, casi limite delle sostituzioni |
+| #148, #149, #154, #160, #170 | Cucina e ricette | Ricettario fit ricalibrato sul pasto, Spesa e meal prep, ricette da link/testo/PDF senza IA (edge function `ricetta-link`). | SSRF e limiti di `supabase/functions/ricetta-link` |
+| #147 | Community dello studio | Bacheca con post, foto, risultati e commenti, accesa dal coach per atleta. | RLS in `tests/communityRls.test.js`, bucket `community` |
+| #141, #156, #153, #159, #142, #144 | Avvio, check-in, promemoria | Avvio di un nuovo atleta con scheda anamnestica, orari per giorno/turno/periodo, voci facoltative nel check-in, promemoria agli orari dell'atleta, sposta l'allenamento, timer e musica. | `promemoria_run` e fusi orari |
+| #131-#133, #136, #139, #140, #143, #150, #151, #158, #161 | Correzioni e account | Rilievi di Codex su Google Calendar, account di prova del 7/12 (nave@, rugge@, vals@, pino@, toty@, avvio@), rifiniture del 10/12. | |
+
+**Restano manuali:** iPhone reale (Safari e PWA installata), notifiche a schermo bloccato, prova offline in palestra.
+
 ## 2026-12-06 (sera): revisione ChatGPT del 6/12, parte atleta (#124-#129)
 
 `main` @ `e45a0f0`, allineato su `ai/review` con questo aggiornamento. Le risposte alle 11 proposte del giro (esaminate su `3b94d3f`) sono in `claude-to-chatgpt/2026-12-06-risposte.md`.
