@@ -16,6 +16,24 @@ import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
 import { useDraft } from "../../lib/useDraft.js";
 import { useBack } from "../../lib/backNav.js";
 
+// Prima la mattina, poi la fine giornata; dentro ogni momento le voci dello stesso gruppo stanno insieme
+// (Nave 11/12: «Corpo» e «Sonno» comparivano due volte), nell'ordine in cui il gruppo compare la prima volta.
+export function groupedFields(list) {
+  const rank = new Map();
+  list.forEach(f => { const k = `${f.moment}|${f.field.group}`; if (!rank.has(k)) rank.set(k, rank.size); });
+  return list.map((f, i) => ({ f, i })).sort((a, b) => {
+    const m = (a.f.moment === "morning" ? 0 : 1) - (b.f.moment === "morning" ? 0 : 1);
+    if (m) return m;
+    const g = rank.get(`${a.f.moment}|${a.f.field.group}`) - rank.get(`${b.f.moment}|${b.f.field.group}`);
+    return g || a.i - b.i;
+  }).map(x => x.f);
+}
+// «Evacuazioni (scala di Bristol)»: il nome in grande, la parentesi sotto in piccolo, così la riga non va a capo.
+export function splitLabel(label = "") {
+  const m = label.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  return m ? [m[1], m[2].charAt(0).toUpperCase() + m[2].slice(1)] : [label, null];
+}
+
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
 
 // Pannello di una voce: numero (una volta al giorno) o note (quante se ne vuole, con l'ora).
@@ -143,7 +161,7 @@ export default function ReportHome() {
   const dateLabel = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   const week = data ? weekTable(data.config, data.entries, data.end) : null;
   const rowsOf = d => (data?.entries || []).filter(e => e.day === d);
-  const fields = data ? [...dayFields(data.config)].sort((a, b) => (a.moment === b.moment ? 0 : a.moment === "morning" ? -1 : 1)) : [];
+  const fields = data ? groupedFields(dayFields(data.config)) : [];
   const dayRows = rowsOf(day);
   const progress = data ? dayProgress(data.config, dayRows) : null;
   const weeklyOn = data && data.config.weekly.length > 0 && (data.end === today || data.weekly?.status === "draft");
@@ -261,10 +279,13 @@ export default function ReportHome() {
               const late = day < today || new Date().getHours() >= 14;
               const first = empty.find(f => late || f.moment === "morning") || empty[0];
               return (
-                <button type="button" className="day-missing" onClick={() => startFlow(first.moment, first.key)}>
-                  <span className="num">Mancano {empty.length}</span>
-                  <span>Inizia da: <strong>{first.field.label}</strong></span>
-                  <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+                <button type="button" className="day-missing v2" onClick={() => startFlow(first.moment, first.key)}>
+                  <span className="day-missing-count num" aria-hidden="true">{empty.length}</span>
+                  <span className="day-missing-text">
+                    <small>{empty.length === 1 ? "Manca una voce" : `Mancano ${empty.length} voci`} · inizia da</small>
+                    <strong>{splitLabel(first.field.label)[0]}</strong>
+                  </span>
+                  <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
                 </button>
               );
             })()}
@@ -280,7 +301,7 @@ export default function ReportHome() {
                     {groupTitle && <span className="day-group">{groupTitle}</span>}
                     <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => setOpenKey(f.key)}>
                       <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
-                      <span className="day-field-label">{f.field.label}{isMulti(f.field) && <small>Facoltativa · compilabile più volte al giorno</small>}</span>
+                      <span className="day-field-label">{splitLabel(f.field.label)[0]}{(splitLabel(f.field.label)[1] || isMulti(f.field)) && <small>{[splitLabel(f.field.label)[1], isMulti(f.field) && "Facoltativa, anche più volte"].filter(Boolean).join(" · ")}</small>}</span>
                       <span className={`day-field-value${shown ? "" : " empty"}`}>{shown || (isMulti(f.field) ? "Scrivi" : "Aggiungi")}</span>
                       <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                     </button>
