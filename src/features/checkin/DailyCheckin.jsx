@@ -133,9 +133,11 @@ export default function DailyCheckin() {
         );
       })}
       {keys.length > 0 && !readOnly && (
-        <button className="btn lg block" type="submit">
-          {status === "done" ? "Salva" : "Ho finito"}
-        </button>
+        <div className="sticky-actions">
+          <button className="btn lg block" type="submit">
+            {status === "done" ? "Salva" : "Ho finito"}
+          </button>
+        </div>
       )}
     </form>
   );

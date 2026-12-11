@@ -136,10 +136,12 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
               placeholder={needsNote ? "Es. febbre, palestra chiusa, turno di lavoro" : "Es. sabato lavoro"} />
           </label>
           {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
-          <button type="submit" className="btn lg block" disabled={!canSave}>
-            {state === "saving" ? "Salvo…" : mode === "skip" ? "Segna come saltata" : mode === "move" ? (target ? `Sposta a ${dayLabel(target)}` : "Scegli il giorno")
-              : target === "extra" ? "Aggiungi la seduta" : target ? `Mi alleno ${day === today ? "oggi" : dayLabel(day)}` : "Scegli il giorno"}
-          </button>
+          <div className="sheet-cta">
+            <button type="submit" className="btn lg block" disabled={!canSave}>
+              {state === "saving" ? "Salvo…" : mode === "skip" ? "Segna come saltata" : mode === "move" ? (target ? `Sposta a ${dayLabel(target)}` : "Scegli il giorno")
+                : target === "extra" ? "Aggiungi la seduta" : target ? `Mi alleno ${day === today ? "oggi" : dayLabel(day)}` : "Scegli il giorno"}
+            </button>
+          </div>
           <p className="muted hint" style={{ margin: 0 }}>{mode === "skip" ? "La seduta resta nel registro come saltata: la nota arriva al coach nella chat." : "Il coach lo vede nella chat. Allenamento e alimentazione cambiano insieme."}</p>
         </>)}
 

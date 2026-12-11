@@ -74,8 +74,10 @@ export default function TrainingDays() {
             {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
             {state === "saved" && <p className="muted" role="status" style={{ margin: 0 }}>Giorni salvati. Il coach lo vede nella chat.</p>}
             {!actor.assisting && (
-              <button type="submit" className="btn lg block" disabled={same || !chosen.length || state === "saving"}>
-                {state === "saving" ? "Salvo…" : !chosen.length ? "Scegli almeno un giorno" : "Salva i giorni"}</button>
+              <div className="sticky-actions">
+                <button type="submit" className="btn lg block" disabled={same || !chosen.length || state === "saving"}>
+                  {state === "saving" ? "Salvo…" : !chosen.length ? "Scegli almeno un giorno" : "Salva i giorni"}</button>
+              </div>
             )}
             <p className="muted hint" style={{ margin: 0 }}>Per spostare una sola seduta tocca il giorno nella striscia di Allenamento. Gli spostamenti già fatti restano.</p>
           </form>

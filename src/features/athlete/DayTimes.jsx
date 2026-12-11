@@ -202,13 +202,16 @@ export default function DayTimes() {
       <VariantSheet open={editing !== null} onClose={() => setEditing(null)} variant={editing === "new" ? null : editing}
         rows={variantRows} base={baseTimes} readOnly={actor.assisting}
         onSave={v => writeVariants(t => withVariant(t, v))} onDelete={id => writeVariants(t => withoutVariant(t, id))} />
-      {!actor.assisting && (
-        <button type="button" className="btn lg block" onClick={save} disabled={state === "saving"}>
-          {state === "saving" ? "Salvo…" : "Salva gli orari"}
-        </button>
-      )}
       {state === "saved" && <div className="notice success" role="status">Orari salvati.</div>}
       {state === "error" && <div className="notice error" role="alert">Non sono riuscito a salvare. Riprova.</div>}
+      {/* Salva sempre a portata di pollice, sopra la barra (Nave 11/12). */}
+      {!actor.assisting && (
+        <div className="sticky-actions">
+          <button type="button" className="btn lg block" onClick={save} disabled={state === "saving"}>
+            {state === "saving" ? "Salvo…" : "Salva gli orari"}
+          </button>
+        </div>
+      )}
       {state === "load-error" && <div className="notice error" role="alert">Non riesco a leggere i tuoi orari. Controlla la connessione e riapri la pagina.</div>}
     </section>
   );
