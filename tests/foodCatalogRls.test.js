@@ -42,7 +42,8 @@ beforeAll(async () => {
       [id, `${key}@test.local`, JSON.stringify({ full_name: key })]);
   }
   await db.exec(`update profiles set role = 'professional' where id in ('${ids.coach}', '${ids.other}');
-    update profiles set is_master = true where id = '${ids.master}';`);
+    update profiles set is_master = true where id = '${ids.master}';
+    insert into care_links (athlete_id, professional_id, modules) values ('${ids.athlete}', '${ids.coach}', array['nutrition']);`);
 });
 
 describe("catalogo: lettura e inserimento", () => {
