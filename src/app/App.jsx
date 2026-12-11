@@ -23,6 +23,7 @@ import MyWorkouts from "../features/training/MyWorkouts.jsx";
 import MonthReport from "../features/training/MonthReport.jsx";
 import TrainingDays from "../features/training/TrainingDays.jsx";
 const DigestPage = lazy(() => import("../features/coach/DigestPage.jsx"));
+const AnnouncementsPage = lazy(() => import("../features/coach/AnnouncementsPage.jsx"));
 import WorkoutRecap from "../features/training/WorkoutRecap.jsx";
 import WorkoutLog from "../features/training/WorkoutLog.jsx";
 const ProgramEditor = lazy(() => import("../features/training/ProgramEditor.jsx"));
@@ -106,6 +107,7 @@ function Routed() {
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
         {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
+        {isProfessional && <Route path="/comunicati" element={<AnnouncementsPage />} />}
         {isProfessional && <Route path="/ricettario" element={<RecipeBookPage />} />}
         {profile?.is_master && <Route path="/gestione" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

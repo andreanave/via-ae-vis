@@ -5,6 +5,10 @@ import { addDays, aggregateField, formatNumber, groupEntries, resolveWeeklyValue
 import { formatDay, todayIso } from "../../lib/format.js";
 import { loadEntries, loadSettings } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
+import WeekCompare from "./WeekCompare.jsx";
+import Sheet from "../../ui/Sheet.jsx";
+import { ArrowLeftRight } from "lucide-react";
+import "../../styles/comunicati-1112.css";
 
 const WEEKS = 6;
 
@@ -15,6 +19,7 @@ export default function CheckinSummary({ athleteId, refreshKey }) {
   const [entries, setEntries] = useState([]);
   const [weeklies, setWeeklies] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [comparing, setComparing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -98,7 +103,13 @@ export default function CheckinSummary({ athleteId, refreshKey }) {
           </tbody>
         </table>
         <p className="muted hint">/n = numero di rilevazioni usate · * = valore corretto dall'atleta · ✓ = confermato</p>
+        <button type="button" className="btn ghost sm" onClick={() => setComparing(true)}>
+          <ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden="true" />Confronta due settimane
+        </button>
       </div>
+      <Sheet open={comparing} onClose={() => setComparing(false)} title="Confronta due settimane" wide>
+        {comparing && <WeekCompare athleteId={athleteId} config={config} />}
+      </Sheet>
 
       <div className="week-detail">
         <span className="eyebrow">{status}</span>

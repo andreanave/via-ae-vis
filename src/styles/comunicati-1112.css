@@ -1,0 +1,75 @@
+/* Strumenti del coach (Nave 11/12): comunicati, gruppi, fissati in Home, segni dei cambi sui grafici,
+   confronto tra due settimane. Importato dai componenti che lo usano (meno conflitti con i rami paralleli). */
+
+/* ---------- Comunicati */
+.announcements .ann-compose { display: grid; gap: 0.75rem; }
+.announcements .ann-compose textarea { width: 100%; padding: 0.75rem; resize: vertical; min-height: 7rem; }
+.ann-targets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ann-targets .chip { min-height: 40px; }
+.ann-targets .chip[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.ann-targets .chip .num { opacity: 0.7; margin-left: 0.2rem; }
+.ann-pin { display: flex; align-items: center; gap: 0.6rem; min-height: var(--tap); }
+.ann-pin span { flex: 1; }
+.ann-compose .notice { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.ann-list .ios-label { min-width: 0; }
+.ann-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.ann-meter { flex: none; font-size: 0.85rem; color: var(--text-2); padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--surface-2); }
+.ann-quote { margin: 0 0.5rem; padding: 0.75rem 0.9rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--radius-sm); }
+
+/* Il comunicato nella chat: stessa bolla, con il bordo del colore del marchio e l'etichetta in alto. */
+.chat-v3 .msg.announcement { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.chat-v3 .msg.announcement.mine { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bubble-mine-text, #fff) 45%, transparent); }
+.msg-tag {
+  display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.2rem;
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.8;
+}
+
+/* ---------- Fissati dal coach in cima alla Home dell'atleta */
+.coach-pinned { display: grid; gap: 0.6rem; }
+.coach-pinned-card { display: flex; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; min-height: 56px; }
+.coach-pinned-card .ios-label { display: grid; gap: 0.15rem; min-width: 0; flex: 1; }
+.coach-pinned-card .eyebrow { color: var(--text-2); }
+.coach-pinned-body { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.coach-pinned-card.announcement { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* ---------- Segni dei cambi di scheda e alimentazione sui grafici del coach */
+.plan-mark line { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
+.plan-mark circle { fill: var(--text); }
+.plan-mark.nutrition circle { fill: var(--accent); }
+.plan-mark text { fill: var(--bg); font-size: 9px; font-weight: 700; }
+.dual-toolbar .btn[aria-pressed="true"] { background: var(--surface-2); }
+.plan-marks-list { display: grid; gap: 0.4rem; }
+.plan-marks-list h3 { margin: 0; }
+.plan-marks-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.plan-mark-row { display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.92rem; }
+.plan-mark-row .num { color: var(--text-2); min-width: 3.2rem; }
+.plan-mark-dot {
+  flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; align-self: center;
+  background: var(--text); color: var(--bg); font-size: 0.66rem; font-weight: 700;
+}
+.plan-mark-row.nutrition .plan-mark-dot { background: var(--accent); color: var(--on-accent); }
+
+/* ---------- Confronto tra due settimane di check-in */
+.week-compare { display: grid; gap: 1rem; }
+.week-compare-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.week-compare-pick select { width: 100%; min-height: var(--tap); }
+.week-compare-table th small { display: block; font-weight: 400; color: var(--text-2); font-size: 0.75rem; white-space: nowrap; }
+.week-compare-table td.diff { font-weight: 600; }
+.week-compare-table td.diff.up, .week-compare-table td.diff.down { color: var(--text); }
+.week-compare-texts { display: grid; gap: 0.75rem; }
+.week-compare-texts h4 { margin: 0 0 0.25rem; font-size: 0.9rem; }
+.week-compare-texts dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.6rem; margin: 0; }
+.week-compare-texts dt { font-weight: 600; color: var(--text-2); }
+.week-compare-texts dd { margin: 0; white-space: pre-line; }
+@media (max-width: 480px) { .week-compare-pick { grid-template-columns: 1fr; } }
+.week-compare-field { display: grid; gap: 0.25rem; }
+.week-compare-field select {
+  min-height: var(--tap); padding: 0 0.75rem; border: 0; border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--text); font: 500 0.95rem var(--font);
+}
+.week-compare .table-scroll { overflow-x: visible; }
+.week-compare-table { width: 100%; min-width: 0; }
+.week-compare-table th, .week-compare-table td { padding-left: 0.4rem; padding-right: 0.4rem; }
+.week-compare-table tbody th { font-weight: 500; }
+@media (max-width: 480px) { .week-compare-table { font-size: 0.88rem; } }
+.week-compare-table td.n { white-space: nowrap; }

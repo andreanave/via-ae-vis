@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Check, ChevronRight, Clock, Link2, MessageCircle, PencilLine, Sun } from "lucide-react";
 import { setupSteps } from "../../lib/intake.js";
+import CoachPinned from "../athlete/CoachPinned.jsx";
 
 // Cosa vede l'atleta di ogni passo: tocca a lui, lo sta preparando il coach, oppure è pronto (e si apre).
 const VIEW = {
@@ -13,7 +14,7 @@ const VIEW = {
 
 // Home dell'atleta durante l'avvio (Nave 7/12): vede man mano i passi del coach, "2 di 5",
 // finché il coach non chiude l'avvio e la Home diventa quella di tutti i giorni.
-export default function AthleteSetup({ name, link, setup }) {
+export default function AthleteSetup({ name, link, setup, athleteId }) {
   const coach = link.professional?.full_name || "Il tuo coach";
   const { steps, done, total } = setupSteps({ modules: link.modules, ...setup });
   const mine = steps.find(s => s.state === "athlete");
@@ -30,6 +31,7 @@ export default function AthleteSetup({ name, link, setup }) {
       </header>
 
       <div className="hf-cards">
+        {athleteId && <CoachPinned athleteId={athleteId} />}
         {mine && (
           <Link to={VIEW[mine.key].to} className="hf-card setup-now">
             <span className="hf-head-icon" aria-hidden="true"><PencilLine size={18} strokeWidth={2} /></span>

@@ -1,0 +1,165 @@
+// Comunicati del coach a tutti i suoi atleti e registro dei cambi di scheda/dieta (Nave 11/12).
+import { readFileSync, readdirSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+
+const ids = {
+  coach: "00000000-0000-0000-0000-00000000000c",
+  coach2: "00000000-0000-0000-0000-00000000000d",
+  nutri: "00000000-0000-0000-0000-00000000000e",
+  anna: "00000000-0000-0000-0000-0000000000a1",
+  bruno: "00000000-0000-0000-0000-0000000000a2",
+  carla: "00000000-0000-0000-0000-0000000000a3",
+  esterno: "00000000-0000-0000-0000-0000000000a5",
+  master: "00000000-0000-0000-0000-0000000000ff",
+};
+const email = key => `${key}@test.local`;
+let db;
+const L = {};
+const as = async (key, fn) => {
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${ids[key]}', false);
+    select set_config('request.jwt.claim.email', '${email(key)}', false);`);
+  try { return await fn(); } finally { await db.exec("reset role;"); }
+};
+const rows = async (key, sql, params) => as(key, async () => (await db.query(sql, params)).rows);
+const fails = async (key, sql, params) => {
+  let err = null;
+  try { await rows(key, sql, params); } catch (e) { err = e; }
+  return err;
+};
+const link = async (athlete, coach, modules = ["training", "nutrition", "checkin"]) => {
+  const [{ id }] = (await db.query(`insert into care_links (athlete_id, professional_id, modules) values ($1, $2, $3) returning id`,
+    [ids[athlete], ids[coach], modules])).rows;
+  return id;
+};
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(readFileSync("tests/supabaseStub.sql", "utf8"));
+  for (const f of readdirSync("supabase/migrations").sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+  for (const [key, id] of Object.entries(ids)) {
+    await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [id, email(key), JSON.stringify({ full_name: key })]);
+  }
+  await db.exec(`update profiles set role = 'professional' where id in ('${ids.coach}', '${ids.coach2}', '${ids.nutri}');
+    update profiles set is_master = true where id = '${ids.master}';`);
+  L.anna = await link("anna", "coach");
+  L.bruno = await link("bruno", "coach");
+  L.carla = await link("carla", "coach");
+  L.esterno = await link("esterno", "coach2");
+  L.annaNutri = await link("anna", "nutri", ["nutrition"]);
+});
+
+describe("comunicati", () => {
+  it("il coach manda un comunicato: arriva fissato nella chat privata di ogni suo atleta, con la notifica", async () => {
+    const [{ send_announcement: n }] = await rows("coach", "select send_announcement('Sabato la palestra è chiusa.')");
+    expect(n).toBe(3);
+    for (const who of ["anna", "bruno", "carla"]) {
+      const msgs = await rows(who, "select care_link_id, kind, body, pinned_at, announcement_id from messages");
+      expect(msgs).toHaveLength(1);
+      expect(msgs[0].care_link_id).toBe(L[who]);
+      expect(msgs[0].kind).toBe("announcement");
+      expect(msgs[0].pinned_at).not.toBeNull();
+      const notes = await rows(who, "select title, body from notifications where kind = 'message'");
+      expect(notes).toEqual([{ title: "Comunicato di coach", body: "Sabato la palestra è chiusa." }]);
+    }
+    // Ognuno vede solo la propria chat, non sa chi altro l'ha ricevuto; l'atleta di un altro coach non riceve niente.
+    expect(await rows("esterno", "select id from messages")).toHaveLength(0);
+    expect(await rows("anna", "select id from announcements")).toHaveLength(0);
+    expect(await rows("coach", "select body from announcements")).toEqual([{ body: "Sabato la palestra è chiusa." }]);
+    expect(await rows("coach2", "select id from announcements")).toHaveLength(0);
+    expect(await rows("master", "select id from announcements")).toHaveLength(1);
+  });
+
+  it("il coach può sceglierlo solo per alcuni atleti, e senza fissarlo", async () => {
+    const [{ send_announcement: n }] = await rows("coach", `select send_announcement('Solo per voi due', array['${L.anna}', '${L.bruno}']::uuid[], false)`);
+    expect(n).toBe(2);
+    expect(await rows("carla", "select id from messages where body = 'Solo per voi due'")).toHaveLength(0);
+    const [m] = await rows("anna", "select pinned_at from messages where body = 'Solo per voi due'");
+    expect(m.pinned_at).toBeNull();
+  });
+
+  it("non si manda agli atleti di un altro coach, né da atleta, né vuoto", async () => {
+    expect(await fails("coach", `select send_announcement('Ciao', array['${L.esterno}']::uuid[])`)).toBeTruthy();
+    expect(await fails("anna", "select send_announcement('Ciao a tutti')")).toBeTruthy();
+    expect(await fails("coach", "select send_announcement('   ')")).toBeTruthy();
+    expect(await rows("esterno", "select id from messages")).toHaveLength(0);
+  });
+
+  it("un atleta non può fingere un comunicato, né il coach legarlo al comunicato di un altro", async () => {
+    const [{ id: ann }] = await rows("coach", "select id from announcements limit 1");
+    expect(await fails("anna", `insert into messages (care_link_id, sender_id, body, kind) values ('${L.anna}', '${ids.anna}', 'Finto', 'announcement')`)).toBeTruthy();
+    expect(await fails("anna", `insert into messages (care_link_id, sender_id, body, kind, announcement_id) values ('${L.anna}', '${ids.anna}', 'Finto', 'announcement', '${ann}')`)).toBeTruthy();
+    expect(await fails("coach2", `insert into messages (care_link_id, sender_id, body, kind, announcement_id) values ('${L.esterno}', '${ids.coach2}', 'Finto', 'announcement', '${ann}')`)).toBeTruthy();
+    // La normale chat resta com'era.
+    await rows("anna", `insert into messages (care_link_id, sender_id, body) values ('${L.anna}', '${ids.anna}', 'Ricevuto!')`);
+    expect(await rows("coach", `select body from messages where care_link_id = '${L.anna}' and kind = 'chat'`)).toEqual([{ body: "Ricevuto!" }]);
+  });
+});
+
+describe("cambi di scheda e alimentazione", () => {
+  let program, session;
+  it("attivare una scheda lascia il segno «nuova»; cambiare esercizi della scheda attiva uno al giorno", async () => {
+    [{ id: program }] = await rows("coach", `insert into programs (athlete_id, professional_id, name) values ('${ids.anna}', '${ids.coach}', 'Upper/Lower') returning id`);
+    [{ id: session }] = await rows("coach", `insert into program_sessions (program_id, position, name) values ('${program}', 0, 'Upper') returning id`);
+    await rows("coach", `insert into session_exercises (session_id, position, name) values ('${session}', 0, 'Panca piana')`);
+    // In bozza non conta niente.
+    expect(await rows("coach", `select id from plan_changes where ref_id = '${program}'`)).toHaveLength(0);
+    await rows("coach", `select activate_program('${program}')`);
+    expect(await rows("coach", `select area, kind, title from plan_changes where ref_id = '${program}'`))
+      .toEqual([{ area: "training", kind: "new", title: "Upper/Lower" }]);
+    // Il giorno stesso dell'attivazione basta il segno della scheda nuova.
+    await rows("coach", `insert into session_exercises (session_id, position, name) values ('${session}', 1, 'Rematore')`);
+    expect(await rows("coach", `select kind from plan_changes where ref_id = '${program}'`)).toEqual([{ kind: "new" }]);
+    // Il giorno dopo (spostiamo indietro il segno) un esercizio aggiunto conta, una volta sola al giorno.
+    await db.exec(`update plan_changes set changed_on = changed_on - 7 where ref_id = '${program}'`);
+    await rows("coach", `update session_exercises set sets = 5, load = '80' where session_id = '${session}' and position = 0`);
+    expect(await rows("coach", `select kind from plan_changes where ref_id = '${program}' and kind = 'exercises'`)).toHaveLength(0);
+    await rows("coach", `update session_exercises set name = 'Panca inclinata' where session_id = '${session}' and position = 0`);
+    await rows("coach", `insert into session_exercises (session_id, position, name) values ('${session}', 2, 'Curl')`);
+    expect(await rows("coach", `select kind from plan_changes where ref_id = '${program}' and kind = 'exercises'`)).toHaveLength(1);
+  });
+
+  it("una dieta attivata lascia il segno dal giorno in cui vale", async () => {
+    const content = JSON.stringify({ schema: 1, dayTypes: [] });
+    const [{ id: plan }] = await rows("nutri", `insert into nutrition_plans (athlete_id, created_by, version, content, valid_from, title)
+      values ($1, $2, 1, $3, '2026-12-01', 'Dieta inverno') returning id`, [ids.anna, ids.nutri, content]);
+    await rows("nutri", `select activate_nutrition_plan('${plan}')`);
+    expect(await rows("nutri", `select area, title, changed_on::text as d from plan_changes where ref_id = '${plan}'`))
+      .toEqual([{ area: "nutrition", title: "Dieta inverno v1", d: "2026-12-01" }]);
+  });
+
+  it("ognuno vede solo ciò che gli spetta, e nessuno lo scrive a mano", async () => {
+    expect((await rows("anna", "select area from plan_changes order by area")).map(r => r.area)).toEqual(["nutrition", "training", "training"]);
+    // Il nutrizionista non segue l'allenamento di Anna: vede solo la dieta.
+    expect((await rows("nutri", "select area from plan_changes")).map(r => r.area)).toEqual(["nutrition"]);
+    expect(await rows("coach2", "select id from plan_changes")).toHaveLength(0);
+    expect(await rows("bruno", "select id from plan_changes")).toHaveLength(0);
+    expect(await rows("master", "select id from plan_changes")).toHaveLength(3);
+    expect(await fails("coach", `insert into plan_changes (athlete_id, area, kind, ref_id, changed_on) values ('${ids.anna}', 'training', 'new', gen_random_uuid(), current_date)`)).toBeTruthy();
+    expect(await fails("anna", "delete from plan_changes")).toBeTruthy();
+    expect(await rows("anna", "select id from plan_changes")).toHaveLength(3);
+  });
+});
+
+describe("gruppi di atleti", () => {
+  let group;
+  it("il coach crea un gruppo con i suoi atleti e manda il comunicato solo a quel gruppo", async () => {
+    [{ id: group }] = await rows("coach", `insert into athlete_groups (professional_id, name) values ('${ids.coach}', 'Gara di marzo') returning id`);
+    await rows("coach", `insert into athlete_group_members (group_id, care_link_id) values ('${group}', '${L.anna}'), ('${group}', '${L.carla}')`);
+    const links = (await rows("coach", `select care_link_id from athlete_group_members where group_id = '${group}'`)).map(r => r.care_link_id);
+    const [{ send_announcement: n }] = await rows("coach", "select send_announcement('Peak week da lunedì', $1::uuid[])", [links]);
+    expect(n).toBe(2);
+    expect(await rows("bruno", "select id from messages where body = 'Peak week da lunedì'")).toHaveLength(0);
+  });
+
+  it("non ci mette atleti di altri, e nessun altro vede i suoi gruppi", async () => {
+    expect(await fails("coach", `insert into athlete_group_members (group_id, care_link_id) values ('${group}', '${L.esterno}')`)).toBeTruthy();
+    expect(await fails("coach", `insert into athlete_group_members (group_id, care_link_id) values ('${group}', '${L.annaNutri}')`)).toBeTruthy();
+    expect(await fails("coach2", `insert into athlete_group_members (group_id, care_link_id) values ('${group}', '${L.esterno}')`)).toBeTruthy();
+    expect(await rows("coach2", "select id from athlete_groups")).toHaveLength(0);
+    expect(await rows("anna", "select id from athlete_groups")).toHaveLength(0);
+    expect(await rows("anna", "select group_id from athlete_group_members")).toHaveLength(0);
+    expect(await fails("coach", `insert into athlete_groups (professional_id, name) values ('${ids.coach2}', 'Intruso')`)).toBeTruthy();
+    expect(await rows("master", "select name from athlete_groups")).toEqual([{ name: "Gara di marzo" }]);
+  });
+});

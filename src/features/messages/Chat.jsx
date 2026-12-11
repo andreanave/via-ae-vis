@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/useDraft.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUp, ChevronLeft, Clock, CornerUpLeft, Dumbbell, MessagesSquare, Pin, PinOff, Plus, Send, X } from "lucide-react";
+import { ArrowUp, ChevronLeft, Clock, CornerUpLeft, Dumbbell, Megaphone, MessagesSquare, Pin, PinOff, Plus, Send, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 import Menu from "../../ui/Menu.jsx";
 import { initials } from "../../lib/format.js";
 import { useBack } from "../../lib/backNav.js";
+import "../../styles/comunicati-1112.css";
 
 const dayLabel = iso => new Date(iso).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const time = iso => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -211,9 +212,11 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   };
   const bubble = (m, cls = "") => (
     <button type="button" id={`msg-${m.id}`} aria-expanded={readOnly || m.pending ? undefined : selected === m.id}
-      className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}${cls}`}
+      className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}${m.kind === "announcement" ? " announcement" : ""}${cls}`}
       onClick={() => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id)}>
-      {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
+      {m.pinned_at && m.kind !== "announcement" && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
+      {/* Comunicato del coach a tutti i suoi atleti (Nave 11/12). */}
+      {m.kind === "announcement" && <span className="msg-tag"><Megaphone size={13} strokeWidth={2} aria-hidden="true" />Comunicato{m.pinned_at ? " · fissato" : ""}</span>}
       {quote(m)}
       <span className="msg-body">{m.body}</span>
       <span className="sr-only">, {name(m.sender_id)}, {time(m.created_at)}</span>
@@ -254,7 +257,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
         <aside className="pinned" aria-label="Messaggi fissati">
           {pinned.slice(0, 3).map(m => (
             <button key={m.id} type="button" onClick={() => jump(m.id)}>
-              <Pin size={14} strokeWidth={1.5} aria-hidden="true" /><span>{m.body}</span>
+              {m.kind === "announcement" ? <Megaphone size={14} strokeWidth={1.5} aria-label="Comunicato" /> : <Pin size={14} strokeWidth={1.5} aria-hidden="true" />}<span>{m.body}</span>
             </button>
           ))}
           {pinned.length > 3 && <small className="muted">Altri {pinned.length - 3} fissati più in basso.</small>}

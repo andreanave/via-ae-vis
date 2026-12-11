@@ -16,6 +16,7 @@ import { useTonight } from "./useTonight.js";
 import ChangeDaySheet from "./ChangeDaySheet.jsx";
 import TodayTimesSheet from "./TodayTimesSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
+import CoachPinned from "./CoachPinned.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "numeric" });
@@ -121,6 +122,7 @@ export default function TodayHome() {
       </header>
 
       <div className="hf-cards">
+        <CoachPinned athleteId={actor.id} />
         <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />
 
         <section className="hf-card today-day" aria-labelledby="td-day">

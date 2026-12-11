@@ -15,7 +15,7 @@ export function useCoachAthletes(professionalId) {
     Promise.all([
       supabase
         .from("care_links")
-        .select("modules, setup_done_at, athlete:profiles!care_links_athlete_id_fkey(*)")
+        .select("id, modules, setup_done_at, athlete:profiles!care_links_athlete_id_fkey(*)")
         .eq("professional_id", professionalId)
         .eq("status", "active"),
       supabase.from("coach_open_tasks").select("athlete_id, open_count").eq("professional_id", professionalId),
@@ -25,7 +25,7 @@ export function useCoachAthletes(professionalId) {
       const counts = Object.fromEntries((tasks.data || []).map(t => [t.athlete_id, t.open_count]));
       const list = (links.data || [])
         .filter(r => r.athlete)
-        .map(r => ({ ...r.athlete, modules: r.modules || [], inSetup: !r.setup_done_at, pending: counts[r.athlete.id] || 0 }));
+        .map(r => ({ ...r.athlete, linkId: r.id, modules: r.modules || [], inSetup: !r.setup_done_at, pending: counts[r.athlete.id] || 0 }));
       const byName = (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it");
       setAthletes([...list].sort((a, b) => b.pending - a.pending || byName(a, b)));
       // Motivo dell'attenzione e contatore (messaggi e note da leggere): arriva subito dopo l'elenco.
@@ -69,19 +69,24 @@ const writePref = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ 
 
 // Elenco degli atleti del coach (design: colonna con ricerca, contatore e badge), con filtri e ordinamento
 // pensati per quando gli atleti sono tanti. Le scelte restano su questo dispositivo.
-export default function AthleteList({ athletes, current, onInvite }) {
+export default function AthleteList({ athletes, current, onInvite, groups = [], onGroups }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(() => readPref("app.coach.filter", "all"));
   const [sort, setSort] = useState(() => readPref("app.coach.sort", "priority"));
   const [module, setModule] = useState(() => readPref("app.coach.module", "all"));
+  // Gruppi del coach (Nave 11/12): un gruppo scelto restringe l'elenco ai suoi atleti.
+  const [group, setGroup] = useState(() => readPref("app.coach.group", "all"));
+  const inGroup = groups.find(g => g.id === group);
   const q = query.trim().toLowerCase();
-  const byModule = (athletes || []).filter(a => module === "all" || !MODULES[module] || a.modules.includes(module));
+  const byModule = (athletes || []).filter(a => (module === "all" || !MODULES[module] || a.modules.includes(module))
+    && (!inGroup || inGroup.links.includes(a.linkId)));
   const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, byModule.filter(f.test).length]));
   const list = byModule.filter(a => (FILTERS[filter] || FILTERS.all).test(a) && (!q || `${a.full_name || ""} ${a.nickname || ""}`.toLowerCase().includes(q)));
   const visible = SORTS[sort]?.fn ? [...list].sort(SORTS[sort].fn) : list;
   const pickFilter = k => { setFilter(k); writePref("app.coach.filter", k); };
   const pickSort = k => { setSort(k); writePref("app.coach.sort", k); };
   const pickModule = k => { setModule(k); writePref("app.coach.module", k); };
+  const pickGroup = k => { if (k === "manage") { onGroups?.(); return; } setGroup(k); writePref("app.coach.group", k); };
   return (
     <div className="athlete-list">
       <label className="search-pill">
@@ -108,6 +113,16 @@ export default function AthleteList({ athletes, current, onInvite }) {
             {Object.entries(MODULES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </label>
+        {(groups.length > 0 || onGroups) && (
+          <label className="sort-select">
+            <span className="eyebrow">Gruppo</span>
+            <select value={inGroup ? group : "all"} onChange={e => pickGroup(e.target.value)} aria-label="Mostra gli atleti di un gruppo">
+              <option value="all">Tutti</option>
+              {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+              {onGroups && <option value="manage">{groups.length ? "Modifica i gruppi…" : "Crea un gruppo…"}</option>}
+            </select>
+          </label>
+        )}
         {onInvite && <button type="button" className="btn link" onClick={onInvite}>Invita</button>}
       </div>
       {athletes === null && <p className="muted">Caricamento…</p>}
@@ -143,7 +158,7 @@ export default function AthleteList({ athletes, current, onInvite }) {
       </ul>
       {athletes && visible.length === 0 && (
         <p className="muted hint">{q ? "Nessun atleta con questo nome." : "Nessun atleta in questo filtro."}
-          {(filter !== "all" || module !== "all") && <> <button type="button" className="btn link" onClick={() => { pickFilter("all"); pickModule("all"); }}>Mostra tutti</button></>}
+          {(filter !== "all" || module !== "all" || inGroup) && <> <button type="button" className="btn link" onClick={() => { pickFilter("all"); pickModule("all"); pickGroup("all"); }}>Mostra tutti</button></>}
         </p>
       )}
     </div>
