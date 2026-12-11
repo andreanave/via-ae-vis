@@ -97,6 +97,7 @@ create table public.message_reactions (
   primary key (message_id, profile_id)
 );
 create index message_reactions_link on public.message_reactions (care_link_id);
+create index message_reactions_profile on public.message_reactions (profile_id);
 alter table public.message_reactions enable row level security;
 
 -- Il messaggio deve essere della conversazione indicata e già partito (niente reazioni ai programmati).
