@@ -13,7 +13,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardCheck, ClipboardList, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -190,6 +190,7 @@ export default function AppShell() {
     { to: "/agenda", label: "Agenda", icon: CalendarDays },
     { to: "/riepilogo", label: "Riepilogo", icon: ListChecks },
     { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange },
+    { to: "/rivedi-checkin", label: "Rivedi check-in", icon: ClipboardCheck },
     { to: "/messaggi", label: "Chat", icon: MessageCircle },
     { to: "/comunicati", label: "Comunicati", icon: Megaphone },
     { to: "/community", label: "Community", icon: UsersRound },

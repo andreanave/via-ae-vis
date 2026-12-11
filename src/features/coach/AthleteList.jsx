@@ -16,7 +16,7 @@ export function useCoachAthletes(professionalId) {
     Promise.all([
       supabase
         .from("care_links")
-        .select("id, modules, setup_done_at, athlete:profiles!care_links_athlete_id_fkey(*)")
+        .select("id, modules, setup_done_at, pause_state, athlete:profiles!care_links_athlete_id_fkey(*)")
         .eq("professional_id", professionalId)
         .eq("status", "active"),
       supabase.from("coach_open_tasks").select("athlete_id, open_count").eq("professional_id", professionalId),
@@ -26,13 +26,14 @@ export function useCoachAthletes(professionalId) {
       const counts = Object.fromEntries((tasks.data || []).map(t => [t.athlete_id, t.open_count]));
       const list = (links.data || [])
         .filter(r => r.athlete)
-        .map(r => ({ ...r.athlete, linkId: r.id, modules: r.modules || [], inSetup: !r.setup_done_at, pending: counts[r.athlete.id] || 0 }));
+        .map(r => ({ ...r.athlete, linkId: r.id, modules: r.modules || [], inSetup: !r.setup_done_at, pauseState: r.pause_state || null, pending: counts[r.athlete.id] || 0 }));
       const byName = (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it");
       setAthletes([...list].sort((a, b) => b.pending - a.pending || byName(a, b)));
       // Motivo dell'attenzione e contatore (messaggi e note da leggere): arriva subito dopo l'elenco.
       loadAttention(professionalId, list).then(att => {
         if (!active) return;
-        setAthletes(list.map(a => ({ ...a, attention: att[a.id] }))
+        // In pausa o archiviato: il check-in mancante non lo fa salire in cima (Nave 11/12).
+        setAthletes(list.map(a => ({ ...a, attention: a.pauseState && att[a.id] ? { ...att[a.id], urgent: att[a.id].count > 0 } : att[a.id] }))
           .sort((a, b) => (b.attention?.count || 0) - (a.attention?.count || 0)
             || Number(b.attention?.urgent || 0) - Number(a.attention?.urgent || 0) || byName(a, b)));
       }).catch(() => {});
@@ -64,11 +65,14 @@ const SORTS = {
   count: { label: "Più notifiche", fn: (a, b) => (b.attention?.count || 0) - (a.attention?.count || 0) },
 };
 const FILTERS = {
-  all: { label: "Tutti", test: () => true },
+  // «Tutti» non comprende gli archiviati (Nave 11/12): stanno nel loro filtro, da riattivare con un tocco.
+  all: { label: "Tutti", test: a => a.pauseState !== "archived" },
   unread: { label: "Da leggere", test: a => (a.attention?.count || 0) > 0 },
   urgent: { label: "Da seguire", test: a => Boolean(a.attention?.urgent) },
   waiting: { label: "Aspettano risposta da 24 ore", test: a => (a.attention?.waitingHours ?? -1) >= WAIT_HOURS },
   setup: { label: "In avvio", test: a => a.inSetup },
+  paused: { label: "In pausa", test: a => a.pauseState === "paused" },
+  archived: { label: "Archiviati", test: a => a.pauseState === "archived" },
   quiet: { label: "Tutto visto", test: a => a.attention && !(a.attention.count > 0) && !(a.attention.origins?.length > 0) },
 };
 // Che cosa segue il professionista per l'atleta (10/12): utile quando lo studio ha atleti solo dieta o solo allenamento.
@@ -89,8 +93,8 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
   const q = query.trim().toLowerCase();
   const byModule = (athletes || []).filter(a => (module === "all" || !MODULES[module] || a.modules.includes(module))
     && (!inGroup || inGroup.links.includes(a.linkId)));
-  const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, byModule.filter(f.test).length]));
-  const list = byModule.filter(a => (FILTERS[filter] || FILTERS.all).test(a) && (!q || `${a.full_name || ""} ${a.nickname || ""}`.toLowerCase().includes(q)));
+  const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, byModule.filter(a => f.test(a) && (k === "archived" || a.pauseState !== "archived")).length]));
+  const list = byModule.filter(a => (FILTERS[filter] || FILTERS.all).test(a) && (filter === "archived" || a.pauseState !== "archived") && (!q || `${a.full_name || ""} ${a.nickname || ""}`.toLowerCase().includes(q)));
   const visible = SORTS[sort]?.fn ? [...list].sort(SORTS[sort].fn) : list;
   const pickFilter = k => { setFilter(k); writePref("app.coach.filter", k); };
   const pickSort = k => { setSort(k); writePref("app.coach.sort", k); };
@@ -145,6 +149,7 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
                 <span className="muted">{reason(a)}</span>
                 {/* Stile HubFit: stato a pillola, "Da rivedere" se c'è qualcosa di nuovo. */}
                 {a.inSetup && <span className="status-pill setup">In avvio</span>}
+                {a.pauseState && <span className="status-pill paused">{a.pauseState === "archived" ? "Archiviato" : "In pausa"}</span>}
                 {(a.attention?.waitingHours ?? -1) >= WAIT_HOURS && <span className="status-pill wait">{waitLabel(a.attention.waitingHours)}</span>}
                 {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0
                   ? <span className="status-pill todo">Da rivedere</span>

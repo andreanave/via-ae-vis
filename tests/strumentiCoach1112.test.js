@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { pinnedByCoach, readCounts, readLabel, recipients } from "../src/lib/announcements.js";
 import { changeLabel, placeChanges } from "../src/lib/planChanges.js";
+import { queueLabel, reviewQueue } from "../src/lib/checkinReview.js";
 import { newsItem, pendingNews, programDiff } from "../src/lib/whatsNew.js";
 import { compareWeeks, diffLabel } from "../src/lib/weekCompare.js";
 import { FIELD_BY_KEY } from "../src/lib/checkinFields.js";
@@ -159,5 +160,19 @@ describe("novità dal coach", () => {
       .toMatchObject({ title: "Dieta nuova", when: "Vale dal 15 dicembre", to: "/alimentazione" });
     expect(newsItem({ area: "training", kind: "exercises", title: "Upper", changed_on: "2026-12-11" }, "2026-12-11"))
       .toMatchObject({ title: "Esercizi cambiati nella scheda", when: "Oggi", to: "/allenamento" });
+  });
+});
+
+describe("rivedi i check-in", () => {
+  const athletes = [{ id: "a", full_name: "Anna" }, { id: "b", full_name: "Bruno" }];
+  const weeklies = [
+    { id: 1, athlete_id: "a", week_end: "2026-12-06", confirmed_at: "2026-12-07T09:00:00Z" },
+    { id: 2, athlete_id: "b", week_end: "2026-12-06", confirmed_at: "2026-12-06T20:00:00Z" },
+    { id: 3, athlete_id: "x", week_end: "2026-12-06", confirmed_at: "2026-12-06T10:00:00Z" },
+  ];
+  it("dal più vecchio, senza i già rivisti e senza atleti non miei", () => {
+    expect(reviewQueue(weeklies, new Set([1]), athletes).map(w => w.id)).toEqual([2]);
+    expect(reviewQueue(weeklies, new Set([1]), athletes, true).map(w => [w.id, w.reviewed])).toEqual([[2, false], [1, true]]);
+    expect(queueLabel(0, 5)).toBe("1 di 5");
   });
 });

@@ -231,3 +231,21 @@ describe("novità dal coach", () => {
     expect(await fails("anna", "update plan_changes set athlete_seen_at = null")).toBeTruthy();
   });
 });
+
+describe("check-in rivisti dal coach", () => {
+  it("il coach segna come rivisto un check-in confermato del suo atleta; gli altri no", async () => {
+    const [{ id: done }] = await db.query(`insert into weekly_checkins (athlete_id, week_end, status, confirmed_at) values ('${ids.anna}', '2026-12-06', 'confirmed', now()) returning id`).then(r => r.rows);
+    const [{ id: draft }] = await db.query(`insert into weekly_checkins (athlete_id, week_end) values ('${ids.anna}', '2026-12-13') returning id`).then(r => r.rows);
+    await rows("coach", `insert into checkin_reviews (weekly_checkin_id, professional_id) values ('${done}', '${ids.coach}')`);
+    expect(await fails("coach", `insert into checkin_reviews (weekly_checkin_id, professional_id) values ('${draft}', '${ids.coach}')`)).toBeTruthy();
+    expect(await fails("coach2", `insert into checkin_reviews (weekly_checkin_id, professional_id) values ('${done}', '${ids.coach2}')`)).toBeTruthy();
+    expect(await fails("anna", `insert into checkin_reviews (weekly_checkin_id, professional_id) values ('${done}', '${ids.anna}')`)).toBeTruthy();
+    expect(await fails("coach2", `insert into checkin_reviews (weekly_checkin_id, professional_id) values ('${done}', '${ids.coach}')`)).toBeTruthy();
+    expect(await rows("anna", "select * from checkin_reviews")).toHaveLength(0);
+    expect(await rows("coach2", "select * from checkin_reviews")).toHaveLength(0);
+    expect(await rows("master", "select * from checkin_reviews")).toHaveLength(1);
+    // Il coach può togliere il segno (rivedere di nuovo).
+    await rows("coach", `delete from checkin_reviews where weekly_checkin_id = '${done}'`);
+    expect(await rows("coach", "select * from checkin_reviews")).toHaveLength(0);
+  });
+});

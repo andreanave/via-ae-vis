@@ -54,7 +54,8 @@ export default function WeekGridPage() {
   const inGroup = groups.find(g => g.id === group);
   const rows = useMemo(() => {
     if (!links || !data) return null;
-    const athletes = links.filter(l => !inGroup || inGroup.links.includes(l.linkId));
+    // In pausa: niente solleciti (Nave 11/12), quindi fuori dalla griglia.
+    const athletes = links.filter(l => !l.pauseState && (!inGroup || inGroup.links.includes(l.linkId)));
     return buildWeekGrid({ athletes, ...data, monday, today }).filter(r => !onlyMissing || r.missing.length);
   }, [links, data, monday, today, inGroup, onlyMissing]);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));

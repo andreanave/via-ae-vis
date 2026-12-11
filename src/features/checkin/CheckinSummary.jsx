@@ -15,7 +15,8 @@ const WEEKS = 6;
 
 // Resoconto per il professionista: settimana corrente (anche se non ancora confermata) e confronto
 // con le settimane precedenti sui parametri scelti.
-export default function CheckinSummary({ athleteId, refreshKey, professionalId, readOnly }) {
+// initialWeek: settimana da aprire (da «Rivedi i check-in»), se è tra quelle mostrate.
+export default function CheckinSummary({ athleteId, refreshKey, professionalId, readOnly, initialWeek }) {
   const [config, setConfig] = useState(undefined);
   const [entries, setEntries] = useState([]);
   const [weeklies, setWeeklies] = useState([]);
@@ -36,10 +37,11 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
         supabase.from("weekly_checkins").select("*").eq("athlete_id", athleteId).gte("week_end", firstDay).then(r => r.data || []),
       ]);
       if (!active) return;
-      setConfig(cfg); setEntries(rows); setWeeklies(w); setSelected(currentEnd);
+      setConfig(cfg); setEntries(rows); setWeeklies(w);
+      setSelected(initialWeek && initialWeek >= firstDay && initialWeek <= currentEnd && w.some(x => x.week_end === initialWeek) ? initialWeek : currentEnd);
     })();
     return () => { active = false; };
-  }, [athleteId, refreshKey]);
+  }, [athleteId, refreshKey, initialWeek]);
 
   const byDay = useMemo(() => groupEntries(entries), [entries]);
 
