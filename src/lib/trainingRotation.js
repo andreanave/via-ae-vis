@@ -178,6 +178,9 @@ export const repsOutOfRange = (reps, rangeText) => {
 export const restRemaining = (endsAt, now = Date.now()) => Math.max(0, Math.ceil((endsAt - now) / 1000));
 // Senza recupero prescritto il timer conta in avanti dall'orario di partenza.
 export const restElapsed = (startedAt, now = Date.now()) => Math.max(0, Math.floor((now - startedAt) / 1000));
+// Timer avviato a mano dall'atleta (conto alla rovescia non ancora finito, oppure cronometro):
+// confermare una serie non lo azzera, il tempo continua a scorrere (Nave 11/12).
+export const manualRestRunning = (rest, now = Date.now()) => Boolean(rest?.free && (!rest.endsAt || rest.endsAt > now));
 export const formatClock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 // Raggruppa gli esercizi in blocchi: quelli con la stessa lettera (A1, A2) formano un jump set.

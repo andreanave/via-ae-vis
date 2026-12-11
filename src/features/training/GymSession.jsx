@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
-import { groupBlocks, previousSets, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
+import { groupBlocks, manualRestRunning, previousSets, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
 import { progressionFor, repsCheck, repsGoal, rmMethod } from "../../lib/progression.js";
 import { unlockAudio, useWakeLock } from "../../lib/gymSignals.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
@@ -199,6 +199,8 @@ export default function GymSession() {
     const last = blockItems[blockItems.length - 1].id === ex.id;
     if (!last && blockMethod(blockItems) !== "jump-set") return;
     const now = Date.now();
+    // Timer fatto partire a mano e ancora in corso: resta quello, senza ripartire da capo.
+    if (manualRestRunning(rest, now)) return;
     setRest(ex.rest_seconds
       ? { endsAt: now + ex.rest_seconds * 1000, startedAt: now, label: ex.name, total: ex.rest_seconds, setKey: key }
       : { startedAt: now, label: ex.name, setKey: key });
