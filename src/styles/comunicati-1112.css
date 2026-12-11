@@ -216,3 +216,16 @@
 .empty-review svg { color: var(--accent); }
 .empty-review p { margin: 0; }
 .review-count { margin: 0.25rem 0 0; }
+
+/* ---------- Dall'ultima visita (in cima alla scheda dell'atleta) */
+.since-visit { display: grid; gap: 0.6rem; }
+.since-visit-title { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1rem; }
+.since-visit-title svg { color: var(--accent); flex: none; }
+.since-visit-title .muted { font-weight: 400; }
+.since-visit ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.since-visit li { display: flex; align-items: flex-start; gap: 0.55rem; line-height: 1.4; }
+.since-visit li svg { flex: none; margin-top: 0.15rem; color: var(--text-2); }
+.since-visit li.good svg { color: var(--accent); }
+.since-visit li.warn svg { color: #a85d16; }
+:root[data-theme="dark"] .since-visit li.warn svg { color: #f2a65a; }
+.since-visit-empty { display: flex; align-items: center; gap: 0.4rem; margin: 0; }

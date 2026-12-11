@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { pinnedByCoach, readCounts, readLabel, recipients } from "../src/lib/announcements.js";
 import { changeLabel, placeChanges } from "../src/lib/planChanges.js";
+import { sinceVisit, visitLabel } from "../src/lib/sinceVisit.js";
 import { queueLabel, reviewQueue } from "../src/lib/checkinReview.js";
 import { newsItem, pendingNews, programDiff } from "../src/lib/whatsNew.js";
 import { compareWeeks, diffLabel } from "../src/lib/weekCompare.js";
@@ -174,5 +175,43 @@ describe("rivedi i check-in", () => {
     expect(reviewQueue(weeklies, new Set([1]), athletes).map(w => w.id)).toEqual([2]);
     expect(reviewQueue(weeklies, new Set([1]), athletes, true).map(w => [w.id, w.reviewed])).toEqual([[2, false], [1, true]]);
     expect(queueLabel(0, 5)).toBe("1 di 5");
+  });
+});
+
+describe("dall'ultima visita", () => {
+  const since = "2026-12-08T18:00:00Z";
+  const workouts = [
+    { id: "w1", performed_on: "2026-12-01", status: "done", session_name: "Upper", finished_at: "2026-12-01T19:00:00Z" },
+    { id: "w2", performed_on: "2026-12-09", status: "done", session_name: "Upper", notes: "Spalla ok", finished_at: "2026-12-09T19:00:00Z" },
+    { id: "w3", performed_on: "2026-12-10", status: "skipped", session_name: "Lower", notes: "Turno di notte", synced_at: "2026-12-10T08:00:00Z" },
+  ];
+  const sets = [
+    { workout_id: "w1", exercise_name: "Panca", load: 60, reps: 8 },
+    { workout_id: "w2", exercise_name: "Panca", load: 62.5, reps: 6 },
+    { workout_id: "w2", exercise_name: "Panca", load: 70, reps: 2, kind: "warmup" },
+    { workout_id: "w2", exercise_name: "Curl", load: 14, reps: 10, note: "Gomito fastidio" },
+  ];
+  const entries = [
+    { day: "2026-12-07", values: { weight: { v: 70.8 } } },
+    { day: "2026-12-10", values: { weight: { v: 70.3 } } },
+  ];
+  it("trova record, peso, note, sedute fatte e saltate", () => {
+    const n = sinceVisit({ since, workouts, sets, entries, weeklies: [{ week_end: "2026-12-06", status: "confirmed", confirmed_at: "2026-12-09T08:00:00Z" }] });
+    expect(n.done).toBe(1);
+    expect(n.skipped).toEqual([{ day: "2026-12-10", name: "Lower", note: "Turno di notte" }]);
+    expect(n.records).toEqual([{ name: "Panca", load: 62.5, reps: 6, day: "2026-12-09", before: 60 }]);
+    expect(n.weight).toMatchObject({ from: 70.8, to: 70.3, diff: -0.5 });
+    expect(n.notes.map(x => x.body)).toEqual(["Spalla ok", "Gomito fastidio"]);
+    expect(n.checkins).toEqual(["2026-12-06"]);
+    expect(n.empty).toBe(false);
+  });
+  it("niente prima visita; vuoto se non è successo niente", () => {
+    expect(sinceVisit({ since: null })).toBeNull();
+    expect(sinceVisit({ since: "2026-12-11T00:00:00Z", workouts, sets, entries }).empty).toBe(true);
+  });
+  it("dice quando", () => {
+    const now = new Date("2026-12-11T10:00:00");
+    expect(visitLabel(new Date("2026-12-10T18:20:00").toISOString(), now)).toBe("ieri alle 18:20");
+    expect(visitLabel(new Date("2026-11-20T18:20:00").toISOString(), now)).toBe("20 novembre");
   });
 });

@@ -19,6 +19,7 @@ import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
 import CommunitySwitch from "../community/CommunitySwitch.jsx";
 import { LEVEL_LABELS } from "../community/communityApi.js";
 import { keepTogether } from "../../ui/text.js";
+import SinceVisitCard from "./SinceVisitCard.jsx";
 import AthletePauseSheet, { PauseBanner, pauseLabel } from "./AthletePause.jsx";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
@@ -141,6 +142,7 @@ export default function AthleteCard() {
       </div>
 
       <PauseBanner link={link} readOnly={readOnly} onChanged={p => setLink(l => ({ ...l, ...p }))} />
+      <SinceVisitCard key={id} athleteId={id} professionalId={actor.id} readOnly={readOnly} />
 
       {!link.setup_done_at && (
         <CoachSetup athleteId={id} athleteName={athlete.full_name} athleteNickname={athlete.nickname} link={link} actorId={actor.id} readOnly={readOnly}

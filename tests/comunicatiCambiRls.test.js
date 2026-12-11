@@ -249,3 +249,16 @@ describe("check-in rivisti dal coach", () => {
     expect(await rows("coach", "select * from checkin_reviews")).toHaveLength(0);
   });
 });
+
+describe("ultima visita del coach", () => {
+  it("il coach la scrive solo per i suoi atleti; l'atleta e gli altri non la vedono", async () => {
+    await rows("coach", `insert into coach_visits (professional_id, athlete_id) values ('${ids.coach}', '${ids.anna}')`);
+    await rows("coach", `update coach_visits set visited_at = now() where athlete_id = '${ids.anna}'`);
+    expect(await rows("coach", "select athlete_id from coach_visits")).toHaveLength(1);
+    expect(await fails("coach", `insert into coach_visits (professional_id, athlete_id) values ('${ids.coach}', '${ids.esterno}')`)).toBeTruthy();
+    expect(await fails("coach2", `insert into coach_visits (professional_id, athlete_id) values ('${ids.coach}', '${ids.esterno}')`)).toBeTruthy();
+    expect(await rows("anna", "select * from coach_visits")).toHaveLength(0);
+    expect(await rows("coach2", "select * from coach_visits")).toHaveLength(0);
+    expect(await rows("master", "select * from coach_visits")).toHaveLength(1);
+  });
+});
