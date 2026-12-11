@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, CalendarDays, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarCog, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
@@ -8,8 +8,8 @@ import { supabase } from "../../lib/supabase.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import { nextSession, planForDay, upcomingDays } from "../../lib/trainingRotation.js";
-import { isShifted, shiftRows } from "../../lib/dayShift.js";
-import { clearShift, saveOverrides } from "../../lib/dayOverrides.js";
+import { isShifted } from "../../lib/dayShift.js";
+import { clearShift } from "../../lib/dayOverrides.js";
 import { useTrainingData } from "./useTrainingData.js";
 import SyncNotice from "./SyncNotice.jsx";
 import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
@@ -17,24 +17,15 @@ import { methodsIn } from "../../lib/trainingMethods.js";
 import { recLabel } from "../../lib/programEdit.js";
 import { writeActiveWorkout } from "../../app/sections.js";
 import { keepTogether } from "../../ui/text.js";
+import DayStrip from "./DayStrip.jsx";
+import DaySheet from "./DaySheet.jsx";
 
-// "Giorno A · Spinta" → "A": nella striscia dei giorni c'è posto solo per la lettera.
-// "Upper 1" → "U1": i nomi lunghi con un numero diventano iniziale + numero, così Upper 1 e Upper 2 restano distinti.
-const shortName = n => {
-  const t = (n || "Seduta").replace(/^(giorno|seduta|allenamento)\s+/i, "").split(/\s*[·\-–:]\s*/)[0];
-  if (t.length <= 5) return t;
-  const m = t.match(/^(\p{L})\p{L}*\s*(\d+)$/u);
-  if (m) return `${m[1].toUpperCase()}${m[2]}`;
-  // "Upper A" → "UA", "Full Body" → "FB": niente puntini nella casella del giorno (Nave 10/12).
-  const words = t.split(/\s+/).filter(Boolean);
-  return words.length > 1 ? words.map(w => (/^\d+$/.test(w) ? w : w[0].toUpperCase())).join("").slice(0, 4) : t.slice(0, 4);
-};
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
 
 // Allenamento dell'atleta, minimo come Rep Count (vocale Nave 5/12): una sola azione per oggi, i prossimi giorni
 // con la seduta prevista dalla rotazione, i Programmi da aprire e il Registro delle sedute fatte.
-// "Salto l'allenamento di oggi" (prove iPhone 5/12 sera; prima si chiamava "Oggi riposo" e sembrava uno stato) fa di oggi un giorno off, anche per l'alimentazione, e sposta la settimana di un giorno.
+// "Salto l'allenamento di oggi" e ogni giorno della striscia aprono DaySheet (Nave 11/12): sposta, allenati qui, saltata con nota (anomalia) e sedute che scalano o settimana che slitta.
 export default function TrainingHome() {
   const actor = useActor();
   const navigate = useNavigate();
@@ -52,6 +43,8 @@ export default function TrainingHome() {
       .contains("modules", ["training"]).limit(1).maybeSingle().then(({ data: l }) => setVideoGroup(l?.telegram_url || null), () => {});
   }, [actor.id]);
   const [openId, setOpenId] = useState(null);
+  const [pickedDay, setPickedDay] = useState(null);
+  const [pickedMode, setPickedMode] = useState(null);
   const [dayBusy, setDayBusy] = useState(false);
   const [dayError, setDayError] = useState("");
   const readOnly = actor.assisting;
@@ -75,7 +68,6 @@ export default function TrainingHome() {
     setDayBusy(true); setDayError("");
     try { await fn(); } catch { setDayError("Non sono riuscito a salvare: controlla la connessione e riprova."); } finally { setDayBusy(false); }
   };
-  const restToday = () => changeDay(() => saveOverrides(shiftRows({ athleteId: actor.id, today, weekdays: program.training_weekdays, overrides })));
   const undoRest = () => changeDay(() => clearShift(actor.id, today));
 
   // Più sedute nello stesso giorno: se ne resta una aperta, la chiudo prima di iniziare la nuova.
@@ -125,7 +117,7 @@ export default function TrainingHome() {
                 <small>{exLabel((plan.session.exercises || []).length)} · tocca per vedere e iniziare</small></span>
               <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
             </button>
-            {!readOnly && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={restToday}><Moon size={16} strokeWidth={1.75} aria-hidden="true" />Salto l'allenamento di oggi</button>}
+            {!readOnly && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={() => { setPickedMode("skip"); setPickedDay(today); }}><Moon size={16} strokeWidth={1.75} aria-hidden="true" />Salto l'allenamento di oggi</button>}
           </div>
         ) : plan.kind === "rest" ? (
           <div className="hf-card rc-today is-rest">
@@ -135,7 +127,15 @@ export default function TrainingHome() {
                 <small>{shifted ? "Hai spostato la settimana di un giorno: anche l'alimentazione segue il giorno di riposo." : plan.session ? `Prossima seduta: ${plan.session.name}` : "Goditi il recupero."}</small></span>
             </div>
             {!readOnly && shifted && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={undoRest}><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />Annulla, oggi mi alleno</button>}
+            {!readOnly && !shifted && <button type="button" className="rc-today-rest" onClick={() => setPickedDay(today)}><Dumbbell size={16} strokeWidth={1.75} aria-hidden="true" />Oggi mi alleno lo stesso</button>}
           </div>
+        ) : plan.kind === "skipped" ? (
+          <button type="button" className="hf-card now-card rc-resume is-skipped" onClick={() => setPickedDay(today)} disabled={readOnly}>
+            <span className="now-icon" aria-hidden="true"><SkipForward size={20} strokeWidth={1.75} /></span>
+            <span className="now-text"><span className="now-eyebrow">Oggi saltata</span><strong>{plan.workout.session_name}</strong>
+              <small>{plan.workout.notes || "Tocca per vedere o annullare"}</small></span>
+            <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
+          </button>
         ) : plan.kind === "done" ? (
           <Link to={`/allenamento/registro/${plan.workout.id}`} className="hf-card now-card rc-resume done">
             <span className="now-icon" aria-hidden="true"><Check size={20} strokeWidth={2} /></span>
@@ -148,18 +148,8 @@ export default function TrainingHome() {
         {days.length > 0 && (
           <section aria-labelledby="rc-next-days" className="rc-section">
             <h2 id="rc-next-days" className="rc-title">Prossimi giorni</h2>
-            <ol className="rc-days">
-              {days.map(d => {
-                const wd = new Date(`${d.day}T12:00:00`);
-                return (
-                  <li key={d.day} className={`rc-day is-${d.kind}${d.day === today ? " today" : ""}`}>
-                    <span className="rc-day-dow">{d.day === today ? "Oggi" : wd.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "")}</span>
-                    <span className="rc-day-n num">{wd.getDate()}</span>
-                    <span className="rc-day-what">{d.kind === "done" && <Check size={11} strokeWidth={3} aria-label="fatta" className="rc-ok" />}{d.kind === "training" || d.kind === "done" ? shortName(d.session?.name) : d.kind === "skipped" ? "Salt." : "Off"}</span>
-                  </li>
-                );
-              })}
-            </ol>
+            <DayStrip days={days} today={today} onPick={readOnly ? null : d => setPickedDay(d.day)} />
+            {!readOnly && <p className="muted hint rc-days-hint">Tocca un giorno per spostare la seduta o segnarla come saltata.</p>}
           </section>
         )}
 
@@ -188,7 +178,10 @@ export default function TrainingHome() {
               })}
             </ul>
           )}
-          {program && <ul className="ios-group rc-guide"><li><MethodGuideButton /></li></ul>}
+          {program && <ul className="ios-group rc-guide"><li><MethodGuideButton /></li>
+            {!readOnly && <li><Link to="/allenamento/giorni" className="ios-row rc-all"><CalendarCog size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span className="day-field-label">I miei giorni di allenamento<small className="muted">Correggi i giorni della settimana</small></span>
+              <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" /></Link></li>}</ul>}
         </section>
 
         <section aria-labelledby="rc-log" className="rc-section">
@@ -240,6 +233,12 @@ export default function TrainingHome() {
           )}
         </section>
       </div>
+
+      {pickedDay && program && days.find(d => d.day === pickedDay) && (
+        <DaySheet entry={days.find(d => d.day === pickedDay)} onClose={() => { setPickedDay(null); setPickedMode(null); }} initialMode={pickedMode} athleteId={actor.id} today={today}
+          days={days} program={program} sessions={sessions} logs={data.workouts || []} overrides={overrides}
+          outbox={data.outbox} sync={() => data.sync().then(data.reload)} />
+      )}
 
       {openSession && (
         <Sheet open onClose={() => setOpenId(null)} title={openSession.name}>

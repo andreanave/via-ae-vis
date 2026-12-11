@@ -160,7 +160,7 @@ export default function ProfileMenu({ unread = 0, sections = [] }) {
             </details>
           )}
           <ul className="menu-list">
-            {SETTINGS_PAGES.map(pg => (
+            {SETTINGS_PAGES.filter(pg => pg.module !== "training" || sections.some(s => s.tab === "/allenamento")).map(pg => (
               <li key={pg.to}><Link to={pg.to} onClick={close}><pg.icon strokeWidth={1.5} aria-hidden="true" /><span>{pg.label}{pg.hint && <small>{pg.hint}</small>}</span></Link></li>
             ))}
             <li><ThemePicker /></li>

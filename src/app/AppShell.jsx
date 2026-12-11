@@ -5,6 +5,7 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "re
 import { useSwipe } from "../ui/useSwipe.js";
 // Stili della navigazione (10/12) importati qui e non in main.jsx: meno conflitti con i rami aperti in parallelo.
 import "../styles/navigazione-1012.css";
+import "../styles/giorni-1112.css";
 import { SectionNavContext } from "./sectionNav.jsx";
 import { navKind, readActiveWorkout, sectionsFor, tabOf } from "./sections.js";
 import BrandMark from "../ui/BrandMark.jsx";
