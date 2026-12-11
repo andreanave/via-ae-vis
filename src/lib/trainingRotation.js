@@ -54,9 +54,32 @@ export const nextSessionIndex = (sessions, logs, programOrId) => {
   return (candidates[0] + 1) % list.length;
 };
 
-export const nextSession = (sessions, logs, programOrId) => {
+// Senza sedute fatte la rotazione parte dal giorno della settimana (Nave 11/12, Toty: lun Push, mar Pull 1,
+// gio Push, ven Pull 2, sab Lower). Se le sedute della rotazione sono tante quanti i giorni della scheda,
+// il primo giorno di allenamento da "day" in poi prende la seduta del suo posto nella settimana (lunedì per primo);
+// altrimenti si parte dalla prima. Con sedute fatte decide lo storico, come prima.
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
+export const startIndex = ({ day, program, sessions, logs, overrides = [] }) => {
+  const i = nextSessionIndex(sessions || [], logs, program);
+  if (i <= 0 && day && program) {
+    const done = logs.some(l => l.status === "done" && (!program.id || l.program_id === program.id));
+    const list = rotationSlots(sessions, program);
+    const week = MON_FIRST.filter(d => (program.training_weekdays || []).includes(d));
+    if (!done && list.length && list.length === week.length) {
+      for (let n = 0; n < 14; n++) {
+        const d = addDays(day, n);
+        if (!isTrainingDay(d, program.training_weekdays, overrides)) continue;
+        const k = week.indexOf(weekdayOf(d));
+        return k === -1 ? 0 : k;
+      }
+    }
+  }
+  return i;
+};
+
+export const nextSession = (sessions, logs, programOrId, { day = null, overrides = [] } = {}) => {
   const program = programOrId && typeof programOrId === "object" ? programOrId : null;
-  const i = nextSessionIndex(sessions, logs, programOrId);
+  const i = day && program ? startIndex({ day, program, sessions, logs, overrides }) : nextSessionIndex(sessions, logs, programOrId);
   return i === -1 ? null : rotationSlots(sessions, program)[i];
 };
 
@@ -70,16 +93,16 @@ export const planForDay = ({ day, program, sessions, logs, overrides }) => {
   const finished = today.filter(l => l.status === "done").sort((a, b) => (a.finished_at || "").localeCompare(b.finished_at || ""));
   if (finished.length) return { kind: "done", workout: finished[finished.length - 1], workouts: finished };
   const skipped = today.find(l => l.status === "skipped");
-  if (skipped) return { kind: "skipped", workout: skipped, session: nextSession(sessions, logs, program) };
+  if (skipped) return { kind: "skipped", workout: skipped, session: nextSession(sessions, logs, program, { day, overrides }) };
   const training = isTrainingDay(day, program.training_weekdays, overrides);
-  return { kind: training ? "training" : "rest", session: nextSession(sessions, logs, program) };
+  return { kind: training ? "training" : "rest", session: nextSession(sessions, logs, program, { day, overrides }) };
 };
 
 // Calendario dei prossimi giorni: ogni giorno di allenamento riceve la seduta successiva della rotazione.
 export const upcomingDays = ({ from, days = 14, program, sessions, logs, overrides }) => {
   const list = rotationSlots(sessions, program);
   if (!program || !list.length) return [];
-  let i = nextSessionIndex(sessions || [], logs, program);
+  let i = startIndex({ day: from, program, sessions, logs, overrides });
   const out = [];
   for (let n = 0; n < days; n++) {
     const day = addDays(from, n);
