@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/useDraft.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Clock, CornerUpLeft, Dumbbell, Pin, PinOff, Send, X } from "lucide-react";
+import { ArrowUp, ChevronLeft, Clock, CornerUpLeft, Dumbbell, MessagesSquare, Pin, PinOff, Plus, Send, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
-import Band from "../../ui/Band.jsx";
+import Menu from "../../ui/Menu.jsx";
+import { initials } from "../../lib/format.js";
+import { useBack } from "../../lib/backNav.js";
 
 const dayLabel = iso => new Date(iso).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const time = iso => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const when = iso => new Date(iso).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const isFuture = m => new Date(m.created_at).getTime() > Date.now();
 const byTime = (a, b) => a.created_at.localeCompare(b.created_at);
+const gap = (a, b) => (new Date(b.created_at) - new Date(a.created_at)) / 60000;
+// Data e ora tra i messaggi: «Oggi 14:41», «Ieri 18:57», «lun 7 dic 14:41».
+function stampLabel(iso) {
+  const d = new Date(iso), now = new Date();
+  const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000);
+  const day = days === 0 ? "Oggi" : days === 1 ? "Ieri" : d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", ...(days > 300 ? { year: "numeric" } : {}) }).replace(/\./g, "");
+  return `${day} ${time(iso)}`;
+}
 // Valore per <input type="datetime-local"> nell'ora locale.
 const localInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const tomorrowAt8 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return localInput(d); };
@@ -35,6 +45,8 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const [schedule, setSchedule] = useState(null); // valore datetime-local, o null per inviare subito
   const [, setTick] = useState(0);
   const bottom = useRef(null);
+  const field = useRef(null);
+  const goBack = useBack("/messaggi");
   const readOnly = actor.assisting;
 
   const markRead = async () => {
@@ -95,6 +107,14 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     if (log && log.scrollHeight > log.clientHeight) log.scrollTop = log.scrollHeight;
     else bottom.current?.scrollIntoView({ block: "end" });
   }, [messages.length, view]);
+
+  // Il campo cresce con il testo, fino a circa sei righe.
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
+  }, [text]);
 
   const send = async (event, opts = {}) => {
     event?.preventDefault();
@@ -189,22 +209,32 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     if (!m.reply_to || postIds.has(m.reply_to)) return null;
     return <span className="msg-quote">{q ? q.body : "Messaggio non disponibile"}</span>;
   };
-  const bubble = (m, meta) => (
+  const bubble = (m, cls = "") => (
     <button type="button" id={`msg-${m.id}`} aria-expanded={readOnly || m.pending ? undefined : selected === m.id}
-      className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}`}
+      className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}${cls}`}
       onClick={() => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id)}>
       {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
       {quote(m)}
-      {m.body}
-      <span className="msg-meta num">{meta}</span>
+      <span className="msg-body">{m.body}</span>
+      <span className="sr-only">, {name(m.sender_id)}, {time(m.created_at)}</span>
     </button>
   );
   const name = id => (id === actor.id ? "Tu" : other?.full_name || "");
+  const otherIsCoach = actor.id === link.athlete_id;
+  const otherInitials = initials(other?.full_name) || "·";
+  // Ultimo messaggio mio già letto: sotto compare «Letto», come su iPhone.
+  const lastMine = [...sent].reverse().find(m => m.sender_id === actor.id);
 
-  let lastDay = "";
   return (
-    <section className={`chat${embedded ? " chat-embedded" : " hf-page chat-page"}`}>
-      {!embedded && <Band flat back={{ to: "/messaggi", label: "Messaggi" }} eyebrow="Chat con" title={other?.full_name || "Conversazione"} />}
+    <section className={`chat chat-v3${embedded ? " chat-embedded" : " hf-page chat-page"}`}>
+      {!embedded && (
+        // Intestazione compatta di vetro (Nave 11/12, riferimento HubFit): indietro, nome al centro, iniziali a destra.
+        <header className="chat-head">
+          <Link to="/messaggi" className="chat-head-btn" onClick={goBack} aria-label="Torna ai messaggi"><ChevronLeft size={22} strokeWidth={2} aria-hidden="true" /></Link>
+          <h1 className="chat-head-name"><span>{other?.full_name || "Conversazione"}</span><small>{otherIsCoach ? "Il tuo coach" : "Atleta"}</small></h1>
+          <span className="chat-head-avatar" aria-hidden="true">{otherInitials}</span>
+        </header>
+      )}
       <div role="tablist" className="seg chat-tabs" aria-label="Vista della conversazione">
         <button type="button" role="tab" className="seg-btn" aria-selected={view === "chat"} onClick={() => setView("chat")}>Chat</button>
         <button type="button" role="tab" className="seg-btn" aria-selected={view === "post"} onClick={() => setView("post")}>
@@ -231,26 +261,37 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
         </aside>
       )}
       <div role="log" aria-live="polite" className="chat-log">
-        {sent.length === 0 && <p className="muted">Nessun messaggio. Scrivi il primo.</p>}
-        {sent.map(m => {
+        {sent.length === 0 && <p className="muted chat-empty">Nessun messaggio. Scrivi il primo.</p>}
+        {sent.map((m, i) => {
           const mine = m.sender_id === actor.id;
-          const day = dayLabel(m.created_at);
-          const showDay = day !== lastDay;
-          lastDay = day;
+          const prev = sent[i - 1], next = sent[i + 1];
+          // Data e ora al centro solo quando cambia il giorno o passa più di un'ora; i messaggi vicini
+          // della stessa persona formano un gruppo (angoli uniti, iniziali solo sull'ultimo).
+          const stamp = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at) || gap(prev, m) > 60;
+          const joinPrev = prev && !stamp && prev.sender_id === m.sender_id && gap(prev, m) <= 10;
+          const joinNext = next && next.sender_id === m.sender_id && dayLabel(next.created_at) === dayLabel(m.created_at) && gap(m, next) <= 10;
+          const cls = `${joinPrev ? " join-prev" : ""}${joinNext ? " join-next" : ""}`;
+          const status = mine && m.id === lastMine?.id && (m.pending ? (isFuture(m) ? "Programmo…" : "Invio…") : m.read_at ? "Letto" : "Consegnato");
           return (
-            <div key={m.id} className="msg-wrap">
-              {showDay && <span className="eyebrow chat-day">{day}</span>}
-              {bubble(m, `${m.pending ? (isFuture(m) ? "Programmo…" : "Invio…") : time(m.created_at)}${mine && m.read_at ? " · letto" : ""}`)}
+            <div key={m.id} className={`msg-wrap${mine ? " mine" : ""}${joinNext ? "" : " group-end"}`}>
+              {stamp && <span className="chat-day">{stampLabel(m.created_at)}</span>}
+              <div className="msg-row">
+                {!mine && <span className={`msg-avatar${joinNext ? " ghost" : ""}`} aria-hidden="true">{joinNext ? "" : otherInitials}</span>}
+                {bubble(m, cls)}
+              </div>
+              {selected === m.id && <span className="msg-time num">{time(m.created_at)}{mine && m.read_at ? " · letto" : ""}</span>}
               {actions(m)}
+              {status && <span className="msg-status">{status}</span>}
             </div>
           );
         })}
         {scheduled.length > 0 && (
           <>
-            <span className="eyebrow chat-day">Programmati</span>
+            <span className="chat-day">Programmati</span>
             {scheduled.map(m => (
-              <div key={m.id} className="msg-wrap">
-                {bubble(m, `Parte ${when(m.created_at)}`)}
+              <div key={m.id} className="msg-wrap mine group-end">
+                <div className="msg-row">{bubble(m)}</div>
+                <span className="msg-status">Parte {when(m.created_at)}</span>
                 {actions(m)}
               </div>
             ))}
@@ -262,7 +303,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       {error && <div className="notice error" role="alert">{error}</div>}
       {closed && <div className="notice">Il collegamento è chiuso: puoi leggere i messaggi ma non scriverne di nuovi.</div>}
       {view === "chat" && !readOnly && !closed && (
-        <form onSubmit={send} className="composer">
+        <form onSubmit={send} className="composer chat-composer">
           {replyTo && (
             <div className="reply-row">
               <CornerUpLeft size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -278,15 +319,17 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
               <button type="button" className="btn ghost sm" onClick={() => setSchedule(null)}>Subito</button>
             </div>
           )}
-          <button type="button" className={`btn ${schedule !== null ? "secondary" : "ghost"}`} aria-pressed={schedule !== null}
-            aria-label="Programma l'invio" title="Programma l'invio" onClick={() => setSchedule(schedule === null ? tomorrowAt8() : null)}>
-            <Clock size={20} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-          <textarea id={`composer-${linkId}`} className="input" aria-label="Scrivi un messaggio" placeholder="Scrivi un messaggio" rows={1} value={text}
-            onChange={e => setText(e.target.value)}
-            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(e); } }} />
-          <button className="btn" type="submit" disabled={!text.trim()} aria-label={schedule !== null ? "Programma" : "Invia"}>
-            <Send size={20} strokeWidth={1.5} aria-hidden="true" />
+          <Menu label="Altro" icon={Plus} buttonClass={`composer-round${schedule !== null ? " on" : ""}`} items={[
+            { label: schedule === null ? "Programma l'invio" : "Invia subito", hint: schedule === null ? "Parte all'ora che scegli" : null, icon: Clock, onSelect: () => setSchedule(schedule === null ? tomorrowAt8() : null) },
+            { label: "Nuovo post", hint: "Un argomento con il suo filo di risposte", icon: MessagesSquare, onSelect: () => setView("post") },
+          ]} />
+          <div className="composer-field">
+            <textarea ref={field} id={`composer-${linkId}`} className="input" aria-label="Scrivi un messaggio" placeholder={schedule !== null ? "Messaggio da programmare" : "Messaggio…"} rows={1} value={text}
+              onChange={e => setText(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(e); } }} />
+          </div>
+          <button className={`composer-round send${text.trim() ? " ready" : ""}`} type="submit" disabled={!text.trim()} aria-label={schedule !== null ? "Programma" : "Invia"}>
+            {schedule !== null ? <Clock size={20} strokeWidth={2} aria-hidden="true" /> : <ArrowUp size={20} strokeWidth={2.25} aria-hidden="true" />}
           </button>
         </form>
       )}

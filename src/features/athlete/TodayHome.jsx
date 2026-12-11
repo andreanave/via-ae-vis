@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link } from "react-router-dom";
 import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, Send, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
@@ -113,7 +114,7 @@ export default function TodayHome() {
     <section className="hf-page today-home">
       <header className="hf-band">
         <span className="hf-date">{dateLabel}</span>
-        <h1>{greeting()}{callName(actor.fullName, actor.nickname) ? `, ${callName(actor.fullName, actor.nickname)}` : ""}</h1>
+        <SectionTitle>{greeting()}{callName(actor.fullName, actor.nickname) ? `, ${callName(actor.fullName, actor.nickname)}` : ""}</SectionTitle>
       </header>
 
       <div className="hf-cards">

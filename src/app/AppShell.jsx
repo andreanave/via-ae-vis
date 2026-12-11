@@ -1,10 +1,11 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ErrorBoundary from "./ErrorBoundary.jsx";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useSwipe } from "../ui/useSwipe.js";
 // Stili della navigazione (10/12) importati qui e non in main.jsx: meno conflitti con i rami aperti in parallelo.
 import "../styles/navigazione-1012.css";
+import { SectionNavContext } from "./sectionNav.jsx";
 import { navKind, readActiveWorkout, sectionsFor, tabOf } from "./sections.js";
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
@@ -104,6 +105,7 @@ export default function AppShell() {
 
   // Pressione lunga su un'icona della barra: le schermate di quella sezione, come i menu rapidi di iOS.
   const sections = sectionsFor(modules);
+  const sectionNav = useMemo(() => ({ sections }), [modules]); // eslint-disable-line react-hooks/exhaustive-deps
   const [peek, setPeek] = useState(null);
   const press = useRef({ timer: null, fired: false });
   const pressHandlers = to => ({
@@ -252,9 +254,11 @@ export default function AppShell() {
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}
         {!isProfessional && !focused && <div className={`home-profile${TAB_ROOTS.includes(pathname) ? "" : " sub"}`}><ProfileMenu unread={unread} sections={sections} /></div>}
-        <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}>
-          <ErrorBoundary resetKey={pathname}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
-        </div>
+        <SectionNavContext.Provider value={isProfessional ? null : sectionNav}>
+          <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}>
+            <ErrorBoundary resetKey={pathname}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
+          </div>
+        </SectionNavContext.Provider>
       </main>
       {showTabs && (
         <nav aria-label="Navigazione principale" className="tabbar">
