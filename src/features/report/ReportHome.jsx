@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
@@ -221,7 +222,7 @@ export default function ReportHome() {
       <header className="hf-band">
         <Link to="/" className="hf-back" onClick={goBack}><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Oggi</Link>
         <span className="hf-date">{dateLabel}</span>
-        <h1>Report</h1>
+        <SectionTitle>Report</SectionTitle>
         {days.length > 0 && (
           <ol className="hf-days" aria-label="Report della settimana">
             {days.map(({ d, pct }) => {

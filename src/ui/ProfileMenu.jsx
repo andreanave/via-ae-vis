@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronRight, LogOut, RefreshCw, ScanBarcode, Search } from "lucide-react";
-import { SETTINGS_PAGES } from "../app/sections.js";
+import { ChevronDown, ChevronRight, LogOut, RefreshCw, ScanBarcode, Search, UserRound } from "lucide-react";
+import { SETTINGS_PAGES, tabOf } from "../app/sections.js";
 import { searchPages, searchPlan } from "../lib/planSearch.js";
 import { loadActivePlan } from "../features/nutrition/nutritionApi.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
@@ -117,10 +117,16 @@ export default function ProfileMenu({ unread = 0, sections = [] }) {
             {!withNutrition && pageHits.length === 0 && <p className="muted menu-note">Nessuna schermata con «{query.trim()}».</p>}
           </div>
         ) : (<>
-        <nav className="menu-sections" aria-label="Tutte le sezioni">
+        {/* Menu corto (Nave 11/12: "il menu è diventato troppo lungo"): le sezioni sono chiuse e si aprono
+            al tocco, solo quella in cui sei è già aperta. Le schermate di ogni scheda sono anche nel titolo. */}
+        <nav className="menu-sections fold" aria-label="Tutte le sezioni">
           {sections.map(sec => (
-            <section key={sec.tab} className="menu-section">
-              <h3>{sec.label}</h3>
+            <details key={sec.tab} className="menu-fold" open={tabOf(pathname) === sec.tab || undefined}>
+              <summary>
+                <sec.icon strokeWidth={1.5} aria-hidden="true" /><span>{sec.label}<small className="menu-fold-sub">{sec.pages.slice(1).map(pg => pg.label).join(" · ") || sec.pages[0].label}</small></span>
+                {sec.tab === "/messaggi" && unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
+                <ChevronDown className="menu-fold-chev" size={18} strokeWidth={2} aria-hidden="true" />
+              </summary>
               <ul className="menu-list">
                 {sec.pages.map(pg => (
                   <li key={pg.to}><Link to={pg.to} onClick={close} aria-current={here === pg.to ? "page" : undefined}>
@@ -129,12 +135,17 @@ export default function ProfileMenu({ unread = 0, sections = [] }) {
                   </Link></li>
                 ))}
               </ul>
-            </section>
+            </details>
           ))}
         </nav>
         <section className="menu-section">
-          <h3>{actor.fullName || "Profilo"}</h3>
+          <h3>Profilo e impostazioni</h3>
           {!actor.assisting && (
+            <details className="menu-fold">
+              <summary>
+                <UserRound strokeWidth={1.5} aria-hidden="true" /><span>{actor.fullName || "Profilo"}<small>Soprannome: {actor.nickname || (actor.fullName || "").split(" ")[0] || "—"}</small></span>
+                <ChevronDown className="menu-fold-chev" size={18} strokeWidth={2} aria-hidden="true" />
+              </summary>
             <form className="nickname-form" onSubmit={saveNick}>
               <label className="field">
                 <span>Soprannome<small className="muted">Come ti chiama l'app. Vuoto: il tuo nome.</small></span>
@@ -146,6 +157,7 @@ export default function ProfileMenu({ unread = 0, sections = [] }) {
               {nickState === "saved" && <p className="muted" role="status">Soprannome salvato.</p>}
               {nickState === "error" && <p className="error" role="alert">Non sono riuscito a salvarlo. Riprova.</p>}
             </form>
+            </details>
           )}
           <ul className="menu-list">
             {SETTINGS_PAGES.map(pg => (
