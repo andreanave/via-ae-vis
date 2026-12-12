@@ -37,12 +37,20 @@ const NAME_ROLE = [
   ["carbs", /pasta|\briso\b|pane\b|piadin|gallett|fette biscottat|tortill|crackers?|grissin|patat|farro|orzo|quinoa|cous ?cous|gnocchi|polenta|bulgur|grano saraceno|amaranto|miglio|avena|porridge|corn ?flakes|muesli|granola|cereali|farina/i],
 ];
 
+// Un "dolce" che porta soprattutto grassi (cioccolato fondente) si scambia sui grassi, non sui carboidrati:
+// sui carboidrati 10 g di fondente al 90% valgono 1-2 g di marmellata (Nave 11/12).
+function fatSweet(role, per100) {
+  if (role !== "sweet" || !per100) return role;
+  const s = macroShares(per100);
+  return s.fat > s.carbs ? "fat" : role;
+}
+
 // Ruolo di un alimento nel pasto. groupTitle = titolo del gruppo del piano (ha sempre la precedenza).
 export function slotRole({ groupTitle = "", name = "", per100 = null } = {}) {
   const byTitle = TITLE_ROLE.find(([re]) => re.test(groupTitle))?.[1];
-  if (byTitle) return byTitle;
+  if (byTitle) return fatSweet(byTitle, per100);
   const byName = NAME_ROLE.find(([, re]) => re.test(name))?.[0];
-  if (byName) return byName;
+  if (byName) return fatSweet(byName, per100);
   const kcal = num(per100?.kcal);
   if (kcal !== null && kcal < 40) return "veg";
   const s = macroShares(per100);
@@ -83,7 +91,7 @@ export const mealContext = mealName =>
 
 // Registro culinario di un alimento: dove si mangia davvero.
 // "colazione" = tipico della prima colazione; "salato" = piatto salato da pranzo o cena; "sempre" = va ovunque.
-const BREAKFAST_ONLY = /corn ?flakes|muesli|granola|cereali da|fette biscottat|biscott|marmellata|confettura|miele|crema di (nocciol|cacao)|brioche|cornetto|porridge|crema di riso/i;
+const BREAKFAST_ONLY = /corn ?flakes|soffiat|prima colazione|muesli|granola|cereali da|fette biscottat|biscott|marmellata|confettura|miele|crema di (nocciol|cacao)|brioche|cornetto|porridge|crema di riso/i;
 const SAVOURY_ONLY = /tonno|merluzzo|salmone|sgombro|pesce|orata|branzino|spigola|gamber|seppi|polpo|calamar|platessa|nasello|spada|sardin|alici|acciugh|pollo|tacchino|manzo|vitello|bovino|maiale|lonza|macinat|hamburger|carne|salsicc|\bceci\b|lenticch|fagioli|piselli|\bfave\b|edamame|tofu|tempeh|legum|mozzarell|scamorza|feta|burrata|insalat|zucchin|broccol|spinac|melanzan|peperon|patat|polenta|gnocchi|cous ?cous|\briso\b|pasta\b/i;
 
 export const foodRegister = name =>
@@ -139,8 +147,11 @@ export function checkMacros(original, grams, replacement, newGrams, anchor = nul
 
 // Grammatura improbabile in cucina: più del triplo o meno di un terzo dell'alimento del piano
 // per lo stesso ruolo (es. 400 g di pasta per sostituire 80 g di riso).
+// La frutta è quasi tutta acqua: 150 g di mela valgono 20 g di fette biscottate, quindi lì conta solo il tetto.
 export const plausibleGrams = (grams, newGrams, role) =>
-  role === "veg" || !(grams > 0) ? true : newGrams / grams >= 1 / 3 && newGrams / grams <= 3;
+  role === "veg" || !(grams > 0) ? true
+    : role === "fruit" ? newGrams / grams >= 1 / 12 && newGrams / grams <= 3
+      : newGrams / grams >= 1 / 3 && newGrams / grams <= 3;
 
 /**
  * Verdetto completo su un candidato. Tutto quello che l'interfaccia deve sapere per mostrarlo o scartarlo.
