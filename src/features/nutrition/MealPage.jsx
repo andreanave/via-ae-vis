@@ -171,7 +171,7 @@ export default function MealPage() {
     try {
       const plain = !keep && status === "done" && !Object.keys(nextChoices).length && !nextNote.trim();
       if (plain) {
-        if (base.log) await deleteMealLog(base.log.id);
+        if (base.log) await deleteMealLog(base.log);
         setData({ ...base, log: null });
       } else {
         const m = effectiveMeal(base.plan.content, base.target, nextChoices);

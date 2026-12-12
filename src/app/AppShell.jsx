@@ -27,6 +27,7 @@ import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
 import { backIsParent, historyIdx, parentOf, previousPath, recordHistory } from "../lib/backNav.js";
 import { useCatalogSync } from "../lib/useCatalogSync.js";
+import { flushOutbox } from "../lib/outbox.js";
 import WhatsNew from "../features/athlete/WhatsNew.jsx";
 
 
@@ -55,7 +56,24 @@ export default function AppShell() {
   const { brand } = useBrand();
   const unread = useUnreadCount(actor.id, !actor.assisting);
   const navigate = useNavigate();
+  // Numero dei non letti sull'icona dell'app, come le app vere (Nave 12/12). Su iPhone serve l'app aggiunta
+  // alla Home con le notifiche permesse; dove non c'è l'API non succede niente.
+  useEffect(() => {
+    if (actor.assisting || !("setAppBadge" in navigator)) return;
+    (unread > 0 ? navigator.setAppBadge(unread) : navigator.clearAppBadge?.())?.catch?.(() => {});
+  }, [unread, actor.assisting]);
   useCatalogSync(Boolean(profile));
+  // Coda di check-in, pasti e messaggi salvati senza rete: parte all'avvio, al ritorno della rete e in primo piano.
+  useEffect(() => {
+    if (actor.assisting) return undefined;
+    const go = () => { if (navigator.onLine !== false) flushOutbox(supabase).catch(() => {}); };
+    go();
+    const vis = () => document.visibilityState === "visible" && go();
+    window.addEventListener("online", go);
+    document.addEventListener("visibilitychange", vis);
+    const t = setInterval(go, 60000);
+    return () => { window.removeEventListener("online", go); document.removeEventListener("visibilitychange", vis); clearInterval(t); };
+  }, [actor.assisting]);
   useEffect(() => { setStudioAccent(brand?.accent); return () => setStudioAccent(null); }, [brand?.accent]);
   const isProfessional = actor.role === "professional" || actor.isMaster;
   const exitAssist = () => { stop(); navigate("/gestione"); };

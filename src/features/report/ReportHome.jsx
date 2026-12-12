@@ -252,12 +252,14 @@ export default function ReportHome() {
     const send = async moment => {
       const r = (entriesRef.current || []).find(e => e.day === day && e.moment === moment);
       const vals = own(r?.values);
-      const { error } = await saveEntry(actor.id, day, moment, vals, Object.keys(vals).length ? "done" : "draft");
+      const { error, queued } = await saveEntry(actor.id, day, moment, vals, Object.keys(vals).length ? "done" : "draft");
       if (error) throw error;
+      if (queued) wasQueued = true;
     };
+    let wasQueued = false;
     pending.current += 1;
     queue.current = queue.current.catch(() => {}).then(async () => {
-      try { for (const m of touched) await send(m); if (pending.current === 1) setSaveState("saved"); }
+      try { for (const m of touched) await send(m); if (pending.current === 1) setSaveState(wasQueued ? "queued" : "saved"); }
       catch { setSaveState("error"); }
       finally { pending.current -= 1; }
     });
@@ -296,7 +298,7 @@ export default function ReportHome() {
             <div className="hf-head">
               <h2 id="r-day">{day === today ? "Oggi" : formatDay(day)}</h2>
               <span className="hf-meta" role="status">
-                {saveState === "saving" ? "Salvo…" : saveState === "error" ? "Non salvato, riprova" : <><span className="num">{progress.answered}/{progress.total}</span> voci</>}
+                {saveState === "saving" ? "Salvo…" : saveState === "error" ? "Non salvato, riprova" : saveState === "queued" ? "Sul telefono, parte con la rete" : <><span className="num">{progress.answered}/{progress.total}</span> voci</>}
               </span>
             </div>
             {fields.length === 0 && <p className="muted" style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p>}

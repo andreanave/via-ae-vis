@@ -1,3 +1,4 @@
+import { dropQueued, enqueue, isNetworkError } from "../../lib/outbox.js";
 import { supabase } from "../../lib/supabase.js";
 import { normalizeConfig } from "../../lib/checkinFields.js";
 import { withWorkouts } from "../../lib/checkinMath.js";
@@ -20,11 +21,22 @@ export const loadEntries = async (athleteId, fromDay, toDay) => {
   return withWorkouts(data || [], wError ? null : workouts || []);
 };
 
-export const saveEntry = (athleteId, day, moment, values, status) =>
-  supabase.from("daily_entries")
-    .upsert({ athlete_id: athleteId, day, moment, values, status, updated_at: new Date().toISOString() },
-      { onConflict: "athlete_id,day,moment" })
-    .select("id, status, updated_at").single();
+// Senza rete il check-in resta sul telefono e parte da solo appena torna (risposta { queued: true }).
+export const saveEntry = async (athleteId, day, moment, values, status) => {
+  const updatedAt = new Date().toISOString();
+  const queue = () => (enqueue({ key: `entry:${athleteId}:${day}:${moment}`, kind: "entry", args: { athleteId, day, moment, values, status, updatedAt } })
+    ? { data: null, error: null, queued: true } : null);
+  if (globalThis.navigator?.onLine === false) { const q = queue(); if (q) return q; }
+  let res;
+  try {
+    res = await supabase.from("daily_entries")
+      .upsert({ athlete_id: athleteId, day, moment, values, status, updated_at: updatedAt }, { onConflict: "athlete_id,day,moment" })
+      .select("id, status, updated_at").single();
+  } catch (error) { res = { data: null, error }; }
+  if (res.error && isNetworkError(res.error)) return queue() || res;
+  if (!res.error) dropQueued(`entry:${athleteId}:${day}:${moment}`);
+  return res;
+};
 
 export const loadWeekly = async (athleteId, weekEnd) => {
   const { data } = await supabase.from("weekly_checkins").select("*").eq("athlete_id", athleteId).eq("week_end", weekEnd).maybeSingle();
