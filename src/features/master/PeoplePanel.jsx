@@ -1,25 +1,34 @@
 import { useState } from "react";
-import { ChevronRight, Copy, RefreshCw, Trash2 } from "lucide-react";
+import Avatar from "../../ui/Avatar.jsx";
+import { ChevronRight, Copy, RefreshCw, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { initials, inviteLink } from "../../lib/format.js";
 import { daysUntil } from "../../lib/overview.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
-import { PEOPLE_FILTERS, ROLE_LABEL, filterPeople, linksOf, since } from "../../lib/masterConsole.js";
+import { PAUSE_LABEL, PEOPLE_FILTERS, ROLE_LABEL, filterPeople, linksOf, since } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
+import FilterMenu from "../../ui/FilterMenu.jsx";
+
+const ROLE_FILTERS = ["all", "athlete", "professional"];
 import { renewInvite, revokeInvite } from "./masterApi.js";
 
 // Persone: cerca, filtra e apri la scheda di ciascuno. Sotto, gli inviti ancora da accettare.
-export default function PeoplePanel({ data, selfId, filter, onFilter, onOpen, onChanged }) {
+export default function PeoplePanel({ data, flags = {}, selfId, filter, onFilter, onOpen, onChanged }) {
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const names = Object.fromEntries(data.people.map(p => [p.id, p.full_name || "Senza nome"]));
-  const list = filterPeople(data.people, { query, filter, links: data.links, selfId });
+  const list = filterPeople(data.people, { query, filter, links: data.links, selfId, flags });
+  const situations = PEOPLE_FILTERS.filter(([k]) => !ROLE_FILTERS.includes(k)).map(([value, label]) => ({
+    value, label, count: filterPeople(data.people, { filter: value, links: data.links, selfId, flags }).length,
+  }));
 
   const subtitle = p => {
     const l = linksOf(p.id, data.links);
+    const paused = l.asAthlete.find(x => x.pause_state);
     const rel = p.role === "athlete"
       ? (l.asAthlete.length ? `con ${l.asAthlete.map(x => names[x.professional_id]).join(", ")}` : "senza coach")
       : `${l.asCoach.length} ${l.asCoach.length === 1 ? "atleta" : "atleti"}`;
-    return `${ROLE_LABEL[p.role]}${p.is_master ? " · master" : ""} · ${rel} · entrato ${since(p.last_sign_in_at)}`;
+    return [ROLE_LABEL[p.role] + (p.is_master ? " · master" : ""), rel, paused && PAUSE_LABEL[paused.pause_state].toLowerCase(), `entrato ${since(p.last_sign_in_at)}`]
+      .filter(Boolean).join(" · ");
   };
 
   const act = async (fn, ok) => {
@@ -34,21 +43,28 @@ export default function PeoplePanel({ data, selfId, filter, onFilter, onOpen, on
   return (
     <div className="stack">
       <section className="stack">
-      <input className="input" type="search" placeholder="Cerca per nome o email" aria-label="Cerca persone" value={query}
-        onChange={e => setQuery(e.target.value)} />
-      <div className="chips" role="group" aria-label="Filtra">
-        {PEOPLE_FILTERS.map(([key, label]) => (
-          <button key={key} type="button" className="chip filter-chip" aria-pressed={filter === key} onClick={() => onFilter(key)}>{label}</button>
-        ))}
+      <label className="ios-search">
+        <Search size={18} strokeWidth={1.75} aria-hidden="true" />
+        <input type="search" placeholder="Cerca per nome, soprannome o email" aria-label="Cerca persone" value={query}
+          onChange={e => setQuery(e.target.value)} />
+      </label>
+      <div className="master-filters">
+        <div className="chips" role="group" aria-label="Ruolo">
+          {PEOPLE_FILTERS.filter(([k]) => ROLE_FILTERS.includes(k)).map(([key, label]) => (
+            <button key={key} type="button" className="chip filter-chip" aria-pressed={filter === key} onClick={() => onFilter(key)}>{label}</button>
+          ))}
+        </div>
+        <FilterMenu label="Situazione" icon={SlidersHorizontal} anyLabel="Qualsiasi situazione"
+          value={ROLE_FILTERS.includes(filter) ? "" : filter} onChange={v => onFilter(v || "all")} options={situations} />
       </div>
       {list.length === 0 ? <p className="muted hint">Nessuna persona con questi criteri.</p> : (
         <ul className="lines">
           {list.map(p => (
             <li key={p.id}>
               <button type="button" className="person person-row" onClick={() => onOpen(p.id)}>
-                <span className="avatar" aria-hidden="true">{initials(p.full_name) || "·"}</span>
+                <Avatar id={p.id} name={p.full_name} />
                 <span className="person-name">
-                  <span>{p.full_name || "Senza nome"}</span>
+                  <span>{p.full_name || "Senza nome"}{p.nickname ? <span className="muted"> «{p.nickname}»</span> : null}</span>
                   <span className="muted hint">{subtitle(p)}</span>
                 </span>
                 <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />

@@ -37,12 +37,20 @@ const NAME_ROLE = [
   ["carbs", /pasta|\briso\b|pane\b|piadin|gallett|fette biscottat|tortill|crackers?|grissin|patat|farro|orzo|quinoa|cous ?cous|gnocchi|polenta|bulgur|grano saraceno|amaranto|miglio|avena|porridge|corn ?flakes|muesli|granola|cereali|farina/i],
 ];
 
+// Un "dolce" che porta soprattutto grassi (cioccolato fondente) si scambia sui grassi, non sui carboidrati:
+// sui carboidrati 10 g di fondente al 90% valgono 1-2 g di marmellata (Nave 11/12).
+function fatSweet(role, per100) {
+  if (role !== "sweet" || !per100) return role;
+  const s = macroShares(per100);
+  return s.fat > s.carbs ? "fat" : role;
+}
+
 // Ruolo di un alimento nel pasto. groupTitle = titolo del gruppo del piano (ha sempre la precedenza).
 export function slotRole({ groupTitle = "", name = "", per100 = null } = {}) {
   const byTitle = TITLE_ROLE.find(([re]) => re.test(groupTitle))?.[1];
-  if (byTitle) return byTitle;
+  if (byTitle) return fatSweet(byTitle, per100);
   const byName = NAME_ROLE.find(([, re]) => re.test(name))?.[0];
-  if (byName) return byName;
+  if (byName) return fatSweet(byName, per100);
   const kcal = num(per100?.kcal);
   if (kcal !== null && kcal < 40) return "veg";
   const s = macroShares(per100);
@@ -83,7 +91,7 @@ export const mealContext = mealName =>
 
 // Registro culinario di un alimento: dove si mangia davvero.
 // "colazione" = tipico della prima colazione; "salato" = piatto salato da pranzo o cena; "sempre" = va ovunque.
-const BREAKFAST_ONLY = /corn ?flakes|muesli|granola|cereali da|fette biscottat|biscott|marmellata|confettura|miele|crema di (nocciol|cacao)|brioche|cornetto|porridge|crema di riso/i;
+const BREAKFAST_ONLY = /corn ?flakes|soffiat|prima colazione|muesli|granola|cereali da|fette biscottat|biscott|marmellata|confettura|miele|crema di (nocciol|cacao)|brioche|cornetto|porridge|crema di riso/i;
 const SAVOURY_ONLY = /tonno|merluzzo|salmone|sgombro|pesce|orata|branzino|spigola|gamber|seppi|polpo|calamar|platessa|nasello|spada|sardin|alici|acciugh|pollo|tacchino|manzo|vitello|bovino|maiale|lonza|macinat|hamburger|carne|salsicc|\bceci\b|lenticch|fagioli|piselli|\bfave\b|edamame|tofu|tempeh|legum|mozzarell|scamorza|feta|burrata|insalat|zucchin|broccol|spinac|melanzan|peperon|patat|polenta|gnocchi|cous ?cous|\briso\b|pasta\b/i;
 
 export const foodRegister = name =>
@@ -139,8 +147,20 @@ export function checkMacros(original, grams, replacement, newGrams, anchor = nul
 
 // Grammatura improbabile in cucina: più del triplo o meno di un terzo dell'alimento del piano
 // per lo stesso ruolo (es. 400 g di pasta per sostituire 80 g di riso).
+// La frutta è quasi tutta acqua: 150 g di mela valgono 20 g di fette biscottate, quindi lì conta solo il tetto.
 export const plausibleGrams = (grams, newGrams, role) =>
-  role === "veg" || !(grams > 0) ? true : newGrams / grams >= 1 / 3 && newGrams / grams <= 3;
+  role === "veg" || !(grams > 0) ? true
+    : role === "fruit" ? newGrams / grams >= 1 / 12 && newGrams / grams <= 3
+      : newGrams / grams >= 1 / 3 && newGrams / grams <= 3;
+
+// Bevande (Nave 12/12: "latte, 500 g al posto delle patate a cena"): una bevanda sostituisce solo un'altra bevanda
+// o un latticino da cucchiaio (latte al posto dello yogurt sì), mai un cibo solido come patate, pane o riso.
+const DRINK = /\blatte\b(?! (in polvere|condensato))|bevanda|\bdrink\b|succo|spremut|kefir|frullat|smoothie|da bere|\bthe\b|\btè\b|caff[eè]|acqua di cocco|\bbrodo\b/i;
+const SPOONABLE = /yogurt|skyr|\bquark\b|budino|porridge/i;
+export const isDrink = name => DRINK.test(String(name || "")) && !/fiocchi di latte|formaggi|mozzarell|ricotta/i.test(String(name || ""));
+// liquid: valori per 100 ml (etichetta di una bevanda), anche se il nome non lo dice.
+export const drinkSwapOk = (candidateName, originalName, liquid = false) =>
+  !(liquid || isDrink(candidateName)) || !originalName || isDrink(originalName) || SPOONABLE.test(originalName);
 
 /**
  * Verdetto completo su un candidato. Tutto quello che l'interfaccia deve sapere per mostrarlo o scartarlo.
@@ -153,6 +173,9 @@ export function judgeSwap({ original, grams, replacement, newGrams, anchor, ctx 
   }
   if (!fitsMeal(ctx.candidateName, ctx.mealName, ctx.originalName)) {
     return { ok: false, level: "off", reason: `Non è un alimento da ${mealContext(ctx.mealName)}.`, deltas: {} };
+  }
+  if (!drinkSwapOk(ctx.candidateName, ctx.originalName, ctx.candidateLiquid)) {
+    return { ok: false, level: "off", reason: "Una bevanda non prende il posto di un cibo solido.", deltas: {} };
   }
   if (!plausibleGrams(grams, newGrams, role)) {
     return { ok: false, level: "off", reason: "La grammatura verrebbe fuori scala.", deltas: {} };

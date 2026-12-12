@@ -785,3 +785,22 @@ begin
   ) x(s, p, name, cat, sets, reps, load, tempo, rest, film, video, bw, warm);
 end;
 $toty$;
+
+-- Tabella delle porzioni di frutta uguale per tutti gli atleti di Ruggero (Nave 11/12): il PDF di Nave di ottobre
+-- aveva ancora la tabella vecchia (albicocche 340, arancia 250, mandarini 150, melagrana 150, melone 250, pera 150,
+-- uva 150). Si copia quella dei piani più recenti dello studio (Toty, identica a quella di Vals).
+-- Gira solo se le due tabelle sono diverse.
+update public.nutrition_plans np
+set content = jsonb_set(np.content, '{portionTables}', (
+    select jsonb_agg(case when t->>'key' = 'frutta' then t || jsonb_build_object('entries', src.entries) else t end order by i)
+    from jsonb_array_elements(np.content->'portionTables') with ordinality e(t, i))),
+  updated_at = now()
+from auth.users u,
+  lateral (select t->'entries' as entries
+    from public.nutrition_plans tp join auth.users tu on tu.id = tp.athlete_id,
+      jsonb_array_elements(tp.content->'portionTables') t
+    where tu.email = 'toty@test.it' and tp.status = 'active' and t->>'key' = 'frutta' limit 1) src
+where u.id = np.athlete_id and u.email = 'nave@test.it' and np.status = 'active'
+  and src.entries is not null
+  and exists (select 1 from jsonb_array_elements(np.content->'portionTables') t
+    where t->>'key' = 'frutta' and t->'entries' is distinct from src.entries);

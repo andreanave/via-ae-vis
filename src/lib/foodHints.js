@@ -57,7 +57,7 @@ export function hintText(s) {
 /** Calcola il riassunto per un alimento: reference(nome del piano) → { per100 } | null. */
 export async function placeHint({ food, content, reference }) {
   if (!content || !hasValues(food)) return null;
-  const item = { name: [food.name, food.brand].filter(Boolean).join(" "), per100: per100(food) };
+  const item = { name: [food.name, food.brand].filter(Boolean).join(" "), per100: per100(food), basis: food.basis || "g" };
   const names = namesToCheck(content, item);
   const found = await Promise.all(names.map(n => reference(n).then(r => [n, r?.per100 || null]).catch(() => [n, null])));
   return summarize(whereToUse({ food: item, content, refs: Object.fromEntries(found) }), roleOf(food), item.name);

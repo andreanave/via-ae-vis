@@ -1,0 +1,256 @@
+/* Strumenti del coach (Nave 11/12): comunicati, gruppi, fissati in Home, segni dei cambi sui grafici,
+   confronto tra due settimane. Importato dai componenti che lo usano (meno conflitti con i rami paralleli). */
+
+/* ---------- Comunicati */
+.announcements .ann-compose { display: grid; gap: 0.75rem; }
+.announcements .ann-compose textarea { width: 100%; padding: 0.75rem; resize: vertical; min-height: 7rem; }
+.ann-targets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ann-targets .chip { min-height: 40px; }
+.ann-targets .chip[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.ann-targets .chip .num { opacity: 0.7; margin-left: 0.2rem; }
+.ann-pin { display: flex; align-items: center; gap: 0.6rem; min-height: var(--tap); }
+.ann-pin span { flex: 1; }
+.ann-compose .notice { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.ann-list .ios-label { min-width: 0; }
+.ann-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.ann-meter { flex: none; font-size: 0.85rem; color: var(--text-2); padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--surface-2); }
+.ann-quote { margin: 0 0.5rem; padding: 0.75rem 0.9rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--radius-sm); }
+
+/* Il comunicato nella chat: stessa bolla, con il bordo del colore del marchio e l'etichetta in alto. */
+.chat-v3 .msg.announcement { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.chat-v3 .msg.announcement.mine { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bubble-mine-text, #fff) 45%, transparent); }
+.msg-tag {
+  display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.2rem;
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.8;
+}
+
+/* ---------- Fissati dal coach in cima alla Home dell'atleta */
+.coach-pinned { display: grid; gap: 0.6rem; }
+.coach-pinned-card { display: flex; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; min-height: 56px; }
+.coach-pinned-card .ios-label { display: grid; gap: 0.15rem; min-width: 0; flex: 1; }
+.coach-pinned-card .eyebrow { color: var(--text-2); }
+.coach-pinned-body { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.coach-pinned-card.announcement { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* ---------- Segni dei cambi di scheda e alimentazione sui grafici del coach */
+.plan-mark line { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
+.plan-mark circle { fill: var(--text); }
+.plan-mark.nutrition circle { fill: var(--accent); }
+.plan-mark text { fill: var(--bg); font-size: 9px; font-weight: 700; }
+.dual-toolbar .btn[aria-pressed="true"] { background: var(--surface-2); }
+.plan-marks-list { display: grid; gap: 0.4rem; }
+.plan-marks-list h3 { margin: 0; }
+.plan-marks-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.plan-mark-row { display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.92rem; }
+.plan-mark-row .num { color: var(--text-2); min-width: 3.2rem; }
+.plan-mark-dot {
+  flex: none; width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; align-self: center;
+  background: var(--text); color: var(--bg); font-size: 0.66rem; font-weight: 700;
+}
+.plan-mark-row.nutrition .plan-mark-dot { background: var(--accent); color: var(--on-accent); }
+
+/* ---------- Confronto tra due settimane di check-in */
+.week-compare { display: grid; gap: 1rem; }
+.week-compare-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.week-compare-pick select { width: 100%; min-height: var(--tap); }
+.week-compare-table th small { display: block; font-weight: 400; color: var(--text-2); font-size: 0.75rem; white-space: nowrap; }
+.week-compare-table td.diff { font-weight: 600; }
+.week-compare-table td.diff.up, .week-compare-table td.diff.down { color: var(--text); }
+.week-compare-texts { display: grid; gap: 0.75rem; }
+.week-compare-texts h4 { margin: 0 0 0.25rem; font-size: 0.9rem; }
+.week-compare-texts dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.6rem; margin: 0; }
+.week-compare-texts dt { font-weight: 600; color: var(--text-2); }
+.week-compare-texts dd { margin: 0; white-space: pre-line; }
+@media (max-width: 480px) { .week-compare-pick { grid-template-columns: 1fr; } }
+.week-compare-field { display: grid; gap: 0.25rem; }
+.week-compare-field select {
+  min-height: var(--tap); padding: 0 0.75rem; border: 0; border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--text); font: 500 0.95rem var(--font);
+}
+.week-compare .table-scroll { overflow-x: visible; }
+.week-compare-table { width: 100%; min-width: 0; }
+.week-compare-table th, .week-compare-table td { padding-left: 0.4rem; padding-right: 0.4rem; }
+.week-compare-table tbody th { font-weight: 500; }
+@media (max-width: 480px) { .week-compare-table { font-size: 0.88rem; } }
+.week-compare-table td.n { white-space: nowrap; }
+
+/* ---------- Nota del coach sul cambio di scheda o dieta */
+.change-note-card { display: grid; gap: 0.6rem; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.change-note-head { display: flex; align-items: center; gap: 0.75rem; }
+.change-note-head .ios-label { display: grid; gap: 0.1rem; }
+.change-note-head .eyebrow { color: var(--text-2); }
+.change-note-body { margin: 0; line-height: 1.45; }
+.change-note-card .btn { justify-self: start; min-height: 44px; }
+.plan-mark-note { display: block; color: var(--text-2); font-size: 0.85rem; white-space: pre-line; }
+
+/* ---------- «Rispondi in chat» da un dato */
+.reply-about-quote { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0 0.25rem; padding: 0.7rem 0.85rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--radius-sm); }
+.reply-about-quote svg { flex: none; margin-top: 0.2rem; color: var(--text-2); }
+.chat-v3 .msg-data { display: block; }
+.reply-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.reply-chips .chip { min-height: 40px; display: inline-flex; align-items: center; gap: 0.35rem; }
+.reply-chips .chip svg { color: var(--text-2); }
+.snap-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.snap-ex-head h3 { margin: 0; }
+
+/* ---------- Note private datate */
+.dated-notes { display: grid; gap: 0.75rem; }
+.dated-notes > .btn { justify-self: start; }
+.dated-note-month h4 { margin: 0 0 0.35rem; }
+.dated-note-month ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.dated-note { display: grid; grid-template-columns: 3.6rem 1fr auto; gap: 0.6rem; align-items: start; padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.dated-note p { margin: 0; line-height: 1.4; }
+.dated-note-day { color: var(--text-2); font-size: 0.85rem; padding-top: 0.1rem; }
+.dated-note .icon-btn { min-width: 40px; min-height: 40px; }
+.dated-note-form { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.dated-note-form textarea { width: 100%; padding: 0.6rem; resize: vertical; }
+.dated-note-row { display: flex; align-items: center; gap: 0.6rem; }
+.dated-note-row input { max-width: 12rem; }
+.dated-note-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+
+/* ---------- Dati dell'atleta accanto alla chat (coach su PC) */
+.chat-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
+.athlete-aside {
+  position: sticky; top: 0.75rem; display: grid; gap: 1rem; padding: 1rem; border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--border); max-height: calc(100dvh - 1.5rem); overflow: auto;
+}
+.aside-open { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-weight: 600; text-decoration: none; }
+.aside-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; }
+.aside-facts li { display: grid; grid-template-columns: 22px 1fr; gap: 0.6rem; align-items: start; }
+.aside-facts li > svg { color: var(--text-2); margin-top: 0.15rem; }
+.aside-facts li > span { display: grid; gap: 0.1rem; min-width: 0; }
+.aside-facts small { color: var(--text-2); font-size: 0.78rem; }
+.aside-facts .muted { font-size: 0.85rem; }
+.aside-notes { display: grid; gap: 0.5rem; }
+.aside-notes h3 { display: flex; align-items: center; gap: 0.3rem; margin: 0; }
+.aside-general { margin: 0; padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.92rem; }
+.athlete-aside .dated-note { grid-template-columns: 3.2rem 1fr; font-size: 0.9rem; }
+
+/* ---------- Settimana di tutti gli atleti */
+.week-grid-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.week-nav { display: flex; align-items: center; gap: 0.25rem; }
+.week-nav .icon-btn { min-width: 44px; min-height: 44px; }
+.week-grid-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.week-grid-filters .chip { min-height: 44px; }
+.week-grid-filters .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.week-grid-card { padding: 0.5rem 0.25rem 0.75rem; }
+.wgrid { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.wgrid th, .wgrid td { padding: 0.45rem 0.3rem; text-align: center; border-bottom: 1px solid var(--border); }
+.wgrid thead th { font-weight: 600; font-size: 0.78rem; color: var(--text-2); }
+.wgrid thead th small { display: block; font-weight: 400; }
+.wgrid th.today, .wgrid td.today { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.wgrid .wg-name { text-align: left; min-width: 11rem; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.wg-pick { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
+.wg-pick input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.wg-pick span { display: grid; gap: 0.1rem; }
+.wg-pick a { color: var(--text); text-decoration: none; font-weight: 600; }
+.wg-pick small { color: var(--warning); font-weight: 500; font-size: 0.75rem; line-height: 1.25; }
+.wg-cell-in { display: inline-grid; justify-items: center; gap: 0.25rem; min-width: 32px; }
+.wg-done { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.wg-skip { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
+.wg-ring { display: block; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--border-strong); }
+.wg-ring.missed { box-shadow: inset 0 0 0 2px var(--warning-dot); }
+.wg-none { display: block; width: 22px; height: 22px; }
+.wg-dots { display: flex; gap: 3px; }
+.wg-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); opacity: 0.6; }
+.wg-dot.on { background: var(--accent); opacity: 1; }
+.wg-count { font-weight: 600; white-space: nowrap; }
+.wg-weekly { font-size: 0.82rem; white-space: nowrap; }
+.wg-weekly.sent { color: var(--success); font-weight: 600; }
+.wg-weekly.missing { color: var(--warning); font-weight: 600; }
+.wg-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.6rem 0.75rem 0; align-items: center; }
+.wg-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.wg-legend .wg-ring, .wg-legend .wg-done { width: 14px; height: 14px; }
+.wg-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.wg-actions .btn { min-height: 48px; padding-inline: 1rem; }
+@media (max-width: 600px) { .wg-actions .btn { flex: 1; font-size: 0.9rem; padding-inline: 0.6rem; } }
+.dark .wgrid .wg-name, :root[data-theme="dark"] .wgrid .wg-name { background: var(--surface); }
+
+/* ---------- Novità dal coach (finestra all'apertura dell'atleta) */
+.whats-new { display: grid; gap: 0.9rem; }
+.whats-new-lead { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--text-2); }
+.whats-new-lead svg { color: var(--accent); flex: none; }
+.whats-new-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.whats-new-item { display: grid; gap: 0.6rem; }
+.whats-new-head { display: flex; align-items: center; gap: 0.75rem; }
+.whats-new-head .ios-label { display: grid; gap: 0.1rem; min-width: 0; }
+.whats-new-head .eyebrow { color: var(--text-2); }
+.whats-new-diff { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.95rem; }
+.whats-new-diff li { display: flex; align-items: center; gap: 0.45rem; }
+.whats-new-diff li svg { flex: none; border-radius: 999px; padding: 2px; width: 18px; height: 18px; }
+.whats-new-diff li.in svg { background: var(--accent); color: var(--on-accent); }
+.whats-new-diff li.out svg { background: var(--surface-2); color: var(--text-2); }
+.whats-new-diff li.out { color: var(--text-2); }
+.whats-new-note { margin: 0; padding: 0.65rem 0.85rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--radius-sm); display: grid; gap: 0.2rem; line-height: 1.45; }
+.whats-new-note .eyebrow { color: var(--text-2); }
+.whats-new-go { justify-self: start; display: inline-flex; align-items: center; gap: 0.2rem; min-height: 44px; padding-left: 0; }
+.whats-new-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+
+/* ---------- Elenco atleti: chi aspetta una risposta in chat da più di 24 ore */
+.status-pill.wait { background: color-mix(in srgb, var(--c-warn) 14%, var(--surface)); color: #a85d16; }
+:root[data-theme="dark"] .status-pill.wait { color: #f2a65a; }
+.status-pill.paused { background: var(--surface-2); color: var(--text-2); }
+
+/* ---------- Atleta in pausa o archiviato */
+.pause-banner { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.75rem 0.9rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.pause-banner > span { flex: 1; min-width: 12rem; }
+.pause-banner .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 0.3rem; }
+.pause-choices { display: grid; gap: 0.6rem; }
+.pause-choice { display: flex; align-items: flex-start; gap: 0.75rem; text-align: left; padding: 0.85rem 1rem; min-height: 56px; border-radius: var(--radius-sm); border: 1px solid var(--border, var(--surface-2)); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.pause-choice svg { flex: none; margin-top: 0.15rem; color: var(--text-2); }
+.pause-choice span { display: grid; gap: 0.15rem; }
+.pause-choice[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pause-choice[aria-pressed="true"] svg { color: var(--accent); }
+
+/* ---------- Rivedi i check-in uno dopo l'altro */
+.review-all { max-width: 28rem; }
+.review-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.review-head .ios-label { display: grid; gap: 0.15rem; flex: 1; min-width: 12rem; }
+.review-head .eyebrow { color: var(--text-2); }
+.review-name { font-size: 1.15rem; }
+.review-links { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.review-links .btn { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; }
+.review-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0.75rem 0; background: var(--bg); bottom: 0; }
+.review-nav .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; min-height: 52px; }
+.empty-review { display: grid; justify-items: start; gap: 0.5rem; }
+.empty-review svg { color: var(--accent); }
+.empty-review p { margin: 0; }
+.review-count { margin: 0.25rem 0 0; }
+
+/* ---------- Dall'ultima visita (in cima alla scheda dell'atleta) */
+.since-visit { display: grid; gap: 0.6rem; }
+.since-visit-title { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1rem; }
+.since-visit-title svg { color: var(--accent); flex: none; }
+.since-visit-title .muted { font-weight: 400; }
+.since-visit ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.since-visit li { display: flex; align-items: flex-start; gap: 0.55rem; line-height: 1.4; }
+.since-visit li svg { flex: none; margin-top: 0.15rem; color: var(--text-2); }
+.since-visit li.good svg { color: var(--accent); }
+.since-visit li.warn svg { color: #a85d16; }
+:root[data-theme="dark"] .since-visit li.warn svg { color: #f2a65a; }
+.since-visit-empty { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+
+/* ---------- Sondaggi del coach nella community */
+.poll-compose { display: grid; gap: 0.5rem; }
+.poll-compose-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.poll-compose-row .input { flex: 1; min-width: 0; min-height: 44px; }
+.poll-multi { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; min-height: 44px; }
+.poll { display: grid; gap: 0.5rem; }
+.poll-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.poll-options li { display: grid; gap: 0.2rem; }
+.community-post .poll-option { position: relative; overflow: hidden; display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 48px;
+  padding: 0.6rem 0.9rem; border-radius: var(--radius-sm); border: 1px solid var(--border, var(--surface-2)); background: var(--surface);
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.community-post .poll-option:disabled { cursor: default; color: inherit; opacity: 1; }
+.poll-bar { position: absolute; inset: 0 auto 0 0; background: var(--surface-2); transition: width 0.3s ease; }
+.community-post .poll-option.mine { border-color: var(--accent); }
+.poll-option.mine .poll-bar { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.poll-label, .poll-pct { position: relative; }
+.poll-label { flex: 1; display: inline-flex; align-items: center; gap: 0.35rem; }
+.poll-label svg { color: var(--accent); flex: none; }
+.poll-option.lead .poll-label { font-weight: 700; }
+.poll-pct { font-weight: 600; color: var(--text-2); }
+.poll-who { padding-left: 0.9rem; }
+.poll-foot { margin: 0; font-size: 0.88rem; display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+.poll-foot .btn.link { min-height: 32px; padding: 0; font-size: 0.88rem; }
+.community-result.poll-tag svg { color: var(--accent); }

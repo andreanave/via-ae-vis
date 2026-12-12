@@ -116,7 +116,7 @@ export function MethodGuideButton() {
   return (
     <button type="button" className="ios-row" onClick={() => open("")}>
       <BookOpen size={18} strokeWidth={1.75} aria-hidden="true" />
-      <span className="day-field-label">Guida alle metodiche<small>Carico fisso, serie target, jump set, RIR, TUT…</small></span>
+      <span className="day-field-label">Guida alle metodiche<small>Carico fisso, jump set, RIR, TUT…</small></span>
       <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
     </button>
   );

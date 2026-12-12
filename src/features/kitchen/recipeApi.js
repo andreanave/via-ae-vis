@@ -1,7 +1,7 @@
 // Ricette inserite a mano (tabella recipes): coach e suoi atleti, con i badge di chi le ha caricate o suggerite.
 import { supabase } from "../../lib/supabase.js";
 
-const COLS = "id, professional_id, author_id, author_name, suggested_by, suggested_name, shared, title, cat, minutes, tool, ingredients, steps, tags, source_url, created_at, updated_at";
+const COLS = "id, professional_id, author_id, author_name, suggested_by, suggested_name, shared, title, cat, minutes, tool, ingredients, steps, tags, source_url, created_at, updated_at, meals, proposed, collection_id";
 const check = ({ data, error }) => { if (error) throw error; return data; };
 
 // Riga del database → stessa forma delle ricette del ricettario (recipes.js), più i dati per i badge.
@@ -17,6 +17,8 @@ export const fromRow = row => ({
   foods: row.ingredients || [],
   ing: (row.ingredients || []).map(f => [f.name, f.grams ?? undefined]),
   sourceUrl: row.source_url || "",
+  meals: row.meals || [],
+  collectionId: row.collection_id || null,
   row,
 });
 
@@ -29,6 +31,17 @@ export async function saveRecipe(id, values) {
 }
 
 export const deleteRecipe = async id => check(await supabase.from("recipes").delete().eq("id", id));
+// L'atleta propone la sua ricetta al coach per il ricettario dello studio (o ritira la proposta).
+export const proposeRecipe = async (id, proposed) => fromRow(check(await supabase.from("recipes").update({ proposed }).eq("id", id).select(COLS).single()));
+
+// Raccolte del coach (categorie che suggerisce lui: "Pre-gara", "Svuota frigo"...).
+export const loadCollections = async () =>
+  check(await supabase.from("recipe_collections").select("id, professional_id, name, position").order("position").order("name")) || [];
+export const saveCollection = async (id, name) => (id
+  ? check(await supabase.from("recipe_collections").update({ name: name.trim() }).eq("id", id).select("id, professional_id, name, position").single())
+  : check(await supabase.from("recipe_collections").insert({ name: name.trim() }).select("id, professional_id, name, position").single()));
+export const deleteCollection = async id => check(await supabase.from("recipe_collections").delete().eq("id", id));
+
 export const shareRecipe = async (id, shared) => fromRow(check(await supabase.from("recipes").update({ shared }).eq("id", id).select(COLS).single()));
 
 // Ricettario in cui scrive l'utente. Professionista: il suo, con i suoi atleti (per "suggerita da").

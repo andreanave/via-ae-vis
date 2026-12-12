@@ -59,7 +59,7 @@ import { searchQueries as sq6 } from "../src/lib/foodMatch.js";
 import { noSwap, familyOf as fam6 } from "../src/lib/substitution.js";
 describe("revisione 6/12", () => {
   it("frutti di bosco non finisce sui frutti di mare", () => {
-    expect(sq6("Frutti di bosco")).toEqual(["frutti di bosco", "mirtilli"]);
+    expect(sq6("Frutti di bosco")).toEqual(["frutti di bosco", "mirtilli freschi", "mirtilli"]);
     expect(sq6("Frutta mista")).toEqual(["frutta mista"]);
     expect(fam6("Frutti di bosco").key).toBe("frutti-di-bosco");
   });

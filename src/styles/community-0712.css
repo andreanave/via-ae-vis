@@ -42,3 +42,8 @@
 .community-post .post-reply .btn { flex: none; min-width: 48px; min-height: 48px; }
 .community-post .post-reply .input { min-height: 48px; }
 .community-people .panel-title { margin: 0; }
+
+/* Su telefono la bacheca sbordava di qualche pixel (11/12): le colonne non devono allargarsi oltre lo schermo. */
+.hf-page.community, .hf-page.community > .hf-cards, .community-feed, .community-post, .community-new { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.community-feed > * { min-width: 0; }
+.community-post > *, .community-new > * { min-width: 0; }

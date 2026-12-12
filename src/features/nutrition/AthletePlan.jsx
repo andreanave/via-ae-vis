@@ -16,6 +16,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { buildDay, dayOnlyTimes, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import SupplementShop from "./SupplementShop.jsx";
+import PlanSearch from "./PlanSearch.jsx";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor, withAlternation } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
@@ -23,6 +24,7 @@ import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { supabase } from "../../lib/supabase.js";
 import { inLabel, nearestMeal, readMealNowFirst, writeMealNowFirst } from "../../lib/nearestMeal.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, setSupplementTaken } from "./mealLogApi.js";
+import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -286,12 +288,14 @@ export default function AthletePlan() {
           { label: "Leggi un codice a barre", icon: ScanBarcode, onSelect: () => navigate("/catalogo?scan=1") },
           { label: "Cerca un alimento", icon: Search, onSelect: () => navigate("/catalogo") },
         ]} />}>
+        <PlanSearch content={content} onSupplements={supplements.length ? () => setPanel("supps") : null} />
         <div className="seg plan-when" role="tablist" aria-label="Giorno">
           <button type="button" role="tab" className="seg-btn" aria-selected={view === "today" && isToday} onClick={() => setParams(prev => { const n = new URLSearchParams(prev); n.delete("vista"); n.delete("guarda"); return n; }, { replace: true })}>Oggi</button>
           <button type="button" role="tab" className="seg-btn" aria-selected={view === "tomorrow"} onClick={() => setView("tomorrow")}><Eye size={16} strokeWidth={1.75} aria-hidden="true" />Guarda domani</button>
         </div>
       </Band>
       <div className="hf-cards">
+      <ChangeNoteCard athleteId={actor.id} area="nutrition" />
       {view === "tomorrow" && <p className="notice plan-other" role="status">Domani, {new Date(`${tomorrow}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric" })}: giorno {tomorrowType?.key} ({dayShortLabel(tomorrowType).toLowerCase()}). Solo da guardare: qui non si registra niente e oggi resta il giorno {todayType?.key}.</p>}
       {view === "today" && !isToday && <p className="notice plan-other">Stai guardando il giorno {day.key} ({dayShortLabel(day).toLowerCase()}), solo da consultare. Oggi segui il giorno {todayType.key}.</p>}
       {view === "today" && (

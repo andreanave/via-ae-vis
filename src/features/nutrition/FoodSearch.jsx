@@ -7,6 +7,7 @@ import { useCatalogState } from "../../lib/useCatalogSync.js";
 import FoodRow from "./FoodRow.jsx";
 import BarcodeScanner from "./BarcodeScanner.jsx";
 import FoodHint from "./FoodHint.jsx";
+import "../../styles/contenuti-1212.css";
 
 // Ultimi alimenti scelti su questo telefono: compaiono a ricerca vuota e salgono nei risultati.
 const RECENT_KEY = "vav-alimenti-recenti";
@@ -33,10 +34,16 @@ const syncedText = at => {
     : d.toLocaleDateString("it-IT", { day: "numeric", month: "long" });
 };
 
+// Risultati di Open Food Facts già cercati in questa sessione: riscrivendo la stessa parola non si richiede.
+const offCache = new Map();
+const OFF_DELAY = 700;
+
 // Ricerca nel catalogo comune (Nave 10/12): cerca sulla copia del telefono a ogni tasto, anche offline;
 // per l'atleta (hints) ogni risultato dice che macro porta e in quale pasto del piano conviene metterlo.
 // onPick riceve la voce scelta; onAdd(nome, prefill?) apre l'inserimento di un prodotto nuovo,
 // eventualmente già compilato con i dati di Open Food Facts.
+// 12/12 (Nave): una ricerca sola. Mentre scrivi cerca nel catalogo e, appena ti fermi, anche su Open Food Facts:
+// i risultati arrivano nella stessa lista, senza "nessun risultato" prima e senza un tasto in più.
 export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, startScanning = false, hints = false, plan = null }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
@@ -80,27 +87,38 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
     if (hit && onPick) pick(hit);
   }, [results]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Open Food Facts solo su richiesta (o subito per un codice a barre), per non interrogarlo a ogni tasto.
-  const lookOff = async () => {
-    const text = q.trim();
+  // Open Food Facts insieme al catalogo, quando smetti di scrivere (non a ogni tasto). Un codice a barre già nel
+  // catalogo non si cerca fuori.
+  const current = useRef("");
+  current.current = q.trim();
+  const lookOff = async text => {
+    if (offCache.has(text)) { setOff(offCache.get(text)); setOffState(""); return; }
     setOffState("loading");
     try {
+      let found;
       if (isBarcode(text)) {
         const p = await getOffProduct(text);
         const prefill = p && offToFood(p);
-        setOff(p ? { items: [{ code: p.code, name: prefill.food.name, brand: prefill.food.brand, quantity: p.quantity, prefill }],
-          withoutValues: 0, more: 0 } : { items: [], withoutValues: 0, more: 0 });
+        found = p ? { items: [{ code: p.code, name: prefill.food.name, brand: prefill.food.brand, quantity: p.quantity, prefill }], withoutValues: 0, more: 0 }
+          : { items: [], withoutValues: 0, more: 0 };
       } else {
-        setOff(await searchOffWithValues(text));
+        found = await searchOffWithValues(text);
       }
-      setOffState("");
+      offCache.set(text, found);
+      if (current.current === text) { setOff(found); setOffState(""); }
     } catch {
-      setOffState("error");
+      if (current.current === text) setOffState("error");
     }
   };
   useEffect(() => {
-    if (onAdd && online && isBarcode(q.trim()) && results && !results.some(f => f.barcode === q.trim())) lookOff();
-  }, [results]); // eslint-disable-line react-hooks/exhaustive-deps
+    const text = q.trim();
+    if (!onAdd || !online || text.length < 3) return undefined;
+    if (isBarcode(text) && (!results || results.some(f => f.barcode === text))) return undefined;
+    if (offCache.has(text)) { setOff(offCache.get(text)); return undefined; }
+    setOffState("loading");
+    const t = setTimeout(() => lookOff(text), isBarcode(text) ? 0 : OFF_DELAY);
+    return () => clearTimeout(t);
+  }, [q, online, results === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickOff = hit => onAdd(hit.name, hit.prefill);
   const recentFoods = useMemo(() => (local.ready ? recent.map(id => catalog.get(id)).filter(Boolean).slice(0, 8) : []), [recent, local.ready, local.count]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -142,50 +160,48 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
         </div>
       )}
 
-      {results && results.length === 0 && (
-        <p className="muted">
-          {isBarcode(text) && !online
-            ? "Questo codice non è nel catalogo del telefono. Quando torni online lo cerco su Open Food Facts."
-            : `Nessun risultato nel catalogo per «${text}».`}
-        </p>
-      )}
-      {results?.length > 0 && <ul className="lines">{results.map(row)}</ul>}
-
-      {onAdd && online && text.length >= 3 && off === null && (
-        <button className="btn secondary" type="button" onClick={lookOff} disabled={offState === "loading"}>
-          {offState === "loading" ? "Cerco su Open Food Facts…" : "Cerca anche su Open Food Facts"}
-        </button>
-      )}
-      {offState === "error" && <div className="notice error" role="alert">Open Food Facts non risponde. Riprova tra poco o inserisci i valori a mano.</div>}
-      {off && (
-        <div className="stack" style={{ gap: "0.5rem" }}>
-          <span className="eyebrow">Da Open Food Facts</span>
-          {off.items.length === 0 && (
-            <p className="muted" style={{ margin: 0 }}>
-              {off.withoutValues > 0
-                ? "Ho trovato solo prodotti senza tabella nutrizionale. Aggiungilo a mano, magari con la foto dell'etichetta."
-                : "Nessun prodotto trovato."}
-            </p>
-          )}
-          <ul className="lines">
-            {off.items.map(h => {
-              const v = h.prefill.values;
-              const complete = h.prefill.missing.length === 0;
-              const food = { name: h.name, brand: h.brand, variant: [h.quantity, !complete && "valori da completare"].filter(Boolean).join(" · "), source: "off", status: "verified",
-                basis: h.prefill.food.basis, ...(complete ? { kcal: v.kcal, protein_g: v.protein_g, carbs_g: v.carbs_g, fat_g: v.fat_g } : {}) };
-              return (
-                <FoodRow key={h.code} onClick={() => pickOff(h)} food={food}
-                  extra={showHints && complete ? <FoodHint food={{ ...food, id: `off:${h.code}` }} content={plan.content} /> : null} />
-              );
-            })}
-          </ul>
-          <span className="muted" style={{ fontSize: "0.8rem" }}>
-            Valori da Open Food Facts (licenza ODbL).
-            {off.withoutValues > 0 && off.items.length > 0 && ` Esclusi ${off.withoutValues} prodotti senza tabella nutrizionale.`}
-            {" "}Scegliendo un prodotto si apre già compilato: controlla e aggiungilo al catalogo.
-          </span>
-        </div>
-      )}
+      {(() => {
+        // Una lista sola: prima il catalogo, poi i prodotti di Open Food Facts che non ci sono già (stesso codice a barre).
+        const known = new Set((results || []).map(f => f.barcode).filter(Boolean));
+        const offItems = (off?.items || []).filter(h => !known.has(h.code));
+        const searching = offState === "loading";
+        const none = results && results.length === 0 && !offItems.length;
+        return (
+          <>
+            {(results?.length > 0 || offItems.length > 0) && (
+              <ul className="lines">
+                {(results || []).map(row)}
+                {offItems.map(h => {
+                  const v = h.prefill.values;
+                  const complete = h.prefill.missing.length === 0;
+                  const food = { name: h.name, brand: h.brand, variant: [h.quantity, !complete && "valori da completare"].filter(Boolean).join(" · "), source: "off", status: "verified",
+                    basis: h.prefill.food.basis, ...(complete ? { kcal: v.kcal, protein_g: v.protein_g, carbs_g: v.carbs_g, fat_g: v.fat_g } : {}) };
+                  return (
+                    <FoodRow key={`off:${h.code}`} onClick={() => pickOff(h)} food={food}
+                      extra={showHints && complete ? <FoodHint food={{ ...food, id: `off:${h.code}` }} content={plan.content} /> : null} />
+                  );
+                })}
+              </ul>
+            )}
+            {searching && text.length >= 3 && <p className="muted food-more" role="status">Cerco anche tra i prodotti confezionati…</p>}
+            {none && !searching && (
+              <p className="muted">
+                {isBarcode(text) && !online
+                  ? "Questo codice non è nel catalogo del telefono. Quando torni online lo cerco anche tra i prodotti confezionati."
+                  : off?.withoutValues > 0
+                    ? `Per «${text}» ho trovato solo prodotti senza tabella nutrizionale: aggiungilo a mano, magari con la foto dell'etichetta.`
+                    : `Nessun alimento per «${text}».`}
+              </p>
+            )}
+            {offState === "error" && <p className="muted food-more" role="status">I prodotti confezionati non rispondono: vedi solo il catalogo. Riprova tra poco.</p>}
+            {offItems.length > 0 && (
+              <span className="muted" style={{ fontSize: "0.8rem" }}>
+                I prodotti con l'etichetta Open Food Facts (licenza ODbL) non sono ancora nel catalogo: scegliendone uno si apre già compilato, controlla e aggiungilo.
+              </span>
+            )}
+          </>
+        );
+      })()}
       {onAdd && text.length >= 2 && (
         <button className="btn link" type="button" onClick={() => onAdd(text)} disabled={!online}>
           {online ? "Non c'è: aggiungi un prodotto" : "Per aggiungere un prodotto serve la rete"}

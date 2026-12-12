@@ -1,20 +1,23 @@
 // Nuova ricetta o modifica (Nave 7/12): la scrivono il coach e i suoi atleti. Gli alimenti si scelgono dal catalogo,
 // così ogni ingrediente ha i suoi valori e la ricetta si ricalibra sul pasto come le altre.
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Link2, Trash2 } from "lucide-react";
+import { ChevronDown, Heart, Link2, Trash2 } from "lucide-react";
 import { searchFoods } from "../../lib/foodApi.js";
 import { per100Of } from "../../lib/foodReference.js";
 import { slotRole } from "../../lib/foodRules.js";
 import { sourceLabel } from "../../lib/foodSources.js";
 import { CATEGORIES } from "../../lib/recipeBook/recipes.js";
-import { baseMacros } from "../../lib/recipeBook/fit.js";
+import { MEALS, baseMacros, mealsFromCat, titleCore } from "../../lib/recipeBook/fit.js";
 import { saveRecipe } from "./recipeApi.js";
 import RecipeImport from "./RecipeImport.jsx";
+import "../../styles/contenuti-1212.css";
 
 const START = { carbs: 80, protein: 120, fat: 10, veg: 150, fruit: 120, sweet: 10 };
 const r0 = v => Math.round(v || 0);
 
-export default function RecipeEditor({ home, initial = null, onSaved, importText = "" }) {
+// 12/12: pasti per cui va bene (anche più d'uno), raccolta del coach, cuore della ricetta (ingredienti che restano
+// in proporzione quando le dosi si adattano al pasto) e, per l'atleta, la proposta al coach per il ricettario dello studio.
+export default function RecipeEditor({ home, initial = null, onSaved, importText = "", collections = [] }) {
   const row = initial?.row;
   const [title, setTitle] = useState(row?.title || "");
   const [cat, setCat] = useState(row?.cat || "unico");
@@ -26,6 +29,11 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
   const [source, setSource] = useState(row?.source_url || "");
   const [suggestedBy, setSuggestedBy] = useState(row?.suggested_by || "");
   const [shared, setShared] = useState(row ? row.shared : true);
+  const [meals, setMeals] = useState(row?.meals?.length ? row.meals : null); // null = dal tipo di piatto
+  const [collection, setCollection] = useState(row?.collection_id || "");
+  const [proposed, setProposed] = useState(row ? row.proposed : false);
+  const mealList = meals || mealsFromCat(cat);
+  const toggleMeal = k => { const next = mealList.includes(k) ? mealList.filter(x => x !== k) : [...mealList, k]; setMeals(MEALS.map(([x]) => x).filter(x => next.includes(x))); };
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +55,8 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
   const toFood = (f, grams) => {
     const per100 = per100Of(f);
     const role = slotRole({ name: f.name, per100 });
-    return { name: [f.name, f.brand].filter(Boolean).join(" · "), grams: grams > 0 ? grams : START[role] ?? 100, role, per100, food_id: f.id };
+    return { name: [f.name, f.brand].filter(Boolean).join(" · "), grams: grams > 0 ? grams : START[role] ?? 100, role, per100, food_id: f.id,
+      core: role !== "veg" && titleCore(title, f.name) };
   };
   const add = f => {
     if (pick !== null && pending[pick]) { resolve(pick, f); return; }
@@ -80,6 +89,7 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
     setFrom(`${d.from ? `Bozza letta da ${d.from}` : "Bozza letta dal testo"}: controlla nomi, grammi e passaggi.${d.steps?.length ? "" : " I passaggi non sono nel testo (spesso sono nelle foto del post): scrivili tu."}`);
     setImporting(false);
   };
+  const toggleCore = i => setFoods(list => list.map((f, j) => (j === i ? { ...f, core: !f.core } : f)));
   const setGrams = (i, g) => setFoods(list => list.map((f, j) => (j === i ? { ...f, grams: g } : f)));
   const remove = i => setFoods(list => list.filter((_, j) => j !== i));
 
@@ -95,7 +105,8 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
       title: title.trim(), cat, minutes: Number(minutes) || null, tool: tool.trim() || null,
       ingredients: [...foods.map(f => ({ ...f, grams: Number(f.grams) })), ...freeList.map(name => ({ name, grams: null }))],
       steps: stepList, source_url: source.trim() || null, suggested_by: suggestedBy || null,
-      ...(home.isCoach ? { shared } : {}),
+      meals: mealList, collection_id: collection || null,
+      ...(home.isCoach ? { shared } : { proposed }),
       ...(row ? {} : { professional_id: home.professionalId }),
     };
     try { onSaved(await saveRecipe(row?.id, values)); } catch (e) { setError(e.message || "Non sono riuscito a salvare."); } finally { setBusy(false); }
@@ -121,6 +132,20 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
           <button key={k} type="button" role="radio" aria-checked={cat === k} className={`chip${cat === k ? " on" : ""}`} onClick={() => setCat(k)}>{l}</button>
         ))}
       </div>
+      <div className="field"><span>Va bene per</span>
+        <div className="intake-chips book-meal-chips" role="group" aria-label="Pasti">
+          {MEALS.map(([k, l]) => (
+            <button key={k} type="button" className={`chip${mealList.includes(k) ? " on" : ""}`} aria-pressed={mealList.includes(k)} onClick={() => toggleMeal(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {collections.length > 0 && (
+        <label className="field"><span>Raccolta del coach</span>
+          <select className="input" value={collection} onChange={e => setCollection(e.target.value)}>
+            <option value="">Nessuna</option>
+            {collections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>
+      )}
       <div className="editor-pair">
         <label className="field"><span>Minuti</span>
           <input className="input num" inputMode="numeric" value={minutes} onChange={e => setMinutes(e.target.value.replace(/\D/g, "").slice(0, 3))} /></label>
@@ -129,6 +154,7 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
       </div>
 
       <h3 className="ios-header">Ingredienti per una porzione</h3>
+      {foods.length > 1 && <p className="muted hint" style={{ margin: 0 }}>Il cuore ♥ sono gli ingredienti che fanno la ricetta (in una carbonara uova, guanciale, pecorino e pasta): quando le dosi si adattano al pasto restano nelle loro proporzioni.</p>}
       <input className="input ios-search-input" type="search" placeholder="Aggiungi un alimento dal catalogo" aria-label="Aggiungi un alimento"
         value={q} onChange={e => setQ(e.target.value)} />
       {pending.length > 0 && (
@@ -163,7 +189,10 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
         <div className="ios-group">
           {foods.map((f, i) => (
             <div key={`${f.food_id}-${i}`} className="ios-row composer-row">
-              <span className="meal-food"><strong>{f.name}</strong></span>
+              <span className="meal-food"><strong>{f.name}</strong>{f.core && <small>Cuore della ricetta</small>}</span>
+              <button type="button" className={`icon-btn book-core-btn${f.core ? " on" : ""}`} aria-pressed={Boolean(f.core)} aria-label={`${f.name}: cuore della ricetta`} onClick={() => toggleCore(i)}>
+                <Heart size={16} strokeWidth={2} aria-hidden="true" />
+              </button>
               <input className="input grams-input num" type="number" inputMode="numeric" min="1" max="1000" aria-label={`Grammi di ${f.name}`}
                 value={f.grams} onChange={e => setGrams(i, Number(e.target.value) || 0)} />
               <button type="button" className="icon-btn" aria-label={`Togli ${f.name}`} onClick={() => remove(i)}><Trash2 size={16} strokeWidth={2} /></button>
@@ -192,8 +221,11 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
             <input type="checkbox" role="switch" className="ios-switch" checked={shared} onChange={e => setShared(e.target.checked)} /></label>
         </div>
       )}
-      {!home.isCoach && !row && (
-        <p className="muted hint" style={{ margin: 0 }}>La vedete tu e {home.professionalName}. Se la condivide, la trovano anche gli altri atleti, con il tuo nome sopra.</p>
+      {!home.isCoach && !row?.shared && (
+        <div className="ios-group">
+          <label className="ios-row"><span className="ios-label">Proponila a {home.professionalName || "il coach"}<small>Se la approva entra nel ricettario dello studio, con il tuo nome sopra</small></span>
+            <input type="checkbox" role="switch" className="ios-switch" checked={proposed} onChange={e => setProposed(e.target.checked)} /></label>
+        </div>
       )}
       {pending.length > 0 && <p className="freq-warn hint" style={{ margin: 0 }}>Prima di salvare abbina, lascia a piacere o togli {pending.length === 1 ? "l'ingrediente in sospeso" : `i ${pending.length} ingredienti in sospeso`}.</p>}
       {error && <p className="error" role="alert">{error}</p>}

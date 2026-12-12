@@ -38,11 +38,11 @@ export default function FoodReview() {
   return (
     <section className="stack master-section">
       <div className="section-head">
-        <h2>Catalogo da verificare</h2>
-        {items && <span className="muted num">{items.length}</span>}
+        <h2 className="eyebrow">Alimenti da verificare</h2>
+        {items && <span className="muted num hint">{items.length}</span>}
       </div>
       {error && <div className="notice error" role="alert">{error}</div>}
-      {items?.length === 0 && <p className="muted">Nessuna voce da controllare.</p>}
+      {items?.length === 0 && <p className="muted hint">Nessuna voce da controllare.</p>}
       <div className="split">
         {items?.length > 0 && (
           <ul className="lines">

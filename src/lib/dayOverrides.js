@@ -63,3 +63,11 @@ export async function clearDay(athleteId, day) {
   if (error) throw error;
   changed();
 }
+
+// Ripristina la settimana (Nave 12/12: "se ho saltato o spostato per errore come torno indietro?"):
+// tutti i cambi da oggi in poi (spostamenti, settimana slittata, giornata cambiata) tornano come da scheda.
+export async function clearFrom(athleteId, from, to) {
+  const { error } = await supabase.from("schedule_overrides").delete().eq("athlete_id", athleteId).gte("day", from).lte("day", to);
+  if (error) throw error;
+  changed();
+}

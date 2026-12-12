@@ -31,7 +31,7 @@ function NewPrep({ k, actor }) {
   // Cambiando periodo si riparte dalla proposta, tenendo le scelte già fatte sugli stessi pasti.
   useEffect(() => {
     setSelection(prev => {
-      const base = defaultSelection(slots, cookable.filter(n => /pranzo|cena/i.test(n)).length ? cookable.filter(n => /pranzo|cena/i.test(n)) : cookable);
+      const base = defaultSelection(slots, cookable.filter(n => /pranzo|cena/i.test(n)).length ? cookable.filter(n => /pranzo|cena/i.test(n)) : cookable, k.habits, k.avoid);
       if (!prev) return base;
       return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: prev[s.key].count === 0 ? 0 : s.days.length, off: (prev[s.key].off || []).filter(d => s.days.includes(d)) } : base[s.key]]));
     });
@@ -70,7 +70,7 @@ function NewPrep({ k, actor }) {
         </div>
       </div>
 
-      <MealPicker title="Cosa prepari" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
+      <MealPicker title="Cosa prepari" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} habits={k.habits} />
       {days > 3 && <p className="hint">Oltre i 3 giorni carne e cereali cotti è meglio congelarli: te lo segno sui contenitori.</p>}
 
       {prep.items.length > 0 && (

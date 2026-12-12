@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, Dumbbell, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
-  NotebookPen, Pencil, Plus, Repeat, Trash2, TriangleAlert, X, Zap,
+  MessageSquareText, NotebookPen, Pencil, Plus, Repeat, Trash2, TriangleAlert, X, Zap,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
@@ -10,13 +10,15 @@ import { newId } from "../../lib/trainingOutbox.js";
 import { WEEKDAYS } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
 import { rotationSlots } from "../../lib/trainingRotation.js";
-import { exerciseSummary, moveExercise, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
+import { exerciseSummary, moveExercise, moveItem, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
 import ExerciseHistory from "./ExerciseHistory.jsx";
 import ExercisePicker from "./ExercisePicker.jsx";
 import ExerciseSheet from "./ExerciseSheet.jsx";
 import GymSheet from "./GymSheet.jsx";
+import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
+import ReplyAboutSheet from "../messages/ReplyAboutSheet.jsx";
 import { loadAthleteGym, loadGymMarks, loadGyms, setAthleteGym } from "./gymApi.js";
 import { gymStatus } from "../../lib/gyms.js";
 import Band from "../../ui/Band.jsx";
@@ -64,6 +66,7 @@ export default function ProgramEditor({ embedded = false }) {
   const [gyms, setGyms] = useState([]);
   const [gymLink, setGymLink] = useState(null); // { id, gym_id } del collegamento con questo coach
   const [marks, setMarks] = useState(null);
+  const [replyAbout, setReplyAbout] = useState(null); // dato della seduta da citare in chat
   const gym = gyms.find(g => g.id === gymLink?.gym_id) || null;
 
   const loadList = async () => {
@@ -147,6 +150,7 @@ export default function ProgramEditor({ embedded = false }) {
     if (error) { setMessage("Non riesco ad attivare la scheda."); return; }
     await open(draft.id); await loadList();
     setMessage("Scheda attiva: l'atleta la vede da subito. La precedente è archiviata.");
+    setSheet("change-note");
   };
   const archive = async () => {
     const { error } = await supabase.from("programs").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", draft.id);
@@ -224,6 +228,7 @@ export default function ProgramEditor({ embedded = false }) {
     { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate("/esercizi") },
     !readOnly && draft && "-",
     !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
+    !readOnly && draft && draft.status === "active" && { label: "Nota per l'atleta sul cambio", hint: "La legge in cima all'allenamento", icon: MessageSquareText, onSelect: () => setSheet("change-note") },
     !readOnly && draft && draft.status === "active" && { label: "Archivia", icon: Archive, onSelect: archive },
   ];
 
@@ -262,7 +267,7 @@ export default function ProgramEditor({ embedded = false }) {
 
       {tab === "exercises" && <div className="hf-card"><ExerciseHistory athleteId={athleteId} /></div>}
 
-      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} deletable={!readOnly} /></div>}
+      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} deletable={!readOnly} onReply={readOnly ? undefined : setReplyAbout} /></div>}
 
       {tab === "program" && programs === undefined && <p className="muted">Caricamento…</p>}
       {tab === "program" && programs?.length === 0 && !draft && (
@@ -431,6 +436,8 @@ export default function ProgramEditor({ embedded = false }) {
           <button type="button" className="btn block" onClick={() => setSheet(null)}>Fatto</button>
         </div>
       </Sheet>
+      <ReplyAboutSheet about={replyAbout} onClose={() => setReplyAbout(null)} athleteId={athleteId} professionalId={actor.id} />
+      <ChangeNoteSheet open={sheet === "change-note"} onClose={() => setSheet(null)} refId={draft?.id} what="scheda" readOnly={readOnly} />
       <GymSheet open={sheet === "gym"} onClose={() => setSheet(null)} ownerId={actor.id} gyms={gyms} currentId={gymLink?.gym_id || null}
         athleteName={athlete?.full_name} onChoose={chooseGym} onChanged={() => loadGyms(actor.id).then(setGyms)} />
       <Sheet open={sheet === "programs"} onClose={() => setSheet(null)} title="Schede dell'atleta">

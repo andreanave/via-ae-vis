@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, UsersRound } from "lucide-react";
+import { ChevronRight, Megaphone, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
-import { MODULE_LABELS, initials } from "../../lib/format.js";
+import { MODULE_LABELS } from "../../lib/format.js";
+import Avatar from "../../ui/Avatar.jsx";
 import Band from "../../ui/Band.jsx";
 import { myCommunities } from "../community/communityApi.js";
 import { keepTogether } from "../../ui/text.js";
@@ -46,7 +47,7 @@ export default function Conversations() {
       const { data: links } = await supabase.from("care_links").select(`id, modules, ${other}`).eq(mine, actor.id).eq("status", "active");
       const ids = (links || []).map(l => l.id);
       const { data: msgs } = ids.length
-        ? await supabase.from("messages").select("care_link_id, sender_id, body, created_at, read_at").in("care_link_id", ids).order("created_at", { ascending: false }).limit(500)
+        ? await supabase.from("messages").select("care_link_id, sender_id, body, created_at, read_at, is_request, done_at").in("care_link_id", ids).order("created_at", { ascending: false }).limit(500)
         : { data: [] };
       const list = (links || []).map(l => {
         const person = l.athlete || l.professional;
@@ -54,6 +55,8 @@ export default function Conversations() {
         return {
           id: l.id, person, modules: l.modules, last: own[0] || null,
           unread: own.filter(m => m.sender_id !== actor.id && !m.read_at).length,
+          // Richieste del coach non ancora segnate «Fatto» (Nave 11/12): il coach vede chi non ha risposto.
+          waiting: own.filter(m => m.is_request && !m.done_at && new Date(m.created_at) <= new Date()).length,
         };
       }).sort((a, b) => (b.last?.created_at || "").localeCompare(a.last?.created_at || "") || (a.person?.full_name || "").localeCompare(b.person?.full_name || ""));
       if (active) setItems(list);
@@ -89,6 +92,14 @@ export default function Conversations() {
           <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
         </Link>
       )}
+      {isProfessional && !actor.isMaster && items?.length > 0 && (
+        <Link to="/comunicati" className="hf-card tomorrow-card community-entry">
+          <span className="hf-head-icon" aria-hidden="true"><Megaphone size={16} strokeWidth={2} /></span>
+          <span className="ios-label"><strong>Comunicato a tutti</strong>
+            <small>Un messaggio importante nella chat di ogni atleta, o solo di un gruppo</small></span>
+          <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
+        </Link>
+      )}
       {items === null && <p className="muted">Caricamento…</p>}
       {items?.length === 0 && <div className="notice">{isProfessional ? "Nessun atleta collegato." : "Nessun professionista collegato."}</div>}
       {items?.length > 0 && shown.length === 0 && (
@@ -99,12 +110,13 @@ export default function Conversations() {
           {shown.map(c => (
             <li key={c.id} className={`convo${c.unread ? " unread" : ""}`}>
               <Link to={`/messaggi/${c.id}`}>
-                <span className="avatar" aria-hidden="true">{initials(c.person?.full_name)}</span>
+                <Avatar id={c.person?.id} name={c.person?.full_name} />
                 <span className="convo-text">
                   <span className="convo-name">{c.person?.full_name || "Senza nome"}</span>
                   <span className="muted convo-last">
                     {c.last ? `${c.last.sender_id === actor.id ? "Tu: " : ""}${c.last.body}` : keepTogether(c.modules.map(m => MODULE_LABELS[m]).join(" · "))}
                   </span>
+                  {c.waiting > 0 && <span className="req-badge">{c.waiting === 1 ? "1 richiesta senza «Fatto»" : `${c.waiting} richieste senza «Fatto»`}</span>}
                 </span>
                 {c.last && <span className="muted num convo-time">{when(c.last.created_at)}</span>}
                 {c.unread > 0 && <span className="badge" aria-label={`${c.unread} da leggere`}>{c.unread}</span>}

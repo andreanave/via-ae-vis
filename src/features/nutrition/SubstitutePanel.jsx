@@ -97,7 +97,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
     if (!eq) return { food: null };
     const delta = macroDelta(r.per100, grams, per100Of(f), eq.grams);
     const judge = judgeSwap({ original: r.per100, grams, replacement: per100Of(f), newGrams: eq.grams, anchor,
-      ctx: { role, mealName, originalName: component.name, candidateName: [f.name, f.brand].filter(Boolean).join(" ") } });
+      ctx: { role, mealName, originalName: component.name, candidateName: [f.name, f.brand].filter(Boolean).join(" "), candidateLiquid: f.basis === "ml" } });
     return { food: f, grams: eq.grams, by: eq.by, delta, judge, role };
   }
 

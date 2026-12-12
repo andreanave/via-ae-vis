@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Check, ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, History, RotateCcw, Shuffle, SlidersHorizontal, Sparkles } from "lucide-react";
 import Menu from "../../ui/Menu.jsx";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { shortDay } from "../../lib/kitchen/planDays.js";
-import { activeDays, moveOne, slotChoice, splitPlan } from "../../lib/kitchen/selection.js";
+import { activeDays, habitPicks, moveOne, slotChoice, splitPlan, varietySplit } from "../../lib/kitchen/selection.js";
 import { avoidSummary, optionAvoided } from "../../lib/kitchen/avoid.js";
 import { weeklyMenu } from "../../lib/kitchen/weeklyMenu.js";
 
@@ -11,8 +11,9 @@ const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 
 // Scelta dei pasti per meal prep e spesa: prima quali pasti (chip), poi per ognuno i giorni e, aprendolo,
-// l'alimento di ogni riga dal menu a tendina con la quantità. La prima riga della dieta è la proposta.
-export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null, title = "Quali pasti", note = null }) {
+// l'alimento di ogni riga dal menu a tendina con la quantità. La proposta è quello che l'atleta mangia di solito
+// (diario); dal menu: meno alimenti (spesa corta), più varietà (alternative a rotazione), oppure si riparte dal piano.
+export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null, habits = null, title = "Quali pasti", note = null }) {
   const [open, setOpen] = useState(null);
   const [allOpen, setAllOpen] = useState(null); // riga di cui mostrare anche le alternative non usate
   const set = (key, patch) => onChange({ ...selection, [key]: { ...selection[key], ...patch } });
@@ -40,6 +41,9 @@ export default function MealPicker({ content, start, days, slots, selection, onC
     onChange(next);
   };
   const reset = () => onChange(Object.fromEntries(slots.map(s => [s.key, { ...selection[s.key], picks: {}, grams: {}, allow: {}, split: {} }])));
+  const usual = () => onChange(Object.fromEntries(slots.map(s => [s.key, { ...selection[s.key], picks: habitPicks(s, habits || new Map(), avoid), grams: {}, allow: {}, split: {} }])));
+  const variety = () => onChange(Object.fromEntries(slots.map(s => [s.key, { ...selection[s.key], grams: {}, split: varietySplit(s, selection[s.key], avoid) }])));
+  const hasHabits = Boolean(habits?.size) && slots.some(s => Object.keys(habitPicks(s, habits, avoid)).length);
 
 
   // Pasti raggruppati per nome (Pranzo del giorno A e del giorno B insieme): prima scegli quali cucinare,
@@ -73,8 +77,10 @@ export default function MealPicker({ content, start, days, slots, selection, onC
         <h3 className="ios-header">{title}</h3>
         {chosen.length > 0 && (
           <Menu label="Scelta degli alimenti" icon={SlidersHorizontal} buttonClass="icon-btn mp-menu" items={[
+            ...(hasHabits ? [{ label: "Come mangi di solito", hint: "Gli alimenti che scegli più spesso nel diario", icon: History, onSelect: usual }] : []),
             { label: "Meno alimenti", hint: "Ripete gli stessi alimenti: spesa più corta", icon: Sparkles, onSelect: fewer },
-            { label: "Prima riga della dieta", hint: "Torna agli alimenti proposti dal piano", icon: RotateCcw, onSelect: reset },
+            { label: "Più varietà", hint: "Alterna le alternative del piano nei giorni", icon: Shuffle, onSelect: variety },
+            { label: "Azzera le scelte", hint: "Riparte dall'ordine scritto nel piano", icon: RotateCcw, onSelect: reset },
           ]} />
         )}
       </div>
@@ -140,9 +146,9 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                       <div key={g.key} className="mp-food compact">
                         <label className="mp-select">
                           <select value={c.option.key} onChange={e => setPick(s, g, e.target.value)} aria-label={`Alimento al posto di ${optionLabel(g.options[0])}`}>
-                            {g.options.map((o, i) => {
+                            {g.options.map(o => {
                               const bad = optionAvoided(o, avoid);
-                              return <option key={o.key} value={o.key} disabled={bad && !forced}>{optionLabel(o)}{bad ? " (da evitare)" : i === 0 ? " (dieta)" : ""}</option>;
+                              return <option key={o.key} value={o.key} disabled={bad && !forced}>{optionLabel(o)}{bad ? " (da evitare)" : habits?.get(g.key) === o.key ? " (di solito)" : ""}</option>;
                             })}
                           </select>
                           <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />

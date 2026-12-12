@@ -29,16 +29,32 @@ export function contentWords(name) {
 
 // Nomi del piano che nel catalogo non esistono come tali: si cercano con la voce più vicina.
 // "Frutti di bosco" → mirtilli, mai "frutti di mare" (Nave 6/12).
+// Un nome trovato con un alias si giudica sulla voce cercata (Nave 11/12: "Frutti di bosco" finiva su
+// "Mirtilli, freschi" con punteggio 0,08 e il pasto restava senza alternative).
+// Frutta al singolare: nel CREA le voci sono al plurale ("Mele, fresche"), e "mela" trova le melanzane.
 export const ALIASES = [
-  [/frutti di bosco|frutti rossi/i, ["frutti di bosco", "mirtilli"]],
+  [/frutti di bosco|frutti rossi/i, ["frutti di bosco", "mirtilli freschi", "mirtilli"]],
+  [/^uov[ao](\s+(intere|intero|di gallina|fresche|medie))?$/i, ["uova gallina intero", "uova"]],
+  [/^mel[ae]$/i, ["mele fresche golden", "mele fresche"]],
+  [/^per[ae]$/i, ["pere fresche", "pera cruda"]],
+  [/^banan[ae]$/i, ["banane fresche"]],
+  [/^aranc(ia|e)$/i, ["arance fresche"]],
+  [/^pesc(a|he)$/i, ["pesche fresche", "pesca noce gialla"]],
+  [/^albicocc(a|he)$/i, ["albicocche fresche"]],
+  [/^prugn[ae]$/i, ["prugne rosse"]],
+  [/^fic(o|hi)$/i, ["fichi freschi"]],
+  [/^uva$/i, ["uva fresca"]],
+  [/^ananas$/i, ["ananas fresco"]],
+  [/^fragol[ae]$/i, ["fragole fresche"]],
 ];
+export const aliasOf = name => ALIASES.find(([re]) => re.test(String(name || "").trim()))?.[1] || null;
 // Parole troppo generiche per cercare da sole.
 export const GENERIC = new Set(["frutti", "frutta", "verdura", "verdure", "misti", "mista", "misto", "fresco", "fresca", "freschi", "crudo", "cruda", "cotto", "cotta"]);
 
 // Richieste dalla più precisa alla più larga: tutte le parole, poi togliendo via via le ultime.
 export function searchQueries(name) {
-  const alias = ALIASES.find(([re]) => re.test(name || ""));
-  if (alias) return alias[1];
+  const alias = aliasOf(name);
+  if (alias) return alias;
   const words = contentWords(name);
   const out = [];
   for (let n = words.length; n >= 1; n--) {
@@ -70,12 +86,13 @@ export async function matchFood(name, search) {
   const results = [];
   for (const variant of nameVariants(name)) {
     let candidates = [];
+    let used = variant;
     for (const q of searchQueries(variant)) {
       candidates = await search(q);
-      if (candidates?.length) break;
+      if (candidates?.length) { used = aliasOf(variant) ? q : variant; break; }
     }
     const ranked = (candidates ?? [])
-      .map(food => ({ food, score: scoreCandidate(variant, food) }))
+      .map(food => ({ food, score: scoreCandidate(used, food) }))
       .sort((a, b) => b.score - a.score);
     const [first, second] = ranked;
     const confident = Boolean(first && first.score >= 0.75 && (!second || first.score - second.score >= 0.05));
