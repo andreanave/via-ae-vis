@@ -126,3 +126,15 @@
 }
 .shell.pro .mobile-bar a.icon-btn.active, .shell.pro .mobile-bar a.icon-btn[aria-current="page"] {
   background: color-mix(in srgb, var(--on-accent) 16%, transparent); color: var(--on-accent); box-shadow: none; width: 44px; height: 44px; }
+
+/* Orari di oggi su iPhone (Nave 12/12, dopo la pubblicazione): anche la riga «Allenamento oggi» col campo orario a
+   destra e il titolo intero; il campo orario di Safari ha una larghezza sua, si blocca, e l'ora sta al centro. */
+.ios-row.move-row { display: flex; align-items: center; gap: 0.75rem; }
+.ios-row.move-row > svg { flex: none; color: var(--text-2); }
+.ios-row.move-row .ios-label { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.ios-row.move-meal { align-items: flex-start; }
+.ios-row.move-row .move-time, .move-meals .move-row .move-time {
+  flex: 0 0 6.75rem; width: 6.75rem; min-width: 0; max-width: 6.75rem; box-sizing: border-box; min-height: 48px; margin: 0;
+  padding: 0 0.5rem; display: flex; align-items: center; justify-content: center; text-align: center; -webkit-appearance: none; appearance: none; }
+.move-time::-webkit-date-and-time-value { text-align: center; margin: 0; width: 100%; }
+.move-time::-webkit-datetime-edit { display: flex; justify-content: center; padding: 0; }
