@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScanBarcode } from "lucide-react";
 import { cameraAvailable } from "../../lib/barcodeScan.js";
-import { isBarcode } from "../../lib/openFoodFacts.js";
+import { isBarcode, isProductCode } from "../../lib/openFoodFacts.js";
 import { addFood, searchFoods } from "../../lib/foodApi.js";
 import { MACROS, valueProblems } from "../../lib/foodMath.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
@@ -20,9 +20,9 @@ const toText = v => (v === null || v === undefined ? "" : String(v).replace(".",
 // prefill (facoltativo): dati già letti da Open Food Facts, vedi offToFood().
 export default function AddFoodForm({ initialName = "", prefill, onDone, onPick }) {
   const [food, setFood] = useState({
-    brand: prefill?.food.brand || "", name: prefill?.food.name || (isBarcode(initialName) ? "" : initialName), variant: "",
+    brand: prefill?.food.brand || "", name: prefill?.food.name || (isProductCode(initialName) ? "" : initialName), variant: "",
     basis: prefill?.food.basis || "g", unit_weight_g: "", portion_g: toText(prefill?.food.portion_g), drained_weight_g: "",
-    barcode: prefill?.food.barcode || (isBarcode(initialName) ? initialName : ""),
+    barcode: prefill?.food.barcode || (isProductCode(initialName) ? initialName.toUpperCase() : ""),
   });
   const [values, setValues] = useState(() =>
     Object.fromEntries(Object.entries(prefill?.values || {}).map(([k, v]) => [k, toText(v)])));
@@ -112,7 +112,7 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
         <div className="field">
           <label htmlFor="af-barcode">Codice a barre</label>
           <div className="search-row">
-            <input id="af-barcode" className="input" value={food.barcode} inputMode="numeric" onChange={e => set("barcode", e.target.value)} />
+            <input id="af-barcode" className="input" value={food.barcode} inputMode="text" autoCapitalize="characters" autoComplete="off" onChange={e => set("barcode", e.target.value)} />
             {cameraAvailable() && (
               <button className="icon-btn" type="button" onClick={() => setScanning(true)} aria-label="Leggi il codice con la fotocamera">
                 <ScanBarcode aria-hidden="true" />

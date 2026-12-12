@@ -804,3 +804,36 @@ where u.id = np.athlete_id and u.email = 'nave@test.it' and np.status = 'active'
   and src.entries is not null
   and exists (select 1 from jsonb_array_elements(np.content->'portionTables') t
     where t->>'key' = 'frutta' and t->'entries' is distinct from src.entries);
+
+-- Colazione dei giorni di allenamento di nave@ (Nave 12/12): al posto dei frutti di bosco una mela, meglio cotta
+-- (bollita nel pentolino). 150 g = una mela, come nella tabella della frutta dello studio.
+-- Gira solo finché nel gruppo ci sono ancora i frutti di bosco.
+update public.nutrition_plans np
+set content = jsonb_set(np.content, '{dayTypes}', (
+    select jsonb_agg(
+      case when d->>'key' = 'A' then jsonb_set(d, '{meals}', (
+        select jsonb_agg(
+          case when m->>'key' = 'A.colazione' then jsonb_set(m, '{groups}', (
+            select jsonb_agg(
+              case when exists (select 1 from jsonb_array_elements(g->'options') o, jsonb_array_elements(o->'components') c
+                                where c->>'name' = 'Frutti di bosco')
+                then jsonb_set(g, '{options}', (
+                  select jsonb_agg(
+                    case when exists (select 1 from jsonb_array_elements(o->'components') c where c->>'name' = 'Frutti di bosco')
+                      then o || jsonb_build_object(
+                        'components', jsonb_build_array(jsonb_build_object('name', 'Mela', 'qty', 150, 'unit', 'g', 'raw', 'Mela 150g')),
+                        'notes', jsonb_build_array('Meglio cotta: a pezzi nel pentolino con un dito d''acqua e cannella, 8-10 minuti.'))
+                      else o end order by oi)
+                  from jsonb_array_elements(g->'options') with ordinality x(o, oi)))
+                else g end order by gi)
+            from jsonb_array_elements(m->'groups') with ordinality y(g, gi)))
+          else m end order by mi)
+        from jsonb_array_elements(d->'meals') with ordinality z(m, mi)))
+      else d end order by di)
+    from jsonb_array_elements(np.content->'dayTypes') with ordinality w(d, di))),
+  updated_at = now()
+from auth.users u
+where u.id = np.athlete_id and u.email = 'nave@test.it' and np.status = 'active'
+  and exists (select 1 from jsonb_array_elements(np.content->'dayTypes') d, jsonb_array_elements(d->'meals') m,
+                jsonb_array_elements(m->'groups') g, jsonb_array_elements(g->'options') o, jsonb_array_elements(o->'components') c
+              where d->>'key' = 'A' and m->>'key' = 'A.colazione' and c->>'name' = 'Frutti di bosco');

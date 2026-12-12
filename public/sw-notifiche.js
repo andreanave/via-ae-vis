@@ -20,6 +20,9 @@ self.addEventListener("push", event => {
   let msg = {};
   try { msg = event.data ? event.data.json() : {}; } catch { msg = { title: event.data?.text() || "" }; }
   const title = msg.title || "Nuovo avviso";
+  // Messaggi e notifiche da leggere (Nave 12/12): pallino sull'icona dell'app finché non la apri. Il numero
+  // preciso lo mette l'app stessa quando è aperta (setAppBadge in AppShell).
+  if (msg.badge && self.navigator?.setAppBadge) self.navigator.setAppBadge().catch(() => {});
   event.waitUntil(self.registration.showNotification(title, {
     body: msg.body || "",
     tag: msg.tag || undefined,

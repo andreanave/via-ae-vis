@@ -5,6 +5,7 @@ import { ArrowUp, Check, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
+import { enqueue, isNetworkError, queuedMessages } from "../../lib/outbox.js";
 import Menu from "../../ui/Menu.jsx";
 import { callName, initials } from "../../lib/format.js";
 import Avatar from "../../ui/Avatar.jsx";
@@ -118,7 +119,9 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
         list = mergeById(list, extra);
       }
     }
-    return list;
+    // Messaggi scritti senza rete e non ancora partiti: restano in fondo con «In coda».
+    const waiting = queuedMessages(linkId).filter(q => !list.some(x => x.id === q.id)).map(q => ({ ...q, created_at: q.created_at || new Date().toISOString(), pending: true, queued: true }));
+    return waiting.length ? mergeById(list, waiting) : list;
   };
 
   // I messaggi programmati compaiono alla loro ora: si ricarica al ritorno sulla pagina e ogni minuto.
@@ -204,7 +207,14 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     if (request) setAsRequest(false);
     setMessages(list => [...list, row].sort(byTime)); if (!opts.body) setText(""); setError(""); setSchedule(null);
     if (opts.replyTo === undefined) setReplyTo(null);
-    const { error: err } = await supabase.from("messages").insert({ id: row.id, care_link_id: linkId, sender_id: actor.id, body, ...extra, ...(at ? { created_at: at } : {}) });
+    const dbRow = { id: row.id, care_link_id: linkId, sender_id: actor.id, body, ...extra, ...(at ? { created_at: at } : {}) };
+    let err = null;
+    try { ({ error: err } = await supabase.from("messages").insert(dbRow)); } catch (e) { err = e; }
+    // Senza rete il messaggio resta sul telefono e parte appena torna (Nave 12/12): si vede col segno «in coda».
+    if (err && !at && isNetworkError(err) && enqueue({ key: `message:${row.id}`, kind: "message", args: { row: dbRow } })) {
+      setMessages(list => list.map(m => (m.id === row.id ? { ...m, pending: true, queued: true } : m)));
+      return true;
+    }
     if (err) {
       setMessages(list => list.filter(m => m.id !== row.id));
       if (!opts.body) setText(body);
@@ -489,7 +499,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
           const joinPrev = prev && !stamp && prev.sender_id === m.sender_id && gap(prev, m) <= 10;
           const joinNext = next && next.sender_id === m.sender_id && dayLabel(next.created_at) === dayLabel(m.created_at) && gap(m, next) <= 10;
           const cls = `${joinPrev ? " join-prev" : ""}${joinNext ? " join-next" : ""}`;
-          const status = mine && m.id === lastMine?.id && (m.pending ? (isFuture(m) ? "Programmo…" : "Invio…") : m.read_at ? "Letto" : "Consegnato");
+          const status = mine && m.id === lastMine?.id && (m.pending ? (isFuture(m) ? "Programmo…" : m.queued ? "In coda, parte con la rete" : "Invio…") : m.read_at ? "Letto" : "Consegnato");
           return (
             <div key={m.id} className={`msg-wrap${mine ? " mine" : ""}${joinNext ? "" : " group-end"}`}>
               {stamp && <span className="chat-day">{stampLabel(m.created_at)}</span>}
