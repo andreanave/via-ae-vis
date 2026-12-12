@@ -48,6 +48,13 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const field = useRef(null);
   const goBack = useBack("/messaggi");
   const readOnly = actor.assisting;
+  // Pagina chat a tutta altezza: scorre solo l'elenco dei messaggi (Nave 12/12, da PC scorreva tutta la pagina).
+  // Su iPhone, chiusa la tastiera, la pagina torna in cima invece di restare spostata (src/lib/keyboard.js).
+  useEffect(() => {
+    if (embedded) return undefined;
+    document.documentElement.classList.add("page-locked");
+    return () => document.documentElement.classList.remove("page-locked");
+  }, [embedded]);
 
   const markRead = async () => {
     if (readOnly) return;
@@ -324,7 +331,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
             { label: "Nuovo post", hint: "Un argomento con il suo filo di risposte", icon: MessagesSquare, onSelect: () => setView("post") },
           ]} />
           <div className="composer-field">
-            <textarea ref={field} id={`composer-${linkId}`} className="input" aria-label="Scrivi un messaggio" placeholder={schedule !== null ? "Messaggio da programmare" : "Messaggio…"} rows={1} value={text}
+            <textarea ref={field} id={`composer-${linkId}`} className="input" aria-label="Scrivi un messaggio" placeholder={schedule !== null ? "Da programmare…" : "Messaggio…"} rows={1} value={text}
               onChange={e => setText(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(e); } }} />
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { isTypingField, revealField } from "../lib/keyboard.js";
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 let openSheets = 0;
@@ -53,25 +54,18 @@ export default function Sheet({ open, onClose, title, children, wide = false }) 
     };
   }, [open]);
 
-  // Tastiera del telefono: il pannello sale sopra la tastiera e il campo in uso resta visibile (Nave 6/12).
-  const layer = useRef(null);
+  // Tastiera del telefono (Nave 6/12 e 12/12): il livello dei fogli segue la parte visibile dello schermo
+  // (src/lib/keyboard.js, classe kb-open) e il campo toccato si porta in vista dentro il foglio, non dietro la tastiera.
   useEffect(() => {
-    const vv = window.visualViewport;
-    if (!open || !vv) return undefined;
-    const fit = () => {
-      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      layer.current?.style.setProperty("--kb", `${Math.round(kb)}px`);
-      layer.current?.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
-    };
+    if (!open) return undefined;
     const onFocus = e => {
-      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "")) return;
-      setTimeout(() => { fit(); e.target.scrollIntoView?.({ block: "nearest" }); }, 300);
+      if (!isTypingField(e.target) || !panel.current?.contains(e.target)) return;
+      // Due tentativi: subito dopo l'apertura della tastiera e quando ha finito di salire.
+      setTimeout(() => revealField(e.target), 120);
+      setTimeout(() => revealField(e.target), 420);
     };
-    fit();
-    vv.addEventListener("resize", fit);
-    vv.addEventListener("scroll", fit);
     document.addEventListener("focusin", onFocus);
-    return () => { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); document.removeEventListener("focusin", onFocus); };
+    return () => document.removeEventListener("focusin", onFocus);
   }, [open]);
 
   if (!open) return null;
@@ -79,7 +73,7 @@ export default function Sheet({ open, onClose, title, children, wide = false }) 
   const onPointerUp = e => { if (start.current !== null && e.clientY - start.current > 60) onClose(); start.current = null; };
 
   return createPortal(
-    <div className="sheet-layer" ref={layer}>
+    <div className="sheet-layer">
       <div className="sheet-backdrop" onClick={onClose} aria-hidden="true" />
       <div ref={panel} className={`sheet${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="sheet-grip" onPointerDown={onPointerDown} onPointerUp={onPointerUp} aria-hidden="true"><span /></div>

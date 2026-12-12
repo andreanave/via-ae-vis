@@ -27,7 +27,7 @@ export default function SetSwipe({ done, disabled, onToggle, children }) {
       // Solo verso destra e più in orizzontale che in verticale: lo scorrimento della pagina resta libero.
       if (Math.abs(my) > Math.abs(mx) || mx < 0) { start.current = null; return; }
       s.decided = true; moved.current = true; setDragging(true);
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* gesto già finito */ }
       document.activeElement?.blur?.();
     }
     const x = Math.max(0, mx);

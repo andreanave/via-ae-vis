@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, Send, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, RotateCcw, Send, UtensilsCrossed } from "lucide-react";
+import { clearDay, clearShift } from "../../lib/dayOverrides.js";
+import { isShifted } from "../../lib/dayShift.js";
+import { postToCoach } from "../../lib/coachPost.js";
 import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { newId } from "../../lib/trainingOutbox.js";
@@ -112,6 +115,19 @@ export default function TodayHome() {
   // Orario della seduta di oggi: quello spostato solo per oggi, se c'è, altrimenti quello di sempre.
   const trainingAt = items.find(i => i.kind === "training")?.time || a.times?.training || null;
   const movedToday = Object.keys(dayOnlyTimes(a.times, today)).length > 0;
+  const dayOverrides = a.training?.overrides || [];
+  const shiftedToday = isShifted(dayOverrides, today);
+  const dayChanged = shiftedToday || dayOverrides.some(o => o.day === today && o.source !== "shift");
+  const [undoing, setUndoing] = useState(false);
+  const undoChange = async () => {
+    setUndoing(true);
+    try {
+      if (shiftedToday) await clearShift(actor.id, today); else await clearDay(actor.id, today);
+      postToCoach(actor.id, "Ho rimesso la giornata di oggi come da piano.", { type: "day_change", day: today, choice: "piano" }).catch(() => {});
+      a.reload?.();
+    } catch { /* resta com'era: si può riprovare */ }
+    setUndoing(false);
+  };
 
   return (
     <section className="hf-page today-home">
@@ -149,6 +165,14 @@ export default function TodayHome() {
               </Link>
             )}
           </div>
+          {/* Giornata cambiata per errore (Nave 12/12): si torna indietro da qui, senza riaprire Cambia giornata. */}
+          {!readOnly && dayChanged && (
+            <div className="today-changed">
+              <span className="muted">Giornata cambiata oggi.</span>
+              <button type="button" className="btn link sm" disabled={undoing} onClick={undoChange}>
+                <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />Torna al piano</button>
+            </div>
+          )}
           {/* Sempre a portata (Nave 8/12): anche dopo la seduta si spostano pasti, spuntini e integratori di oggi. */}
           {!readOnly && (a.plan || program) && (
             <button type="button" className="btn link today-move" onClick={() => setMoving(true)}>

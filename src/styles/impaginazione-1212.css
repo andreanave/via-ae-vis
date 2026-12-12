@@ -1,0 +1,120 @@
+/* Impaginazione e tastiera (prove di Nave del 12/12, iPhone e PC). Importato per ultimo.
+   Le variabili --vv-top, --vvh, --kb e la classe kb-open arrivano da src/lib/keyboard.js. */
+
+/* ------------------------------------------------ Tastiera aperta sul telefono */
+/* La barra delle schede non sale sopra la tastiera a coprire la schermata: si nasconde finché scrivi. */
+.kb-open .tabbar { display: none; }
+
+@media (max-width: 899px) {
+  /* I fogli si appoggiano alla parte visibile dello schermo (sopra la tastiera), non al fondo nascosto. */
+  .kb-open .sheet-layer { top: var(--vv-top, 0px); bottom: auto; height: var(--vvh, 100dvh); }
+  .kb-open .sheet { bottom: 0; max-height: calc(100% - 0.5rem); }
+  /* Con la tastiera aperta il pulsante del foglio non resta fermo sopra il campo che stai scrivendo. */
+  .kb-open .sheet-cta { position: static; margin-bottom: 0; padding-bottom: 0.75rem; background: none; }
+  .sheet-body { scroll-padding: 1rem 0 1.5rem; }
+
+  /* Chat: con la tastiera la pagina segue la parte visibile; casella appena sopra la tastiera, messaggi sopra. */
+  .kb-open .chat-page.chat-v3 {
+    position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); z-index: 30; height: var(--vvh, 100dvh);
+    box-sizing: border-box; padding: calc(0.5rem + env(safe-area-inset-top)) 1.25rem 0.4rem; background: var(--bg);
+  }
+}
+
+/* ------------------------------------------------ Date e orari su iPhone */
+/* Safari disegna i campi data/ora con una larghezza minima tutta sua: uscivano dalla riga e
+   la schermata restava storta (chat dopo "Programma l'invio", foglio "Nuova attività" dell'Agenda). */
+input[type="date"], input[type="datetime-local"], input[type="time"], input[type="month"] {
+  -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 44px;
+}
+input[type="date"]::-webkit-date-and-time-value, input[type="datetime-local"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.chat-v3, .sheet-body { overflow-x: clip; }
+
+/* Programma l'invio: «Invia il» sopra, data e «Subito» sotto, tutto nella larghezza della casella. */
+.chat-v3 .schedule-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "l l" "i b"; gap: 0.35rem 0.5rem;
+  padding: 0.6rem 0.7rem; background: var(--glass-fill); box-shadow: var(--glass-edge); box-sizing: border-box; min-width: 0;
+}
+.chat-v3 .schedule-row label { grid-area: l; }
+.chat-v3 .schedule-row .input { grid-area: i; }
+.chat-v3 .schedule-row .btn { grid-area: b; min-height: 44px; }
+
+/* ------------------------------------------------ Chat da PC */
+/* Scorrono solo i messaggi: intestazione e casella restano ferme e la pagina non si muove. */
+@media (min-width: 900px) {
+  .content:has(> .route > .chat-page) { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+  .chat-page.chat-v3 {
+    display: flex; flex-direction: column; gap: 0.75rem; height: calc(100dvh - 3rem); max-width: 820px; margin: 0 auto;
+  }
+  .chat-page.chat-v3 > :not(.chat-log):not(.posts) { flex: none; }
+  .chat-page.chat-v3 > .chat-head { position: static; }
+  .chat-page.chat-v3 > .chat-tabs { align-self: center; }
+  .chat-page.chat-v3 > .chat-log, .chat-page.chat-v3 > .posts {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; padding-right: 0.5rem;
+    scrollbar-width: thin;
+  }
+  .chat-page.chat-v3 .chat-composer { padding-bottom: 0; }
+}
+
+/* ------------------------------------------------ File di chip */
+/* Le file di chip scorrono solo di lato (stesso fix delle metodiche, PR #180, esteso a esercizi e atleti). */
+:is(.ex-chips-scroll, .athlete-filters) { overflow-y: hidden; touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
+/* Con il mouse una fila che scorre di lato non si può scorrere: da PC le chip vanno a capo e si vedono tutte. */
+@media (hover: hover) and (pointer: fine) {
+  :is(.athlete-filters, .chips, .ios-chips, .pv-chips, .method-chips):is(*, .athlete-list *, .excat *) { flex-wrap: wrap; overflow: visible; }
+  /* vetro.css forza lo scorrimento con !important: qui serve altrettanto. */
+  .ex-chips-scroll, .ex-chips-scroll:not(.sub) { flex-wrap: wrap !important; overflow: visible !important; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
+}
+
+/* ------------------------------------------------ Console del coach da PC */
+@media (min-width: 900px) {
+  /* Colonna degli atleti attaccata al menu e colonna di destra che usa lo spazio (Nave 12/12: "forte problema di allineamento"). */
+  .content:has(.coach-split), .content:has(.agenda) { max-width: 1680px; margin-left: 0; }
+  .coach-split { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 2rem; }
+  .coach-aside { max-height: calc(100dvh - 3rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 0.25rem 1rem 0; }
+  .athlete-list-head { align-items: center; }
+  /* Fascia verde e pannelli sotto: stessa larghezza e bordi allineati, i pannelli non escono dalla fascia. */
+  .coach-today.hf-flow > .hf-band { margin-bottom: 0; }
+  .coach-today .overview-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; align-items: start; }
+  .coach-today .overview-cols > .panel { margin: 0; min-width: 0; }
+}
+
+/* ------------------------------------------------ Seduta: swipe della serie */
+/* Si vedeva male: sotto la riga si intravedevano i campi e il verde copriva tutto. Ora la riga resta piena
+   e sotto compare solo la striscia scoperta, con ✓ Fatto che si accende quando basta. */
+.set-swipe { border-radius: 14px; isolation: isolate; }
+.set-swipe-under { padding-left: 0.9rem; background: color-mix(in srgb, var(--accent) 22%, var(--bg)); color: var(--accent); transition: opacity 120ms, background-color 120ms; }
+.set-swipe.armed .set-swipe-under { background: var(--accent); color: var(--on-accent); }
+.set-swipe.is-done .set-swipe-under { background: color-mix(in srgb, var(--text-2) 22%, var(--bg)); color: var(--text); }
+.set-swipe.is-done.armed .set-swipe-under { background: #5d5d62; color: #fff; }
+.set-swipe-front, .gym .set-swipe-front, .gym-block .set-swipe-front, .gym-ex .set-swipe-front { background: var(--bg); border-radius: inherit; }
+.set-swipe-front.dragging { box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); }
+:root[data-theme="dark"] .set-swipe-under { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); color: #cfe3d7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .set-swipe-under { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); color: #cfe3d7; } }
+
+/* ------------------------------------------------ Allenamento: righe e striscia dei giorni */
+/* Guida alle metodiche e I miei giorni: icona e testo sulla stessa colonna. */
+.rc-guide .ios-row > svg:first-child { flex: none; width: 18px; color: var(--text-2); }
+.rc-days-foot { display: grid; justify-items: start; gap: 0.1rem; margin-top: 0.35rem; }
+.rc-days-foot .rc-days-hint { margin: 0; }
+.rc-restore { min-height: 44px; gap: 0.35rem; padding-left: 0; }
+.rc-restore.secondary { padding-left: 0.9rem; }
+
+/* Foglio di un giorno, più semplice: una striscia sola, nota che si apre se serve. */
+.day-sheet .day-sheet-sub { margin: -0.25rem 0 0; font-size: 0.85rem; }
+.day-sheet .day-sheet-slide .seg-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+.day-sheet .day-sheet-addnote { justify-self: start; align-self: start; min-height: 44px; padding: 0; }
+.day-sheet .day-sheet-foot { display: block; text-align: center; font-size: 0.8rem; }
+
+/* Home: giornata cambiata, si torna al piano da qui. */
+.today-changed { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-size: 0.88rem; }
+.today-changed > span { flex: 1 1 10rem; min-width: 0; }
+.today-changed .btn { min-height: 44px; gap: 0.35rem; padding: 0 0.25rem; }
+
+/* ------------------------------------------------ Agenda: fogli Nuova attività e Appuntamento */
+/* Tipi su due colonne senza parole spezzate a metà, campi data e tendina alti uguali sulla stessa riga. */
+.kind-pick { gap: 0.6rem; }
+.kind-opt { min-height: 56px; padding: 0.4rem 0.75rem; overflow-wrap: normal; word-break: normal; hyphens: auto; -webkit-hyphens: auto; line-height: 1.2; }
+.appt-when { align-items: end; gap: 0.6rem; }
+.appt-when .input { height: 48px; min-height: 48px; }
+.appt-form .field > span:first-child { white-space: nowrap; }

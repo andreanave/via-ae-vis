@@ -38,12 +38,14 @@ import "./styles/vetro.css";
 import "./styles/chat-1112.css";
 import "./styles/report-1112.css";
 import "./styles/fissi-1112.css";
+import "./styles/impaginazione-1212.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
 import { sharedImport } from "./lib/recipeImport.js";
+import { watchKeyboard } from "./lib/keyboard.js";
 
 document.title = BRAND.name;
 
@@ -59,6 +61,7 @@ if (sharedRecipe) {
   window.history.replaceState(null, "", `${window.location.pathname}#/cucina/ricette?importa=${encodeURIComponent(sharedRecipe.slice(0, 6000))}`);
 }
 applyTheme(loadThemePreference());
+watchKeyboard();
 
 // Aggiornamenti: sul telefono l'app installata riprende da dove era e non ricarica mai la pagina,
 // quindi la nuova versione si cerca anche al ritorno in primo piano e ogni 30 minuti.
