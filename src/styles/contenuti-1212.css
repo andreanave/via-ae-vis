@@ -1,0 +1,42 @@
+/* Palestre con attrezzatura, ricette per più pasti, ricerca unica degli alimenti (Nave 12/12).
+   Importato dai componenti che lo usano. Solo token esistenti. */
+
+/* Attrezzatura della palestra / home gym */
+.gym-eq { display: grid; gap: 0.5rem; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.gym-eq .ios-label { min-width: 0; }
+.gym-eq-tools { display: flex; align-items: center; gap: 0.75rem; flex-wrap: nowrap; min-height: 48px; }
+.gym-eq-tools .num { white-space: nowrap; }
+.gym-eq-head { display: flex; align-items: center; justify-content: space-between; }
+.gym-eq-head .ios-header { margin-bottom: 0.25rem; }
+.gym-eq .ios-row { min-height: 52px; }
+.ex-gym-eq { display: flex; align-items: center; gap: 0.75rem; }
+.ex-gym-eq .ex-gym-hint { flex: 1; min-width: 0; }
+.ex-gym-eq .btn { flex: none; min-height: 44px; }
+.ex-why { display: block; font-size: 0.78rem; color: var(--text-2); }
+.ex-why.no { color: var(--danger); }
+.ex-why.da-segnare { color: var(--warning); }
+.gym-mark.auto[aria-pressed="true"] { opacity: 0.78; }
+.ex-needs { border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.ex-needs-row { width: 100%; }
+.ex-needs-row .ios-chevron.down { transform: rotate(90deg); }
+.ex-needs-pick { display: grid; gap: 0.5rem; padding: 0.25rem 0.9rem 0.9rem; }
+
+/* Ricette: filtri a menu, pasti, cuore della ricetta, raccolte */
+.book-filters { justify-content: flex-start; }
+.book-meals { margin: 0; font-size: 0.85rem; }
+.book-core { margin: 0; }
+.book-meal-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.book-meal-chips .chip { justify-content: center; min-height: 48px; padding: 0 0.3rem; white-space: nowrap; }
+.book-core-btn { color: var(--text-2); }
+.book-core-btn.on { color: var(--accent); }
+.book-core-btn.on svg { fill: currentColor; }
+.book-coll-add { display: flex; gap: 0.5rem; }
+.book-coll-add .input { flex: 1; min-width: 0; }
+
+/* Ricerca alimenti unica */
+.food-more { margin: 0; font-size: 0.85rem; }
+/* Filtri delle ricette in una riga che scorre (niente a capo) */
+.book .book-filters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -1rem; padding: 0.15rem 1rem; }
+.book .book-filters::-webkit-scrollbar { display: none; }
+.book .book-filters > * { flex: none; }
+.gym-sheet-form, .sheet .ios-form:has(.gym-eq) { grid-template-columns: minmax(0, 1fr); }

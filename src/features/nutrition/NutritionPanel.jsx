@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { FileUp } from "lucide-react";
+import { FileUp, MessageSquareText } from "lucide-react";
+import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import { formatDay } from "../../lib/format.js";
 import DietNotes from "./DietNotes.jsx";
 import MealDiary from "./MealDiary.jsx";
@@ -18,6 +19,8 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   const [draft, setDraft] = useState(null); // { plan, file, title, validFrom }
   const [openId, setOpenId] = useState(null);
   const [diet, setDiet] = useState(null);
+  // Nota per l'atleta sul cambio di dieta (Nave 11/12): si apre dopo l'attivazione, o dal piano attivo.
+  const [noteFor, setNoteFor] = useState(null);
   const fileRef = useRef(null);
 
   const reload = () => listPlans(athleteId).then(setPlans).catch(() => setError("Non riesco a caricare i piani."));
@@ -39,7 +42,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
 
   const run = async fn => {
     setError(""); setBusy(true);
-    try { await fn(); await reload(); } catch (err) { setError(err.message || "Operazione non riuscita."); }
+    try { await fn(); await reload(); return true; } catch (err) { setError(err.message || "Operazione non riuscita."); return false; }
     finally { setBusy(false); }
   };
 
@@ -135,9 +138,14 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
               </button>
               <span className="badge">{STATUS[p.status]}</span>
               {p.source_path && <button type="button" className="btn ghost" onClick={() => openPdf(p.source_path)}>PDF</button>}
+              {!readOnly && p.status === "active" && (
+                <button type="button" className="btn ghost" onClick={() => setNoteFor(p.id)}>
+                  <MessageSquareText size={16} strokeWidth={1.5} aria-hidden="true" />Nota sul cambio
+                </button>
+              )}
               {!readOnly && p.status === "draft" && (
                 <>
-                  <button type="button" className="btn" disabled={busy} onClick={() => run(() => activatePlan(p.id))}>Attiva</button>
+                  <button type="button" className="btn" disabled={busy} onClick={() => run(() => activatePlan(p.id)).then(ok => ok && setNoteFor(p.id))}>Attiva</button>
                   <button type="button" className="btn ghost" disabled={busy} onClick={() => run(() => deleteDraft(p))}>Elimina</button>
                 </>
               )}
@@ -167,6 +175,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
           <PlanView key={open.id} content={open.content} onEdit={!readOnly && open.status === "draft" ? edit(open) : null} />
         </>
       )}
+      <ChangeNoteSheet open={Boolean(noteFor)} onClose={() => setNoteFor(null)} refId={noteFor} what="dieta" readOnly={readOnly} />
     </div>
   );
 }

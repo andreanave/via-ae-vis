@@ -4,7 +4,33 @@
 // ing: [alimento di foods.js, grammi per porzione] oppure [alimento] per "a piacere".
 // cat: colazione | spuntino | primo | secondo | unico | dolce. tags: cotture e usi (filtri e ricerca).
 
-const R = (key, title, cat, minutes, tool, ing, steps, tags = []) => ({ key, title, cat, minutes, tool, ing, steps, tags });
+const R = (key, title, cat, minutes, tool, ing, steps, tags = []) => ({ key, title, cat, minutes, tool, ing, steps, tags,
+  ...(MEALS_OF[key] ? { meals: MEALS_OF[key] } : {}), ...(CORE[key] ? { core: CORE[key] } : {}) });
+
+// Cuore della ricetta (Nave 12/12): negli impasti le proporzioni fanno il piatto (più albume e meno avena
+// e il pancake non sta insieme). Questi ingredienti si scalano tutti insieme; gli altri si ritoccano sul pasto.
+const CORE = {
+  "pancake-avena-albumi": ["albume d'uovo", "farina d'avena"],
+  "pancake-banana": ["banana", "uova", "albume d'uovo", "fiocchi d'avena"],
+  "crepes-fragole": ["albume d'uovo", "farina d'avena", "latte parzialmente scremato"],
+  "muffin-mirtilli": ["farina d'avena", "albume d'uovo", "yogurt greco 0%"],
+  "rotoli-pancake-salmone": ["albume d'uovo", "farina d'avena"],
+  "mug-cake": ["farina d'avena", "albume d'uovo"],
+  "brownie-fit": ["farina d'avena", "albume d'uovo", "cacao amaro"],
+  "cupcake-limone": ["farina d'avena", "albume d'uovo"],
+  "biscotti-cioccolato": ["farina d'avena", "albume d'uovo"],
+};
+
+// Ricette buone per più pasti (Nave 12/12): pancake, porridge e dolci da colazione anche come spuntino, eccetera.
+// Le altre prendono i pasti dal tipo di piatto (fit.js, recipeMeals).
+const BOTH = ["colazione", "spuntino"];
+const MEALS_OF = {
+  "pancake-avena-albumi": BOTH, "pancake-banana": BOTH, "porridge-mela-cannella": BOTH, "overnight-oats-cacao": BOTH, "crepes-fragole": BOTH,
+  "muffin-mirtilli": BOTH, "oatmeal-bake": BOTH, "toast-nocciole-banana": BOTH, "toast-avocado-uovo": BOTH, "mini-quiche": ["colazione", "spuntino", "pranzo"],
+  "yogurt-bowl": BOTH, "smoothie-fragola-banana": BOTH, "energy-balls": BOTH, "barrette-proteiche": BOTH, "crema-caffe": BOTH,
+  "rotoli-pancake-salmone": ["spuntino", "colazione"], "uova-strapazzate-toast": ["colazione", "spuntino"], "omelette-salmone": ["colazione", "pranzo", "cena"],
+  "piadina-tacchino": ["pranzo", "cena", "spuntino"], "sandwich-uova": ["pranzo", "spuntino"], "sandwich-tacchino": ["pranzo", "spuntino"],
+};
 
 export const RECIPES = [
   // Colazioni

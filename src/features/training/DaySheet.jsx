@@ -24,6 +24,8 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
   const [slide, setSlide] = useState("slide");
   const [note, setNote] = useState("");
   const [state, setState] = useState("idle");
+  // Nota facoltativa chiusa di base (Nave 12/12: "graficamente molto complesso"): si apre solo se serve.
+  const [noteOpen, setNoteOpen] = useState(false);
   const day = entry.day;
   const row = overrides.find(o => o.day === day);
   const skippedOne = logs.find(l => l.performed_on === day && l.status === "skipped");
@@ -101,9 +103,10 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
         )}
 
         {(mode === "move" && isTraining) || (mode === "train" && isRest) ? (<>
-          <p className="day-sheet-q">{mode === "move" ? `Su quale giorno sposti ${entry.session?.name || "la seduta"}?` : "Al posto di quale giorno ti alleni?"}</p>
-          <DayStrip days={days} today={today} selected={target === "extra" ? null : target} label="Scegli il giorno"
-            disabled={d => !pickable(d)} onPick={d => setTarget(d.day)} />
+          <p className="day-sheet-q">{mode === "move" ? `Su quale giorno la sposti?` : "Al posto di quale giorno ti alleni?"}</p>
+          {/* Una striscia sola: scegli il giorno e vedi subito come diventa la settimana (i giorni che cambiano hanno il bordo). */}
+          <DayStrip days={preview || days} today={today} selected={target === "extra" ? null : target} mark={changed} label="Scegli il giorno"
+            disabled={d => !pickable(days.find(x => x.day === d.day) || d)} onPick={d => setTarget(d.day)} />
           {mode === "train" && (
             <div className="chips"><button type="button" className="chip" aria-pressed={target === "extra"} onClick={() => setTarget("extra")}>Seduta in più</button></div>
           )}
@@ -111,38 +114,33 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
         </>) : null}
 
         {mode === "skip" && isTraining && (<>
-          <div className="ios-group" role="radiogroup" aria-label="Le sedute dopo">
-            {[["slide", "Le sedute scalano", `${entry.session?.name || "La seduta"} passa al prossimo giorno di allenamento, i giorni restano quelli`],
-              ["shift", "Sposto la settimana di un giorno", "Ogni giorno fa quello che avrebbe fatto il giorno prima"]].map(([k, l, s]) => (
-              <button key={k} type="button" role="radio" aria-checked={slide === k} className="ios-row" onClick={() => setSlide(k)}>
-                <span className={`ios-tick${slide === k ? " on" : ""}`} aria-hidden="true">{slide === k && <Check size={14} strokeWidth={3} />}</span>
-                <span className="ios-label"><strong>{l}</strong><small>{s}</small></span>
-              </button>
+          <div className="seg day-sheet-seg day-sheet-slide" role="radiogroup" aria-label="Le sedute dopo">
+            {[["slide", "Le sedute scalano"], ["shift", "Slitta la settimana"]].map(([k, l]) => (
+              <button key={k} type="button" role="radio" className="seg-btn" aria-checked={slide === k} aria-selected={slide === k} onClick={() => setSlide(k)}>{l}</button>
             ))}
           </div>
+          <p className="muted hint day-sheet-sub">{slide === "slide" ? `${entry.session?.name || "La seduta"} passa al prossimo giorno di allenamento: i giorni restano quelli.` : "Ogni giorno fa quello che avrebbe fatto il giorno prima."}</p>
+          {preview && <DayStrip days={preview} today={today} mark={changed} label="Anteprima della settimana" />}
         </>)}
 
-        {preview && (
-          <div className="day-sheet-preview">
-            <p className="day-sheet-q"><CalendarClock size={15} strokeWidth={1.75} aria-hidden="true" />Così diventa la settimana</p>
-            <DayStrip days={preview} today={today} mark={changed} label="Anteprima della settimana" />
-          </div>
-        )}
-
         {(isTraining || isRest) && (<>
-          <label className="field">
-            <span>{needsNote ? "Cosa è successo" : "Nota per il coach"}{!needsNote && <small className="muted"> · facoltativa</small>}</span>
-            <textarea rows={2} required={needsNote} value={note} onChange={e => setNote(e.target.value)}
-              placeholder={needsNote ? "Es. febbre, palestra chiusa, turno di lavoro" : "Es. sabato lavoro"} />
-          </label>
+          {needsNote || noteOpen || note ? (
+            <label className="field day-sheet-note-field">
+              <span>{needsNote ? "Cosa è successo" : "Nota per il coach"}{!needsNote && <small className="muted"> · facoltativa</small>}</span>
+              <textarea rows={2} required={needsNote} value={note} autoFocus={noteOpen && !needsNote} onChange={e => setNote(e.target.value)}
+                placeholder={needsNote ? "Es. febbre, palestra chiusa, turno di lavoro" : "Es. sabato lavoro"} />
+            </label>
+          ) : (
+            <button type="button" className="btn link sm day-sheet-addnote" onClick={() => setNoteOpen(true)}>+ Nota per il coach</button>
+          )}
           {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
           <div className="sheet-cta">
             <button type="submit" className="btn lg block" disabled={!canSave}>
               {state === "saving" ? "Salvo…" : mode === "skip" ? "Segna come saltata" : mode === "move" ? (target ? `Sposta a ${dayLabel(target)}` : "Scegli il giorno")
                 : target === "extra" ? "Aggiungi la seduta" : target ? `Mi alleno ${day === today ? "oggi" : dayLabel(day)}` : "Scegli il giorno"}
             </button>
+            <small className="muted day-sheet-foot">{mode === "skip" ? "Resta nel registro come saltata e la nota arriva al coach." : "Il coach lo vede in chat. Puoi sempre tornare indietro."}</small>
           </div>
-          <p className="muted hint" style={{ margin: 0 }}>{mode === "skip" ? "La seduta resta nel registro come saltata: la nota arriva al coach nella chat." : "Il coach lo vede nella chat. Allenamento e alimentazione cambiano insieme."}</p>
         </>)}
 
         {row?.source === "manual" && entry.kind !== "skipped" && (

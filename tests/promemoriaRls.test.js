@@ -110,6 +110,20 @@ describe("promemoria del report", () => {
     await rows("athlete", `update reminder_settings set checkin_on = false, checkin_sent_on = null where user_id = '${ids.athlete}'`);
     expect((await q("select promemoria_run($1) as n", [EVENING]))[0].n).toBe(0);
   });
+  it("in pausa o archiviato dal coach non arriva; riattivato sì (Nave 11/12)", async () => {
+    await rows("athlete", `update reminder_settings set checkin_on = true, checkin_sent_on = null where user_id = '${ids.athlete}'`);
+    await rows("coach", `update care_links set pause_state = 'paused', paused_at = now() where athlete_id = '${ids.athlete}'`);
+    expect((await q("select promemoria_run($1) as n", [EVENING]))[0].n).toBe(0);
+    await rows("coach", `update care_links set pause_state = 'archived' where athlete_id = '${ids.athlete}'`);
+    expect((await q("select promemoria_run($1) as n", [EVENING]))[0].n).toBe(0);
+    // Né l'atleta né un altro coach lo cambiano.
+    await rows("athlete", `update care_links set pause_state = null where athlete_id = '${ids.athlete}'`);
+    await rows("other", `update care_links set pause_state = null where athlete_id = '${ids.athlete}'`);
+    expect((await q(`select pause_state from care_links where athlete_id = '${ids.athlete}'`))[0].pause_state).toBe("archived");
+    await rows("coach", `update care_links set pause_state = null, paused_at = null where athlete_id = '${ids.athlete}'`);
+    expect((await q("select promemoria_run($1) as n", [EVENING]))[0].n).toBe(1);
+    await rows("athlete", `update reminder_settings set checkin_on = false, checkin_sent_on = null where user_id = '${ids.athlete}'`);
+  });
 });
 
 describe("riepilogo del coach", () => {

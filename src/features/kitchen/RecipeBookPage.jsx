@@ -3,16 +3,19 @@
 // Le grammature cambiano per centrare il target del pasto; se una ricetta non ci arriva, lo scostamento è scritto.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, ChevronRight, Clock, ExternalLink, Flame, Pencil, Plus, Search, Share2, Trash2 } from "lucide-react";
+import { BookMarked, Check, ChevronRight, Clock, ExternalLink, Flame, Inbox, Pencil, Plus, Search, Send, Share2, Trash2, User, UtensilsCrossed, Utensils } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { chosenComponents, planDays, shortDay } from "../../lib/kitchen/planDays.js";
 import { recipeIdeas } from "../../lib/recipes.js";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { CATEGORIES, catLabel, RECIPES } from "../../lib/recipeBook/recipes.js";
-import { avoidedIn, categoriesFor, fitRecipe, mealTargetOf, searchRecipes } from "../../lib/recipeBook/fit.js";
+import { MEALS, avoidedIn, fitRecipe, mealKind, mealTargetOf, recipeMeals, searchRecipes } from "../../lib/recipeBook/fit.js";
+import { filterRecipes, sourceOptions, toApprove } from "../../lib/recipeBook/filters.js";
+import FilterMenu from "../../ui/FilterMenu.jsx";
+import "../../styles/contenuti-1212.css";
 import { pieceHint } from "../../lib/recipeBook/foods.js";
 import { useKitchen } from "./useKitchen.js";
-import { deleteRecipe, loadRecipes, recipeHome, shareRecipe } from "./recipeApi.js";
+import { deleteCollection, deleteRecipe, loadCollections, loadRecipes, proposeRecipe, recipeHome, saveCollection, shareRecipe } from "./recipeApi.js";
 import RecipeEditor from "./RecipeEditor.jsx";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -39,7 +42,8 @@ export function recipeBadges(recipe, viewerId, isCoach = false) {
   const byCoach = row.author_id === row.professional_id;
   const out = [{ label: mine ? "Tua" : byCoach ? `Coach · ${row.author_name}` : `Di ${row.author_name}`, tone: byCoach ? "coach" : "athlete" }];
   if (row.suggested_name) out.push({ label: `Suggerita da ${row.suggested_by === viewerId ? "te" : row.suggested_name}`, tone: "athlete" });
-  if (!row.shared) out.push({ label: isCoach ? "Da condividere" : "Solo tu e il coach", tone: "warn" });
+  if (!row.shared && row.proposed) out.push({ label: isCoach ? "Da approvare" : "Proposta al coach", tone: "warn" });
+  else if (!row.shared) out.push({ label: isCoach ? "Da condividere" : "Solo tu e il coach", tone: "warn" });
   return out;
 }
 
@@ -55,7 +59,10 @@ function mealForNow(meals) {
 }
 
 /** Contenuto del pannello di una ricetta: ingredienti ricalibrati, valori, passaggi, porzioni. */
-export function RecipeDetail({ recipe, target, mealName, avoid = null, badges = null, actions = null }) {
+const mealLabel = k => MEALS.find(([x]) => x === k)?.[1] || k;
+const listText = names => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`;
+
+export function RecipeDetail({ recipe, target, mealName, avoid = null, badges = null, actions = null, collectionName = "" }) {
   const [portions, setPortions] = useState(1);
   const [base, setBase] = useState(false);
   const fit = useMemo(() => fitRecipe(recipe, base ? null : target), [recipe, target, base]);
@@ -66,6 +73,7 @@ export function RecipeDetail({ recipe, target, mealName, avoid = null, badges = 
     <div className="stack recipe-sheet book-sheet">
       <p className="muted" style={{ margin: 0 }}>{[catLabel(recipe.cat), recipe.tool, recipe.minutes && `${recipe.minutes} min`].filter(Boolean).join(" · ")}</p>
       {badges && <Badges list={badges} />}
+      <p className="book-meals muted">Va bene per {recipeMeals(recipe).map(k => mealLabel(k).toLowerCase()).join(", ") || "qualsiasi pasto"}{collectionName ? ` · ${collectionName}` : ""}</p>
       {target && (
         <div className="seg" role="tablist" aria-label="Dosi">
           <button type="button" role="tab" className="seg-btn" aria-selected={!base} onClick={() => setBase(false)}>Dosi del tuo pasto</button>
@@ -85,6 +93,12 @@ export function RecipeDetail({ recipe, target, mealName, avoid = null, badges = 
             : `La ricetta si avvicina al pasto ma resta uno scostamento (${fitNote(fit)}): scegline un'altra o chiedi al coach.`}
         </p>
       )}
+      {!base && target && fit.core?.length > 0 && (
+        <p className="hint book-core">Il cuore della ricetta ({listText(fit.core)}) resta nelle sue proporzioni: si ritoccano solo gli altri ingredienti.{fit.level !== "ok" ? " Per restare questa ricetta non centra del tutto il pasto." : ""}</p>
+      )}
+      {!base && target && fit.changed?.length > 0 && (
+        <p className="hint muted book-core">Per stare nel pasto cambia di più: {fit.changed.map(c => `${c.name} ${c.to ? `${c.from} → ${c.to} g` : "tolto"}`).join(", ")}.</p>
+      )}
       <div className="ios-group">
         <div className="ios-row"><span className="ios-label">Porzioni</span><Stepper value={portions} onChange={v => setPortions(v || 1)} min={1} max={8} label="Porzioni" /></div>
       </div>
@@ -94,7 +108,7 @@ export function RecipeDetail({ recipe, target, mealName, avoid = null, badges = 
           const g = r.grams * portions;
           return (
             <div key={r.name} className={`ios-row${g ? "" : " book-off"}`}>
-              <span className="meal-food"><strong>{cap(r.name)}</strong>{pieceHint(r.name, g) && <small>{pieceHint(r.name, g)}</small>}</span>
+              <span className="meal-food"><strong>{cap(r.name)}</strong>{(pieceHint(r.name, g) || r.core) && <small>{[r.core && "Cuore della ricetta", pieceHint(r.name, g)].filter(Boolean).join(" · ")}</small>}</span>
               <span className="qty num">{g ? `${r0(g)} g` : "non serve"}</span>
             </div>
           );
@@ -133,7 +147,14 @@ export default function RecipeBookPage() {
     const components = meal.groups.flatMap(g => chosenComponents(g, new Map(), k.habits, k.avoid).components);
     return recipeIdeas(components, 5);
   }, [meal, k.habits, k.avoid]);
-  const [cat, setCat] = useState(params.get("pasto") ? "adatte" : null);
+  // Filtri a menu (Nave 12/12): pasto, tipo di piatto, da chi, raccolta del coach. "auto" = il pasto scelto sopra.
+  const [mealF, setMealF] = useState("auto");
+  const [catF, setCatF] = useState("");
+  const [sourceF, setSourceF] = useState("");
+  const [collectionF, setCollectionF] = useState("");
+  const [approveF, setApproveF] = useState(false);
+  const [collections, setCollections] = useState([]);
+  const [manage, setManage] = useState(false);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
   const [idea, setIdea] = useState(null); // cottura semplice con gli alimenti del pasto
@@ -149,29 +170,32 @@ export default function RecipeBookPage() {
     if (actor.assisting) { setHome(null); }
     else recipeHome(actor).then(setHome).catch(() => setHome(null));
     loadRecipes().then(setMine).catch(() => setMine([]));
+    loadCollections().then(setCollections).catch(() => setCollections([]));
   }, [actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const all = useMemo(() => [...mine, ...RECIPES], [mine]);
-  const toShare = mine.filter(r => isCoach && !r.row.shared);
+  const pendingApproval = isCoach ? toApprove(mine) : [];
   const canEdit = r => Boolean(r?.row) && !actor.assisting && (r.row.author_id === actor.id || r.row.professional_id === actor.id);
   const replace = saved => { setMine(list => [saved, ...list.filter(x => x.id !== saved.id)]); setOpen(o => (o?.id === saved.id ? saved : o)); };
   const onSaved = saved => { replace(saved); setEditing(null); setOpen(saved); };
   const toggleShare = async r => { setError(""); try { replace(await shareRecipe(r.id, !r.row.shared)); } catch (e) { setError(e.message); } };
+  const togglePropose = async r => { setError(""); try { replace(await proposeRecipe(r.id, !r.row.proposed)); } catch (e) { setError(e.message); } };
   const remove = async r => {
     setError("");
     try { await deleteRecipe(r.id); setMine(list => list.filter(x => x.id !== r.id)); setOpen(null); } catch (e) { setError(e.message); }
   };
 
-  const cats = categoriesFor(meal?.name);
-  const filter = cat || (meal && cats ? "adatte" : "tutte");
+  const autoMeal = mealKind(meal?.name);
+  const mealValue = mealF === "auto" ? (approveF ? "" : autoMeal || "") : mealF; // "Da approvare" mostra tutte le proposte
+  const sources = useMemo(() => sourceOptions(all, actor.id, isCoach), [all, actor.id, isCoach]);
   const list = useMemo(() => {
-    const found = searchRecipes(q, all)
-      .filter(r => filter === "tutte" || (filter === "voi" ? Boolean(r.row) : filter === "condividere" ? r.row && !r.row.shared
-        : filter === "adatte" ? !cats || cats.includes(r.cat) : r.cat === filter))
+    const found = filterRecipes(searchRecipes(q, all), { meal: mealValue, cat: catF, source: sourceF, collection: collectionF, approve: approveF }, actor.id)
       .map(recipe => ({ recipe, fit: fitRecipe(recipe, target), avoided: avoidedIn(recipe, k.avoid) }));
     // Prima le ricette che centrano il pasto, poi le altre; quelle con alimenti da evitare in fondo.
     return found.sort((a, b) => (a.avoided.length > 0) - (b.avoided.length > 0) || a.fit.score - b.fit.score);
-  }, [q, filter, cats?.join(), target, k.avoid, all]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, mealValue, catF, sourceF, collectionF, approveF, target, k.avoid, all, actor.id]);
+  const filtersOn = [mealF !== "auto" && mealF, catF, sourceF, collectionF, approveF].filter(Boolean).length;
+  const collectionName = id => collections.find(c => c.id === id)?.name || "";
 
   const head = (
     <Band back={isCoach ? { to: "/", label: "Atleti" } : { to: "/alimentazione", label: "Il tuo piano" }} eyebrow={isCoach ? "Alimentazione" : "Il tuo assistente"} title="Ricette"
@@ -195,9 +219,9 @@ export default function RecipeBookPage() {
           <div className="chips book-cats" role="radiogroup" aria-label="Pasto">
             {meals.map(m => (
               <button key={m.key || m.name} type="button" role="radio" className={`chip${m === meal ? " on" : ""}`} aria-checked={m === meal}
-                onClick={() => { setMealName(m.name); setCat(null); }}>{m.name}</button>
+                onClick={() => { setMealName(m.name); setMealF("auto"); }}>{m.name}</button>
             ))}
-            <button type="button" role="radio" className={`chip${!meal ? " on" : ""}`} aria-checked={!meal} onClick={() => { setMealName(""); setCat(null); }}>Porzione base</button>
+            <button type="button" role="radio" className={`chip${!meal ? " on" : ""}`} aria-checked={!meal} onClick={() => { setMealName(""); setMealF("auto"); }}>Porzione base</button>
           </div>
         </div>
       )}
@@ -225,14 +249,30 @@ export default function RecipeBookPage() {
         <input className="input ios-search-input" type="search" placeholder="Cerca: pollo, friggitrice…" aria-label="Cerca una ricetta"
           value={q} onChange={e => setQ(e.target.value)} />
       </label>
-      <div className="chips book-cats" role="radiogroup" aria-label="Categoria">
-        {[...(meal && cats ? [["adatte", `Per ${meal.name.toLowerCase()}`]] : []), ["tutte", "Tutte"],
-          ...(toShare.length ? [["condividere", `Da condividere · ${toShare.length}`]] : []),
-          ...(mine.length ? [["voi", isCoach ? "Inserite da voi" : "Inserite da te e dal coach"]] : []), ...CATEGORIES].map(([key, label]) => (
-          <button key={key} type="button" role="radio" className={`chip${filter === key ? " on" : ""}`} aria-checked={filter === key}
-            onClick={() => setCat(key)}>{label}</button>
-        ))}
+      <div className="ex-toolbar book-filters">
+        <FilterMenu label="Pasto" icon={Utensils} anyLabel="Tutti i pasti" value={mealF === "auto" ? (autoMeal ? "auto" : "") : mealF}
+          onChange={v => setMealF(v || "")}
+          options={[...(autoMeal ? [{ value: "auto", label: `Per ${meal.name.toLowerCase()}` }, "-"] : []), ...MEALS.map(([value, label]) => ({ value, label, count: all.filter(r => recipeMeals(r).includes(value)).length }))]} />
+        <FilterMenu label="Tipo" icon={UtensilsCrossed} anyLabel="Tutti i piatti" value={catF} onChange={setCatF}
+          options={CATEGORIES.map(([value, label]) => ({ value, label, count: all.filter(r => r.cat === value).length }))} />
+        <FilterMenu label="Da chi" icon={User} anyLabel="Tutte le ricette" value={sourceF} onChange={setSourceF} options={sources} />
+        {(collections.length > 0 || isCoach) && (
+          <FilterMenu label="Raccolta" icon={BookMarked} anyLabel="Tutte le raccolte" value={collectionF}
+            onChange={v => (v === "@gestisci" ? setManage(true) : setCollectionF(v))}
+            options={[...collections.map(c => ({ value: c.id, label: c.name, count: all.filter(r => r.collectionId === c.id).length })),
+              ...(isCoach && !actor.assisting ? [...(collections.length ? ["-"] : []), { value: "@gestisci", label: collections.length ? "Gestisci le raccolte" : "Crea una raccolta" }] : [])]} />
+        )}
+        {pendingApproval.length > 0 && (
+          <button type="button" className={`fm-btn${approveF ? " on" : ""}`} aria-pressed={approveF} onClick={() => setApproveF(v => !v)}>
+            <Inbox size={16} strokeWidth={1.75} aria-hidden="true" /><span>Da approvare <span className="num">{pendingApproval.length}</span></span>
+          </button>
+        )}
       </div>
+      {filtersOn > 0 && (
+        <p className="muted ex-count" role="status">{list.length} ricette
+          <button type="button" className="btn link" onClick={() => { setMealF("auto"); setCatF(""); setSourceF(""); setCollectionF(""); setApproveF(false); }}>Togli i filtri</button>
+        </p>
+      )}
 
       {list.length === 0 && <p className="muted">Nessuna ricetta trovata: prova un'altra parola.</p>}
       <div className="ios-group book-list">
@@ -255,20 +295,28 @@ export default function RecipeBookPage() {
       )}
       <p className="muted hint" style={{ margin: 0 }}>
         {isCoach
-          ? "Le ricette che aggiungi le vedono i tuoi atleti. Quelle dei tuoi atleti restano tra te e loro finché non le condividi: il badge dice chi l'ha caricata o suggerita."
-          : "Le ricette del ricettario fit prendono spunto dai ricettari raccolti dal coach. Le dosi si adattano al pasto che scegli: se il coach ti ha dato un pasto preciso, quello resta il riferimento."}
+          ? "Le ricette che aggiungi le vedono i tuoi atleti. Quelle dei tuoi atleti restano tra te e loro finché non le approvi: allora entrano nel ricettario dello studio con il loro nome sopra."
+          : "Le dosi si adattano al pasto che scegli: se il coach ti ha dato un pasto preciso, quello resta il riferimento. Una tua ricetta puoi proporla al coach: se la approva la trovano anche gli altri atleti dello studio."}
       </p>
 
       <Sheet open={Boolean(open) && !editing} onClose={() => { setOpen(null); setConfirmDelete(false); }} title={open?.title || ""}>
         {open && (
           <RecipeDetail key={`${open.key}-${meal?.name}-${open.row?.updated_at || ""}`} recipe={open} target={target} mealName={meal?.name} avoid={k.avoid}
+            collectionName={collectionName(open.collectionId)}
             badges={recipeBadges(open, actor.id, isCoach)}
             actions={canEdit(open) && (
               <div className="book-actions">
                 {error && <p className="error" role="alert">{error}</p>}
-                {isCoach && open.row.professional_id === actor.id && (
+                {isCoach && open.row.professional_id === actor.id && (open.row.proposed && !open.row.shared ? (
+                  <button type="button" className="btn" onClick={() => toggleShare(open)}>
+                    <Check size={16} strokeWidth={2} aria-hidden="true" />Approva: nel ricettario dello studio</button>
+                ) : (
                   <button type="button" className="btn secondary" onClick={() => toggleShare(open)}>
                     <Share2 size={16} strokeWidth={2} aria-hidden="true" />{open.row.shared ? "Non mostrarla più agli atleti" : "Condividi con gli atleti"}</button>
+                ))}
+                {!isCoach && open.row.author_id === actor.id && !open.row.shared && (
+                  <button type="button" className="btn secondary" onClick={() => togglePropose(open)}>
+                    <Send size={16} strokeWidth={2} aria-hidden="true" />{open.row.proposed ? "Ritira la proposta" : "Proponi al coach per lo studio"}</button>
                 )}
                 <button type="button" className="btn secondary" onClick={() => setEditing(open)}><Pencil size={16} strokeWidth={2} aria-hidden="true" />Modifica</button>
                 {confirmDelete
@@ -296,8 +344,66 @@ export default function RecipeBookPage() {
         )}
       </Sheet>
       <Sheet open={Boolean(editing)} onClose={() => setEditing(null)} title={editing === "new" ? "Nuova ricetta" : "Modifica ricetta"}>
-        {editing && home && <RecipeEditor key={editing === "new" ? "new" : editing.id} home={home} initial={editing === "new" ? null : editing} onSaved={onSaved} importText={editing === "new" ? importText : ""} />}
+        {editing && home && <RecipeEditor key={editing === "new" ? "new" : editing.id} home={home} initial={editing === "new" ? null : editing} onSaved={onSaved}
+          importText={editing === "new" ? importText : ""} collections={collections} />}
       </Sheet>
+      <CollectionsSheet open={manage} onClose={() => setManage(false)} collections={collections} onChange={setCollections}
+        countOf={id => mine.filter(r => r.collectionId === id).length} />
     </section>
+  );
+}
+
+// Raccolte del coach (Nave 12/12): categorie di ricette che suggerisce lui, lette dai suoi atleti.
+function CollectionsSheet({ open, onClose, collections, onChange, countOf }) {
+  const [name, setName] = useState("");
+  const [editing, setEditing] = useState(null); // { id, name }
+  const [error, setError] = useState("");
+  const add = async event => {
+    event.preventDefault();
+    if (name.trim().length < 2) return;
+    setError("");
+    try { const c = await saveCollection(null, name); onChange([...collections, c]); setName(""); }
+    catch (e) { setError(/duplicate|unique/i.test(e.message || "") ? "Hai già una raccolta con questo nome." : "Non riesco a salvarla. Riprova."); }
+  };
+  const rename = async () => {
+    setError("");
+    try { const c = await saveCollection(editing.id, editing.name); onChange(collections.map(x => (x.id === c.id ? c : x))); setEditing(null); }
+    catch { setError("Non riesco a salvarla. Riprova."); }
+  };
+  const remove = async id => {
+    setError("");
+    try { await deleteCollection(id); onChange(collections.filter(x => x.id !== id)); setEditing(null); } catch { setError("Non riesco a eliminarla. Riprova."); }
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Raccolte di ricette">
+      <div className="stack">
+        <p className="muted hint" style={{ margin: 0 }}>Le tue categorie, che i tuoi atleti vedono nel filtro Raccolta: per esempio «Pre-gara», «Svuota frigo», «Pasti da ufficio». Ogni ricetta ne ha una, la scegli quando la scrivi o la modifichi.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        {collections.length > 0 && (
+          <ul className="ios-group">
+            {collections.map(c => (
+              <li key={c.id} className="ios-row">
+                {editing?.id === c.id ? (
+                  <>
+                    <input className="ios-input" aria-label="Nome della raccolta" value={editing.name} maxLength={40} onChange={e => setEditing({ ...editing, name: e.target.value })} />
+                    <button type="button" className="btn sm" onClick={rename}>Salva</button>
+                    <button type="button" className="icon-btn" aria-label={`Elimina ${c.name}`} onClick={() => remove(c.id)}><Trash2 size={16} strokeWidth={2} /></button>
+                  </>
+                ) : (
+                  <>
+                    <span className="ios-label">{c.name}<small>{countOf(c.id)} ricette</small></span>
+                    <button type="button" className="icon-btn" aria-label={`Modifica ${c.name}`} onClick={() => setEditing({ id: c.id, name: c.name })}><Pencil size={16} strokeWidth={2} /></button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <form className="book-coll-add" onSubmit={add}>
+          <input className="input" placeholder="Nuova raccolta" aria-label="Nuova raccolta" value={name} maxLength={40} onChange={e => setName(e.target.value)} />
+          <button type="submit" className="btn" disabled={name.trim().length < 2}><Plus size={16} strokeWidth={2} aria-hidden="true" />Aggiungi</button>
+        </form>
+      </div>
+    </Sheet>
   );
 }

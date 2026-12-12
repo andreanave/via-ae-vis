@@ -25,6 +25,20 @@ export function memoryStore() {
     clear: async () => rows.clear(),
     getMeta: async k => meta.get(k),
     setMeta: async (k, v) => { meta.set(k, v); },
+    // Tutto o niente, come una transazione IndexedDB: se una scrittura fallisce torna com'era.
+    commit: async ({ clear = false, put = [], remove = [], meta: m = {} }, fail = null) => {
+      const before = { rows: new Map(rows), meta: new Map(meta) };
+      try {
+        if (clear) rows.clear();
+        for (const r of put) { if (fail) fail(r); rows.set(r.id, r); }
+        for (const id of remove) rows.delete(id);
+        for (const [k, v] of Object.entries(m)) meta.set(k, v);
+      } catch (e) {
+        rows.clear(); for (const [k, v] of before.rows) rows.set(k, v);
+        meta.clear(); for (const [k, v] of before.meta) meta.set(k, v);
+        throw e;
+      }
+    },
   };
 }
 
@@ -60,6 +74,23 @@ export function idbStore(name = "vav-catalogo") {
     clear: () => tx("foods", "readwrite", s => { s.clear(); }),
     getMeta: k => tx("meta", "readonly", s => s.get(k)),
     setMeta: (k, v) => tx("meta", "readwrite", s => { s.put(v, k); }),
+    // Svuota, scrive e aggiorna i metadati in una sola transazione: se si interrompe (spazio pieno,
+    // app chiusa) IndexedDB annulla tutto e resta la copia di prima (revisione ChatGPT 12/12).
+    commit: async ({ clear = false, put = [], remove = [], meta = {} }) => {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(["foods", "meta"], "readwrite");
+        const f = t.objectStore("foods");
+        const m = t.objectStore("meta");
+        if (clear) f.clear();
+        for (const r of put) f.put(r);
+        for (const id of remove) f.delete(id);
+        for (const [k, v] of Object.entries(meta)) m.put(v, k);
+        t.oncomplete = () => resolve();
+        t.onerror = () => reject(t.error);
+        t.onabort = () => reject(t.error || new Error("abort"));
+      });
+    },
   };
 }
 
@@ -98,33 +129,29 @@ export function createCatalog({ store, fetchPage, now = () => Date.now(), online
       const fullAt = await store.getMeta("fullAt");
       const full = !fullAt || now() - fullAt > FULL_EVERY_MS || foods.size === 0;
       let cursor = full ? { since: null, after: null } : ((await store.getMeta("cursor")) || { since: null, after: null });
-      const fresh = full ? new Map() : null;
+      // Le pagine si raccolgono prima in memoria; il telefono si aggiorna in una sola scrittura alla fine,
+      // e la mappa usata dalla ricerca cambia solo dopo che quella scrittura è riuscita.
+      const put = new Map(), remove = new Set();
       for (;;) {
         const page = await fetchPage(cursor);
         if (!page?.length) break;
-        const keep = [], drop = [];
-        for (const r of page) (r.merged_into ? drop : keep).push(r);
-        const rows = keep.map(slim);
-        if (fresh) for (const r of rows) fresh.set(r.id, r);
-        else {
-          await store.put(rows);
-          if (drop.length) await store.remove(drop.map(r => r.id));
-          for (const r of rows) foods.set(r.id, r);
-          for (const r of drop) foods.delete(r.id);
+        for (const r of page) {
+          if (r.merged_into) { put.delete(r.id); remove.add(r.id); }
+          else { remove.delete(r.id); put.set(r.id, slim(r)); }
         }
         const tail = page[page.length - 1];
         cursor = { since: tail.updated_at, after: tail.id };
         if (page.length < 1000) break;
       }
-      if (fresh) {
-        await store.clear();
-        await store.put([...fresh.values()]);
-        foods = fresh;
-        await store.setMeta("fullAt", now());
+      const syncedAt = now();
+      const meta = { cursor, syncedAt, ...(full ? { fullAt: syncedAt } : {}) };
+      await store.commit({ clear: full, put: [...put.values()], remove: full ? [] : [...remove], meta });
+      if (full) foods = put;
+      else {
+        for (const [id, r] of put) foods.set(id, r);
+        for (const id of remove) foods.delete(id);
       }
-      await store.setMeta("cursor", cursor);
-      state.syncedAt = now();
-      await store.setMeta("syncedAt", state.syncedAt);
+      state.syncedAt = syncedAt;
       state.ready = foods.size > 0;
       state.error = null;
       emit();

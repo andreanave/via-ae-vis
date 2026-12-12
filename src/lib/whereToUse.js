@@ -67,7 +67,7 @@ export function whereToUse({ food, content, refs = {} }) {
     const eq = equivalentGrams(original, s.grams, food.per100, anchor);
     if (!eq) continue;
     const judge = judgeSwap({ original, grams: s.grams, replacement: food.per100, newGrams: eq.grams, anchor,
-      ctx: { role, mealName: s.meal.name, originalName: s.component.name, candidateName: food.name } });
+      ctx: { role, mealName: s.meal.name, originalName: s.component.name, candidateName: food.name, candidateLiquid: food.basis === "ml" } });
     if (!judge.ok) continue;
     // Prima le proposte entro tolleranza, poi quelle con lo scostamento scritto; a parità, l'alimento più simile.
     const score = (judge.level === "ok" ? 0 : 1000) + macroDistance(original, food.per100);

@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { useDraft } from "../../lib/useDraft.js";
+import { SavedRepliesButton, mergeReply, useCallName } from "../messages/SavedReplies.jsx";
 
 const DAYS = 14;
 const extraText = s => `Aggiunta in seduta: ${s.resistance ? s.resistance : s.load != null ? `${String(s.load).replace(".", ",")} kg` : "— kg"} × ${s.reps ?? "—"}${s.done_at ? "" : ", non completata"}`;
@@ -52,6 +53,7 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
   const [replying, setReplying] = useState(null);
   const [reply, setReply] = useDraft(replying ? `reply.${replying}` : null);
   const [state, setState] = useState("");
+  const athleteName = useCallName(athleteId, !readOnly);
   useEffect(() => {
     let active = true;
     loadToAnswer(athleteId, professionalId).then(r => active && setItems(r)).catch(() => active && setItems([]));
@@ -102,6 +104,7 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
               <form style={{ flexBasis: "100%", display: "grid", gap: "0.5rem", margin: "0.5rem 0" }} onSubmit={e => { e.preventDefault(); send(item); }}>
                 <label className="muted" htmlFor={`reply-${keyOf(item)}`} style={{ fontSize: "0.82rem" }}>La risposta arriva in chat con la nota citata.</label>
                 <textarea id={`reply-${keyOf(item)}`} rows={3} value={reply} onChange={e => setReply(e.target.value)} maxLength={2000} autoFocus />
+                <SavedRepliesButton draft={reply} athleteName={athleteName} onPick={t => setReply(mergeReply(reply, t))} />
                 {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Invio non riuscito. Riprova.</p>}
                 <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
                   <button type="button" className="btn ghost" onClick={() => setReplying(null)}>Annulla</button>

@@ -1,0 +1,9 @@
+/* Età di dieta e scheda per il coach (Nave 11/12): nella fascia dell'atleta e nella riga dell'elenco. */
+.plan-age { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.plan-age-pill {
+  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 28px; padding: 0 0.7rem; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 600; white-space: nowrap;
+  color: var(--on-accent); background: color-mix(in srgb, var(--on-accent) 14%, transparent);
+}
+.plan-age-pill svg { flex: none; opacity: 0.85; }
+.plan-age-line { font-size: 0.75rem; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

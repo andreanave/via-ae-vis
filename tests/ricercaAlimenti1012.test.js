@@ -1,7 +1,7 @@
 // Ricerca alimenti comoda e offline (Nave 10/12): ricerca sul telefono, aggiornamento a pezzi, suggerimento del pasto.
 import { describe, expect, it } from "vitest";
 import { foodNorm, searchExact, searchSmart } from "../src/lib/catalogSearch.js";
-import { createCatalog, memoryStore, SYNC_EVERY_MS } from "../src/lib/localCatalog.js";
+import { createCatalog, memoryStore, SYNC_EVERY_MS, FULL_EVERY_MS } from "../src/lib/localCatalog.js";
 import { hintText, placeHint, roleOf } from "../src/lib/foodHints.js";
 
 const row = (id, name, extra = {}) => {
@@ -84,6 +84,27 @@ describe("copia del catalogo e aggiornamenti", () => {
     expect(second.calls[0]).toEqual({ since: "2026-12-10T10:00:01.006Z", after: "7" });
     expect(cat2.search("pollo").map(f => f.id)).toEqual(["4"]);
     expect(cat2.search("skyr")[0].id).toBe("9");
+  });
+
+  it("un aggiornamento completo che fallisce lascia la copia di prima (revisione ChatGPT 12/12)", async () => {
+    let t = 1_000_000;
+    const base = memoryStore();
+    const first = server([page(foods.slice(0, 3), 1)]);
+    expect(await createCatalog({ store: base, fetchPage: first.fetchPage, now: () => t }).sync()).toBe(true);
+    // Una settimana dopo: riscarico completo, ma il telefono è pieno a metà scrittura.
+    t += FULL_EVERY_MS + 1;
+    const full = { ...base, commit: changes => base.commit(changes, r => { if (r.id === "5") throw new Error("QuotaExceededError"); }) };
+    const second = server([page(foods.slice(3, 6), 2)]);
+    const cat = createCatalog({ store: full, fetchPage: second.fetchPage, now: () => t });
+    expect(await cat.sync()).toBe(false);
+    expect(cat.state().error).toMatch(/Quota/);
+    expect(cat.state().count).toBe(3);
+    // Riaprendo offline c'è ancora la copia vecchia, con il suo cursore.
+    const reopen = createCatalog({ store: base, fetchPage: async () => [], online: () => false });
+    await reopen.load();
+    expect(reopen.state().count).toBe(3);
+    expect(reopen.search("mela")[0].id).toBe("1");
+    expect((await base.all()).map(r => r.id).sort()).toEqual(["1", "2", "3"]);
   });
 
   it("offline non chiama il database e la ricerca resta sulla copia", async () => {
