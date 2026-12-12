@@ -130,6 +130,25 @@ export const previousSets = ({ exercise, workouts, sets, excludeWorkoutId }) => 
   return null;
 };
 
+// Ultima nota scritta sull'esercizio in una seduta completata (Nave 11/12): la stessa riga della scheda,
+// oppure un esercizio con lo stesso nome (la nota è legata alla riga, il nome si ricava dalle serie di quella seduta).
+// Cerca all'indietro anche oltre l'ultima seduta, così una nota di due settimane fa non si perde.
+export const previousNote = ({ exercise, workouts, sets, excludeWorkoutId }) => {
+  const done = doneLogs(workouts).filter(w => w.id !== excludeWorkoutId).reverse();
+  const name = (exercise.name || "").trim().toLowerCase();
+  for (const w of done) {
+    const notes = w.exercise_notes || {};
+    for (const [key, raw] of Object.entries(notes)) {
+      const text = String(raw || "").trim();
+      if (!text) continue;
+      const same = key === exercise.id || (name && sets.some(s => s.workout_id === w.id && s.session_exercise_id === key
+        && (s.exercise_name || "").trim().toLowerCase() === name));
+      if (same) return { text, day: w.performed_on, workoutId: w.id };
+    }
+  }
+  return null;
+};
+
 // Prescrizione della singola serie: i dettagli per serie, se presenti, sostituiscono i valori generali.
 export const setTarget = (exercise, index) => {
   const d = (exercise.set_details || [])[index] || {};

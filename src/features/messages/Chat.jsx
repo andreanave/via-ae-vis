@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/useDraft.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUp, ChevronLeft, Clock, CornerUpLeft, Dumbbell, MessagesSquare, Pin, PinOff, Plus, Send, X } from "lucide-react";
+import { ArrowUp, Check, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck, Clock, CornerUpLeft, Dumbbell, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 import Menu from "../../ui/Menu.jsx";
-import { initials } from "../../lib/format.js";
+import { callName, initials } from "../../lib/format.js";
+import SavedReplies, { mergeReply } from "./SavedReplies.jsx";
+import RecurringMessages, { RecurringIcon } from "./RecurringMessages.jsx";
+import { VoicePlayer, useVoiceRecorder } from "./Voice.jsx";
+import { VOICE_BUCKET, VOICE_MAX_SECONDS, baseMime, canRecord, clock, voiceBody, voicePath, voiceSeconds } from "../../lib/voice.js";
+import { REACTIONS, reactionSummary, searchMessages } from "../../lib/chatTools.js";
 import { useBack } from "../../lib/backNav.js";
 
 const dayLabel = iso => new Date(iso).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
@@ -44,6 +49,14 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const [selected, setSelected] = useState(null);
   const [schedule, setSchedule] = useState(null); // valore datetime-local, o null per inviare subito
   const [, setTick] = useState(0);
+  const [reactions, setReactions] = useState([]);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(false);
+  const [asRequest, setAsRequest] = useState(false); // richiesta con «Fatto» (solo il coach)
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [failedVoice, setFailedVoice] = useState(null);
+  const recorder = useVoiceRecorder();
   const bottom = useRef(null);
   const field = useRef(null);
   const goBack = useBack("/messaggi");
@@ -78,11 +91,12 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     let active = true;
     (async () => {
       const { data: l } = await supabase.from("care_links")
-        .select("id, status, athlete_id, professional_id, athlete:profiles!care_links_athlete_id_fkey(full_name), professional:profiles!care_links_professional_id_fkey(full_name)")
+        .select("id, status, athlete_id, professional_id, athlete:profiles!care_links_athlete_id_fkey(full_name, nickname), professional:profiles!care_links_professional_id_fkey(full_name)")
         .eq("id", linkId).maybeSingle();
       const m = await load();
+      const { data: r } = await supabase.from("message_reactions").select("message_id, profile_id, emoji").eq("care_link_id", linkId);
       if (!active) return;
-      setLink(l || null); setMessages(m);
+      setLink(l || null); setMessages(m); setReactions(r || []);
       markRead();
     })();
     const channel = supabase.channel(`chat-${linkId}`)
@@ -96,6 +110,15 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
           const next = [...list]; next[i] = { ...next[i], ...row }; return next;
         });
         if (payload.eventType === "INSERT" && payload.new.sender_id !== actor.id) markRead();
+      })
+      // Reazioni dell'altra persona in tempo reale (Nave 11/12).
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions", filter: `care_link_id=eq.${linkId}` }, payload => {
+        const row = payload.eventType === "DELETE" ? payload.old : payload.new;
+        if (!row?.message_id) return;
+        setReactions(list => {
+          const rest = list.filter(x => !(x.message_id === row.message_id && x.profile_id === row.profile_id));
+          return payload.eventType === "DELETE" ? rest : [...rest, { message_id: row.message_id, profile_id: row.profile_id, emoji: row.emoji }];
+        });
       })
       .subscribe();
     return () => { active = false; supabase.removeChannel(channel); };
@@ -128,8 +151,10 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       if (!(d.getTime() > Date.now() + 60000)) { setError("Scegli un'ora futura per programmare il messaggio."); return; }
       at = d.toISOString();
     }
-    const extra = { ...(reply ? { reply_to: reply } : {}), ...(kind !== "chat" ? { kind } : {}) };
-    const row = { id: newId(), care_link_id: linkId, sender_id: actor.id, body, created_at: at || new Date().toISOString(), pending: true, kind, reply_to: reply };
+    const request = asRequest && kind === "chat" && !opts.body;
+    const extra = { ...(reply ? { reply_to: reply } : {}), ...(kind !== "chat" ? { kind } : {}), ...(request ? { is_request: true } : {}) };
+    const row = { id: newId(), care_link_id: linkId, sender_id: actor.id, body, created_at: at || new Date().toISOString(), pending: true, kind, reply_to: reply, is_request: request };
+    if (request) setAsRequest(false);
     setMessages(list => [...list, row].sort(byTime)); if (!opts.body) setText(""); setError(""); setSchedule(null);
     if (opts.replyTo === undefined) setReplyTo(null);
     const { error: err } = await supabase.from("messages").insert({ id: row.id, care_link_id: linkId, sender_id: actor.id, body, ...extra, ...(at ? { created_at: at } : {}) });
@@ -142,6 +167,79 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     }
     setMessages(list => list.map(m => (m.id === row.id ? { ...m, pending: false } : m)));
     return true;
+  };
+
+  // Vocale (Nave 11/12): il file va nel bucket privato, poi parte il messaggio con la durata.
+  const sendVoice = async voice => {
+    if (!voice) return;
+    const seconds = voiceSeconds(voice.ms);
+    const id = newId();
+    const path = voicePath(linkId, id, voice.mime);
+    const localUrl = URL.createObjectURL(voice.blob);
+    const reply = replyTo?.id || null;
+    const row = { id, care_link_id: linkId, sender_id: actor.id, body: voiceBody(seconds), created_at: new Date().toISOString(), pending: true, kind: "chat", reply_to: reply, audio_path: path, audio_seconds: seconds, localUrl };
+    setMessages(list => [...list, row].sort(byTime)); setError(""); setFailedVoice(null); setReplyTo(null);
+    const up = await supabase.storage.from(VOICE_BUCKET).upload(path, voice.blob, { contentType: baseMime(voice.mime) });
+    const { error: err } = up.error ? up : await supabase.from("messages").insert({ id, care_link_id: linkId, sender_id: actor.id, body: row.body, audio_path: path, audio_seconds: seconds, ...(reply ? { reply_to: reply } : {}) });
+    if (err) {
+      if (!up.error) await supabase.storage.from(VOICE_BUCKET).remove([path]);
+      setMessages(list => list.filter(m => m.id !== id));
+      setFailedVoice(voice);
+      setError("Vocale non inviato. Controlla la connessione e riprova.");
+      return;
+    }
+    setMessages(list => list.map(m => (m.id === id ? { ...m, pending: false } : m)));
+  };
+  const startVoice = async () => {
+    setError("");
+    try { await recorder.start(); } catch (e) {
+      setError(e?.name === "NotAllowedError" ? "Per i vocali consenti l'uso del microfono (Impostazioni › Safari › Microfono)." : "Non riesco ad accendere il microfono su questo dispositivo.");
+    }
+  };
+
+  // Reazione rapida: toccando la stessa si toglie, un'altra la sostituisce (una a testa).
+  const react = async (m, emoji) => {
+    setSelected(null); setError("");
+    const mine = reactions.find(r => r.message_id === m.id && r.profile_id === actor.id);
+    const before = reactions;
+    const rest = reactions.filter(r => r !== mine);
+    setReactions(mine?.emoji === emoji ? rest : [...rest, { message_id: m.id, profile_id: actor.id, emoji }]);
+    const q = supabase.from("message_reactions");
+    const { error: err } = mine?.emoji === emoji
+      ? await q.delete().eq("message_id", m.id).eq("profile_id", actor.id)
+      : mine
+        ? await q.update({ emoji }).eq("message_id", m.id).eq("profile_id", actor.id)
+        : await q.insert({ message_id: m.id, care_link_id: linkId, emoji });
+    if (err) { setReactions(before); setError("Reazione non salvata. Riprova."); }
+  };
+
+  // «Fatto» dell'atleta su una richiesta del coach; un secondo tocco lo toglie.
+  const markDone = async m => {
+    setError("");
+    const value = m.done_at ? null : new Date().toISOString();
+    setMessages(list => list.map(x => (x.id === m.id ? { ...x, done_at: value } : x)));
+    const { error: err } = await supabase.from("messages").update({ done_at: value }).eq("id", m.id);
+    if (err) {
+      setMessages(list => list.map(x => (x.id === m.id ? { ...x, done_at: m.done_at } : x)));
+      setError("Non sono riuscito a segnarlo. Riprova.");
+    }
+  };
+  const doneWhen = iso => new Date(iso).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(/\./g, "");
+  const requestLine = m => {
+    if (!m.is_request || isFuture(m)) return null;
+    if (m.sender_id === actor.id || readOnly) {
+      return (
+        <span className={`req-state${m.done_at ? " done" : ""}`}>
+          {m.done_at ? <CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" /> : <CircleDashed size={14} strokeWidth={2} aria-hidden="true" />}
+          {m.done_at ? `Fatto · ${doneWhen(m.done_at)}` : "Richiesta in attesa"}
+        </span>
+      );
+    }
+    return (
+      <button type="button" className={`req-done${m.done_at ? " done" : ""}`} aria-pressed={Boolean(m.done_at)} disabled={closed} onClick={() => markDone(m)}>
+        <Check size={18} strokeWidth={2.25} aria-hidden="true" />{m.done_at ? `Fatto · ${doneWhen(m.done_at)}` : "Segna come fatto"}
+      </button>
+    );
   };
 
   const pin = async (m, on) => {
@@ -194,6 +292,14 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     const future = isFuture(m);
     return (
       <div className={`msg-actions${m.sender_id === actor.id ? " mine" : ""}`}>
+        {!future && !closed && (
+          <div className="react-bar" role="group" aria-label="Reazioni rapide">
+            {REACTIONS.map(e => {
+              const on = reactions.some(r => r.message_id === m.id && r.profile_id === actor.id && r.emoji === e.emoji);
+              return <button key={e.emoji} type="button" className="react-btn" aria-pressed={on} aria-label={on ? `Togli ${e.label}` : e.label} onClick={() => react(m, e.emoji)}>{e.emoji}</button>;
+            })}
+          </div>
+        )}
         {!future && !closed && <button type="button" className="btn ghost sm" onClick={() => startReply(m)}><CornerUpLeft size={16} strokeWidth={1.5} aria-hidden="true" />Rispondi</button>}
         {!future && (m.pinned_at
           ? <button type="button" className="btn ghost sm" onClick={() => pin(m, false)}><PinOff size={16} strokeWidth={1.5} aria-hidden="true" />Togli dai fissati</button>
@@ -209,11 +315,32 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     if (!m.reply_to || postIds.has(m.reply_to)) return null;
     return <span className="msg-quote">{q ? q.body : "Messaggio non disponibile"}</span>;
   };
-  const bubble = (m, cls = "") => (
+  const chips = m => {
+    const list = reactionSummary(reactions, m.id, actor.id);
+    if (!list.length) return null;
+    return (
+      <span className="react-chips" aria-label={`Reazioni: ${list.map(x => `${x.emoji}${x.mine ? " tua" : ""}`).join(", ")}`}>
+        {list.map(x => <span key={x.emoji} className={`react-chip${x.mine ? " mine" : ""}`}>{x.emoji}{x.count > 1 ? <span className="num">{x.count}</span> : null}</span>)}
+      </span>
+    );
+  };
+  const toggleSel = m => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id);
+  const bubble = (m, cls = "") => m.audio_path ? (
+    // Vocale: il tasto play sta dentro la bolla, quindi la bolla non può essere un pulsante; si apre il menu toccando lo spazio intorno.
+    <div id={`msg-${m.id}`} role="group" aria-label={`Messaggio vocale di ${clock(m.audio_seconds)}, ${name(m.sender_id)}, ${time(m.created_at)}`}
+      tabIndex={readOnly || m.pending ? undefined : 0} aria-expanded={readOnly || m.pending ? undefined : selected === m.id}
+      className={`msg msg-voice${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${cls}`}
+      onClick={() => toggleSel(m)} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleSel(m); } }}>
+      {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
+      {quote(m)}
+      <VoicePlayer path={m.audio_path} localUrl={m.localUrl} seconds={m.audio_seconds} mine={m.sender_id === actor.id} />
+    </div>
+  ) : (
     <button type="button" id={`msg-${m.id}`} aria-expanded={readOnly || m.pending ? undefined : selected === m.id}
       className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}${cls}`}
       onClick={() => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id)}>
       {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
+      {m.is_request && <span className="msg-req-tag"><ClipboardCheck size={13} strokeWidth={2} aria-hidden="true" />Richiesta</span>}
       {quote(m)}
       <span className="msg-body">{m.body}</span>
       <span className="sr-only">, {name(m.sender_id)}, {time(m.created_at)}</span>
@@ -221,6 +348,19 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   );
   const name = id => (id === actor.id ? "Tu" : other?.full_name || "");
   const otherIsCoach = actor.id === link.athlete_id;
+  const iAmCoach = actor.id === link.professional_id;
+  const athleteName = callName(link.athlete?.full_name, link.athlete?.nickname);
+  const found = searchOpen ? searchMessages(messages.filter(m => m.pending || !isFuture(m) || m.sender_id === actor.id), query) : [];
+  const openFound = m => {
+    const post = m.kind === "post" ? m : messages.find(x => x.id === m.reply_to && x.kind === "post");
+    if (post) { setView("post"); setOpenPost(post.id); } else setView("chat");
+    setSearchOpen(false); setQuery("");
+    setTimeout(() => {
+      const el = document.getElementById(`msg-${m.id}`);
+      el?.scrollIntoView({ block: "center" });
+      el?.classList.remove("flash"); void el?.offsetWidth; el?.classList.add("flash");
+    }, 80);
+  };
   const otherInitials = initials(other?.full_name) || "·";
   // Ultimo messaggio mio già letto: sotto compare «Letto», come su iPhone.
   const lastMine = [...sent].reverse().find(m => m.sender_id === actor.id);
@@ -235,12 +375,39 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
           <span className="chat-head-avatar" aria-hidden="true">{otherInitials}</span>
         </header>
       )}
+      <div className="chat-bar">
       <div role="tablist" className="seg chat-tabs" aria-label="Vista della conversazione">
         <button type="button" role="tab" className="seg-btn" aria-selected={view === "chat"} onClick={() => setView("chat")}>Chat</button>
         <button type="button" role="tab" className="seg-btn" aria-selected={view === "post"} onClick={() => setView("post")}>
           Post{posts.length ? ` · ${posts.length}` : ""}{unreadPosts ? <span className="dot-new" aria-label={`${unreadPosts} con novità`} /> : null}
         </button>
       </div>
+      {/* Ricerca nella conversazione (Nave 11/12): messaggi e post, tocca un risultato per andarci. */}
+      <button type="button" className={`chat-search-btn${searchOpen ? " on" : ""}`} aria-expanded={searchOpen} aria-label={searchOpen ? "Chiudi la ricerca" : "Cerca nella conversazione"}
+        onClick={() => { setSearchOpen(!searchOpen); setQuery(""); }}>
+        {searchOpen ? <X size={20} strokeWidth={2} aria-hidden="true" /> : <Search size={20} strokeWidth={2} aria-hidden="true" />}
+      </button>
+      </div>
+      {searchOpen && (
+        <div className="chat-search">
+          <input className="input ios-search-input" type="search" autoFocus aria-label="Cerca nella conversazione" placeholder="Cerca nei messaggi e nei post"
+            value={query} onChange={e => setQuery(e.target.value)} />
+          {query.trim().length >= 2 && (
+            found.length ? (
+              <ul className="chat-found" aria-label={`${found.length} risultati`}>
+                {found.slice(0, 40).map(({ m, before, match, after }) => (
+                  <li key={m.id}>
+                    <button type="button" onClick={() => openFound(m)}>
+                      <small className="muted">{name(m.sender_id)} · {stampLabel(m.created_at)}{m.kind === "post" ? " · post" : ""}</small>
+                      <span>{before}<mark>{match}</mark>{after}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted chat-found-none">Nessun messaggio con «{query.trim()}».</p>
+          )}
+        </div>
+      )}
 
       {view === "post" && (
         <PostList posts={posts} repliesOf={repliesOf} openPost={openPost} setOpenPost={setOpenPost} name={name}
@@ -279,6 +446,8 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
                 {!mine && <span className={`msg-avatar${joinNext ? " ghost" : ""}`} aria-hidden="true">{joinNext ? "" : otherInitials}</span>}
                 {bubble(m, cls)}
               </div>
+              {chips(m)}
+              {requestLine(m)}
               {selected === m.id && <span className="msg-time num">{time(m.created_at)}{mine && m.read_at ? " · letto" : ""}</span>}
               {actions(m)}
               {status && <span className="msg-status">{status}</span>}
@@ -291,7 +460,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
             {scheduled.map(m => (
               <div key={m.id} className="msg-wrap mine group-end">
                 <div className="msg-row">{bubble(m)}</div>
-                <span className="msg-status">Parte {when(m.created_at)}</span>
+                <span className="msg-status">Parte {when(m.created_at)}{m.is_request ? " · richiesta" : ""}</span>
                 {actions(m)}
               </div>
             ))}
@@ -302,13 +471,41 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       </>)}
       {error && <div className="notice error" role="alert">{error}</div>}
       {closed && <div className="notice">Il collegamento è chiuso: puoi leggere i messaggi ma non scriverne di nuovi.</div>}
-      {view === "chat" && !readOnly && !closed && (
+      {failedVoice && (
+        <div className="notice voice-retry">
+          <span>Il vocale non è partito.</span>
+          <button type="button" className="btn sm" onClick={() => sendVoice(failedVoice)}>Riprova</button>
+          <button type="button" className="btn ghost sm" onClick={() => { setFailedVoice(null); setError(""); }}>Elimina</button>
+        </div>
+      )}
+      {view === "chat" && !readOnly && !closed && recorder.state === "recording" && (
+        // Registrazione in corso: cestino, tempo che scorre, invio.
+        <div className="composer chat-composer voice-recording" role="group" aria-label="Registrazione del vocale">
+          <button type="button" className="composer-round" aria-label="Elimina il vocale" onClick={recorder.cancel}><Trash2 size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+          <div className="composer-field voice-live" role="timer" aria-live="off">
+            <span className="rec-dot" aria-hidden="true" />
+            <span className="num">{clock(recorder.elapsed)}</span>
+            <span className="muted">{recorder.limitReached ? `Massimo ${clock(VOICE_MAX_SECONDS)}: invialo` : "Registrazione…"}</span>
+          </div>
+          <button type="button" className="composer-round send ready" aria-label="Invia il vocale" onClick={async () => sendVoice(await recorder.stop())}>
+            <ArrowUp size={20} strokeWidth={2.25} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {view === "chat" && !readOnly && !closed && recorder.state !== "recording" && (
         <form onSubmit={send} className="composer chat-composer">
           {replyTo && (
             <div className="reply-row">
               <CornerUpLeft size={16} strokeWidth={1.5} aria-hidden="true" />
               <span><small className="muted">Rispondi a {name(replyTo.sender_id)}</small>{replyTo.body}</span>
               <button type="button" className="icon-btn" aria-label="Annulla la risposta" onClick={() => setReplyTo(null)}><X size={18} strokeWidth={1.5} /></button>
+            </div>
+          )}
+          {asRequest && (
+            <div className="schedule-row request-row">
+              <ClipboardCheck size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span>Richiesta: l'atleta la conferma con «Fatto» e tu vedi quando.</span>
+              <button type="button" className="btn ghost sm" onClick={() => setAsRequest(false)}>Togli</button>
             </div>
           )}
           {schedule !== null && (
@@ -319,19 +516,36 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
               <button type="button" className="btn ghost sm" onClick={() => setSchedule(null)}>Subito</button>
             </div>
           )}
-          <Menu label="Altro" icon={Plus} buttonClass={`composer-round${schedule !== null ? " on" : ""}`} items={[
+          <Menu label="Altro" icon={Plus} buttonClass={`composer-round${schedule !== null || asRequest ? " on" : ""}`} items={[
             { label: schedule === null ? "Programma l'invio" : "Invia subito", hint: schedule === null ? "Parte all'ora che scegli" : null, icon: Clock, onSelect: () => setSchedule(schedule === null ? tomorrowAt8() : null) },
             { label: "Nuovo post", hint: "Un argomento con il suo filo di risposte", icon: MessagesSquare, onSelect: () => setView("post") },
+            ...(iAmCoach ? [
+              { label: asRequest ? "Messaggio normale" : "Richiesta con «Fatto»", hint: asRequest ? null : "Foto, misure, video, report: vedi chi ha risposto", icon: ClipboardCheck, onSelect: () => setAsRequest(!asRequest) },
+              { label: "Risposte salvate", hint: "I testi che scrivi più spesso", icon: MessageSquareText, onSelect: () => setSavedOpen(true) },
+              { label: "Messaggi ricorrenti", hint: "Es. richiesta del report ogni lunedì", icon: RecurringIcon, onSelect: () => setRecurringOpen(true) },
+            ] : []),
           ]} />
           <div className="composer-field">
             <textarea ref={field} id={`composer-${linkId}`} className="input" aria-label="Scrivi un messaggio" placeholder={schedule !== null ? "Messaggio da programmare" : "Messaggio…"} rows={1} value={text}
               onChange={e => setText(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(e); } }} />
           </div>
-          <button className={`composer-round send${text.trim() ? " ready" : ""}`} type="submit" disabled={!text.trim()} aria-label={schedule !== null ? "Programma" : "Invia"}>
-            {schedule !== null ? <Clock size={20} strokeWidth={2} aria-hidden="true" /> : <ArrowUp size={20} strokeWidth={2.25} aria-hidden="true" />}
-          </button>
+          {/* Campo vuoto: al posto dell'invio c'è il microfono, come su WhatsApp e iMessage. */}
+          {!text.trim() && schedule === null && canRecord() ? (
+            <button type="button" className="composer-round mic" aria-label="Registra un vocale" onClick={startVoice}>
+              <Mic size={20} strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : (
+            <button className={`composer-round send${text.trim() ? " ready" : ""}`} type="submit" disabled={!text.trim()} aria-label={schedule !== null ? "Programma" : "Invia"}>
+              {schedule !== null ? <Clock size={20} strokeWidth={2} aria-hidden="true" /> : <ArrowUp size={20} strokeWidth={2.25} aria-hidden="true" />}
+            </button>
+          )}
         </form>
+      )}
+      {iAmCoach && <RecurringMessages open={recurringOpen} onClose={() => setRecurringOpen(false)} linkId={linkId} athleteName={athleteName} />}
+      {iAmCoach && (
+        <SavedReplies open={savedOpen} onClose={() => setSavedOpen(false)} draft={text} athleteName={athleteName}
+          onPick={t => { setText(mergeReply(text, t)); setSavedOpen(false); setTimeout(() => field.current?.focus(), 0); }} />
       )}
     </section>
   );
