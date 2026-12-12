@@ -71,12 +71,12 @@ export default function FieldInput({ field, value, onChange, id, invalid, descri
     <div className={`num-field${fine ? " stepper" : ""}`}>
       {fine && <button type="button" className="step-btn" aria-label={`Meno ${String(field.step).replace(".", ",")} ${field.unit || ""}`}
         disabled={empty && STEP_START[field.key] === undefined} onClick={() => stepBy(-1)}>−</button>}
-      <input id={id} className="input num" inputMode="decimal" autoComplete="off" readOnly={readOnly}
+      <input id={id} className="input num" inputMode="decimal" autoComplete="off" readOnly={readOnly} placeholder="—"
         aria-invalid={invalid || undefined} aria-describedby={describedBy}
         value={typeof value === "number" ? String(value).replace(".", ",") : value ?? ""} onChange={e => onChange(e.target.value)} />
+      {field.unit && <span className="muted unit">{field.unit}</span>}
       {fine && <button type="button" className="step-btn" aria-label={`Più ${String(field.step).replace(".", ",")} ${field.unit || ""}`}
         disabled={empty && STEP_START[field.key] === undefined} onClick={() => stepBy(1)}>+</button>}
-      {field.unit && <span className="muted unit">{field.unit}</span>}
     </div>
   );
 }
@@ -97,11 +97,11 @@ function DurationInput({ id, value, onChange, readOnly, invalid, describedBy }) 
   return (
     <div className="num-field stepper duration">
       {!readOnly && <button type="button" className="step-btn" aria-label="Meno 15 minuti" onClick={() => step(-1)}>−</button>}
-      <input id={id} className="input num" inputMode="numeric" autoComplete="off" readOnly={readOnly} aria-label="Ore"
+      <input id={id} className="input num" inputMode="numeric" autoComplete="off" readOnly={readOnly} aria-label="Ore" placeholder="0"
         aria-invalid={invalid || undefined} aria-describedby={describedBy} value={h}
         onChange={e => emit(clean(e.target.value), m)} />
       <span className="muted unit">h</span>
-      <input className="input num" inputMode="numeric" autoComplete="off" readOnly={readOnly} aria-label="Minuti" value={m}
+      <input className="input num" inputMode="numeric" autoComplete="off" readOnly={readOnly} aria-label="Minuti" placeholder="00" value={m}
         onChange={e => { const t = clean(e.target.value); emit(h, t === "" ? "" : Math.min(59, Number(t))); }} />
       <span className="muted unit">min</span>
       {!readOnly && <button type="button" className="step-btn" aria-label="Più 15 minuti" onClick={() => step(1)}>+</button>}

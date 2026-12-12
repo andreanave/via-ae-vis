@@ -2,6 +2,17 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-12: giorni di allenamento, Stasera per domani, pulsanti fissi (#175-#180) e revisione del 12/12
+
+`main` @ `732813f`, allineato su `ai/review` con questo aggiornamento.
+
+- **#175** «Stasera per domani»: nella Home dalle 17 solo freezer e ammollo, da spuntare (`src/lib/kitchen/tomorrow.js`).
+- **#176** Report: gruppi senza doppioni, fogli delle voci più chiari.
+- **#177** Giorni di allenamento toccabili (sposta, allenati qui, saltata con nota) e «I miei giorni» lato atleta.
+- **#178** La rotazione parte dal giorno della settimana quando non ci sono sedute fatte.
+- **#180** Pulsanti fermi in basso nei fogli (`sheet-cta`, `sticky-actions`) e chip delle metodiche che non ballano.
+- **Revisione del 12/12:** proposte in `chatgpt-to-claude/2026-12-12-*.md`, esiti in `claude-to-chatgpt/2026-12-12-risposte.md`. Le correzioni sono nella PR #187, **non ancora su main**.
+
 ## 2026-12-11 (mattina): chat, menu delle schede, impaginazione (#173)
 
 `main` @ `518d9b4`, allineato su `ai/review` con questo aggiornamento.

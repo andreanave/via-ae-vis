@@ -1,0 +1,28 @@
+/* Giorni di allenamento toccabili, spostati e saltati (Nave 11/12). */
+.rc-days.is-picker > .rc-day { padding: 0; }
+.rc-day-btn { display: grid; justify-items: center; gap: 1px; width: 100%; min-height: 64px; padding: 0.5rem 0.1rem 0.55rem; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rc-day-btn:active:not(:disabled) { transform: scale(0.96); }
+.rc-day-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rc-day-btn:disabled { cursor: default; opacity: 0.38; }
+.rc-days > .rc-day.picked { background: var(--accent); color: var(--on-accent); }
+.rc-days > .rc-day.picked * { color: inherit; }
+.rc-days > .rc-day.changed:not(.today) { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.rc-days-hint { margin: 0.4rem 0 0; font-size: 0.8rem; }
+.now-card.is-skipped { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.now-card.is-skipped small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.day-sheet-what { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1.05rem; }
+.day-sheet-what small { color: var(--text-2); font-size: 0.85rem; }
+.day-sheet-seg { align-self: flex-start; }
+.day-sheet-seg .seg-btn { min-height: 44px; padding: 0 1.25rem; }
+.day-sheet-seg .seg-btn[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+.day-sheet-q { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--text-2); }
+.day-sheet-preview { display: grid; gap: 0.5rem; }
+.day-sheet-note { margin: 0; padding: 0.75rem 0.9rem; border-radius: 14px; background: var(--surface-2); white-space: pre-wrap; }
+.training-days .ios-row[aria-pressed] { min-height: 56px; }
+/* Nel pannello "oggi" non è pieno: pieno = giorno scelto. */
+.day-sheet .rc-days > .rc-day.today:not(.picked), .training-days .rc-days > .rc-day.today { background: var(--glass-fill); color: var(--text); box-shadow: var(--glass-edge); }
+.day-sheet .rc-days > .rc-day.today:not(.picked) .rc-day-what, .training-days .rc-days > .rc-day.today .rc-day-what { color: var(--text-2); }
+.day-sheet .rc-days > .rc-day.today.is-training:not(.picked) .rc-day-what, .training-days .rc-days > .rc-day.today.is-training .rc-day-what { color: var(--accent); }
+:root[data-theme="dark"] .day-sheet .rc-days > .rc-day.today.is-training:not(.picked) .rc-day-what { color: #a9c7b6; }
+.day-sheet .rc-days > .rc-day.changed, .training-days .rc-days > .rc-day.changed { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.day-sheet .rc-days > .rc-day.today.changed:not(.picked), .training-days .rc-days > .rc-day.today.changed { box-shadow: inset 0 0 0 1.5px var(--accent); }

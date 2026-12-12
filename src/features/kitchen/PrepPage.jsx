@@ -191,7 +191,7 @@ function SavedPrep({ id, k, actor }) {
           </li>
         ))}
       </ul>
-      {status.freeze.length > 0 && <p className="hint">Congela subito i contenitori segnati: tirali fuori la sera prima, te lo ricordo in "Stasera per domani".</p>}
+      {status.freeze.length > 0 && <p className="hint">Congela subito i contenitori segnati: tirali fuori la sera prima, la sera prima te lo ricordo nella Home, tra le cose da fare.</p>}
 
       <Sheet open={Boolean(weigh)} onClose={() => setWeigh(null)} title={weigh ? `Peso cotto · ${weigh.name}` : ""}>
         {weigh && (

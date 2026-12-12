@@ -21,6 +21,7 @@ import TrainingHome from "../features/training/TrainingHome.jsx";
 import GymSession from "../features/training/GymSession.jsx";
 import MyWorkouts from "../features/training/MyWorkouts.jsx";
 import MonthReport from "../features/training/MonthReport.jsx";
+import TrainingDays from "../features/training/TrainingDays.jsx";
 const DigestPage = lazy(() => import("../features/coach/DigestPage.jsx"));
 import WorkoutRecap from "../features/training/WorkoutRecap.jsx";
 import WorkoutLog from "../features/training/WorkoutLog.jsx";
@@ -78,6 +79,7 @@ function Routed() {
         <Route path="/allenamento/riepilogo/:workoutId" element={<WorkoutRecap />} />
         <Route path="/allenamento/storico" element={<MyWorkouts />} />
         <Route path="/allenamento/mese" element={<MonthReport />} />
+        <Route path="/allenamento/giorni" element={<TrainingDays />} />
         <Route path="/allenamento/registro/:workoutId" element={<WorkoutLog />} />
         <Route path="/messaggi" element={<Conversations />} />
         <Route path="/messaggi/:linkId" element={<Chat />} />
