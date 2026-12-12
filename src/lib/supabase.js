@@ -9,12 +9,18 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 // Il blocco sta qui, nel client, così vale anche per le schermate che non controllano actor.assisting.
 let readOnly = false;
 export const setReadOnly = value => { readOnly = Boolean(value); };
+// Chi sta guardando il master in assistenza: serve alle poche RPC che dipendono da auth.uid() (es. le community),
+// che il client ricostruisce dalle tabelle che il master legge.
+let viewAsId = null;
+export const setAssistTarget = id => { viewAsId = id || null; };
+export const assistTarget = () => viewAsId;
 export const isReadOnly = () => readOnly;
 
 // Funzioni del database che leggono soltanto: restano permesse anche in assistenza.
 export const READ_RPCS = new Set([
   "search_foods", "catalog_changes", "brand_for", "invite_brand", "invite_preview",
   "master_people", "master_connections", "master_system_status",
+  "community_members", "my_communities",
 ]);
 
 export const READ_ONLY_ERROR = { code: "read_only", message: "Modalità assistenza: sola lettura." };

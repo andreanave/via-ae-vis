@@ -1,4 +1,4 @@
-import { supabase } from "../../lib/supabase.js";
+import { assistTarget, supabase } from "../../lib/supabase.js";
 import { shrinkImage } from "../../lib/labelPhoto.js";
 
 // Community dello studio: canale dello studio (post e foto del coach, commenti e 💪 degli iscritti).
@@ -6,7 +6,36 @@ import { shrinkImage } from "../../lib/labelPhoto.js";
 
 export const LEVEL_LABELS = { off: "Non iscritto", on: "Iscritto", post: "Pubblica", member: "Iscritto", poster: "Pubblica", staff: "Coach" };
 
+// Stessa regola di community_level nel database: staff (coach dello studio), poster, member.
+// Il master in "Vedi come" non è dentro la community: la si ricostruisce per la persona che sta guardando.
+export function communitiesFor(who, { studios = [], members = [], links = [], profiles = [] } = {}) {
+  const role = id => profiles.find(p => p.id === id)?.role;
+  const studioOf = pro => members.filter(m => m.profile_id === pro)
+    .sort((a, b) => (b.role === "owner") - (a.role === "owner") || String(a.studio_id).localeCompare(String(b.studio_id)))[0]?.studio_id || null;
+  const level = sid => {
+    if (role(who) === "professional" && members.some(m => m.studio_id === sid && m.profile_id === who)) return "staff";
+    const mine = links.filter(l => l.athlete_id === who && l.status === "active" && (l.studio_id || studioOf(l.professional_id)) === sid);
+    if (mine.some(l => l.community === "post")) return "poster";
+    if (mine.some(l => l.community === "on")) return "member";
+    return null;
+  };
+  return studios.map(s => ({ studio_id: s.id, name: s.name, level: level(s.id) })).filter(s => s.level)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function myCommunities() {
+  const who = assistTarget();
+  if (who) {
+    const [s, m, l, p] = await Promise.all([
+      supabase.from("studios").select("id, name"),
+      supabase.from("studio_members").select("studio_id, profile_id, role"),
+      supabase.from("care_links").select("athlete_id, professional_id, studio_id, status, community").eq("status", "active"),
+      supabase.from("profiles").select("id, role").eq("id", who),
+    ]);
+    const err = [s, m, l, p].find(r => r.error);
+    if (err) throw err.error;
+    return communitiesFor(who, { studios: s.data, members: m.data, links: l.data, profiles: p.data });
+  }
   const { data, error } = await supabase.rpc("my_communities");
   if (error) throw error;
   return data || [];
