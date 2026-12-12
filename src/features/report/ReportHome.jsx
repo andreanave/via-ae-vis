@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Moon, Sunrise, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
@@ -37,7 +37,7 @@ export function splitLabel(label = "") {
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
 
 // Pannello di una voce: numero (una volta al giorno) o note (quante se ne vuole, con l'ora).
-function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onSkip }) {
+function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onSkip, onPrev, onJump }) {
   const field = item?.field;
   const multi = isMulti(field);
   const [value, setVal] = useState("");
@@ -68,12 +68,28 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
   return (
     <Sheet open onClose={onClose} title={field.label}>
       <div className="stack day-field-sheet">
+        {/* Check-in a passi (Nave 12/12: «poco intuitivo il passaggio da una voce all'altra»): un segmento per voce,
+            pieno se ha già una risposta, toccabile per saltare lì; Indietro torna alla voce prima. */}
         {step && (
-          <div className="flow-step" aria-label={`${step.label}: voce ${step.index} di ${step.total}`}>
-            <span>{step.label} · <span className="num">{step.index} di {step.total}</span></span>
-            <span className="flow-bar" aria-hidden="true"><span style={{ width: `${(step.index / step.total) * 100}%` }} /></span>
+          <div className="flow-step v2">
+            <div className="flow-step-top">
+              {step.index > 1
+                ? <button type="button" className="flow-prev" onClick={onPrev}><ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />{step.prevLabel}</button>
+                : <span />}
+              <span className="flow-count">{step.label} · <span className="num">{step.index}/{step.total}</span></span>
+            </div>
+            <ol className="flow-dots" aria-label={`${step.label}: voce ${step.index} di ${step.total}`}>
+              {step.items.map((it, i) => (
+                <li key={it.key}>
+                  <button type="button" className={`${it.filled ? "filled" : ""}${i + 1 === step.index ? " here" : ""}`}
+                    aria-label={`${it.label}${it.filled ? ", compilata" : ""}`} aria-current={i + 1 === step.index ? "step" : undefined}
+                    onClick={() => onJump(it.key)} />
+                </li>
+              ))}
+            </ol>
           </div>
         )}
+        <div className="flow-pane" key={item.key} data-dir={step?.dir || undefined}>
         {item.optional && <span className="opt-badge">Facoltativa{step && !readOnly ? " · puoi saltarla" : ""}</span>}
         {field.hint && <p className="muted hint" style={{ margin: 0 }}>{field.hint}</p>}
         {multi ? (
@@ -115,11 +131,12 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
               {current?.source === "health" && <span className="muted hint">Da Salute{current.edited ? " · modificato a mano" : ""}</span>}
               {error && <span className="error">{error}</span>}
             </div>
-            {!readOnly && <button type="button" className="btn lg block" onClick={saveSingle}>{step ? (step.index < step.total ? "Salva e continua" : "Salva e chiudi") : "Salva"}</button>}
-            {!readOnly && step && <button type="button" className="btn ghost block" onClick={onSkip}>{step.index < step.total ? "Salta questa voce" : "Chiudi"}</button>}
+            {!readOnly && <button type="button" className="btn lg block" onClick={saveSingle}>{step ? (step.index < step.total ? <>Avanti<ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" /></> : "Salva e finisci") : "Salva"}</button>}
+            {!readOnly && step && <button type="button" className="btn ghost block" onClick={onSkip}>{step.index < step.total ? (current ? "Avanti senza cambiare" : "Salta per ora") : "Chiudi"}</button>}
             {!readOnly && !step && current && <button type="button" className="btn ghost block" onClick={() => onSave(() => null, true)}>Togli la risposta</button>}
           </>
         )}
+        </div>
       </div>
     </Sheet>
   );
@@ -180,9 +197,20 @@ export default function ReportHome() {
     if (!flow) { setOpenKey(null); return; }
     const i = flow.keys.indexOf(after);
     const next = flow.keys.slice(i + 1).find(k => k !== justSaved && emptyOf(fields.find(f => f.key === k)));
+    setFlowDir("next");
     if (next) setOpenKey(next);
-    else { setOpenKey(null); setFlow(null); setSaveState(s => s || "saved"); }
+    else { setOpenKey(null); setFlow(null); setSaveState(s => s || "saved"); setFinished(flow.moment); }
   };
+  const prevInFlow = at => {
+    if (!flow) return;
+    const i = flow.keys.indexOf(at);
+    if (i > 0) { setFlowDir("prev"); setOpenKey(flow.keys[i - 1]); }
+  };
+  const jumpInFlow = (at, to) => { if (!flow || at === to) return; setFlowDir(flow.keys.indexOf(to) < flow.keys.indexOf(at) ? "prev" : "next"); setOpenKey(to); };
+  // Momento appena finito: la sua scheda lo dice per qualche secondo («Mattino fatto»).
+  const [finished, setFinished] = useState(null);
+  const [flowDir, setFlowDir] = useState(null);
+  useEffect(() => { if (!finished) return undefined; const t = setTimeout(() => setFinished(null), 4000); return () => clearTimeout(t); }, [finished]);
   const closeSheet = () => { setOpenKey(null); setFlow(null); };
   // Dalle notifiche dei promemoria (Nave 10/12): ?flusso=sera|mattina apre le voci una dopo l'altra;
   // ?giorno=AAAA-MM-GG prima sceglie il giorno (il check-out di ieri dalla notifica del mattino).
@@ -272,43 +300,56 @@ export default function ReportHome() {
               </span>
             </div>
             {fields.length === 0 && <p className="muted" style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p>}
-            {(() => {
-              // Richiamo alla prima voce vuota del momento giusto (mattina prima delle 14, poi fine giornata).
-              const empty = fields.filter(f => !f.optional && !shortValue(f.field, cellOf(dayRows, f.key, f.moment)));
-              if (!empty.length || readOnly) return null;
+            {/* Lista rifatta (Nave 12/12): una scheda per momento, con quante voci mancano e un pulsante solo per
+                compilarle in fila; sotto le voci, toccabili una per una. */}
+            {["morning", "evening"].map(moment => {
+              const list = fields.filter(f => f.moment === moment);
+              if (!list.length) return null;
+              const mp = dayProgress(data.config, dayRows, moment);
+              const firstEmpty = list.find(f => !f.optional && emptyOf(f)) || list.find(f => emptyOf(f));
               const late = day < today || new Date().getHours() >= 14;
-              const first = empty.find(f => late || f.moment === "morning") || empty[0];
+              const suggested = !mp.done && (moment === "evening" ? late : !late || fields.every(f => f.moment !== "evening"));
+              const Icon = moment === "morning" ? Sunrise : Moon;
               return (
-                <button type="button" className="day-missing v2" onClick={() => startFlow(first.moment, first.key)}>
-                  <span className="day-missing-count num" aria-hidden="true">{empty.length}</span>
-                  <span className="day-missing-text">
-                    <small>{empty.length === 1 ? "Manca una voce" : `Mancano ${empty.length} voci`} · inizia da</small>
-                    <strong>{splitLabel(first.field.label)[0]}</strong>
-                  </span>
-                  <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
-                </button>
-              );
-            })()}
-            <ul className="ios-group day-fields">
-              {fields.map((f, i) => {
-                const c = cellOf(dayRows, f.key, f.moment);
-                const shown = shortValue(f.field, c, formatNumber);
-                const newMoment = f.moment !== fields[i - 1]?.moment;
-                const groupTitle = newMoment || f.field.group !== fields[i - 1]?.field.group ? GROUP_LABELS[f.field.group] : null;
-                return (
-                  <li key={f.key} className="day-field-li">
-                    {newMoment && <span className="day-moment">{MOMENT_TITLES[f.moment]}</span>}
-                    {groupTitle && <span className="day-group">{groupTitle}</span>}
-                    <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => setOpenKey(f.key)}>
-                      <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
-                      <span className="day-field-label">{splitLabel(f.field.label)[0]}{(splitLabel(f.field.label)[1] || isMulti(f.field)) && <small>{[splitLabel(f.field.label)[1], isMulti(f.field) && "Facoltativa, anche più volte"].filter(Boolean).join(" · ")}</small>}</span>
-                      <span className={`day-field-value${shown ? "" : " empty"}`}>{shown || (isMulti(f.field) ? "Scrivi" : "Aggiungi")}</span>
-                      <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                <section key={moment} className={`ck-moment${mp.done ? " done" : ""}${suggested ? " now" : ""}`} aria-label={MOMENT_TITLES[moment]}>
+                  <div className="ck-moment-head">
+                    <span className="ck-moment-icon" aria-hidden="true"><Icon size={20} strokeWidth={1.75} /></span>
+                    <span className="ck-moment-title">
+                      <strong>{MOMENT_TITLES[moment]}</strong>
+                      <small>{finished === moment ? "Fatto, grazie!" : mp.done ? "Tutto compilato" : mp.total ? `${mp.answered} di ${mp.total} voci` : "Solo voci facoltative"}{moment === "evening" && !mp.done ? " · anche prima di dormire" : ""}</small>
+                    </span>
+                    <span className="ck-moment-ring num" style={{ "--p": `${mp.total ? (mp.answered / mp.total) * 100 : 100}%` }} aria-hidden="true">
+                      {mp.done ? <Check size={16} strokeWidth={3} /> : mp.total - mp.answered}
+                    </span>
+                  </div>
+                  {!readOnly && !mp.done && firstEmpty && (
+                    <button type="button" className={`btn block ck-moment-go${suggested ? "" : " secondary"}`} onClick={() => startFlow(moment, firstEmpty.key)}>
+                      {mp.answered ? (moment === "morning" ? "Continua il mattino" : "Continua la fine giornata") : moment === "morning" ? "Compila il mattino" : "Compila la fine giornata"}
+                      <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
+                  )}
+                  <ul className="ios-group day-fields">
+                    {list.map((f, i) => {
+                      const c = cellOf(dayRows, f.key, f.moment);
+                      const shown = shortValue(f.field, c, formatNumber);
+                      const groupTitle = i === 0 || f.field.group !== list[i - 1]?.field.group ? GROUP_LABELS[f.field.group] : null;
+                      const [main, sub] = splitLabel(f.field.label);
+                      return (
+                        <li key={f.key} className="day-field-li">
+                          {groupTitle && <span className="day-group">{groupTitle}</span>}
+                          <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => setOpenKey(f.key)}>
+                            <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
+                            <span className="day-field-label">{main}{(sub || isMulti(f.field)) && <small>{[sub, isMulti(f.field) && "Facoltativa"].filter(Boolean).join(" · ")}</small>}</span>
+                            <span className={`day-field-value${shown ? "" : " empty"}`}>{shown || (isMulti(f.field) ? "Scrivi" : "Aggiungi")}</span>
+                            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
           </section>
         )}
 
@@ -358,8 +399,12 @@ export default function ReportHome() {
       {openItem && (
         <FieldSheet item={openItem} current={cellOf(dayRows, openItem.key, openItem.moment)} readOnly={readOnly}
           onSave={(c, close) => save(openItem, c, close)} onClose={closeSheet}
-          step={flow && flow.keys.includes(openItem.key) ? { label: MOMENT_TITLES[flow.moment], index: flow.keys.indexOf(openItem.key) + 1, total: flow.keys.length } : null}
-          onSkip={() => nextInFlow(openItem.key)} />
+          step={flow && flow.keys.includes(openItem.key) ? (() => {
+            const idx = flow.keys.indexOf(openItem.key);
+            const items = flow.keys.map(k => { const f = fields.find(x => x.key === k); return { key: k, label: splitLabel(f.field.label)[0], filled: !emptyOf(f) }; });
+            return { label: MOMENT_TITLES[flow.moment], index: idx + 1, total: flow.keys.length, items, dir: flowDir, prevLabel: idx > 0 ? items[idx - 1].label : "" };
+          })() : null}
+          onSkip={() => nextInFlow(openItem.key)} onPrev={() => prevInFlow(openItem.key)} onJump={k => jumpInFlow(openItem.key, k)} />
       )}
 
     </section>

@@ -10,7 +10,8 @@ export const CHECKIN_FIELDS = [
   { key: "sleep_notes", label: "Note sul sonno", type: "text", agg: "none", group: "sleep", placeholder: "Es. svegliato due volte, crampi", moments: ["morning", "weekly"] },
   { key: "energy", label: "Energia al risveglio", type: "scale", min: 1, max: 10, lowLabel: "Nessuna", highLabel: "Massima", agg: "avg", group: "body", moments: ["morning", "evening", "weekly"] },
   { key: "weight", label: "Peso al risveglio", type: "number", unit: "kg", step: 0.1, min: 20, max: 300, agg: "avg", countLabel: "pesate", group: "body", moments: ["morning", "weekly"] },
-  { key: "bristol", label: "Evacuazioni (scala di Bristol)", type: "bristol", min: 1, max: 7, agg: "avg", countLabel: "evacuazioni", group: "gut", moments: ["morning", "evening", "weekly"] },
+  // Evacuazioni solo a fine giornata (Nave 12/12): al mattino non si sa ancora, e si segna la sera se sei andato in bagno.
+  { key: "bristol", label: "Evacuazioni (scala di Bristol)", type: "bristol", min: 1, max: 7, agg: "avg", countLabel: "evacuazioni", group: "gut", moments: ["evening", "weekly"] },
   { key: "bowel_frequency", label: "Evacuazioni al giorno", type: "number", unit: "volte", step: 1, min: 0, max: 10, agg: "avg", group: "gut", moments: ["evening", "weekly"] },
   { key: "gi_issues", label: "Disturbi gastrointestinali", type: "text", agg: "none", group: "gut", moments: ["evening", "weekly"] },
   { key: "gut_notes", label: "Note sull'intestino", type: "text", agg: "none", group: "gut", placeholder: "Es. gonfiore dopo cena", moments: ["morning", "evening", "weekly"] },
@@ -64,8 +65,8 @@ export const WEEKDAYS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giove
 
 // Configurazione di partenza, ispirata al modulo Google usato oggi dal coach.
 export const DEFAULT_CONFIG = {
-  morning: ["sleep_hours", "sleep_quality", "sleep_notes", "energy", "weight", "bristol"],
-  evening: ["steps", "stress", "fatigue", "hunger", "food_focus", "training_enjoyment", "gut_notes", "nutrition_notes"],
+  morning: ["sleep_hours", "sleep_quality", "sleep_notes", "energy", "weight"],
+  evening: ["bristol", "steps", "stress", "fatigue", "hunger", "food_focus", "training_enjoyment", "gut_notes", "nutrition_notes"],
   weekly: [
     { key: "weight", required: true, locked: false },
     { key: "sleep_hours", required: true, locked: false },
@@ -84,9 +85,11 @@ export const DEFAULT_CONFIG = {
 
 // Il settimanale chiede anche i campi giornalieri? No: chiede solo quelli in config.weekly.
 // I giornalieri servono a proporre il valore settimanale.
+// Le voci messe al mattino che ora si chiedono solo la sera (evacuazioni) passano alla fine giornata, in testa.
+const movedToEvening = config => (config.morning || []).filter(k => FIELD_BY_KEY[k] && !FIELD_BY_KEY[k].moments.includes("morning") && FIELD_BY_KEY[k].moments.includes("evening"));
 export const normalizeConfig = (config = {}) => ({
   morning: (config.morning || []).filter(k => FIELD_BY_KEY[k]?.moments.includes("morning")),
-  evening: (config.evening || []).filter(k => FIELD_BY_KEY[k]?.moments.includes("evening")),
+  evening: [...new Set([...movedToEvening(config), ...(config.evening || [])])].filter(k => FIELD_BY_KEY[k]?.moments.includes("evening")),
   weekly: (config.weekly || []).filter(w => FIELD_BY_KEY[w.key]),
   weekday: Number.isInteger(config.weekday) ? config.weekday : 0,
 });

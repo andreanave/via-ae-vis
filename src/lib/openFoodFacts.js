@@ -10,6 +10,9 @@ const FIELDS = "code,product_name,product_name_it,brands,quantity,serving_size,s
 export const OFF_ATTRIBUTION = "Open Food Facts, licenza ODbL";
 
 export const isBarcode = text => /^\d{8,14}$/.test(String(text ?? "").trim());
+// Codice farmaceutico (integratori, «A» + 9 cifre): è un codice prodotto, ma Open Food Facts non lo conosce.
+export const isPharmaCode = text => /^A\d{9}$/i.test(String(text ?? "").trim());
+export const isProductCode = text => isBarcode(text) || isPharmaCode(text);
 
 const ALLERGENS = {
   gluten: "glutine", milk: "latte", eggs: "uova", nuts: "frutta a guscio", peanuts: "arachidi", soybeans: "soia",

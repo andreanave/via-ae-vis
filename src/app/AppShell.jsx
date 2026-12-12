@@ -7,6 +7,7 @@ import { useSwipe } from "../ui/useSwipe.js";
 import "../styles/navigazione-1012.css";
 import "../styles/giorni-1112.css";
 import "../styles/eta-piani-1112.css";
+import "../styles/correzioni-1212.css";
 import { SectionNavContext } from "./sectionNav.jsx";
 import { ATHLETE_SECTIONS, navKind, readActiveWorkout, sectionsFor, tabOf } from "./sections.js";
 import BrandMark from "../ui/BrandMark.jsx";
@@ -24,6 +25,7 @@ import { setStudioAccent } from "../ui/theme.js";
 import ThemePicker from "../ui/ThemePicker.jsx";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
+import { backIsParent, historyIdx, parentOf, previousPath, recordHistory } from "../lib/backNav.js";
 import { useCatalogSync } from "../lib/useCatalogSync.js";
 import WhatsNew from "../features/athlete/WhatsNew.jsx";
 
@@ -75,7 +77,12 @@ export default function AppShell() {
   useSwipe(mainRef, {
     onLeft: () => goTab(1),
     onRight: () => goTab(-1),
-    onEdgeBack: () => { if (!TAB_ROOTS.includes(pathname) && window.history.length > 1) navigate(-1); },
+    // Dal bordo sinistro: la schermata di sopra (Nave 12/12), come il pulsante Indietro in alto.
+    onEdgeBack: () => {
+      if (TAB_ROOTS.includes(pathname)) { window.dispatchEvent(new Event("app:open-sections")); return; }
+      const up = parentOf(pathname);
+      if (backIsParent(previousPath(), up)) navigate(-1); else navigate(up, { replace: true });
+    },
   });
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
@@ -163,6 +170,9 @@ export default function AppShell() {
     document.addEventListener("visibilitychange", onHide);
     return () => { clearTimeout(t); window.removeEventListener("scroll", onScroll); document.removeEventListener("visibilitychange", onHide); };
   }, [pathname, location.search, actor.id, actor.assisting]);
+
+  // Dove porta ogni posizione della cronologia: serve a «Indietro» per capire se la schermata prima è quella di sopra.
+  useLayoutEffect(() => { recordHistory(historyIdx(), pathname + location.search); }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tornando indietro si ritrova anche il punto della pagina in cui eri.
   const scrolls = useRef(new Map());

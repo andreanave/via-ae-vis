@@ -43,13 +43,13 @@ export function searchSmart(foods, q, { maxRows = 30, prefer = new Map() } = {})
   const words = queryWords(q);
   if (!words.length) return [];
   const phrase = words.join(" ");
-  const code = /^\d{8,14}$/.test(phrase) ? phrase : null;
+  const code = /^(\d{8,14}|a\d{9})$/i.test(phrase) ? phrase.toUpperCase() : null; // anche il codice farmaceutico «A» + 9 cifre
   const stems = words.map(stem);
   const scored = [];
   for (const f of foods) {
     if (f.merged_into) continue;
     const t = f.search_text || "";
-    if (code && f.barcode === code) { scored.push([f, 1e6]); continue; }
+    if (code && String(f.barcode || "").toUpperCase() === code) { scored.push([f, 1e6]); continue; }
     let s = 0;
     let ok = true;
     for (let i = 0; i < words.length; i++) {
