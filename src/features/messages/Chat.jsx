@@ -14,6 +14,13 @@ const time = iso => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit",
 const when = iso => new Date(iso).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const isFuture = m => new Date(m.created_at).getTime() > Date.now();
 const byTime = (a, b) => a.created_at.localeCompare(b.created_at);
+const PAGE = 300;
+// Unisce due elenchi per id (l'ultimo vince), in ordine di tempo e poi di id: nessun messaggio doppio.
+export const mergeById = (a, b) => {
+  const map = new Map();
+  for (const m of [...a, ...b]) map.set(m.id, { ...map.get(m.id), ...m });
+  return [...map.values()].sort((x, y) => x.created_at.localeCompare(y.created_at) || String(x.id).localeCompare(String(y.id)));
+};
 const gap = (a, b) => (new Date(b.created_at) - new Date(a.created_at)) / 60000;
 // Data e ora tra i messaggi: «Oggi 14:41», «Ieri 18:57», «lun 7 dic 14:41».
 function stampLabel(iso) {
@@ -49,17 +56,47 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const goBack = useBack("/messaggi");
   const readOnly = actor.assisting;
 
-  const markRead = async () => {
-    if (readOnly) return;
-    await supabase.from("messages").update({ read_at: new Date().toISOString() })
-      .eq("care_link_id", linkId).neq("sender_id", actor.id).is("read_at", null);
-    await supabase.from("notifications").update({ read_at: new Date().toISOString() })
-      .eq("recipient_id", actor.id).like("link", `/messaggi/${linkId}%`).is("read_at", null);
+  // Letti solo i messaggi davvero sulla schermata (revisione ChatGPT 12/12): prima si segnava tutta la conversazione,
+  // anche quelli oltre i 300 caricati. Le notifiche chiuse sono solo quelle che portano a un messaggio mostrato.
+  const markRead = async list => {
+    if (readOnly || !list?.length) return;
+    const ids = list.filter(m => m.sender_id !== actor.id && !m.read_at && !m.pending && !isFuture(m)).map(m => m.id);
+    if (!ids.length) return;
+    const now = new Date().toISOString();
+    // A gruppi di 100: l'elenco degli id va nell'indirizzo della richiesta.
+    const done = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      const { error: e1 } = await supabase.from("messages").update({ read_at: now }).in("id", chunk).is("read_at", null);
+      if (e1) break;
+      done.push(...chunk);
+      await supabase.from("notifications").update({ read_at: now })
+        .eq("recipient_id", actor.id).in("link", chunk.map(id => `/messaggi/${linkId}?m=${id}`)).is("read_at", null);
+    }
+    if (done.length) setMessages(cur => cur.map(m => (done.includes(m.id) && !m.read_at ? { ...m, read_at: now } : m)));
   };
 
+  // Gli ultimi 300 (dal più recente, con l'id a parità di orario), poi in ordine di tempo per la schermata.
+  // Prima si prendevano i primi 300 della storia: in una chat lunga i messaggi nuovi non comparivano.
+  // Un errore lancia: chi chiama tiene la lista che ha e non segna nulla come letto.
   const load = async () => {
-    const { data: m } = await supabase.from("messages").select("*").eq("care_link_id", linkId).order("created_at").limit(300);
-    return m || [];
+    const { data: m, error: err } = await supabase.from("messages").select("*").eq("care_link_id", linkId)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE);
+    if (err) throw err;
+    let list = (m || []).reverse();
+    // Dalla notifica (?m=id) verso un messaggio più vecchio dei 300: lo prendo a parte, con il post a cui risponde.
+    if (focusId && !list.some(x => x.id === focusId)) {
+      const { data: f } = await supabase.from("messages").select("*").eq("care_link_id", linkId).eq("id", focusId).maybeSingle();
+      if (f) {
+        const extra = [f];
+        if (f.reply_to && !list.some(x => x.id === f.reply_to)) {
+          const { data: p } = await supabase.from("messages").select("*").eq("care_link_id", linkId).eq("id", f.reply_to).maybeSingle();
+          if (p) extra.push(p);
+        }
+        list = mergeById(list, extra);
+      }
+    }
+    return list;
   };
 
   // I messaggi programmati compaiono alla loro ora: si ricarica al ritorno sulla pagina e ogni minuto.
@@ -67,7 +104,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
       setTick(t => t + 1);
-      load().then(m => { setMessages(list => [...m, ...list.filter(x => x.pending)].sort(byTime)); markRead(); }).catch(() => {});
+      load().then(m => { setMessages(list => mergeById(m, list.filter(x => x.pending))); markRead(m); }).catch(() => {});
     };
     const t = setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
@@ -80,10 +117,11 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       const { data: l } = await supabase.from("care_links")
         .select("id, status, athlete_id, professional_id, athlete:profiles!care_links_athlete_id_fkey(full_name), professional:profiles!care_links_professional_id_fkey(full_name)")
         .eq("id", linkId).maybeSingle();
-      const m = await load();
+      let m = [];
+      try { m = await load(); } catch { if (active) setError("Non riesco a caricare i messaggi. Controlla la connessione."); }
       if (!active) return;
       setLink(l || null); setMessages(m);
-      markRead();
+      markRead(m);
     })();
     const channel = supabase.channel(`chat-${linkId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `care_link_id=eq.${linkId}` }, payload => {
@@ -95,7 +133,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
           if (i === -1) return [...list, row].sort(byTime);
           const next = [...list]; next[i] = { ...next[i], ...row }; return next;
         });
-        if (payload.eventType === "INSERT" && payload.new.sender_id !== actor.id) markRead();
+        if (payload.eventType === "INSERT" && payload.new.sender_id !== actor.id) markRead([payload.new]);
       })
       .subscribe();
     return () => { active = false; supabase.removeChannel(channel); };

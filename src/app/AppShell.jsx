@@ -7,13 +7,13 @@ import { useSwipe } from "../ui/useSwipe.js";
 import "../styles/navigazione-1012.css";
 import "../styles/giorni-1112.css";
 import { SectionNavContext } from "./sectionNav.jsx";
-import { navKind, readActiveWorkout, sectionsFor, tabOf } from "./sections.js";
+import { ATHLETE_SECTIONS, navKind, readActiveWorkout, sectionsFor, tabOf } from "./sections.js";
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, ListChecks, House, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, ListChecks, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -22,7 +22,6 @@ import { setStudioAccent } from "../ui/theme.js";
 import ThemePicker from "../ui/ThemePicker.jsx";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
-import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 import { useCatalogSync } from "../lib/useCatalogSync.js";
 
 
@@ -39,15 +38,10 @@ function useAthleteModules(athleteId, enabled) {
   return modules;
 }
 
-// Le cinque schede (la Dashboard aggiunta il 6/12 su richiesta di Nave) dell'atleta, da sinistra a destra come nel vocale del 30/11.
-const TABS = [
-  { to: "/", label: "Oggi", icon: House, end: true },
-  { to: "/dashboard", label: "Dashboard", icon: DashboardIcon },
-  { to: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training" },
-  { to: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition" },
-  { to: "/messaggi", label: "Chat", icon: MessageCircle },
-];
-const TAB_ROOTS = ["/", "/dashboard", "/allenamento", "/alimentazione", "/messaggi"];
+// Le cinque schede (la Dashboard aggiunta il 6/12 su richiesta di Nave) vengono dallo stesso elenco del menu
+// (ATHLETE_SECTIONS), così barra, menu e pressione lunga non possono divergere (revisione ChatGPT 12/12).
+const TABS = ATHLETE_SECTIONS.map(s => ({ to: s.tab, label: s.label, icon: s.icon, module: s.module, end: s.tab === "/" }));
+const TAB_ROOTS = TABS.map(t => t.to);
 
 export default function AppShell() {
   const { signOut, profile } = useAuth();

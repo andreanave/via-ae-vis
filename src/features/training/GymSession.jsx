@@ -63,6 +63,9 @@ export default function GymSession() {
   const [noteOpen, setNoteOpen] = useState({});
   const [infoOpen, setInfoOpen] = useState({});
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // Il telefono non è riuscito a scrivere l'ultima modifica (spazio pieno): resta in memoria finché non riesce.
+  const [unsaved, setUnsaved] = useState(() => outbox.unsaved());
+  const [finishError, setFinishError] = useState("");
   const [step, setStep] = useState(null);
   // Proposte di aumento del carico accettate ("yes") o rifiutate ("no") in questa seduta, per esercizio.
   const progKey = `vav.progressione.${workoutId}`;
@@ -100,11 +103,21 @@ export default function GymSession() {
   }, [workoutId]);
 
   const setRest = useCallback(value => { writeRest(value); setRestState(value); }, []);
+  // Dopo ogni modifica: la schermata rilegge la coda e lo stato del salvataggio sul telefono.
+  const refresh = () => { setEntry(outbox.get(workoutId)); setUnsaved(outbox.unsaved()); data.setPending(outbox.pendingCount()); };
+  const retrySave = () => { outbox.retrySave(); refresh(); data.sync().then(() => { refresh(); if (outbox.safe(workoutId)) setFinishError(""); }); };
+  // Uscendo dall'app con una modifica solo in memoria il browser chiede conferma.
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const warn = e => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
   const scheduleSync = () => {
     clearTimeout(timer.current);
     // Dopo l'invio la coda può aver preso valori più recenti dal server: la schermata li rilegge.
-    timer.current = setTimeout(() => data.sync().then(() => { const fresh = outbox.get(workoutId); if (fresh) setEntry(fresh); }), 800);
+    timer.current = setTimeout(() => data.sync().then(() => { const fresh = outbox.get(workoutId); if (fresh) setEntry(fresh); setUnsaved(outbox.unsaved()); }), 800);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   // Schermo acceso finché la seduta è aperta, così il recupero resta visibile e udibile.
@@ -142,8 +155,7 @@ export default function GymSession() {
     // Parte dalla copia in coda, non da quella sullo schermo: può essere stata allineata al server.
     const current = findIn(outbox.get(workoutId)?.sets, ex, i);
     outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -165,8 +177,7 @@ export default function GymSession() {
   const removeExtra = set => {
     if (readOnly) return;
     outbox.removeSet(workoutId, set.id);
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -205,26 +216,31 @@ export default function GymSession() {
   };
 
   const finish = async status => {
+    setFinishError("");
     // La fine scritta a mano nella schermata di chiusura resta; altrimenti è adesso.
     outbox.putWorkout({ id: workoutId, status, finished_at: outbox.get(workoutId)?.workout?.finished_at || new Date().toISOString() });
     setEntry(outbox.get(workoutId));
     setRest(null);
     await data.sync();
+    // La chiusura vale solo se è scritta sul telefono o il server l'ha ricevuta; altrimenti si resta qui.
+    if (!outbox.safe(workoutId)) {
+      refresh();
+      setFinishError("La seduta non è stata salvata: il telefono non ha spazio e manca la rete. Libera spazio o collegati, poi tocca Riprova.");
+      return;
+    }
     // Seduta completata: il riepilogo motivante (Nave 10/12); saltata: si torna all'allenamento.
     navigate(status === "done" ? `/allenamento/riepilogo/${workoutId}` : "/allenamento", { replace: true });
   };
 
   const saveTimes = patch => {
     outbox.putWorkout({ id: workoutId, ...patch });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
   const saveNotes = notes => {
     outbox.putWorkout({ id: workoutId, notes });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -233,8 +249,7 @@ export default function GymSession() {
     const notes = { ...(outbox.get(workoutId)?.workout?.exercise_notes || {}), [exId]: text };
     if (!text) delete notes[exId];
     outbox.putWorkout({ id: workoutId, exercise_notes: notes });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -246,8 +261,7 @@ export default function GymSession() {
     rows[k] = { ...rows[k], ...patch };
     all[exId] = rows;
     outbox.putWorkout({ id: workoutId, warmups: all });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -291,7 +305,7 @@ export default function GymSession() {
     const values = [load != null && `${num(load)} kg`, reps !== "" && reps != null && `${reps}`].filter(Boolean).join(" × ");
     return `${ex.name} · serie ${i + 1}${values ? ` · ${values}` : ""}`;
   })();
-  const status = data.offline ? "Offline, salvato" : data.pending ? "Salvataggio…" : "Salvato";
+  const status = unsaved ? "Salvataggio non riuscito" : data.offline ? "Offline, salvato" : data.pending ? "Salvataggio…" : "Salvato";
 
   return (
     <MethodInfoProvider>
@@ -299,7 +313,7 @@ export default function GymSession() {
       <div className="gym-top">
         <Link to="/allenamento" className="round-btn" aria-label="Chiudi la seduta, le serie restano salvate"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
         <span className="eyebrow gym-where">{w.session_name} · {Math.min(current + 1, blocks.length)}/{blocks.length || 1}</span>
-        <span className={`gym-status${data.offline ? " off" : ""}`} role="status"><span className="dot" aria-hidden="true" />{status}</span>
+        <span className={`gym-status${data.offline || unsaved ? " off" : ""}`} role="status"><span className="dot" aria-hidden="true" />{status}</span>
         <FreeTimerButton onStart={setRest} running={Boolean(rest)} />
         <TimerSettingsButton />
       </div>
@@ -310,6 +324,12 @@ export default function GymSession() {
         <div><dt>Volume</dt><dd className="num">{Math.round(Object.values(entry.sets).filter(s => !s.deleted && s.done_at && (s.kind || "work") === "work").reduce((t, s) => t + setVolume(s), 0)).toLocaleString("it-IT")} kg</dd></div>
         <div><dt>Serie</dt><dd className="num">{doneCount}<span className="muted">/{totalSets}</span></dd></div>
       </dl>
+      {unsaved && (
+        <div className="notice warn" role="alert">
+          <p>Il telefono non è riuscito a salvare l'ultima serie (spazio pieno). Non chiudere l'app: libera spazio e tocca Riprova.</p>
+          <button type="button" className="btn secondary" onClick={retrySave}>Riprova</button>
+        </div>
+      )}
       {data.offline && <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync()} />}
       {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} />}
       {!session && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
@@ -635,7 +655,8 @@ export default function GymSession() {
           {!readOnly && confirmEnd && (
             <div className="gym-confirm" role="alertdialog" aria-label="Termina la seduta">
               <p>{doneCount < totalSets ? `Hai segnato ${doneCount} serie su ${totalSets}. Vuoi chiudere lo stesso?` : "Chiudere la seduta?"}</p>
-              <button className="btn lg block" type="button" onClick={() => finish("done")}>Sì, termina</button>
+              {finishError && <p className="error" role="alert">{finishError}</p>}
+              <button className="btn lg block" type="button" onClick={() => (finishError ? retrySave() : finish("done"))}>{finishError ? "Riprova" : "Sì, termina"}</button>
               <button className="btn ghost block" type="button" onClick={() => setConfirmEnd(false)}>Continua ad allenarti</button>
             </div>
           )}
