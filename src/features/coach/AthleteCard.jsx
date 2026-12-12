@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, CirclePause, ClipboardList, Dumbbell, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -22,6 +22,7 @@ import { keepTogether } from "../../ui/text.js";
 import { loadPlanAges } from "../../lib/planAge.js";
 import SinceVisitCard from "./SinceVisitCard.jsx";
 import AthletePauseSheet, { PauseBanner, pauseLabel } from "./AthletePause.jsx";
+import ExportPanel from "../export/ExportPanel.jsx";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -160,6 +161,9 @@ export default function AthleteCard() {
             <button type="button" className="btn ghost" onClick={() => setSheet("pause")}>
               <CirclePause strokeWidth={1.5} aria-hidden="true" />{link.pause_state ? pauseLabel(link.pause_state) : "Pausa"}
             </button>
+            <button type="button" className="btn ghost" onClick={() => setSheet("export")}>
+              <FileSpreadsheet strokeWidth={1.5} aria-hidden="true" />Esporta
+            </button>
             {link.telegram_url && (
               <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer"><Send strokeWidth={1.5} aria-hidden="true" />Video</a>
             )}
@@ -237,6 +241,11 @@ export default function AthleteCard() {
 
       <Sheet open={sheet === "pause"} onClose={() => setSheet(null)} title="Stato dell'atleta">
         <AthletePauseSheet link={link} readOnly={readOnly} onChanged={p => setLink(l => ({ ...l, ...p }))} onDone={() => setSheet(null)} />
+      </Sheet>
+
+      {/* Nave 11/12: report, sedute, check-in e schede dell'atleta in Excel. */}
+      <Sheet open={sheet === "export"} onClose={() => setSheet(null)} title="Esporta in Excel">
+        <ExportPanel inSheet mode="athlete" athleteIds={[id]} label={athlete.nickname || athlete.full_name} modules={link.modules} />
       </Sheet>
 
       <Sheet open={sheet === "community"} onClose={() => setSheet(null)} title="Community dello studio">

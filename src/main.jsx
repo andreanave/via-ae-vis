@@ -39,6 +39,7 @@ import "./styles/chat-1112.css";
 import "./styles/report-1112.css";
 import "./styles/fissi-1112.css";
 import "./styles/chat-voce-1112.css";
+import "./styles/esporta-1112.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
