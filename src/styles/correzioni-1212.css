@@ -138,3 +138,30 @@
   padding: 0 0.5rem; display: flex; align-items: center; justify-content: center; text-align: center; -webkit-appearance: none; appearance: none; }
 .move-time::-webkit-date-and-time-value { text-align: center; margin: 0; width: 100%; }
 .move-time::-webkit-datetime-edit { display: flex; justify-content: center; padding: 0; }
+
+/* Rifiniture 12/12 pomeriggio (foto di Nave). */
+/* Controlli segmentati: contenitore e pastiglia sempre arrotondati allo stesso modo
+   (prima il contenitore era a pillola e la pastiglia a 9px, gli angoli non combaciavano). */
+:root .seg:not(.seg-scale) { border-radius: var(--pill, 999px); padding: 3px; }
+:root .seg:not(.seg-scale) > .seg-btn.seg-btn { border-radius: var(--pill, 999px); }
+:root .seg > .seg-btn[aria-checked="true"], :root .seg > .seg-btn[aria-selected="true"], :root .seg > .seg-btn[aria-pressed="true"] {
+  background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(20 20 19 / 0.14);
+}
+:root[data-theme="dark"] .seg > .seg-btn[aria-checked="true"], :root[data-theme="dark"] .seg > .seg-btn[aria-selected="true"],
+:root[data-theme="dark"] .seg > .seg-btn[aria-pressed="true"] { background: rgb(255 255 255 / 0.16); box-shadow: none; }
+
+/* Notifiche e liste a scheda: le righe a scorrimento (margine -1.1rem, fondo pieno)
+   uscivano dagli angoli arrotondati della scheda bianca. */
+.hf-flow > .lines, .hf-cards > .lines { overflow: hidden; isolation: isolate; }
+
+/* Pallino dei non letti sulla campanella: dentro il cerchio, non sul bordo. */
+.shell.pro .mobile-bar a.icon-btn .icon-badge { top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 0.6rem; line-height: 16px; border-radius: 8px; box-shadow: 0 0 0 2px var(--accent); }
+.shell.pro .mobile-bar a.icon-btn.active .icon-badge, .shell.pro .mobile-bar a.icon-btn[aria-current="page"] .icon-badge { box-shadow: 0 0 0 2px var(--surface); }
+
+/* Scheda atleta del coach: in vista solo Note e promemoria (+ pausa attiva) e il menu «…». */
+.athlete-head-actions.compact { display: flex; flex-wrap: nowrap; gap: 0.5rem; align-items: center; }
+.athlete-head-actions.compact .athlete-more { flex: none !important; width: 44px; min-width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+@media (max-width: 600px) {
+  .athlete-band .athlete-head-actions.compact { flex-wrap: nowrap; }
+  .athlete-band .athlete-head-actions.compact .btn:not(.athlete-more) { flex: 0 1 auto; }
+}

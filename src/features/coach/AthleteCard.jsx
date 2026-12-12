@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Avatar from "../../ui/Avatar.jsx";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -15,6 +15,7 @@ import CoachCharts from "../progress/CoachCharts.jsx";
 import ToAnswer from "./ToAnswer.jsx";
 import Chat from "../messages/Chat.jsx";
 import Sheet from "../../ui/Sheet.jsx";
+import Menu from "../../ui/Menu.jsx";
 import CoachSetup from "../onboarding/CoachSetup.jsx";
 import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
 import CommunitySwitch from "../community/CommunitySwitch.jsx";
@@ -147,27 +148,24 @@ export default function AthleteCard() {
               </div>
             )}
           </div>
-          <div className="athlete-head-actions">
-            {link.setup_done_at && intake && (
-              <button type="button" className="btn ghost" onClick={() => setSheet("intake")}>
-                <ClipboardList strokeWidth={1.5} aria-hidden="true" />Anamnesi
-              </button>
-            )}
+          {/* Sotto il nome solo l'essenziale (Nave 12/12: «troppi pulsanti sotto l'atleta»): Note e promemoria in vista,
+              il resto nel menu «Altro». La pausa attiva resta visibile come pillola. */}
+          <div className="athlete-head-actions compact">
             <button type="button" className="btn ghost" onClick={() => setSheet("note")}>
               <NotebookPen strokeWidth={1.5} aria-hidden="true" />Note e promemoria
             </button>
-            <button type="button" className="btn ghost" onClick={() => setSheet("community")}>
-              <UsersRound strokeWidth={1.5} aria-hidden="true" />Community{link.community && link.community !== "off" ? ` · ${LEVEL_LABELS[link.community]}` : ""}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => setSheet("pause")}>
-              <CirclePause strokeWidth={1.5} aria-hidden="true" />{link.pause_state ? pauseLabel(link.pause_state) : "Pausa"}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => setSheet("export")}>
-              <FileSpreadsheet strokeWidth={1.5} aria-hidden="true" />Esporta
-            </button>
-            {link.telegram_url && (
-              <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer"><Send strokeWidth={1.5} aria-hidden="true" />Video</a>
+            {link.pause_state && (
+              <button type="button" className="btn ghost" onClick={() => setSheet("pause")}>
+                <CirclePause strokeWidth={1.5} aria-hidden="true" />{pauseLabel(link.pause_state)}
+              </button>
             )}
+            <Menu label="Altre azioni sull'atleta" buttonClass="btn ghost athlete-more" icon={MoreHorizontal} items={[
+              ...(link.setup_done_at && intake ? [{ label: "Anamnesi", icon: ClipboardList, onSelect: () => setSheet("intake") }] : []),
+              { label: "Community", hint: link.community && link.community !== "off" ? LEVEL_LABELS[link.community] : "Spenta", icon: UsersRound, onSelect: () => setSheet("community") },
+              ...(link.pause_state ? [] : [{ label: "Pausa o archivia", icon: CirclePause, onSelect: () => setSheet("pause") }]),
+              { label: "Esporta in Excel", icon: FileSpreadsheet, onSelect: () => setSheet("export") },
+              ...(link.telegram_url ? [{ label: "Video su Telegram", icon: Send, onSelect: () => window.open(link.telegram_url, "_blank", "noopener") }] : []),
+            ]} />
           </div>
         </div>
       </div>
