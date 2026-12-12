@@ -19,8 +19,6 @@ import { formatDay, todayIso } from "../../lib/format.js";
 import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
 import { ArrowLeft, ArrowRight, ArrowUp, Check, History, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
-import useMinuteTick from "../../ui/useMinuteTick.js";
-import { setVolume } from "../../lib/monthReport.js";
 import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
 import { blockMethod, methodById } from "../../lib/trainingMethods.js";
 
@@ -43,20 +41,11 @@ const focusNext = e => {
 };
 
 // Seduta in palestra: funziona senza rete, salva ogni serie sul telefono e la invia appena può.
-// "42 min" oppure "1 h 05": dall'inizio della seduta a ora (o alla fine, se è chiusa).
-function durationText(w) {
-  if (!w.started_at) return "—";
-  const end = w.finished_at ? new Date(w.finished_at) : new Date();
-  const min = Math.max(0, Math.round((end - new Date(w.started_at)) / 60000));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
-}
-
 export default function GymSession() {
   const { workoutId } = useParams();
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
-  useMinuteTick(); // la durata in cima si aggiorna ogni minuto
   const { outbox } = data;
   const [entry, setEntry] = useState(() => outbox.get(workoutId));
   const [rest, setRestState] = useState(readRest);
@@ -320,12 +309,7 @@ export default function GymSession() {
         <TimerSettingsButton />
       </div>
       <div className="progress thin" role="img" aria-label={`${doneCount} serie su ${totalSets}`}><span style={{ "--value": `${totalSets ? Math.round((doneCount / totalSets) * 100) : 0}%` }} /></div>
-      {/* Durata, volume e serie fatte, come in cima al registro di Hevy (Nave 10/12). */}
-      <dl className="gym-stats" aria-label="Seduta finora">
-        <div><dt>Durata</dt><dd className="num">{durationText(w)}</dd></div>
-        <div><dt>Volume</dt><dd className="num">{Math.round(Object.values(entry.sets).filter(s => !s.deleted && s.done_at && (s.kind || "work") === "work").reduce((t, s) => t + setVolume(s), 0)).toLocaleString("it-IT")} kg</dd></div>
-        <div><dt>Serie</dt><dd className="num">{doneCount}<span className="muted">/{totalSets}</span></dd></div>
-      </dl>
+      {/* Durata, volume e serie non stanno più qui (Nave 12/12: "sono info da fine allenamento"): restano nel riepilogo. */}
       {unsaved && (
         <div className="notice warn" role="alert">
           <p>Il telefono non è riuscito a salvare l'ultima serie (spazio pieno). Non chiudere l'app: libera spazio e tocca Riprova.</p>

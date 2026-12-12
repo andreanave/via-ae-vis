@@ -1,0 +1,67 @@
+// Tastiera del telefono (Nave 12/12: "la tastiera copre il campo e non si vede cosa si scrive",
+// "mentre scrivo la barra in basso si sposta e copre le schermate").
+// Su iPhone la tastiera non rimpicciolisce la pagina: copre la parte bassa e Safari fa scorrere tutto.
+// Qui si misura la parte visibile (visualViewport) e la si mette in variabili CSS sulla radice:
+//   --vv-top  dove inizia la parte visibile, rispetto alla pagina fissa
+//   --vvh     quanto è alta la parte visibile
+//   --kb      quanto copre la tastiera dal fondo
+// e la classe kb-open finché la tastiera è aperta: la barra delle schede si nasconde,
+// i fogli e la chat si appoggiano sopra la tastiera (impaginazione-1212.css).
+
+const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
+const NOT_TEXT = /^(checkbox|radio|range|button|submit|reset|file|color|image)$/;
+export const isTypingField = el => Boolean(el && (el.isContentEditable || (TYPING.test(el.tagName) && !NOT_TEXT.test(el.type || ""))));
+
+let started = false;
+
+export function watchKeyboard() {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  const root = document.documentElement;
+  const vv = window.visualViewport;
+  // Solo telefoni e tablet: con mouse e tastiera vera non c'è nulla da spostare.
+  const touch = window.matchMedia?.("(pointer: coarse)").matches;
+  let raf = 0;
+
+  const measure = () => {
+    raf = 0;
+    const h = vv ? vv.height : window.innerHeight;
+    const top = vv ? vv.offsetTop : 0;
+    const kb = Math.max(0, Math.round(window.innerHeight - h - top));
+    root.style.setProperty("--vvh", `${Math.round(h)}px`);
+    root.style.setProperty("--vv-top", `${Math.round(top)}px`);
+    root.style.setProperty("--kb", `${kb}px`);
+    // Aperta = un campo di testo ha il fuoco e la parte visibile si è accorciata (o non lo sappiamo dire).
+    const open = touch && isTypingField(document.activeElement) && (!vv || kb > 80 || h < window.innerHeight - 80);
+    root.classList.toggle("kb-open", Boolean(open));
+  };
+  const later = () => { if (!raf) raf = requestAnimationFrame(measure); };
+
+  vv?.addEventListener("resize", later);
+  vv?.addEventListener("scroll", later);
+  window.addEventListener("resize", later);
+  document.addEventListener("focusin", () => { later(); setTimeout(later, 350); });
+  document.addEventListener("focusout", () => {
+    // Il fuoco può passare subito a un altro campo (frecce della tastiera): si guarda dopo un attimo.
+    setTimeout(() => {
+      measure();
+      // iPhone: chiusa la tastiera la pagina a volte resta spostata in su ("la schermata rimane storta").
+      if (touch && !isTypingField(document.activeElement) && root.classList.contains("page-locked")) window.scrollTo(0, 0);
+    }, 120);
+  });
+  measure();
+}
+
+// Porta il campo in uso a metà della parte visibile, dentro il contenitore che scorre (foglio, chat).
+export function revealField(el) {
+  if (!el?.isConnected) return;
+  const box = el.closest(".sheet-body, .chat-log, .hf-page") || null;
+  if (box && box.classList.contains("sheet-body")) {
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const bottom = b.bottom - 16, top = b.top + 12;
+    if (r.bottom > bottom) box.scrollTop += r.bottom - bottom;
+    else if (r.top < top) box.scrollTop -= top - r.top;
+    return;
+  }
+  el.scrollIntoView?.({ block: "center" });
+}
