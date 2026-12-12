@@ -4,7 +4,8 @@
 // Zone del corpo: raggruppano i 17 gruppi muscolari di Nave (nessuno resta fuori, lo controlla un test).
 export const AREAS = [
   { name: "Gambe", groups: ["Quadricipiti", "Ischiocrurali", "Glutei", "Adduttori coscia", "Abduttori coscia", "Polpacci", "Tibiali"] },
-  { name: "Petto e spalle", groups: ["Pettorali", "Deltoidi"] },
+  { name: "Petto", groups: ["Pettorali"] },
+  { name: "Spalle", groups: ["Deltoidi"] },
   { name: "Schiena", groups: ["Dorsali", "Upper-back", "Erettori spinali"] },
   { name: "Braccia", groups: ["Bicipiti", "Tricipiti", "Avambracci"] },
   { name: "Core", groups: ["Addominali", "Core"] },

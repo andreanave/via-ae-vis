@@ -1,6 +1,9 @@
 // Console del master: filtri persone, stato collegamenti, cose da sistemare.
 import { describe, expect, it } from "vitest";
-import { attentionItems, connectionRows, filterPeople, linksOf, since } from "../src/lib/masterConsole.js";
+import {
+  athleteFacts, attentionItems, coachFacts, connectionRows, exerciseStats, filterPeople, linksOf, personFlags, since, studioCommunity,
+} from "../src/lib/masterConsole.js";
+import { communitiesFor } from "../src/features/community/communityApi.js";
 
 const NOW = new Date("2026-12-05T20:00:00Z").getTime();
 const ago = d => new Date(NOW - d * 864e5).toISOString();
@@ -49,7 +52,8 @@ describe("console del master", () => {
     expect(rows.push.detail).toContain("2 dispositivi");
     expect(rows.telegram).toMatchObject({ state: "ok" });
     expect(rows.calendar.state).toBe("ok");
-    expect(rows.health.state).toBe("off");
+    expect(rows.health).toBeUndefined(); // app salute spenta
+    expect(connectionRows({ health: false }, NOW, { health: true }).find(r => r.key === "health").state).toBe("off");
     expect(connectionRows(null)).toEqual([]);
   });
 
@@ -69,5 +73,73 @@ describe("console del master", () => {
       "1 account mai entrato",
     ]);
     expect(attentionItems({ system: { cron: null } })[0].text).toMatch(/non è attivo/);
+  });
+
+  it("segnali per atleta: pausa, avvio da finire, senza scheda o dieta", () => {
+    const ls = [
+      { id: "1", athlete_id: "a", professional_id: "c", status: "active", modules: ["training"], setup_done_at: ago(20), started_at: ago(30) },
+      { id: "2", athlete_id: "b", professional_id: "c", status: "active", modules: ["nutrition"], setup_done_at: null, started_at: ago(5) },
+      { id: "3", athlete_id: "d", professional_id: "c", status: "active", modules: ["training"], pause_state: "paused", paused_at: ago(40), setup_done_at: ago(60) },
+      { id: "4", athlete_id: "e", professional_id: "c", status: "active", modules: ["training"], setup_done_at: null, started_at: ago(1) },
+    ];
+    const f = personFlags({ links: ls, programs: [], plans: [] }, NOW);
+    expect([...f.a]).toEqual(["noplan"]);
+    expect([...f.b]).toEqual(["setup"]);
+    expect([...f.d].sort()).toEqual(["paused", "paused_long"]); // in pausa: niente avviso "senza scheda"
+    expect(f.e).toBeUndefined(); // avvio iniziato da meno di 3 giorni
+    expect(personFlags({ links: ls, programs: [{ athlete_id: "a", status: "active" }] }, NOW).a).toBeUndefined();
+    const ppl = [{ id: "a", full_name: "Nave Test", role: "athlete" }, { id: "b", full_name: "Bianca", role: "athlete" }, { id: "d", full_name: "Dario", role: "athlete" }];
+    expect(filterPeople(ppl, { filter: "paused", flags: f }).map(p => p.id)).toEqual(["d"]);
+    const texts = attentionItems({ people: ppl, links: ls, flags: f, now: NOW }).map(i => i.text);
+    expect(texts).toContain("L'avvio di Bianca non è finito");
+    expect(texts).toContain("Nave Test non ha la scheda o la dieta attiva");
+    expect(texts).toContain("Dario è in pausa da più di un mese");
+  });
+
+  it("righe della scheda atleta e coach, tolleranti alle tabelle che mancano", () => {
+    const link = { id: "l1", athlete_id: "a", professional_id: "c", status: "active", modules: ["training", "nutrition"], gym_id: "g", community: "post", setup_done_at: ago(30), pause_state: "paused", paused_at: ago(3) };
+    const x = {
+      gyms: [{ id: "g", owner_id: "c", name: "RS Fitness", city: "Vercelli" }],
+      programs: [{ athlete_id: "a", status: "active", name: "Upper / Lower", starts_on: ago(21), exercises_changed_at: ago(14) }],
+      plans: [{ athlete_id: "a", status: "active", activated_at: ago(8) }],
+      groups: [{ id: "gr", professional_id: "c", name: "Mattina" }], groupMembers: [{ group_id: "gr", care_link_id: "l1" }],
+    };
+    const r = Object.fromEntries(athleteFacts(link, x, NOW).map(v => [v.key, v.value]));
+    expect(r.state).toMatch(/^In pausa dal/);
+    expect(r.gym).toBe("RS Fitness · Vercelli");
+    expect(r.plan).toBe("Stessa dieta da 1 settimana");
+    expect(r.program).toBe("Upper / Lower · da 3 settimane, esercizi uguali da 2 settimane");
+    expect(r.community).toBe("Può anche pubblicare");
+    expect(r.groups).toBe("Mattina");
+    expect(r.recurring).toBeUndefined(); // tabella non ancora presente
+    const c = Object.fromEntries(coachFacts("c", [link], { ...x, exercises: [{ owner_id: "c" }], recipes: [], announcementsAvailable: true,
+      announcements: [{ id: "an", professional_id: "c", created_at: ago(1) }], announcementMessages: [{ announcement_id: "an", read_at: ago(0) }, { announcement_id: "an", read_at: null }] }, NOW).map(v => [v.key, v.value]));
+    expect(c.gyms).toBe("RS Fitness (1)");
+    expect(c.announcements).toMatch(/^1 · l'ultimo il .*, letto da 1 su 2$/);
+    expect(c.paused).toBe("1");
+    expect(c.community).toBe("1 su 1");
+  });
+
+  it("community dello studio e doppioni del catalogo esercizi", () => {
+    const ls = [
+      { athlete_id: "a", professional_id: "c", status: "active", community: "on", studio_id: null },
+      { athlete_id: "b", professional_id: "c", status: "active", community: "post", studio_id: "s" },
+      { athlete_id: "d", professional_id: "c", status: "active", community: "off", studio_id: "s" },
+    ];
+    const cm = studioCommunity("s", { links: ls, members: [{ studio_id: "s", profile_id: "c" }] }, [{ studio_id: "s", created_at: ago(2) }, { studio_id: "s", created_at: ago(12) }], NOW);
+    expect(cm).toMatchObject({ athletes: 2, posters: 1, week: 1, total: 2 });
+    const st = exerciseStats([{ owner_id: "c", name: "Panca piana" }, { owner_id: "c", name: "panca  Piana", muscle_group: "Pettorali" }, { owner_id: "x", name: "Panca piana" }], "c");
+    expect(st).toEqual({ total: 2, noGroup: 1, dups: ["Panca piana"] });
+  });
+
+  it("community viste in assistenza come la persona scelta", () => {
+    const tables = {
+      studios: [{ id: "s", name: "Vis Æ Vis" }],
+      members: [{ studio_id: "s", profile_id: "c", role: "owner" }],
+      links: [{ athlete_id: "a", professional_id: "c", studio_id: null, status: "active", community: "on" }],
+    };
+    expect(communitiesFor("c", { ...tables, profiles: [{ id: "c", role: "professional" }] })).toEqual([{ studio_id: "s", name: "Vis Æ Vis", level: "staff" }]);
+    expect(communitiesFor("a", { ...tables, profiles: [{ id: "a", role: "athlete" }] })[0].level).toBe("member");
+    expect(communitiesFor("z", { ...tables, profiles: [] })).toEqual([]);
   });
 });

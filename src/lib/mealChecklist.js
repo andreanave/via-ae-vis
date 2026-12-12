@@ -29,3 +29,17 @@ export const groupTitle = group => {
 };
 
 export const textOf = v => (v && typeof v === "object" && typeof v.text === "string" ? v.text : "");
+
+// Porzione di frutta del piano come alimento in grammi, per calcolare una sostituzione per macronutrienti:
+// il frutto scelto dall'atleta se è uno solo, altrimenti la mela della tabella del nutrizionista
+// (le porzioni della tabella sono equivalenti fra loro).
+export const fruitBase = (group, value, table) => {
+  const c = group?.options?.[0]?.components?.[0] || {};
+  const picked = value?.items?.length === 1 && value.items[0].grams ? value.items[0] : null;
+  if (picked) return { name: picked.name, qty: picked.grams, unit: "g" };
+  if (c.unit === "g" && Number(c.qty) > 0) return { name: "Mela", qty: Number(c.qty), unit: "g" };
+  const portions = c.unit === "porzione" ? Number(c.qty) || 1 : 1;
+  const entries = (table?.entries || []).filter(e => e.unit === "g" && Number(e.qty) > 0);
+  const e = entries.find(x => /^mel[ae]\b/i.test(x.name)) || entries[0];
+  return { name: e?.name || "Mela", qty: Math.round((e ? Number(e.qty) : 150) * portions), unit: "g" };
+};

@@ -45,7 +45,7 @@ describe("sostituzioni", () => {
   it("propone alimenti del gruppo giusto", () => {
     expect(suggestionQueries(pasta)).toContain("pane integrale");
     expect(suggestionQueries(pollo)).toContain("merluzzo");
-    expect(suggestionQueries({ kcal: 52, carbs_g: 12 }, "Frutta")).toContain("banana");
+    expect(suggestionQueries({ kcal: 52, carbs_g: 12 }, "Frutta")).toContain("banane fresche");
   });
   it("pareggia le calorie e aggiusta i grammi a passi da cucina", () => {
     // 80 g di pasta = 282 kcal → pane 289 kcal/100 g → 97,7 g → 100 g

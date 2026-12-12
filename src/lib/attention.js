@@ -8,7 +8,7 @@ import { loadToAnswer } from "../features/coach/ToAnswer.jsx";
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Funzione pura: dai conteggi al motivo e al numero sul badge.
-export function attentionFor({ videos = 0, unread = 0, lastMessage = "", toAnswer = 0, firstNote = "", weeklyDaysAgo = null, lastCheckinDaysAgo = null, tasks = 0, hasCheckin = true }) {
+export function attentionFor({ waitingSince = null, now = Date.now(), videos = 0, unread = 0, lastMessage = "", toAnswer = 0, firstNote = "", weeklyDaysAgo = null, lastCheckinDaysAgo = null, tasks = 0, hasCheckin = true }) {
   const count = unread + toAnswer + videos;
   let reason = "";
   if (videos && !unread) reason = plural(videos, "video da guardare su Telegram", "video da guardare su Telegram");
@@ -24,7 +24,28 @@ export function attentionFor({ videos = 0, unread = 0, lastMessage = "", toAnswe
   if (unread) origins.push({ key: "chat", label: "Chat", count: unread });
   if (toAnswer) origins.push({ key: "note", label: "Note", count: toAnswer });
   if (weeklyDaysAgo !== null && weeklyDaysAgo <= 2) origins.push({ key: "report", label: "Report", count: 1 });
-  return { count, reason, origins, urgent: count > 0 || (hasCheckin && (lastCheckinDaysAgo === null || lastCheckinDaysAgo >= 3)) };
+  const waitingHours = waitingSince ? Math.max(0, Math.floor((now - new Date(waitingSince).getTime()) / 36e5)) : null;
+  return { count, reason, origins, waitingSince, waitingHours, lastCheckinDaysAgo, urgent: count > 0 || (hasCheckin && (lastCheckinDaysAgo === null || lastCheckinDaysAgo >= 3)) };
+}
+
+// Da quando l'atleta aspetta una risposta in chat (Nave 11/12): il suo primo messaggio dopo l'ultima risposta
+// del coach. I comunicati non sono una risposta. msgs: messaggi della chat, dal più recente.
+export function waitingSince(msgs, athleteId) {
+  let since = null;
+  for (const m of msgs || []) {
+    if (m.sender_id === athleteId) { since = m.created_at; continue; }
+    if (m.kind === "announcement") continue;
+    break;
+  }
+  return since;
+}
+
+// «Aspetta da 26 ore» / «da 3 giorni».
+export function waitLabel(hours) {
+  if (hours === null || hours === undefined) return "";
+  if (hours < 1) return "Aspetta risposta da poco";
+  if (hours < 48) return `Aspetta risposta da ${hours} ${hours === 1 ? "ora" : "ore"}`;
+  return `Aspetta risposta da ${Math.floor(hours / 24)} giorni`;
 }
 
 const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 864e5);
@@ -43,6 +64,11 @@ export async function loadAttention(professionalId, athletes) {
   const messages = linkIds.length
     ? (await supabase.from("messages").select("*").in("care_link_id", linkIds).is("read_at", null).neq("sender_id", professionalId).order("created_at", { ascending: false })).data || []
     : [];
+  // Ultimi messaggi di ogni chat (30 giorni), per sapere chi aspetta una risposta.
+  const recent = linkIds.length
+    ? (await supabase.from("messages").select("care_link_id, sender_id, kind, created_at").in("care_link_id", linkIds)
+      .gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()).order("created_at", { ascending: false }).limit(3000)).data || []
+    : [];
   const notes = await Promise.all(athletes.map(a => loadToAnswer(a.id, professionalId).catch(() => [])));
   const out = {};
   athletes.forEach((a, i) => {
@@ -52,7 +78,9 @@ export async function loadAttention(professionalId, athletes) {
     const videos = all.length - mine.length;
     const last = entries.find(e => e.athlete_id === a.id);
     const weekly = weeklies.filter(w => w.athlete_id === a.id).map(w => w.confirmed_at.slice(0, 10)).sort().at(-1);
+    const chat = recent.filter(m => links.some(l => l.id === m.care_link_id && l.athlete_id === a.id));
     out[a.id] = attentionFor({
+      waitingSince: waitingSince(chat, a.id),
       videos, unread: mine.length, lastMessage: mine[0]?.body || "", toAnswer: notes[i].length, firstNote: notes[i][0]?.body || "",
       weeklyDaysAgo: weekly ? daysBetween(weekly, today) : null, lastCheckinDaysAgo: last ? daysBetween(last.day, today) : null,
       tasks: a.pending || 0, hasCheckin: (a.modules || []).includes("checkin"),

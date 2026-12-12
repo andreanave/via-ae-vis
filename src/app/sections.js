@@ -1,4 +1,4 @@
-import { Apple, Bell, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog } from "lucide-react";
+import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog } from "lucide-react";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 
 // Tutte le schermate dell'atleta, raggruppate sotto la scheda della barra a cui appartengono (Nave 10/12:
@@ -8,19 +8,18 @@ export const ATHLETE_SECTIONS = [
   { tab: "/", label: "Oggi", icon: House, pages: [
     { to: "/", label: "Oggi", icon: House },
     { to: "/report", label: "Report", hint: "Check-in di mattina, sera e settimana", icon: ClipboardList },
-    { to: "/settimana", label: "Valori della settimana", icon: CalendarRange },
-    { to: "/orari", label: "Orari della giornata", icon: Clock },
   ] },
   { tab: "/dashboard", label: "Dashboard", icon: DashboardIcon, pages: [
     { to: "/dashboard", label: "Dashboard", icon: DashboardIcon },
     { to: "/andamento", label: "Andamento", hint: "Peso, sonno, passi e carichi nel tempo", icon: ChartLine },
+    // Riordino 12/12: i numeri stanno tutti nella Dashboard.
+    { to: "/settimana", label: "Valori della settimana", hint: "Medie e totali dei sette giorni", icon: CalendarRange },
   ] },
   { tab: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training", pages: [
     { to: "/allenamento", label: "Allenamento", icon: Dumbbell },
     { to: "/allenamento/storico", label: "Le mie sedute", icon: History },
     { to: "/allenamento/storico?vista=esercizi", label: "I miei esercizi", hint: "Storico e record per esercizio", icon: ListOrdered },
     { to: "/allenamento/mese", label: "Report del mese", hint: "Allenamenti, volume e giorni del mese", icon: CalendarRange },
-    { to: "/allenamento/giorni", label: "I miei giorni", hint: "Correggi i giorni di allenamento", icon: CalendarCog },
   ] },
   { tab: "/alimentazione", label: "Nutrizione", icon: UtensilsCrossed, module: "nutrition", pages: [
     { to: "/alimentazione", label: "Il tuo piano", icon: UtensilsCrossed },
@@ -35,10 +34,15 @@ export const ATHLETE_SECTIONS = [
   ] },
 ];
 
+// Menu del cerchio = solo configurazione (Nave 12/12: "più la parte di configurazione, non un menu di
+// scorrimento tra le pagine"). Orari e giorni di allenamento stanno solo qui, non più anche tra le sezioni.
 export const SETTINGS_PAGES = [
+  { to: "/orari", label: "Orari della giornata", hint: "Sveglia, pasti, allenamento e orari diversi", icon: Clock, athleteOnly: true },
   { to: "/collegamenti", label: "Collegamenti", hint: "Notifiche, Telegram, calendario", icon: Link2 },
   // Nave 11/12: anche dalle impostazioni, se il coach ha sbagliato i giorni.
   { to: "/allenamento/giorni", label: "Giorni di allenamento", hint: "Correggi i giorni della settimana", icon: CalendarCog, module: "training" },
+  // Nave 11/12: GDPR prima degli atleti veri, ed export in Excel di sedute, check-in e piani.
+  { to: "/esporta", label: "Esporta i tuoi dati", hint: "Sedute, check-in e piani in Excel", icon: Download },
 ];
 
 export const sectionsFor = modules => ATHLETE_SECTIONS.filter(s => !s.module || !modules || modules.has(s.module));
@@ -48,8 +52,8 @@ export function tabOf(p) {
   if (p.startsWith("/allenamento")) return "/allenamento";
   if (["/alimentazione", "/cucina", "/catalogo"].some(x => p.startsWith(x))) return "/alimentazione";
   if (["/messaggi", "/community", "/notifiche"].some(x => p.startsWith(x))) return "/messaggi";
-  if (["/dashboard", "/andamento"].some(x => p.startsWith(x))) return "/dashboard";
-  if (p === "/" || ["/report", "/settimana", "/orari", "/checkin", "/settimanale"].some(x => p.startsWith(x))) return "/";
+  if (["/dashboard", "/andamento"].some(x => p.startsWith(x)) || p === "/settimana") return "/dashboard";
+  if (p === "/" || ["/report", "/orari", "/checkin", "/settimanale"].some(x => p.startsWith(x))) return "/";
   return null;
 }
 

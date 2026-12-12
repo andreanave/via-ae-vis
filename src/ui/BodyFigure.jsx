@@ -13,7 +13,8 @@ const PARTS = {
 };
 const ZONES = {
   Gambe: ["hips", "thighs", "calves"],
-  "Petto e spalle": ["chest", "delts"],
+  Petto: ["chest"],
+  Spalle: ["delts"],
   Schiena: ["torso", "delts"],
   Braccia: ["arms", "forearms"],
   Core: ["abs"],

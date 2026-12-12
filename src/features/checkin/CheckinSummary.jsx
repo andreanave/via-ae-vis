@@ -5,16 +5,24 @@ import { addDays, aggregateField, formatNumber, groupEntries, resolveWeeklyValue
 import { formatDay, todayIso } from "../../lib/format.js";
 import { loadEntries, loadSettings } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
+import WeekCompare from "./WeekCompare.jsx";
+import Sheet from "../../ui/Sheet.jsx";
+import { ArrowLeftRight, MessageCircle } from "lucide-react";
+import ReplyAboutSheet from "../messages/ReplyAboutSheet.jsx";
+import "../../styles/comunicati-1112.css";
 
 const WEEKS = 6;
 
 // Resoconto per il professionista: settimana corrente (anche se non ancora confermata) e confronto
 // con le settimane precedenti sui parametri scelti.
-export default function CheckinSummary({ athleteId, refreshKey }) {
+// initialWeek: settimana da aprire (da «Rivedi i check-in»), se è tra quelle mostrate.
+export default function CheckinSummary({ athleteId, refreshKey, professionalId, readOnly, initialWeek }) {
   const [config, setConfig] = useState(undefined);
   const [entries, setEntries] = useState([]);
   const [weeklies, setWeeklies] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [comparing, setComparing] = useState(false);
+  const [replyAbout, setReplyAbout] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -29,10 +37,11 @@ export default function CheckinSummary({ athleteId, refreshKey }) {
         supabase.from("weekly_checkins").select("*").eq("athlete_id", athleteId).gte("week_end", firstDay).then(r => r.data || []),
       ]);
       if (!active) return;
-      setConfig(cfg); setEntries(rows); setWeeklies(w); setSelected(currentEnd);
+      setConfig(cfg); setEntries(rows); setWeeklies(w);
+      setSelected(initialWeek && initialWeek >= firstDay && initialWeek <= currentEnd && w.some(x => x.week_end === initialWeek) ? initialWeek : currentEnd);
     })();
     return () => { active = false; };
-  }, [athleteId, refreshKey]);
+  }, [athleteId, refreshKey, initialWeek]);
 
   const byDay = useMemo(() => groupEntries(entries), [entries]);
 
@@ -54,6 +63,18 @@ export default function CheckinSummary({ athleteId, refreshKey }) {
   const numericKeys = config.weekly.map(w => w.key).filter(k => !["text", "choice"].includes(FIELD_BY_KEY[k].type));
   const textKeys = config.weekly.map(w => w.key).filter(k => ["text", "choice"].includes(FIELD_BY_KEY[k].type));
   const sel = weeklyOf(selected);
+  const weekName = `settimana ${formatDay(weekDays(selected)[0])} – ${formatDay(selected)}`;
+  const replyItems = [
+    ...numericKeys.map(key => {
+      const f = FIELD_BY_KEY[key], v = valueOf(selected, key).value;
+      if (v === null || v === undefined || v === "") return null;
+      const val = `${formatNumber(v, f)}${f.unit && f.format !== "duration" ? ` ${f.unit}` : ""}`;
+      return { key, short: `${f.label} ${val}`, label: `${f.label}, ${weekName}`, value: val };
+    }),
+    ...textKeys.map(key => (sel?.answers?.[key] ? { key, short: FIELD_BY_KEY[key].label, label: `${FIELD_BY_KEY[key].label}, ${weekName}`, value: sel.answers[key] } : null)),
+    sel?.notes ? { key: "notes", short: "Note dell'atleta", label: `Note dell'atleta, ${weekName}`, value: sel.notes } : null,
+  ].filter(Boolean);
+  const canReply = Boolean(professionalId) && !readOnly && replyItems.length > 0;
   const status = sel?.status === "confirmed" ? "Confermato dall'atleta" : sel ? "Bozza in corso" : "Non ancora iniziato";
 
   return (
@@ -98,7 +119,14 @@ export default function CheckinSummary({ athleteId, refreshKey }) {
           </tbody>
         </table>
         <p className="muted hint">/n = numero di rilevazioni usate · * = valore corretto dall'atleta · ✓ = confermato</p>
+        <button type="button" className="btn ghost sm" onClick={() => setComparing(true)}>
+          <ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden="true" />Confronta due settimane
+        </button>
       </div>
+      <ReplyAboutSheet about={replyAbout} onClose={() => setReplyAbout(null)} athleteId={athleteId} professionalId={professionalId} />
+      <Sheet open={comparing} onClose={() => setComparing(false)} title="Confronta due settimane" wide>
+        {comparing && <WeekCompare athleteId={athleteId} config={config} />}
+      </Sheet>
 
       <div className="week-detail">
         <span className="eyebrow">{status}</span>
@@ -107,6 +135,21 @@ export default function CheckinSummary({ athleteId, refreshKey }) {
           <p key={key}><strong>{FIELD_BY_KEY[key].label}:</strong> {sel?.answers?.[key] || <span className="muted">—</span>}</p>
         ))}
         {sel?.notes && <p><strong>Note dell'atleta:</strong> {sel.notes}</p>}
+        {/* «Rispondi in chat» da un dato della settimana, con il valore già citato (Nave 11/12). */}
+        {canReply && (
+          <>
+            <span className="eyebrow">Rispondi in chat su un dato</span>
+            <ul className="reply-chips">
+              {replyItems.map(it => (
+                <li key={it.key}>
+                  <button type="button" className="chip" onClick={() => setReplyAbout({ source: "report", day: selected, label: it.label, value: it.value })}>
+                    <MessageCircle size={14} strokeWidth={1.75} aria-hidden="true" />{it.short}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
 
       {sel?.id ? (

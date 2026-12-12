@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Trash2 } from "lucide-react";
+import { ChevronDown, MessageCircle, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { formatDay } from "../../lib/format.js";
 import { deleteWorkout, loadWorkouts } from "./trainingApi.js";
@@ -43,7 +43,7 @@ const groupSets = (sets, w) => {
 
 // Sedute registrate dall'atleta (diario): elenco per mese; toccando una seduta si apre la sua "fotografia"
 // in un pannello, con orari, durata, serie per esercizio, riscaldamento, serie aggiunte e note (Nave 7/12).
-export default function WorkoutHistory({ athleteId, editable = false, deletable = editable }) {
+export default function WorkoutHistory({ athleteId, editable = false, deletable = editable, onReply }) {
   const [data, setData] = useState(undefined);
   const [openId, setOpenId] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -106,7 +106,7 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
         </section>
       ))}
       <Sheet open={Boolean(sel)} onClose={close} title={sel ? `${sel.session_name || "Seduta"} · ${formatDay(sel.performed_on)}` : ""}>
-        {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} />}
+        {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} onReply={onReply} />}
         {sel && editable && sel.status !== "skipped" && (
           <Link to={sel.status === "in_progress" ? `/allenamento/seduta/${sel.id}` : `/allenamento/registro/${sel.id}`} className="btn secondary block" style={{ marginTop: "1rem" }}>
             {sel.status === "in_progress" ? "Riprendi la seduta" : "Correggi serie, carichi e ripetizioni"}
@@ -131,7 +131,7 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
   );
 }
 
-function WorkoutSnapshot({ w, groups, trends }) {
+function WorkoutSnapshot({ w, groups, trends, onReply }) {
   const mins = durationMin(w);
   const work = groups.flatMap(g => g.sets).filter(s => s.done_at && s.kind !== "warmup");
   const anyTrend = work.some(s => trends.get(s.id)?.load || trends.get(s.id)?.reps);
@@ -155,7 +155,17 @@ function WorkoutSnapshot({ w, groups, trends }) {
         let n = 0;
         return (
           <section key={g.key} className="snap-ex">
-            <h3>{g.name}</h3>
+            <div className="snap-ex-head">
+              <h3>{g.name}</h3>
+              {/* «Rispondi in chat» con le serie già citate (Nave 11/12). */}
+              {onReply && (
+                <button type="button" className="btn ghost sm" onClick={() => onReply({
+                  source: "seduta", day: w.performed_on,
+                  label: `${g.name} · ${w.session_name || "seduta"} del ${formatDay(w.performed_on)}`,
+                  value: g.sets.filter(s => s.done_at && s.kind !== "warmup").map(s => `${s.resistance || formatLoad(s.load, false)}×${s.reps ?? "—"}`).join(" · "),
+                })}><MessageCircle size={16} strokeWidth={1.5} aria-hidden="true" />Rispondi</button>
+              )}
+            </div>
             {warm.length > 0 && <p className="muted history-ex-note" style={{ margin: 0 }}>Riscaldamento: <span className="num">{warm.map(r => `${formatLoad(r.load, false)} × ${r.reps ?? "—"}`).join(", ")}</span></p>}
             <ol className="snap-sets">
               {g.sets.map(s => {

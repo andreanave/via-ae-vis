@@ -9,7 +9,9 @@ import { formatDay, todayIso } from "../../lib/format.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import { nextSession, planForDay, upcomingDays } from "../../lib/trainingRotation.js";
 import { isShifted } from "../../lib/dayShift.js";
-import { clearShift } from "../../lib/dayOverrides.js";
+import { clearFrom, clearShift } from "../../lib/dayOverrides.js";
+import { postToCoach } from "../../lib/coachPost.js";
+import { deleteWorkout } from "./trainingApi.js";
 import { useTrainingData } from "./useTrainingData.js";
 import SyncNotice from "./SyncNotice.jsx";
 import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
@@ -19,6 +21,7 @@ import { writeActiveWorkout } from "../../app/sections.js";
 import { keepTogether } from "../../ui/text.js";
 import DayStrip from "./DayStrip.jsx";
 import DaySheet from "./DaySheet.jsx";
+import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
@@ -47,6 +50,7 @@ export default function TrainingHome() {
   const [pickedMode, setPickedMode] = useState(null);
   const [dayBusy, setDayBusy] = useState(false);
   const [dayError, setDayError] = useState("");
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const readOnly = actor.assisting;
   const today = todayIso();
   const program = data.program;
@@ -69,6 +73,22 @@ export default function TrainingHome() {
     try { await fn(); } catch { setDayError("Non sono riuscito a salvare: controlla la connessione e riprova."); } finally { setDayBusy(false); }
   };
   const undoRest = () => changeDay(() => clearShift(actor.id, today));
+  // Ripristina la settimana: cosa è cambiato da oggi nei prossimi giorni (spostamenti, salti), e come annullarlo tutto.
+  const lastDay = days.length ? days[days.length - 1].day : today;
+  const changedRows = overrides.filter(o => o.day >= today && o.day <= lastDay);
+  const skippedAhead = (data.workouts || []).filter(w => w.status === "skipped" && w.performed_on >= today && w.performed_on <= lastDay);
+  const canRestore = !readOnly && (changedRows.length > 0 || skippedAhead.length > 0);
+  const restoreWeek = () => {
+    if (!confirmRestore) { setConfirmRestore(true); return; }
+    setConfirmRestore(false);
+    changeDay(async () => {
+      for (const w of skippedAhead) await deleteWorkout(w);
+      await clearFrom(actor.id, today, lastDay);
+      await data.sync().catch(() => {});
+      data.reload?.();
+      postToCoach(actor.id, "Ho rimesso la settimana come da scheda: annullati spostamenti e sedute saltate da oggi.", { type: "training_restore", day: today }, { module: "training" }).catch(() => {});
+    });
+  };
 
   // Più sedute nello stesso giorno: se ne resta una aperta, la chiudo prima di iniziare la nuova.
   // Con serie spuntate decide l'atleta se conta come svolta (scelta di Nave 5/12); senza serie è saltata.
@@ -101,6 +121,7 @@ export default function TrainingHome() {
       <Band title="Allenamento" />
       <div className="hf-cards">
         <SyncNotice pending={data.pending} offline={data.offline} failed={data.syncFailed} onSync={() => data.sync().then(data.reload)} />
+        <ChangeNoteCard athleteId={actor.id} area="training" />
 
         {/* Una sola azione per oggi: riprendi, inizia la seduta prevista, oppure giorno di riposo. */}
         {open ? (
@@ -149,7 +170,15 @@ export default function TrainingHome() {
           <section aria-labelledby="rc-next-days" className="rc-section">
             <h2 id="rc-next-days" className="rc-title">Prossimi giorni</h2>
             <DayStrip days={days} today={today} onPick={readOnly ? null : d => setPickedDay(d.day)} />
-            {!readOnly && <p className="muted hint rc-days-hint">Tocca un giorno per spostare la seduta o segnarla come saltata.</p>}
+            <div className="rc-days-foot">
+              {!readOnly && <p className="muted hint rc-days-hint">Tocca un giorno per spostare o saltare la seduta.</p>}
+              {canRestore && (
+                <button type="button" className={`btn ${confirmRestore ? "secondary" : "link"} sm rc-restore`} disabled={dayBusy} onClick={restoreWeek}
+                  onBlur={() => setConfirmRestore(false)}>
+                  <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />{confirmRestore ? "Sì, come da scheda" : "Ripristina la settimana"}
+                </button>
+              )}
+            </div>
           </section>
         )}
 
@@ -180,7 +209,7 @@ export default function TrainingHome() {
           )}
           {program && <ul className="ios-group rc-guide"><li><MethodGuideButton /></li>
             {!readOnly && <li><Link to="/allenamento/giorni" className="ios-row rc-all"><CalendarCog size={18} strokeWidth={1.75} aria-hidden="true" />
-              <span className="day-field-label">I miei giorni di allenamento<small className="muted">Correggi i giorni della settimana</small></span>
+              <span className="day-field-label">I miei giorni di allenamento<small>Correggi i giorni della settimana</small></span>
               <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" /></Link></li>}</ul>}
         </section>
 

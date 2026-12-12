@@ -6,6 +6,17 @@ const n = v => (v === null || v === undefined || v === "" ? null : Number(v));
 // Grammi di un componente del piano (null se è in pezzi, porzioni ecc.).
 export const componentGrams = c => (c && (c.unit === "g" || c.unit === "ml") && Number(c.qty) > 0 ? Number(c.qty) : null);
 
+// Peso di un pezzo per gli alimenti che il piano scrive a pezzi, solo per calcolare una sostituzione
+// (Nave 11/12: "Uova 3 pezzi" non aveva nessuna alternativa). Parte edibile di un uovo medio (CREA: ~60 g, 88% edibile).
+const PIECE_GRAMS = [[/^uov[ao]\b(?!.*(quaglia|oca|anatra))/i, 50]];
+export const pieceGrams = c => {
+  if (!c || c.unit !== "pezzo" || !(Number(c.qty) > 0)) return null;
+  const per = PIECE_GRAMS.find(([re]) => re.test(String(c.name || "").trim()))?.[1];
+  return per ? Number(c.qty) * per : null;
+};
+// Grammi su cui calcolare la sostituzione: quelli del piano, oppure i pezzi convertiti.
+export const swapGrams = c => componentGrams(c) ?? pieceGrams(c);
+
 // Macronutriente che porta più energia: è quello da tenere uguale nello scambio.
 // Sotto le 40 kcal per 100 g (verdure, ortaggi) si scambia a peso uguale.
 export function mainMacro(per100) {
@@ -83,10 +94,14 @@ const SUGGEST = {
   protein_g: ["pollo petto", "tacchino petto", "merluzzo", "tonno al naturale", "bresaola", "salmone", "vitello",
     "fiocchi di latte", "ricotta di vacca", "albume", "gamberi", "seppia"],
   fat_g: ["olio extravergine di oliva", "mandorle", "noci", "nocciole", "burro di arachidi", "avocado", "semi di chia"],
-  fruit: ["mela", "pera", "banana", "arancia", "kiwi", "fragole", "mirtilli", "ananas", "pesca"],
+  // Voci del catalogo così come si chiamano (CREA al plurale): "mela" da sola trova le melanzane.
+  fruit: ["mele fresche", "pere fresche", "banane fresche", "arance fresche", "kiwi freschi", "fragole fresche", "mirtilli freschi",
+    "ananas fresco", "albicocche fresche", "uva fresca", "mandarini freschi", "prugne rosse"],
   weight: ["zucchine", "spinaci", "insalata lattuga", "pomodori", "broccoli", "carote", "finocchi", "fagiolini", "peperoni"],
 };
 const FRUIT = /frutt/i;
+// Carboidrati semplici che possono prendere il posto di una porzione di frutta (spuntini e colazione).
+const FRUIT_CARBS = ["datteri secchi", "fette biscottate", "riso soffiato", "miele", "marmellata"];
 // Fonti proteiche che a colazione o in uno spuntino si mangiano davvero.
 const BREAKFAST_PROTEIN = ["yogurt greco 0%", "skyr", "fiocchi di latte", "ricotta di vacca", "albume", "uova di gallina",
   "latte parzialmente scremato", "proteine whey"];
@@ -114,13 +129,18 @@ export const FAMILIES = [
   { key: "pesce-grasso", re: /salmone|sgombro|tonno|pesce spada|sardin|alici|acciughe|trota/i, queries: ["salmone", "tonno al naturale", "sgombro", "pesce spada", "trota", "sardine"] },
   { key: "latticini", re: /yogurt|skyr|fiocchi di latte|ricotta|quark|kefir|\blatte\b|bevanda (di soia|vegetale)/i,
     queries: ["yogurt greco 0%", "skyr", "fiocchi di latte", "ricotta di vacca", "kefir", "yogurt bianco", "latte parzialmente scremato"] },
-  { key: "uova", re: /\buov|albume/i, queries: ["uova di gallina", "albume", "fiocchi di latte"] },
+  { key: "uova", re: /\buov|albume/i, queries: ["uova di gallina", "albume", "fiocchi di latte", "salmone", "sgombro", "tofu", "mozzarella di vacca"] },
   { key: "legumi", re: /\blegum|\bceci\b|lenticch|fagioli\b|fagioli (borlotti|cannellini|neri|rossi)|piselli|\bfave\b|edamame|\bsoia\b|tofu|tempeh/i,
     queries: ["ceci", "lenticchie", "fagioli borlotti", "fagioli cannellini", "piselli", "edamame", "tofu"] },
   { key: "formaggi", re: /parmigian|grana|mozzarell|formaggio|feta|scamorza|emmental/i, queries: ["parmigiano reggiano", "grana padano", "mozzarella light", "feta", "scamorza"] },
+  // Frutti di bosco: prima gli altri frutti di bosco, poi la frutta che ha gli stessi carboidrati (Nave 11/12).
   { key: "frutti-di-bosco", re: /frutti di bosco|frutti rossi|mirtill|lampon|\bmore\b|ribes|fragol/i,
-    queries: ["mirtilli", "lamponi", "more", "fragole", "ribes"] },
-  { key: "dolce", re: /marmellata|confettura|miele|cioccolat|sciroppo d.?acero/i, queries: ["marmellata", "miele", "confettura extra", "cioccolato fondente"] },
+    queries: ["mirtilli freschi", "lamponi freschi", "fragole fresche", "more di rovo", "ribes", "kiwi freschi", "arance fresche", "mele fresche", "pere fresche", "ananas fresco"] },
+  // Cioccolato fondente: porta soprattutto grassi, quindi si scambia con cacao e frutta secca, non con la marmellata
+  // (a cena marmellata e miele non passano e il pasto restava senza alternative, Nave 11/12).
+  { key: "cioccolato", re: /cioccolat|\bcacao\b/i,
+    queries: ["cioccolato fondente", "cacao amaro", "mandorle dolci secche", "nocciole secche", "noci secche", "anacardi", "burro di arachidi"] },
+  { key: "dolce", re: /marmellata|confettura|miele|sciroppo d.?acero/i, queries: ["marmellata", "miele", "confettura extra", "datteri secchi"] },
   { key: "proteine-polvere", re: /whey|proteine in polvere|protein powder|isolat/i, queries: ["proteine whey", "proteine isolate", "proteine vegetali"] },
 ];
 export const familyOf = name => FAMILIES.find(f => f.re.test(name || "")) || null;
@@ -132,15 +152,18 @@ const lightMeal = mealName => /colazion|spuntin|merend|pre.?(work|allen)/i.test(
 // il gruppo da cui pescare: senza di lui un alimento misto finisce nel gruppo sbagliato (i legumi fra i carboidrati).
 export function suggestionQueries(original, category = "", name = "", mealName = "", role = null) {
   const fam = familyOf(name);
+  // La frutta si può cambiare anche con un carboidrato che dà gli stessi grammi di carboidrati (Nave 11/12).
+  const fruitCarbs = role === "fruit" ? FRUIT_CARBS : [];
   if (fam) {
     const own = (name || "").toLowerCase();
-    return fam.queries.filter(q => q !== own && !q.includes(own));
+    return [...fam.queries.filter(q => q !== own && !q.includes(own)), ...fruitCarbs];
   }
   const byRole = { protein: "protein_g", carbs: "carbs_g", fat: "fat_g", fruit: "fruit", veg: "weight", sweet: "carbs_g" }[role];
   const by = byRole || (FRUIT.test(category) ? "fruit" : mainMacro(original));
   if (by === "carbs_g" && lightMeal(mealName)) return FAMILIES[0].queries;
   // Proteine a colazione o in uno spuntino: latticini, uova e polveri, non il pesce o la carne.
   if (by === "protein_g" && lightMeal(mealName)) return BREAKFAST_PROTEIN;
+  if (by === "fruit") return [...SUGGEST.fruit, ...fruitCarbs]; // lo stesso frutto lo toglie il pannello (stessa voce)
   return SUGGEST[by] || [];
 }
 

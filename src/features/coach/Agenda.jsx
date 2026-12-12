@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Avatar from "../../ui/Avatar.jsx";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlarmClock, CalendarClock, CalendarDays, CalendarPlus, ChartColumn, ChevronLeft, ChevronRight, ListPlus, ListTodo,
@@ -328,7 +329,7 @@ export default function Agenda() {
             {follow.map(a => (
               <li key={a.id}>
                 <Link to={`/atleti/${a.id}`} className="follow-name">
-                  <span className="avatar sm" aria-hidden="true">{initials(a.full_name)}</span>{a.full_name || "Atleta"}
+                  <Avatar id={a.id} name={a.full_name} className="avatar sm" />{a.full_name || "Atleta"}
                 </Link>
                 <div className="follow-reasons">
                   {(a.attention?.origins || []).map(o => {
@@ -354,7 +355,7 @@ export default function Agenda() {
             <ul className="menu-list">
               {(athletes || []).filter(a => (a.full_name || "").toLowerCase().includes(search.trim().toLowerCase())).map(a => (
                 <li key={a.id}><button type="button" onClick={() => { setSearch(null); navigate(`/atleti/${a.id}`); }}>
-                  <span className="avatar sm" aria-hidden="true">{initials(a.full_name)}</span><span>{a.full_name}</span></button></li>
+                  <Avatar id={a.id} name={a.full_name} className="avatar sm" /><span>{a.full_name}</span></button></li>
               ))}
             </ul>
           </div>

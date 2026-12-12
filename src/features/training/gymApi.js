@@ -1,18 +1,49 @@
 import { supabase } from "../../lib/supabase.js";
 import { marksFrom } from "../../lib/gyms.js";
+import { availabilityMap } from "../../lib/gymEquipment.js";
 
 // Palestre del coach e cosa c'è in ciascuna (migrazione 20261210007000_palestre.sql).
+const GYM_COLS = "id, name, city, kind";
+
 export async function loadGyms(ownerId) {
-  const { data, error } = await supabase.from("gyms").select("id, name, city").eq("owner_id", ownerId).order("name");
+  const { data, error } = await supabase.from("gyms").select(`${GYM_COLS}, gym_equipment(count)`).eq("owner_id", ownerId).order("name");
   if (error) throw error;
-  return data || [];
+  return (data || []).map(({ gym_equipment: eq, ...g }) => ({ ...g, equipmentCount: eq?.[0]?.count || 0 }));
 }
 
-export async function loadGymMarks(gymId) {
+// Segni sui singoli esercizi e attrezzatura di una palestra: { marks: Map, equipment: Set }.
+export async function loadGymData(gymId) {
   if (!gymId) return null;
-  const { data, error } = await supabase.from("gym_exercises").select("exercise_id, available").eq("gym_id", gymId);
-  if (error) throw error;
-  return marksFrom(data);
+  const [m, e] = await Promise.all([
+    supabase.from("gym_exercises").select("exercise_id, available").eq("gym_id", gymId),
+    supabase.from("gym_equipment").select("item").eq("gym_id", gymId),
+  ]);
+  if (m.error) throw m.error;
+  if (e.error) throw e.error;
+  return { marks: marksFrom(m.data), equipment: new Set((e.data || []).map(r => r.item)) };
+}
+
+// Cosa si può fare in palestra, esercizio per esercizio: Map exercise_id -> true/false (forma usata dalla scheda).
+// Dal 12/12 conta l'attrezzatura della palestra; il segno sul singolo esercizio resta come eccezione.
+export async function loadGymMarks(gymId, catalog = null) {
+  if (!gymId) return null;
+  const gym = await loadGymData(gymId);
+  let list = catalog;
+  if (!list) {
+    const { data: owner } = await supabase.from("gyms").select("owner_id").eq("id", gymId).maybeSingle();
+    const { data, error } = owner ? await supabase.from("exercises").select("id, name, equipment, bodyweight, needs").eq("owner_id", owner.owner_id) : { data: [] };
+    if (error) throw error;
+    list = data || [];
+  }
+  return availabilityMap(list, gym);
+}
+
+// Attrezzatura: aggiunge e toglie le voci che cambiano.
+export async function saveGymEquipment(gymId, before, after) {
+  const add = [...after].filter(x => !before.has(x));
+  const del = [...before].filter(x => !after.has(x));
+  if (add.length) { const { error } = await supabase.from("gym_equipment").insert(add.map(item => ({ gym_id: gymId, item }))); if (error) throw error; }
+  if (del.length) { const { error } = await supabase.from("gym_equipment").delete().eq("gym_id", gymId).in("item", del); if (error) throw error; }
 }
 
 // value: "si" | "no" | "" (toglie il segno).
@@ -25,10 +56,10 @@ export async function setGymMark(gymId, exerciseId, value) {
 }
 
 export async function saveGym(ownerId, gym) {
-  const row = { name: gym.name.trim(), city: gym.city?.trim() || null };
+  const row = { name: gym.name.trim(), city: gym.city?.trim() || null, kind: gym.kind === "casa" ? "casa" : "palestra" };
   const { data, error } = gym.id
-    ? await supabase.from("gyms").update(row).eq("id", gym.id).select("id, name, city").single()
-    : await supabase.from("gyms").insert({ ...row, owner_id: ownerId }).select("id, name, city").single();
+    ? await supabase.from("gyms").update(row).eq("id", gym.id).select(GYM_COLS).single()
+    : await supabase.from("gyms").insert({ ...row, owner_id: ownerId }).select(GYM_COLS).single();
   if (error) throw error;
   return data;
 }

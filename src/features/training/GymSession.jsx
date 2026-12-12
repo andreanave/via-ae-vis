@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
-import { groupBlocks, previousSets, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
+import { groupBlocks, manualRestRunning, previousNote, previousSets, setTarget, suggestedSet } from "../../lib/trainingRotation.js";
 import { progressionFor, repsCheck, repsGoal, rmMethod } from "../../lib/progression.js";
 import { unlockAudio, useWakeLock } from "../../lib/gymSignals.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
@@ -15,12 +15,10 @@ import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { warmupSets } from "../../lib/warmup.js";
 import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
-import { todayIso } from "../../lib/format.js";
+import { formatDay, todayIso } from "../../lib/format.js";
 import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
-import { ArrowLeft, ArrowRight, ArrowUp, Check, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, History, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
-import useMinuteTick from "../../ui/useMinuteTick.js";
-import { setVolume } from "../../lib/monthReport.js";
 import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
 import { blockMethod, methodById } from "../../lib/trainingMethods.js";
 
@@ -43,26 +41,20 @@ const focusNext = e => {
 };
 
 // Seduta in palestra: funziona senza rete, salva ogni serie sul telefono e la invia appena può.
-// "42 min" oppure "1 h 05": dall'inizio della seduta a ora (o alla fine, se è chiusa).
-function durationText(w) {
-  if (!w.started_at) return "—";
-  const end = w.finished_at ? new Date(w.finished_at) : new Date();
-  const min = Math.max(0, Math.round((end - new Date(w.started_at)) / 60000));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
-}
-
 export default function GymSession() {
   const { workoutId } = useParams();
   const actor = useActor();
   const navigate = useNavigate();
   const data = useTrainingData(actor.id);
-  useMinuteTick(); // la durata in cima si aggiorna ogni minuto
   const { outbox } = data;
   const [entry, setEntry] = useState(() => outbox.get(workoutId));
   const [rest, setRestState] = useState(readRest);
   const [noteOpen, setNoteOpen] = useState({});
   const [infoOpen, setInfoOpen] = useState({});
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // Il telefono non è riuscito a scrivere l'ultima modifica (spazio pieno): resta in memoria finché non riesce.
+  const [unsaved, setUnsaved] = useState(() => outbox.unsaved());
+  const [finishError, setFinishError] = useState("");
   const [step, setStep] = useState(null);
   // Proposte di aumento del carico accettate ("yes") o rifiutate ("no") in questa seduta, per esercizio.
   const progKey = `vav.progressione.${workoutId}`;
@@ -100,11 +92,21 @@ export default function GymSession() {
   }, [workoutId]);
 
   const setRest = useCallback(value => { writeRest(value); setRestState(value); }, []);
+  // Dopo ogni modifica: la schermata rilegge la coda e lo stato del salvataggio sul telefono.
+  const refresh = () => { setEntry(outbox.get(workoutId)); setUnsaved(outbox.unsaved()); data.setPending(outbox.pendingCount()); };
+  const retrySave = () => { outbox.retrySave(); refresh(); data.sync().then(() => { refresh(); if (outbox.safe(workoutId)) setFinishError(""); }); };
+  // Uscendo dall'app con una modifica solo in memoria il browser chiede conferma.
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const warn = e => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
   const scheduleSync = () => {
     clearTimeout(timer.current);
     // Dopo l'invio la coda può aver preso valori più recenti dal server: la schermata li rilegge.
-    timer.current = setTimeout(() => data.sync().then(() => { const fresh = outbox.get(workoutId); if (fresh) setEntry(fresh); }), 800);
+    timer.current = setTimeout(() => data.sync().then(() => { const fresh = outbox.get(workoutId); if (fresh) setEntry(fresh); setUnsaved(outbox.unsaved()); }), 800);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   // Schermo acceso finché la seduta è aperta, così il recupero resta visibile e udibile.
@@ -142,8 +144,7 @@ export default function GymSession() {
     // Parte dalla copia in coda, non da quella sullo schermo: può essere stata allineata al server.
     const current = findIn(outbox.get(workoutId)?.sets, ex, i);
     outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -165,8 +166,7 @@ export default function GymSession() {
   const removeExtra = set => {
     if (readOnly) return;
     outbox.removeSet(workoutId, set.id);
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -199,32 +199,39 @@ export default function GymSession() {
     const last = blockItems[blockItems.length - 1].id === ex.id;
     if (!last && blockMethod(blockItems) !== "jump-set") return;
     const now = Date.now();
+    // Timer fatto partire a mano e ancora in corso: resta quello, senza ripartire da capo.
+    if (manualRestRunning(rest, now)) return;
     setRest(ex.rest_seconds
       ? { endsAt: now + ex.rest_seconds * 1000, startedAt: now, label: ex.name, total: ex.rest_seconds, setKey: key }
       : { startedAt: now, label: ex.name, setKey: key });
   };
 
   const finish = async status => {
+    setFinishError("");
     // La fine scritta a mano nella schermata di chiusura resta; altrimenti è adesso.
     outbox.putWorkout({ id: workoutId, status, finished_at: outbox.get(workoutId)?.workout?.finished_at || new Date().toISOString() });
     setEntry(outbox.get(workoutId));
     setRest(null);
     await data.sync();
+    // La chiusura vale solo se è scritta sul telefono o il server l'ha ricevuta; altrimenti si resta qui.
+    if (!outbox.safe(workoutId)) {
+      refresh();
+      setFinishError("La seduta non è stata salvata: il telefono non ha spazio e manca la rete. Libera spazio o collegati, poi tocca Riprova.");
+      return;
+    }
     // Seduta completata: il riepilogo motivante (Nave 10/12); saltata: si torna all'allenamento.
     navigate(status === "done" ? `/allenamento/riepilogo/${workoutId}` : "/allenamento", { replace: true });
   };
 
   const saveTimes = patch => {
     outbox.putWorkout({ id: workoutId, ...patch });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
   const saveNotes = notes => {
     outbox.putWorkout({ id: workoutId, notes });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -233,8 +240,7 @@ export default function GymSession() {
     const notes = { ...(outbox.get(workoutId)?.workout?.exercise_notes || {}), [exId]: text };
     if (!text) delete notes[exId];
     outbox.putWorkout({ id: workoutId, exercise_notes: notes });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -246,8 +252,7 @@ export default function GymSession() {
     rows[k] = { ...rows[k], ...patch };
     all[exId] = rows;
     outbox.putWorkout({ id: workoutId, warmups: all });
-    setEntry(outbox.get(workoutId));
-    data.setPending(outbox.pendingCount());
+    refresh();
     scheduleSync();
   };
 
@@ -291,7 +296,7 @@ export default function GymSession() {
     const values = [load != null && `${num(load)} kg`, reps !== "" && reps != null && `${reps}`].filter(Boolean).join(" × ");
     return `${ex.name} · serie ${i + 1}${values ? ` · ${values}` : ""}`;
   })();
-  const status = data.offline ? "Offline, salvato" : data.pending ? "Salvataggio…" : "Salvato";
+  const status = unsaved ? "Salvataggio non riuscito" : data.offline ? "Offline, salvato" : data.pending ? "Salvataggio…" : "Salvato";
 
   return (
     <MethodInfoProvider>
@@ -299,17 +304,18 @@ export default function GymSession() {
       <div className="gym-top">
         <Link to="/allenamento" className="round-btn" aria-label="Chiudi la seduta, le serie restano salvate"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
         <span className="eyebrow gym-where">{w.session_name} · {Math.min(current + 1, blocks.length)}/{blocks.length || 1}</span>
-        <span className={`gym-status${data.offline ? " off" : ""}`} role="status"><span className="dot" aria-hidden="true" />{status}</span>
+        <span className={`gym-status${data.offline || unsaved ? " off" : ""}`} role="status"><span className="dot" aria-hidden="true" />{status}</span>
         <FreeTimerButton onStart={setRest} running={Boolean(rest)} />
         <TimerSettingsButton />
       </div>
       <div className="progress thin" role="img" aria-label={`${doneCount} serie su ${totalSets}`}><span style={{ "--value": `${totalSets ? Math.round((doneCount / totalSets) * 100) : 0}%` }} /></div>
-      {/* Durata, volume e serie fatte, come in cima al registro di Hevy (Nave 10/12). */}
-      <dl className="gym-stats" aria-label="Seduta finora">
-        <div><dt>Durata</dt><dd className="num">{durationText(w)}</dd></div>
-        <div><dt>Volume</dt><dd className="num">{Math.round(Object.values(entry.sets).filter(s => !s.deleted && s.done_at && (s.kind || "work") === "work").reduce((t, s) => t + setVolume(s), 0)).toLocaleString("it-IT")} kg</dd></div>
-        <div><dt>Serie</dt><dd className="num">{doneCount}<span className="muted">/{totalSets}</span></dd></div>
-      </dl>
+      {/* Durata, volume e serie non stanno più qui (Nave 12/12: "sono info da fine allenamento"): restano nel riepilogo. */}
+      {unsaved && (
+        <div className="notice warn" role="alert">
+          <p>Il telefono non è riuscito a salvare l'ultima serie (spazio pieno). Non chiudere l'app: libera spazio e tocca Riprova.</p>
+          <button type="button" className="btn secondary" onClick={retrySave}>Riprova</button>
+        </div>
+      )}
       {data.offline && <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync()} />}
       {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} />}
       {!session && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
@@ -393,6 +399,18 @@ export default function GymSession() {
                     <p className="pre">{ex.film && <strong>Filma: {ex.film}. </strong>}{ex.notes}</p>
                   </div>
                 )}
+
+                {(() => {
+                  // La nota scritta l'ultima volta su questo esercizio (Nave 11/12): si rilegge prima di iniziare.
+                  const last = previousNote({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
+                  if (!last) return null;
+                  return (
+                    <div className="prev-note" role="note" aria-label={`La tua nota del ${formatDay(last.day)}`}>
+                      <History size={18} strokeWidth={1.5} aria-hidden="true" />
+                      <p><span className="eyebrow">La volta scorsa · {formatDay(last.day)}</span><span className="pre">{last.text}</span></p>
+                    </div>
+                  );
+                })()}
 
                 <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.assisting} />
 
@@ -635,7 +653,8 @@ export default function GymSession() {
           {!readOnly && confirmEnd && (
             <div className="gym-confirm" role="alertdialog" aria-label="Termina la seduta">
               <p>{doneCount < totalSets ? `Hai segnato ${doneCount} serie su ${totalSets}. Vuoi chiudere lo stesso?` : "Chiudere la seduta?"}</p>
-              <button className="btn lg block" type="button" onClick={() => finish("done")}>Sì, termina</button>
+              {finishError && <p className="error" role="alert">{finishError}</p>}
+              <button className="btn lg block" type="button" onClick={() => (finishError ? retrySave() : finish("done"))}>{finishError ? "Riprova" : "Sì, termina"}</button>
               <button className="btn ghost block" type="button" onClick={() => setConfirmEnd(false)}>Continua ad allenarti</button>
             </div>
           )}

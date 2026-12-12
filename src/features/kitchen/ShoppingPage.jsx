@@ -23,7 +23,7 @@ function ListSetup({ k, list, onCreate, busy }) {
   const [selection, setSelection] = useState(null);
   useEffect(() => {
     setSelection(prev => {
-      const base = defaultSelection(slots);
+      const base = defaultSelection(slots, null, k.habits, k.avoid);
       if (!prev) return base;
       return Object.fromEntries(slots.map(s => [s.key, prev[s.key] ? { ...prev[s.key], count: prev[s.key].count === 0 ? 0 : s.days.length, off: (prev[s.key].off || []).filter(d => s.days.includes(d)) } : base[s.key]]));
     });
@@ -54,7 +54,7 @@ function ListSetup({ k, list, onCreate, busy }) {
           <input type="checkbox" className="ios-switch" checked={supps} onChange={e => setSupps(e.target.checked)} />
         </label>
       </div>
-      <MealPicker title="Pasti da comprare" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} />
+      <MealPicker title="Pasti da comprare" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} habits={k.habits} />
       <button type="button" className="btn lg" disabled={busy || !portions.length} onClick={create}>
         {list ? "Rifai la lista" : "Crea la lista"} · {portions.length} {portions.length === 1 ? "pasto" : "pasti"}
       </button>

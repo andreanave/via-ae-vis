@@ -1,5 +1,6 @@
 // Scelta dei pasti per meal prep e spesa: l'atleta decide quali pasti, quante porzioni e quali alimenti
-// (tra le alternative del piano, con la quantità). Se non sceglie, vale la prima riga della dieta.
+// (tra le alternative del piano, con la quantità). Se non sceglie, valgono gli alimenti che mangia di solito
+// (abitudini dal diario, Nave 12/12: "la prima riga della dieta ha poco senso") e solo in mancanza la prima opzione.
 import { componentGrams } from "../substitution.js";
 import { aisleOf, buyText, AISLES } from "./shopping.js";
 import { planDays } from "./planDays.js";
@@ -80,10 +81,44 @@ export function activeDays(slot, choice = {}) {
   return slot.days.filter(d => !off.has(d)).slice(0, Math.max(0, choice?.count || 0));
 }
 
-// Selezione di partenza: i pasti indicati (o tutti) con una porzione per ogni giorno in cui capitano.
-export function defaultSelection(slots, onlyMeals = null) {
+// Abitudini come scelte della tendina: per ogni riga l'opzione del piano scelta più spesso nel diario.
+// habits: Map(gruppo -> valore di choices). Le sostituzioni libere (custom) e le opzioni da evitare non contano.
+export function habitPicks(slot, habits = new Map(), avoid = null) {
+  const out = {};
+  for (const g of slot.meal.groups) {
+    const v = habits.get(g.key);
+    const o = typeof v === "string" ? g.options.find(x => x.key === v) : null;
+    if (o && !optionAvoided(o, avoid)) out[g.key] = o.key;
+  }
+  return out;
+}
+
+// "Più varietà": le porzioni di ogni riga con più alternative si alternano tra le opzioni compatibili,
+// partendo da quella della tendina (con 4 pranzi e riso/pasta/farro: 2 riso, 1 pasta, 1 farro).
+export function varietySplit(slot, choice = {}, avoid = null) {
+  const count = activeDays(slot, choice).length;
+  const out = {};
+  for (const g of slot.meal.groups) {
+    const allowed = g.options.filter(o => !optionAvoided(o, avoid));
+    const base = slotChoice(g, choice, avoid).option;
+    if (!base || allowed.length < 2 || count < 2) continue;
+    const order = [base, ...allowed.filter(o => o.key !== base.key)];
+    const split = {};
+    for (let i = 0; i < count; i++) {
+      const o = order[i % order.length];
+      if (o.key !== base.key) split[o.key] = (split[o.key] || 0) + 1;
+    }
+    out[g.key] = split;
+  }
+  return out;
+}
+
+// Selezione di partenza: i pasti indicati (o tutti) con una porzione per ogni giorno in cui capitano,
+// con gli alimenti che l'atleta sceglie di solito.
+export function defaultSelection(slots, onlyMeals = null, habits = null, avoid = null) {
   const only = onlyMeals ? new Set(onlyMeals.map(mealId)) : null;
-  return Object.fromEntries(slots.map(s => [s.key, { count: !only || only.has(mealId(s.name)) ? s.days.length : 0, picks: {}, grams: {} }]));
+  return Object.fromEntries(slots.map(s => [s.key, { count: !only || only.has(mealId(s.name)) ? s.days.length : 0,
+    picks: habits ? habitPicks(s, habits, avoid) : {}, grams: {} }]));
 }
 
 // Le porzioni scelte, una per giorno (i primi N giorni dello slot), con gli alimenti scelti.

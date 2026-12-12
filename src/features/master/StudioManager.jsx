@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ChevronRight, X } from "lucide-react";
+import { ChevronRight, Eye, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { useBrand } from "../../lib/brand.jsx";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
+import { since, studioCommunity } from "../../lib/masterConsole.js";
 import BrandMark from "../../ui/BrandMark.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { addMember, deleteStudio, removeMember } from "./masterApi.js";
@@ -16,7 +17,7 @@ const LOGOS = [
 
 // Studi e marchi: il master crea lo studio, sceglie titolare e coach, carica logo e colore.
 // Gli atleti di uno studio sono quelli seguiti dai suoi coach.
-export default function StudioManager({ data, onChanged, onOpen }) {
+export default function StudioManager({ data, onChanged, onOpen, onAssist }) {
   const { user } = useAuth();
   const { refresh } = useBrand();
   const { studios, members, people, links } = data;
@@ -102,12 +103,13 @@ export default function StudioManager({ data, onChanged, onOpen }) {
           {studios.map(s => {
             const coaches = coachesOf(s.id).length;
             const athletes = athletesOf(s.id).length;
+            const comm = studioCommunity(s.id, data, data.x?.posts || []);
             return (
               <li key={s.id}>
                 <button type="button" className="person person-row" onClick={() => open(s)}>
                   <span className="person-name">
                     <span>{s.brand_name || s.name}</span>
-                    <span className="muted hint">Titolare {nameOf(members.find(m => m.studio_id === s.id && m.role === "owner")?.profile_id)} · {coaches} {coaches === 1 ? "coach" : "coach"} · {athletes} {athletes === 1 ? "atleta" : "atleti"}</span>
+                    <span className="muted hint">Titolare {nameOf(members.find(m => m.studio_id === s.id && m.role === "owner")?.profile_id)} · {coaches} coach · {athletes} {athletes === 1 ? "atleta" : "atleti"} · community {comm.athletes ? `con ${comm.athletes} ${comm.athletes === 1 ? "atleta" : "atleti"}` : "vuota"}</span>
                   </span>
                   <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
                 </button>
@@ -120,78 +122,83 @@ export default function StudioManager({ data, onChanged, onOpen }) {
       </section>
       <Sheet open={Boolean(form && openId)} onClose={close} title={openId === "new" ? "Nuovo studio" : (form?.brand_name || form?.name || "Studio")} wide>
       {form && openId && (
-        <form className="stack" onSubmit={save} noValidate>
+        <form className="stack master-studio" onSubmit={save} noValidate>
           {message && <div className="notice" role="status">{message}</div>}
-          <div className="field">
-            <label htmlFor="st-name">Nome dello studio</label>
-            <input id="st-name" className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-          </div>
-          <div className="field">
-            <label htmlFor="st-brand">Nome del marchio (se diverso)</label>
-            <input id="st-brand" className="input" placeholder="Vis Æ Vis" value={form.brand_name || ""} onChange={e => setForm({ ...form, brand_name: e.target.value })} />
-          </div>
-          <div className="field">
-            <label htmlFor="st-tag">Frase sotto il marchio (facoltativa)</label>
-            <input id="st-tag" className="input" value={form.tagline || ""} onChange={e => setForm({ ...form, tagline: e.target.value })} />
-          </div>
-          <div className="field">
-            <label htmlFor="st-accent">Colore principale</label>
-            <div className="actions color-pick">
-              <input type="color" aria-label="Scegli il colore" value={/^#[0-9a-fA-F]{6}$/.test(form.accent || "") ? form.accent : "#1c3d32"}
-                onChange={e => setForm({ ...form, accent: e.target.value })} className="swatch" />
-              <input id="st-accent" className="input" placeholder="#1C3D32" value={form.accent || ""} onChange={e => setForm({ ...form, accent: e.target.value.trim() })} data-grow />
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="st-owner">Titolare</label>
-            <select id="st-owner" className="input" value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })}>
-              <option value="">Nessuno</option>
-              {professionals.map(p => <option key={p.id} value={p.id}>{p.full_name || "Senza nome"}</option>)}
-            </select>
-          </div>
-          {form.id ? LOGOS.map(([field, label]) => (
-            <div key={field} className="field">
-              <label htmlFor={`st-${field}`}>{label}</label>
-              {form[field] && <img src={form[field]} alt="" className={`logo-preview${field === "logo_dark_url" ? " on-dark" : ""}`} />}
-              <input id={`st-${field}`} type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" disabled={busy}
-                onChange={e => upload(field, e.target.files?.[0])} />
-            </div>
-          )) : <p className="muted hint">Salva lo studio per caricare i loghi.</p>}
+          <h3 className="ios-header">Studio</h3>
+          <ul className="ios-group">
+            <li className="ios-row"><label className="ios-label" htmlFor="st-name">Nome</label>
+              <input id="st-name" className="ios-input" placeholder="Obbligatorio" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></li>
+            <li className="ios-row"><label className="ios-label" htmlFor="st-brand">Marchio</label>
+              <input id="st-brand" className="ios-input" placeholder="Se diverso dal nome" value={form.brand_name || ""} onChange={e => setForm({ ...form, brand_name: e.target.value })} /></li>
+            <li className="ios-row"><label className="ios-label" htmlFor="st-tag">Frase sotto il marchio</label>
+              <input id="st-tag" className="ios-input" placeholder="Facoltativa" value={form.tagline || ""} onChange={e => setForm({ ...form, tagline: e.target.value })} /></li>
+            <li className="ios-row"><label className="ios-label" htmlFor="st-accent">Colore principale</label>
+              <input id="st-accent" className="ios-input" placeholder="#1C3D32" value={form.accent || ""} onChange={e => setForm({ ...form, accent: e.target.value.trim() })} />
+              <input type="color" aria-label="Scegli il colore" className="swatch" value={/^#[0-9a-fA-F]{6}$/.test(form.accent || "") ? form.accent : "#1c3d32"}
+                onChange={e => setForm({ ...form, accent: e.target.value })} /></li>
+            <li className="ios-row"><label className="ios-label" htmlFor="st-owner">Titolare</label>
+              <select id="st-owner" className="ios-input master-select" value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })}>
+                <option value="">Nessuno</option>
+                {professionals.map(p => <option key={p.id} value={p.id}>{p.full_name || "Senza nome"}</option>)}
+              </select></li>
+          </ul>
+          <h3 className="ios-header">Loghi</h3>
+          {form.id ? (
+            <ul className="ios-group">
+              {LOGOS.map(([field, label]) => (
+                <li key={field} className="ios-row">
+                  <span className="ios-label">{label}</span>
+                  {form[field] && <img src={form[field]} alt="" className={`logo-thumb${field === "logo_dark_url" ? " on-dark" : ""}`} />}
+                  <label className="btn ghost sm master-file">
+                    {form[field] ? "Cambia" : "Carica"}
+                    <input type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" disabled={busy} aria-label={label}
+                      onChange={e => upload(field, e.target.files?.[0])} />
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted hint master-under">Salva lo studio per caricare i loghi.</p>}
           {form.id && (
-            <div>
-              <span className="eyebrow">Anteprima</span>
-              <div className="brand-preview"><BrandMark variant="logo" brand={{ brand_name: form.brand_name || form.name, logo_light_url: form.logo_light_url, logo_dark_url: form.logo_dark_url }} /></div>
-            </div>
+            <div className="brand-preview"><BrandMark variant="logo" brand={{ brand_name: form.brand_name || form.name, logo_light_url: form.logo_light_url, logo_dark_url: form.logo_dark_url }} /></div>
           )}
           <div className="actions">
             <button className="btn" type="submit" disabled={busy}>{busy ? "Attendi…" : "Salva"}</button>
             <button className="btn ghost" type="button" onClick={close}>Chiudi</button>
           </div>
           {form.id && (
-            <section className="stack master-sub">
-              <h3 className="eyebrow">Coach dello studio</h3>
-              <ul className="lines">
+            <>
+              <h3 className="ios-header">Coach dello studio</h3>
+              <ul className="ios-group">
                 {coachesOf(form.id).map(m => (
-                  <li key={m.profile_id} className="invite-row">
-                    <button type="button" className="btn link" onClick={() => onOpen(m.profile_id)}>{nameOf(m.profile_id)}</button>
-                    <span className="muted hint">{m.role === "owner" ? "Titolare" : "Coach"}</span>
+                  <li key={m.profile_id} className="ios-row">
+                    <button type="button" className="master-row-btn" onClick={() => onOpen(m.profile_id)}>
+                      <span className="ios-label">{nameOf(m.profile_id)}</span>
+                      <span className="ios-value">{m.role === "owner" ? "Titolare" : "Coach"}</span>
+                    </button>
                     {m.role !== "owner" && (
                       <button type="button" className="icon-btn" aria-label={`Togli ${nameOf(m.profile_id)} dallo studio`} disabled={busy}
                         onClick={() => memberAction(() => removeMember(form.id, m.profile_id), "Coach tolto dallo studio.")}><X size={18} strokeWidth={1.5} /></button>
                     )}
                   </li>
                 ))}
+                <li className="ios-row"><label className="ios-label" htmlFor="st-add">Aggiungi un coach</label>
+                  <select id="st-add" className="ios-input master-select" value="" disabled={busy}
+                    onChange={e => e.target.value && memberAction(() => addMember(form.id, e.target.value), "Coach aggiunto allo studio.")}>
+                    <option value="">Scegli…</option>
+                    {professionals.filter(p => !coachesOf(form.id).some(m => m.profile_id === p.id)).map(p => <option key={p.id} value={p.id}>{p.full_name || "Senza nome"}</option>)}
+                  </select></li>
               </ul>
-              <label className="field">
-                <span>Aggiungi un coach allo studio</span>
-                <select className="input" value="" disabled={busy}
-                  onChange={e => e.target.value && memberAction(() => addMember(form.id, e.target.value), "Coach aggiunto allo studio.")}>
-                  <option value="">Scegli…</option>
-                  {professionals.filter(p => !coachesOf(form.id).some(m => m.profile_id === p.id)).map(p => <option key={p.id} value={p.id}>{p.full_name || "Senza nome"}</option>)}
-                </select>
-              </label>
-              <h3 className="eyebrow">Atleti ({athletesOf(form.id).length})</h3>
-              <p className="muted hint">{athletesOf(form.id).map(nameOf).join(", ") || "Nessun atleta."}</p>
+              <CommunityBlock studioId={form.id} data={data} owner={members.find(m => m.studio_id === form.id && m.role === "owner")?.profile_id}
+                people={people} onAssist={onAssist} />
+              <h3 className="ios-header">Atleti ({athletesOf(form.id).length})</h3>
+              <ul className="ios-group">
+                {athletesOf(form.id).length === 0 && <li className="ios-row muted">Nessun atleta.</li>}
+                {athletesOf(form.id).map(id => (
+                  <li key={id}><button type="button" className="ios-row" onClick={() => onOpen(id)}>
+                    <span className="ios-label">{nameOf(id)}</span><ChevronRight className="ios-chevron" size={18} strokeWidth={2} aria-hidden="true" />
+                  </button></li>
+                ))}
+              </ul>
               <div className="master-danger">
                 {!confirmDelete ? (
                   <button type="button" className="btn ghost sm danger" onClick={() => setConfirmDelete(true)}>Elimina lo studio</button>
@@ -206,12 +213,36 @@ export default function StudioManager({ data, onChanged, onOpen }) {
                   </div>
                 )}
               </div>
-            </section>
+            </>
           )}
         </form>
       )}
       </Sheet>
       {message && !form && <div className="notice" role="status">{message}</div>}
     </div>
+  );
+}
+
+// Community dello studio: chi è dentro e quanto si scrive. Il master la legge entrando come il titolare (sola lettura).
+function CommunityBlock({ studioId, data, owner, people, onAssist }) {
+  const c = studioCommunity(studioId, data, data.x?.posts || []);
+  const ownerP = people.find(p => p.id === owner);
+  return (
+    <>
+      <h3 className="ios-header">Community dello studio</h3>
+      <ul className="ios-group">
+        <li className="ios-row"><span className="ios-label">Atleti dentro</span><span className="ios-value">{c.athletes}{c.posters ? ` · ${c.posters} possono pubblicare` : ""}</span></li>
+        <li className="ios-row"><span className="ios-label">Post negli ultimi 7 giorni</span><span className="ios-value">{c.week}</span></li>
+        <li className="ios-row"><span className="ios-label">Ultimo post</span><span className="ios-value">{c.last ? since(c.last) : "Nessuno nell'ultimo mese"}</span></li>
+        {ownerP && onAssist && (
+          <li>
+            <button type="button" className="ios-row accent" onClick={() => onAssist(ownerP, "/community")}>
+              <Eye size={18} strokeWidth={1.5} aria-hidden="true" /><span className="ios-label">Leggi la bacheca come {ownerP.full_name || "il titolare"}</span>
+            </button>
+          </li>
+        )}
+      </ul>
+      <p className="muted hint master-under">Chi entra nella community lo decide il coach, atleta per atleta.</p>
+    </>
   );
 }

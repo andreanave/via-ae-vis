@@ -1,0 +1,19 @@
+/* Esporta in Excel e «Esporta i tuoi dati» (Nave 11/12). */
+.export-period { display: flex; width: 100%; }
+.export-period .seg-btn { flex: 1 1 0; min-height: 44px; padding: 0 0.5rem; white-space: nowrap; }
+.export-head { display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem; }
+.export-head .ios-header { margin-bottom: 0.4rem; }
+.export-head .ios-foot-link { margin: 0 1rem 0 0; min-height: 44px; }
+.export-row { min-height: 56px; }
+.export-box {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px;
+  border: 1.5px solid var(--ios-sep); background: var(--surface); color: var(--bg); transition: background 120ms, border-color 120ms;
+}
+.export-box.on { background: var(--accent); border-color: var(--accent); }
+:root[data-theme="dark"] .export-box.on { background: var(--text); border-color: var(--text); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .export-box.on { background: var(--text); border-color: var(--text); } }
+.export-panel .sheet-cta .btn svg { width: 18px; height: 18px; }
+@media (max-width: 380px) { .export-period .seg-btn { font-size: 0.78rem; padding: 0 0.3rem; } }
+.export-actions { display: grid; gap: 0.6rem; margin-top: 1rem; }
+.export-actions { grid-template-columns: minmax(0, 1fr); }
+.export-actions > .btn { min-width: 0; justify-content: center; }
