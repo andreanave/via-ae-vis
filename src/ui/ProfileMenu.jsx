@@ -78,7 +78,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
       {variant === "side" ? (
         <button type="button" className="side-user side-user-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
           <Avatar path={actor.avatarPath ?? undefined} id={actor.id} name={actor.fullName} className="avatar sm" />
-          <span>{actor.fullName || "Profilo"}<small>Profilo e impostazioni</small></span>
+          <span><span className="side-user-name">{actor.fullName || "Profilo"}</span><small>Profilo e impostazioni</small></span>
           <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       ) : (
