@@ -10,6 +10,7 @@ import { SectionNavContext } from "./sectionNav.jsx";
 import { navKind, readActiveWorkout, sectionsFor, tabOf } from "./sections.js";
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
+import AthleteSideNav from "./AthleteSideNav.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
@@ -106,7 +107,7 @@ export default function AppShell() {
 
   // Pressione lunga su un'icona della barra: le schermate di quella sezione, come i menu rapidi di iOS.
   const sections = sectionsFor(modules);
-  const sectionNav = useMemo(() => ({ sections }), [modules]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sectionNav = useMemo(() => ({ sections, unread }), [modules, unread]); // eslint-disable-line react-hooks/exhaustive-deps
   const [peek, setPeek] = useState(null);
   const press = useRef({ timer: null, fired: false });
   const pressHandlers = to => ({
@@ -195,32 +196,25 @@ export default function AppShell() {
     { to: "/ricettario", label: "Ricette", icon: BookOpen },
     ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
   ];
-  const athleteExtra = [
-    { to: "/report", label: "Report", icon: ClipboardList },
-    { to: "/cucina", label: "Spesa e meal prep", icon: CookingPot },
-    { to: "/cucina/ricette", label: "Ricette", icon: BookOpen },
-  ];
-  const nav = isProfessional ? proNav : [...tabs, ...athleteExtra];
-  const navLinks = (
+  // Atleta su computer: le stesse sezioni della barra, con le loro schermate che si aprono al passaggio del
+  // mouse (Nave 12/12). Collegamenti, tema ed esci stanno nel profilo, in fondo alla colonna.
+  const navLinks = isProfessional ? (
     <>
-      {nav.map(({ to, label, icon: Icon, end }) => (
+      {proNav.map(({ to, label, icon: Icon, end }) => (
         <NavLink key={to} to={to} end={end} className="side-link">
           <Icon strokeWidth={1.6} aria-hidden="true" /><span>{label}</span>
         </NavLink>
       ))}
     </>
-  );
-  const utilities = (
-    <>
-      <NavLink className="side-link" to="/notifiche">
-        <Bell strokeWidth={1.6} aria-hidden="true" /><span>Notifiche</span>
-        {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
-      </NavLink>
-      <NavLink className="side-link" to="/collegamenti"><Link2 strokeWidth={1.6} aria-hidden="true" /><span>Collegamenti</span></NavLink>
-      <ThemePicker className="side" />
-      <button type="button" className="side-link" onClick={signOut}><LogOut strokeWidth={1.6} aria-hidden="true" /><span>Esci</span></button>
-    </>
-  );
+  ) : <AthleteSideNav sections={sections} unread={unread} />;
+  const utilities = isProfessional ? (
+    <NavLink className="side-link" to="/notifiche">
+      <Bell strokeWidth={1.6} aria-hidden="true" /><span>Notifiche</span>
+      {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
+    </NavLink>
+  ) : null;
+  const training = sections.some(x => x.tab === "/allenamento");
+  const profileRow = <ProfileMenu variant="side" athlete={!isProfessional} training={training} />;
 
   return (
     <div className={`shell${isProfessional ? " pro" : " athlete"}${focused ? " focused" : ""}`}>
@@ -235,7 +229,7 @@ export default function AppShell() {
         <nav aria-label="Sezioni" className="side-nav">{navLinks}</nav>
         <div className="side-nav side-bottom">
           {utilities}
-          <div className="side-user"><span className="avatar sm" aria-hidden="true">{initials(actor.fullName) || "·"}</span><span>{actor.fullName}</span></div>
+          {profileRow}
         </div>
       </aside>
       {isProfessional && (
@@ -249,12 +243,12 @@ export default function AppShell() {
         </header>
       )}
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
-        <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}</nav>
+        <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}{profileRow}</nav>
       </Sheet>
       <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}
-        {!isProfessional && !focused && <div className={`home-profile${TAB_ROOTS.includes(pathname) ? "" : " sub"}`}><ProfileMenu unread={unread} sections={sections} /></div>}
+        {!isProfessional && !focused && <div className={`home-profile${TAB_ROOTS.includes(pathname) ? "" : " sub"}`}><ProfileMenu athlete training={training} /></div>}
         <SectionNavContext.Provider value={isProfessional ? null : sectionNav}>
           <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}>
             <ErrorBoundary resetKey={pathname}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
@@ -267,8 +261,10 @@ export default function AppShell() {
             <NavLink key={to} to={tabTarget(to)} end={end} {...pressHandlers(to)}
               className={() => (tabOf(pathname) === to ? "active" : "")} aria-current={tabOf(pathname) === to ? "page" : undefined}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
-              <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}</span>
+              <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}{to === "/messaggi" && unread > 0 ? `, ${unread} da leggere` : ""}</span>
               {to === "/alimentazione" && suppsDue > 0 && <i className="tab-badge num" aria-hidden="true">{suppsDue}</i>}
+              {/* Messaggi e notifiche da leggere: prima il pallino stava sul cerchio, ora che il cerchio è solo profilo sta sulla Chat. */}
+              {to === "/messaggi" && unread > 0 && <i className="tab-badge num" aria-hidden="true">{unread > 9 ? "9+" : unread}</i>}
             </NavLink>
           ))}
         </nav>

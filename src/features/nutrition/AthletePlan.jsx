@@ -16,6 +16,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { buildDay, dayOnlyTimes, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import SupplementShop from "./SupplementShop.jsx";
+import PlanSearch from "./PlanSearch.jsx";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor, withAlternation } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
@@ -286,6 +287,7 @@ export default function AthletePlan() {
           { label: "Leggi un codice a barre", icon: ScanBarcode, onSelect: () => navigate("/catalogo?scan=1") },
           { label: "Cerca un alimento", icon: Search, onSelect: () => navigate("/catalogo") },
         ]} />}>
+        <PlanSearch content={content} onSupplements={supplements.length ? () => setPanel("supps") : null} />
         <div className="seg plan-when" role="tablist" aria-label="Giorno">
           <button type="button" role="tab" className="seg-btn" aria-selected={view === "today" && isToday} onClick={() => setParams(prev => { const n = new URLSearchParams(prev); n.delete("vista"); n.delete("guarda"); return n; }, { replace: true })}>Oggi</button>
           <button type="button" role="tab" className="seg-btn" aria-selected={view === "tomorrow"} onClick={() => setView("tomorrow")}><Eye size={16} strokeWidth={1.75} aria-hidden="true" />Guarda domani</button>

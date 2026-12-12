@@ -1,0 +1,106 @@
+/* Riordino menu e navigazione (Nave 12/12): menu principale nel titolo con sezioni chiuse, cerchio solo
+   profilo e impostazioni, foto profilo, ricerca nel piano in cima a Nutrizione, sottomenu al passaggio del mouse. */
+
+/* ---------------------------------------------------------------- Foto nel cerchio e negli elenchi */
+.avatar.has-photo, .avatar-in.has-photo { overflow: hidden; padding: 0; background: var(--surface-2); }
+.avatar img, .avatar-in img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.avatar-btn { padding: 0; overflow: hidden; }
+.avatar-in { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; }
+.avatar-btn:has(.has-photo) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--on-accent, #fff) 55%, transparent); }
+
+/* Testata del profilo nel foglio */
+.profile-head { display: flex; align-items: center; gap: 1rem; padding: 0.25rem 0.25rem 1rem; }
+.avatar.profile-photo { width: 84px; height: 84px; font-size: 1.6rem; font-weight: 650; font-family: var(--font-mono); background: var(--tint-2); color: var(--text); flex: none; }
+.profile-head-text { display: grid; gap: 0.45rem; min-width: 0; }
+.profile-head-text > strong { font-size: 1.15rem; line-height: 1.25; }
+.profile-head-text > small { font-size: 0.8rem; }
+.profile-photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.profile-photo-actions .btn { min-height: 44px; gap: 0.4rem; display: inline-flex; align-items: center; white-space: nowrap; }
+.profile-head + .nickname-form { padding: 0 0.25rem 0.75rem; border-bottom: 1px solid var(--border); margin-bottom: 0.75rem; }
+
+/* Riga del profilo in fondo alla colonna (computer) e nel pannello del coach */
+.profile-menu.side { width: 100%; }
+.side-user.side-user-btn {
+  width: 100%; min-height: 56px; padding: 0.5rem 0.85rem; margin-top: 0.4rem; border: 0; border-radius: 14px; background: none;
+  font: inherit; text-align: left; cursor: pointer; color: inherit;
+}
+.side-user.side-user-btn > span:not(.avatar) { flex: 1; min-width: 0; display: grid; gap: 0.05rem; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-user.side-user-btn small { font-size: 0.75rem; font-weight: 400; opacity: 0.7; }
+.side-user.side-user-btn:hover { background: var(--side-hover, var(--surface-2)); }
+.side-nav.in-sheet .side-user.side-user-btn { display: flex; align-items: center; gap: 0.8rem; color: var(--text); }
+.side-nav.in-sheet .side-user.side-user-btn:hover { background: var(--surface-2); }
+@media (max-width: 899px) { .side-nav.in-sheet .side-user.side-user-btn .avatar.sm { background: var(--tint-2); color: var(--text); } }
+
+/* ---------------------------------------------------------------- Menu principale (titolo in alto a sinistra) */
+.menu-pop.main-menu { overflow-y: auto; overscroll-behavior: contain; padding: 6px; background: color-mix(in srgb, var(--surface) 96%, transparent); }
+.main-menu-groups, .main-menu-pages { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.main-menu-group { border-radius: 12px; }
+.main-menu-group.open { background: var(--ios-fill, var(--surface-2)); }
+.menu-pop.main-menu .main-menu-head { width: 100%; justify-content: flex-start; gap: 0.7rem; min-height: 52px; font-weight: 600; }
+.main-menu-head > svg:first-child { color: var(--text-2); flex: none; }
+.main-menu-head .menu-text { flex: 1; min-width: 0; }
+.main-menu-head .menu-text small { font-weight: 400; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.main-menu-head .menu-text small b { font-weight: 600; color: var(--accent); }
+.main-menu-group.here .main-menu-head > svg:first-child { color: var(--accent); }
+.main-menu-chev { flex: none; color: var(--text-2); transition: transform 200ms var(--spring, ease); }
+.main-menu-group.open .main-menu-chev { transform: rotate(180deg); }
+.main-menu-pages { padding: 0 0 6px 0.9rem; }
+.menu-pop.main-menu .main-menu-pages button { width: 100%; justify-content: flex-start; gap: 0.7rem; min-height: 48px; }
+.main-menu-pages button > svg { color: var(--text-2); flex: none; }
+.main-menu-pages button .menu-text { flex: 1; min-width: 0; }
+.main-menu-pages button[aria-current="page"] { font-weight: 650; }
+.main-menu-pages button[aria-current="page"] > svg { color: var(--accent); }
+.main-menu .badge { margin-left: auto; }
+:root[data-theme="dark"] .main-menu-head .menu-text small b { color: color-mix(in srgb, var(--accent) 45%, #fff); }
+
+/* ---------------------------------------------------------------- Colonna dell'atleta su computer */
+.side-group { position: relative; display: flex; align-items: center; border-radius: 14px; }
+.side-group > .side-link { flex: 1; min-width: 0; }
+.side-more {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: grid; place-items: center;
+  border: 0; border-radius: 10px; background: none; color: inherit; opacity: 0.55; cursor: pointer;
+}
+.side-group:hover .side-more, .side-group.hover .side-more, .side-more:focus-visible { opacity: 1; }
+.side-more:hover { background: var(--side-hover, var(--surface-2)); }
+.side-group:has(.badge) .side-more { right: 2.4rem; }
+.side-nav.in-sheet .side-more { width: 44px; height: 44px; }
+.menu-pop.side-flyout { transform-origin: left top; }
+.menu-pop.side-flyout button { gap: 0.75rem; }
+.menu-pop.side-flyout button .menu-text { flex: 1; min-width: 0; }
+.menu-pop.side-flyout button[aria-current="page"] { font-weight: 650; }
+
+/* ---------------------------------------------------------------- Ricerca nel piano (Nutrizione) */
+.plan-search { position: relative; margin: 0.25rem 0 0.85rem; }
+.plan-search-field {
+  display: flex; align-items: center; gap: 0.55rem; min-height: 48px; padding: 0 0.4rem 0 0.95rem; border-radius: 14px;
+  background: color-mix(in srgb, var(--on-accent, #fff) 14%, transparent); color: var(--on-accent, var(--text));
+}
+.plan-search-field > svg { flex: none; opacity: 0.8; }
+.plan-search-field input {
+  flex: 1; min-width: 0; height: 46px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; outline: none;
+}
+.plan-search-field input::placeholder { color: color-mix(in srgb, var(--on-accent, #fff) 70%, transparent); }
+.plan-search-field input::-webkit-search-cancel-button { display: none; }
+.plan-search-field:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--on-accent, #fff) 55%, transparent); }
+.plan-search-clear { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.plan-search-results {
+  margin-top: 0.5rem; padding: 6px; border-radius: 16px; background: var(--surface); color: var(--text);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 10px 30px -10px rgb(0 0 0 / 0.3);
+}
+.plan-search-note { margin: 0; padding: 0.75rem; font-size: 0.92rem; }
+.plan-search-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.plan-search-list a, .plan-search-list button {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 56px; padding: 0.4rem 0.6rem; border: 0; border-radius: 12px;
+  background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+}
+.plan-search-list a:hover, .plan-search-list button:hover { background: var(--surface-2); }
+.plan-search-list a > span:not(.plan-search-dot), .plan-search-list button > span { flex: 1; min-width: 0; display: grid; gap: 0.1rem; font-weight: 550; }
+.plan-search-list small { font-size: 0.8rem; font-weight: 400; color: var(--text-2); }
+.plan-search-list strong { flex: none; font-size: 0.92rem; white-space: nowrap; }
+.plan-search-list svg { flex: none; color: var(--text-2); }
+.plan-search-dot { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
+.plan-search-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.plan-search .plan-search-field input[type="search"] {
+  -webkit-appearance: none; appearance: none; background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; min-height: 0;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}

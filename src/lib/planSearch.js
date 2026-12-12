@@ -34,11 +34,29 @@ export function searchPlan(content, query, limit = 12) {
   return [...rows.values()].sort((a, b) => starts(a) - starts(b) || Number(a.alt) - Number(b.alt)).slice(0, limit);
 }
 
-// Schermate dell'app che corrispondono alla ricerca (nome o descrizione).
-export function searchPages(sections, query) {
+// Pasti del piano che corrispondono alla ricerca per nome ("spuntino", "cena"), una riga per pasto.
+export function searchMeals(content, query) {
   const q = fold(query);
-  if (!q) return [];
-  return sections.flatMap(s => s.pages.map(p => ({ ...p, section: s.label })))
-    .filter(p => fold(`${p.label} ${p.hint || ""} ${p.section}`).includes(q))
-    .filter((p, i, all) => all.findIndex(x => x.to === p.to) === i);
+  if (q.length < 2 || !content?.dayTypes) return [];
+  const rows = new Map();
+  for (const day of content.dayTypes) {
+    for (const meal of day.meals || []) {
+      if (!fold(meal.name).includes(q)) continue;
+      const row = rows.get(meal.key) || { mealKey: meal.key, mealName: meal.name, days: [] };
+      if (!row.days.includes(day.key)) row.days.push(day.key);
+      rows.set(meal.key, row);
+    }
+  }
+  return [...rows.values()];
+}
+
+// Integratori del piano per nome o prodotto (anche le alternative "oppure").
+export function searchSupplements(content, query) {
+  const q = fold(query);
+  if (q.length < 2) return [];
+  const words = q.split(" ");
+  return (content?.supplements || []).filter(s => {
+    const text = fold([s.name, s.product, ...(s.alternatives || []).map(a => a.product)].filter(Boolean).join(" "));
+    return words.every(w => text.includes(w));
+  }).map(s => ({ name: s.name, detail: [s.product, s.dose ? formatQty(s.dose) : ""].filter(Boolean).join(" · ") || s.raw || "" }));
 }

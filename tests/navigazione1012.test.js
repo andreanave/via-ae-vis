@@ -59,10 +59,9 @@ describe("navigazione", () => {
   });
 });
 
-import { searchPages, searchPlan } from "../src/lib/planSearch.js";
-import { ATHLETE_SECTIONS } from "../src/app/sections.js";
+import { searchMeals, searchPlan, searchSupplements } from "../src/lib/planSearch.js";
 
-describe("ricerca nel menu", () => {
+describe("ricerca nel piano (in cima a Nutrizione)", () => {
   const o = (name, qty) => ({ components: [{ name, qty, unit: "g" }] });
   const content = { dayTypes: [
     { key: "A", meals: [{ key: "p", name: "Pranzo", groups: [{ options: [o("Riso basmati", 80), o("Pasta di semola", 80)] }] },
@@ -75,8 +74,15 @@ describe("ricerca nel menu", () => {
     expect(searchPlan(content, "pollo petto")[0].mealName).toBe("Cena");
     expect(searchPlan(content, "r")).toEqual([]);
   });
-  it("trova le schermate per nome o descrizione", () => {
-    expect(searchPages(ATHLETE_SECTIONS, "ricett").map(p => p.to)).toEqual(["/cucina/ricette"]);
-    expect(searchPages(ATHLETE_SECTIONS, "peso").map(p => p.to)).toContain("/andamento");
+  it("trova i pasti per nome, con i giorni in cui ci sono", () => {
+    expect(searchMeals(content, "pranz")).toEqual([{ mealKey: "p", mealName: "Pranzo", days: ["A", "B"] }]);
+    expect(searchMeals(content, "x")).toEqual([]);
+  });
+  it("trova gli integratori per nome o prodotto, anche l'alternativa", () => {
+    const plan = { supplements: [{ name: "Omega 3", product: "Omegor", dose: { qty: 2, unit: "capsula" } },
+      { name: "Vitamina D", product: "Dibase", alternatives: [{ product: "Depura" }] }] };
+    expect(searchSupplements(plan, "omega")).toEqual([{ name: "Omega 3", detail: "Omegor · 2 capsule" }]);
+    expect(searchSupplements(plan, "depura").map(s => s.name)).toEqual(["Vitamina D"]);
+    expect(searchSupplements(plan, "riso")).toEqual([]);
   });
 });

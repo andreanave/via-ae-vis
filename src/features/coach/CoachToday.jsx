@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Avatar from "../../ui/Avatar.jsx";
 import { Link } from "react-router-dom";
 import { ArrowRight, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
@@ -47,7 +48,7 @@ export default function CoachToday({ professionalId, athletes }) {
               {waiting.slice(0, 5).map(a => (
                 <li key={a.id}>
                   <Link to={`/atleti/${a.id}`}>
-                    <span className="avatar" aria-hidden="true">{initials(a.full_name)}</span>
+                    <Avatar id={a.id} path={a.avatar_path ?? undefined} name={a.full_name} />
                     <span className="who"><strong>{a.full_name || "Atleta"}</strong><small>{a.attention.reason}</small></span>
                     <ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />
                   </Link>
