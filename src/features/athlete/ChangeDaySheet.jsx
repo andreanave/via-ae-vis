@@ -79,9 +79,11 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
           <textarea rows={3} required value={reason} onChange={e => setReason(e.target.value)} placeholder="Es. palestra chiusa, turno di lavoro, mi sento poco bene" />
         </label>
         {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
-        <button type="submit" className="btn lg block" disabled={state === "saving" || !reason.trim() || !chosen || chosen.key === currentKey}>
-          {state === "saving" ? "Salvo…" : "Conferma il cambio"}
-        </button>
+        <div className="sheet-cta">
+          <button type="submit" className="btn lg block" disabled={state === "saving" || !reason.trim() || !chosen || chosen.key === currentKey}>
+            {state === "saving" ? "Salvo…" : "Conferma il cambio"}
+          </button>
+        </div>
         <p className="muted hint" style={{ margin: 0 }}>Il motivo arriva al coach nella chat.</p>
         {(row || shifted) && <button type="button" className="btn ghost block" disabled={state === "saving"} onClick={backToPlan}>Torna alla giornata del piano</button>}
       </form>

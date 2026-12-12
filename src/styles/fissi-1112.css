@@ -1,0 +1,26 @@
+/* Pulsanti fermi e righe che non si muovono da sole (Nave 11/12). */
+
+/* Pulsante principale di un foglio: resta in fondo, a portata di pollice, mentre l'elenco scorre sopra.
+   Il margine negativo compensa il padding di .sheet-body, così la sfumatura copre tutta la larghezza. */
+.sheet-cta { position: sticky; bottom: -1.5rem; z-index: 2; display: grid; gap: 0.6rem;
+  margin: 0 -1.25rem -1.5rem; padding: 1.25rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 1.25rem); }
+/* Se sotto il pulsante c'è ancora qualcosa (nota, "Torna come da scheda"), si ferma al bordo e basta. */
+.sheet-cta:not(:last-child) { bottom: 0; margin-bottom: 0; padding-bottom: 0.75rem; }
+
+/* Le file di chip scorrono solo di lato. L'area di tocco allargata delle chip (::after) sporgeva
+   sopra e sotto la fila, che quindi scorreva anche in verticale di qualche pixel: su iPhone
+   passando il dito sulle metodiche le chip "ballavano" su e giù invece di far scorrere la pagina. */
+:is(.chips, .ios-chips, .intake-chips:not(.week), .method-chips, .pv-chips, .kitchen .chips, .recipe-editor .chips) {
+  overflow-y: hidden; touch-action: pan-x pan-y; }
+
+/* Pulsante Salva/Ho finito delle pagine: fermo sopra la barra delle schede invece che in fondo alla pagina.
+   Stessa altezza della barra di Spesa e meal prep, così non si sovrappone alla barra in vetro. */
+/* .hf-flow > :not(.hf-band) mette position: relative a tutti i figli: qui serve sticky. */
+.sticky-actions, .hf-flow > .sticky-actions, .hf-cards > .sticky-actions { position: sticky; z-index: 3; }
+@media (max-width: 899px) { .with-tabs .sticky-actions { bottom: calc(4.4rem + env(safe-area-inset-bottom)); padding-bottom: 1.25rem; } }
+.sticky-actions > .btn.block { flex: 1; }
+
+/* Periodo e dettaglio dell'Andamento: i pulsanti stanno tutti nella larghezza dello schermo,
+   senza la fila che scivola di lato di qualche pixel ("Da… a…" e "Media per settimana" tagliati). */
+.pv-seg .seg-btn { flex: 1 1 auto; min-width: 0; padding: 0 0.45rem; font-size: 0.9rem; }

@@ -203,9 +203,11 @@ export default function TodayTimesSheet({ open, onClose, athleteId, times: saved
         )}
 
         {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
-        <button type="submit" className="btn lg block" disabled={state === "saving" || !changed && !Object.keys(own).length}>
-          {state === "saving" ? "Salvo…" : "Salva gli orari di oggi"}
-        </button>
+        <div className="sheet-cta">
+          <button type="submit" className="btn lg block" disabled={state === "saving" || !changed && !Object.keys(own).length}>
+            {state === "saving" ? "Salvo…" : "Salva gli orari di oggi"}
+          </button>
+        </div>
         {Object.keys(own).length > 0 && (
           <button type="button" className="btn ghost block" disabled={state === "saving"} onClick={() => write({})}>Torna agli orari di sempre</button>
         )}
