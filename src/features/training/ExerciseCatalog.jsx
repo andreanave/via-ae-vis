@@ -5,17 +5,19 @@ import { useActor } from "../../lib/assist.jsx";
 import { loadCatalog } from "./trainingApi.js";
 import { ArrowUpDown, Check, ChevronRight, Dumbbell, ExternalLink, PlayCircle, Plus, Search, Settings2, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import GymSheet from "./GymSheet.jsx";
-import { loadGymMarks, loadGyms, setGymMark } from "./gymApi.js";
-import { countMarks, filterByGym, gymStatus, nextMark } from "../../lib/gyms.js";
+import { loadGymData, loadGyms, setGymMark } from "./gymApi.js";
+import { gymStatus, nextMark } from "../../lib/gyms.js";
+import { EQUIPMENT_GROUPS, availability, equipmentLabel, missingText, needsOf } from "../../lib/gymEquipment.js";
 import Band from "../../ui/Band.jsx";
 import FilterMenu from "../../ui/FilterMenu.jsx";
+import "../../styles/contenuti-1212.css";
 import BodyFigure from "../../ui/BodyFigure.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { AREAS, EQUIPMENT, NO_GROUP, areaOf, duplicatePairs, equipmentOf, filterExercises, guessEquipment, sections, similarExercises, sortExercises } from "../../lib/exerciseCatalog.js";
 
-const blank = { name: "", instructions: "", video_url: "", bodyweight: false, muscle_group: "", equipment: "" };
+const blank = { name: "", instructions: "", video_url: "", bodyweight: false, muscle_group: "", equipment: "", needs: null };
 const SORTS = [["gruppo", "Per gruppo"], ["nome", "A-Z"], ["recenti", "Recenti"]];
-const GYM_FILTERS = [["", "Tutti"], ["si", "C'è"], ["no", "Non c'è"], ["da-segnare", "Da segnare"]];
+const GYM_FILTERS = [["", "Tutti"], ["si", "Sì"], ["no", "No"], ["da-segnare", "Da segnare"]];
 
 // Modulo dell'esercizio in un pannello (Nave 10/12): nome con avviso sui doppioni, zona → gruppo a scelta rapida,
 // attrezzo a pulsanti (Corpo libero accende il carico come zavorra), video con anteprima, istruzioni.
@@ -25,7 +27,8 @@ function ExerciseForm({ open, editing, initial, catalog, onClose, onSaved, owner
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  useEffect(() => { setForm(initial); setArea(initial.muscle_group ? areaOf(initial.muscle_group) : ""); setError(""); setConfirmDelete(false); }, [initial]);
+  const [needsOpen, setNeedsOpen] = useState(false);
+  useEffect(() => { setNeedsOpen(false); setForm(initial); setArea(initial.muscle_group ? areaOf(initial.muscle_group) : ""); setError(""); setConfirmDelete(false); }, [initial]);
 
   const urlOk = !form.video_url.trim() || /^https?:\/\//.test(form.video_url.trim());
   const similar = useMemo(() => similarExercises(catalog, form.name, editing === "new" ? null : editing).slice(0, 3), [catalog, form.name, editing]);
@@ -39,7 +42,8 @@ function ExerciseForm({ open, editing, initial, catalog, onClose, onSaved, owner
     if (!urlOk) { setError("Il link al video deve iniziare con https://"); return; }
     setBusy(true);
     const row = { owner_id: ownerId, name: form.name.trim(), instructions: form.instructions, video_url: form.video_url.trim() || null,
-      bodyweight: form.bodyweight, muscle_group: form.muscle_group || null, equipment: equipment || null };
+      bodyweight: form.bodyweight, muscle_group: form.muscle_group || null, equipment: equipment || null,
+      needs: form.needs?.length ? form.needs : null };
     const { error: err } = editing === "new"
       ? await supabase.from("exercises").insert(row)
       : await supabase.from("exercises").update(row).eq("id", editing);
@@ -96,6 +100,38 @@ function ExerciseForm({ open, editing, initial, catalog, onClose, onSaved, owner
               onClick={() => setEquipment(equipment === eq ? "" : eq)}>{eq}</button>
           ))}
         </div>
+        {(() => {
+          // Cosa serve in palestra (12/12): dedotto da nome e attrezzo, il coach lo cambia solo se serve.
+          const chosen = form.needs?.length ? form.needs : null;
+          const guessedNeeds = needsOf({ ...form, equipment, needs: null });
+          const current = chosen || guessedNeeds || [];
+          const toggle = id => {
+            const next = new Set(current);
+            if (next.has(id)) next.delete(id); else next.add(id);
+            setForm(f => ({ ...f, needs: [...next] }));
+          };
+          return (
+            <div className="ex-needs">
+              <button type="button" className="ios-row ex-needs-row" aria-expanded={needsOpen} onClick={() => setNeedsOpen(o => !o)}>
+                <span className="ios-label">In palestra serve
+                  <small>{current.length ? current.map(equipmentLabel).join(", ") : guessedNeeds ? "Niente: si fa ovunque" : "Non lo capisco dal nome: scegli tu o segnalo palestra per palestra"}{!chosen && current.length ? " · dedotto" : ""}</small></span>
+                <ChevronRight size={18} strokeWidth={1.75} className={`ios-chevron${needsOpen ? " down" : ""}`} aria-hidden="true" />
+              </button>
+              {needsOpen && (
+                <div className="ex-needs-pick">
+                  {EQUIPMENT_GROUPS.map(g => (
+                    <div key={g.name} className="ios-chips" role="group" aria-label={g.name}>
+                      {g.items.map(([id, label]) => (
+                        <button key={id} type="button" className="chip" aria-pressed={current.includes(id)} onClick={() => toggle(id)}>{label}</button>
+                      ))}
+                    </div>
+                  ))}
+                  {chosen && <button type="button" className="btn link" onClick={() => setForm(f => ({ ...f, needs: null }))}>Torna a quello dedotto dal nome</button>}
+                </div>
+              )}
+            </div>
+          );
+        })()}
         <ul className="ios-group">
           <li className="ios-row">
             <label className="ios-label" htmlFor="ex-bw">Carico come zavorra<small>A corpo libero si registra solo il peso aggiunto</small></label>
@@ -162,15 +198,18 @@ export default function ExerciseCatalog() {
   const [params, setParams] = useSearchParams();
   const gymId = params.get("palestra") || "";
   const [gyms, setGyms] = useState([]);
-  const [marks, setMarks] = useState(null);
+  const [gymData, setGymData] = useState(null); // { marks, equipment }
+  const marks = gymData?.marks || null;
+  const setMarks = m => setGymData(d => ({ ...d, marks: m }));
   const [gymFilter, setGymFilter] = useState("");
-  const [gymSheet, setGymSheet] = useState(false);
+  const [gymSheet, setGymSheet] = useState(false); // false | true (elenco) | "attrezzi"
   const [markError, setMarkError] = useState("");
   const gym = gyms.find(g => g.id === gymId) || null;
   const pickGym = id => { setGymFilter(""); setParams(id ? { palestra: id } : {}, { replace: true }); };
   const reloadGyms = () => loadGyms(actor.id).then(setGyms).catch(() => {});
   useEffect(() => { reloadGyms(); }, [actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setMarks(null); if (gymId) loadGymMarks(gymId).then(setMarks).catch(() => setMarks(new Map())); }, [gymId]);
+  const reloadGymData = () => { setGymData(null); if (gymId) loadGymData(gymId).then(setGymData).catch(() => setGymData({ marks: new Map(), equipment: new Set() })); };
+  useEffect(reloadGymData, [gymId]); // eslint-disable-line react-hooks/exhaustive-deps
   const mark = async (ex, pressed) => {
     const value = nextMark(gymStatus(marks, ex.id), pressed);
     const before = marks;
@@ -189,10 +228,15 @@ export default function ExerciseCatalog() {
     setEditing(ex ? ex.id : "new");
   };
   const all = list || [];
-  const gymOn = Boolean(gym && marks);
-  const shown = useMemo(() => sortExercises(filterByGym(filterExercises(all, { query, area, group, equipment, video }), gymOn ? marks : null, gymFilter), sort),
-    [all, query, area, group, equipment, video, sort, gymOn, marks, gymFilter]);
-  const gymCounts = gymOn ? countMarks(all, marks) : null;
+  const gymOn = Boolean(gym && gymData);
+  // Cosa si può fare in palestra: attrezzatura della palestra, poi le eccezioni segnate sull'esercizio (12/12).
+  const here = useMemo(() => new Map(gymOn ? all.map(ex => [ex.id, availability(gymData, ex)]) : []), [all, gymOn, gymData]);
+  const shown = useMemo(() => {
+    const list = filterExercises(all, { query, area, group, equipment, video });
+    const byGym = gymOn && gymFilter ? list.filter(ex => (here.get(ex.id)?.status || "da-segnare") === gymFilter) : list;
+    return sortExercises(byGym, sort);
+  }, [all, query, area, group, equipment, video, sort, gymOn, here, gymFilter]);
+  const gymCounts = gymOn ? all.reduce((acc, ex) => { acc[here.get(ex.id)?.status || "da-segnare"] += 1; return acc; }, { si: 0, no: 0, "da-segnare": 0 }) : null;
   const dups = useMemo(() => duplicatePairs(all), [all]);
   const filtersOn = [area, group, equipment, video, gymOn && gymFilter].filter(Boolean).length;
   const reset = () => { setArea(""); setGroup(""); setEquipmentFilter(""); setVideo(false); setQuery(""); setGymFilter(""); };
@@ -200,22 +244,25 @@ export default function ExerciseCatalog() {
   const countIn = a => all.filter(e => areaOf(e.muscle_group) === a).length;
 
   const row = ex => {
-    const here = gymOn ? gymStatus(marks, ex.id) : "";
+    const av = gymOn ? here.get(ex.id) : null;
+    const state = av?.status || "";
+    const why = av ? (av.by === "segno" ? "Segnato a mano" : av.status === "no" ? missingText(av.missing) : av.status === "si" ? "" : "Da segnare") : "";
     return (
       <li key={ex.id} className={gymOn ? "ex-gym-line" : undefined}>
         <button type="button" className="ios-row ex-line" onClick={() => !readOnly && open(ex)} disabled={readOnly}>
           <span className="ios-label">{ex.name}
             <small>{[sort !== "gruppo" && ex.muscle_group, equipmentOf(ex), ex.video_url && "Video"].filter(Boolean).join(" · ") || "Senza dettagli"}</small>
+            {why && <small className={`ex-why ${state || "da-segnare"}`}>{why}</small>}
           </span>
           {!readOnly && !gymOn && <ChevronRight size={18} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />}
         </button>
         {gymOn && (
           <div className="gym-marks" role="group" aria-label={`${ex.name} a ${gym.name}`}>
-            <button type="button" className="gym-mark si" aria-pressed={here === "si"} disabled={readOnly} onClick={() => mark(ex, "si")}>
-              {here === "si" && <Check size={14} strokeWidth={2.75} aria-hidden="true" />}C'è
+            <button type="button" className={`gym-mark si${av?.by === "attrezzi" ? " auto" : ""}`} aria-pressed={state === "si"} disabled={readOnly} onClick={() => mark(ex, "si")}>
+              {state === "si" && <Check size={14} strokeWidth={2.75} aria-hidden="true" />}Sì
             </button>
-            <button type="button" className="gym-mark no" aria-pressed={here === "no"} disabled={readOnly} onClick={() => mark(ex, "no")}>
-              {here === "no" && <X size={14} strokeWidth={2.75} aria-hidden="true" />}No
+            <button type="button" className={`gym-mark no${av?.by === "attrezzi" ? " auto" : ""}`} aria-pressed={state === "no"} disabled={readOnly} onClick={() => mark(ex, "no")}>
+              {state === "no" && <X size={14} strokeWidth={2.75} aria-hidden="true" />}No
             </button>
           </div>
         )}
@@ -250,7 +297,14 @@ export default function ExerciseCatalog() {
         </div>
         {gymOn && (
           <>
-            <p className="ex-gym-hint muted">Segna cosa c'è a {gym.name}{gym.city ? ` (${gym.city})` : ""}: nelle schede degli atleti che si allenano qui vedi subito cosa manca.</p>
+            <div className="ex-gym-eq">
+              <p className="ex-gym-hint muted">
+                {gymData.equipment.size
+                  ? `${gym.name}: ${gymData.equipment.size} attrezzi segnati. Gli esercizi si filtrano da soli; Sì e No sulla riga valgono come eccezione.`
+                  : `Segna l'attrezzatura di ${gym.name}: gli esercizi si filtrano da soli, senza segnarli uno a uno.`}
+              </p>
+              {!readOnly && <button type="button" className="btn sm secondary" onClick={() => setGymSheet("attrezzi")}>Attrezzatura</button>}
+            </div>
             <div className="seg ex-gym-seg" role="radiogroup" aria-label={`Esercizi a ${gym.name}`}>
               {GYM_FILTERS.map(([k, label]) => (
                 <button key={k || "tutti"} type="button" role="radio" className="seg-btn" aria-checked={gymFilter === k} aria-selected={gymFilter === k} onClick={() => setGymFilter(k)}>
@@ -320,8 +374,9 @@ export default function ExerciseCatalog() {
       ))}
       {shown.length > 0 && sort !== "gruppo" && <ul className="ios-group">{shown.map(row)}</ul>}
 
-      <GymSheet open={gymSheet} onClose={() => setGymSheet(false)} ownerId={actor.id} gyms={gyms}
-        onChanged={async () => { const list = await loadGyms(actor.id).catch(() => gyms); setGyms(list); if (gymId && !list.some(g => g.id === gymId)) pickGym(""); }} />
+      <GymSheet open={Boolean(gymSheet)} onClose={() => setGymSheet(false)} ownerId={actor.id} gyms={gyms} catalog={all}
+        editGym={gymSheet === "attrezzi" ? gym : null}
+        onChanged={async () => { const list = await loadGyms(actor.id).catch(() => gyms); setGyms(list); if (gymId && !list.some(g => g.id === gymId)) pickGym(""); else reloadGymData(); }} />
       <ExerciseForm open={Boolean(editing)} editing={editing} initial={initial} catalog={all} ownerId={actor.id}
         onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />
     </section>
