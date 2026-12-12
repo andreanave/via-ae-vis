@@ -7,6 +7,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
 import Menu from "../../ui/Menu.jsx";
 import { callName, initials } from "../../lib/format.js";
+import Avatar from "../../ui/Avatar.jsx";
 import SavedReplies, { mergeReply } from "./SavedReplies.jsx";
 import RecurringMessages, { RecurringIcon } from "./RecurringMessages.jsx";
 import { VoicePlayer, useVoiceRecorder } from "./Voice.jsx";
@@ -136,7 +137,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     let active = true;
     (async () => {
       const { data: l } = await supabase.from("care_links")
-        .select("id, status, athlete_id, professional_id, athlete:profiles!care_links_athlete_id_fkey(full_name, nickname), professional:profiles!care_links_professional_id_fkey(full_name)")
+        .select("id, status, athlete_id, professional_id, athlete:profiles!care_links_athlete_id_fkey(id, full_name, nickname), professional:profiles!care_links_professional_id_fkey(id, full_name)")
         .eq("id", linkId).maybeSingle();
       let m = [];
       try { m = await load(); } catch { if (active) setError("Non riesco a caricare i messaggi. Controlla la connessione."); }
@@ -422,7 +423,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
         <header className="chat-head">
           <Link to="/messaggi" className="chat-head-btn" onClick={goBack} aria-label="Torna ai messaggi"><ChevronLeft size={22} strokeWidth={2} aria-hidden="true" /></Link>
           <h1 className="chat-head-name"><span>{other?.full_name || "Conversazione"}</span><small>{otherIsCoach ? "Il tuo coach" : "Atleta"}</small></h1>
-          <span className="chat-head-avatar" aria-hidden="true">{otherInitials}</span>
+          <Avatar id={other?.id} name={other?.full_name} className="chat-head-avatar" />
         </header>
       )}
       <div className="chat-bar">

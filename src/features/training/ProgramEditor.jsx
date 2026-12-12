@@ -10,7 +10,7 @@ import { newId } from "../../lib/trainingOutbox.js";
 import { WEEKDAYS } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
 import { rotationSlots } from "../../lib/trainingRotation.js";
-import { exerciseSummary, moveExercise, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
+import { exerciseSummary, moveExercise, moveItem, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
 import ExerciseHistory from "./ExerciseHistory.jsx";

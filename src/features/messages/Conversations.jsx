@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Megaphone, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
-import { MODULE_LABELS, initials } from "../../lib/format.js";
+import { MODULE_LABELS } from "../../lib/format.js";
+import Avatar from "../../ui/Avatar.jsx";
 import Band from "../../ui/Band.jsx";
 import { myCommunities } from "../community/communityApi.js";
 import { keepTogether } from "../../ui/text.js";
@@ -109,7 +110,7 @@ export default function Conversations() {
           {shown.map(c => (
             <li key={c.id} className={`convo${c.unread ? " unread" : ""}`}>
               <Link to={`/messaggi/${c.id}`}>
-                <span className="avatar" aria-hidden="true">{initials(c.person?.full_name)}</span>
+                <Avatar id={c.person?.id} name={c.person?.full_name} />
                 <span className="convo-text">
                   <span className="convo-name">{c.person?.full_name || "Senza nome"}</span>
                   <span className="muted convo-last">
