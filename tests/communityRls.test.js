@@ -145,3 +145,42 @@ describe("canale dello studio", () => {
     await expect(rows("bruno", `insert into community_comments (post_id, author_id, body) values ('${post}', '${ids.bruno}', 'x')`)).rejects.toThrow();
   });
 });
+
+describe("sondaggi del coach (Nave 11/12)", () => {
+  let poll;
+  const fails = async (key, sql, params) => { try { await rows(key, sql, params); return false; } catch { return true; } };
+  it("li crea solo lo staff, con da 2 a 6 risposte scritte", async () => {
+    [{ id: poll }] = await rows("coach", `insert into community_posts (studio_id, author_id, kind, body, poll_options)
+      values ('${studio}', '${ids.coach}', 'poll', 'Sabato chiusi: che orario domenica?', array['9:00', '10:30', '17:00']) returning id`);
+    expect(await fails("carla", `insert into community_posts (studio_id, author_id, kind, body, poll_options)
+      values ('${studio}', '${ids.carla}', 'poll', 'Mio sondaggio', array['sì', 'no'])`)).toBe(true);
+    expect(await fails("coach", `insert into community_posts (studio_id, author_id, kind, body, poll_options)
+      values ('${studio}', '${ids.coach}', 'poll', 'Una sola?', array['sì'])`)).toBe(true);
+    expect(await fails("coach", `insert into community_posts (studio_id, author_id, kind, body, poll_options)
+      values ('${studio}', '${ids.coach}', 'poll', 'Vuota?', array['sì', '  '])`)).toBe(true);
+    expect(await fails("coach", `insert into community_posts (studio_id, author_id, kind, body) values ('${studio}', '${ids.coach}', 'poll', 'Senza risposte')`)).toBe(true);
+  });
+
+  it("si vota con un tocco; un altro tocco cambia il voto; i totali li vede chi è dentro", async () => {
+    await rows("anna", `insert into community_poll_votes (post_id, profile_id, option) values ('${poll}', '${ids.anna}', 0)`);
+    await rows("anna", `insert into community_poll_votes (post_id, profile_id, option) values ('${poll}', '${ids.anna}', 1)`);
+    await rows("carla", `insert into community_poll_votes (post_id, profile_id, option) values ('${poll}', '${ids.carla}', 1)`);
+    expect(await rows("anna", "select option from community_poll_votes")).toEqual([{ option: 1 }]);
+    expect(await rows("anna", `select option, votes from community_poll_results(array['${poll}']::uuid[])`)).toEqual([{ option: 1, votes: 2 }]);
+    // Chi è stato tolto dalla community non vota.
+    expect(await fails("bruno", `insert into community_poll_votes (post_id, profile_id, option) values ('${poll}', '${ids.bruno}', 0)`)).toBe(true);
+    // Lo staff vede chi ha votato; l'atleta solo il proprio voto; chi è fuori niente.
+    expect(await rows("coach", "select profile_id from community_poll_votes")).toHaveLength(2);
+    expect(await rows("esterno", `select * from community_poll_results(array['${poll}']::uuid[])`)).toEqual([]);
+    expect(await fails("dario", `insert into community_poll_votes (post_id, profile_id, option) values ('${poll}', '${ids.dario}', 0)`)).toBe(true);
+    expect(await fails("anna", `insert into community_poll_votes (post_id, profile_id, option) values ('${poll}', '${ids.bruno}', 0)`)).toBe(true);
+    expect(await fails("anna", `insert into community_poll_votes (post_id, profile_id, option) values ('${poll}', '${ids.anna}', 4)`)).toBe(true);
+  });
+
+  it("chiuso dal coach non si vota più", async () => {
+    await rows("anna", `update community_posts set poll_closes_at = now() where id = '${poll}'`);
+    expect((await db.query(`select poll_closes_at from community_posts where id = '${poll}'`)).rows[0].poll_closes_at).toBeNull();
+    await rows("coach", `update community_posts set poll_closes_at = now() - interval '1 minute' where id = '${poll}'`);
+    expect(await fails("carla", `insert into community_poll_votes (post_id, profile_id, option) values ('${poll}', '${ids.carla}', 2)`)).toBe(true);
+  });
+});

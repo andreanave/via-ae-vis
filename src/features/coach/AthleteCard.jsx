@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ClipboardList, Dumbbell, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, CirclePause, ClipboardList, Dumbbell, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
 import TaskList from "./TaskList.jsx";
+import DatedNotes from "./DatedNotes.jsx";
 import CheckinSummary from "../checkin/CheckinSummary.jsx";
 import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
 import NutritionPanel from "../nutrition/NutritionPanel.jsx";
@@ -19,6 +20,8 @@ import CommunitySwitch from "../community/CommunitySwitch.jsx";
 import { LEVEL_LABELS } from "../community/communityApi.js";
 import { keepTogether } from "../../ui/text.js";
 import { loadPlanAges } from "../../lib/planAge.js";
+import SinceVisitCard from "./SinceVisitCard.jsx";
+import AthletePauseSheet, { PauseBanner, pauseLabel } from "./AthletePause.jsx";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -57,7 +60,7 @@ export default function AthleteCard() {
     let active = true;
     Promise.all([
       supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
-      supabase.from("care_links").select("id, modules, telegram_url, started_at, setup_done_at, studio_id, community")
+      supabase.from("care_links").select("id, modules, telegram_url, started_at, setup_done_at, studio_id, community, pause_state, paused_at")
         .eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
       supabase.from("coach_notes").select("body").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
       supabase.from("athlete_intakes").select("id, form, answers, status, submitted_at").eq("athlete_id", id).eq("professional_id", actor.id).maybeSingle(),
@@ -154,12 +157,18 @@ export default function AthleteCard() {
             <button type="button" className="btn ghost" onClick={() => setSheet("community")}>
               <UsersRound strokeWidth={1.5} aria-hidden="true" />Community{link.community && link.community !== "off" ? ` · ${LEVEL_LABELS[link.community]}` : ""}
             </button>
+            <button type="button" className="btn ghost" onClick={() => setSheet("pause")}>
+              <CirclePause strokeWidth={1.5} aria-hidden="true" />{link.pause_state ? pauseLabel(link.pause_state) : "Pausa"}
+            </button>
             {link.telegram_url && (
               <a className="btn ghost" href={link.telegram_url} target="_blank" rel="noreferrer"><Send strokeWidth={1.5} aria-hidden="true" />Video</a>
             )}
           </div>
         </div>
       </div>
+
+      <PauseBanner link={link} readOnly={readOnly} onChanged={p => setLink(l => ({ ...l, ...p }))} />
+      <SinceVisitCard key={id} athleteId={id} professionalId={actor.id} readOnly={readOnly} />
 
       {!link.setup_done_at && (
         <CoachSetup athleteId={id} athleteName={athlete.full_name} athleteNickname={athlete.nickname} link={link} actorId={actor.id} readOnly={readOnly}
@@ -184,7 +193,7 @@ export default function AthleteCard() {
                   <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />Cosa chiedere
                 </button>
               </div>
-              <CheckinSummary athleteId={id} refreshKey={checkinVersion} />
+              <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} />
             </section>
           )}
           <section className="panel" aria-labelledby="p-charts">
@@ -226,6 +235,10 @@ export default function AthleteCard() {
         </Sheet>
       )}
 
+      <Sheet open={sheet === "pause"} onClose={() => setSheet(null)} title="Stato dell'atleta">
+        <AthletePauseSheet link={link} readOnly={readOnly} onChanged={p => setLink(l => ({ ...l, ...p }))} onDone={() => setSheet(null)} />
+      </Sheet>
+
       <Sheet open={sheet === "community"} onClose={() => setSheet(null)} title="Community dello studio">
         <CommunitySwitch link={link} readOnly={readOnly} onChanged={v => setLink(l => ({ ...l, community: v }))} />
       </Sheet>
@@ -235,6 +248,12 @@ export default function AthleteCard() {
           <section aria-labelledby="p-tasks">
             <h3 id="p-tasks" className="panel-title">Promemoria</h3>
             <TaskList professionalId={actor.id} athleteId={id} readOnly={readOnly} />
+          </section>
+
+          <section aria-labelledby="p-dated" className="stack" style={{ gap: "0.5rem" }}>
+            <h3 id="p-dated" className="panel-title">Note per data</h3>
+            <p className="muted hint" style={{ margin: 0 }}>Visibili solo a te, una per visita, telefonata o cosa da ricordare.</p>
+            <DatedNotes athleteId={id} professionalId={actor.id} readOnly={readOnly} />
           </section>
 
           <section aria-labelledby="p-note" className="stack" style={{ gap: "0.5rem" }}>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/useDraft.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUp, Check, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck, Clock, CornerUpLeft, Dumbbell, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
+import { ArrowUp, Check, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck, Clock, CornerUpLeft, Dumbbell, Megaphone, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
@@ -13,6 +13,7 @@ import { VoicePlayer, useVoiceRecorder } from "./Voice.jsx";
 import { VOICE_BUCKET, VOICE_MAX_SECONDS, baseMime, canRecord, clock, voiceBody, voicePath, voiceSeconds } from "../../lib/voice.js";
 import { REACTIONS, reactionSummary, searchMessages } from "../../lib/chatTools.js";
 import { useBack } from "../../lib/backNav.js";
+import "../../styles/comunicati-1112.css";
 
 const dayLabel = iso => new Date(iso).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const time = iso => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -337,11 +338,15 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     </div>
   ) : (
     <button type="button" id={`msg-${m.id}`} aria-expanded={readOnly || m.pending ? undefined : selected === m.id}
-      className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}${cls}`}
+      className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}${m.kind === "announcement" ? " announcement" : ""}${cls}`}
       onClick={() => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id)}>
-      {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
+      {m.pinned_at && m.kind !== "announcement" && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
       {m.is_request && <span className="msg-req-tag"><ClipboardCheck size={13} strokeWidth={2} aria-hidden="true" />Richiesta</span>}
+      {/* Comunicato del coach a tutti i suoi atleti (Nave 11/12). */}
+      {m.kind === "announcement" && <span className="msg-tag"><Megaphone size={13} strokeWidth={2} aria-hidden="true" />Comunicato{m.pinned_at ? " · fissato" : ""}</span>}
       {quote(m)}
+      {/* Dato del report o della seduta citato dal coach con «Rispondi in chat» (Nave 11/12). */}
+      {m.context?.type === "data" && <span className="msg-quote msg-data"><strong>{m.context.label}</strong>{m.context.value ? `: ${m.context.value}` : ""}</span>}
       <span className="msg-body">{m.body}</span>
       <span className="sr-only">, {name(m.sender_id)}, {time(m.created_at)}</span>
     </button>
@@ -421,7 +426,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
         <aside className="pinned" aria-label="Messaggi fissati">
           {pinned.slice(0, 3).map(m => (
             <button key={m.id} type="button" onClick={() => jump(m.id)}>
-              <Pin size={14} strokeWidth={1.5} aria-hidden="true" /><span>{m.body}</span>
+              {m.kind === "announcement" ? <Megaphone size={14} strokeWidth={1.5} aria-label="Comunicato" /> : <Pin size={14} strokeWidth={1.5} aria-hidden="true" />}<span>{m.body}</span>
             </button>
           ))}
           {pinned.length > 3 && <small className="muted">Altri {pinned.length - 3} fissati più in basso.</small>}

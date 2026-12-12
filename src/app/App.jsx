@@ -23,12 +23,15 @@ import MyWorkouts from "../features/training/MyWorkouts.jsx";
 import MonthReport from "../features/training/MonthReport.jsx";
 import TrainingDays from "../features/training/TrainingDays.jsx";
 const DigestPage = lazy(() => import("../features/coach/DigestPage.jsx"));
+const AnnouncementsPage = lazy(() => import("../features/coach/AnnouncementsPage.jsx"));
+const WeekGridPage = lazy(() => import("../features/coach/WeekGridPage.jsx"));
+const CheckinReviewPage = lazy(() => import("../features/coach/CheckinReviewPage.jsx"));
 import WorkoutRecap from "../features/training/WorkoutRecap.jsx";
 import WorkoutLog from "../features/training/WorkoutLog.jsx";
 const ProgramEditor = lazy(() => import("../features/training/ProgramEditor.jsx"));
 const ExerciseCatalog = lazy(() => import("../features/training/ExerciseCatalog.jsx"));
 import Conversations from "../features/messages/Conversations.jsx";
-import Chat from "../features/messages/Chat.jsx";
+import ChatRoute from "../features/messages/ChatRoute.jsx";
 import NotificationsPage from "../features/messages/NotificationsPage.jsx";
 import AthletePlan from "../features/nutrition/AthletePlan.jsx";
 import MealPage from "../features/nutrition/MealPage.jsx";
@@ -82,7 +85,7 @@ function Routed() {
         <Route path="/allenamento/giorni" element={<TrainingDays />} />
         <Route path="/allenamento/registro/:workoutId" element={<WorkoutLog />} />
         <Route path="/messaggi" element={<Conversations />} />
-        <Route path="/messaggi/:linkId" element={<Chat />} />
+        <Route path="/messaggi/:linkId" element={<ChatRoute />} />
         <Route path="/notifiche" element={<NotificationsPage />} />
         <Route path="/community" element={<CommunityPage />} />
         <Route path="/alimentazione" element={<AthletePlan />} />
@@ -106,6 +109,9 @@ function Routed() {
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
         {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
+        {isProfessional && <Route path="/comunicati" element={<AnnouncementsPage />} />}
+        {isProfessional && <Route path="/settimana-atleti" element={<WeekGridPage />} />}
+        {isProfessional && <Route path="/rivedi-checkin" element={<CheckinReviewPage />} />}
         {isProfessional && <Route path="/ricettario" element={<RecipeBookPage />} />}
         {profile?.is_master && <Route path="/gestione" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

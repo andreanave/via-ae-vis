@@ -25,5 +25,5 @@ export default function AthleteHome() {
   if (state === undefined) return <p className="muted center">Caricamento…</p>;
   if (!state) return <TodayHome />;
   const name = callName(actor.fullName, actor.nickname);
-  return <AthleteSetup name={name} link={state.link} setup={state.setup} />;
+  return <AthleteSetup name={name} link={state.link} setup={state.setup} athleteId={actor.id} />;
 }

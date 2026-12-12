@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, UsersRound } from "lucide-react";
+import { ChevronRight, Megaphone, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials } from "../../lib/format.js";
@@ -88,6 +88,14 @@ export default function Conversations() {
           <span className="ios-label"><strong>Community · {community.name}</strong>
             <small>{community.level === "staff" ? "Il canale dello studio: pubblica per tutti gli iscritti" : community.level === "poster" ? "Il canale dello studio: pubblica e commenta" : "Il canale dello studio: novità, risultati e commenti"}</small></span>
           {community.unread > 0 && <span className="badge" aria-label={`${community.unread} novità`}>{community.unread}</span>}
+          <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
+        </Link>
+      )}
+      {isProfessional && !actor.isMaster && items?.length > 0 && (
+        <Link to="/comunicati" className="hf-card tomorrow-card community-entry">
+          <span className="hf-head-icon" aria-hidden="true"><Megaphone size={16} strokeWidth={2} /></span>
+          <span className="ios-label"><strong>Comunicato a tutti</strong>
+            <small>Un messaggio importante nella chat di ogni atleta, o solo di un gruppo</small></span>
           <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
         </Link>
       )}

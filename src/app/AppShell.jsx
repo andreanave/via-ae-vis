@@ -14,7 +14,7 @@ import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, ListChecks, House, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardCheck, ClipboardList, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -25,6 +25,7 @@ import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 import { useCatalogSync } from "../lib/useCatalogSync.js";
+import WhatsNew from "../features/athlete/WhatsNew.jsx";
 
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
@@ -189,7 +190,10 @@ export default function AppShell() {
     { to: "/", label: "Atleti", icon: Users, end: true },
     { to: "/agenda", label: "Agenda", icon: CalendarDays },
     { to: "/riepilogo", label: "Riepilogo", icon: ListChecks },
+    { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange },
+    { to: "/rivedi-checkin", label: "Rivedi check-in", icon: ClipboardCheck },
     { to: "/messaggi", label: "Chat", icon: MessageCircle },
+    { to: "/comunicati", label: "Comunicati", icon: Megaphone },
     { to: "/community", label: "Community", icon: UsersRound },
     { to: "/esercizi", label: "Esercizi", icon: Dumbbell },
     { to: "/catalogo", label: "Alimenti", icon: Apple },
@@ -252,6 +256,8 @@ export default function AppShell() {
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
         <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}</nav>
       </Sheet>
+      {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
+      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused} />}
       <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}

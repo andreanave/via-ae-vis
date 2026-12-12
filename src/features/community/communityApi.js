@@ -29,7 +29,15 @@ export async function loadFeed(studioId) {
       supabase.from("community_cheers").select("post_id, profile_id").in("post_id", ids),
     ])
     : [{ data: [] }, { data: [] }];
-  return { posts: posts || [], comments: c.data || [], cheers: h.data || [] };
+  // Sondaggi (Nave 11/12): i miei voti (allo staff arrivano tutti, per «Chi ha votato») e i totali.
+  const pollIds = (posts || []).filter(p => p.kind === "poll").map(p => p.id);
+  const [v, r] = pollIds.length
+    ? await Promise.all([
+      supabase.from("community_poll_votes").select("post_id, profile_id, option").in("post_id", pollIds),
+      supabase.rpc("community_poll_results", { posts: pollIds }),
+    ])
+    : [{ data: [] }, { data: [] }];
+  return { posts: posts || [], comments: c.data || [], cheers: h.data || [], votes: v.data || [], results: r.data || [] };
 }
 
 export async function uploadCommunityPhoto(studioId, userId, file) {
