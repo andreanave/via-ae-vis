@@ -25,7 +25,7 @@ describe("report del mese", () => {
     const cat = [{ name: "Squat", muscle_group: "Quadricipiti" }, { name: "Panca piana", muscle_group: "Pettorali" }];
     const d = areaDistribution(workouts, sets, "2026-11", cat);
     expect(d.find(r => r.name === "Gambe")).toMatchObject({ sets: 2 });
-    expect(d.find(r => r.name === "Petto e spalle")).toMatchObject({ sets: 1 });
+    expect(d.find(r => r.name === "Petto")).toMatchObject({ sets: 1 });
   });
   it("calendario da lunedì con caselle vuote", () => {
     const g = monthGrid("2026-12");

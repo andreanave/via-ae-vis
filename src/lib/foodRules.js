@@ -153,6 +153,15 @@ export const plausibleGrams = (grams, newGrams, role) =>
     : role === "fruit" ? newGrams / grams >= 1 / 12 && newGrams / grams <= 3
       : newGrams / grams >= 1 / 3 && newGrams / grams <= 3;
 
+// Bevande (Nave 12/12: "latte, 500 g al posto delle patate a cena"): una bevanda sostituisce solo un'altra bevanda
+// o un latticino da cucchiaio (latte al posto dello yogurt sì), mai un cibo solido come patate, pane o riso.
+const DRINK = /\blatte\b(?! (in polvere|condensato))|bevanda|\bdrink\b|succo|spremut|kefir|frullat|smoothie|da bere|\bthe\b|\btè\b|caff[eè]|acqua di cocco|\bbrodo\b/i;
+const SPOONABLE = /yogurt|skyr|\bquark\b|budino|porridge/i;
+export const isDrink = name => DRINK.test(String(name || "")) && !/fiocchi di latte|formaggi|mozzarell|ricotta/i.test(String(name || ""));
+// liquid: valori per 100 ml (etichetta di una bevanda), anche se il nome non lo dice.
+export const drinkSwapOk = (candidateName, originalName, liquid = false) =>
+  !(liquid || isDrink(candidateName)) || !originalName || isDrink(originalName) || SPOONABLE.test(originalName);
+
 /**
  * Verdetto completo su un candidato. Tutto quello che l'interfaccia deve sapere per mostrarlo o scartarlo.
  * ctx: { role, mealName, originalName, candidateName }
@@ -164,6 +173,9 @@ export function judgeSwap({ original, grams, replacement, newGrams, anchor, ctx 
   }
   if (!fitsMeal(ctx.candidateName, ctx.mealName, ctx.originalName)) {
     return { ok: false, level: "off", reason: `Non è un alimento da ${mealContext(ctx.mealName)}.`, deltas: {} };
+  }
+  if (!drinkSwapOk(ctx.candidateName, ctx.originalName, ctx.candidateLiquid)) {
+    return { ok: false, level: "off", reason: "Una bevanda non prende il posto di un cibo solido.", deltas: {} };
   }
   if (!plausibleGrams(grams, newGrams, role)) {
     return { ok: false, level: "off", reason: "La grammatura verrebbe fuori scala.", deltas: {} };
