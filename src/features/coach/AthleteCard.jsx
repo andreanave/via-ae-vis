@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Avatar from "../../ui/Avatar.jsx";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
@@ -127,7 +128,7 @@ export default function AthleteCard() {
       <div className="hf-band athlete-band">
         <Link to="/" className="hf-back"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Atleti</Link>
         <div className="athlete-head">
-          <span className="avatar xl" aria-hidden="true">{initials(athlete.full_name)}</span>
+          <Avatar id={athlete.id} path={athlete.avatar_path ?? undefined} name={athlete.full_name} className="avatar xl" />
           <div className="page-head" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
             <span className="hf-date">{keepTogether(link.modules.map(m => MODULE_LABELS[m]).join(" · "))}</span>
             <h1>{nameWithNickname(athlete.full_name, athlete.nickname) || "Atleta"}</h1>

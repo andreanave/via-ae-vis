@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Avatar from "../../ui/Avatar.jsx";
 import { ChevronRight, Copy, RefreshCw, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { initials, inviteLink } from "../../lib/format.js";
 import { daysUntil } from "../../lib/overview.js";
@@ -61,7 +62,7 @@ export default function PeoplePanel({ data, flags = {}, selfId, filter, onFilter
           {list.map(p => (
             <li key={p.id}>
               <button type="button" className="person person-row" onClick={() => onOpen(p.id)}>
-                <span className="avatar" aria-hidden="true">{initials(p.full_name) || "·"}</span>
+                <Avatar id={p.id} name={p.full_name} />
                 <span className="person-name">
                   <span>{p.full_name || "Senza nome"}{p.nickname ? <span className="muted"> «{p.nickname}»</span> : null}</span>
                   <span className="muted hint">{subtitle(p)}</span>

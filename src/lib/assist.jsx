@@ -41,12 +41,13 @@ export function useActor() {
   const { viewAs } = useAssist();
   const isMaster = Boolean(profile?.is_master);
   if (isMaster && viewAs) {
-    return { id: viewAs.id, fullName: viewAs.full_name, nickname: viewAs.nickname || "", role: viewAs.role, isMaster: false, assisting: true };
+    return { id: viewAs.id, fullName: viewAs.full_name, nickname: viewAs.nickname || "", avatarPath: viewAs.avatar_path, role: viewAs.role, isMaster: false, assisting: true };
   }
   return {
     id: user?.id,
     fullName: profile?.full_name || "",
     nickname: profile?.nickname || "",
+    avatarPath: profile?.avatar_path || null,
     role: profile?.role || "athlete",
     isMaster,
     assisting: false,

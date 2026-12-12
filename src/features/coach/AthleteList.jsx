@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Avatar from "../../ui/Avatar.jsx";
 import { Link } from "react-router-dom";
 import { ChartColumn, MessageCircle, NotebookPen, Search, Video } from "lucide-react";
 import { initials, nameWithNickname } from "../../lib/format.js";
@@ -150,7 +151,7 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
         {visible.map(a => (
           <li key={a.id}>
             <Link to={`/atleti/${a.id}`} aria-current={current === a.id ? "page" : undefined}>
-              <span className="avatar sm" aria-hidden="true">{initials(a.full_name) || "·"}</span>
+              <Avatar id={a.id} path={a.avatar_path ?? undefined} name={a.full_name} className="avatar sm" />
               <span className="athlete-item-text">
                 <span className="athlete-item-name">{nameWithNickname(a.full_name, a.nickname) || "Atleta"}</span>
                 <span className="muted">{reason(a)}</span>
