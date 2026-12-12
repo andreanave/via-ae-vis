@@ -31,13 +31,31 @@ export default function SectionTitle({ children, className = "" }) {
   useEffect(() => {
     if (!open) return undefined;
     const away = e => { if (!pop.current?.contains(e.target) && !btn.current?.contains(e.target)) setOpen(false); };
-    const key = e => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };
+    // Tastiera da menu (revisione ChatGPT 12/12): frecce, Home, End; Esc o Tab chiudono e tornano al titolo.
+    const key = e => {
+      const items = [...(pop.current?.querySelectorAll('[role="menuitem"]') || [])];
+      const i = items.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false); btn.current?.focus(); }
+      else if (e.key === "Tab") setOpen(false);
+      else if (items.length && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+        e.preventDefault();
+        const n = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1
+          : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        items[n].focus();
+      }
+    };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", key);
     window.addEventListener("scroll", () => setOpen(false), { once: true, passive: true });
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
   }, [open]);
   useEffect(() => { setOpen(false); }, [here]);
+  // All'apertura il fuoco va sulla voce attiva (o sulla prima).
+  useEffect(() => {
+    if (!open || !pos) return;
+    const el = pop.current?.querySelector('[aria-current="page"]') || pop.current?.querySelector('[role="menuitem"]');
+    el?.focus();
+  }, [open, pos]);
 
   if (!enabled) return <h1 className={className || undefined}>{children}</h1>;
   const current = pg => pg.to === here || (pg.to === pathname && !pages.some(o => o.to === here));
@@ -54,7 +72,7 @@ export default function SectionTitle({ children, className = "" }) {
           style={pos ? { left: pos.left, top: pos.top, width: pos.width } : { visibility: "hidden" }}>
           {pages.map(pg => (
             <button key={pg.to} type="button" role="menuitem" aria-current={current(pg) ? "page" : undefined}
-              onClick={() => { setOpen(false); if (!current(pg)) navigate(pg.to); }}>
+              onClick={() => { setOpen(false); if (current(pg)) btn.current?.focus(); else navigate(pg.to); }}>
               <span className="section-pop-icon" aria-hidden="true">{current(pg) ? <Check size={16} strokeWidth={2.5} /> : null}</span>
               <span className="menu-text">{pg.label}</span>
               <pg.icon size={18} strokeWidth={1.75} aria-hidden="true" />
