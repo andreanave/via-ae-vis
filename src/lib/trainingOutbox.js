@@ -22,7 +22,17 @@ const CACHE = athleteId => `app.training.cache.${athleteId}`;
 const read = (storage, key, fallback) => {
   try { return JSON.parse(storage.getItem(key)) ?? fallback; } catch { return fallback; }
 };
-const write = (storage, key, value) => { try { storage.setItem(key, JSON.stringify(value)); } catch { /* spazio pieno */ } };
+// true se il telefono ha davvero scritto il dato (con lo spazio pieno setItem lancia un errore).
+const write = (storage, key, value) => { try { storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
+
+// Coda che il telefono non è riuscito a scrivere (revisione ChatGPT 12/12): resta in memoria, l'app lo dice
+// ("Salvataggio non riuscito · Riprova") e la seduta non si chiude finché il dato non è al sicuro.
+const unsavedByStorage = new WeakMap(); // archivio -> Map(chiave -> testo JSON non scritto)
+const unsavedMap = storage => {
+  let m = unsavedByStorage.get(storage);
+  if (!m) unsavedByStorage.set(storage, (m = new Map()));
+  return m;
+};
 
 const time = v => { const t = Date.parse(v || ""); return Number.isNaN(t) ? -Infinity : t; };
 // La versione del server è più recente di quella locale (l'ha scritta un altro dispositivo).
@@ -55,8 +65,16 @@ const running = new WeakMap(); // archivio -> Map(atleta -> invio in corso)
 const MAX_ROUNDS = 5;
 
 export function createOutbox(athleteId, storage = globalThis.localStorage) {
-  const load = () => read(storage, KEY(athleteId), {});
-  const save = data => write(storage, KEY(athleteId), data);
+  const pendingWrites = unsavedMap(storage);
+  const load = () => {
+    const kept = pendingWrites.get(KEY(athleteId));
+    return kept ? JSON.parse(kept) : read(storage, KEY(athleteId), {});
+  };
+  const save = data => {
+    if (write(storage, KEY(athleteId), data)) { pendingWrites.delete(KEY(athleteId)); return true; }
+    pendingWrites.set(KEY(athleteId), JSON.stringify(data));
+    return false;
+  };
   const stamp = () => new Date().toISOString();
   // Toglie una seduta dalla coda e dalla copia locale del registro (seduta eliminata).
   const forgetIn = id => {
@@ -132,6 +150,12 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
   return {
     // Tutte le sedute in coda, con le loro serie.
     all: () => load(),
+    // L'ultima modifica è solo in memoria: il telefono non è riuscito a scriverla.
+    unsaved: () => pendingWrites.has(KEY(athleteId)),
+    // Riprova a scrivere sul telefono la coda rimasta in memoria. true se ora è al sicuro.
+    retrySave: () => (pendingWrites.has(KEY(athleteId)) ? save(load()) : true),
+    // La seduta è al sicuro: scritta sul telefono, oppure già confermata dal server (non più da inviare).
+    safe: id => !pendingWrites.has(KEY(athleteId)) || !load()[id]?.dirty,
     // Sedute con modifiche non ancora inviate.
     pendingCount: () => Object.values(load()).filter(e => e.dirty).length,
     get: id => load()[id] || null,
