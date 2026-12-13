@@ -273,7 +273,14 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
         continue;
       }
       if (/^tutti\s+i\s+giorni$/i.test(line)) { schedule = "daily"; moment = null; continue; }
-      if (/^giorni\s+altern[ie]$/i.test(line)) { schedule = "alternate"; moment = null; continue; }
+      if (/^giorni\s+altern[ie]\b/i.test(line)) {
+        // "GIORNI ALTERNI o 4 GIORNI FISSI (lunedì, mercoledì, venerdì, domenica)" (Pino 13/12): restano a giorni
+        // alterni, la scelta dei giorni fissi va nelle note perché non si perda.
+        schedule = "alternate"; moment = null;
+        const extra = line.replace(/^giorni\s+altern[ie]\s*/i, "").trim();
+        if (extra) plan.notes.push(`Integratori a giorni alterni ${extra.toLowerCase()}.`.replace(/\.\.$/, "."));
+        continue;
+      }
       if (isUpperHeading(line)) { moment = line.charAt(0) + line.slice(1).toLowerCase(); continue; }
       // Riga che continua l'integratore di sopra ("... oppure EKFP - Creatina –" / "Nutraff - 3g disciolti ...").
       const lastSupp = plan.supplements[plan.supplements.length - 1];
@@ -290,7 +297,10 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
       if (discount) plan.discounts.push(discount);
       // Una nota che va a capo ("... 1 pranzo," + "1 spuntino. ...") resta una nota sola.
       const prevNote = plan.notes[plan.notes.length - 1];
-      if (prevNote && !discount && /[,;]$/.test(prevNote)) plan.notes[plan.notes.length - 1] = `${prevNote} ${line}`;
+      // Anche senza virgola, se la riga sopra non chiude la frase e questa comincia in minuscolo ("... tenere" +
+      // "formula pre-workout ...", Pino 13/12).
+      const wraps = prevNote && (/[,;]$/.test(prevNote) || (!/[.!?:)\]]$/.test(prevNote) && /^[a-zà-ù]/.test(line)));
+      if (wraps && !discount) plan.notes[plan.notes.length - 1] = `${prevNote} ${line}`;
       else plan.notes.push(line);
     }
   }
@@ -349,8 +359,9 @@ const parseSupplement = (name, rest, schedule, moment) => {
   };
   const alternatives = others.map(parseProduct).filter(a => a.product);
   if (alternatives.length) out.alternatives = alternatives;
-  // Finisce con un trattino: il resto è nella riga dopo.
-  if (/[–-]$/.test(text)) Object.assign(out, { continues: true, rest: text });
+  // Finisce con un trattino, o lascia aperta una parentesi quadra ("[solo in periodi" + "lavorativamente stressanti]").
+  const openBracket = (text.match(/\[/g) || []).length > (text.match(/\]/g) || []).length;
+  if (/[–-]$/.test(text) || openBracket) Object.assign(out, { continues: true, rest: text });
   return out;
 };
 
