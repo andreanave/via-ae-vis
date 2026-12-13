@@ -8,6 +8,7 @@ import MealDiary from "./MealDiary.jsx";
 import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
 import { countCoachAlternatives } from "../../lib/planEdit.js";
+import { SoonAiButton } from "../../ui/SoonAi.jsx";
 import { activatePlan, deleteDraft, duplicatePlan, listPlans, pdfUrl, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
 
 const STATUS = { draft: "Bozza", active: "Attivo", archived: "Archiviato" };
@@ -128,6 +129,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
           <button type="button" className="btn secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
             <FileUp strokeWidth={1.5} aria-hidden="true" />{busy ? "Lettura…" : "Importa PDF Fiber"}
           </button>
+          <SoonAiButton icon={FileUp}>Piani in PDF non Fiber</SoonAiButton>
         </div>
       )}
       {error && <p className="notice error" role="alert">{error}</p>}

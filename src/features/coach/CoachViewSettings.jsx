@@ -12,6 +12,13 @@ export const PREVIEW_ITEMS = [
 export const DEFAULT_PREVIEW = PREVIEW_ITEMS.map(i => i.key);
 export const REPORT_WEEKS = [3, 4, 6, 8, 12];
 
+// Che cosa cambia nel riquadro in cima alla scheda dell'atleta (lo si vede chiudendo questo foglio).
+const STYLE_HINTS = {
+  list: "Elenco: una riga per ogni novità, una sotto l'altra.",
+  tiles: "Riquadri: ogni novità in un riquadro, affiancati due per riga (di più su computer).",
+  off: "Nascosta: il riquadro sparisce dalla scheda dell'atleta. Lo riaccendi dal menu ⋯ > «Cosa mostrare».",
+};
+
 const Switch = ({ label, hint, checked, onChange, disabled }) => (
   <li>
     <label className="ios-row"><span className="ios-label">{label}{hint && <small>{hint}</small>}</span>
@@ -34,11 +41,13 @@ export default function CoachViewSettings({ professionalId, readOnly, part = "al
       <ul className="ios-group">
         {PREVIEW_ITEMS.map(i => <Switch key={i.key} label={i.label} checked={keys.includes(i.key)} disabled={readOnly} onChange={on => toggleKey(i.key, on)} />)}
       </ul>
+      <h3 className="ios-header">Come mostrarla</h3>
       <div className="seg" role="group" aria-label="Stile dell'anteprima" style={{ alignSelf: "flex-start" }}>
         {[["list", "Elenco"], ["tiles", "Riquadri"], ["off", "Nascosta"]].map(([k, l]) => (
           <button key={k} type="button" className="seg-btn" aria-pressed={style === k} disabled={readOnly} onClick={() => update({ previewStyle: k })}>{l}</button>
         ))}
       </div>
+      <p className="muted hint preview-style-hint">{STYLE_HINTS[style]}</p>
       {part === "all" && (
         <>
           <h3 className="ios-header">Età di dieta e scheda</h3>
