@@ -1,33 +1,75 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { mealsToReport } from "../../lib/mealVariations.js";
 import { loadMealLogs } from "./mealLogApi.js";
 
-const DAYS = 7;
+const PERIODS = [{ days: 7, label: "7 giorni" }, { days: 14, label: "14 giorni" }, { days: 30, label: "30 giorni" }, { days: 90, label: "3 mesi" }];
+// Tipi di variazione (Nave 13/12: «filtri sulla tipologia di variazioni»).
+export const VARIATION_TYPES = {
+  skipped: "Pasti saltati",
+  swap: "Fuori piano",
+  composed: "Composti dall'atleta",
+  "other-day": "Pasto di un altro giorno",
+  recalibrated: "Ricalibrati",
+  note: "Con una nota",
+};
+export const typesOf = ({ log, variations }) => [...new Set([...variations.map(v => v.kind), ...(log.note ? ["note"] : [])])];
 
-// Per chi segue l'alimentazione: solo le variazioni vere degli ultimi giorni (Nave 10/12). Le alternative già
-// previste dal piano non compaiono: pasti saltati, alimenti fuori piano, pasti composti o dell'altro giorno e note sì.
+// Per chi segue l'alimentazione: le variazioni vere dal piano (Nave 10/12), ora con periodo o date a scelta e
+// filtri per tipo (Nave 13/12). Le alternative già previste dal piano non compaiono.
 export default function MealDiary({ athleteId }) {
+  const today = todayIso();
+  const [period, setPeriod] = useState(7);
+  const [from, setFrom] = useState(addDays(today, -6));
+  const [to, setTo] = useState(today);
+  const [types, setTypes] = useState([]); // vuoto = tutti
   const [logs, setLogs] = useState(null);
+
   useEffect(() => {
     let active = true;
-    const today = todayIso();
-    loadMealLogs(athleteId, addDays(today, -(DAYS - 1)), today)
+    setLogs(null);
+    loadMealLogs(athleteId, from, to)
       .then(r => active && setLogs(r.filter(l => l.kind === "meal").sort((a, b) => b.day.localeCompare(a.day) || a.created_at.localeCompare(b.created_at))))
       .catch(() => active && setLogs([]));
     return () => { active = false; };
-  }, [athleteId]);
+  }, [athleteId, from, to]);
 
-  if (logs === null) return <p className="muted">Caricamento del diario…</p>;
-  const shown = mealsToReport(logs);
+  const all = useMemo(() => (logs ? mealsToReport(logs) : []), [logs]);
+  const counts = useMemo(() => Object.fromEntries(Object.keys(VARIATION_TYPES).map(k => [k, all.filter(x => typesOf(x).includes(k)).length])), [all]);
+  const shown = types.length ? all.filter(x => typesOf(x).some(t => types.includes(t))) : all;
   const days = [...new Set(shown.map(x => x.log.day))];
+  const pickPeriod = d => { setPeriod(d); setFrom(addDays(today, -(d - 1))); setTo(today); };
+  const toggle = k => setTypes(t => (t.includes(k) ? t.filter(x => x !== k) : [...t, k]));
+
   return (
-    <section aria-labelledby="diary-title">
-      <h2 id="diary-title" className="eyebrow" style={{ margin: "0 0 0.5rem" }}>Variazioni dal piano · ultimi {DAYS} giorni</h2>
-      {shown.length === 0 && (
-        <p className="muted" style={{ marginTop: 0 }}>Nessuna variazione: l'atleta segue il piano. Le alternative già previste non vengono segnalate.</p>
+    <section aria-labelledby="diary-title" className="meal-diary">
+      <div className="md-head">
+        <h2 id="diary-title" className="eyebrow" style={{ margin: 0 }}>Variazioni dal piano</h2>
+        <div className="seg sm" role="group" aria-label="Periodo">
+          {PERIODS.map(p => <button key={p.days} type="button" className="seg-btn" aria-pressed={period === p.days} onClick={() => pickPeriod(p.days)}>{p.label}</button>)}
+          <button type="button" className="seg-btn" aria-pressed={period === 0} onClick={() => setPeriod(0)}>Date</button>
+        </div>
+      </div>
+      {period === 0 && (
+        <div className="md-dates">
+          <label>Dal <input type="date" className="input" value={from} max={to} onChange={e => e.target.value && setFrom(e.target.value)} /></label>
+          <label>al <input type="date" className="input" value={to} min={from} max={today} onChange={e => e.target.value && setTo(e.target.value)} /></label>
+        </div>
       )}
+      {all.length > 0 && (
+        <div className="seg-scroll md-types" role="group" aria-label="Tipo di variazione">
+          <button type="button" className="seg-chip" aria-pressed={types.length === 0} onClick={() => setTypes([])}>Tutte<span className="num">{all.length}</span></button>
+          {Object.entries(VARIATION_TYPES).filter(([k]) => counts[k] > 0).map(([k, label]) => (
+            <button key={k} type="button" className="seg-chip" aria-pressed={types.includes(k)} onClick={() => toggle(k)}>{label}<span className="num">{counts[k]}</span></button>
+          ))}
+        </div>
+      )}
+      {logs === null && <p className="muted">Caricamento del diario…</p>}
+      {logs && shown.length === 0 && (
+        <p className="muted" style={{ marginTop: 0 }}>{all.length ? "Nessuna variazione di questo tipo nel periodo." : "Nessuna variazione: l'atleta segue il piano. Le alternative già previste non vengono segnalate."}</p>
+      )}
+      {logs && shown.length > 0 && <p className="muted hint md-total">{shown.length} {shown.length === 1 ? "pasto" : "pasti"} con variazioni in {days.length} {days.length === 1 ? "giorno" : "giorni"}</p>}
       {days.map(day => (
         <div key={day} className="diary-day">
           <h3>{formatDay(day)}</h3>

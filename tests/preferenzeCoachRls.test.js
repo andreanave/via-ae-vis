@@ -43,3 +43,20 @@ describe("preferenze del coach", () => {
     await expect(rows("coach", "update profiles set coach_prefs = '[1]' where id = $1", [ids.coach])).rejects.toThrow();
   });
 });
+
+describe("regole del riepilogo", () => {
+  it("contano solo le variazioni scelte e la soglia del peso", async () => {
+    await db.exec(`insert into daily_entries (athlete_id, day, moment, "values") values
+      ('${ids.anna}', current_date - 20, 'morning', '{"weight":{"v":80}}'),
+      ('${ids.anna}', current_date - 2, 'morning', '{"weight":{"v":81.5}}');
+      update profiles set coach_prefs = '{}' where id = '${ids.coach}';`);
+    const who = async () => (await db.query(`select digest_athletes('${ids.coach}', current_date - 7) as n`)).rows[0].n;
+    expect(await who()).toBe(1);
+    await db.exec(`update profiles set coach_prefs = '{"digestRules":{"weightKg":2}}' where id = '${ids.coach}'`);
+    expect(await who()).toBe(0);
+    await db.exec(`update profiles set coach_prefs = '{"digestRules":{"weightKg":1.5}}' where id = '${ids.coach}'`);
+    expect(await who()).toBe(1);
+    await db.exec(`update profiles set coach_prefs = '{"digestRules":{"weight":false}}' where id = '${ids.coach}'`);
+    expect(await who()).toBe(0);
+  });
+});

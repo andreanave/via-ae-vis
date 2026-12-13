@@ -5,11 +5,11 @@ import { readCounts } from "../../lib/announcements.js";
 // Gli archiviati restano fuori (Nave 11/12); chi è in pausa c'è, con pauseState = "paused".
 export async function loadLinks(professionalId) {
   const { data, error } = await supabase.from("care_links")
-    .select("id, modules, pause_state, athlete:profiles!care_links_athlete_id_fkey(id, full_name, nickname)")
+    .select("id, modules, pause_state, athlete:profiles!care_links_athlete_id_fkey(id, full_name, nickname, avatar_path)")
     .eq("professional_id", professionalId).eq("status", "active");
   if (error) throw error;
   return (data || []).filter(l => l.athlete && l.pause_state !== "archived")
-    .map(l => ({ linkId: l.id, id: l.athlete.id, full_name: l.athlete.full_name, nickname: l.athlete.nickname, modules: l.modules || [], pauseState: l.pause_state || null }))
+    .map(l => ({ linkId: l.id, id: l.athlete.id, full_name: l.athlete.full_name, nickname: l.athlete.nickname, avatar_path: l.athlete.avatar_path ?? null, modules: l.modules || [], pauseState: l.pause_state || null }))
     .sort((a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it"));
 }
 

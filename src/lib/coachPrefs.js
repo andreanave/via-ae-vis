@@ -14,7 +14,8 @@ export const PREF_DEFAULTS = {
   previewStyle: "list", // list | tiles | off
   chartKeys: null, // grafici mostrati e loro ordine (null = tutti)
   customChart: [], // dati del grafico e tabella su misura
-  digestRules: null, // cosa fa arrivare una variazione nel Riepilogo
+  digestRules: null, // cosa fa arrivare una variazione nel Riepilogo { meal, workout, move, weight, weightKg }
+  digestSeen: null, // { atleta: giorno } variazioni viste fino a quel giorno
 };
 
 const cache = new Map(); // id → prefs

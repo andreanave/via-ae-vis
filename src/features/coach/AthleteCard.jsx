@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Avatar from "../../ui/Avatar.jsx";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, Settings2, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, Send, SlidersHorizontal, Settings2, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -37,6 +37,8 @@ const SECTIONS = [
   { key: "allenamento", label: "Allenamento", module: "training" },
   { key: "nutrizione", label: "Nutrizione", module: "nutrition" },
   { key: "chat", label: "Chat" },
+  // Note e promemoria come linguetta accanto alle altre (Nave 13/12), non più in un pannello a comparsa.
+  { key: "note", label: "Note" },
 ];
 // Indirizzi vecchi (?sezione=checkin, alimentazione...) restano validi.
 const ALIASES = { panoramica: "report", checkin: "report", andamento: "report", alimentazione: "nutrizione" };
@@ -62,7 +64,7 @@ export default function AthleteCard() {
   const [prefs] = useCoachPrefs(actor.id);
   const [params, setParams] = useSearchParams();
   const askedOpen = params.get("apri");
-  useEffect(() => { if (askedOpen === "note") setSheet("note"); }, [id, askedOpen]);
+  useEffect(() => { if (askedOpen === "note") setParams({ sezione: "note" }, { replace: true }); }, [id, askedOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let active = true;
@@ -157,9 +159,6 @@ export default function AthleteCard() {
           {/* Sotto il nome solo l'essenziale (Nave 12/12: «troppi pulsanti sotto l'atleta»): Note e promemoria in vista,
               il resto nel menu «Altro». La pausa attiva resta visibile come pillola. */}
           <div className="athlete-head-actions compact">
-            <button type="button" className="btn ghost" onClick={() => setSheet("note")}>
-              <NotebookPen strokeWidth={1.5} aria-hidden="true" />Note e promemoria
-            </button>
             {link.pause_state && (
               <button type="button" className="btn ghost" onClick={() => setSheet("pause")}>
                 <CirclePause strokeWidth={1.5} aria-hidden="true" />{pauseLabel(link.pause_state)}
@@ -262,20 +261,20 @@ export default function AthleteCard() {
         <CommunitySwitch link={link} readOnly={readOnly} onChanged={v => setLink(l => ({ ...l, community: v }))} />
       </Sheet>
 
-      <Sheet open={sheet === "note"} onClose={() => setSheet(null)} title="Note e promemoria">
-        <div className="stack" style={{ gap: "1.5rem" }}>
-          <section aria-labelledby="p-tasks">
+      {current === "note" && (
+        <div className="notes-tab">
+          <section aria-labelledby="p-tasks" className="panel">
             <h3 id="p-tasks" className="panel-title">Promemoria</h3>
             <TaskList professionalId={actor.id} athleteId={id} readOnly={readOnly} />
           </section>
 
-          <section aria-labelledby="p-dated" className="stack" style={{ gap: "0.5rem" }}>
+          <section aria-labelledby="p-dated" className="panel stack" style={{ gap: "0.5rem" }}>
             <h3 id="p-dated" className="panel-title">Note per data</h3>
             <p className="muted hint" style={{ margin: 0 }}>Visibili solo a te, una per visita, telefonata o cosa da ricordare.</p>
             <DatedNotes athleteId={id} professionalId={actor.id} readOnly={readOnly} />
           </section>
 
-          <section aria-labelledby="p-note" className="stack" style={{ gap: "0.5rem" }}>
+          <section aria-labelledby="p-note" className="panel stack" style={{ gap: "0.5rem" }}>
             <div className="section-head">
               <h3 id="p-note" className="panel-title">Nota generale</h3>
               <span className="muted" role="status" style={{ fontSize: "0.85rem" }}>
@@ -293,7 +292,7 @@ export default function AthleteCard() {
             )}
           </section>
 
-          <section aria-labelledby="p-tg">
+          <section aria-labelledby="p-tg" className="panel">
             <h3 id="p-tg" className="panel-title">Chat Telegram per i video</h3>
             <div className={`field${telegramValid ? "" : " invalid"}`} style={{ marginBottom: 0 }}>
               <label htmlFor="tg">Link alla chat (facoltativo)</label>
@@ -311,7 +310,7 @@ export default function AthleteCard() {
             </div>
           </section>
         </div>
-      </Sheet>
+      )}
     </section>
     </div>
   );
