@@ -837,3 +837,88 @@ where u.id = np.athlete_id and u.email = 'nave@test.it' and np.status = 'active'
   and exists (select 1 from jsonb_array_elements(np.content->'dayTypes') d, jsonb_array_elements(d->'meals') m,
                 jsonb_array_elements(m->'groups') g, jsonb_array_elements(g->'options') o, jsonb_array_elements(o->'components') c
               where d->>'key' = 'A' and m->>'key' = 'A.colazione' and c->>'name' = 'Frutti di bosco');
+
+-- Daniele Franco «Pino» (pino@test.it): la sua scheda vera dalle schermate di Nave (13/12), quattro sedute in fila:
+-- lunedì Upper, martedì Lower, giovedì Push, venerdì Pull. Serie, ripetizioni, RIR, tempo, recupero, riscaldamento,
+-- metodica e note dei video come nell'app di Nave; RIR vuoto dove l'app non lo scrive. Gli esercizi stanno nel catalogo
+-- unico di Ruggero: quelli che c'erano già (stesso video) vengono riusati, gli 8 nuovi entrano con video controllati.
+-- Gira una volta sola: se la scheda c'è già non fa niente.
+do $pinoscheda$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  a uuid := (select id from auth.users where email = 'pino@test.it');
+  prog uuid := md5('seed:pino:upper-lower-push-pull')::uuid;
+  sess uuid[];
+begin
+  if coach is null or a is null then return; end if;
+  if exists (select 1 from public.programs where id = prog) then return; end if;
+
+  insert into public.exercises (id, owner_id, name, instructions, video_url, bodyweight, muscle_group, equipment)
+  select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', e.video, false, e.mg, e.eq
+  from (values
+    ('Alzate a Y su panca ai cavi doppi', 'https://youtu.be/vpsz554MXK4', 'Deltoidi', 'Cavi'),
+    ('Pull-down con triangolo', 'https://youtube.com/shorts/Y14rt6s8wLo', 'Dorsali', 'Cavi'),
+    ('T-bar chest-supported-row machine', 'https://youtu.be/--XNhSL2QZM', 'Upper-back', 'Macchina'),
+    ('Hammer curl con manubri', null, 'Bicipiti', 'Manubri'),
+    ('Spinte su panca 15° al multipower', 'https://youtu.be/qGRESEg715k', 'Pettorali', 'Multipower'),
+    ('Croci su panca 60° ai cavi doppi bassi regolabili con cavigliere', 'https://youtu.be/I_nKPwmP-uw', 'Pettorali', 'Cavi'),
+    ('Cross-over push-down ai cavi doppi', 'https://youtu.be/V1CFKUiEB6I', 'Tricipiti', 'Cavi'),
+    ('Leg-press unilaterale', 'https://youtube.com/shorts/OPlF1Ps5Ig8', 'Quadricipiti', 'Macchina')
+  ) e(name, video, mg, eq)
+  where not exists (select 1 from public.exercises x where x.owner_id = coach and x.name = e.name)
+  on conflict (id) do nothing;
+  -- La leg-curl sdraiata non aveva il video: quello di Pino va nel catalogo.
+  update public.exercises set video_url = 'https://youtu.be/MuBiZewTbXk'
+  where owner_id = coach and name = 'Leg-curl sdraiata' and video_url is null;
+
+  update public.programs set status = 'archived', updated_at = now() where athlete_id = a and status = 'active';
+
+  sess := array[md5('seed:pino:session:1')::uuid, md5('seed:pino:session:2')::uuid, md5('seed:pino:session:3')::uuid, md5('seed:pino:session:4')::uuid];
+  insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on, rotation)
+  values (prog, a, coach, 'Upper / Lower / Push / Pull', 'Lunedì Upper, martedì Lower, giovedì Push, venerdì Pull.',
+    array[1, 2, 4, 5], 'active', date '2026-12-14', sess);
+  insert into public.program_sessions (id, program_id, position, name)
+  values (sess[1], prog, 0, 'Upper'), (sess[2], prog, 1, 'Lower'), (sess[3], prog, 2, 'Push'), (sess[4], prog, 3, 'Pull');
+
+  insert into public.session_exercises (id, session_id, position, exercise_id, name, sets, reps, load, tempo, rir,
+    rest_seconds, notes, film, video_url, bodyweight, warmup_sets, set_details)
+  select md5('seed:pino:sx:' || x.s || ':' || x.p)::uuid, sess[x.s], x.p, ex.id, x.name, x.sets, x.reps, x.load, x.tempo,
+    x.rir, x.rest, x.notes, x.film, ex.video_url, coalesce(ex.bodyweight, false), x.warm, x.det::jsonb
+  from (values
+    -- Upper (lunedì)
+    (1, 0, 'Alzate a Y su panca ai cavi doppi', 3, '8-11', 'Carico fisso', '2-1-1-1', '1-0-0', 120, '', '', 1, '[]'),
+    (1, 1, 'Pull-down con triangolo', 3, '7-10', 'Carico fisso', '2-1-2-1', '1-1-1', 120, '', '', 2, '[]'),
+    (1, 2, 'Pull-down al cavo con vulken', 3, '7-10', 'Carico fisso', '3-1-2-1', '', 120, '', '', 1, '[]'),
+    (1, 3, 'Lat-machine con sbarra in presa prona larga', 2, '7-10', 'Carico fisso', '3-1-1-1', '0-0', 180, '', '', 1, '[]'),
+    (1, 4, 'T-bar chest-supported-row machine', 3, '7-10', 'Carico fisso', '2-1-1-1', '0-0-0', 180, '', 'Ultima serie di lato', 2, '[]'),
+    (1, 5, 'Hammer curl con manubri', 3, '7-10', 'Carico fisso', '2-1-1-1', '0-0-0', 120, '', '', 1, '[]'),
+    (1, 6, 'Crunch al cavo', 2, '7-12', 'Carico fisso', '3-1-2-1', '', 120, '', '', 1, '[]'),
+    -- Lower (martedì)
+    (2, 0, 'Chest-supported rear-delt-flyes ai cavi doppi', 3, '6-9', 'Carico fisso', '3-1-3-1', '1-1-1', 120, '', '', 1, '[]'),
+    (2, 1, 'Alzate laterali su panca ai cavi doppi', 3, '7-10', 'Carico fisso', '2-1-1-1', '1-1-1', 120, '', '', 1, '[]'),
+    (2, 2, 'Plank', 2, '30-60 s', 'Carico fisso', '', '', 120, 'RPE 9-9.', '', 0, '[]'),
+    (2, 3, 'Leg-curl sdraiata', 3, '8-13', 'Carico fisso', '3-1-1-1', '1-1-1', 120, '', '', 2, '[]'),
+    (2, 4, 'Calf-raise alla leg-press orizzontale', 3, '10', 'Target set @ 10RM', '3-3-1-1', '', 60, '', '', 2, '[]'),
+    (2, 5, 'Hip-hinge alla panca romana', 3, '7-10', 'Carico fisso', '3-1-1-1', '1-1-1', 120, '', 'Ultima serie di lato', 1, '[]'),
+    (2, 6, 'Leg-press unilaterale', 3, '7-10', 'Carico fisso', '3-2-1-0', '1-0-0', 120, '', 'Ultima serie di lato', 1, '[]'),
+    -- Push (giovedì)
+    (3, 0, 'Alzate a Y su panca ai cavi doppi', 3, '7-10', 'Carico fisso', '2-1-1-1', '1-0-0', 120, '', '', 1, '[]'),
+    (3, 1, 'Alzate laterali su panca ai cavi doppi', 3, '7-10', 'Carico fisso', '2-1-1-1', '1-1-1', 120, '', '', 1, '[]'),
+    (3, 2, 'Spinte su panca 15° al multipower', 2, '5-7', 'Back-off', '3-1-1-1', '', 210, '', 'Prima serie di lato', 2,
+      '[{"row": 0, "reps": "5-7", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-10", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (3, 3, 'Croci su panca 60° ai cavi doppi bassi regolabili con cavigliere', 3, '7-10', 'Carico fisso', '3-1-1-1', '0-0-0', 120, '', '', 1, '[]'),
+    (3, 4, 'Cross-over push-down ai cavi doppi', 3, '8-13', 'Carico fisso', '3-1-1-1', '', 90, '', '', 1, '[]'),
+    (3, 5, 'Crunch al cavo', 2, '7-12', 'Carico fisso', '3-1-2-1', '', 120, '', '', 1, '[]'),
+    -- Pull (venerdì)
+    (4, 0, 'Chest-supported rear-delt-flyes ai cavi doppi', 3, '6-9', 'Carico fisso', '3-1-3-1', '1-1-1', 120, '', '', 1, '[]'),
+    (4, 1, 'Pull-down con triangolo', 3, '7-10', 'Carico fisso', '2-1-2-1', '1-1-1', 120, '', '', 2, '[]'),
+    (4, 2, 'Pull-down al cavo con vulken', 3, '8-13', 'Carico fisso', '3-1-2-1', '', 120, '', '', 1, '[]'),
+    (4, 3, 'Lat-machine con sbarra in presa prona larga', 2, '7-10', 'Carico fisso', '2-1-1-1', '0-0', 180, '', '', 1, '[]'),
+    (4, 4, 'Plank', 2, '30-60 s', 'Carico fisso', '', '', 120, 'RPE 9-9.', '', 0, '[]'),
+    (4, 5, 'Stacchi a gambe semi-tese con bilanciere', 2, '5-7', 'Back-off', '3-1-1-1', '1-1-1', 240, '', 'Prima serie di lato', 3,
+      '[{"row": 0, "reps": "5-7", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-10", "tempo": "3-1-1-1", "note": "Back-off"}]')
+  ) x(s, p, name, sets, reps, load, tempo, rir, rest, notes, film, warm, det)
+  left join lateral (select e.id, e.video_url, e.bodyweight from public.exercises e
+    where e.owner_id = coach and e.name = x.name order by e.created_at limit 1) ex on true;
+end;
+$pinoscheda$;
