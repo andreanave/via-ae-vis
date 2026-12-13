@@ -28,6 +28,7 @@ import ExportPanel from "../export/ExportPanel.jsx";
 import CoachViewSettings from "./CoachViewSettings.jsx";
 import { confirmLeave } from "../../lib/unsavedGuard.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
+import { SoonAiButton } from "../../ui/SoonAi.jsx";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -202,6 +203,7 @@ export default function AthleteCard() {
                   <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />Cosa chiedere
                 </button>
               </div>
+              <div className="soon-ai-line"><SoonAiButton className="btn ghost sm">Riassunto della settimana</SoonAiButton></div>
               <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} />
             </section>
           )}

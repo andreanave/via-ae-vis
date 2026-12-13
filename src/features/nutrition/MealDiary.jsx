@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
-import { mealsToReport } from "../../lib/mealVariations.js";
+import { mealsToReport, offPlanDay } from "../../lib/mealVariations.js";
 import { loadMealLogs } from "./mealLogApi.js";
 
 const PERIODS = [{ days: 7, label: "7 giorni" }, { days: 14, label: "14 giorni" }, { days: 30, label: "30 giorni" }, { days: 90, label: "3 mesi" }];
 // Tipi di variazione (Nave 13/12: «filtri sulla tipologia di variazioni»).
 export const VARIATION_TYPES = {
   skipped: "Pasti saltati",
-  swap: "Fuori piano",
+  "off-plan": "Pasti fuori piano",
+  extra: "Pasti extra",
+  swap: "Alimenti fuori piano",
   composed: "Composti dall'atleta",
   "other-day": "Pasto di un altro giorno",
   recalibrated: "Ricalibrati",
@@ -73,6 +75,18 @@ export default function MealDiary({ athleteId }) {
       {days.map(day => (
         <div key={day} className="diary-day">
           <h3>{formatDay(day)}</h3>
+          {(() => {
+            // Pasti fuori piano ed extra del giorno (Nave 13/12): scostamento stimato rispetto al piano.
+            const d = offPlanDay(logs.filter(l => l.day === day));
+            if (!d.offPlan && !d.extras) return null;
+            return (
+              <p className="muted hint md-offplan" style={{ margin: "0 0 4px" }}>
+                {[d.offPlan ? `${d.offPlan} fuori piano` : "", d.extras ? `${d.extras} extra` : ""].filter(Boolean).join(" · ")}
+                {" · "}scostamento stimato <span className="num">{d.delta > 0 ? "+" : d.delta < 0 ? "−" : "±"}{Math.abs(d.delta)} kcal</span>
+                {" "}rispetto al piano. Valori registrati dall'atleta, non presunti.
+              </p>
+            );
+          })()}
           <ul className="lines">
             {shown.filter(x => x.log.day === day).map(({ log: l, variations }) => (
               <li key={l.id} style={{ display: "grid", gap: 2 }}>
