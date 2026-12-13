@@ -84,3 +84,11 @@
 .meal-diary .md-head .seg { max-width: 100%; overflow-x: auto; }
 .meal-diary .diary-day, .meal-diary .lines, .meal-diary .lines li { min-width: 0; }
 .meal-diary .lines li small, .md-offplan { overflow-wrap: anywhere; }
+
+/* «Prossimamente con l'IA» (Nave 13/12): promemoria delle funzioni previste, non attive */
+.soon-ai { gap: 3px; white-space: nowrap; }
+.soon-ai-btn { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.soon-ai-btn .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.soon-ai-line { margin: 0 0 0.5rem; }
+.soon-ai-note { display: block; margin-top: 2px; font-size: 0.72rem; opacity: 0.7; }
+.label-photo .soon-ai-btn { margin: 0.25rem 0; }

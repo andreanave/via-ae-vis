@@ -1,7 +1,8 @@
 // "Compila da link o testo" (Nave 10/12): link di un blog o di YouTube, oppure la didascalia copiata da TikTok e Instagram.
 // Nessuna IA: regole fisse leggono ingredienti, dosi e passaggi; il risultato va nell'editor come bozza da controllare.
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, ClipboardPaste, FileText, Link2, Video } from "lucide-react";
+import { ChevronRight, ClipboardPaste, FileText, ImageIcon, Link2, Video } from "lucide-react";
+import { SoonAiRow } from "../../ui/SoonAi.jsx";
 import { matchIngredients, parseRecipeText, readLink, recipesFromPdf, SOURCE_LABELS, splitInput } from "../../lib/recipeImport.js";
 
 const shownBook = (book, q) => {
@@ -104,11 +105,8 @@ export default function RecipeImport({ initialText = "", onDraft }) {
           <span className="ios-label">Da un PDF di ricette<small className="muted">Ricettari e schede con il testo selezionabile</small></span>
           <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="ios-chevron" />
         </button>
-        <div className="ios-row soon" aria-disabled="true">
-          <Video size={18} strokeWidth={2} aria-hidden="true" />
-          <span className="ios-label">Da un video<small className="muted">Per le ricette solo parlate</small></span>
-          <span className="book-badge warn">Prossimamente</span>
-        </div>
+        <SoonAiRow icon={ImageIcon} title="Da uno screenshot" hint="Ricetta scritta nelle foto del post" />
+        <SoonAiRow icon={Video} title="Da un video" hint="Per le ricette solo parlate: trascrizione e dosi" />
       </div>
       {book && (
         <div className="stack book-pick">

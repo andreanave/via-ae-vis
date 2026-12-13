@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Camera } from "lucide-react";
 import { NUTRIENTS } from "../../lib/foodMath.js";
 import { uploadLabelPhoto } from "../../lib/labelPhoto.js";
+import { SoonAiButton } from "../../ui/SoonAi.jsx";
 
 // Foto della tabella nutrizionale. Con la foto e tutte le cifre leggibili il prodotto è approvato subito;
 // se qualche cifra non si legge resta da verificare per il master.
@@ -41,6 +42,7 @@ export default function LabelPhotoField({ path, onPath, unreadable, onUnreadable
       {state === "error" && <div className="notice error" role="alert">La foto non è stata caricata. Riprova.</div>}
       {path && (
         <>
+          <SoonAiButton>Compila i valori dalla foto</SoonAiButton>
           <span className="muted hint">C'è qualche valore che non si legge nella foto?</span>
           <div className="chips" role="group" aria-label="Valori illeggibili">
             {NUTRIENTS.map(({ key, label }) => (
