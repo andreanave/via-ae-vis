@@ -28,6 +28,7 @@ import SwipeRow from "../../ui/SwipeRow.jsx";
 import useReorder from "../../ui/useReorder.js";
 import { keepTogether } from "../../ui/text.js";
 import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
 
 const STATUS = { draft: "Bozza", active: "Attiva", archived: "Archiviata" };
 const LETTERS = "ABCDEFGHIJ";
@@ -105,6 +106,8 @@ export default function ProgramEditor({ embedded = false }) {
   const missing = ex => gym && gymStatus(marks, ex.exercise_id) === "no";
 
   useUnsavedGuard(!readOnly && state === "dirty", "la scheda");
+  // Nota sul cambio di scheda solo se il coach usa i cambi di scheda (Nave 13/12: Rugge non li usa).
+  const [prefs] = useCoachPrefs(actor.id);
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
   const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
   const sIndex = draft ? Math.min(si, draft.sessions.length - 1) : 0;
@@ -152,7 +155,7 @@ export default function ProgramEditor({ embedded = false }) {
     if (error) { setMessage("Non riesco ad attivare la scheda."); return; }
     await open(draft.id); await loadList();
     setMessage("Scheda attiva: l'atleta la vede da subito. La precedente è archiviata.");
-    setSheet("change-note");
+    if (prefs.planChangesProgram) setSheet("change-note");
   };
   const archive = async () => {
     const { error } = await supabase.from("programs").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", draft.id);
@@ -230,7 +233,7 @@ export default function ProgramEditor({ embedded = false }) {
     { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate("/esercizi") },
     !readOnly && draft && "-",
     !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
-    !readOnly && draft && draft.status === "active" && { label: "Nota per l'atleta sul cambio", hint: "La legge in cima all'allenamento", icon: MessageSquareText, onSelect: () => setSheet("change-note") },
+    !readOnly && prefs.planChangesProgram && draft && draft.status === "active" && { label: "Nota per l'atleta sul cambio", hint: "La legge in cima all'allenamento", icon: MessageSquareText, onSelect: () => setSheet("change-note") },
     !readOnly && draft && draft.status === "active" && { label: "Archivia", icon: Archive, onSelect: archive },
   ];
 

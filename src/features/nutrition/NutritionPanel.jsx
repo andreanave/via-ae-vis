@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileUp, MessageSquareText } from "lucide-react";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { formatDay } from "../../lib/format.js";
 import DietNotes from "./DietNotes.jsx";
 import MealDiary from "./MealDiary.jsx";
@@ -21,6 +22,8 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   const [diet, setDiet] = useState(null);
   // Nota per l'atleta sul cambio di dieta (Nave 11/12): si apre dopo l'attivazione, o dal piano attivo.
   const [noteFor, setNoteFor] = useState(null);
+  // Nota sul cambio di dieta solo se il coach usa i cambi di dieta (Nave 13/12).
+  const [prefs] = useCoachPrefs(actorId);
   const fileRef = useRef(null);
 
   const reload = () => listPlans(athleteId).then(setPlans).catch(() => setError("Non riesco a caricare i piani."));
@@ -138,14 +141,14 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
               </button>
               <span className="badge">{STATUS[p.status]}</span>
               {p.source_path && <button type="button" className="btn ghost" onClick={() => openPdf(p.source_path)}>PDF</button>}
-              {!readOnly && p.status === "active" && (
+              {!readOnly && prefs.planChangesDiet && p.status === "active" && (
                 <button type="button" className="btn ghost" onClick={() => setNoteFor(p.id)}>
                   <MessageSquareText size={16} strokeWidth={1.5} aria-hidden="true" />Nota sul cambio
                 </button>
               )}
               {!readOnly && p.status === "draft" && (
                 <>
-                  <button type="button" className="btn" disabled={busy} onClick={() => run(() => activatePlan(p.id)).then(ok => ok && setNoteFor(p.id))}>Attiva</button>
+                  <button type="button" className="btn" disabled={busy} onClick={() => run(() => activatePlan(p.id)).then(ok => ok && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
                   <button type="button" className="btn ghost" disabled={busy} onClick={() => run(() => deleteDraft(p))}>Elimina</button>
                 </>
               )}

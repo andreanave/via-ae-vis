@@ -13,6 +13,7 @@ export const PREF_DEFAULTS = {
   previewKeys: null, // voci dell'anteprima «Dall'ultima visita» (null = tutte)
   previewStyle: "list", // list | tiles | off
   chartKeys: null, // grafici mostrati e loro ordine (null = tutti)
+  customChart: [], // dati del grafico e tabella su misura
   digestRules: null, // cosa fa arrivare una variazione nel Riepilogo
 };
 
