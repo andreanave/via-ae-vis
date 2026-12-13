@@ -1,3 +1,4 @@
+import { scrollToY } from "../../lib/scroller.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
@@ -7,7 +8,7 @@ import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
 import { aggregateField, formatNumber, groupEntries, missingRequired, resolveWeeklyValue, weekDays, weekEndFor } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import FieldInput, { parseNumber } from "./FieldInput.jsx";
-import { loadEntries, loadSettings, loadWeekly } from "./checkinApi.js";
+import { loadDueWeekly, loadEntries, loadSettings, loadWeekly } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
 
 // Resoconto settimanale: propone i valori dai giorni registrati, l'atleta controlla, corregge e conferma.
@@ -36,7 +37,9 @@ export default function WeeklyCheckin() {
       const cfg = await loadSettings(actor.id);
       if (!active) return;
       if (!cfg) { setConfig(null); return; }
-      const end = params.get("settimana") || weekEndFor(todayIso(), cfg.weekday);
+      // Senza settimana indicata: quella da inviare adesso (anche la scorsa, se non è ancora inviata), altrimenti la corrente.
+      const due = params.get("settimana") ? null : await loadDueWeekly(actor.id, cfg).catch(() => null);
+      const end = params.get("settimana") || (due?.show ? due.end : weekEndFor(todayIso(), cfg.weekday));
       const days = weekDays(end);
       const [rows, w] = await Promise.all([loadEntries(actor.id, days[0], days[6]), loadWeekly(actor.id, end)]);
       if (!active) return;
@@ -88,7 +91,7 @@ export default function WeeklyCheckin() {
       { title: "Note e invio", keys: of(f => f.type === "text" || f.type === "choice"), final: true },
     ].filter(x => x.keys.length || x.final);
   }, [config]);
-  const goTo = i => { setStep(i); setError(""); window.scrollTo({ top: 0 }); };
+  const goTo = i => { setStep(i); setError(""); scrollToY(0); };
   const next = () => {
     const miss = missingRequired(config.weekly.filter(w => steps[step].keys.includes(w.key)), resolved, answers);
     setMissing(miss);
@@ -143,7 +146,7 @@ export default function WeeklyCheckin() {
       .upsert(payload("confirmed"), { onConflict: "athlete_id,week_end" }).select("*").single();
     if (err) { setError("Non riesco a inviare il resoconto. Riprova."); return; }
     setWeekly(data);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToY(0, "smooth");
   };
 
   if (config === undefined) return <p className="muted">Caricamento…</p>;
@@ -157,11 +160,17 @@ export default function WeeklyCheckin() {
     const field = FIELD_BY_KEY[key];
     const agg = r.aggregate;
     if (field.type === "text" || field.type === "choice" || field.agg === "none") return null;
-    if (agg.count === 0) return "Nessun dato registrato nei giorni: inserisci il valore della settimana.";
-    const what = field.agg === "sum" ? "Totale" : "Media";
-    const countWord = field.countLabel || (agg.count === 1 ? "giorno" : "giorni");
-    return `${what} di ${agg.count} ${field.countLabel ? countWord : countWord}: ${formatNumber(agg.value, field)}${field.unit ? ` ${field.unit}` : ""}`;
+    if (agg.count === 0) return key === "weight" ? "Nessuna pesata nei giorni: scrivi qui il tuo peso." : "Nessun dato registrato nei giorni: scrivi qui il valore della settimana.";
+    return `${countText(field, agg.count)}: ${formatNumber(agg.value, field)}${field.unit ? ` ${field.unit}` : ""}`;
   };
+  // «Media di 4 pesate», «Una sola pesata» (Nave 13/12: con un valore solo non è una media).
+  function countText(field, count) {
+    const noun = field.countLabel || "giorni";
+    const one = { pesate: "pesata", giorni: "giorno", evacuazioni: "evacuazione" }[noun] || noun;
+    if (field.agg === "sum") return `Totale di ${count} ${count === 1 ? one : noun}`;
+    if (count === 1) return one === "giorno" ? "Un giorno solo" : `Una sola ${one}`;
+    return `Media di ${count} ${noun}`;
+  }
 
   return (
     <div className="form-page" style={{ gap: "2.5rem" }}>
@@ -203,7 +212,7 @@ export default function WeeklyCheckin() {
               <div>
                 <label id={`${id}-label`} htmlFor={id}>{field.label}{w.required ? " *" : <span className="opt-tag"> · facoltativo</span>}</label>
                 {summary && !(field.type === "number" && !showInput) && <span className="muted hint">{summary}</span>}
-                {summary && field.type === "number" && !showInput && <span className="muted hint">{field.agg === "sum" ? "Totale" : "Media"} di {r.aggregate.count} {field.countLabel || (r.aggregate.count === 1 ? "giorno" : "giorni")}</span>}
+                {summary && field.type === "number" && !showInput && <span className="muted hint">{countText(field, r.aggregate.count)}</span>}
               </div>
               {field.type === "number" && !showInput && r.value != null && (
                 <span className="num sum-value">{formatNumber(r.value, field)}{field.unit && <small> {field.unit}</small>}</span>

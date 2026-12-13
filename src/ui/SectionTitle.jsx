@@ -1,3 +1,4 @@
+import { onPageScroll } from "../lib/scroller.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -60,8 +61,8 @@ export default function SectionTitle({ children, className = "" }) {
     const scroll = () => setOpen(false);
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", key);
-    window.addEventListener("scroll", scroll, { passive: true });
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); window.removeEventListener("scroll", scroll); };
+    const stop = onPageScroll(scroll);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); stop(); };
   }, [open]);
   useEffect(() => { setOpen(false); }, [here]);
   // All'apertura il fuoco va sulla voce attiva (o sulla prima).

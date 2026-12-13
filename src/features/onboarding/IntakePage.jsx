@@ -1,3 +1,4 @@
+import { scrollToY } from "../../lib/scroller.js";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
@@ -96,7 +97,7 @@ export default function IntakePage() {
     setAnswers(next); setMissing(m => m.filter(k => k !== key));
     if (!locked) persist(next);
   };
-  const go = i => { setSection(i); window.scrollTo({ top: 0 }); };
+  const go = i => { setSection(i); scrollToY(0); };
 
   const send = async () => {
     const left = missingRequired(intake.form, answers);

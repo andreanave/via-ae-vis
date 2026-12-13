@@ -32,10 +32,17 @@ export const MOMENT_TITLES = { morning: "Mattino", evening: "Fine giornata" };
 
 const present = v => !(v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0));
 
+// Voce saltata solo per quel giorno (Nave 13/12: «stamattina non mi sono pesato»): niente valore, quindi
+// non entra in medie e grafici, ma il momento risulta compilato e la voce non torna tra le cose da fare.
+export const SKIPPED = "skipped";
+export const isSkipped = cell => Boolean(cell && cell.status === SKIPPED && !present(cell.v));
+export const skipValue = cell => ({ v: null, status: SKIPPED, source: cell?.source || "manual" });
+const answeredCell = cell => present(cell?.v) || isSkipped(cell);
+
 // Cella della voce oggi (dalla riga del suo momento, o dall'altra se il coach ha spostato la voce).
 export const cellOf = (rows, key, moment) => {
   const own = rows.find(r => r.moment === moment)?.values?.[key];
-  if (own) return own;
+  if (own && (present(own.v) || isSkipped(own) || own.log)) return own;
   return rows.find(r => r.moment !== moment)?.values?.[key] || null;
 };
 
@@ -79,13 +86,14 @@ export const nextRowValues = (rowValues, key, cell) => {
 // moment: solo quelle del mattino o della fine giornata. done = tutte le obbligatorie compilate.
 export const dayProgress = (config, rows, moment = null) => {
   const fields = dayFields(config).filter(f => !f.optional && (!moment || f.moment === moment));
-  const answered = fields.filter(f => present(cellOf(rows, f.key, f.moment)?.v)).length;
+  const answered = fields.filter(f => answeredCell(cellOf(rows, f.key, f.moment))).length;
   return { answered, total: fields.length, pct: fields.length ? Math.round((answered / fields.length) * 100) : 0,
     done: fields.length > 0 && answered === fields.length };
 };
 
 // Testo breve del valore per la riga dell'elenco.
 export const shortValue = (field, cell, format) => {
+  if (isSkipped(cell)) return field?.key === "weight" ? "Non pesato oggi" : "Saltata oggi";
   if (!cell || !present(cell.v)) return null;
   if (isMulti(field)) { const n = notesOf(cell).length; return `${n} ${n === 1 ? "nota" : "note"}`; }
   if (field.type === "choice") return field.options?.[cell.v] || String(cell.v);

@@ -31,6 +31,8 @@ export function averageText(row, format) {
   if (value === null || value === undefined) return field.key === "weight" ? "Nessuna pesata questa settimana" : "Nessun dato questa settimana";
   if (field.agg === "none") return count ? `${count} ${count === 1 ? "giorno" : "giorni"}` : "Nessun dato";
   const unit = field.unit && field.type !== "scale" ? ` ${field.unit}` : field.type === "scale" ? ` / ${field.max}` : "";
+  // Un valore solo non è una media (Nave 13/12): «80 kg · una sola pesata».
+  if (field.agg !== "sum" && count === 1) return `${format(value, field)}${unit} · ${one === "giorno" ? "un giorno solo" : `una sola ${one}`}`;
   const verb = field.agg === "sum" ? "in totale" : "di media";
   return `${format(value, field)}${unit} ${verb} · ${count} ${count === 1 ? one : noun}`;
 }

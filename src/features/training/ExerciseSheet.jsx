@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { rmMethod } from "../../lib/progression.js";
+import { rirForSet, rirParts } from "../../lib/trainingRotation.js";
 import { ChevronDown, ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
@@ -110,6 +111,14 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode,
           <input className="ios-cell num" placeholder="3-1-1" readOnly={readOnly} aria-label={`TUT${tag}`} value={row.tempo || ""} onChange={e => onChange({ tempo: e.target.value })} />
         </label>
       </li>
+      {/* RIR a trattini = un numero per serie (Nave 13/12): lo mostro serie per serie, così si vede come lo legge l'atleta. */}
+      {rirParts(row.rir) && (
+        <li className="ios-row rir-split" aria-live="polite">
+          <span className="muted">{Array.from({ length: Math.max(1, Number(row.sets) || 1) }, (_, i) => `Serie ${i + 1}: RIR ${rirForSet(row.rir, i)}`).join(" · ")}
+            {rirParts(row.rir).length !== (Number(row.sets) || 1) && <><br />{rirParts(row.rir).length > (Number(row.sets) || 1) ? `Ci sono più RIR (${rirParts(row.rir).length}) che serie: quelli in più non si usano.` : "Meno RIR che serie: le ultime tengono l'ultimo RIR."}</>}
+          </span>
+        </li>
+      )}
       <li className="ios-row pair-row">
         <label className="pair">
           <span className="ios-label">Carico</span>

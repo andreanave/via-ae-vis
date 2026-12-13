@@ -287,7 +287,7 @@ export function buildDay({ content = null, date = new Date(), now = date, times:
     for (const k of ["morning", "evening", "weekly"]) {
       if (!checkin[k]?.enabled) continue;
       items.push({ id: `checkin:${k}`, kind: "checkin", time: times[`checkin:${k}`] || CHECKIN_TIMES[k], title: labels[k],
-        detail: "", done: Boolean(checkin[k].done), to: links[k] });
+        detail: "", done: Boolean(checkin[k].done), to: k === "weekly" && checkin.weekly.end ? `${links.weekly}?settimana=${checkin.weekly.end}` : links[k] });
     }
   }
 

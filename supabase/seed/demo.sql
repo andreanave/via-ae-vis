@@ -923,3 +923,24 @@ begin
     where e.owner_id = coach and e.name = x.name order by e.created_at limit 1) ex on true;
 end;
 $pinoscheda$;
+
+-- Creatina di Nave Test (Nave 13/12 sera): le 3 capsule tutte insieme in pausa pranzo, non divise nella giornata.
+-- Cambio il momento nel piano attivo e tolgo la divisione e l'orario a mano che aveva scelto nell'app.
+-- Rigirarlo non cambia niente (tocca solo la creatina ancora «Durante la giornata»).
+with p as (
+  select np.id, np.athlete_id from public.nutrition_plans np join auth.users u on u.id = np.athlete_id
+  where u.email = 'nave@test.it' and np.status = 'active' and jsonb_typeof(np.content->'supplements') = 'array'
+    and exists (select 1 from jsonb_array_elements(np.content->'supplements') s
+      where s->>'name' = 'Creatina' and s->>'moment' = 'Durante la giornata')
+), upd as (
+  update public.nutrition_plans np
+  set content = jsonb_set(np.content, '{supplements}', (
+      select jsonb_agg(case when s->>'name' = 'Creatina' and s->>'moment' = 'Durante la giornata'
+        then s || '{"moment": "In pausa pranzo, tutte e 3 insieme"}'::jsonb else s end order by i)
+      from jsonb_array_elements(np.content->'supplements') with ordinality e(s, i))),
+    updated_at = now()
+  from p where np.id = p.id
+  returning np.athlete_id
+)
+update public.profiles pr set day_times = coalesce(pr.day_times, '{}'::jsonb) - 'split:Creatina' - 'supp:Creatina'
+from upd where pr.id = upd.athlete_id;
