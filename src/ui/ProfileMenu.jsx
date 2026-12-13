@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, ChevronRight, LogOut, RefreshCw, Trash2 } from "lucide-react";
+import { BellDot, Camera, ChevronRight, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import { SETTINGS_PAGES } from "../app/sections.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor } from "../lib/assist.jsx";
 import { removeAvatar, uploadAvatar } from "../lib/avatar.js";
+import { badgeEnabled, setBadgeEnabled } from "../lib/appBadge.js";
 import { supabase } from "../lib/supabase.js";
 import Avatar from "./Avatar.jsx";
 import ThemePicker from "./ThemePicker.jsx";
@@ -26,6 +27,9 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
   const { signOut, refreshProfile } = useAuth();
   const actor = useActor();
   const [open, setOpen] = useState(false);
+  // Numero dei non letti sull'icona (Nave 12/12): acceso di serie, si spegne qui. Solo dove il telefono lo sa fare.
+  const canBadge = typeof navigator !== "undefined" && "setAppBadge" in navigator;
+  const [badgeOn, setBadgeOn] = useState(badgeEnabled);
   // Soprannome: il nome con cui l'app ti saluta («Nave» al posto di Andrea). Vuoto = il primo nome.
   const [nick, setNick] = useState(actor.nickname || "");
   const [nickState, setNickState] = useState("");
@@ -130,6 +134,16 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
               <li key={pg.to}><Link to={pg.to} onClick={close}><pg.icon strokeWidth={1.5} aria-hidden="true" /><span>{pg.label}{pg.hint && <small>{pg.hint}</small>}</span></Link></li>
             ))}
             <li><ThemePicker /></li>
+            {canBadge && !actor.assisting && (
+              <li>
+                <label className="menu-switch">
+                  <BellDot strokeWidth={1.5} aria-hidden="true" />
+                  <span>Numero sull'icona<small>Messaggi e avvisi da leggere</small></span>
+                  <input type="checkbox" role="switch" className="ios-switch" checked={badgeOn}
+                    onChange={e => { setBadgeOn(e.target.checked); setBadgeEnabled(e.target.checked); }} />
+                </label>
+              </li>
+            )}
           </ul>
         </section>
         <section className="menu-section">

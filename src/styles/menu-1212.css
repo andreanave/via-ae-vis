@@ -108,3 +108,8 @@
 }
 .side-user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .side-user.side-user-btn > svg { flex: none; }
+
+/* Interruttore "Numero sull'icona" nelle impostazioni del profilo (Nave 12/12) */
+.menu-list .menu-switch { display: flex; align-items: center; gap: 0.85rem; min-height: 56px; padding: 0 0.75rem; border-radius: 12px; cursor: pointer; }
+.menu-list .menu-switch > span { display: grid; gap: 0.1rem; flex: 1; min-width: 0; }
+.menu-list .menu-switch .ios-switch { flex: none; }

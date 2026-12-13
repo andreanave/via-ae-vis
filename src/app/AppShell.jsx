@@ -23,6 +23,7 @@ import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { setStudioAccent } from "../ui/theme.js";
 import ThemePicker from "../ui/ThemePicker.jsx";
+import { BADGE_EVENT, badgeCount, badgeEnabled } from "../lib/appBadge.js";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
 import { backIsParent, historyIdx, parentOf, previousPath, recordHistory } from "../lib/backNav.js";
@@ -58,10 +59,18 @@ export default function AppShell() {
   const navigate = useNavigate();
   // Numero dei non letti sull'icona dell'app, come le app vere (Nave 12/12). Su iPhone serve l'app aggiunta
   // alla Home con le notifiche permesse; dove non c'è l'API non succede niente.
+  // Si spegne dal profilo > Impostazioni > "Numero sull'icona" (src/lib/appBadge.js).
+  const [badgeOn, setBadgeOn] = useState(badgeEnabled);
+  useEffect(() => {
+    const sync = () => setBadgeOn(badgeEnabled());
+    window.addEventListener(BADGE_EVENT, sync);
+    return () => window.removeEventListener(BADGE_EVENT, sync);
+  }, []);
   useEffect(() => {
     if (actor.assisting || !("setAppBadge" in navigator)) return;
-    (unread > 0 ? navigator.setAppBadge(unread) : navigator.clearAppBadge?.())?.catch?.(() => {});
-  }, [unread, actor.assisting]);
+    const n = badgeCount(unread, badgeOn);
+    (n ? navigator.setAppBadge(n) : navigator.clearAppBadge?.())?.catch?.(() => {});
+  }, [unread, actor.assisting, badgeOn]);
   useCatalogSync(Boolean(profile));
   // Coda di check-in, pasti e messaggi salvati senza rete: parte all'avvio, al ritorno della rete e in primo piano.
   useEffect(() => {
