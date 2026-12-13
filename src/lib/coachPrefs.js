@@ -27,6 +27,7 @@ export async function loadCoachPrefs(id) {
   if (!id) return withDefaults();
   if (cache.has(id)) return cache.get(id);
   const { data } = await supabase.from("profiles").select("coach_prefs").eq("id", id).maybeSingle();
+  if (cache.has(id)) return cache.get(id); // salvate mentre si leggeva: vincono le ultime scelte
   const prefs = withDefaults(data?.coach_prefs);
   cache.set(id, prefs);
   return prefs;

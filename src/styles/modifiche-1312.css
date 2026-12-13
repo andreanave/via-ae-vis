@@ -22,8 +22,11 @@
 .since-visit-gear { margin-left: auto; width: 36px; height: 36px; min-height: 36px; color: var(--text-2); }
 .since-visit-title { display: flex; align-items: center; gap: 0.4rem; }
 .since-visit-empty { display: flex; align-items: center; gap: 0.4rem; }
-.since-visit.tiles ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.5rem; }
-.since-visit.tiles li { padding: 0.6rem 0.7rem; border-radius: 12px; background: var(--glass-fill); align-items: flex-start; }
+.since-visit.tiles ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+@media (min-width: 900px) { .since-visit.tiles ul { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+.since-visit.tiles li { flex-direction: column; gap: 0.35rem; padding: 0.65rem 0.75rem; border-radius: 14px; background: var(--glass-fill); box-shadow: 0 0 0 1px var(--border); font-size: 0.88rem; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
+.since-visit.tiles li svg { margin-top: 0; }
+.preview-style-hint { margin: 0 0.5rem; font-size: 0.85rem; }
 .coach-view-settings .seg { margin: 0 0.25rem; }
 
 /* ------------------------------------------------------------------ Report: storico, commenti come post, grafici */
