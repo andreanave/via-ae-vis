@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { BookOpen, LayoutDashboard, Link2, Building2, UserPlus, Users } from "lucide-react";
+import { BookOpen, LayoutDashboard, Link2, Building2, Sparkles, UserPlus, Users } from "lucide-react";
 import { SectionNavContext } from "../../app/sectionNav.jsx";
 import { tabOf } from "../../app/sections.js";
 import { useAssist } from "../../lib/assist.jsx";
@@ -14,6 +14,7 @@ import MasterOverview from "./MasterOverview.jsx";
 import PeoplePanel from "./PeoplePanel.jsx";
 import PersonSheet from "./PersonSheet.jsx";
 import ConnectionsPanel from "./ConnectionsPanel.jsx";
+import AiPanel from "./AiPanel.jsx";
 import { useMasterData } from "./masterApi.js";
 import { personFlags } from "../../lib/masterConsole.js";
 
@@ -23,6 +24,7 @@ const SECTIONS = [
   ["studi", "Studi", Building2],
   ["contenuti", "Contenuti", BookOpen],
   ["collegamenti", "Collegamenti", Link2],
+  ["ia", "IA", Sparkles],
 ];
 const OLD = { catalogo: "contenuti" }; // vecchi link a ?sez=catalogo
 
@@ -87,6 +89,7 @@ export default function MasterConsole() {
       {data && section === "studi" && <StudioManager data={data} onChanged={reload} onOpen={setPersonId} onAssist={assist} />}
       {data && section === "collegamenti" && <ConnectionsPanel data={data} selfId={user.id} onOpen={setPersonId} onRefresh={reload} />}
       {data && section === "contenuti" && <ContentPanel data={data} onOpen={setPersonId} />}
+      {data && section === "ia" && <AiPanel data={data} />}
       </div>
 
       <PersonSheet person={person} data={data} onClose={() => setPersonId(null)} onAssist={assist} onChanged={reload} onOpen={setPersonId} />
