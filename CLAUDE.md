@@ -43,6 +43,9 @@ npm run build
    non entrano mai nella repository, nei log o nelle issue.
 5. Dati degli atleti, soprattutto quelli sulla salute, non vanno mai nelle richieste a servizi esterni
    (Context7, ricerca web, scanner ospitati). Per test e demo si usano dati finti.
+   Unica eccezione (Nave 13/12): la stima del pasto fuori piano (`supabase/functions/estimate-meal`) manda
+   al fornitore IA solo il testo e la foto del piatto, mai nome, e-mail, id, peso, anamnesi o piano, e solo
+   per gli atleti abilitati in `ai_access`. Nessun altro dato e nessuna altra funzione senza l'OK di Nave.
 6. Mobile first: tap di almeno 48px (56px nelle schermate da palestra), tema chiaro e scuro.
    Il test finale su Safari di un iPhone vero è manuale e nessuno strumento lo sostituisce.
 7. Niente nuove dipendenze senza un motivo chiaro; preferire ciò che c'è già.

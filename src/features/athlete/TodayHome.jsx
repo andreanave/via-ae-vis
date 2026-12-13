@@ -93,7 +93,7 @@ export default function TodayHome() {
   const t = a.trainingItem;
   const program = a.training?.program;
   const nextMeal = items.find(i => i.kind === "meal" && !i.done && !i.skipped);
-  const eaten = items.length ? eatenTotals(items) : null;
+  const eaten = items.length ? eatenTotals(items, a.day?.extras || []) : null;
   const rows = a.checkin?.morning?.rows || [];
   const morningSummary = (() => {
     const parts = ["weight", "sleep_hours", "sleep_quality"].map(k => {

@@ -25,6 +25,9 @@ import { supabase } from "../../lib/supabase.js";
 import { inLabel, nearestMeal, readMealNowFirst, writeMealNowFirst } from "../../lib/nearestMeal.js";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, setSupplementTaken } from "./mealLogApi.js";
 import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
+import OffPlanSheet from "./OffPlanSheet.jsx";
+import ExtraMeals from "./ExtraMeals.jsx";
+import { newExtraKey } from "../../lib/offPlan.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -127,6 +130,7 @@ export default function AthletePlan() {
   const setDayKey = k => setParam("guarda", k);
   const [busy, setBusy] = useState(null);
   const [version, setVersion] = useState(0);
+  const [extraOpen, setExtraOpen] = useState(null); // {} nuovo pasto extra, { log } per correggerne uno
   // Pasto dell'ora in cima (Nave 10/12): si accende e si spegne, e il telefono se lo ricorda.
   const [nowFirst, setNowFirst] = useState(readMealNowFirst);
   const toggleNowFirst = on => { setNowFirst(on); writeMealNowFirst(on); };
@@ -265,10 +269,12 @@ export default function AthletePlan() {
 
   // I pasti si danno per fatti: passato l'orario contano, a meno che siano segnati saltati. Stesso calcolo della Home
   // (buildDay + eatenTotals): sostituzioni e pasto dell'altro giorno cambiano il totale, un saltato vale 0.
-  const todayItems = isToday ? buildDay({ content, times: data.times, logs: data.logs.filter(l => l.day === today), overrides }).items : [];
+  const todayBuilt = isToday ? buildDay({ content, times: data.times, logs: data.logs.filter(l => l.day === today), overrides }) : null;
+  const todayItems = todayBuilt?.items || [];
+  const extras = todayBuilt?.extras || []; // pasti extra di oggi (Nave 13/12), sommati ai valori del giorno
   const mealItem = key => todayItems.find(i => i.kind === "meal" && i.meal?.key === key);
   const isDone = m => Boolean(mealItem(m.key)?.done);
-  const eaten = isToday && day ? eatenTotals(todayItems) : null;
+  const eaten = isToday && day ? eatenTotals(todayItems, extras) : null;
   const nextMeal = isToday ? todayItems.find(i => i.kind === "meal" && !i.done && !i.skipped)?.meal?.key : null;
   const clock = new Date();
   const nowLabel = clock.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -361,7 +367,22 @@ export default function AthletePlan() {
           ))}
         </ol>
       )}
+      {isToday && view === "today" && (extras.length > 0 || !actor.assisting) && (
+        <ExtraMeals extras={extras} disabled={actor.assisting} onAdd={() => setExtraOpen({})} onOpen={x => setExtraOpen(x)}
+          onRemove={async x => { await deleteMealLog(x.log); setVersion(v => v + 1); }} />
+      )}
       {kitchen}
+      {!actor.assisting && (
+        <OffPlanSheet open={Boolean(extraOpen)} onClose={() => setExtraOpen(null)} allowReplace={false} mealName="Pasto extra"
+          subtitle={`${new Date().toLocaleDateString("it-IT", { weekday: "long" })} · Pasto extra`}
+          initial={extraOpen?.log ? extraOpen.log.choices["@composto"] : null}
+          onConfirm={async ({ composed }) => {
+            const key = extraOpen?.log?.item_key || newExtraKey();
+            await saveMealLog({ athleteId: actor.id, day: today, key, name: extraOpen?.log?.item_name || "Pasto extra", planId: data.plan?.id || null,
+              status: "done", choices: { "@composto": composed }, choiceNames: composed.items.map(i => `${i.name} ${i.grams} g`) });
+            setExtraOpen(null); setVersion(v => v + 1);
+          }} />
+      )}
       <Sheet open={Boolean(panel)} onClose={() => setPanel(null)} title={panel === "season" ? "Frutta e verdura" : panel === "supps" ? "Integrazione" : panel === "pdf" ? "PDF del piano e storico" : panel === "notes" ? "Note del nutrizionista"
         : (content.portionTables || []).find(t => `table:${t.key}` === panel)?.title || ""}>
         {panel === "supps" && (
