@@ -22,8 +22,11 @@ self.addEventListener("push", event => {
   const title = msg.title || "Nuovo avviso";
   // Messaggi e notifiche da leggere (Nave 12/12): pallino sull'icona dell'app finché non la apri. Il numero
   // preciso lo mette l'app stessa quando è aperta (setAppBadge in AppShell).
-  if (msg.badge && self.navigator?.setAppBadge) self.navigator.setAppBadge().catch(() => {});
-  event.waitUntil(self.registration.showNotification(title, {
+  // Spento dalle impostazioni dell'app: la scelta sta nella Cache Storage (src/lib/appBadge.js).
+  const badge = msg.badge && self.navigator?.setAppBadge
+    ? caches.match("/__prefs/badge-off").then(off => (off ? null : self.navigator.setAppBadge())).catch(() => {})
+    : Promise.resolve();
+  event.waitUntil(Promise.all([badge, self.registration.showNotification(title, {
     body: msg.body || "",
     tag: msg.tag || undefined,
     renotify: Boolean(msg.tag),
@@ -31,5 +34,5 @@ self.addEventListener("push", event => {
     badge: "brand/icona-512.png",
     vibrate: [300, 120, 300],
     data: { url: msg.url || "" },
-  }));
+  })]));
 });
