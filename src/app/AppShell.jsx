@@ -16,7 +16,7 @@ import AthleteSideNav from "./AthleteSideNav.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardCheck, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -30,6 +30,7 @@ import { backIsParent, historyIdx, parentOf, previousPath, recordHistory } from 
 import { useCatalogSync } from "../lib/useCatalogSync.js";
 import { flushOutbox } from "../lib/outbox.js";
 import WhatsNew from "../features/athlete/WhatsNew.jsx";
+import { UnsavedGuardHost } from "../lib/unsavedGuard.jsx";
 
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
@@ -223,7 +224,6 @@ export default function AppShell() {
     { to: "/agenda", label: "Agenda", icon: CalendarDays },
     { to: "/riepilogo", label: "Riepilogo", icon: ListChecks },
     { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange },
-    { to: "/rivedi-checkin", label: "Rivedi check-in", icon: ClipboardCheck },
     { to: "/messaggi", label: "Chat", icon: MessageCircle },
     { to: "/comunicati", label: "Comunicati", icon: Megaphone },
     { to: "/community", label: "Community", icon: UsersRound },
@@ -283,6 +283,7 @@ export default function AppShell() {
         <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}{profileRow}</nav>
       </Sheet>
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
+      <UnsavedGuardHost />
       {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused} />}
       <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}

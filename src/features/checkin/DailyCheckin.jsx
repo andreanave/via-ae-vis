@@ -17,6 +17,7 @@ export default function DailyCheckin() {
   const actor = useActor();
   const navigate = useNavigate();
   const [keys, setKeys] = useState(null);
+  const [required, setRequired] = useState([]);
   const [form, setForm] = useState({});
   const [stored, setStored] = useState({});
   const [status, setStatus] = useState("draft");
@@ -30,6 +31,8 @@ export default function DailyCheckin() {
     Promise.all([loadSettings(actor.id), loadEntries(actor.id, day, day)]).then(([cfg, rows]) => {
       if (!active) return;
       setKeys(cfg ? cfg[moment] || [] : []);
+      // Domande obbligatorie scelte dal coach per questo atleta (Nave 13/12).
+      setRequired(cfg?.requiredDaily?.[moment] || []);
       const row = rows.find(r => r.moment === moment);
       const values = row?.values || {};
       setStored(values);
@@ -92,6 +95,15 @@ export default function DailyCheckin() {
   const finish = async event => {
     event.preventDefault();
     clearTimeout(timer.current);
+    const empty = v => v === "" || v === undefined || v === null || (Array.isArray(v) && v.length === 0);
+    const miss = required.filter(k => keys.includes(k) && empty(form[k]));
+    if (miss.length) {
+      setErrors(Object.fromEntries(miss.map(k => [k, "Il tuo coach ti chiede di rispondere a questa domanda."])));
+      document.getElementById(`f-${miss[0]}`)?.focus?.();
+      await persist(form, status === "done" ? "done" : "draft");
+      setErrors(e => ({ ...e, ...Object.fromEntries(miss.map(k => [k, "Il tuo coach ti chiede di rispondere a questa domanda."])) }));
+      return;
+    }
     if (await persist(form, "done")) navigate("/");
   };
 
@@ -101,7 +113,7 @@ export default function DailyCheckin() {
   const isToday = day === todayIso();
   return (
     <form onSubmit={finish} noValidate className="form-page hf-form">
-      <Band back={{ to: "/", label: "Report" }} title={TITLES[moment]} sub="Tutti i campi sono facoltativi."
+      <Band back={{ to: "/", label: "Report" }} title={TITLES[moment]} sub={required.some(k => keys.includes(k)) ? "Le domande con * sono obbligatorie, le altre facoltative." : "Tutti i campi sono facoltativi."}
         eyebrow={<>{isToday ? "Oggi" : formatDay(day)}<span role="status">
           {saveState === "saving" ? " · Salvataggio…" : saveState === "saved" ? " · Bozza salvata" : saveState === "error" ? " · Non salvato, riprova" : ""}
         </span></>} />
@@ -119,7 +131,7 @@ export default function DailyCheckin() {
           <div key={key} className="stack" style={{ gap: "0.5rem" }}>
             {group && <h2 className="eyebrow qgroup-title">{group}</h2>}
             <div className={`qfield field${errors[key] ? " invalid" : ""}`}>
-              <label id={`${id}-label`} htmlFor={id}>{field.label}</label>
+              <label id={`${id}-label`} htmlFor={id}>{field.label}{required.includes(key) ? " *" : ""}</label>
               {field.hint && <span className="muted hint">{field.hint}</span>}
               <FieldInput field={field} id={id} value={form[key]} readOnly={readOnly}
                 invalid={Boolean(errors[key])} describedBy={errors[key] ? `${id}-err` : undefined}

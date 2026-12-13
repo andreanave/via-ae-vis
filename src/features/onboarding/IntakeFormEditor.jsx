@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { BASE_FORM, MAPS, QUESTION_TYPES, newQuestionKey, questionsOf } from "../../lib/intake.js";
 import { loadDefaultForm, saveDefaultForm } from "./setupApi.js";
+import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
 
 const move = (list, i, d) => {
   const j = i + d;
@@ -19,6 +20,7 @@ export default function IntakeFormEditor({ professionalId, readOnly, onSaved }) 
   useEffect(() => { loadDefaultForm(professionalId).then(setForm).catch(() => setState("error")); }, [professionalId]);
   if (!form) return <p className="muted">{state === "error" ? "Non riesco a leggere il questionario." : "Caricamento…"}</p>;
 
+  useUnsavedGuard(state === "dirty", "il questionario");
   const change = next => { setForm(next); setState("dirty"); };
   const setSection = (i, patch) => change({ ...form, sections: form.sections.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
   const setQuestion = (i, j, patch) => setSection(i, { questions: form.sections[i].questions.map((x, k) => (k === j ? { ...x, ...patch } : x)) });

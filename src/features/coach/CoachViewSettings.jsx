@@ -1,0 +1,64 @@
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
+
+// Voci dell'anteprima «Dall'ultima visita» (Nave 13/12: personalizzabile, con la rotella).
+export const PREVIEW_ITEMS = [
+  { key: "sedute", label: "Sedute fatte e saltate" },
+  { key: "record", label: "Record sui carichi" },
+  { key: "peso", label: "Peso" },
+  { key: "saltate", label: "Dettaglio delle sedute saltate" },
+  { key: "note", label: "Note dell'atleta" },
+  { key: "checkin", label: "Check-in arrivati" },
+];
+export const DEFAULT_PREVIEW = PREVIEW_ITEMS.map(i => i.key);
+export const REPORT_WEEKS = [3, 4, 6, 8, 12];
+
+const Switch = ({ label, hint, checked, onChange, disabled }) => (
+  <li>
+    <label className="ios-row"><span className="ios-label">{label}{hint && <small>{hint}</small>}</span>
+      <input type="checkbox" role="switch" className="ios-switch" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
+    </label>
+  </li>
+);
+
+// Che cosa vede il coach nella scheda di ogni atleta (Nave 13/12). Vale per tutti i suoi atleti e su ogni dispositivo.
+// part: "all" | "preview" (solo l'anteprima, dalla rotella del riquadro).
+export default function CoachViewSettings({ professionalId, readOnly, part = "all" }) {
+  const [prefs, update] = useCoachPrefs(professionalId);
+  const keys = prefs.previewKeys || DEFAULT_PREVIEW;
+  const toggleKey = (k, on) => update({ previewKeys: DEFAULT_PREVIEW.filter(x => (x === k ? on : keys.includes(x))) });
+  const style = prefs.previewStyle || "list";
+  return (
+    <div className="ios-form coach-view-settings">
+      <p className="muted hint" style={{ margin: "0 0.5rem" }}>Vale per tutti i tuoi atleti, su telefono e computer.</p>
+      <h3 className="ios-header">Anteprima «Dall'ultima visita»</h3>
+      <ul className="ios-group">
+        {PREVIEW_ITEMS.map(i => <Switch key={i.key} label={i.label} checked={keys.includes(i.key)} disabled={readOnly} onChange={on => toggleKey(i.key, on)} />)}
+      </ul>
+      <div className="seg" role="group" aria-label="Stile dell'anteprima" style={{ alignSelf: "flex-start" }}>
+        {[["list", "Elenco"], ["tiles", "Riquadri"], ["off", "Nascosta"]].map(([k, l]) => (
+          <button key={k} type="button" className="seg-btn" aria-pressed={style === k} disabled={readOnly} onClick={() => update({ previewStyle: k })}>{l}</button>
+        ))}
+      </div>
+      {part === "all" && (
+        <>
+          <h3 className="ios-header">Età di dieta e scheda</h3>
+          <ul className="ios-group">
+            <Switch label="Da quanto dura la dieta" hint="«Stessa dieta da…» sotto il nome e nell'elenco" checked={prefs.planAgeDiet} disabled={readOnly} onChange={v => update({ planAgeDiet: v })} />
+            <Switch label="Da quanto non cambiano gli esercizi" hint="Spegnilo se cambi solo serie o metodi, non la scheda" checked={prefs.planAgeProgram} disabled={readOnly} onChange={v => update({ planAgeProgram: v })} />
+          </ul>
+          <h3 className="ios-header">Cambi di piano nel report</h3>
+          <ul className="ios-group">
+            <Switch label="Cambi di dieta" hint="Segni sui grafici e pulsante «Cambio di dieta»" checked={prefs.planChangesDiet} disabled={readOnly} onChange={v => update({ planChangesDiet: v })} />
+            <Switch label="Cambi di scheda" hint="Segni sui grafici e pulsante «Cambio di scheda»" checked={prefs.planChangesProgram} disabled={readOnly} onChange={v => update({ planChangesProgram: v })} />
+          </ul>
+          <h3 className="ios-header">Storico report</h3>
+          <div className="seg" role="group" aria-label="Settimane nello storico" style={{ alignSelf: "flex-start" }}>
+            {REPORT_WEEKS.map(n => (
+              <button key={n} type="button" className="seg-btn" aria-pressed={prefs.reportWeeks === n} disabled={readOnly} onClick={() => update({ reportWeeks: n })}>{n} sett.</button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

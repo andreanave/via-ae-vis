@@ -6,7 +6,10 @@ const num = v => (v === null || v === undefined || v === "" || Number.isNaN(Numb
 const weightOf = e => num(e?.values?.weight?.v);
 const fmt = v => String(Math.round(v * 10) / 10).replace(".", ",");
 
-export function athleteDigest({ meals = [], workouts = [], overrides = [], entries = [], since }) {
+// rules (Nave 13/12): { meal, workout, move, weight, weightKg } scelte dal coach; mancanti = accese, 1 kg.
+export const DIGEST_DEFAULTS = { meal: true, workout: true, move: true, weight: true, weightKg: 1 };
+export function athleteDigest({ meals = [], workouts = [], overrides = [], entries = [], since, rules = {} }) {
+  const r = { ...DIGEST_DEFAULTS, ...rules };
   const items = [];
   for (const m of meals.filter(x => x.kind === "meal" && x.day >= since).sort((a, b) => a.day.localeCompare(b.day))) {
     for (const v of mealVariations(m)) items.push({ kind: "meal", day: m.day, text: `${m.item_name || m.item_key}: ${v.text}` });
@@ -23,7 +26,7 @@ export function athleteDigest({ meals = [], workouts = [], overrides = [], entri
   if (before && after.length) {
     const last = after.at(-1);
     const d = last.w - before.w;
-    if (Math.abs(d) >= 1) items.push({ kind: "weight", day: last.day, text: `Peso ${d > 0 ? "+" : "−"}${fmt(Math.abs(d))} kg (da ${fmt(before.w)} a ${fmt(last.w)})` });
+    if (Math.abs(d) >= (Number(r.weightKg) > 0 ? Number(r.weightKg) : 1)) items.push({ kind: "weight", day: last.day, text: `Peso ${d > 0 ? "+" : "−"}${fmt(Math.abs(d))} kg (da ${fmt(before.w)} a ${fmt(last.w)})` });
   }
-  return items.sort((a, b) => a.day.localeCompare(b.day));
+  return items.filter(it => r[it.kind] !== false).sort((a, b) => a.day.localeCompare(b.day));
 }

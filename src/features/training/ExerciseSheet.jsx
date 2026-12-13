@@ -17,28 +17,66 @@ function RepBox({ id, label, value, readOnly, onChange }) {
   );
 }
 
-// Una riga di serie (10/12, più snella): serie, ripetizioni da–a sulla stessa riga, RIR e TUT affiancati,
-// poi carico indicativo e nota della riga. Prende il posto di "Imposta ogni serie", che ripeteva gli stessi campi.
-function RowFields({ row, k, multi, freeReps, readOnly, onChange }) {
+// Come si scrivono le ripetizioni di una riga (Nave 13/12): numero fisso (4 × 8), da–a (4 × 8-12), RM, secondi,
+// a cedimento o testo libero. Resta tutto nel testo delle ripetizioni ("8", "8-12", "15 RM", "30 s", "max").
+export const REP_MODES = {
+  fixed: { label: "Fisse" },
+  range: { label: "Da – a" },
+  rm: { label: "RM" },
+  seconds: { label: "Secondi" },
+  max: { label: "A cedimento" },
+  free: { label: "Testo libero" },
+};
+export const repMode = reps => {
+  const t = String(reps || "").trim();
+  if (!t) return null;
+  if (/^\d+$/.test(t)) return "fixed";
+  if (/^\d+\s*[-–]\s*\d+$/.test(t)) return "range";
+  if (/^\d+\s*RM$/i.test(t)) return "rm";
+  if (/^\d+\s*(s|sec|secondi)$/i.test(t)) return "seconds";
+  if (/^max$/i.test(t)) return "max";
+  return "free";
+};
+const numIn = t => (String(t || "").match(/\d+/) || [""])[0];
+// Approccio suggerisce il modo (Isometrica a secondi, Serie target a RM): cambia i campi da compilare.
+const MODE_FOR_APPROACH = { Isometrica: "seconds", "Serie target": "rm" };
+export const modeForApproach = a => MODE_FOR_APPROACH[a] || null;
+
+function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode, approach }) {
+  const mode = askedMode || repMode(row.reps) || modeForApproach(approach) || "range";
   const m = String(row.reps || "").match(RANGE);
   const lo = m ? Number(m[1]) : "";
   const hi = m ? Number(m[2] || m[1]) : "";
   const tag = multi ? ` riga ${k + 1}` : "";
   const id = `ex-r${k}`;
+  const pickMode = next => {
+    onMode(next);
+    const n = numIn(row.reps);
+    const reps = next === "fixed" ? n : next === "range" ? (n ? `${n}-${Number(n) + 2}` : "") : next === "rm" ? (n ? `${n} RM` : "") : next === "seconds" ? (n ? `${n} s` : "") : next === "max" ? "max" : row.reps;
+    onChange({ reps });
+  };
   return (
     <>
       <li className="ios-row">
         <span className="ios-label">Serie</span>
         <Stepper label={`Serie${tag}`} min={1} max={20} value={row.sets} disabled={readOnly} onChange={v => onChange({ sets: v === "" ? 1 : v })} />
       </li>
-      {freeReps ? (
+      {k > 0 && (
         <li className="ios-row">
-          <label className="ios-label" htmlFor={`${id}-reps`}>Ripetizioni</label>
-          <input id={`${id}-reps`} className="ios-input" readOnly={readOnly} value={row.reps} onChange={e => onChange({ reps: e.target.value })} />
+          <label className="ios-label" htmlFor={`${id}-appr`}>Approccio della riga</label>
+          <select id={`${id}-appr`} className="ios-select" disabled={readOnly} value={row.approach || ""} onChange={e => onChange({ approach: e.target.value })}>
+            <option value="">Come la prima riga</option>
+            {APPROACHES.map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+          <ChevronDown size={16} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
         </li>
-      ) : (
-        <li className="ios-row">
-          <span className="ios-label">Ripetizioni<small>Da – a, uguali per un numero fisso</small></span>
+      )}
+      <li className="ios-row">
+        <label className="ios-label" htmlFor={`${id}-mode`}>Ripetizioni</label>
+        <select id={`${id}-mode`} className="ios-select rep-mode" disabled={readOnly} value={mode} onChange={e => pickMode(e.target.value)}>
+          {Object.entries(REP_MODES).map(([key, x]) => <option key={key} value={key}>{x.label}</option>)}
+        </select>
+        {mode === "range" && (
           <span className="rep-range">
             <RepBox id={`${id}-lo`} label={`Ripetizioni minime${tag}`} value={lo} readOnly={readOnly}
               onChange={v => onChange({ reps: rangeText(v, hi === "" || (v !== "" && v > hi) ? v : hi) })} />
@@ -46,6 +84,20 @@ function RowFields({ row, k, multi, freeReps, readOnly, onChange }) {
             <RepBox id={`${id}-hi`} label={`Ripetizioni massime${tag}`} value={hi} readOnly={readOnly}
               onChange={v => onChange({ reps: rangeText(lo === "" || (v !== "" && v < lo) ? v : lo, v) })} />
           </span>
+        )}
+        {["fixed", "rm", "seconds"].includes(mode) && (
+          <span className="rep-range">
+            <RepBox id={`${id}-n`} label={`${mode === "seconds" ? "Secondi" : mode === "rm" ? "RM" : "Ripetizioni"}${tag}`} value={numIn(row.reps) === "" ? "" : Number(numIn(row.reps))} readOnly={readOnly}
+              onChange={v => onChange({ reps: v === "" ? "" : mode === "rm" ? `${v} RM` : mode === "seconds" ? `${v} s` : String(v) })} />
+            {mode !== "fixed" && <span className="muted">{mode === "rm" ? "RM" : "s"}</span>}
+          </span>
+        )}
+        {mode === "max" && <span className="muted">fino a cedimento</span>}
+      </li>
+      {mode === "free" && (
+        <li className="ios-row">
+          <label className="ios-label" htmlFor={`${id}-reps`}>Testo</label>
+          <input id={`${id}-reps`} className="ios-input" placeholder="es. 10+5+5, AMRAP 8 min" readOnly={readOnly} value={row.reps} onChange={e => onChange({ reps: e.target.value })} />
         </li>
       )}
       <li className="ios-row pair-row">
@@ -75,7 +127,7 @@ function RowFields({ row, k, multi, freeReps, readOnly, onChange }) {
 // Pannello "Modifica esercizio" del creatore di schede: righe raggruppate come nelle Impostazioni di iPhone.
 // Le modifiche valgono subito sulla bozza; "Fatto" chiude.
 export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace }) {
-  const [freeMode, setFreeMode] = useState(null);
+  const [modes, setModes] = useState({}); // modo scelto per riga, finché il numero non è scritto
   const [otherApproach, setOtherApproach] = useState(false);
   if (!ex) return null;
   const set = patch => onChange(patch);
@@ -85,7 +137,6 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
   const multi = rows.length > 1;
   const setRows = next => set(applyRows(ex, next));
   const editRow = (k, patch) => setRows(rows.map((r, j) => (j === k ? { ...r, ...patch } : r)));
-  const freeReps = freeMode ?? rows.some(r => r.reps && !RANGE.test(r.reps));
   const libVideo = ex.exercise_id && catalog.find(c => c.id === ex.exercise_id)?.video_url;
   const rm = rmMethod(ex);
 
@@ -163,22 +214,17 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
               </div>
             )}
             <ul className="ios-group">
-              <RowFields row={row} k={k} multi={multi} freeReps={freeReps} readOnly={readOnly} onChange={patch => editRow(k, patch)} />
+              <RowFields row={row} k={k} multi={multi} readOnly={readOnly} onChange={patch => editRow(k, patch)}
+                mode={modes[k]} onMode={v => setModes(x => ({ ...x, [k]: v }))} approach={row.approach || ex.load} />
             </ul>
           </div>
         ))}
         {!readOnly && (
           <button type="button" className="pe-add ex-row-add" onClick={() => setRows([...rows, { ...rows.at(-1), sets: 1 }])}>
             <Plus size={18} strokeWidth={2} aria-hidden="true" />Aggiungi una riga di serie
-            <small>Per top set e back-off: ripetizioni, carico, RIR o TUT diversi</small>
+            <small>Per top set e back-off: approccio, ripetizioni, carico, RIR o TUT diversi</small>
           </button>
         )}
-        {!readOnly && (
-          <button type="button" className="ios-foot-link" onClick={() => { if (freeReps) setRows(rows.map(r => ({ ...r, reps: RANGE.test(r.reps) ? r.reps : "" }))); setFreeMode(!freeReps); }}>
-            {freeReps ? "Usa minimo e massimo" : "Scrivi le ripetizioni a testo libero (es. max, 30s)"}
-          </button>
-        )}
-
         <h3 className="ios-header">Recupero{ex.rest_seconds !== "" && ex.rest_seconds != null ? ` · ${restLabel(ex.rest_seconds)}` : ""}</h3>
         {/* Una riga sola in minuti:secondi (Nave 10/12); il valore esatto resta nel campo Secondi. */}
         <div className="seg ex-rest-seg" role="group" aria-label="Recupero">
