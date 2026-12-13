@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Camera, CircleAlert, ImagePlus, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, X } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { searchFoods } from "../../lib/foodApi.js";
+import { searchOffWithValues } from "../../lib/openFoodFacts.js";
 import { preparePhoto } from "../../lib/mealPhoto.js";
 import {
-  CONFIDENCE_LABEL, SOURCE_LABEL, fromCatalog, itemMacros, kcalRange, localParse, missingValues, overallConfidence,
+  CONFIDENCE_LABEL, SOURCE_LABEL, fromCatalog, fromOff, itemMacros, kcalRange, localParse, missingValues, overallConfidence,
   requestId as newRequestId, resolveItems, toComposed, totals,
 } from "../../lib/offPlan.js";
 import { aiStatus, estimateMeal, reasonText } from "./offPlanApi.js";
@@ -117,9 +118,10 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
   const update = (key, patch) => { setItems(list => list.map(i => (i.key === key ? { ...i, ...patch } : i))); setCorrected(true); };
   const remove = key => { setItems(list => list.filter(i => i.key !== key)); setCorrected(true); };
-  const choose = food => {
-    if (adding === "new") setItems(list => [...list, fromCatalog(food, 100)]);
-    else setItems(list => list.map(i => (i.key === adding ? fromCatalog(food, i.grams, i) : i)));
+  const choose = (food, off = false) => {
+    const make = off ? fromOff : fromCatalog;
+    if (adding === "new") setItems(list => [...list, make(food, 100)]);
+    else setItems(list => list.map(i => (i.key === adding ? make(food, i.grams, i) : i)));
     setCorrected(true); setAdding(null);
   };
 
@@ -334,35 +336,57 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
       <Sheet open={adding !== null} onClose={() => setAdding(null)} title={adding === "new" ? "Aggiungi un alimento" : "Scegli la voce giusta"}>
         {adding !== null && <CatalogPicker start={adding === "new" ? "" : items.find(i => i.key === adding)?.name || ""}
-          alternatives={adding === "new" ? [] : items.find(i => i.key === adding)?.alternatives || []} onPick={choose} />}
+          alternatives={adding === "new" ? [] : items.find(i => i.key === adding)?.alternatives || []} onPick={choose} onPickOff={f => choose(f, true)} />}
       </Sheet>
     </Sheet>
   );
 }
 
 // Ricerca nel catalogo (anche offline) per aggiungere o sostituire un alimento.
-function CatalogPicker({ start, alternatives, onPick }) {
+function CatalogPicker({ start, alternatives, onPick, onPickOff }) {
   const [q, setQ] = useState(start);
   const [results, setResults] = useState(null);
+  const [off, setOff] = useState({ state: "", items: [] });
   useEffect(() => {
     if (q.trim().length < 2) { setResults(null); return undefined; }
     let active = true;
     const t = setTimeout(() => searchFoods(q.trim(), 12).then(r => active && setResults((r || []).filter(f => f.kcal !== null))).catch(() => active && setResults([])), 250);
     return () => { active = false; clearTimeout(t); };
   }, [q]);
+  // Prodotti di marca che il catalogo non ha (es. biscotti Misura Protein): Open Food Facts, con i valori dell'etichetta.
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 3 || (typeof navigator !== "undefined" && navigator.onLine === false)) { setOff({ state: "", items: [] }); return undefined; }
+    let active = true;
+    setOff({ state: "loading", items: [] });
+    const t = setTimeout(() => searchOffWithValues(text)
+      .then(r => active && setOff({ state: "", items: r.items || [] }))
+      .catch(() => active && setOff({ state: "error", items: [] })), 700);
+    return () => { active = false; clearTimeout(t); };
+  }, [q]);
   const list = results || alternatives;
+  const known = new Set((list || []).map(f => f.barcode).filter(Boolean));
+  const offItems = off.items.filter(h => !known.has(h.code));
   return (
     <div className="stack">
-      <input className="input ios-search-input" type="search" placeholder="Cerca un alimento" aria-label="Cerca un alimento" value={q} onChange={e => setQ(e.target.value)} />
-      {list?.length > 0 ? (
+      <input className="input ios-search-input" type="search" placeholder="Cerca un alimento o una marca" aria-label="Cerca un alimento" value={q} onChange={e => setQ(e.target.value)} />
+      {(list?.length > 0 || offItems.length > 0) && (
         <ul className="sub-list" aria-label="Risultati">
-          {list.map(f => (
+          {(list || []).map(f => (
             <li key={f.id}><button type="button" onClick={() => onPick(f)}>
               <span className="line"><span>{[f.name, f.brand].filter(Boolean).join(" · ")}</span><span className="qty num">{Math.round(f.kcal)} kcal/100 g</span></span>
             </button></li>
           ))}
+          {offItems.map(h => (
+            <li key={`off-${h.code}`}><button type="button" onClick={() => onPickOff(h)}>
+              <span className="line"><span>{[h.name, h.brand].filter(Boolean).join(" · ")}<small className="muted"> · Open Food Facts</small></span>
+                <span className="qty num">{Math.round(h.prefill.values.kcal)} kcal/100 g</span></span>
+            </button></li>
+          ))}
         </ul>
-      ) : results && <p className="muted">Nessun risultato: prova un altro nome.</p>}
+      )}
+      {off.state === "loading" && <p className="muted">Cerco anche tra i prodotti di marca…</p>}
+      {results && !list?.length && !offItems.length && off.state !== "loading" && <p className="muted">Nessun risultato: prova un altro nome o la marca.</p>}
     </div>
   );
 }

@@ -49,19 +49,32 @@ export function buildMessages({ text = "", images = [], answers = [] }) {
 export function extractJson(raw) {
   if (raw && typeof raw === "object") return raw;
   const s = String(raw ?? "");
-  const start = s.indexOf("{");
-  if (start < 0) return null;
+  // Il primo oggetto JSON valido: se prima c'è testo con graffe (ragionamento, esempi) si passa alla graffa dopo.
+  let from = 0, first = null;
+  for (let tries = 0; tries < 20; tries++) {
+    const start = s.indexOf("{", from);
+    if (start < 0) break;
+    const end = closing(s, start);
+    if (end < 0) { from = start + 1; continue; }
+    try {
+      const v = JSON.parse(s.slice(start, end + 1));
+      if (v && typeof v === "object" && !Array.isArray(v) && Array.isArray(v.items)) return v;
+      first ??= v;
+    } catch { /* prova la graffa successiva */ }
+    from = start + 1;
+  }
+  return first;
+}
+function closing(s, start) {
   let depth = 0, inStr = false, esc = false;
   for (let i = start; i < s.length; i++) {
     const c = s[i];
     if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === "\"") inStr = false; continue; }
     if (c === "\"") inStr = true;
     else if (c === "{") depth++;
-    else if (c === "}" && --depth === 0) {
-      try { return JSON.parse(s.slice(start, i + 1)); } catch { return null; }
-    }
+    else if (c === "}" && --depth === 0) return i;
   }
-  return null;
+  return -1;
 }
 
 const str = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
