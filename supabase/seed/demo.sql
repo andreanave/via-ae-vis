@@ -338,7 +338,7 @@ select cl.athlete_id, cl.professional_id, 'Piano alimentare (prova)', 1, current
 from public.care_links cl
 join auth.users u on u.id = cl.athlete_id
 where cl.status = 'active' and 'nutrition' = any(cl.modules)
-  and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
+  and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it', 'ruggeatleta@test.it')
   and not exists (select 1 from public.nutrition_plans np where np.athlete_id = cl.athlete_id);
 
 
@@ -351,7 +351,7 @@ alter table public.meal_logs disable trigger meal_note_notify;
 with ath as (
   select np.athlete_id, np.id plan_id, np.content
   from public.nutrition_plans np join auth.users u on u.id = np.athlete_id
-  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
+  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it', 'ruggeatleta@test.it')
 ), days as (
   select a.*, d::date as day,
     coalesce(
@@ -393,7 +393,7 @@ from public.nutrition_plans np
 join auth.users u on u.id = np.athlete_id
 cross join generate_series(current_date - 6, current_date - 1, interval '1 day') d
 cross join lateral jsonb_array_elements(coalesce(np.content->'supplements', '[]')) s
-where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it')
+where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it', 'ruggeatleta@test.it')
   and abs(hashtext(np.athlete_id::text || d::text || (s->>'name'))) % 6 <> 0
 on conflict (athlete_id, day, kind, item_key) do nothing;
 
@@ -409,7 +409,7 @@ begin
     select u.id, y.food_key, y.method, y.factor, y.samples, y.raw, y.cooked, now() - interval '3 days'
     from auth.users u
     cross join (values ('riso basmati', 'bollito', 2.65, 2, 270, 715), ('petto pollo', 'piastra', 0.72, 3, 450, 324)) y(food_key, method, factor, samples, raw, cooked)
-    where u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
+    where u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it', 'ruggeatleta@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
     on conflict (athlete_id, food_key, method) do nothing
   $q$;
 end;
@@ -575,6 +575,8 @@ begin
 end;
 $navetest$;
 
+-- Guè Fattore «Guė» (ruggeatleta@test.it, 13/12) entra come loro, ma senza anamnesi: l'avvio lo chiude il blocco
+-- $guescheda$ in fondo, insieme alla sua scheda.
 -- Daniele Franco «Pino» (pino@test.it) e Andrea Totaro «Toty» (toty@test.it), atleti di Ruggero nello studio
 -- Vis ae Vis con tutti i moduli. Partono vuoti come Nave e Vals: nessuno storico finto, scheda e piano li scrive
 -- il coach dall'app (avvio aperto). Avvio Nome Avvio Cognome (avvio@test.it) è il nuovo utente "da zero": avvio
@@ -592,7 +594,8 @@ begin
   for r in select * from (values
     ('pino@test.it',  'Daniele Franco',           '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu', true),
     ('toty@test.it',  'Andrea Totaro',            '$2a$10$dYWB1mE8rhO.Q9TsIueTwuoCvXaMb463pgSaJCVB9KSlqrq.ZVt1.', true),
-    ('avvio@test.it', 'Avvio Nome Avvio Cognome', '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS', false)
+    ('avvio@test.it', 'Avvio Nome Avvio Cognome', '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS', false),
+    ('ruggeatleta@test.it', 'Guè Fattore',        '$2a$10$cXknpOuHtE8nN1FYW7M9Me7.DnRurMtOYBnBJ3kGxDzPSRVP.6oVe', true)
   ) v(email, full_name, pw, report) loop
     a := md5('seed:user:' || r.email)::uuid;
     if not exists (select 1 from auth.users where email = r.email) then
@@ -639,6 +642,7 @@ begin
     ('pino@test.it',         'Daniele Franco',        'Pino', '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu'),
     ('toty@test.it',         'Andrea Totaro',         'Toty', '$2a$10$dYWB1mE8rhO.Q9TsIueTwuoCvXaMb463pgSaJCVB9KSlqrq.ZVt1.'),
     ('avvio@test.it',        'Avvio Nome Avvio Cognome', null, '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS'),
+    ('ruggeatleta@test.it',  'Guè Fattore',           'Guė',  '$2a$10$cXknpOuHtE8nN1FYW7M9Me7.DnRurMtOYBnBJ3kGxDzPSRVP.6oVe'),
     ('giulia.bassi@test.it', 'Giulia Bassi',          null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
     ('marco.riva@test.it',   'Marco Riva',            null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
     ('sara.lodi@test.it',    'Sara Lodi',             null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
@@ -944,3 +948,91 @@ with p as (
 )
 update public.profiles pr set day_times = coalesce(pr.day_times, '{}'::jsonb) - 'split:Creatina' - 'supp:Creatina'
 from upd where pr.id = upd.athlete_id;
+
+-- Guè Fattore «Guė» (ruggeatleta@test.it): atleta di Ruggero creato il 13/12 senza anamnesi (Nave: per ora si salta),
+-- quindi l'avvio risulta già chiuso. La sua scheda vera dalle schermate di Nave, quattro sedute in fila: lunedì Pull 1,
+-- martedì Push, mercoledì Lower, venerdì Pull 2. Serie, riscaldamento, ripetizioni, RIR per serie, tempo e recupero
+-- come nell'app di Nave. Gli esercizi stanno nel catalogo unico di Ruggero: quelli che c'erano già vengono riusati,
+-- i 12 nuovi entrano senza video (le schermate non li hanno). La dieta si importa dal PDF di Fiber nell'app.
+-- Gira una volta sola: se la scheda c'è già non fa niente.
+do $guescheda$
+declare
+  coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  a uuid := (select id from auth.users where email = 'ruggeatleta@test.it');
+  prog uuid := md5('seed:gue:pull-push-lower-pull')::uuid;
+  sess uuid[];
+begin
+  if coach is null or a is null then return; end if;
+  if exists (select 1 from public.programs where id = prog) then return; end if;
+
+  -- Niente anamnesi per ora: l'avvio è chiuso, Guè vede subito la Home piena.
+  update public.care_links set setup_done_at = now() where athlete_id = a and professional_id = coach and setup_done_at is null;
+
+  insert into public.exercises (id, owner_id, name, instructions, video_url, bodyweight, muscle_group, equipment)
+  select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', null, false, e.mg, e.eq
+  from (values
+    ('Lat pulldown plate loaded Prime Strength', 'Dorsali', 'Macchina'),
+    ('Pull-over Technogym', 'Dorsali', 'Macchina'),
+    ('Lat-machine con multigrip', 'Dorsali', 'Macchina'),
+    ('Alzate laterali ai cavi doppi', 'Deltoidi', 'Cavi'),
+    ('Chest-press machine', 'Pettorali', 'Macchina'),
+    ('Alzate a Y ai cavi doppi', 'Deltoidi', 'Cavi'),
+    ('Spinte su panca con manubri', 'Pettorali', 'Manubri'),
+    ('Rear-delt-flyes ai cavi doppi', 'Deltoidi', 'Cavi'),
+    ('Push-down al cavo alto', 'Tricipiti', 'Cavi'),
+    ('Nautilus Nitro EVO triceps extension', 'Tricipiti', 'Macchina'),
+    ('Hyperextension hinge Granite x TbJP', 'Glutei', 'Macchina'),
+    ('Leg-extension', 'Quadricipiti', 'Macchina')
+  ) e(name, mg, eq)
+  where not exists (select 1 from public.exercises x where x.owner_id = coach and x.name = e.name)
+  on conflict (id) do nothing;
+
+  update public.programs set status = 'archived', updated_at = now() where athlete_id = a and status = 'active';
+
+  sess := array[md5('seed:gue:session:1')::uuid, md5('seed:gue:session:2')::uuid, md5('seed:gue:session:3')::uuid, md5('seed:gue:session:4')::uuid];
+  insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on, rotation)
+  values (prog, a, coach, 'Pull / Push / Lower / Pull', 'Lunedì Pull 1, martedì Push, mercoledì Lower, venerdì Pull 2.',
+    array[1, 2, 3, 5], 'active', date '2026-12-14', sess);
+  insert into public.program_sessions (id, program_id, position, name)
+  values (sess[1], prog, 0, 'Pull 1'), (sess[2], prog, 1, 'Push'), (sess[3], prog, 2, 'Lower'), (sess[4], prog, 3, 'Pull 2');
+
+  insert into public.session_exercises (id, session_id, position, exercise_id, name, sets, reps, load, tempo, rir,
+    rest_seconds, notes, film, video_url, bodyweight, warmup_sets, set_details)
+  select md5('seed:gue:sx:' || x.s || ':' || x.p)::uuid, sess[x.s], x.p, ex.id, x.name, x.sets, x.reps, x.load, x.tempo,
+    x.rir, x.rest, x.notes, '', ex.video_url, coalesce(ex.bodyweight, false), x.warm, x.det::jsonb
+  from (values
+    -- Pull 1 (lunedì)
+    (1, 0, 'Lat pulldown plate loaded Prime Strength', 'Lat pulldown plate loaded Prime Strength', 3, '7-10', 'Carico fisso', '3-1-1-1', '1-1-0', 120, 'Recupero 120 s (+60 s).', 2, '[]'),
+    (1, 1, 'T-bar chest-supported-row machine', 'T-bar chest-supported-row machine', 3, '6-9', 'Carico fisso', '2-1-1-1', '1-0-0', 180, '', 2, '[]'),
+    (1, 2, 'Pull-over Technogym', 'Pull-over Technogym', 3, '7-10', 'Carico fisso', '3-1-2-1', '1-0-0', 120, '', 0, '[]'),
+    (1, 3, 'Lat-machine con multigrip', 'Lat-machine con multigrip', 2, '7-10', 'Carico fisso', '3-1-1-1', '0-0', 180, '', 0, '[]'),
+    (1, 4, 'Ab-roller in piedi', 'Ab-roller', 1, 'MAX', 'Corpo libero', '', '0', null, 'A cedimento.', 0, '[]'),
+    -- Push (martedì)
+    (2, 0, 'Alzate laterali ai cavi doppi', 'Alzate laterali ai cavi doppi', 3, '7-10', 'Carico fisso', '2-1-1-1', '1-1-0', 90, '', 1, '[]'),
+    (2, 1, 'Chest-press machine', 'Chest-press machine', 2, '5-7', 'Back-off', '3-1-1-1', '1-0', 180, '1 serie a 5-7 e poi 1 back-off a 8-10.', 2,
+      '[{"row": 0, "reps": "5-7", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-10", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (2, 2, 'Alzate a Y ai cavi doppi', 'Alzate a Y ai cavi doppi', 3, '7-10', 'Carico fisso', '2-1-1-1', '1-1-0', 90, '', 0, '[]'),
+    (2, 3, 'Spinte su panca con manubri', 'Spinte su panca con manubri', 2, '6-9', 'Carico fisso', '3-1-1-1', '1-1', 180, '', 1, '[]'),
+    (2, 4, 'Rear-delt-flyes ai cavi doppi', 'Rear-delt-flyes ai cavi doppi', 3, '7-10', 'Carico fisso', '2-1-2-1', '1-0-0', 90, '', 0, '[]'),
+    (2, 5, 'Push-down al cavo alto', 'Push-down al cavo alto', 3, '10-15', 'Carico fisso', '2-0-1-1', '0-0-0', 90, '', 1, '[]'),
+    (2, 6, 'Nautilus Nitro EVO triceps extension', 'Nautilus Nitro EVO triceps extension', 3, '8-12', 'Carico fisso', '3-1-1-0', '0-0-0', 90, '', 1, '[]'),
+    (2, 7, 'Nautilus Nitro EVO biceps curl', 'Nautilus Nitro EVO biceps curl', 3, '8-13', 'Carico fisso', '3-1-1-1', '0-0-0', 90, '', 1, '[]'),
+    -- Lower (mercoledì)
+    (3, 0, 'Plank', 'Plank', 1, '30-60 s', 'Carico fisso', '', '', null, 'RPE 9.', 2, '[]'),
+    (3, 1, 'Leg-curl machine seduta', 'Leg-curl machine seduta', 3, '7-10', 'Carico fisso + back-off', '3-1-1-1', '1-0-0', 180, '2 serie a 7-10 e poi 1 back-off a 11-15.', 3,
+      '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "0", "tempo": "3-1-1-1"}, {"row": 1, "reps": "11-15", "rir": "0", "tempo": "3-1-1-1", "note": "Back-off"}]'),
+    (3, 2, 'Hyperextension hinge Granite x TbJP', 'Hyperextension hinge Granite x TbJP', 3, '7-10', 'Carico fisso', '3-1-1-1', '1-1-0', 180, '', 2, '[]'),
+    (3, 3, 'Leg-press unilaterale', 'Leg-press unilaterale', 2, '7-10', 'Carico fisso', '3-1-2-1', '1-1', 180, '', 2, '[]'),
+    (3, 4, 'Leg-extension', 'Leg-extension', 3, '10-15', 'Carico fisso', '3-1-1-1', '1-0-0', 90, '', 1, '[]'),
+    -- Pull 2 (venerdì)
+    (4, 0, 'Lat pulldown plate loaded Prime Strength', 'Lat pulldown plate loaded Prime Strength', 3, '7-10', 'Carico fisso', '3-1-1-1', '1-1-0', 120, 'Recupero 120 s (+60 s).', 2, '[]'),
+    (4, 1, 'Seated row plate loaded Prime Strength', 'Seated row plate loaded Prime Strength', 3, '5-7', 'Back-off', '3-1-1-1', '1-0-0', 180, '1 serie a 5-7 e poi 2 back-off a 8-10.', 3,
+      '[{"row": 0, "reps": "5-7", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-10", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}, {"row": 1, "reps": "8-10", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (4, 2, 'Pull-over Technogym', 'Pull-over Technogym', 3, '7-10', 'Carico fisso', '3-1-2-1', '1-0-0', 120, '', 0, '[]'),
+    (4, 3, 'Lat-machine con multigrip', 'Lat-machine con multigrip', 2, '7-10', 'Carico fisso', '3-1-1-1', '0-0', 180, '', 0, '[]'),
+    (4, 4, 'Crunch al cavo', 'Crunch al cavo', 1, '7-11', 'Carico fisso', '', '0', null, 'A cedimento.', 2, '[]')
+  ) x(s, p, name, cat, sets, reps, load, tempo, rir, rest, notes, warm, det)
+  left join lateral (select e.id, e.video_url, e.bodyweight from public.exercises e
+    where e.owner_id = coach and e.name = x.cat order by e.created_at limit 1) ex on true;
+end;
+$guescheda$;

@@ -1,0 +1,97 @@
+// Letture con l'IA oltre ai pasti (Nave 13/12). POST con l'accesso di chi usa l'app:
+//   { request_id, task: "label" | "recipe", images: [dataURL jpeg/png/webp], text? (solo ricetta: didascalia) }
+// Risponde { label } oppure { recipe } (più used e limit), oppure { error, reason } con lo stato HTTP adatto.
+//
+// Stessi segreti di estimate-meal (AI_MEAL_ENABLED, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN, AI_MEAL_MODEL):
+// un solo interruttore generale per tutta l'IA. Chi può usarla e quante letture restano lo decide il database
+// (ai_meal_begin con kind label/recipe). Al fornitore vanno solo le immagini e la didascalia, mai chi le manda.
+// Nei log solo esiti e codici. Le immagini non si salvano.
+import { rpc } from "../_shared/rpc.ts";
+import { checkImage } from "../_shared/mealAi.js";
+import { READ_LIMITS, buildReadMessages, mockRead, validateLabel, validateRecipe } from "../_shared/readAi.js";
+import { cloudflareProvider, mockProvider } from "../_shared/aiProviders.js";
+
+const URL_BASE = Deno.env.get("SUPABASE_URL")!;
+const MODE = (Deno.env.get("AI_MEAL_ENABLED") || "false").trim().toLowerCase();
+const ACCOUNT = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+const TOKEN = Deno.env.get("CLOUDFLARE_AI_TOKEN") || "";
+const MODEL = Deno.env.get("AI_MEAL_MODEL") || "@cf/google/gemma-4-26b-a4b-it";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });
+const fail = (status: number, reason: string) => json({ error: true, reason }, status);
+
+async function userId(req: Request): Promise<string | null> {
+  const auth = req.headers.get("authorization") || "";
+  const apikey = req.headers.get("apikey") || "";
+  if (!auth.startsWith("Bearer ") || !apikey) return null;
+  const res = await fetch(`${URL_BASE}/auth/v1/user`, { headers: { Authorization: auth, apikey } });
+  if (!res.ok) { await res.body?.cancel(); return null; }
+  const u = await res.json().catch(() => null);
+  return typeof u?.id === "string" ? u.id : null;
+}
+
+function provider() {
+  if (MODE === "mock") return mockProvider(({ task }: { task: string }) => mockRead(task));
+  if (MODE === "true" && ACCOUNT && TOKEN) return cloudflareProvider({ accountId: ACCOUNT, token: TOKEN, model: MODEL });
+  return null;
+}
+
+Deno.serve(async req => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return fail(405, "method");
+  const ai = provider();
+  if (!ai) return fail(503, "not_configured");
+  const uid = await userId(req);
+  if (!uid) return fail(401, "auth");
+  if (Number(req.headers.get("content-length") || 0) > 8_000_000) return fail(413, "too_big");
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return fail(400, "bad_request"); }
+  const task = body.task === "label" || body.task === "recipe" ? body.task : "";
+  const requestId = typeof body.request_id === "string" ? body.request_id.slice(0, 80) : "";
+  const max = task === "label" ? READ_LIMITS.labelImages : READ_LIMITS.recipeImages;
+  const images = (Array.isArray(body.images) ? body.images : []).filter(x => typeof x === "string").slice(0, max) as string[];
+  const text = task === "recipe" && typeof body.text === "string" ? body.text.trim().slice(0, READ_LIMITS.caption) : "";
+  if (!task || requestId.length < 8 || !images.length) return fail(400, "bad_request");
+  for (const img of images) {
+    const c = checkImage(img);
+    if (!c.ok) return fail(c.reason === "too_big" ? 413 : 415, c.reason);
+  }
+
+  let slot: { ok: boolean; id?: string; reason?: string; used?: number; limit?: number };
+  try { slot = await rpc("ai_meal_begin", { p_athlete: uid, p_kind: task, p_request: requestId }); }
+  catch (e) { console.error("ai-read begin", (e as Error).message); return fail(500, "server"); }
+  if (!slot?.ok) {
+    const status = slot?.reason === "quota" || slot?.reason === "global_quota" ? 429 : slot?.reason === "duplicate" || slot?.reason === "busy" ? 409 : 403;
+    return json({ error: true, reason: slot?.reason || "disabled", used: slot?.used ?? null, limit: slot?.limit ?? null }, status);
+  }
+
+  const started = Date.now();
+  let status = "error", tokensIn = 0, tokensOut = 0;
+  try {
+    const out = await ai.complete({ messages: buildReadMessages(task, { images, text }), maxTokens: task === "label" ? 700 : 2000, request: { task } });
+    tokensIn = out.tokensIn ?? 0; tokensOut = out.tokensOut ?? 0;
+    const read = task === "label" ? validateLabel(out.text) : validateRecipe(out.text);
+    if ("error" in read) {
+      status = "invalid";
+      console.error("ai-read invalid", task, read.error, out.finish ?? "-", String(out.text ?? "").length);
+      return fail(502, read.error === "implausible" ? "implausible" : "malformed");
+    }
+    status = read.readable ? "ok" : "unreadable";
+    return json({ [task]: read, used: slot.used, limit: slot.limit, provider: ai.name, simulated: ai.name === "mock" });
+  } catch (e) {
+    const code = (e as { status?: number }).status;
+    console.error("ai-read provider", task, code ?? (e as Error).name);
+    status = "error";
+    return fail(code === 429 ? 429 : 502, code === 429 ? "provider_quota" : "provider");
+  } finally {
+    await rpc("ai_meal_finish", { p_id: slot.id, p_status: status, p_provider: `${ai.name}:${ai.model}`.slice(0, 40), p_tokens_in: tokensIn, p_tokens_out: tokensOut, p_ms: Date.now() - started })
+      .catch(e => console.error("ai-read finish", (e as Error).message));
+  }
+});
