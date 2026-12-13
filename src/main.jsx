@@ -44,6 +44,7 @@ import "./styles/impaginazione-1212.css";
 import "./styles/vetro-app.css";
 import "./styles/modifiche-1312.css";
 import "./styles/ia-pasti-1312.css";
+import "./styles/telefono-1312.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";

@@ -1,3 +1,4 @@
+import { freshReload } from "../lib/freshReload.js";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BellDot, Camera, ChevronRight, LogOut, RefreshCw, Trash2 } from "lucide-react";
@@ -64,14 +65,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
   const [updating, setUpdating] = useState(false);
   const reload = async () => {
     setUpdating(true);
-    try {
-      const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
-      await Promise.all(regs.map(r => r.unregister().catch(() => false)));
-      if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k).catch(() => false)));
-    } catch { /* si ricarica comunque */ }
-    const url = new URL(window.location.href);
-    url.searchParams.set("v", Date.now().toString(36));
-    window.location.replace(url.toString());
+    await freshReload();
   };
   const close = () => setOpen(false);
   const settings = SETTINGS_PAGES.filter(pg => (athlete || !pg.athleteOnly) && (pg.module !== "training" || training));

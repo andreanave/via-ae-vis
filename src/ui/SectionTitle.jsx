@@ -95,9 +95,12 @@ export default function SectionTitle({ children, className = "" }) {
   );
 }
 
-// Pannello laterale con tutte le sezioni e le loro schermate, già aperte: si scorre col pollice, un tocco e ci sei.
+// Pannello laterale con tutte le sezioni, chiuse come il menu del titolo (Nave 12/12 e 13/12: «prima mi mostrava
+// il sottomenu»): il tocco su una sezione apre le sue schermate, una sezione alla volta; una sezione con una sola
+// schermata porta subito lì.
 function SectionDrawer({ sections, pathname, here, unread, onClose }) {
   const navigate = useNavigate();
+  const [expanded, setExpanded] = useState(null);
   const panel = useRef(null);
   const [closing, setClosing] = useState(false);
   const current = tabOf(pathname);
@@ -105,7 +108,7 @@ function SectionDrawer({ sections, pathname, here, unread, onClose }) {
   useEffect(() => {
     const key = e => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", key);
-    panel.current?.querySelector('[aria-current="page"]')?.focus();
+    panel.current?.querySelector(".sd-group.here .sd-head")?.focus();
     const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", key); document.body.style.overflow = prev; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -123,24 +126,50 @@ function SectionDrawer({ sections, pathname, here, unread, onClose }) {
           <button type="button" className="icon-btn" aria-label="Chiudi il menu" onClick={close}><X size={20} strokeWidth={2} aria-hidden="true" /></button>
         </div>
         <ul className="side-drawer-list">
-          {sections.map(sec => (
-            <li key={sec.tab} className={current === sec.tab ? "here" : undefined}>
-              <span className="side-drawer-sec"><sec.icon size={16} strokeWidth={1.75} aria-hidden="true" />{sec.label}</span>
-              <ul>
-                {sec.pages.map(pg => (
-                  <li key={pg.to}>
-                    <button type="button" aria-current={isHere(pg, sec.pages) ? "page" : undefined}
-                      onClick={() => { if (!isHere(pg, sec.pages)) navigate(pg.to); close(); }}>
-                      <pg.icon size={20} strokeWidth={1.6} aria-hidden="true" />
-                      <span className="menu-text">{pg.label}{pg.hint && <small>{pg.hint}</small>}</span>
-                      {(pg.to === "/notifiche" || pg.to === "/messaggi") && unread > 0 && pg.to === "/messaggi" && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
-                      <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+          {sections.map(sec => {
+            const isOpen = expanded === sec.tab;
+            const only = sec.pages.length === 1 ? sec.pages[0] : null;
+            const id = `sd-${sec.tab.replace(/\W/g, "") || "oggi"}`;
+            const here = current === sec.tab;
+            return (
+              <li key={sec.tab} className={`sd-group${isOpen ? " open" : ""}${here ? " here" : ""}`}>
+                <ul>
+                  <li>
+                    <button type="button" className="sd-head" aria-expanded={only ? undefined : isOpen} aria-controls={only ? undefined : id}
+                      aria-current={only && isHere(only, sec.pages) ? "page" : undefined}
+                      onClick={() => {
+                        if (only) { if (!isHere(only, sec.pages)) navigate(only.to); close(); return; }
+                        setExpanded(isOpen ? null : sec.tab);
+                      }}>
+                      <sec.icon size={20} strokeWidth={1.6} aria-hidden="true" />
+                      <span className="menu-text">{sec.label}
+                        {!isOpen && !only && <small>{here && <b>Sei qui · </b>}{sec.pages.slice(1).map(pg => pg.label).join(" · ")}</small>}
+                        {isOpen && here && <small><b>Sei qui</b></small>}
+                      </span>
+                      {sec.tab === "/messaggi" && unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
+                      {only
+                        ? <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                        : <ChevronDown size={18} strokeWidth={2} aria-hidden="true" className="sd-chev" />}
                     </button>
                   </li>
-                ))}
-              </ul>
-            </li>
-          ))}
+                </ul>
+                {isOpen && (
+                  <ul id={id} className="sd-pages" aria-label={sec.label}>
+                    {sec.pages.map(pg => (
+                      <li key={pg.to}>
+                        <button type="button" aria-current={isHere(pg, sec.pages) ? "page" : undefined}
+                          onClick={() => { if (!isHere(pg, sec.pages)) navigate(pg.to); close(); }}>
+                          <pg.icon size={18} strokeWidth={1.6} aria-hidden="true" />
+                          <span className="menu-text">{pg.label}{pg.hint && <small>{pg.hint}</small>}</span>
+                          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </nav>
     </div>

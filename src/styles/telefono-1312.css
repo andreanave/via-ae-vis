@@ -1,0 +1,33 @@
+/* Telefono e computer dopo le pubblicazioni del 13/12 (Nave: «le schermate da telefono si sono sballate»).
+   Importato per ultimo in main.jsx. */
+
+/* ------------------------------------------------ Scheda del coach (costruttore) */
+/* .pe-layout è una griglia: senza colonne dichiarate la colonna prendeva la larghezza della fila delle sedute
+   (che scorre di lato) e tutta la scheda usciva a destra dello schermo. Una colonna che non supera lo schermo. */
+@media (max-width: 1099px) { .pe-layout { grid-template-columns: minmax(0, 1fr); } }
+/* Su computer restano le due colonne di modifiche-1312.css. */
+.pe-layout > .pe-side, .pe-layout > .pe-work { min-width: 0; }
+/* Ordine dei giorni: il nome della seduta si legge da sinistra, a tutta riga. */
+.pe-cycle-row .ios-select { max-width: none; text-align: left; text-align-last: left; color: var(--text); }
+
+/* ------------------------------------------------ Menu laterale a sezioni chiuse */
+.side-drawer-list > li.sd-group { padding: 0; }
+.side-drawer-list .sd-head { font-weight: 600; }
+.side-drawer-list .sd-head .menu-text { font-weight: 600; }
+.side-drawer-list .sd-head .sd-chev { flex: none; color: var(--text-2); opacity: 0.7; transition: transform 200ms var(--spring, ease); }
+.side-drawer-list .sd-group.open .sd-head .sd-chev { transform: rotate(180deg); }
+.side-drawer-list .sd-group.here .sd-head svg:first-child, .side-drawer-list .sd-group.here .sd-head .menu-text { color: var(--accent); }
+.side-drawer-list .sd-group.here .sd-head .menu-text small b { font-weight: 600; }
+.side-drawer-list .sd-pages { padding: 0 0 0.35rem 0.9rem !important; animation: sd-open 200ms ease both; }
+.side-drawer-list .sd-pages button { min-height: 48px; }
+.side-drawer-list .sd-pages .menu-text { font-weight: 500; }
+@keyframes sd-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .side-drawer-list .sd-pages { animation: none; } }
+
+/* ------------------------------------------------ Barra in basso sempre ferma (iPhone, iOS 26) */
+/* Dopo aver chiuso la tastiera iOS 26 sbaglia l'altezza dello schermo e la barra fissa sale e scorre con la pagina.
+   src/lib/keyboard.js misura di quanto è fuori posto e la riporta in fondo (--tab-fix). */
+.tabbar { translate: 0 var(--tab-fix, 0px); }
+
+/* Computer: le sedute vanno a capo nella colonna di destra invece di uscire dal bordo. */
+@media (min-width: 1100px) { .pe-work .pe-session-tabs { width: auto; } .pe-work .pe-sessions { overflow: visible; } }
