@@ -287,6 +287,9 @@ export default function ProgramEditor({ embedded = false }) {
           {message && <div className={`notice${state === "error" ? " error" : ""}`} role="status">{message}</div>}
           <p className="sr-only" aria-live="polite">{moved}</p>
 
+          {/* Su computer due colonne (Nave 13/12: «troppo vuota»): impostazioni della scheda a sinistra, sedute ed esercizi a destra. */}
+          <div className="pe-layout">
+          <div className="pe-side">
           <ul className="ios-group">
             <li className="ios-row">
               <label className="ios-label" htmlFor="p-name">Nome</label>
@@ -316,25 +319,44 @@ export default function ProgramEditor({ embedded = false }) {
                 })}
               </div>
             </li>
-            {rotation.repeats && (
-              <li className="ios-row stacked">
-                <span className="ios-label">Ordine delle sedute<small>Una seduta che si ripete resta una sola: la modifichi una volta e vale per tutti i suoi giorni.</small></span>
-                <ol className="pe-rotation" aria-label="Ordine delle sedute">
-                  {rotation.slots.map((slot, i) => (
-                    <li key={`${slot.id}-${i}`} className="pe-rot">
-                      {rotation.days[i] != null && <small>{WEEKDAYS[rotation.days[i]].slice(0, 3)}</small>}
-                      <span>{slot.name}</span>
-                      {!readOnly && rotation.slots.filter(x => x.id === slot.id).length > 1 && (
-                        <button type="button" className="pe-rot-x" aria-label={`Togli ${slot.name} da questa posizione`}
-                          onClick={() => update(d => { d.rotation = rotation.slots.map(x => x.id).filter((_, j) => j !== i); })}>
-                          <X size={14} strokeWidth={2.25} aria-hidden="true" />
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            )}
+            {/* Ordine dei giorni di allenamento (Nave 13/12): 1° giorno = Upper 1, 2° = Lower 1… Le sedute possono
+                ripetersi (2 sedute a rotazione 4 volte) o essere più dei giorni (A-B-C-D-E con 4 allenamenti a settimana):
+                è un ciclo continuo, si riparte sempre da dove l'atleta è rimasto. */}
+            <li className="ios-row stacked">
+              <span className="ios-label">Ordine dei giorni di allenamento
+                <small>{rotation.days.length
+                  ? "Con i giorni scelti sopra ogni seduta cade nel suo giorno della settimana."
+                  : `Ciclo continuo: ${rotation.slots.length} ${rotation.slots.length === 1 ? "seduta" : "sedute"} su ${draft.training_weekdays.length} giorni a settimana, si riparte da dove l'atleta è rimasto.`}</small>
+              </span>
+              <ol className="pe-cycle" aria-label="Ordine dei giorni di allenamento">
+                {rotation.slots.map((slot, i) => (
+                  <li key={`${slot.id}-${i}`} className="pe-cycle-row">
+                    <span className="pe-cycle-n num">{i + 1}°</span>
+                    <select className="ios-select" aria-label={`Seduta del ${i + 1}° giorno di allenamento`} disabled={readOnly} value={slot.id}
+                      onChange={e => { const id = e.target.value; update(d => { const ids = rotation.slots.map(x => x.id); ids[i] = id; d.rotation = ids; }); }}>
+                      {draft.sessions.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+                    </select>
+                    {rotation.days[i] != null && <small className="pe-cycle-day">{WEEKDAYS[rotation.days[i]]}</small>}
+                    {!readOnly && rotation.slots.length > 1 && (
+                      <button type="button" className="pe-rot-x" aria-label={`Togli il ${i + 1}° giorno`}
+                        onClick={() => update(d => { d.rotation = rotation.slots.map(x => x.id).filter((_, j) => j !== i); })}>
+                        <X size={14} strokeWidth={2.25} aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {!readOnly && (
+                <div className="pe-cycle-tools">
+                  <button type="button" className="btn ghost sm" onClick={() => update(d => { const ids = rotation.slots.map(x => x.id); d.rotation = [...ids, d.sessions[ids.length % d.sessions.length].id]; })}>
+                    <Plus size={16} strokeWidth={2} aria-hidden="true" />Aggiungi un giorno
+                  </button>
+                  {draft.rotation?.length > 0 && (
+                    <button type="button" className="btn link" onClick={() => update(d => { d.rotation = null; })}>Una volta ciascuna, in ordine</button>
+                  )}
+                </div>
+              )}
+            </li>
             <li>
               <button type="button" className="ios-row" onClick={() => setSheet("notes")}>
                 <span className="ios-label">Note per l'atleta<small>{draft.notes ? draft.notes.slice(0, 80) + (draft.notes.length > 80 ? "…" : "") : "Nessuna nota"}</small></span>
@@ -342,7 +364,9 @@ export default function ProgramEditor({ embedded = false }) {
               </button>
             </li>
           </ul>
+          </div>
 
+          <div className="pe-work">
           <div className="pe-sessions">
             <div className="pe-session-tabs" role="tablist" aria-label="Sedute">
               {draft.sessions.map((s, i) => (
@@ -402,6 +426,8 @@ export default function ProgramEditor({ embedded = false }) {
               {!readOnly && exList.length > 1 && <p className="pe-hint">Tieni premuta la maniglia per riordinare, scorri una riga a sinistra per duplicarla o eliminarla.</p>}
             </div>
           )}
+          </div>
+          </div>
 
           {!readOnly && (state === "dirty" || state === "saving" || state === "error" || !original) && (
             <div className="pe-savebar" role="region" aria-label="Salvataggio">
