@@ -10,7 +10,7 @@ export const CONFIDENCE_LABEL = { high: "alta", medium: "media", low: "bassa" };
 // Fonte mostrata accanto a ogni alimento.
 export const SOURCE_LABEL = {
   label: "Etichetta", manufacturer: "Produttore", verified: "Catalogo verificato", catalog: "Catalogo",
-  ai: "Stima IA", manual: "Scritto da te", standard: "Porzione standard",
+  off: "Open Food Facts", ai: "Stima IA", manual: "Scritto da te", standard: "Porzione standard",
 };
 
 // ── Lettura locale del testo (senza IA) ─────────────────────────────────────────────────────────────
@@ -26,10 +26,12 @@ const UNITS = [
   [/\bvasett[oi]\b/i, 125, "1 vasetto"],
   [/\bporzion[ei]\b/i, null, "1 porzione"],
 ];
+const PLURAL = { lattina: "lattine", bottiglietta: "bottigliette", bicchiere: "bicchieri", fetta: "fette", cucchiaino: "cucchiaini", cucchiaio: "cucchiai", vasetto: "vasetti", porzione: "porzioni" };
 // Porzioni tipiche dei piatti che si mangiano più spesso fuori (grammi, indicativi).
 export const STANDARD_PORTIONS = [
-  [/pizza/i, 320], [/tiramis/i, 120], [/coca|cola|aranciata|bibita|chinotto/i, 330], [/birr[ae]/i, 400], [/vin[oi]/i, 150],
+  [/pizza/i, 320], [/tiramis/i, 120], [/\bcoca\b|\bcola\b|aranciata|bibita|chinotto/i, 330], [/birr[ae]/i, 400], [/vin[oi]/i, 150],
   [/gelato/i, 150], [/cornetto|brioche|croissant/i, 60], [/panino|hamburger|piadina/i, 220], [/patatine|fritte/i, 150],
+  [/biscott[oi]/i, 10], [/cracker/i, 8], [/fett[ae] biscottat[ae]/i, 9], [/merendin[ae]|snack/i, 35], [/barrett[ae]/i, 40],
   [/lasagn/i, 300], [/pasta|spaghetti|penne|risotto/i, 300], [/sushi/i, 250], [/kebab/i, 350], [/torta|dolce/i, 100],
 ];
 const NUMBERS = { un: 1, uno: 1, una: 1, "un'": 1, due: 2, tre: 3, quattro: 4, cinque: 5, mezza: 0.5, mezzo: 0.5 };
@@ -37,7 +39,8 @@ const FILLER = /\b(oggi|stasera|questa sera|ieri|a pranzo|a cena|ho mangiato|ho 
 
 export function localParse(text) {
   const parts = String(text || "").toLowerCase()
-    .split(/(?<!\d),(?!\d)|[;\n]|\s\+\s|\se\s|\scon\s|\spiù\s/)
+    // «e» separa due alimenti solo se dopo c'è una quantità («una pizza e una coca»), così «biscotti cioccolato e avena» resta uno.
+    .split(/(?<!\d),(?!\d)|[;\n]|\s\+\s|\se\s(?=(?:\d|un\b|uno\b|una\b|un'|due\b|tre\b|quattro\b|cinque\b|mezz[ao]\b|del\b|della\b|dei\b|delle\b|degli\b))|\scon\s(?=(?:\d|un\b|uno\b|una\b|un'))|\spiù\s/)
     .map(s => s.trim()).filter(Boolean);
   const out = [];
   for (const raw of parts) {
@@ -49,17 +52,19 @@ export function localParse(text) {
       g = Math.round(unit === "kg" || unit === "l" ? n * 1000 : unit === "cl" ? n * 10 : n);
       label = grams[0]; source = "manual";
     }
-    const countWord = raw.match(/^(\d+|un'|un|uno|una|due|tre|quattro|cinque|mezza|mezzo)\b/i)?.[1]?.toLowerCase();
+    const lead = raw.replace(/^(?:(?:oggi|stasera|ieri|a colazione|a pranzo|a cena|ho mangiato|ho bevuto|mangiato|bevuto|circa)\s+)+/i, "");
+    const countWord = lead.match(/^(\d+|un'|un|uno|una|due|tre|quattro|cinque|mezza|mezzo)\b/i)?.[1]?.toLowerCase();
     const count = countWord ? Number(countWord) || NUMBERS[countWord] || 1 : 1;
     const unit = UNITS.find(([re]) => re.test(raw));
-    let query = (grams ? raw.replace(grams[0], " ") : raw).trim().replace(/^(\d+|due|tre|quattro|cinque|mezz[ao])\s+/i, " ");
+    let query = (grams ? lead.replace(grams[0], " ") : lead).trim().replace(/^(\d+|due|tre|quattro|cinque|mezz[ao])\s+/i, " ");
     for (const [re] of UNITS) query = query.replace(re, " ");
     query = query.replace(FILLER, " ").replace(/[.!?]/g, " ").replace(/\s+/g, " ").trim();
     if (query.length < 2) continue;
     if (g === null) {
       const per = unit?.[1] ?? STANDARD_PORTIONS.find(([re]) => re.test(query))?.[1] ?? 100;
       g = Math.round(per * count);
-      label = unit ? unit[2].replace(/^1/, String(count)) : count !== 1 ? `${count} porzioni` : "porzione tipica";
+      const piece = !unit && STANDARD_PORTIONS.find(([re]) => re.test(query))?.[1] <= 40;
+      label = unit ? (count === 1 ? unit[2] : `${count} ${PLURAL[unit[2].slice(2)] || unit[2].slice(2)}`) : count !== 1 ? `${count} ${piece ? "pezzi" : "porzioni"}` : "porzione tipica";
     }
     out.push({ name: query.charAt(0).toUpperCase() + query.slice(1), catalog_query: query, grams: g, quantity_label: label,
       quantity_source: source === "manual" ? "stated" : "standard", confidence: source === "manual" ? "high" : "low", uncertainties: [], per100: null, state: null });
@@ -109,6 +114,20 @@ export const fromCatalog = (food, grams = 100, prev = null) => ({
   confidence: "high", uncertainties: prev?.uncertainties || [], state: food.state || null,
   foodId: food.id, versionId: food.version_id || null, per100: per100Of(food), source: catalogSource(food), alternatives: [], corrected: Boolean(prev),
 });
+
+// Un prodotto di Open Food Facts (con i valori dell'etichetta) quando nel catalogo non c'è: resta nel diario, non entra nel catalogo.
+export const fromOff = (hit, grams = 100, prev = null) => {
+  const v = hit.prefill.values;
+  const label = [hit.name, hit.brand].filter(Boolean).join(" · ");
+  return {
+    key: prev?.key || `off-${hit.code}-${Math.random().toString(36).slice(2, 8)}`,
+    name: prev?.name || label, catalogName: label,
+    grams: prev?.grams ?? grams, quantityLabel: prev?.quantityLabel || "", quantitySource: prev ? prev.quantitySource : "stated",
+    confidence: "high", uncertainties: prev?.uncertainties || [], state: null,
+    foodId: null, versionId: null, per100: { kcal: Number(v.kcal), carbs_g: Number(v.carbs_g) || 0, protein_g: Number(v.protein_g) || 0, fat_g: Number(v.fat_g) || 0 },
+    source: "off", alternatives: [], corrected: Boolean(prev),
+  };
+};
 
 // Valori di un alimento per i suoi grammi.
 export function itemMacros(i) {

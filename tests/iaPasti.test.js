@@ -79,6 +79,22 @@ describe("fornitore Cloudflare (simulato)", () => {
     expect(validateEstimate(out.text).items).toHaveLength(1);
   });
 
+  it("spegne il ragionamento e toglie quello rimasto nel testo (collaudo 13/12: risposta troncata)", async () => {
+    let sent;
+    const content = `<|channel>thought\nL'utente scrive {biscotti}... <channel|>${JSON.stringify(good)}`;
+    const fetchImpl = async (url, opts) => { sent = JSON.parse(opts.body);
+      return { ok: true, json: async () => ({ result: { choices: [{ message: { content }, finish_reason: "stop" }], usage: {} } }) }; };
+    const out = await cloudflareProvider({ accountId: "a", token: "t", model: "m", fetchImpl }).complete({ messages: [] });
+    expect(sent.chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(sent.max_completion_tokens).toBeGreaterThanOrEqual(1500);
+    expect(out.finish).toBe("stop");
+    expect(validateEstimate(out.text).items[0].name).toBe("Pizza margherita");
+  });
+
+  it("trova il JSON giusto anche dopo graffe spaiate o oggetti senza items", () => {
+    expect(validateEstimate(`Penso {forse... poi {"nota":1} e infine ${JSON.stringify(good)}`).items).toHaveLength(1);
+  });
+
   it("quota del fornitore finita: errore con lo stato", async () => {
     const p = cloudflareProvider({ accountId: "a", token: "t", model: "m", fetchImpl: async () => ({ ok: false, status: 429, body: null }) });
     await expect(p.complete({ messages: [] })).rejects.toMatchObject({ status: 429 });
@@ -125,6 +141,11 @@ describe("lettura locale del testo (senza IA)", () => {
     expect(r[0]).toMatchObject({ quantity_source: "standard", confidence: "low" });
   });
   it("due birre, mezzo litro d'acqua", () => {
+    const b = localParse("ho mangiato 8 biscotti misura protein gocce di cioccolato e avena");
+    expect(b).toHaveLength(1);
+    expect(b[0]).toMatchObject({ grams: 80, quantity_label: "8 pezzi" });
+    expect(localParse("2 fette di pane e 30 g di nutella").map(i => [i.grams, i.quantity_label])).toEqual([[60, "2 fette"], [30, "30 g"]]);
+    expect(localParse("pasta e fagioli")).toHaveLength(1);
     const r = localParse("due birre, 0,5 l acqua");
     expect(r[0].grams).toBe(800);
     expect(r[1].grams).toBe(500);
@@ -231,5 +252,17 @@ describe("controlli sulla foto (server)", () => {
     expect(checkImage(`data:image/jpeg;base64,${b64([0x3c, 0x73, 0x76, 0x67, 1, 2, 3, 4, 5, 6, 7, 8])}`, decode).reason).toBe("bad_type");
     expect(checkImage("data:image/svg+xml;base64,PHN2Zz4=", decode).reason).toBe("bad_type");
     expect(checkImage(`data:image/png;base64,${"A".repeat(2_100_000)}`, decode).reason).toBe("too_big");
+  });
+});
+
+describe("prodotto di marca da Open Food Facts nel pasto fuori piano", () => {
+  it("usa i valori dell'etichetta, tiene i grammi già scritti e non ha id del catalogo", async () => {
+    const { fromOff, SOURCE_LABEL } = await import("../src/lib/offPlan.js");
+    const hit = { code: "8000000000001", name: "Biscotti proteici finti", brand: "Marca finta", prefill: { values: { kcal: 450, carbs_g: 50, protein_g: 20, fat_g: 15 }, missing: [] } };
+    const prev = { key: "k1", name: "Biscotti", grams: 80, quantityLabel: "8 pezzi", quantitySource: "standard", uncertainties: [] };
+    const i = fromOff(hit, 100, prev);
+    expect(i).toMatchObject({ key: "k1", grams: 80, foodId: null, source: "off", corrected: true });
+    expect(totals([i]).kcal).toBe(360);
+    expect(SOURCE_LABEL.off).toBe("Open Food Facts");
   });
 });
