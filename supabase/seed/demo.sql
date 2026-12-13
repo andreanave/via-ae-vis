@@ -840,7 +840,8 @@ where u.id = np.athlete_id and u.email = 'nave@test.it' and np.status = 'active'
 
 -- Daniele Franco «Pino» (pino@test.it): la sua scheda vera dalle schermate di Nave (13/12), quattro sedute in fila:
 -- lunedì Upper, martedì Lower, giovedì Push, venerdì Pull. Serie, ripetizioni, RIR, tempo, recupero, riscaldamento,
--- metodica e note dei video come nell'app di Nave; RIR vuoto dove l'app non lo scrive. Gli esercizi stanno nel catalogo
+-- metodica e note dei video come nell'app di Nave; RIR vuoto dove l'app non lo scrive. Stacchi: 2 serie allenanti
+-- (top + back-off) a RIR 1, Plank 2 serie a RPE 9 (Nave 13/12). Gli esercizi stanno nel catalogo
 -- unico di Ruggero: quelli che c'erano già (stesso video) vengono riusati, gli 8 nuovi entrano con video controllati.
 -- Gira una volta sola: se la scheda c'è già non fa niente.
 do $pinoscheda$
@@ -915,8 +916,8 @@ begin
     (4, 2, 'Pull-down al cavo con vulken', 3, '8-13', 'Carico fisso', '3-1-2-1', '', 120, '', '', 1, '[]'),
     (4, 3, 'Lat-machine con sbarra in presa prona larga', 2, '7-10', 'Carico fisso', '2-1-1-1', '0-0', 180, '', '', 1, '[]'),
     (4, 4, 'Plank', 2, '30-60 s', 'Carico fisso', '', '', 120, 'RPE 9-9.', '', 0, '[]'),
-    (4, 5, 'Stacchi a gambe semi-tese con bilanciere', 2, '5-7', 'Back-off', '3-1-1-1', '1-1-1', 240, '', 'Prima serie di lato', 3,
-      '[{"row": 0, "reps": "5-7", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-10", "tempo": "3-1-1-1", "note": "Back-off"}]')
+    (4, 5, 'Stacchi a gambe semi-tese con bilanciere', 2, '5-7', 'Back-off', '3-1-1-1', '1-1', 240, '', 'Prima serie di lato', 3,
+      '[{"row": 0, "reps": "5-7", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-10", "rir": "1", "tempo": "3-1-1-1", "note": "Back-off"}]')
   ) x(s, p, name, sets, reps, load, tempo, rir, rest, notes, film, warm, det)
   left join lateral (select e.id, e.video_url, e.bodyweight from public.exercises e
     where e.owner_id = coach and e.name = x.name order by e.created_at limit 1) ex on true;

@@ -177,6 +177,10 @@ describe("seed dei dati di prova", () => {
     expect(await row("Upper", "Alzate a Y su panca ai cavi doppi")).toMatchObject({ reps: "8-11", rir: "1-0-0", tempo: "2-1-1-1" });
     expect(await row("Push", "Alzate a Y su panca ai cavi doppi")).toMatchObject({ reps: "7-10" });
     expect((await row("Lower", "Leg-curl sdraiata")).video_url).toBe("https://youtu.be/MuBiZewTbXk");
+    // Nave 13/12: stacchi con 2 serie allenanti a RIR 1.
+    const stacchi = await row("Pull", "Stacchi a gambe semi-tese con bilanciere");
+    expect(stacchi.rir).toBe("1-1");
+    expect(stacchi.set_details.map(d => d.rir)).toEqual(["1", "1"]);
   });
 
   it("Andrea Navetta (nave@test.it): toglie lo storico prima del 7/12 e tiene quello di oggi, una volta sola", async () => {
