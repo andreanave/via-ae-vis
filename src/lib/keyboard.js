@@ -34,35 +34,12 @@ export function watchKeyboard() {
     // Aperta = un campo di testo ha il fuoco e la parte visibile si è accorciata (o non lo sappiamo dire).
     const open = touch && isTypingField(document.activeElement) && (!vv || kb > 80 || h < window.innerHeight - 80);
     root.classList.toggle("kb-open", Boolean(open));
-    fixTabbar(open);
-  };
-  // Barra in basso fuori posto (Nave 13/12, iOS 26): dopo che la tastiera si chiude Safari tiene un'altezza
-  // dello schermo sbagliata e la barra "fissa" sale e scorre con la pagina. Si confronta dove la barra è con il
-  // fondo della parte visibile e la si riporta giù con --tab-fix (telefono-1312.css). Senza il difetto vale 0.
-  // Solo nell'app installata sulla schermata Home: in Safari la barra degli indirizzi che si nasconde la sposterebbe a scatti.
-  const installed = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
-  let fix = 0;
-  const fixTabbar = open => {
-    const bar = touch && installed && !open ? document.querySelector(".tabbar") : null;
-    if (!bar || !vv) { if (fix) { fix = 0; root.style.removeProperty("--tab-fix"); } return; }
-    const r = bar.getBoundingClientRect();
-    if (!r.height) return;
-    const gap = parseFloat(getComputedStyle(bar).bottom) || 0;
-    // Dove dovrebbe stare il fondo della barra: il fondo della parte visibile, meno il suo margine dal bordo.
-    const want = vv.offsetTop + vv.height - gap;
-    const next = Math.round(fix + (want - r.bottom));
-    const clamped = Math.abs(next) < 3 || Math.abs(next) > window.innerHeight / 2 ? 0 : next;
-    if (clamped !== fix) {
-      fix = clamped;
-      if (fix) root.style.setProperty("--tab-fix", `${fix}px`); else root.style.removeProperty("--tab-fix");
-    }
   };
   const later = () => { if (!raf) raf = requestAnimationFrame(measure); };
 
   vv?.addEventListener("resize", later);
   vv?.addEventListener("scroll", later);
   window.addEventListener("resize", later);
-  window.addEventListener("scroll", later, { passive: true });
   document.addEventListener("focusin", () => { later(); setTimeout(later, 350); });
   document.addEventListener("focusout", () => {
     // Il fuoco può passare subito a un altro campo (frecce della tastiera): si guarda dopo un attimo.
@@ -70,8 +47,6 @@ export function watchKeyboard() {
       measure();
       // iPhone: chiusa la tastiera la pagina a volte resta spostata in su ("la schermata rimane storta").
       if (touch && !isTypingField(document.activeElement) && root.classList.contains("page-locked")) window.scrollTo(0, 0);
-      // E rimisura quando la tastiera ha finito di scendere.
-      setTimeout(later, 400);
     }, 120);
   });
   measure();
