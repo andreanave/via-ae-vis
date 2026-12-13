@@ -157,7 +157,9 @@ export const setTarget = (exercise, index) => {
     load: d.load || exercise.load || "",
     rir: d.rir || exercise.rir || "",
     tempo: d.tempo || exercise.tempo || "",
-    note: d.note || "",
+    // Approccio della riga, se diverso da quello dell'esercizio (Nave 13/12), davanti alla nota della serie.
+    note: [d.approach && d.approach !== exercise.load ? d.approach : "", d.note || ""].filter(Boolean).join(" · "),
+    approach: d.approach || exercise.load || "",
   };
 };
 

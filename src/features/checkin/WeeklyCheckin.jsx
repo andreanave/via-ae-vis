@@ -22,7 +22,7 @@ export default function WeeklyCheckin() {
   const [editing, setEditing] = useState({});
   const [answers, setAnswers] = useState({});
   const [notes, setNotes] = useState("");
-  const [open, setOpen] = useState({});
+  const [open, setOpen] = useState({ day_notes: true }) // il diario della settimana si vede già aperto (Nave 13/12);
   const [missing, setMissing] = useState([]);
   const [saveState, setSaveState] = useState("idle");
   const [error, setError] = useState("");
@@ -252,7 +252,7 @@ export default function WeeklyCheckin() {
                           <span style={{ flex: 1 }}>{formatDay(d)}</span>
                           <span className="num">{s ? `${isText ? s.value : formatNumber(s.value, field)}${s.source === "health" ? " · Salute" : ""}${s.edited ? " · modificato" : ""}` : "—"}</span>
                           {!readOnly && d <= todayIso() && (
-                            <Link to={`/checkin/${field.moments.includes("morning") ? "morning" : "evening"}?giorno=${d}`}>
+                            <Link to={`/checkin/${config.morning.includes(w.key) || !config.evening.includes(w.key) && field.moments.includes("morning") ? "morning" : "evening"}?giorno=${d}`}>
                               {s ? "Modifica" : "Completa"}
                             </Link>
                           )}

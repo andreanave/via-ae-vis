@@ -66,8 +66,10 @@ export const activatePlan = async planId => {
 // solo con la bozza che lo ha caricato.
 export const ownsPdf = plan => Boolean(plan.source_path) && plan.source_path.endsWith(`/${plan.id}.pdf`);
 
-export const deleteDraft = async plan => {
-  if (ownsPdf(plan)) await supabase.storage.from(BUCKET).remove([plan.source_path]);
+// others: gli altri piani dell'atleta. Un piano archiviato (Nave 13/12) può avere dato il PDF alle versioni dopo:
+// il file resta finché un altro piano lo usa.
+export const deleteDraft = async (plan, others = []) => {
+  if (ownsPdf(plan) && !others.some(o => o.id !== plan.id && o.source_path === plan.source_path)) await supabase.storage.from(BUCKET).remove([plan.source_path]);
   const { error } = await supabase.from("nutrition_plans").delete().eq("id", plan.id);
   if (error) throw error;
 };
@@ -97,15 +99,15 @@ export const pdfUrl = async path => {
 // Intolleranze e allergie dell'atleta (dato sanitario: lo scrive solo chi segue l'alimentazione).
 export const loadDietNotes = async athleteId => {
   const { data, error } = await supabase.from("athlete_diet_notes")
-    .select("athlete_id, lactose_intolerant, allergens, other, updated_at").eq("athlete_id", athleteId).maybeSingle();
+    .select("athlete_id, lactose_intolerant, intolerances, allergens, other, updated_at").eq("athlete_id", athleteId).maybeSingle();
   if (error) throw error;
   return data;
 };
 
-export const saveDietNotes = ({ athleteId, actorId, lactose_intolerant, allergens, other }) =>
+export const saveDietNotes = ({ athleteId, actorId, lactose_intolerant, intolerances = [], allergens, other }) =>
   saveRow(supabase, "athlete_diet_notes", { athlete_id: athleteId }, {
-    lactose_intolerant, allergens, other: other?.trim() || null, updated_by: actorId, updated_at: new Date().toISOString(),
-  }, { columns: "athlete_id, lactose_intolerant, allergens, other, updated_at" });
+    lactose_intolerant, intolerances, allergens, other: other?.trim() || null, updated_by: actorId, updated_at: new Date().toISOString(),
+  }, { columns: "athlete_id, lactose_intolerant, intolerances, allergens, other, updated_at" });
 
 // Piano attivo con copia sul telefono (Nave 10/12): "Dove lo uso?" e i suggerimenti della ricerca
 // funzionano anche offline con l'ultimo piano visto.

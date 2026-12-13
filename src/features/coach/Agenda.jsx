@@ -180,6 +180,7 @@ export default function Agenda() {
     <div className="agenda">
       <section className="agenda-hero" aria-label="Oggi">
         <div className="agenda-next">
+          <Link to="/" className="hf-back"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Atleti</Link>
           <span className="eyebrow">{dayTitle(today)}</span>
           {next ? (
             <>

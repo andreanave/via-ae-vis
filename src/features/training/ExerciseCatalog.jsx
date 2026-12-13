@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { loadCatalog } from "./trainingApi.js";
-import { ArrowUpDown, Check, ChevronRight, Dumbbell, ExternalLink, PlayCircle, Plus, Search, Settings2, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { ArrowUpDown, Building2, Check, PersonStanding, ChevronRight, ExternalLink, PlayCircle, Plus, Search, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import GymSheet from "./GymSheet.jsx";
 import { loadGymData, loadGyms, setGymMark } from "./gymApi.js";
 import { gymStatus, nextMark } from "../../lib/gyms.js";
@@ -11,7 +11,6 @@ import { EQUIPMENT_GROUPS, availability, equipmentLabel, missingText, needsOf } 
 import Band from "../../ui/Band.jsx";
 import FilterMenu from "../../ui/FilterMenu.jsx";
 import "../../styles/contenuti-1212.css";
-import BodyFigure from "../../ui/BodyFigure.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { AREAS, EQUIPMENT, NO_GROUP, areaOf, duplicatePairs, equipmentOf, filterExercises, guessEquipment, sections, similarExercises, sortExercises } from "../../lib/exerciseCatalog.js";
 
@@ -281,19 +280,22 @@ export default function ExerciseCatalog() {
           <Search size={18} strokeWidth={1.75} aria-hidden="true" />
           <input type="search" placeholder="Cerca per nome, gruppo o attrezzo" aria-label="Cerca un esercizio" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
-        <div className="ex-gym">
-          <div className="ex-chips-scroll" role="radiogroup" aria-label="Palestra">
-            <span className="ex-gym-label"><Dumbbell size={16} strokeWidth={1.75} aria-hidden="true" />Palestra</span>
-            <button type="button" role="radio" className="chip" aria-checked={!gym} aria-pressed={!gym} onClick={() => pickGym("")}>Nessuna</button>
-            {gyms.map(g => (
-              <button key={g.id} type="button" role="radio" className="chip" aria-checked={gymId === g.id} aria-pressed={gymId === g.id} onClick={() => pickGym(g.id)}>{g.name}</button>
-            ))}
-          </div>
-          {!readOnly && (
-            <button type="button" className="icon-btn" aria-label="Gestisci le palestre" onClick={() => setGymSheet(true)}>
-              {gyms.length ? <Settings2 size={18} strokeWidth={1.75} aria-hidden="true" /> : <Plus size={18} strokeWidth={2} aria-hidden="true" />}
-            </button>
-          )}
+        {/* Nave 13/12: «troppe cose che si aprono e si spostano». Palestra e zona del corpo sono menu come gli altri
+            filtri, sulla stessa riga; sotto compare solo quello che serve per la palestra scelta. */}
+        <div className="ex-toolbar wrap">
+          <FilterMenu label="Palestra" icon={Building2} anyLabel="Nessuna palestra" value={gymId || ""}
+            onChange={v => (v === "__gestisci" ? setGymSheet(true) : pickGym(v))}
+            options={[...gyms.map(g => ({ value: g.id, label: g.name })), ...(!readOnly ? ["-", { value: "__gestisci", label: gyms.length ? "Gestisci le palestre…" : "Aggiungi una palestra…" }] : [])]} />
+          <FilterMenu label="Zona" icon={PersonStanding} anyLabel={`Tutto il corpo · ${all.length}`} value={group ? `g:${group}` : area ? `a:${area}` : ""}
+            onChange={v => { if (!v) { setArea(""); setGroup(""); } else if (v.startsWith("a:")) { setArea(v.slice(2)); setGroup(""); } else { const g = v.slice(2); setArea(AREAS.find(x => x.groups.includes(g))?.name || ""); setGroup(g); } }}
+            options={[...AREAS.map(x => ({ label: `${x.name} · ${countIn(x.name)}`, children: [{ value: `a:${x.name}`, label: `Tutto ${x.name.toLowerCase()}`, count: countIn(x.name) }, ...x.groups.map(g => ({ value: `g:${g}`, label: g }))] })),
+              ...(countIn(NO_GROUP) > 0 ? [{ value: `a:${NO_GROUP}`, label: "Senza gruppo", count: countIn(NO_GROUP) }] : [])]} />
+          <FilterMenu label="Attrezzatura" icon={SlidersHorizontal} anyLabel="Qualsiasi attrezzatura" value={equipment} onChange={setEquipmentFilter}
+            options={EQUIPMENT_MENU.map(o => (o === "-" ? o : o.children ? { ...o, children: o.children.map(eqOption) } : eqOption(o)))} />
+          <button type="button" className={`fm-btn${video ? " on" : ""}`} aria-pressed={video} onClick={() => setVideo(v => !v)}>
+            <PlayCircle size={16} strokeWidth={1.75} aria-hidden="true" /><span>Con video</span>
+          </button>
+          <FilterMenu compact label="Ordina" icon={ArrowUpDown} value={sort} onChange={setSort} options={SORTS.map(([value, label]) => ({ value, label }))} />
         </div>
         {gymOn && (
           <>
@@ -315,38 +317,6 @@ export default function ExerciseCatalog() {
             {markError && <div className="notice error" role="alert">{markError}</div>}
           </>
         )}
-        <div className="ex-chips-scroll ex-zones" role="radiogroup" aria-label="Zona del corpo">
-          <button type="button" role="radio" className="zone-tile" aria-checked={!area} aria-pressed={!area} onClick={() => { setArea(""); setGroup(""); }}>
-            <BodyFigure zone="" /><span>Tutti <span className="num muted">{all.length}</span></span>
-          </button>
-          {AREAS.map(a => (
-            <button key={a.name} type="button" role="radio" className="zone-tile" aria-checked={area === a.name} aria-pressed={area === a.name}
-              onClick={() => { setArea(area === a.name ? "" : a.name); setGroup(""); }}>
-              <BodyFigure zone={a.name} /><span>{a.name} <span className="num muted">{countIn(a.name)}</span></span>
-            </button>
-          ))}
-          {countIn(NO_GROUP) > 0 && (
-            <button type="button" role="radio" className="zone-tile" aria-checked={area === NO_GROUP} aria-pressed={area === NO_GROUP}
-              onClick={() => { setArea(area === NO_GROUP ? "" : NO_GROUP); setGroup(""); }}>
-              <BodyFigure zone="" /><span>Senza gruppo <span className="num muted">{countIn(NO_GROUP)}</span></span>
-            </button>
-          )}
-        </div>
-        {area && area !== NO_GROUP && (
-          <div className="ex-chips-scroll sub" role="radiogroup" aria-label={`Gruppi di ${area}`}>
-            {AREAS.find(a => a.name === area).groups.map(g => (
-              <button key={g} type="button" role="radio" className="chip" aria-checked={group === g} aria-pressed={group === g} onClick={() => setGroup(group === g ? "" : g)}>{g}</button>
-            ))}
-          </div>
-        )}
-        <div className="ex-toolbar">
-          <FilterMenu label="Attrezzatura" icon={SlidersHorizontal} anyLabel="Qualsiasi attrezzatura" value={equipment} onChange={setEquipmentFilter}
-            options={EQUIPMENT_MENU.map(o => (o === "-" ? o : o.children ? { ...o, children: o.children.map(eqOption) } : eqOption(o)))} />
-          <button type="button" className={`fm-btn${video ? " on" : ""}`} aria-pressed={video} onClick={() => setVideo(v => !v)}>
-            <PlayCircle size={16} strokeWidth={1.75} aria-hidden="true" /><span>Con video</span>
-          </button>
-          <FilterMenu compact label="Ordina" icon={ArrowUpDown} value={sort} onChange={setSort} options={SORTS.map(([value, label]) => ({ value, label }))} />
-        </div>
         {(filtersOn > 0 || query) && (
           <p className="muted ex-count" role="status">
             {shown.length} di {all.length} esercizi

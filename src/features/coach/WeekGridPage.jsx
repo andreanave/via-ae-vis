@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, Dumbbell, Send, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Dumbbell, Eye, Send, UsersRound, X } from "lucide-react";
+import FilterMenu from "../../ui/FilterMenu.jsx";
+import Avatar from "../../ui/Avatar.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays } from "../../lib/checkinMath.js";
@@ -26,6 +28,8 @@ export default function WeekGridPage() {
   const [groups, setGroups] = useState([]);
   const [group, setGroup] = useState("all");
   const [onlyMissing, setOnlyMissing] = useState(false);
+  // Cosa vedere nelle caselle (Nave 13/12): sedute, check-in o entrambi.
+  const [show, setShow] = useState("both");
   const [data, setData] = useState(null);
   const [picked, setPicked] = useState([]);
   const [nudging, setNudging] = useState(false);
@@ -68,26 +72,23 @@ export default function WeekGridPage() {
       <Band eyebrow={`${dm(monday)} – ${dm(addDays(monday, 6))}`} title="Settimana degli atleti"
         sub="Sedute, check-in e report di tutti: da qui puoi mandare un sollecito in chat a chi è indietro." />
       <div className="hf-cards">
-        <div className="hf-card week-grid-tools">
-          <div className="week-nav">
-            <button type="button" className="icon-btn" aria-label="Settimana prima" onClick={() => { setMonday(addDays(monday, -7)); setPicked([]); }}><ChevronLeft size={20} /></button>
-            <button type="button" className="btn ghost sm" disabled={monday === mondayOf(today)} onClick={() => { setMonday(mondayOf(today)); setPicked([]); }}>Questa settimana</button>
-            <button type="button" className="icon-btn" aria-label="Settimana dopo" disabled={monday >= mondayOf(today)} onClick={() => { setMonday(addDays(monday, 7)); setPicked([]); }}><ChevronRight size={20} /></button>
+        {/* Barra unica (Nave 13/12): settimana a pillola con le frecce, filtri a menu come nell'elenco atleti. */}
+        <div className="week-grid-tools v2">
+          <div className="week-pill" role="group" aria-label="Settimana">
+            <button type="button" className="icon-btn" aria-label="Settimana prima" onClick={() => { setMonday(addDays(monday, -7)); setPicked([]); }}><ChevronLeft size={18} /></button>
+            <button type="button" className="week-pill-label" disabled={monday === mondayOf(today)} onClick={() => { setMonday(mondayOf(today)); setPicked([]); }}
+              title="Torna a questa settimana"><CalendarDays size={15} strokeWidth={1.75} aria-hidden="true" />{monday === mondayOf(today) ? "Questa settimana" : `${dm(monday)} – ${dm(addDays(monday, 6))}`}</button>
+            <button type="button" className="icon-btn" aria-label="Settimana dopo" disabled={monday >= mondayOf(today)} onClick={() => { setMonday(addDays(monday, 7)); setPicked([]); }}><ChevronRight size={18} /></button>
           </div>
-          <div className="week-grid-filters">
-            {groups.length > 0 && (
-              <label className="sort-select">
-                <span className="eyebrow">Gruppo</span>
-                <select value={group} onChange={e => setGroup(e.target.value)} aria-label="Mostra un gruppo">
-                  <option value="all">Tutti</option>
-                  {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-                </select>
-              </label>
-            )}
-            <button type="button" className="chip" aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>
-              Solo chi è indietro <span className="num">{behind.length}</span>
-            </button>
-          </div>
+          {groups.length > 0 && (
+            <FilterMenu label="Gruppo" icon={UsersRound} value={group} onChange={setGroup}
+              options={[{ value: "all", label: "Tutti i gruppi" }, ...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length }))]} />
+          )}
+          <FilterMenu label="Mostra" icon={Eye} value={show} onChange={setShow}
+            options={[{ value: "both", label: "Sedute e check-in" }, { value: "training", label: "Solo sedute" }, { value: "checkin", label: "Solo check-in" }]} />
+          <button type="button" className="fm-btn" aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>
+            Solo chi è indietro <span className="num">{behind.length}</span>
+          </button>
         </div>
 
         {!rows && <p className="muted">Caricamento…</p>}
@@ -112,14 +113,14 @@ export default function WeekGridPage() {
                           {!readOnly && <input type="checkbox" checked={picked.includes(r.athlete.linkId)} onChange={() => toggle(r.athlete.linkId)}
                             aria-label={`Scegli ${r.athlete.full_name} per il sollecito`} />}
                           <span>
-                            <Link to={`/atleti/${r.athlete.id}`}>{nameWithNickname(r.athlete.full_name, r.athlete.nickname) || "Atleta"}</Link>
+                            <Link to={`/atleti/${r.athlete.id}`} className="wg-who"><Avatar id={r.athlete.id} path={r.athlete.avatar_path ?? undefined} name={r.athlete.full_name} className="avatar xs" />{nameWithNickname(r.athlete.full_name, r.athlete.nickname) || "Atleta"}</Link>
                             {r.missing.length > 0 && <small>Manca {r.missing.join(", ")}</small>}
                           </span>
                         </label>
                       </th>
                       {r.cells.map(c => (
                         <td key={c.day} className={`wg-cell${c.today ? " today" : ""}${c.future ? " future" : ""}`}>
-                          <Cell c={c} training={r.training} checkin={r.checkin} />
+                          <Cell c={c} training={r.training && show !== "checkin"} checkin={r.checkin && show !== "training"} />
                         </td>
                       ))}
                       <td className="num wg-count">{r.training ? `${r.done}/${r.planned}` : "—"}</td>

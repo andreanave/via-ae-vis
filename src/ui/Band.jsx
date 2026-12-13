@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { useActor } from "../lib/assist.jsx";
 import { ChevronLeft } from "lucide-react";
 import { useBack } from "../lib/backNav.js";
 import SectionTitle from "./SectionTitle.jsx";
@@ -7,7 +8,12 @@ import SectionTitle from "./SectionTitle.jsx";
 // data o contesto in piccolo, titolo grande, una riga di spiegazione e sotto quello che serve
 // (giorni, tipo di giorno, pulsanti...). Il contenuto che segue va in <div className="hf-cards">,
 // che sale sopra la fascia.
-export default function Band({ eyebrow, title, sub, back, actions, flat, children }) {
+// Coach (Nave 13/12): ogni schermata diversa dall'elenco atleti ha il suo «Indietro», anche se la pagina non lo indica.
+export default function Band({ eyebrow, title, sub, back: asked, actions, flat, children }) {
+  const actor = useActor();
+  const { pathname } = useLocation();
+  const pro = actor.role === "professional" || actor.isMaster;
+  const back = asked || (pro && pathname !== "/" ? { to: "/", label: "Atleti" } : null);
   const goBack = useBack(back?.to || "/");
   return (
     <header className={`hf-band${flat ? " flat" : ""}`}>
