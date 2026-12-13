@@ -21,7 +21,7 @@ describe("settimana del Report", () => {
 
   it("una pesata sola e nessuna pesata", () => {
     const one = weekTable(config, [entry("2026-12-01", "morning", { weight: 71 })], "2026-12-06").rows[0];
-    expect(averageText(one, formatNumber)).toBe("71 kg di media · 1 pesata");
+    expect(averageText(one, formatNumber)).toBe("71 kg · una sola pesata");
     const none = weekTable(config, [], "2026-12-06").rows[0];
     expect(averageText(none, formatNumber)).toBe("Nessuna pesata questa settimana");
   });

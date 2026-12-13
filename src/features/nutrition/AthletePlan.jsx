@@ -395,13 +395,22 @@ export default function AthletePlan() {
               return (
                 <section key={x.raw || x.name} className={`ios-group supp-block${x.today ? "" : " muted"}`} aria-label={x.name}>
                   <div className="ios-row supp-head">
-                    <span className="ios-label"><strong>{x.name}{x.dose ? ` · ${formatQty(x.dose)}` : ""}{x.schedule === "alternate" ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
+                    <span className="ios-label"><strong>{x.name}{x.dose ? ` · ${formatQty(x.dose)}` : ""}{x.schedule === "alternate" && actor.assisting ? ` · ${x.today ? "oggi sì" : "oggi no"}` : ""}</strong>
                       <small>{[isWorkoutSupplement(x) ? (supplementsAuto(data.times) ? "Segnato preso quando inizi la seduta" : "Si spunta nella seduta") : x.moment, [x.product, x.brand].filter(Boolean).join(" – "), x.instructions, ...(x.alternatives || []).map(a => `oppure ${a.product}${a.dose ? ` ${formatQty(a.dose)}` : ""}`)].filter(Boolean).join(" · ")}</small></span>
                     <SupplementShop content={content} supplement={x} />
-                    {x.schedule === "alternate" && !actor.assisting && (
-                      <button type="button" className="btn link sm supp-flip" onClick={() => flipAlternate(x)}>{x.today ? "Oggi no" : "Prendila oggi"}</button>
-                    )}
                   </div>
+                  {/* A giorni alterni (Nave 13/12, grafica da sistemare): oggi sì/no come scelta a due, su una riga sua. */}
+                  {x.schedule === "alternate" && !actor.assisting && (
+                    <div className="ios-row supp-split-row supp-alt-row">
+                      <span className="supp-split-label">A giorni alterni · oggi</span>
+                      <div className="seg supp-split" role="radiogroup" aria-label={`${x.name}: oggi la prendi?`}>
+                        {[true, false].map(on => (
+                          <button key={String(on)} type="button" role="radio" className="seg-btn" aria-checked={x.today === on} aria-selected={x.today === on}
+                            onClick={() => x.today !== on && flipAlternate(x)}>{on ? "Sì, la prendo" : "No, salto"}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {canSplit && (
                     <div className="ios-row supp-split-row">
                       <span className="supp-split-label">Quando lo prendi</span>

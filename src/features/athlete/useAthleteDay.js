@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { buildDay } from "../../lib/dayPlan.js";
-import { weekEndFor } from "../../lib/checkinMath.js";
 import { todayIso } from "../../lib/format.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { planForDay } from "../../lib/trainingRotation.js";
-import { loadEntries, loadSettings, loadWeekly } from "../checkin/checkinApi.js";
+import { loadDueWeekly, loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { dayProgress } from "../../lib/dayReport.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, loadMealLogs } from "../nutrition/mealLogApi.js";
@@ -39,15 +38,14 @@ export function useAthleteDay(athleteId) {
       if (times === FAILED) times = {};
       let checkin = null;
       if (config) {
-        const end = weekEndFor(day, config.weekday);
-        const [rows, weekly] = await Promise.all([loadEntries(athleteId, day, day), loadWeekly(athleteId, end)]);
+        const [rows, due] = await Promise.all([loadEntries(athleteId, day, day), loadDueWeekly(athleteId, config).catch(() => ({ show: false }))]);
         // Fatto = tutte le voci obbligatorie del momento compilate (le note e le voci a parole sono facoltative).
         const m = dayProgress(config, rows, "morning"), e = dayProgress(config, rows, "evening");
         checkin = {
           morning: { enabled: m.total > 0, done: m.done, answered: m.answered, total: m.total, rows },
           evening: { enabled: e.total > 0, done: e.done, answered: e.answered, total: e.total, rows },
-          // Il settimanale compare nel giorno di consegna, o prima se l'atleta ha già iniziato la bozza.
-          weekly: { enabled: config.weekly.length > 0 && (end === day || weekly?.status === "draft"), done: weekly?.status === "confirmed" },
+          // Il settimanale si chiede la sera dell'ultimo giorno e resta finché non è inviato (Nave 13/12).
+          weekly: { enabled: Boolean(due.show), done: Boolean(due.done), late: Boolean(due.late), end: due.end || null, draft: due.weekly?.status === "draft" },
         };
       }
       // Integratori all'ora giusta con una push: solo per il proprio account (non quando il coach assiste).

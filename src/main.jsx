@@ -45,6 +45,7 @@ import "./styles/vetro-app.css";
 import "./styles/modifiche-1312.css";
 import "./styles/ia-pasti-1312.css";
 import "./styles/telefono-1312.css";
+import "./styles/correzioni-1312-sera.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
@@ -52,6 +53,7 @@ import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
 import { sharedImport } from "./lib/recipeImport.js";
 import { watchKeyboard } from "./lib/keyboard.js";
+import { setupInnerScroll } from "./lib/scroller.js";
 
 document.title = BRAND.name;
 
@@ -67,6 +69,7 @@ if (sharedRecipe) {
   window.history.replaceState(null, "", `${window.location.pathname}#/cucina/ricette?importa=${encodeURIComponent(sharedRecipe.slice(0, 6000))}`);
 }
 applyTheme(loadThemePreference());
+setupInnerScroll();
 watchKeyboard();
 
 // Aggiornamenti: sul telefono l'app installata riprende da dove era e non ricarica mai la pagina,

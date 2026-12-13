@@ -7,8 +7,8 @@ import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { weekTable } from "../../lib/reportWeek.js";
-import { MOMENT_TITLES, addNote, flowKeys, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, setValue, shortValue } from "../../lib/dayReport.js";
-import { loadEntries, loadSettings, loadWeekly, saveEntry } from "../checkin/checkinApi.js";
+import { MOMENT_TITLES, addNote, isSkipped, skipValue, flowKeys, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, setValue, shortValue } from "../../lib/dayReport.js";
+import { loadDueWeekly, loadEntries, loadSettings, saveEntry } from "../checkin/checkinApi.js";
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useAthleteDay } from "../athlete/useAthleteDay.js";
@@ -36,6 +36,8 @@ export function splitLabel(label = "") {
 
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
 
+const SKIP_LABEL = { weight: "Oggi non mi sono pesato", sleep_hours: "Non so quanto ho dormito", steps: "Oggi non ho i passi" };
+
 // Pannello di una voce: numero (una volta al giorno) o note (quante se ne vuole, con l'ora).
 function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onSkip, onPrev, onJump }) {
   const field = item?.field;
@@ -52,6 +54,8 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
 
   const saveSingle = () => {
     let v = value;
+    // Voce saltata oggi e nessun valore scritto: resta saltata.
+    if (isSkipped(current) && (v === "" || v === null || v === undefined)) { onSave(c => c, true); return; }
     if (field.type === "number") {
       v = parseNumber(value);
       if (Number.isNaN(v) || (v !== "" && (v < field.min || v > field.max))) { setError(`Inserisci un numero tra ${field.min} e ${field.max}.`); return; }
@@ -131,9 +135,15 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
               {current?.source === "health" && <span className="muted hint">Da Salute{current.edited ? " · modificato a mano" : ""}</span>}
               {error && <span className="error">{error}</span>}
             </div>
+            {isSkipped(current) && <p className="muted hint skip-note" style={{ margin: 0 }}>{field.key === "weight" ? "Oggi hai segnato che non ti sei pesato." : "Oggi hai segnato di saltarla."} Se vuoi, scrivi comunque il valore.</p>}
             {!readOnly && <button type="button" className="btn lg block" onClick={saveSingle}>{step ? (step.index < step.total ? <>Avanti<ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" /></> : "Salva e finisci") : "Salva"}</button>}
+            {/* Voce che oggi non c'è (Nave 13/12: «stamattina non mi sono pesato»): si salta solo per oggi,
+                il momento risulta compilato e la media della settimana si fa con i giorni che ci sono. */}
+            {!readOnly && !item.optional && !isSkipped(current) && !(current && current.v !== null && current.v !== "") && (
+              <button type="button" className="btn secondary block skip-today" onClick={() => onSave(c => skipValue(c), true)}>{SKIP_LABEL[field.key] || "Oggi la salto"}</button>
+            )}
             {!readOnly && step && <button type="button" className="btn ghost block" onClick={onSkip}>{step.index < step.total ? (current ? "Avanti senza cambiare" : "Salta per ora") : "Chiudi"}</button>}
-            {!readOnly && !step && current && <button type="button" className="btn ghost block" onClick={() => onSave(() => null, true)}>Togli la risposta</button>}
+            {!readOnly && !step && current && <button type="button" className="btn ghost block" onClick={() => onSave(() => null, true)}>{isSkipped(current) ? "Togli «saltata oggi»" : "Togli la risposta"}</button>}
           </>
         )}
         </div>
@@ -169,8 +179,8 @@ export default function ReportHome() {
       const config = await loadSettings(actor.id);
       if (!config) { if (active) setData(null); return; }
       const end = weekEndFor(today, config.weekday);
-      const [entries, weekly] = await Promise.all([loadEntries(actor.id, addDays(end, -6), end), loadWeekly(actor.id, end)]);
-      if (active) { entriesRef.current = entries; setData({ config, end, entries, weekly }); }
+      const [entries, due] = await Promise.all([loadEntries(actor.id, addDays(end, -6), end), loadDueWeekly(actor.id, config).catch(() => ({ show: false }))]);
+      if (active) { entriesRef.current = entries; setData({ config, end, entries, due }); }
     })().catch(() => active && setData(null));
     return () => { active = false; };
   }, [actor.id, today]);
@@ -181,7 +191,7 @@ export default function ReportHome() {
   const fields = data ? groupedFields(dayFields(data.config)) : [];
   const dayRows = rowsOf(day);
   const progress = data ? dayProgress(data.config, dayRows) : null;
-  const weeklyOn = data && data.config.weekly.length > 0 && (data.end === today || data.weekly?.status === "draft");
+  const weeklyOn = Boolean(data?.due?.show);
   const days = week ? week.days.map(d => ({ d, ...dayProgress(data.config, rowsOf(d)) })) : [];
   const openItem = fields.find(f => f.key === openKey) || null;
   const emptyOf = f => !shortValue(f.field, cellOf(rowsOf(day), f.key, f.moment));
@@ -359,10 +369,10 @@ export default function ReportHome() {
           <ul className="ios-group day-links">
             {weeklyOn && (
               <li>
-                <Link to="/settimanale" className="ios-row">
+                <Link to={`/settimanale?settimana=${data.due.end}`} className="ios-row">
                   <CalendarCheck size={18} strokeWidth={1.75} aria-hidden="true" />
-                  <span className="day-field-label">Check settimanale<small>{data.weekly?.status === "confirmed" ? "Inviato al coach" : "Le medie sono già pronte, controlla e invia"}</small></span>
-                  {data.weekly?.status === "confirmed" ? <Check size={16} strokeWidth={2.5} aria-label="Inviato" /> : <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />}
+                  <span className="day-field-label">Check settimanale<small>{data.due.done ? "Inviato al coach" : data.due.late ? "La settimana è finita: controlla le medie e invia" : "Le medie sono già pronte, controlla e invia"}</small></span>
+                  {data.due.done ? <Check size={16} strokeWidth={2.5} aria-label="Inviato" /> : <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />}
                 </Link>
               </li>
             )}

@@ -1,3 +1,4 @@
+import { onPageScroll, scrollToY, scrollY } from "../lib/scroller.js";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ErrorBoundary from "./ErrorBoundary.jsx";
 import { createPortal } from "react-dom";
@@ -159,7 +160,7 @@ export default function AppShell() {
     onClick: e => {
       if (press.current.fired) { e.preventDefault(); press.current.fired = false; return; }
       // Già all'inizio della sezione: si torna in cima alla pagina, come su iPhone.
-      if (pathname === to && !location.search) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      if (pathname === to && !location.search) { e.preventDefault(); scrollToY(0, "smooth"); }
     },
   });
   useEffect(() => { setPeek(null); }, [pathname]);
@@ -189,14 +190,14 @@ export default function AppShell() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (actor.assisting) return;
-    const save = () => writeLastScreen(actor.id, pathname + location.search, window.scrollY);
+    const save = () => writeLastScreen(actor.id, pathname + location.search, scrollY());
     save();
     let t = null;
     const onScroll = () => { clearTimeout(t); t = setTimeout(save, 250); };
     const onHide = () => { if (document.visibilityState === "hidden") save(); };
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const stop = onPageScroll(onScroll);
     document.addEventListener("visibilitychange", onHide);
-    return () => { clearTimeout(t); window.removeEventListener("scroll", onScroll); document.removeEventListener("visibilitychange", onHide); };
+    return () => { clearTimeout(t); stop(); document.removeEventListener("visibilitychange", onHide); };
   }, [pathname, location.search, actor.id, actor.assisting]);
 
   // Dove porta ogni posizione della cronologia: serve a «Indietro» per capire se la schermata prima è quella di sopra.
@@ -211,12 +212,10 @@ export default function AppShell() {
       const y = back ? scrolls.current.get(key) : pendingScroll.current;
       pendingScroll.current = null;
       let tries = 0;
-      const again = () => { window.scrollTo(0, y); if (Math.abs(window.scrollY - y) > 4 && tries++ < 20) setTimeout(again, 60); };
+      const again = () => { scrollToY(y); if (Math.abs(scrollY() - y) > 4 && tries++ < 20) setTimeout(again, 60); };
       requestAnimationFrame(again);
-    } else if (navType !== "REPLACE") window.scrollTo(0, 0);
-    const onScroll = () => scrolls.current.set(key, window.scrollY);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    } else if (navType !== "REPLACE") scrollToY(0);
+    return onPageScroll(() => scrolls.current.set(key, scrollY()));
   }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // Sezioni del professionista: barra laterale su computer, pannello a comparsa su telefono.
   const proNav = [

@@ -12,6 +12,17 @@ export const weekEndFor = (todayIso, weekday) => {
   return addDays(todayIso, diff);
 };
 
+// Settimanale da chiedere (Nave 13/12): si chiede la sera dell'ultimo giorno della settimana (dalle 17) e, se non
+// è fatto, resta in dashboard i giorni dopo (il lunedì mattina è il primo giorno utile) finché non viene inviato.
+// Restituisce la fine della settimana da chiedere adesso: quella in corso la sera dell'ultimo giorno, altrimenti
+// l'ultima finita. Chi decide se mostrarla (inviata, con dati o in bozza) è useAthleteDay.
+export const EVENING_HOUR = 17;
+export const dueWeekEnd = (todayIso, weekday, hour = new Date().getHours()) => {
+  const end = weekEndFor(todayIso, weekday);
+  if (end === todayIso && hour >= EVENING_HOUR) return end;
+  return addDays(end, -7);
+};
+
 // I sette giorni che compongono la settimana che termina in weekEnd.
 export const weekDays = weekEnd => Array.from({ length: 7 }, (_, i) => addDays(weekEnd, i - 6));
 

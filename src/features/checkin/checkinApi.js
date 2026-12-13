@@ -1,7 +1,7 @@
 import { dropQueued, enqueue, isNetworkError } from "../../lib/outbox.js";
 import { supabase } from "../../lib/supabase.js";
 import { normalizeConfig } from "../../lib/checkinFields.js";
-import { withWorkouts } from "../../lib/checkinMath.js";
+import { addDays, dueWeekEnd, weekEndFor, withWorkouts } from "../../lib/checkinMath.js";
 
 export const loadSettings = async athleteId => {
   const { data } = await supabase.from("checkin_settings").select("config, updated_at").eq("athlete_id", athleteId).maybeSingle();
@@ -42,3 +42,29 @@ export const loadWeekly = async (athleteId, weekEnd) => {
   const { data } = await supabase.from("weekly_checkins").select("*").eq("athlete_id", athleteId).eq("week_end", weekEnd).maybeSingle();
   return data;
 };
+
+// Check settimanale da chiedere adesso (Nave 13/12): la sera dell'ultimo giorno della settimana e poi ogni giorno,
+// finché non è inviato. Una settimana senza nessun giorno registrato (es. atleta appena arrivato) non si chiede.
+// Risposta: { end, weekly, show, done, late } — late = la settimana è già finita (si chiede da lunedì in poi).
+export const loadDueWeekly = async (athleteId, config, now = new Date()) => {
+  if (!config?.weekly?.length) return { show: false };
+  const today = todayOf(now);
+  const thisEnd = weekEndFor(today, config.weekday);
+  const end = dueWeekEnd(today, config.weekday, now.getHours());
+  const [weekly, draftNow, any] = await Promise.all([
+    loadWeekly(athleteId, end),
+    end === thisEnd ? Promise.resolve(null) : loadWeekly(athleteId, thisEnd),
+    supabase.from("daily_entries").select("day", { count: "exact", head: true })
+      .eq("athlete_id", athleteId).gte("day", addDays(end, -6)).lte("day", end).then(r => r.count || 0),
+  ]);
+  const late = end < today;
+  if (weekly?.status === "confirmed") {
+    // Inviato: resta come fatto fino al giorno dopo, poi sparisce (o lascia il posto alla bozza della settimana nuova).
+    if (draftNow?.status === "draft") return { end: thisEnd, weekly: draftNow, show: true, done: false, late: false };
+    return { end, weekly, show: addDays(end, 1) >= today, done: true, late };
+  }
+  if (weekly?.status === "draft" || any > 0) return { end, weekly, show: true, done: false, late };
+  if (draftNow?.status === "draft") return { end: thisEnd, weekly: draftNow, show: true, done: false, late: false };
+  return { end, weekly: null, show: false, done: false, late };
+};
+const todayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

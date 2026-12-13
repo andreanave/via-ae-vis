@@ -149,13 +149,30 @@ export const previousNote = ({ exercise, workouts, sets, excludeWorkoutId }) => 
   return null;
 };
 
+// RIR con più numeri separati da trattini (Nave 13/12): «0-0» vuol dire RIR 0 nella prima serie e RIR 0 nella seconda,
+// «1-1-0» RIR 1, 1 e poi 0. Restituisce il RIR della serie numero index (da 0); se i numeri sono meno delle serie,
+// le serie in più tengono l'ultimo. Un testo che non è una lista di numeri (es. «RPE 9», «cedimento») resta com'è.
+const RIR_LIST = /^\s*\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)+\s*$/;
+export const rirParts = rir => (RIR_LIST.test(String(rir || "")) ? String(rir).split(/\s*[-–]\s*/).map(x => x.trim()) : null);
+export const rirForSet = (rir, index) => {
+  const parts = rirParts(rir);
+  if (!parts) return rir || "";
+  return parts[Math.min(Math.max(0, index), parts.length - 1)];
+};
+
 // Prescrizione della singola serie: i dettagli per serie, se presenti, sostituiscono i valori generali.
+// Il RIR a trattini si divide per serie: quello della riga conta le serie della riga, quello dell'esercizio tutte.
 export const setTarget = (exercise, index) => {
-  const d = (exercise.set_details || [])[index] || {};
+  const details = exercise.set_details || [];
+  const d = details[index] || {};
+  let inRow = d.rir && d.row != null ? details.slice(0, index).filter(x => x?.row === d.row).length : index;
+  // Un RIR a trattini lungo quanto tutte le serie (es. «1-0» su 1 × 5-7 + 1 × 8-10) vale per l'esercizio intero.
+  const parts = rirParts(d.rir);
+  if (parts && parts.length === Number(exercise.sets) && parts.length > details.filter(x => x?.row === d.row).length) inRow = index;
   return {
     reps: d.reps || exercise.reps || "",
     load: d.load || exercise.load || "",
-    rir: d.rir || exercise.rir || "",
+    rir: d.rir ? rirForSet(d.rir, inRow) : rirForSet(exercise.rir, index),
     tempo: d.tempo || exercise.tempo || "",
     // Approccio della riga, se diverso da quello dell'esercizio (Nave 13/12), davanti alla nota della serie.
     note: [d.approach && d.approach !== exercise.load ? d.approach : "", d.note || ""].filter(Boolean).join(" · "),
