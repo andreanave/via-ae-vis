@@ -25,13 +25,14 @@ export const fitSize = (w, h, max = MAX_SIDE) => {
 };
 
 // File della fotocamera o della galleria -> data URL JPEG pronto per estimate-meal.
-export async function preparePhoto(file) {
+// maxSide più grande per etichette e screenshot, dove contano le scritte piccole.
+export async function preparePhoto(file, { maxSide = MAX_SIDE } = {}) {
   if (!file) throw new Error("Nessuna foto.");
   if (file.type && !ACCEPTED.test(file.type)) throw new Error("Questo file non è una foto. Scegli un'immagine JPEG, PNG o HEIC.");
   if (file.size > 25_000_000) throw new Error("La foto è troppo grande.");
   let img;
   try { img = await decode(file); } catch { throw new Error("Non riesco ad aprire questa foto. Prova con un'altra o descrivi il pasto."); }
-  const { width, height } = fitSize(img.width, img.height);
+  const { width, height } = fitSize(img.width, img.height, maxSide);
   const canvas = document.createElement("canvas");
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext("2d");

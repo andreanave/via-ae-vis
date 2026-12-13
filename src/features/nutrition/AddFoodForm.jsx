@@ -34,6 +34,11 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
   const [scanning, setScanning] = useState(false);
   const onScan = useCallback(code => { setFood(f => ({ ...f, barcode: code })); setScanning(false); }, []);
   const set = (k, v) => setFood(f => ({ ...f, [k]: v }));
+  // Valori trascritti dall'IA dalla foto dell'etichetta: riempiono i campi, la persona li controlla.
+  const fromLabel = useCallback(l => {
+    setValues(v => ({ ...v, ...Object.fromEntries(Object.entries(l.values).filter(([k]) => k !== "kj").map(([k, x]) => [k, toText(x)])) }));
+    setFood(f => ({ ...f, basis: l.basis || f.basis, portion_g: f.portion_g || toText(l.portion_g) }));
+  }, []);
 
   useEffect(() => {
     const q = [food.brand, food.name].join(" ").trim();
@@ -103,7 +108,7 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
           ))}
         </div>
       </div>
-      <LabelPhotoField path={photo} onPath={setPhoto} unreadable={unreadable} onUnreadable={setUnreadable} />
+      <LabelPhotoField path={photo} onPath={setPhoto} unreadable={unreadable} onUnreadable={setUnreadable} onValues={fromLabel} />
       <FoodValuesForm values={values} onChange={setValues} basis={food.basis} />
       <div className="ex-grid label-grid">
         {text("unit_weight_g", "Peso di un pezzo (g)", { inputMode: "decimal" })}

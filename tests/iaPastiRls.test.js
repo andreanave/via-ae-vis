@@ -110,3 +110,50 @@ describe("ia dei pasti: avviso al coach", () => {
     expect(await rows("coach", "select 1 from notifications where title like '%registrato un pasto extra%'")).toHaveLength(2);
   });
 });
+
+describe("ia per etichette e ricette (13/12)", () => {
+  it("spente finché il master non le accende per la persona, con quota separata dai pasti", async () => {
+    expect((await begin("coach", "label", "req-label-01")).reason).toBe("disabled");
+    let [s] = await rows("athlete", "select * from ai_tools_status()");
+    expect(s).toMatchObject({ label_ok: false, recipe_ok: false, used: 0, daily_limit: 20 });
+    await rows("master", `update ai_access set label = true where athlete_id = '${ids.athlete}'`);
+    await rows("master", `insert into ai_access (athlete_id, meal_text, label, recipe) values ('${ids.coach}', false, true, true)`);
+    [s] = await rows("athlete", "select * from ai_tools_status()");
+    expect(s).toMatchObject({ label_ok: true, recipe_ok: false });
+    // L'atleta ha finito i pasti di oggi, ma le etichette hanno la loro quota.
+    expect((await begin("athlete", "text", "req-after-quota")).reason).toBe("quota");
+    const r = await begin("athlete", "label", "req-label-02");
+    expect(r).toMatchObject({ ok: true, used: 1, limit: 20 });
+    await service("select ai_meal_finish($1, 'ok', 'mock', 800, 200, 3000)", [r.id]);
+    expect((await begin("athlete", "recipe", "req-recipe-01")).reason).toBe("disabled");
+    // Il coach non può leggere pasti (meal_text spento) ma può leggere le ricette.
+    expect((await begin("coach", "text", "req-coach-meal")).reason).toBe("disabled");
+    const c = await begin("coach", "recipe", "req-coach-rec");
+    expect(c.ok).toBe(true);
+    await service("select ai_meal_finish($1, 'ok', 'mock', 1500, 600, 6000)", [c.id]);
+  });
+
+  it("con le foto spente si fermano anche etichette e ricette", async () => {
+    await rows("master", "update ai_config set photo_enabled = false");
+    expect((await begin("coach", "recipe", "req-coach-rec2")).reason).toBe("photo_disabled");
+    const [s] = await rows("coach", "select * from ai_tools_status()");
+    expect(s.recipe_ok).toBe(false);
+    await rows("master", "update ai_config set photo_enabled = true");
+  });
+
+  it("l'elenco di chi la usa e i limiti li vede e cambia solo il master", async () => {
+    await expect(rows("coach", "select * from ai_access_list()")).rejects.toThrow(/forbidden/);
+    const list = await rows("master", "select * from ai_access_list()");
+    expect(list.map(r => r.user_id).sort()).toEqual([ids.athlete, ids.coach].sort());
+    expect(list.find(r => r.user_id === ids.coach)).toMatchObject({ label: true, recipe: true, meal_text: false, used_today: 1 });
+    await expect(rows("coach", `update ai_access set recipe = false where athlete_id = '${ids.coach}'`)).resolves.toHaveLength(0);
+    await expect(rows("master", "update ai_config set tools_daily = 500")).rejects.toThrow();
+    await rows("master", "update ai_config set tools_daily = 30");
+    const [s] = await rows("coach", "select * from ai_tools_status()");
+    expect(s.daily_limit).toBe(30);
+  });
+
+  it("tipi sconosciuti rifiutati", async () => {
+    expect((await begin("coach", "video", "req-video-01")).reason).toBe("bad_kind");
+  });
+});
