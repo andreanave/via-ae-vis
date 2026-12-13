@@ -24,10 +24,11 @@
 @keyframes sd-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .side-drawer-list .sd-pages { animation: none; } }
 
-/* ------------------------------------------------ Barra in basso sempre ferma (iPhone, iOS 26) */
-/* Dopo aver chiuso la tastiera iOS 26 sbaglia l'altezza dello schermo e la barra fissa sale e scorre con la pagina.
-   src/lib/keyboard.js misura di quanto è fuori posto e la riporta in fondo (--tab-fix). */
-.tabbar { translate: 0 var(--tab-fix, 0px); }
+/* ------------------------------------------------ Barra in basso sempre ferma (iPhone) */
+/* Nel video di Nave (13/12) la barra si spostava quando la pagina "rimbalza" tirandola oltre l'inizio o la fine:
+   su iPhone il rimbalzo trascina anche gli elementi fissi. Niente rimbalzo della pagina intera: la barra resta
+   in fondo. I fogli, la chat e gli elenchi interni scorrono come prima. */
+html, body { overscroll-behavior-y: none; }
 
 /* Computer: le sedute vanno a capo nella colonna di destra invece di uscire dal bordo. */
 @media (min-width: 1100px) { .pe-work .pe-session-tabs { width: auto; } .pe-work .pe-sessions { overflow: visible; } }
