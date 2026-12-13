@@ -69,7 +69,7 @@ describe("seed dei dati di prova", () => {
   it("crea atleti, check-in, sedute, chat e agenda", async () => {
     await db.exec(SEED);
     const t = await totals();
-    expect(t.athletes).toBe(9);
+    expect(t.athletes).toBe(10);
     expect(t.daily).toBeGreaterThan(5 * 30);
     expect(t.weekly).toBeGreaterThanOrEqual(16);
     expect(t.workouts).toBeGreaterThan(30);
@@ -130,7 +130,7 @@ describe("seed dei dati di prova", () => {
     const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'nave@test.it'`);
     for (const t of ["daily_entries", "weekly_checkins", "workout_logs", "meal_logs"]) expect(await mine(t)).toBe(0);
     // Gli altri atleti tengono la loro copia della scheda vecchia; Toty (10/12) e Pino (13/12) hanno la loro.
-    expect(await count(`select count(*) n from programs where status = 'active'`)).toBe(6);
+    expect(await count(`select count(*) n from programs where status = 'active'`)).toBe(7);
   });
 
   it("Andrea Totaro (toty@test.it): Push / Pull / Lower con la Push che si ripete, esercizi dal catalogo unico", async () => {
@@ -181,6 +181,34 @@ describe("seed dei dati di prova", () => {
     const stacchi = await row("Pull", "Stacchi a gambe semi-tese con bilanciere");
     expect(stacchi.rir).toBe("1-1");
     expect(stacchi.set_details.map(d => d.rir)).toEqual(["1", "1"]);
+  });
+
+  it("Guè Fattore (ruggeatleta@test.it): senza anamnesi, Pull 1 / Push / Lower / Pull 2 con RIR per serie", async () => {
+    const [g] = (await db.query(`select p.full_name, p.nickname, cl.setup_done_at, cl.modules from auth.users u join profiles p on p.id = u.id
+      join care_links cl on cl.athlete_id = u.id where u.email = 'ruggeatleta@test.it'`)).rows;
+    expect(g).toMatchObject({ full_name: "Guè Fattore", nickname: "Guė", modules: ["training", "nutrition", "checkin"] });
+    expect(g.setup_done_at).not.toBeNull();
+    const p = (await db.query(`select p.* from programs p join auth.users u on u.id = p.athlete_id
+      where u.email = 'ruggeatleta@test.it' and p.status = 'active'`)).rows[0];
+    expect(p).toMatchObject({ name: "Pull / Push / Lower / Pull", training_weekdays: [1, 2, 3, 5] });
+    const sessions = (await db.query(`select id, name from program_sessions where program_id = $1 order by position`, [p.id])).rows;
+    const byId = Object.fromEntries(sessions.map(x => [x.id, x.name]));
+    expect(p.rotation.map(id => byId[id])).toEqual(["Pull 1", "Push", "Lower", "Pull 2"]);
+    const n = name => count(`select count(*) n from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = '${p.id}' and s.name = '${name}'`);
+    expect([await n("Pull 1"), await n("Push"), await n("Lower"), await n("Pull 2")]).toEqual([5, 8, 5, 5]);
+    expect(await count(`select count(*) n from session_exercises e left join exercises x on x.id = e.exercise_id
+      join program_sessions s on s.id = e.session_id where s.program_id = '${p.id}' and (x.id is null or x.muscle_group is null)`)).toBe(0);
+    expect(await count(`select count(*) n from (select owner_id, name from exercises group by 1, 2 having count(*) > 1) d`)).toBe(0);
+    const row = async (sess, name) => (await db.query(`select e.* from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = $1 and s.name = $2 and e.name = $3`, [p.id, sess, name])).rows[0];
+    // Un valore di RIR per ogni serie allenante.
+    expect(await count(`select count(*) n from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = '${p.id}' and e.rir <> '' and e.rir not like '%-%' and e.sets > 1`)).toBe(0);
+    expect(await row("Pull 1", "Lat pulldown plate loaded Prime Strength")).toMatchObject({ sets: 3, warmup_sets: 2, rir: "1-1-0", tempo: "3-1-1-1", rest_seconds: 120 });
+    expect((await row("Lower", "Leg-curl machine seduta")).set_details.map(d => [d.reps, d.rir])).toEqual([["7-10", "1"], ["7-10", "0"], ["11-15", "0"]]);
+    expect((await row("Pull 2", "Seated row plate loaded Prime Strength")).set_details.map(d => d.reps)).toEqual(["5-7", "8-10", "8-10"]);
+    expect(await row("Pull 1", "Ab-roller in piedi")).toMatchObject({ bodyweight: true, reps: "MAX" });
   });
 
   it("Andrea Navetta (nave@test.it): toglie lo storico prima del 7/12 e tiene quello di oggi, una volta sola", async () => {

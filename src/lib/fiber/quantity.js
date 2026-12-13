@@ -13,13 +13,14 @@ const UNIT_ALIASES = [
   [/^cucchiain[io]$/i, { unit: "cucchiaino" }],
   [/^cucchia(?:i|io)$/i, { unit: "cucchiaio" }],
   [/^fett[ae]$/i, { unit: "fetta" }],
+  [/^biscott[io]$/i, { unit: "biscotto" }],
   [/^(?:pz|pezz[io])$/i, { unit: "pezzo" }],
   [/^grand[ei]$/i, { unit: "pezzo", size: "grande" }],
   [/^medi[eo]?$/i, { unit: "pezzo", size: "medio" }],
   [/^piccol[eio]$/i, { unit: "pezzo", size: "piccolo" }],
 ];
 
-const UNIT_WORDS = "g|gr|grammi|kg|ml|l|lt|litri?|porzion[ei]|capsul[ae]|compress[ae]|misurin[io]|scoop|cucchiain[io]|cucchia(?:i|io)|fett[ae]|pz|pezz[io]|grand[ei]|medi[eo]?|piccol[eio]";
+const UNIT_WORDS = "g|gr|grammi|kg|ml|l|lt|litri?|porzion[ei]|capsul[ae]|compress[ae]|misurin[io]|scoop|cucchiain[io]|cucchia(?:i|io)|fett[ae]|biscott[io]|pz|pezz[io]|grand[ei]|medi[eo]?|piccol[eio]";
 const TRAILING_QTY = new RegExp(`^(.*?)\\s*(\\d+(?:[.,]\\d+)?)\\s*(${UNIT_WORDS})\\.?$`, "i");
 
 export const toNumber = value => {
