@@ -52,3 +52,13 @@ describe("nei promemoria", () => {
     expect((await q(`select report_missing('${athlete}', '2026-12-13') as n`))[0].n).toBe(2);
   });
 });
+
+describe("con Salute collegata", () => {
+  it("un peso arrivato dopo non sovrascrive la voce saltata", async () => {
+    await q(`insert into health_samples (athlete_id, metric, source, recorded_at, day, value)
+      values ('${athlete}', 'weight', 'apple', '2026-12-13T08:00:00Z', '2026-12-13', 80.5)`);
+    await q(`select health_refresh('${athlete}', '2026-12-13', 'weight')`);
+    const [{ cell }] = await q(`select "values"->'weight' as cell from daily_entries where athlete_id = '${athlete}' and day = '2026-12-13' and moment = 'morning'`);
+    expect(cell).toEqual({ v: null, status: "skipped" });
+  });
+});

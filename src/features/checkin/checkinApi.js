@@ -51,20 +51,23 @@ export const loadDueWeekly = async (athleteId, config, now = new Date()) => {
   const today = todayOf(now);
   const thisEnd = weekEndFor(today, config.weekday);
   const end = dueWeekEnd(today, config.weekday, now.getHours());
-  const [weekly, draftNow, any] = await Promise.all([
+  const [weekly, lastDraft, any] = await Promise.all([
     loadWeekly(athleteId, end),
-    end === thisEnd ? Promise.resolve(null) : loadWeekly(athleteId, thisEnd),
+    // Una bozza lasciata a metà resta da inviare anche se nel frattempo è finita un'altra settimana (revisione Codex 13/12).
+    supabase.from("weekly_checkins").select("*").eq("athlete_id", athleteId).eq("status", "draft").lte("week_end", thisEnd)
+      .order("week_end", { ascending: false }).limit(1).maybeSingle().then(r => r.data || null),
     supabase.from("daily_entries").select("day", { count: "exact", head: true })
       .eq("athlete_id", athleteId).gte("day", addDays(end, -6)).lte("day", end).then(r => r.count || 0),
   ]);
   const late = end < today;
+  const draft = lastDraft && lastDraft.week_end !== end ? { end: lastDraft.week_end, weekly: lastDraft, show: true, done: false, late: lastDraft.week_end < today } : null;
   if (weekly?.status === "confirmed") {
-    // Inviato: resta come fatto fino al giorno dopo, poi sparisce (o lascia il posto alla bozza della settimana nuova).
-    if (draftNow?.status === "draft") return { end: thisEnd, weekly: draftNow, show: true, done: false, late: false };
+    // Inviato: resta come fatto fino al giorno dopo, poi sparisce (o lascia il posto a una bozza ancora da inviare).
+    if (draft) return draft;
     return { end, weekly, show: addDays(end, 1) >= today, done: true, late };
   }
   if (weekly?.status === "draft" || any > 0) return { end, weekly, show: true, done: false, late };
-  if (draftNow?.status === "draft") return { end: thisEnd, weekly: draftNow, show: true, done: false, late: false };
+  if (draft) return draft;
   return { end, weekly: null, show: false, done: false, late };
 };
 const todayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
