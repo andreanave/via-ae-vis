@@ -29,7 +29,8 @@ const MACROS = ["carbs", "protein", "fat", "kcal"];
 const NUM = "(\\d+(?:[.,]\\d+)?)";
 const FOUR_NUMBERS = new RegExp(`^${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM}$`);
 const MEAL_HEADER = new RegExp(`^(?![+]|oppure\\b)(.+?)\\s+${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM}$`, "i");
-const DAY_HEADER = new RegExp(`^([A-Z])\\s+(giorn[io]\\b.*?)(?:\\s+${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM})?$`, "i");
+// "A Giorni di allenamento", ma anche un giorno a sé col nome del giorno della settimana ("D Domenica", Guè 13/12).
+const DAY_HEADER = new RegExp(`^([A-Z])\\s+((?:giorn[io]|lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica)\\b.*?)(?:\\s+${NUM}\\s+${NUM}\\s+${NUM}\\s+${NUM})?$`, "i");
 const MACRO_LABELS = /^carb\s+prot\s+grassi\s+calorie$/i;
 const NOISE = [/^\[pagina \d+\]$/i, /^powered by tcpdf/i];
 const FREQUENCY = /frequenza\s+consumo\s+settimanale\s*:\s*massimo\s+(\d+)\s+volt[ae]\.?/i;
@@ -163,7 +164,8 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
       day = {
         key,
         label: label.charAt(0).toUpperCase() + label.slice(1).toLowerCase(),
-        training: /allenament/i.test(label) ? true : /ripos/i.test(label) ? false : null,
+        // "Giorni di riposo dall'allenamento" (Guè 13/12) è riposo: si guarda prima "ripos".
+        training: /ripos/i.test(label) ? false : /allenament/i.test(label) ? true : null,
         printed: dayMatch[3] ? macrosFrom(dayMatch.slice(3, 7)) : null,
         meals: [],
       };
@@ -224,6 +226,11 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
       if (QTY_ONLY.test(line) && lastComponent?.needsReview && !option.notes.length) {
         option.components[option.components.length - 1] = parseFoodText(`${lastComponent.raw} ${line}`);
         continue;
+      }
+      // Unità andata a capo: "Canestrelli al Riso 3" + "biscotti" (Guè 13/12).
+      if (lastComponent?.needsReview && !option.notes.length && /\d$/.test(lastComponent.raw) && /^[a-zà-ÿ]+$/.test(line)) {
+        const joined = parseFoodText(`${lastComponent.raw} ${line}`);
+        if (!joined.needsReview) { option.components[option.components.length - 1] = joined; continue; }
       }
       // La frequenza può stare in mezzo a una nota ("Peso sgocciolato. Frequenza ...: massimo 2 volte.").
       let text = line;
@@ -322,6 +329,11 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
 // Prodotto – Marca - dose. Con "oppure" segue un prodotto alternativo con la sua dose (Toty 10/12:
 // "Creatina X3 – Nutraff - 3 capsule ... oppure EKFP - Creatina – Nutraff - 3g disciolti ...").
 const parseProduct = text => {
+  // Solo la dose, senza prodotto né marca: "Omega 3: 3 capsule" (Guè 13/12).
+  const onlyDose = text.trim().match(/^(\d+(?:[.,]\d+)?\s*[A-Za-zà-ÿ]+)(?:\s*,\s*(.+))?$/);
+  if (onlyDose && parseQuantity(onlyDose[1])) {
+    return { product: null, brand: null, dose: parseQuantity(onlyDose[1]), instructions: onlyDose[2]?.trim() || null };
+  }
   const [productPart, ...afterDash] = text.split(/\s+–\s+/);
   let product = productPart.trim();
   let brand = null;

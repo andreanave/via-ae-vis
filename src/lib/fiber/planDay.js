@@ -58,7 +58,7 @@ export const withAlternation = (times = {}, supplement, iso, on) => {
 };
 
 // Testo leggibile di una quantità: "150 g", "1 porzione", "3 grandi", "5 capsule".
-const PLURAL = { porzione: "porzioni", capsula: "capsule", compressa: "compresse", fetta: "fette", pezzo: "pezzi",
+const PLURAL = { porzione: "porzioni", capsula: "capsule", compressa: "compresse", fetta: "fette", biscotto: "biscotti", pezzo: "pezzi",
   misurino: "misurini", cucchiaino: "cucchiaini", cucchiaio: "cucchiai" };
 const SIZE_PLURAL = { grande: "grandi", medio: "medi", piccolo: "piccoli" };
 export const formatQty = c => {
