@@ -1,0 +1,27 @@
+/* Modifiche di Nave del 13/12. */
+
+/* ------------------------------------------------------------------ Elenco atleti: filtri e strumenti */
+.athlete-list .seg-scroll {
+  display: flex; gap: 0.35rem; padding: 4px; border-radius: 14px; background: var(--glass-fill); box-shadow: var(--glass-edge);
+  overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap;
+}
+.athlete-list .seg-scroll::-webkit-scrollbar { display: none; }
+.seg-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; padding: 0 0.8rem;
+  border: 0; border-radius: 10px; background: transparent; color: var(--text-2); font: 600 0.85rem var(--font); white-space: nowrap; cursor: pointer;
+}
+.seg-chip .num { font-size: 0.78rem; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.seg-chip[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04); }
+:root[data-theme="dark"] .seg-chip[aria-pressed="true"] { background: rgb(255 255 255 / 0.14); }
+.athlete-list-head.tools-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-start; margin-top: 0.6rem; }
+.athlete-list-head.tools-row .fm-btn { min-height: 36px; font-size: 0.85rem; padding: 0 0.75rem; }
+.athlete-list-head.tools-row .btn.link { margin-left: auto; }
+
+/* ------------------------------------------------------------------ Anteprima «Dall'ultima visita» con la rotella */
+.since-visit-title, .since-visit-empty { position: relative; }
+.since-visit-gear { margin-left: auto; width: 36px; height: 36px; min-height: 36px; color: var(--text-2); }
+.since-visit-title { display: flex; align-items: center; gap: 0.4rem; }
+.since-visit-empty { display: flex; align-items: center; gap: 0.4rem; }
+.since-visit.tiles ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.5rem; }
+.since-visit.tiles li { padding: 0.6rem 0.7rem; border-radius: 12px; background: var(--glass-fill); align-items: flex-start; }
+.coach-view-settings .seg { margin: 0 0.25rem; }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Avatar from "../../ui/Avatar.jsx";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, NotebookPen, Send, SlidersHorizontal, Settings2, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -25,6 +25,9 @@ import { loadPlanAges } from "../../lib/planAge.js";
 import SinceVisitCard from "./SinceVisitCard.jsx";
 import AthletePauseSheet, { PauseBanner, pauseLabel } from "./AthletePause.jsx";
 import ExportPanel from "../export/ExportPanel.jsx";
+import CoachViewSettings from "./CoachViewSettings.jsx";
+import { confirmLeave } from "../../lib/unsavedGuard.jsx";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -55,6 +58,8 @@ export default function AthleteCard() {
   const [intake, setIntake] = useState(null);
   const [intakeVersion, setIntakeVersion] = useState(0);
   const [age, setAge] = useState(null);
+  // Età di dieta e scheda accendibili dal coach (Nave 13/12): a chi non cambia davvero scheda non servono.
+  const [prefs] = useCoachPrefs(actor.id);
   const [params, setParams] = useSearchParams();
   const askedOpen = params.get("apri");
   useEffect(() => { if (askedOpen === "note") setSheet("note"); }, [id, askedOpen]);
@@ -120,7 +125,8 @@ export default function AthleteCard() {
   const sections = SECTIONS.filter(x => !x.module || link.modules.includes(x.module));
   const asked = params.get("sezione");
   const current = sections.find(x => x.key === (ALIASES[asked] || asked))?.key || "report";
-  const open = key => setParams(key === "report" ? {} : { sezione: key }, { replace: true });
+  // Cambiando sezione con una scheda o un modulo non salvati, prima l'avviso (Nave 13/12).
+  const open = async key => (await confirmLeave()) && setParams(key === "report" ? {} : { sezione: key }, { replace: true });
   const hasCheckin = link.modules.includes("checkin");
 
   return (
@@ -133,14 +139,14 @@ export default function AthleteCard() {
           <div className="page-head" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
             <span className="hf-date">{keepTogether(link.modules.map(m => MODULE_LABELS[m]).join(" · "))}</span>
             <h1>{nameWithNickname(athlete.full_name, athlete.nickname) || "Atleta"}</h1>
-            {(age?.diet || age?.program) && (
+            {((prefs.planAgeDiet && age?.diet) || (prefs.planAgeProgram && age?.program)) && (
               <div className="plan-age" aria-label="Da quanto durano dieta e scheda">
-                {age.diet && (
+                {prefs.planAgeDiet && age.diet && (
                   <span className="plan-age-pill" title={`Piano alimentare attivo dal ${age.diet.sinceLabel}`}>
                     <Salad size={14} strokeWidth={1.75} aria-hidden="true" />Stessa dieta {age.diet.long}
                   </span>
                 )}
-                {age.program && (
+                {prefs.planAgeProgram && age.program && (
                   <span className="plan-age-pill" title={`Ultimo cambio di esercizi il ${age.program.sinceLabel}`}>
                     <Dumbbell size={14} strokeWidth={1.75} aria-hidden="true" />Stessi esercizi {age.program.long}
                   </span>
@@ -164,6 +170,7 @@ export default function AthleteCard() {
               { label: "Community", hint: link.community && link.community !== "off" ? LEVEL_LABELS[link.community] : "Spenta", icon: UsersRound, onSelect: () => setSheet("community") },
               ...(link.pause_state ? [] : [{ label: "Pausa o archivia", icon: CirclePause, onSelect: () => setSheet("pause") }]),
               { label: "Esporta in Excel", icon: FileSpreadsheet, onSelect: () => setSheet("export") },
+              { label: "Cosa mostrare", hint: "Anteprima, età di dieta e scheda, storico", icon: Settings2, onSelect: () => setSheet("view") },
               ...(link.telegram_url ? [{ label: "Video su Telegram", icon: Send, onSelect: () => window.open(link.telegram_url, "_blank", "noopener") }] : []),
             ]} />
           </div>
@@ -171,7 +178,7 @@ export default function AthleteCard() {
       </div>
 
       <PauseBanner link={link} readOnly={readOnly} onChanged={p => setLink(l => ({ ...l, ...p }))} />
-      <SinceVisitCard key={id} athleteId={id} professionalId={actor.id} readOnly={readOnly} />
+      <SinceVisitCard key={id} athleteId={id} professionalId={actor.id} readOnly={readOnly} onSettings={() => setSheet("preview")} />
 
       {!link.setup_done_at && (
         <CoachSetup athleteId={id} athleteName={athlete.full_name} athleteNickname={athlete.nickname} link={link} actorId={actor.id} readOnly={readOnly}
@@ -245,6 +252,10 @@ export default function AthleteCard() {
       {/* Nave 11/12: report, sedute, check-in e schede dell'atleta in Excel. */}
       <Sheet open={sheet === "export"} onClose={() => setSheet(null)} title="Esporta in Excel">
         <ExportPanel inSheet mode="athlete" athleteIds={[id]} label={athlete.nickname || athlete.full_name} modules={link.modules} />
+      </Sheet>
+
+      <Sheet open={sheet === "view" || sheet === "preview"} onClose={() => setSheet(null)} title={sheet === "preview" ? "Anteprima dell'atleta" : "Cosa mostrare"}>
+        <CoachViewSettings professionalId={actor.id} readOnly={readOnly} part={sheet === "preview" ? "preview" : "all"} />
       </Sheet>
 
       <Sheet open={sheet === "community"} onClose={() => setSheet(null)} title="Community dello studio">

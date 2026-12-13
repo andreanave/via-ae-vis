@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { CHECKIN_FIELDS, DEFAULT_CONFIG, FIELD_BY_KEY, MOMENT_LABELS, WEEKDAYS, normalizeConfig } from "../../lib/checkinFields.js";
+import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
 
 // Il coach sceglie cosa chiedere all'atleta al mattino, alla sera e a fine settimana, e gestisce i modelli.
 export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) {
@@ -27,6 +28,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
 
   if (!config) return <p className="muted">Caricamento…</p>;
 
+  useUnsavedGuard(!readOnly && state === "dirty", "le domande del report");
   const change = next => { setConfig(next); setState("dirty"); };
   const toggleDaily = (moment, key) => {
     const list = config[moment];

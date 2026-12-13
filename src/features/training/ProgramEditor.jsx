@@ -27,6 +27,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import SwipeRow from "../../ui/SwipeRow.jsx";
 import useReorder from "../../ui/useReorder.js";
 import { keepTogether } from "../../ui/text.js";
+import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
 
 const STATUS = { draft: "Bozza", active: "Attiva", archived: "Archiviata" };
 const LETTERS = "ABCDEFGHIJ";
@@ -103,6 +104,7 @@ export default function ProgramEditor({ embedded = false }) {
   };
   const missing = ex => gym && gymStatus(marks, ex.exercise_id) === "no";
 
+  useUnsavedGuard(!readOnly && state === "dirty", "la scheda");
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
   const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
   const sIndex = draft ? Math.min(si, draft.sessions.length - 1) : 0;

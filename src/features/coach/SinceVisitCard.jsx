@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { CalendarX2, ClipboardCheck, Dumbbell, History, MessageSquareText, Scale, Trophy } from "lucide-react";
+import { CalendarX2, ClipboardCheck, Dumbbell, History, MessageSquareText, Scale, Settings2, Trophy } from "lucide-react";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
+import { DEFAULT_PREVIEW } from "./CoachViewSettings.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { formatDay } from "../../lib/format.js";
 import { addDays } from "../../lib/checkinMath.js";
@@ -30,8 +32,10 @@ async function lastVisit(professionalId, athleteId, record) {
 
 // «Dall'ultima visita» in cima alla scheda dell'atleta (Nave 11/12): record, peso, note, sedute fatte e saltate,
 // check-in arrivati da quando il coach l'ha aperta l'ultima volta. Alla prima visita non compare.
-export default function SinceVisitCard({ athleteId, professionalId, readOnly }) {
+// Personalizzabile (Nave 13/12): la rotella apre le voci da mostrare e lo stile (elenco o riquadri).
+export default function SinceVisitCard({ athleteId, professionalId, readOnly, onSettings }) {
   const [state, setState] = useState(null);
+  const [prefs] = useCoachPrefs(professionalId);
   useEffect(() => {
     let active = true;
     (async () => {
@@ -55,27 +59,37 @@ export default function SinceVisitCard({ athleteId, professionalId, readOnly }) 
     return () => { active = false; };
   }, [athleteId, professionalId, readOnly]);
 
-  if (!state?.news) return null;
+  const style = prefs.previewStyle || "list";
+  if (!state?.news || style === "off") return null;
   const { since, news } = state;
   const when = visitLabel(since);
-  if (news.empty) return <p className="since-visit-empty muted"><History size={15} aria-hidden="true" />Niente di nuovo dall'ultima visita ({when}).</p>;
+  const keys = prefs.previewKeys || DEFAULT_PREVIEW;
+  const on = k => keys.includes(k);
+  const gear = onSettings && (
+    <button type="button" className="icon-btn since-visit-gear" aria-label="Scegli cosa mostrare nell'anteprima" onClick={onSettings}>
+      <Settings2 size={17} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  );
   const rows = [];
-  if (news.done || news.skipped.length) {
+  if (on("sedute") && (news.done || news.skipped.length)) {
     rows.push({ k: "sedute", icon: Dumbbell, text: [news.done ? `${news.done} ${news.done === 1 ? "seduta fatta" : "sedute fatte"}` : "", news.skipped.length ? `${news.skipped.length} ${news.skipped.length === 1 ? "saltata" : "saltate"}` : ""].filter(Boolean).join(" · ") });
   }
-  news.records.forEach((r, i) => rows.push({ k: `r${i}`, icon: Trophy, tone: "good", text: <><strong>Record</strong> {r.name}: {kg(r.load)}{r.reps ? ` × ${r.reps}` : ""} <span className="muted">(prima {kg(r.before)})</span></> }));
-  if (news.weight) {
+  if (on("record")) news.records.forEach((r, i) => rows.push({ k: `r${i}`, icon: Trophy, tone: "good", text: <><strong>Record</strong> {r.name}: {kg(r.load)}{r.reps ? ` × ${r.reps}` : ""} <span className="muted">(prima {kg(r.before)})</span></> }));
+  if (on("peso") && news.weight) {
     const w = news.weight;
     rows.push({ k: "peso", icon: Scale, text: <><strong>Peso</strong> {w.from !== null ? <>{kg(w.from)} → {kg(w.to)} <span className="muted">({signed(w.diff)})</span></> : kg(w.to)}</> });
   }
-  news.skipped.forEach((s, i) => rows.push({ k: `s${i}`, icon: CalendarX2, tone: "warn", text: <><strong>Saltata</strong> {s.name}, {formatDay(s.day)}{s.note ? <> · «{s.note}»</> : ""}</> }));
-  news.notes.slice(0, 3).forEach((n, i) => rows.push({ k: `n${i}`, icon: MessageSquareText, text: <><strong>{n.where}</strong>, {formatDay(n.day)}: «{n.body}»</> }));
-  if (news.notes.length > 3) rows.push({ k: "altre", icon: MessageSquareText, text: <span className="muted">e altre {news.notes.length - 3} note</span> });
-  news.checkins.forEach(d => rows.push({ k: `c${d}`, icon: ClipboardCheck, text: <><strong>Check-in</strong> della settimana al {formatDay(d)}</> }));
+  if (on("saltate")) news.skipped.forEach((s, i) => rows.push({ k: `s${i}`, icon: CalendarX2, tone: "warn", text: <><strong>Saltata</strong> {s.name}, {formatDay(s.day)}{s.note ? <> · «{s.note}»</> : ""}</> }));
+  if (on("note")) news.notes.slice(0, 3).forEach((n, i) => rows.push({ k: `n${i}`, icon: MessageSquareText, text: <><strong>{n.where}</strong>, {formatDay(n.day)}: «{n.body}»</> }));
+  if (on("note") && news.notes.length > 3) rows.push({ k: "altre", icon: MessageSquareText, text: <span className="muted">e altre {news.notes.length - 3} note</span> });
+  if (on("checkin")) news.checkins.forEach(d => rows.push({ k: `c${d}`, icon: ClipboardCheck, text: <><strong>Check-in</strong> della settimana al {formatDay(d)}</> }));
 
+  if (news.empty || rows.length === 0) {
+    return <p className="since-visit-empty muted"><History size={15} aria-hidden="true" />Niente di nuovo dall'ultima visita ({when}).{gear}</p>;
+  }
   return (
-    <section className="hf-card since-visit" aria-labelledby="since-visit-t">
-      <h2 id="since-visit-t" className="since-visit-title"><History size={16} aria-hidden="true" />Dall'ultima visita <span className="muted">· {when}</span></h2>
+    <section className={`hf-card since-visit${style === "tiles" ? " tiles" : ""}`} aria-labelledby="since-visit-t">
+      <h2 id="since-visit-t" className="since-visit-title"><History size={16} aria-hidden="true" />Dall'ultima visita <span className="muted">· {when}</span>{gear}</h2>
       <ul>
         {rows.map(r => {
           const Icon = r.icon;
