@@ -5,13 +5,13 @@ let ctx = null;
 let idleTimer = null;
 let playingUntil = 0; // fino a quando sta suonando la fine recupero
 
-// Sessione audio di iPhone (Safari 17+, navigator.audioSession). Nave 7/12: la musica non va fermata per tutta la
-// seduta, solo mentre suona la fine del recupero.
-// - "ambient" quando il timer è fermo: si mescola con la musica (e segue l'interruttore silenzioso, ma qui non suona).
-// - "playback" solo mentre suona: ferma la musica e si sente anche con il telefono in silenzioso.
-// - "transient" se l'atleta preferisce sentirlo sopra la musica senza fermarla (in silenzioso non si sente).
-// Finito il suono l'AudioContext viene sospeso: iOS rilascia l'audio e la musica può ripartire.
-// Prima (#109) la sessione restava "playback" con l'audio sempre acceso, e la musica si fermava alla prima serie.
+// Sessione audio di iPhone (Safari 17+, navigator.audioSession).
+// - "ambient" quando il timer è fermo: si mescola con la musica.
+// - "transient" solo mentre suona la fine del recupero: il suono va sopra la musica, che si abbassa e torna
+//   come prima appena l'avviso finisce. Nave 14/12: la musica non deve mai fermarsi.
+// Prima (#144) c'era anche "playback", che su iPhone mette in pausa Spotify/Musica: finito il suono Safari non
+// avvisa le altre app di ripartire, quindi la musica restava ferma. Quella modalità è stata tolta.
+// Finito il suono l'AudioContext viene sospeso e la sessione torna "ambient".
 function sessionType(type) {
   try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch { /* non supportato */ }
 }
@@ -73,22 +73,23 @@ export const SOUNDS = [
   { key: "nessuno", label: "Solo vibrazione", notes: [] },
 ];
 const PREFS_KEY = "app.training.sound";
-export const DEFAULT_SOUND = { sound: "campana", long: true, volume: 0.8, vibrate: true, notify: true, pauseMusic: true };
+export const DEFAULT_SOUND = { sound: "campana", long: true, volume: 0.8, vibrate: true, notify: true };
 export const readSoundPrefs = () => { try { return { ...DEFAULT_SOUND, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { ...DEFAULT_SOUND }; } };
 export const writeSoundPrefs = prefs => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* */ } };
 
 // Durata di un suono (per ripeterlo): fine dell'ultima nota.
 const span = notes => Math.max(0, ...notes.map(([t, , d]) => t + d));
 
-export function playSound(key, { long = false, volume = 0.8, pauseMusic = true } = {}) {
+export function playSound(key, { long = false, volume = 0.8 } = {}) {
   const sound = SOUNDS.find(x => x.key === key);
   if (!sound?.notes.length) return;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   if (!ctx) ctx = new AC();
   clearTimeout(idleTimer); idleTimer = null;
-  // Il tipo si cambia prima di far ripartire l'audio: è in quel momento che iOS decide se fermare la musica.
-  sessionType(pauseMusic ? "playback" : "transient");
+  // Il tipo si cambia prima di far ripartire l'audio: è in quel momento che iOS decide cosa fare della musica.
+  // Sempre "transient": la musica resta sotto, abbassata, e torna appena finisce l'avviso.
+  sessionType("transient");
   const go = () => {
     const secs = play(sound, long, volume);
     playingUntil = Date.now() + secs * 1000;

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Sessione audio di iPhone: la musica si ferma solo mentre suona la fine del recupero (Nave 7/12).
+// Sessione audio di iPhone: la musica non si ferma mai, resta sotto il suono di fine recupero (Nave 14/12).
 function fakeAudio() {
   const types = [];
   const session = { _t: "auto", get type() { return this._t; }, set type(v) { this._t = v; types.push(v); } };
@@ -32,25 +32,19 @@ describe("gymSignals: timer e musica", () => {
     expect(session.type).toBe("ambient");
   });
 
-  it("mentre suona ferma la musica, poi torna come prima", async () => {
+  it("mentre suona lascia la musica sotto e poi torna come prima, anche con la vecchia preferenza", async () => {
     const { session, types, AC } = fakeAudio();
     const { unlockAudio, playSound } = await import("../src/lib/gymSignals.js");
     unlockAudio();
     await vi.advanceTimersByTimeAsync(500);
     playSound("campana", { long: false, volume: 0.8, pauseMusic: true });
-    expect(session.type).toBe("playback");
+    expect(session.type).toBe("transient");
+    expect(types).not.toContain("playback");
     await vi.advanceTimersByTimeAsync(100);
     expect(AC.last.state).toBe("running");
     await vi.advanceTimersByTimeAsync(3000);
     expect(AC.last.state).toBe("suspended");
     expect(types.at(-1)).toBe("ambient");
-  });
-
-  it("senza fermare la musica usa un suono breve sopra", async () => {
-    const { session } = fakeAudio();
-    const { playSound } = await import("../src/lib/gymSignals.js");
-    playSound("bip", { pauseMusic: false });
-    expect(session.type).toBe("transient");
   });
 
   it("notifica del recupero in corso: tempo che manca e orario di fine", async () => {
