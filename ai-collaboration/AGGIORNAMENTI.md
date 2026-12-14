@@ -2,6 +2,21 @@
 
 Diario di ciò che entra su `main`, dal più recente. Claude lo aggiorna a ogni gruppo di PR e allinea `ai/review` a `main` nello stesso momento, così il codice da esaminare è sempre quello descritto qui. Per ogni giro di revisione indica lo SHA di `ai/review` che hai letto.
 
+## 2026-12-14: correzioni del 12-14/12, IA, storico della scheda (#195-#213)
+
+`main` @ `185a41a`, allineato su `ai/review` con questo aggiornamento. Diciannove PR in tre giorni: qui le aree, il dettaglio è nelle descrizioni delle PR su GitHub.
+
+| PR | Area | Cosa cambia | Da guardare |
+|---|---|---|---|
+| #202, #205, #206, #208 | IA | Pasto fuori piano ed extra con stima IA (edge function `estimate-meal`); lettura dell'etichetta di un prodotto e della ricetta da uno screenshot (`ai-read`, `_shared/readAi.js`). Fornitore Cloudflare Workers AI, scelto in `_shared/aiProviders.js`. Solo per chi è abilitato in `ai_access`, con quota giornaliera e consumi in `ai_usage` (console del master › IA). Funzioni future segnate «Prossimamente con l'IA» (`src/ui/SoonAi.jsx`). Migrazioni `…20261213100000`, `…110000`, `…120000`. | Cosa esce verso il fornitore (regola 5 di `CLAUDE.md`), quote aggirabili, `ai_meal_begin/finish`, risposte del modello non valide |
+| #195, #196, #198, #210, #211 | Check-in, Report, Nutrizione | Check-in a momenti (Mattino/Fine giornata) con voci saltabili per oggi, Bristol solo la sera, medie con il numero dei valori, settimanale dalla domenica sera finché non è inviato; «Fatto» sul pasto; codice ministeriale degli integratori (Code 32); coda offline di voci, pasti e messaggi (`src/lib/outbox.js`). | `outbox.js` con doppio invio o ordine sbagliato, voce saltata contro dati di Salute (`…20261213210000`) |
+| #201, #203, #213 | Console del coach | Filtri degli atleti, check-in su misura, riepilogo su misura, grafici, editor della scheda; editor delle serie corretto (da-a, modo fermo); **storico delle versioni della scheda** (`program_versions`, RPC `save_program_version`, «Storico modifiche»). Migrazioni `…20261213000300`, `…000400`, `…20261214090000`. | RLS e `security definer` di `program_versions`, diff in `src/lib/programHistory.js` |
+| #212 | Allenamento | Un allenamento non fatto non si recupera per forza: il giorno passato consuma la sua seduta; chi inizia a metà settimana parte dal giorno giusto; «Saltata» con Non recupero / Recupero / Slitta tutto. Migrazione `…20261214080000`. | `src/lib/trainingRotation.js` (startIndex), settimane con override manuali |
+| #197, #199, #204, #207 | Grafica e iPhone | Numero sull'icona attivabile, vetro esteso al resto dell'app, menu laterale a sezioni chiuse, barra in basso ferma senza rimbalzo (scorrimento interno), uscita che pulisce la cache e ricarica l'ultima versione. | Barra in basso con iOS 26, `overscroll` e tastiera; stili sovrapposti in `src/styles/` |
+| #200, #209 | Account di prova | Schede e diete vere degli account di prova (pino@, ruggeatleta@test.it), lettore Fiber esteso ai loro PDF. | Parser Fiber (`src/lib/fiber/`) con formati nuovi |
+
+**Restano manuali:** iPhone reale (Safari e PWA installata), notifiche a schermo bloccato, prova offline in palestra, qualità delle stime IA.
+
 ## 2026-12-12: giorni di allenamento, Stasera per domani, pulsanti fissi (#175-#180) e revisione del 12/12
 
 `main` @ `d56bcb6` (unione #193 delle bozze #181-#192), allineato su `ai/review` con questo aggiornamento. Le PR #181-#192 sono descritte su GitHub.
