@@ -119,6 +119,16 @@ export const DEFAULT_CONFIG = {
 // I giornalieri servono a proporre il valore settimanale.
 // Le voci messe al mattino che ora si chiedono solo la sera (evacuazioni) passano alla fine giornata, in testa.
 const movedToEvening = config => (config.morning || []).filter(k => FIELD_BY_KEY[k] && !FIELD_BY_KEY[k].moments.includes("morning") && FIELD_BY_KEY[k].moments.includes("evening"));
+// Evacuazioni (Nave 14/12): nel settimanale c'erano «Evacuazioni al giorno» e «Evacuazioni (scala di Bristol)».
+// Se la scala c'è (nel giorno o nel settimanale) resta solo lei, al posto delle volte al giorno, e la media della
+// settimana è quella dei tipi di Bristol registrati.
+const weeklyGut = config => {
+  const weekly = (config.weekly || []).filter(w => FIELD_BY_KEY[w.key]);
+  const bristol = ["morning", "evening"].some(m => (config[m] || []).includes("bristol")) || weekly.some(w => w.key === "bristol");
+  if (!bristol) return weekly;
+  const hasBristol = weekly.some(w => w.key === "bristol");
+  return weekly.flatMap(w => (w.key !== "bowel_frequency" ? [w] : hasBristol ? [] : [{ ...w, key: "bristol" }]));
+};
 export const normalizeConfig = (config = {}) => (registerCustom(config.custom), {
   custom: cleanCustom(config.custom),
   // Campi del giorno da compilare per forza (Nave 13/12: «tassativamente la mattina» per un atleta).
@@ -128,6 +138,6 @@ export const normalizeConfig = (config = {}) => (registerCustom(config.custom), 
   },
   morning: (config.morning || []).filter(k => FIELD_BY_KEY[k]?.moments.includes("morning")),
   evening: [...new Set([...movedToEvening(config), ...(config.evening || [])])].filter(k => FIELD_BY_KEY[k]?.moments.includes("evening")),
-  weekly: (config.weekly || []).filter(w => FIELD_BY_KEY[w.key]),
+  weekly: weeklyGut(config),
   weekday: Number.isInteger(config.weekday) ? config.weekday : 0,
 });

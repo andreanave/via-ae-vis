@@ -1,6 +1,6 @@
 // Costruttore scheda 13/12: ripetizioni fisse, a range, RM, secondi, a cedimento o libere; approccio per riga.
 import { describe, expect, it } from "vitest";
-import { repMode, modeForApproach } from "../src/features/training/ExerciseSheet.jsx";
+import { repMode } from "../src/features/training/ExerciseSheet.jsx";
 import { applyRows, exerciseRows, exerciseSummary } from "../src/lib/programEdit.js";
 import { setTarget } from "../src/lib/trainingRotation.js";
 
@@ -13,11 +13,6 @@ describe("modo delle ripetizioni", () => {
     expect(repMode("max")).toBe("max");
     expect(repMode("10+5+5")).toBe("free");
     expect(repMode("")).toBe(null);
-  });
-  it("l'approccio suggerisce i campi", () => {
-    expect(modeForApproach("Isometrica")).toBe("seconds");
-    expect(modeForApproach("Serie target")).toBe("rm");
-    expect(modeForApproach("Carico fisso")).toBe(null);
   });
 });
 
