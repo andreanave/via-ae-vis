@@ -43,16 +43,9 @@ export default function TimerSettings({ open, onClose }) {
             <input type="checkbox" className="ios-switch" checked={prefs.long} onChange={e => update({ long: e.target.checked })} />
           </label>
           <label className="ios-row">
-            <span className="ios-label">Volume</span>
+            <span className="ios-label">Volume<small>Il suono va sopra la musica, che si abbassa e torna appena finisce. Con il telefono in silenzioso non si sente: restano vibrazione e notifica.</small></span>
             <input type="range" min="0.2" max="1" step="0.1" value={prefs.volume} aria-label="Volume"
               onChange={e => update({ volume: Number(e.target.value) })} onPointerUp={() => playSound(prefs.sound, prefs)} style={{ width: "45%" }} />
-          </label>
-          <label className="ios-row">
-            <span className="ios-label">Ferma la musica mentre suona
-              <small>{prefs.pauseMusic ? "La musica si ferma solo per il suono di fine recupero, poi riparte. Si sente anche con il telefono in silenzioso."
-                : "Il suono si sente sopra la musica, senza fermarla. Con il telefono in silenzioso non si sente."}</small>
-            </span>
-            <input type="checkbox" className="ios-switch" checked={prefs.pauseMusic} onChange={e => update({ pauseMusic: e.target.checked })} />
           </label>
           <label className="ios-row">
             <span className="ios-label">Vibrazione<small>Su iPhone solo un piccolo colpo e non sempre: Safari non lascia vibrare le app web</small></span>
