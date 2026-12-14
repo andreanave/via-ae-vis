@@ -21,7 +21,7 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
   const isRest = entry.kind === "rest";
   const [mode, setMode] = useState(isTraining ? (initialMode || "move") : "train");
   const [target, setTarget] = useState(null);
-  const [slide, setSlide] = useState("slide");
+  const [slide, setSlide] = useState("drop");
   const [note, setNote] = useState("");
   const [state, setState] = useState("idle");
   // Nota facoltativa chiusa di base (Nave 12/12: "graficamente molto complesso"): si apre solo se serve.
@@ -56,7 +56,7 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
       else {
         outbox.putWorkout(skippedLog({ id: newId(), athleteId, programId: program.id, day, session: entry.session, note }));
         await sync().catch(() => {});
-        await tell(`Ho saltato ${name} di ${dayLabel(day)}. ${slide === "shift" ? "La settimana slitta di un giorno." : "Le sedute scalano sui prossimi giorni di allenamento."}`, { type: "training_skip", day });
+        await tell(`Ho saltato ${name} di ${dayLabel(day)}. ${slide === "shift" ? "La settimana slitta di un giorno." : slide === "drop" ? "Non la recupero: la settimana resta com'è." : "La recupero: le sedute scalano sui prossimi giorni di allenamento."}`, { type: "training_skip", day });
       }
     });
   };
@@ -115,11 +115,13 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
 
         {mode === "skip" && isTraining && (<>
           <div className="seg day-sheet-seg day-sheet-slide" role="radiogroup" aria-label="Le sedute dopo">
-            {[["slide", "Le sedute scalano"], ["shift", "Slitta la settimana"]].map(([k, l]) => (
+            {[["drop", "Non recupero"], ["slide", "Recupero"], ["shift", "Slitta tutto"]].map(([k, l]) => (
               <button key={k} type="button" role="radio" className="seg-btn" aria-checked={slide === k} aria-selected={slide === k} onClick={() => setSlide(k)}>{l}</button>
             ))}
           </div>
-          <p className="muted hint day-sheet-sub">{slide === "slide" ? `${entry.session?.name || "La seduta"} passa al prossimo giorno di allenamento: i giorni restano quelli.` : "Ogni giorno fa quello che avrebbe fatto il giorno prima."}</p>
+          <p className="muted hint day-sheet-sub">{slide === "drop" ? "Il giorno diventa riposo e la settimana resta com'è: gli altri giorni fanno la loro seduta."
+            : slide === "slide" ? `${entry.session?.name || "La seduta"} passa al prossimo giorno di allenamento: i giorni restano quelli, le sedute scalano.`
+            : "Ogni giorno fa quello che avrebbe fatto il giorno prima."}</p>
           {preview && <DayStrip days={preview} today={today} mark={changed} label="Anteprima della settimana" />}
         </>)}
 
