@@ -95,7 +95,7 @@ describe("palestra dell'atleta", () => {
 });
 
 describe("Nave Test al RS Fitness Club Vercelli", () => {
-  it("la migrazione abbina la palestra e gli esercizi della scheda; dal 14/12 l'attrezzatura è quella vera, senza hack squat", async () => {
+  it("la migrazione abbina la palestra e gli esercizi della scheda; dal 14/12 l'attrezzatura è quella vera e i segni solo dalle schede", async () => {
     const seed = new PGlite();
     await seed.exec(readFileSync("tests/supabaseStub.sql", "utf8"));
     const files = readdirSync("supabase/migrations").sort();
@@ -113,12 +113,14 @@ describe("Nave Test al RS Fitness Club Vercelli", () => {
     const { rows: got } = await seed.query(`select g.name, g.city, e.name ex, ge.available from care_links l join gyms g on g.id = l.gym_id
       join gym_exercises ge on ge.gym_id = g.id join exercises e on e.id = ge.exercise_id order by e.name`);
     expect(got).toEqual([
-      { name: "RS Fitness Club", city: "Vercelli", ex: "Hack squat", available: false },
       { name: "RS Fitness Club", city: "Vercelli", ex: "Panca piana", available: true },
     ]);
     const { rows: eq } = await seed.query("select item from gym_equipment order by item");
     const items = eq.map(r => r.item);
     expect(items).toHaveLength(33);
+    // Il catalogo tiene solo gli esercizi delle schede: l'hack squat del 10/12 non c'è più.
+    const { rows: cat } = await seed.query("select name from exercises order by name");
+    expect(cat).toEqual([{ name: "Panca piana" }]);
     expect(items).toEqual(expect.arrayContaining(["tapis_roulant", "high_row", "seal_row", "crunch_board", "manubri", "sbarra"]));
     expect(items).not.toEqual(expect.arrayContaining(["hack_squat"]));
     expect(items.some(i => ["pectoral", "arm_machine", "parallele", "elastici"].includes(i))).toBe(false);
