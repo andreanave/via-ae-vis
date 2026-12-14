@@ -76,6 +76,8 @@ function useVideoReminders(athleteId, training, planned) {
 
 // Oggi (revisione 6/12, anteprime approvate da Nave): in pochi secondi che giornata mi aspetta.
 // Prossimo appuntamento, la giornata (allenamento e nutrizione) con Cambia giornata, le cose da fare e il Report.
+const weekdayName = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric" });
+
 export default function TodayHome() {
   const actor = useActor();
   const readOnly = actor.assisting;
@@ -93,7 +95,7 @@ export default function TodayHome() {
   const t = a.trainingItem;
   const program = a.training?.program;
   const nextMeal = items.find(i => i.kind === "meal" && !i.done && !i.skipped);
-  const eaten = items.length ? eatenTotals(items) : null;
+  const eaten = items.length ? eatenTotals(items, a.day?.extras || []) : null;
   const rows = a.checkin?.morning?.rows || [];
   const morningSummary = (() => {
     const parts = ["weight", "sleep_hours", "sleep_quality"].map(k => {
@@ -108,7 +110,9 @@ export default function TodayHome() {
   const todo = [
     morning?.enabled && { key: "m", done: morning.done, title: "Mattino", detail: morning.done ? morningSummary : `Peso, sonno · ${morning.answered}/${morning.total}`, to: morning.done ? "/report" : "/report?flusso=mattino" },
     evening?.enabled && { key: "e", done: evening.done, title: "Fine giornata", detail: evening.done ? "Fatto" : `Passi, stress, stanchezza, fame · ${evening.answered}/${evening.total}`, to: evening.done ? "/report" : "/report?flusso=sera" },
-    weekly?.enabled && { key: "w", done: weekly.done, title: "Check settimanale", detail: weekly.done ? "Inviato al coach" : "Le medie sono pronte: controlla e invia", to: "/settimanale" },
+    weekly?.enabled && { key: "w", done: weekly.done, title: "Check settimanale",
+      detail: weekly.done ? "Inviato al coach" : `${weekly.late ? `Settimana fino a ${weekdayName(weekly.end)} · ` : ""}${weekly.draft ? "bozza iniziata, da inviare" : "le medie sono pronte: controlla e invia"}`.replace(/^./, c => c.toUpperCase()),
+      to: weekly.end ? `/settimanale?settimana=${weekly.end}` : "/settimanale" },
   ].filter(Boolean);
   const doneCount = todo.filter(x => x.done).length + tonight.tasks.filter(x => x.done).length;
   const todoTotal = todo.length + tonight.tasks.length;

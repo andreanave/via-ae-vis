@@ -116,5 +116,5 @@ describe("Nave Test al RS Fitness Club Vercelli", () => {
       { name: "RS Fitness Club", city: "Vercelli", ex: "Hack squat", available: true },
       { name: "RS Fitness Club", city: "Vercelli", ex: "Panca piana", available: true },
     ]);
-  });
+  }, 30000); // applica tutte le migrazioni su un database nuovo: su GitHub supera i 5 s di default (14/12)
 });

@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight, SlidersHorizontal, UserRound } from "lucide-react";
+import FilterMenu from "../../ui/FilterMenu.jsx";
+import Sheet from "../../ui/Sheet.jsx";
+import Stepper from "../../ui/Stepper.jsx";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import Band from "../../ui/Band.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, nameWithNickname, todayIso } from "../../lib/format.js";
-import { athleteDigest } from "../../lib/coachDigest.js";
+import { DIGEST_DEFAULTS, athleteDigest } from "../../lib/coachDigest.js";
 import { useCoachAthletes } from "./AthleteList.jsx";
 import ReminderCard from "../reminders/ReminderCard.jsx";
 
@@ -19,6 +23,13 @@ export default function DigestPage() {
   const { athletes } = useCoachAthletes(actor.id);
   const [days, setDays] = useState(7);
   const [data, setData] = useState(undefined);
+  // Su misura (Nave 13/12): un atleta alla volta, variazioni segnate come viste, regole di cosa conta.
+  const [prefs, updatePrefs] = useCoachPrefs(actor.id);
+  const rules = { ...DIGEST_DEFAULTS, ...(prefs.digestRules || {}) };
+  const seen = prefs.digestSeen || {};
+  const [who, setWho] = useState("");
+  const [showSeen, setShowSeen] = useState(false);
+  const [editRules, setEditRules] = useState(false);
   const today = todayIso();
   const since = addDays(today, -days);
 
@@ -36,35 +47,56 @@ export default function DigestPage() {
     ]).then(([m, w, o, e]) => {
       if (!active) return;
       const by = (rows, id) => (rows.data || []).filter(r => r.athlete_id === id);
-      setData(Object.fromEntries(ids.map(id => [id, athleteDigest({ meals: by(m, id), workouts: by(w, id), overrides: by(o, id), entries: by(e, id), since })])));
+      setData(Object.fromEntries(ids.map(id => [id, athleteDigest({ meals: by(m, id), workouts: by(w, id), overrides: by(o, id), entries: by(e, id), since, rules })])));
     }).catch(() => active && setData({}));
     return () => { active = false; };
-  }, [athletes, since]);
+  }, [athletes, since, JSON.stringify(rules)]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const withItems = (athletes || []).filter(a => data?.[a.id]?.length);
-  const quiet = (athletes || []).filter(a => data && !data[a.id]?.length);
+  // Visto fino al giorno X: le variazioni di quei giorni spariscono (si rivedono con «Mostra anche le viste»).
+  const unseen = a => (data?.[a.id] || []).filter(it => showSeen || !seen[a.id] || it.day > seen[a.id]);
+  const pool = (athletes || []).filter(a => !who || a.id === who);
+  const withItems = pool.filter(a => unseen(a).length);
+  const quiet = pool.filter(a => data && !unseen(a).length);
+  const markSeen = (a, on) => {
+    const next = { ...seen };
+    if (on) next[a.id] = today; else delete next[a.id];
+    // Restano solo gli atleti ancora seguiti, così la preferenza non cresce.
+    updatePrefs({ digestSeen: Object.fromEntries(Object.entries(next).filter(([id]) => (athletes || []).some(x => x.id === id))) });
+  };
+  const setRule = patch => updatePrefs({ digestRules: { ...rules, ...patch } });
 
   return (
     <section className="hf-page hf-flow digest">
       <Band eyebrow={`Dal ${formatDay(since)}`} title="Riepilogo variazioni"
-        sub="Solo quello che si discosta dal piano: pasti fuori piano o saltati, sedute saltate, giorni spostati, peso cambiato di almeno 1 kg." />
-      <div className="seg" role="radiogroup" aria-label="Periodo">
-        {[[7, "7 giorni"], [14, "14 giorni"], [30, "30 giorni"]].map(([d, label]) => (
-          <button key={d} type="button" role="radio" className="seg-btn" aria-checked={days === d} aria-selected={days === d} onClick={() => setDays(d)}>{label}</button>
-        ))}
+        sub={`Solo quello che si discosta dal piano: ${[rules.meal && "pasti fuori piano o saltati", rules.workout && "sedute saltate", rules.move && "giorni spostati", rules.weight && `peso cambiato di almeno ${String(rules.weightKg).replace(".", ",")} kg`].filter(Boolean).join(", ") || "niente, hai spento tutte le voci"}.`} />
+      <div className="digest-tools">
+        <div className="seg" role="radiogroup" aria-label="Periodo">
+          {[[7, "7 giorni"], [14, "14 giorni"], [30, "30 giorni"]].map(([d, label]) => (
+            <button key={d} type="button" role="radio" className="seg-btn" aria-checked={days === d} aria-selected={days === d} onClick={() => setDays(d)}>{label}</button>
+          ))}
+        </div>
+        <FilterMenu label="Atleta" icon={UserRound} anyLabel="Tutti gli atleti" value={who} onChange={setWho}
+          options={(athletes || []).map(a => ({ value: a.id, label: nameWithNickname(a.full_name, a.nickname) || "Atleta", count: data?.[a.id]?.length || 0 }))} />
+        <button type="button" className="fm-btn" aria-pressed={showSeen} onClick={() => setShowSeen(v => !v)}>Mostra anche le viste</button>
+        <button type="button" className="fm-btn" onClick={() => setEditRules(true)}><SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />Cosa conta</button>
       </div>
       {data === undefined && <p className="muted">Caricamento…</p>}
       {data && withItems.length === 0 && <div className="notice">Nessuna variazione in questo periodo.</div>}
       {withItems.map(a => (
         <section key={a.id} className="hf-card digest-card" aria-labelledby={`dg-${a.id}`}>
-          <Link to={`/atleti/${a.id}`} className="digest-head">
-            <h2 id={`dg-${a.id}`} className="hf-card-title">{nameWithNickname(a.full_name, a.nickname) || "Atleta"}</h2>
-            <span className="muted num">{data[a.id].length}</span>
-            <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
-          </Link>
+          <div className="digest-head-row">
+            <Link to={`/atleti/${a.id}`} className="digest-head">
+              <h2 id={`dg-${a.id}`} className="hf-card-title">{nameWithNickname(a.full_name, a.nickname) || "Atleta"}</h2>
+              <span className="muted num">{unseen(a).length}</span>
+              <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+            {!actor.assisting && (seen[a.id] && seen[a.id] >= today
+              ? <button type="button" className="btn ghost sm" onClick={() => markSeen(a, false)}>Togli «visto»</button>
+              : <button type="button" className="btn ghost sm" onClick={() => markSeen(a, true)}><Check size={16} strokeWidth={2} aria-hidden="true" />Segna come viste</button>)}
+          </div>
           <ul className="digest-list">
-            {data[a.id].map((it, i) => (
-              <li key={i}><span className={`digest-kind ${it.kind}`}>{KIND_LABEL[it.kind]}</span><span>{it.text}</span><span className="muted num">{formatDay(it.day)}</span></li>
+            {unseen(a).map((it, i) => (
+              <li key={i} className={seen[a.id] && it.day <= seen[a.id] ? "seen" : undefined}><span className={`digest-kind ${it.kind}`}>{KIND_LABEL[it.kind]}</span><span>{it.text}</span><span className="muted num">{formatDay(it.day)}</span></li>
             ))}
           </ul>
         </section>
@@ -73,6 +105,25 @@ export default function DigestPage() {
         <p className="muted hint">Senza variazioni: {quiet.map(a => nameWithNickname(a.full_name, a.nickname)).join(", ")}.</p>
       )}
       <ReminderCard userId={actor.id} professional readOnly={actor.assisting} />
+
+      <Sheet open={editRules} onClose={() => setEditRules(false)} title="Cosa conta nel riepilogo">
+        <div className="ios-form">
+          <p className="muted hint" style={{ margin: "0 0.5rem" }}>Valgono per questa pagina e per la notifica del riepilogo.</p>
+          <ul className="ios-group">
+            {[["meal", "Pasti fuori piano o saltati"], ["workout", "Sedute saltate"], ["move", "Giorni di allenamento spostati"], ["weight", "Peso cambiato"]].map(([k, label]) => (
+              <li key={k}><label className="ios-row"><span className="ios-label">{label}</span>
+                <input type="checkbox" role="switch" className="ios-switch" disabled={actor.assisting} checked={rules[k] !== false} onChange={e => setRule({ [k]: e.target.checked })} />
+              </label></li>
+            ))}
+            {rules.weight !== false && (
+              <li className="ios-row">
+                <span className="ios-label">Da quanti kg in più o in meno</span>
+                <Stepper label="Chili di differenza" min={0.5} max={10} step={0.5} value={rules.weightKg} disabled={actor.assisting} onChange={v => setRule({ weightKg: v === "" ? 1 : v })} />
+              </li>
+            )}
+          </ul>
+        </div>
+      </Sheet>
     </section>
   );
 }

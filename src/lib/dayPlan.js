@@ -149,9 +149,20 @@ export const OTHER_DAY = "@giorno";
 // Al posto dei gruppi del piano valgono quegli alimenti, e i valori sono la loro somma.
 export const COMPOSED = "@composto";
 export const composedOf = choices => (choices?.[COMPOSED]?.items?.length ? choices[COMPOSED] : null);
+// Un alimento può avere i valori già totali (total, pasto fuori piano scritto a mano) invece che per 100 g.
+const TOTAL_KEY = { kcal: "kcal", carbs_g: "carbs", protein_g: "protein", fat_g: "fat" };
 export function composedMacros(composed) {
-  const sum = k => (composed?.items || []).reduce((n, i) => n + ((Number(i.per100?.[k]) || 0) * (Number(i.grams) || 0)) / 100, 0);
+  const sum = k => (composed?.items || []).reduce((n, i) => n + (i.total ? Number(i.total[TOTAL_KEY[k]]) || 0
+    : ((Number(i.per100?.[k]) || 0) * (Number(i.grams) || 0)) / 100), 0);
   return { kcal: Math.round(sum("kcal")), carbs: Math.round(sum("carbs_g")), protein: Math.round(sum("protein_g")), fat: Math.round(sum("fat_g")) };
+}
+// Pasti extra (Nave 13/12): righe del diario con chiave "extra:…", fuori dai pasti del piano, sempre sommati al giorno.
+export const EXTRA_PREFIX = "extra:";
+export function extraMeals(logs = []) {
+  return logs.filter(l => l.kind === "meal" && String(l.item_key || "").startsWith(EXTRA_PREFIX) && l.status !== "skipped" && composedOf(l.choices))
+    .map(l => ({ id: `extra:${l.item_key}`, kind: "extra", log: l, title: l.item_name || "Pasto extra",
+      time: (l.choices[COMPOSED].offPlan?.time || "").match(/^\d{2}:\d{2}$/) ? l.choices[COMPOSED].offPlan.time : "",
+      detail: mealSummary(null, l.choices), macros: composedMacros(composedOf(l.choices)), done: true, logged: true }));
 }
 export function effectiveMeal(content, meal, choices) {
   const from = choices?.[OTHER_DAY];
@@ -276,20 +287,20 @@ export function buildDay({ content = null, date = new Date(), now = date, times:
     for (const k of ["morning", "evening", "weekly"]) {
       if (!checkin[k]?.enabled) continue;
       items.push({ id: `checkin:${k}`, kind: "checkin", time: times[`checkin:${k}`] || CHECKIN_TIMES[k], title: labels[k],
-        detail: "", done: Boolean(checkin[k].done), to: links[k] });
+        detail: "", done: Boolean(checkin[k].done), to: k === "weekly" && checkin.weekly.end ? `${links.weekly}?settimana=${checkin.weekly.end}` : links[k] });
     }
   }
 
-  return { dayType, items: items.sort((a, b) => toMinutes(a.time) - toMinutes(b.time) || a.id.localeCompare(b.id)) };
+  return { dayType, items: items.sort((a, b) => toMinutes(a.time) - toMinutes(b.time) || a.id.localeCompare(b.id)), extras: extraMeals(logs) };
 }
 
 // Totali dei pasti dati per fatti (presunti dopo l'orario o registrati), con sostituzioni e pasto dell'altro giorno;
 // i saltati valgono 0. Unico calcolo per Home e Nutrizione (revisione 5/12 sera). assumed = quanti sono solo presunti.
-export function eatenTotals(items) {
-  const meals = items.filter(i => i.kind === "meal" && i.done && !i.skipped);
+export function eatenTotals(items, extras = []) {
+  const meals = [...items.filter(i => i.kind === "meal" && i.done && !i.skipped), ...extras];
   const sum = k => meals.reduce((n, i) => n + (Number(i.macros?.[k]) || 0), 0);
   return { kcal: sum("kcal"), carbs: sum("carbs"), protein: sum("protein"), fat: sum("fat"),
-    meals: meals.length, assumed: meals.filter(i => !i.logged).length };
+    meals: meals.length - extras.length, extras: extras.length, assumed: meals.filter(i => !i.logged).length };
 }
 
 // Cosa proporre "adesso": la prima cosa non fatta dall'ora corrente (con un'ora di tolleranza all'indietro),

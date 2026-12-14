@@ -63,6 +63,16 @@ describe("promemoria del report", () => {
       ('${ids.athlete}', '2026-12-10', 'morning', '{"weight": {"v": 80.2}}', 'done')`);
     expect((await q(`select report_missing('${ids.athlete}', '2026-12-10') as n`))[0].n).toBe(2);
   });
+  it("le domande del coach contano solo se obbligatorie, anche se a parole", async () => {
+    const [{ config }] = await q(`select config from checkin_settings where athlete_id = '${ids.athlete}'`);
+    const morning = [...(config.morning || []), "c_umore", "day_notes"];
+    await q(`update checkin_settings set config = $1 where athlete_id = '${ids.athlete}'`, [{ ...config, morning }]);
+    expect((await q(`select report_missing('${ids.athlete}', '2026-12-10') as n`))[0].n).toBe(2);
+    await q(`update checkin_settings set config = $1 where athlete_id = '${ids.athlete}'`,
+      [{ ...config, morning, requiredDaily: { morning: ["c_umore", "day_notes"], evening: [] } }]);
+    expect((await q(`select report_missing('${ids.athlete}', '2026-12-10') as n`))[0].n).toBe(4);
+    await q(`update checkin_settings set config = $1 where athlete_id = '${ids.athlete}'`, [config]);
+  });
   it("la sera, mezz'ora prima di dormire, manda il check-out solo a chi ha voci mancanti, una volta sola", async () => {
     await q(`insert into daily_entries (athlete_id, day, moment, "values", status) values
       ('${ids.athlete2}', '2026-12-10', 'morning', '{"weight": {"v": 70}}', 'done')`);

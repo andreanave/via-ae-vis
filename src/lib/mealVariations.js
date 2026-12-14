@@ -2,9 +2,12 @@
 // Scegliere un'alternativa già prevista (la seconda opzione al posto della prima) o dire quale frutto o verdura
 // si è mangiato non è una variazione. Lo sono: pasto saltato, alimento fuori piano, pasto composto da sé,
 // pasto dell'altro tipo di giorno.
-import { COMPOSED, OTHER_DAY } from "./dayPlan.js";
+import { COMPOSED, EXTRA_PREFIX, OTHER_DAY, composedMacros } from "./dayPlan.js";
 
 const customOf = v => (v && typeof v === "object" ? v.custom : null);
+const VIA = { text: "descritto", photo: "da foto", manual: "valori a mano", search: "dal catalogo" };
+const CONF = { high: "alta", medium: "media", low: "bassa" };
+const signed = v => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(Math.round(v))} kcal`;
 const grams = g => (g == null || g === "" ? "" : ` ${String(g).replace(".", ",")} g`);
 
 export function mealVariations(log) {
@@ -15,6 +18,17 @@ export function mealVariations(log) {
   const other = choices[OTHER_DAY];
   if (other) out.push({ kind: "other-day", text: `Fatto il pasto del giorno ${other}` });
   const composed = choices[COMPOSED];
+  // Pasto fuori piano o extra (Nave 13/12): cosa, quanto, da dove vengono i valori e quanto sono attendibili.
+  if (composed?.items?.length && composed.offPlan) {
+    const o = composed.offPlan;
+    const kcal = composedMacros(composed).kcal;
+    const extra = o.mode === "extra" || String(log.item_key || "").startsWith(EXTRA_PREFIX);
+    const how = [VIA[o.via] || "", o.aiUsed ? "stima con l'IA" : "", o.confidence ? `attendibilità ${CONF[o.confidence] || o.confidence}` : "", o.corrected ? "corretto dall'atleta" : ""].filter(Boolean).join(", ");
+    const planned = !extra && Number(o.planned?.kcal) ? ` (piano ${Math.round(o.planned.kcal)} kcal, ${signed(kcal - o.planned.kcal)})` : "";
+    out.push({ kind: extra ? "extra" : "off-plan", kcal, planned: extra ? 0 : Number(o.planned?.kcal) || 0,
+      text: `${extra ? "Pasto extra" : "Fuori piano"}: ${composed.items.map(i => `${i.name}${grams(i.grams)}`).join(", ")} ≈ ${kcal} kcal${planned}${how ? ` · ${how}` : ""}` });
+    return out;
+  }
   if (composed?.items?.length) {
     out.push({ kind: "composed", text: `Composto dall'atleta: ${composed.items.map(i => `${i.name}${grams(i.grams)}`).join(", ")}` });
     return out;
@@ -34,3 +48,14 @@ export function mealVariations(log) {
 export const mealsToReport = logs => (logs || []).filter(l => l.kind === "meal")
   .map(l => ({ log: l, variations: mealVariations(l) }))
   .filter(x => x.variations.length || (x.log.note || "").trim());
+
+// Scostamento stimato di un giorno dovuto ai pasti fuori piano ed extra (per il coach): somma delle differenze
+// rispetto ai pasti sostituiti più gli extra. Gli altri pasti restano quelli del piano (presunti o registrati).
+export function offPlanDay(logs) {
+  let delta = 0, offPlan = 0, extras = 0, estimated = 0;
+  for (const l of logs || []) for (const v of mealVariations(l)) {
+    if (v.kind === "off-plan") { offPlan++; estimated += v.kcal; delta += v.planned ? v.kcal - v.planned : 0; }
+    if (v.kind === "extra") { extras++; estimated += v.kcal; delta += v.kcal; }
+  }
+  return { delta: Math.round(delta), offPlan, extras, estimated: Math.round(estimated) };
+}

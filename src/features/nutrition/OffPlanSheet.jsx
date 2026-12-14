@@ -1,0 +1,392 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftRight, Camera, CircleAlert, ImagePlus, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, X } from "lucide-react";
+import Sheet from "../../ui/Sheet.jsx";
+import { searchFoods } from "../../lib/foodApi.js";
+import { searchOffWithValues } from "../../lib/openFoodFacts.js";
+import { preparePhoto } from "../../lib/mealPhoto.js";
+import {
+  CONFIDENCE_LABEL, SOURCE_LABEL, fromCatalog, fromOff, itemMacros, kcalRange, localParse, missingValues, overallConfidence,
+  requestId as newRequestId, resolveItems, toComposed, totals,
+} from "../../lib/offPlan.js";
+import { aiStatus, estimateMeal, reasonText } from "./offPlanApi.js";
+
+const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
+const fmt = n => new Intl.NumberFormat("it-IT").format(Math.round(n || 0));
+const search = q => searchFoods(q, 10);
+
+// Pasto fuori piano (Nave 13/12): foto, galleria, descrizione o valori a mano → alimenti da controllare → conferma.
+// Niente si registra prima di «Conferma e registra». onConfirm({ mode: "replace" | "extra", composed }).
+// planned: valori del pasto del piano (per lo scostamento). allowReplace: false quando si aggiunge solo un extra.
+export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", planned = null, allowReplace = true, defaultMode = "replace", initial = null, onConfirm }) {
+  const [step, setStep] = useState("start"); // start | loading | review | manual
+  const [status, setStatus] = useState(null);
+  const [text, setText] = useState("");
+  const [photo, setPhoto] = useState(null);
+  const [items, setItems] = useState([]);
+  const [meta, setMeta] = useState({ via: "text", aiUsed: false, modelConfidence: null, readableNote: "" });
+  const [clarifications, setClarifications] = useState([]);
+  const [answers, setAnswers] = useState({});
+  const [mode, setMode] = useState(allowReplace ? defaultMode : "extra");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(null); // null | "new" | key dell'alimento da sostituire
+  const [manual, setManual] = useState({ name: "", kcal: "", carbs: "", protein: "", fat: "" });
+  const [corrected, setCorrected] = useState(false);
+  const request = useRef(null);
+  const confirming = useRef(false);
+  const camera = useRef(null);
+  const gallery = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    aiStatus().then(setStatus).catch(() => setStatus({ enabled: false }));
+    setError(""); setBusy(false); confirming.current = false; setAdding(null);
+    setMode(allowReplace ? (initial?.offPlan?.mode || defaultMode) : "extra");
+    if (initial?.items?.length) {
+      // Correzione di un pasto già registrato: si riparte dalla lista confermata.
+      setItems(initial.items.map((i, n) => ({ ...i, key: `${i.name}-${n}`, quantityLabel: "", alternatives: [] })));
+      setMeta({ via: initial.offPlan?.via || "text", aiUsed: Boolean(initial.offPlan?.aiUsed), modelConfidence: initial.offPlan?.confidence || null, readableNote: "" });
+      setCorrected(true);
+      setStep("review");
+    } else {
+      setItems([]); setText(""); setPhoto(null); setClarifications([]); setAnswers({}); setCorrected(false); setStep("start");
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const aiText = Boolean(status?.text_ok);
+  const aiPhoto = Boolean(status?.photo_ok);
+  const left = status?.daily_limit ? Math.max(0, status.daily_limit - (status.used || 0)) : 0;
+  const sum = useMemo(() => totals(items), [items]);
+  const confidence = useMemo(() => overallConfidence(items, meta.modelConfidence), [items, meta.modelConfidence]);
+  const range = kcalRange(sum.kcal, confidence);
+  const missing = missingValues(items);
+
+  async function pickPhoto(file) {
+    setError("");
+    if (!file) return;
+    try { setPhoto(await preparePhoto(file)); } catch (e) { setError(e.message); }
+  }
+
+  // Con l'IA: testo e/o foto. Senza: lettura locale del testo e ricerca nel catalogo (funziona offline).
+  async function analyze({ withAi = aiText || (photo && aiPhoto), keepAnswers = false } = {}) {
+    setError("");
+    const said = text.trim();
+    if (!said && !photo) { setError("Scrivi cosa hai mangiato o scatta una foto."); return; }
+    setStep("loading");
+    try {
+      if (withAi) {
+        // Lo stesso tentativo (doppio tocco) riusa l'id; un'analisi nuova ne prende uno nuovo.
+        request.current = newRequestId();
+        const list = clarifications.filter(c => answers[c.question]).map(c => ({ question: c.question, answer: answers[c.question] }));
+        const r = await estimateMeal({ requestId: request.current, text: said, images: photo ? [photo] : [], answers: keepAnswers ? list : [] });
+        if (r?.error) {
+          // Niente IA (quota, rete, servizio): si prosegue con la ricerca locale se c'è un testo.
+          if (said) {
+            const local = await resolveItems(localParse(said), search);
+            setItems(local); setMeta({ via: "text", aiUsed: false, modelConfidence: null, readableNote: "" }); setClarifications([]);
+            setError(`${reasonText(r.reason)} Ho cercato gli alimenti nel catalogo: controlla le quantità.`);
+            setStep("review");
+          } else { setError(reasonText(r.reason)); setStep("start"); }
+          if (typeof r.used === "number") setStatus(s => ({ ...s, used: r.used }));
+          return;
+        }
+        setStatus(s => ({ ...s, used: r.used ?? s?.used }));
+        const est = r.estimate;
+        if (!est.readable || !est.items.length) {
+          setError(photo ? "Dalla foto non riesco a capire il pasto. Descrivilo a parole qui sotto." : "Non ho riconosciuto alimenti nel testo. Prova a scriverli separati da virgole.");
+          setStep("start");
+          return;
+        }
+        setItems(await resolveItems(est.items, search));
+        setClarifications(est.clarifications || []);
+        if (!keepAnswers) setAnswers({});
+        setMeta({ via: photo ? "photo" : "text", aiUsed: true, modelConfidence: est.overall_confidence, readableNote: r.simulated ? "Risposta simulata (collaudo)." : "" });
+      } else {
+        const parsed = localParse(said);
+        if (!parsed.length) { setError("Scrivi gli alimenti separati da virgole, per esempio: pizza margherita, coca cola, tiramisù."); setStep("start"); return; }
+        setItems(await resolveItems(parsed, search));
+        setClarifications([]);
+        setMeta({ via: "text", aiUsed: false, modelConfidence: null, readableNote: "" });
+      }
+      setCorrected(false);
+      setStep("review");
+    } catch {
+      setError("Qualcosa non ha funzionato. Riprova, oppure scrivi i valori a mano.");
+      setStep("start");
+    }
+  }
+
+  const update = (key, patch) => { setItems(list => list.map(i => (i.key === key ? { ...i, ...patch } : i))); setCorrected(true); };
+  const remove = key => { setItems(list => list.filter(i => i.key !== key)); setCorrected(true); };
+  const choose = (food, off = false) => {
+    const make = off ? fromOff : fromCatalog;
+    if (adding === "new") setItems(list => [...list, make(food, 100)]);
+    else setItems(list => list.map(i => (i.key === adding ? make(food, i.grams, i) : i)));
+    setCorrected(true); setAdding(null);
+  };
+
+  function saveManual() {
+    const n = k => Math.max(0, Number(String(manual[k]).replace(",", ".")) || 0);
+    if (!n("kcal") && !n("carbs") && !n("protein") && !n("fat")) { setError("Scrivi almeno le calorie."); return; }
+    const kcal = n("kcal") || Math.round(n("carbs") * 4 + n("protein") * 4 + n("fat") * 9);
+    setItems([{ key: `manuale-${Date.now()}`, name: manual.name.trim() || "Pasto fuori piano", grams: 0, total: { kcal, carbs: n("carbs"), protein: n("protein"), fat: n("fat") },
+      source: "manual", confidence: "high", quantitySource: "stated", uncertainties: [], alternatives: [] }]);
+    setMeta({ via: "manual", aiUsed: false, modelConfidence: "high", readableNote: "" });
+    setClarifications([]); setError(""); setStep("review");
+  }
+
+  async function confirm() {
+    if (confirming.current || !items.length) return;
+    if (missing.length) { setError(`Mancano i valori di: ${missing.map(i => i.name).join(", ")}. Scegli la voce del catalogo o toglilo.`); return; }
+    confirming.current = true; setBusy(true); setError("");
+    try {
+      const composed = toComposed(items, { mode, via: meta.via, confidence, aiUsed: meta.aiUsed, corrected, planned: mode === "replace" ? planned : null });
+      await onConfirm({ mode, composed });
+    } catch {
+      setError("Non sono riuscito a registrare il pasto. Controlla la connessione e riprova.");
+      confirming.current = false;
+    }
+    setBusy(false);
+  }
+
+  const title = step === "review" ? "Stima del pasto" : step === "manual" ? "Valori a mano" : allowReplace ? "Pasto fuori piano" : "Pasto extra";
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <div className="stack offplan">
+        {subtitle && <p className="eyebrow offplan-sub">{subtitle}</p>}
+        {error && <div className="notice error" role="alert">{error}</div>}
+
+        {step === "start" && (
+          <>
+            <p className="muted" style={{ margin: 0 }}>Raccontaci cosa hai mangiato{aiPhoto ? " oppure scatta una foto" : ""}. Prima di registrare controlli tu alimenti e quantità.</p>
+            {aiPhoto && (
+              photo ? (
+                <div className="offplan-photo">
+                  <img src={photo} alt="Foto del pasto da analizzare" />
+                  <button type="button" className="icon-btn" aria-label="Togli la foto" onClick={() => setPhoto(null)}><X size={18} strokeWidth={2} /></button>
+                  <small className="muted">La foto serve solo per l'analisi e non viene salvata.</small>
+                </div>
+              ) : (
+                <div className="offplan-photo-btns">
+                  <button type="button" className="btn secondary" onClick={() => camera.current?.click()}><Camera size={20} strokeWidth={1.75} aria-hidden="true" />Scatta una foto</button>
+                  <button type="button" className="btn secondary" onClick={() => gallery.current?.click()}><ImagePlus size={20} strokeWidth={1.75} aria-hidden="true" />Dalla galleria</button>
+                  <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+                  <input ref={gallery} type="file" accept="image/*" hidden onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+                </div>
+              )
+            )}
+            {aiPhoto && !photo && <div className="offplan-or" aria-hidden="true"><span>oppure</span></div>}
+            <label className="offplan-text">
+              <span className="sr-only">Descrivi il pasto</span>
+              <textarea className="input ios-area big" rows={4} maxLength={600} value={text} onChange={e => setText(e.target.value)}
+                placeholder="Es. una pizza margherita, una Coca-Cola e una porzione di tiramisù" />
+            </label>
+            <small className="muted hint">Scrivi le quantità se le sai («riso 80 g crudo», «birra media»). Puoi anche dettare con il microfono della tastiera.</small>
+            <div className="sheet-cta">
+              {aiText || (photo && aiPhoto) ? (
+                <>
+                  <button type="button" className="btn" disabled={busy || (!text.trim() && !photo) || left === 0} onClick={() => analyze()}>
+                    <Sparkles size={18} strokeWidth={2} aria-hidden="true" />Analizza il pasto
+                  </button>
+                  <small className="muted offplan-quota num">{left > 0 ? `Analisi con l'IA rimaste oggi: ${left} di ${status.daily_limit}` : "Analisi con l'IA finite per oggi: usa la ricerca qui sotto."}</small>
+                  {!photo && <button type="button" className="btn secondary" disabled={!text.trim()} onClick={() => analyze({ withAi: false })}><Search size={18} strokeWidth={2} aria-hidden="true" />Cerca negli alimenti, senza IA</button>}
+                </>
+              ) : (
+                <button type="button" className="btn" disabled={!text.trim()} onClick={() => analyze({ withAi: false })}><Search size={18} strokeWidth={2} aria-hidden="true" />Cerca negli alimenti</button>
+              )}
+              <button type="button" className="btn link" onClick={() => { setError(""); setStep("manual"); }}><PenLine size={16} strokeWidth={2} aria-hidden="true" />Inserisci i valori a mano</button>
+            </div>
+          </>
+        )}
+
+        {step === "loading" && (
+          <div className="offplan-loading" role="status" aria-live="polite">
+            <Sparkles size={28} strokeWidth={1.5} aria-hidden="true" />
+            <strong>Analizzo il pasto…</strong>
+            <small className="muted">Riconosco gli alimenti e cerco i valori nel catalogo.</small>
+          </div>
+        )}
+
+        {step === "manual" && (
+          <>
+            <p className="muted" style={{ margin: 0 }}>Se conosci i valori (etichetta, app del ristorante) scrivili qui. Bastano le calorie.</p>
+            <div className="ios-group">
+              <label className="ios-row"><span className="ios-label">Cosa</span>
+                <input className="input" value={manual.name} maxLength={80} placeholder="Pasto fuori piano" onChange={e => setManual(m => ({ ...m, name: e.target.value }))} /></label>
+              {[["kcal", "Calorie", "kcal"], ["carbs", "Carboidrati", "g"], ["protein", "Proteine", "g"], ["fat", "Grassi", "g"]].map(([k, l, u]) => (
+                <label key={k} className="ios-row"><span className="ios-label">{l}</span>
+                  <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="0" max={k === "kcal" ? 6000 : 600}
+                    value={manual[k]} onChange={e => setManual(m => ({ ...m, [k]: e.target.value }))} aria-label={l} /><small>{u}</small></span></label>
+              ))}
+            </div>
+            <div className="sheet-cta">
+              <button type="button" className="btn" onClick={saveManual}>Continua</button>
+              <button type="button" className="btn link" onClick={() => setStep("start")}>Indietro</button>
+            </div>
+          </>
+        )}
+
+        {step === "review" && (
+          <>
+            <section className="hf-card offplan-total" aria-label="Totale del pasto">
+              <div className="offplan-kcal">
+                <span className="num">≈ {fmt(sum.kcal)}</span><small>kcal</small>
+                <span className={`offplan-conf ${confidence}`}>Attendibilità {CONFIDENCE_LABEL[confidence]}</span>
+              </div>
+              {range && <small className="muted num">Probabilmente tra {fmt(range[0])} e {fmt(range[1])} kcal</small>}
+              <div className="day-macros">
+                {MACROS.slice(0, 3).map(([k, l]) => <div key={k}><span className="num">{fmt(sum[k])}</span><small>{l}</small></div>)}
+              </div>
+              {planned?.kcal > 0 && mode === "replace" && (
+                <small className="muted num">Pasto del piano: {fmt(planned.kcal)} kcal · differenza {sum.kcal - planned.kcal >= 0 ? "+" : "−"}{fmt(Math.abs(sum.kcal - planned.kcal))} kcal</small>
+              )}
+              {meta.readableNote && <small className="muted">{meta.readableNote}</small>}
+            </section>
+
+            {clarifications.length > 0 && (
+              <section className="offplan-ask" aria-label="Domande per una stima migliore">
+                <h3 className="ios-header">Per una stima migliore<span className="meal-check-hint">Facoltativo</span></h3>
+                {clarifications.map(c => (
+                  <div key={c.question} className="offplan-q">
+                    <span>{c.question}</span>
+                    <div className="chips" role="group" aria-label={c.question}>
+                      {c.options.map(o => (
+                        <button key={o} type="button" className="chip" aria-pressed={answers[c.question] === o}
+                          onClick={() => setAnswers(a => ({ ...a, [c.question]: a[c.question] === o ? undefined : o }))}>{o}</button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {Object.values(answers).some(Boolean) && (
+                  <button type="button" className="btn secondary" disabled={left === 0} onClick={() => analyze({ withAi: true, keepAnswers: true })}>
+                    <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />Ricalcola con le risposte
+                  </button>
+                )}
+              </section>
+            )}
+
+            <section aria-label="Alimenti del pasto">
+              <h3 className="ios-header">Alimenti<span className="meal-check-hint">Tocca i grammi per correggerli</span></h3>
+              <div className="ios-group" role="list">
+                {items.map(i => {
+                  const m = itemMacros(i);
+                  return (
+                    <div key={i.key} role="listitem" className="ios-row offplan-item">
+                      <span className="meal-food">
+                        <strong>{i.name}</strong>
+                        <small className="muted">
+                          {i.source ? SOURCE_LABEL[i.source] || i.source : "Valori mancanti"}
+                          {i.catalogName && i.catalogName.toLowerCase() !== i.name.toLowerCase() ? ` · ${i.catalogName}` : ""}
+                          {m ? <> · <span className="num">{fmt(m.kcal)} kcal</span></> : null}
+                        </small>
+                        {(i.quantitySource === "standard" || i.uncertainties?.length > 0) && (
+                          <small className="freq-warn">
+                            {[i.quantitySource === "standard" ? "Porzione standard" : i.quantitySource === "estimated" ? "Quantità stimata" : "", ...(i.uncertainties || [])].filter(Boolean).join(" · ")}
+                          </small>
+                        )}
+                        {!i.per100 && !i.total && (
+                          <button type="button" className="btn link offplan-fix" onClick={() => setAdding(i.key)}><CircleAlert size={14} strokeWidth={2} aria-hidden="true" />Scegli la voce del catalogo</button>
+                        )}
+                      </span>
+                      {i.total ? <span className="qty num">{fmt(i.total.kcal)} kcal</span> : (
+                        <span className="offplan-num">
+                          <input className="input grams-input num" type="number" inputMode="numeric" min="0" max="3000" aria-label={`Grammi di ${i.name}`}
+                            value={i.grams} onChange={e => update(i.key, { grams: Math.max(0, Math.min(3000, Number(e.target.value) || 0)), quantitySource: "stated" })} />
+                          <small>g</small>
+                        </span>
+                      )}
+                      <span className="offplan-acts">
+                        {!i.total && <button type="button" className="icon-btn" aria-label={`Sostituisci ${i.name}`} onClick={() => setAdding(i.key)}><ArrowLeftRight size={18} strokeWidth={1.75} /></button>}
+                        <button type="button" className="icon-btn" aria-label={`Togli ${i.name}`} onClick={() => remove(i.key)}><Trash2 size={18} strokeWidth={1.75} /></button>
+                      </span>
+                    </div>
+                  );
+                })}
+                <button type="button" className="ios-row meal-other" onClick={() => setAdding("new")}>
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" /><span>Aggiungi un alimento</span>
+                </button>
+              </div>
+            </section>
+
+            {allowReplace && (
+              <fieldset className="offplan-mode">
+                <legend className="ios-header">Come vuoi registrarlo?</legend>
+                <div className="ios-group">
+                  <label className="ios-row"><input type="radio" name="offplan-mode" checked={mode === "replace"} onChange={() => setMode("replace")} />
+                    <span className="meal-food"><strong>Al posto di «{mealName}»</strong><small className="muted">Il pasto del piano non conta più per oggi</small></span></label>
+                  <label className="ios-row"><input type="radio" name="offplan-mode" checked={mode === "extra"} onChange={() => setMode("extra")} />
+                    <span className="meal-food"><strong>Come pasto extra</strong><small className="muted">Si aggiunge ai pasti del piano</small></span></label>
+                </div>
+              </fieldset>
+            )}
+
+            <p className="muted hint" style={{ margin: 0 }}>
+              {meta.via === "photo" ? "Stima indicativa dalla foto. " : meta.aiUsed ? "Stima indicativa. " : ""}Puoi correggere le quantità prima di confermare. I valori stimati restano nel tuo diario e non entrano nel catalogo.
+            </p>
+            <div className="sheet-cta">
+              <button type="button" className="btn" disabled={busy || !items.length} onClick={confirm}>{busy ? "Registro…" : "Conferma e registra"}</button>
+              <div className="offplan-row">
+                {!initial && <button type="button" className="btn secondary" disabled={busy} onClick={() => { setStep("start"); setError(""); }}><RefreshCw size={16} strokeWidth={2} aria-hidden="true" />Analizza di nuovo</button>}
+                <button type="button" className="btn secondary" disabled={busy} onClick={onClose}>Annulla</button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <Sheet open={adding !== null} onClose={() => setAdding(null)} title={adding === "new" ? "Aggiungi un alimento" : "Scegli la voce giusta"}>
+        {adding !== null && <CatalogPicker start={adding === "new" ? "" : items.find(i => i.key === adding)?.name || ""}
+          alternatives={adding === "new" ? [] : items.find(i => i.key === adding)?.alternatives || []} onPick={choose} onPickOff={f => choose(f, true)} />}
+      </Sheet>
+    </Sheet>
+  );
+}
+
+// Ricerca nel catalogo (anche offline) per aggiungere o sostituire un alimento.
+function CatalogPicker({ start, alternatives, onPick, onPickOff }) {
+  const [q, setQ] = useState(start);
+  const [results, setResults] = useState(null);
+  const [off, setOff] = useState({ state: "", items: [] });
+  useEffect(() => {
+    if (q.trim().length < 2) { setResults(null); return undefined; }
+    let active = true;
+    const t = setTimeout(() => searchFoods(q.trim(), 12).then(r => active && setResults((r || []).filter(f => f.kcal !== null))).catch(() => active && setResults([])), 250);
+    return () => { active = false; clearTimeout(t); };
+  }, [q]);
+  // Prodotti di marca che il catalogo non ha (es. biscotti Misura Protein): Open Food Facts, con i valori dell'etichetta.
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 3 || (typeof navigator !== "undefined" && navigator.onLine === false)) { setOff({ state: "", items: [] }); return undefined; }
+    let active = true;
+    setOff({ state: "loading", items: [] });
+    const t = setTimeout(() => searchOffWithValues(text)
+      .then(r => active && setOff({ state: "", items: r.items || [] }))
+      .catch(() => active && setOff({ state: "error", items: [] })), 700);
+    return () => { active = false; clearTimeout(t); };
+  }, [q]);
+  const list = results || alternatives;
+  const known = new Set((list || []).map(f => f.barcode).filter(Boolean));
+  const offItems = off.items.filter(h => !known.has(h.code));
+  return (
+    <div className="stack">
+      <input className="input ios-search-input" type="search" placeholder="Cerca un alimento o una marca" aria-label="Cerca un alimento" value={q} onChange={e => setQ(e.target.value)} />
+      {(list?.length > 0 || offItems.length > 0) && (
+        <ul className="sub-list" aria-label="Risultati">
+          {(list || []).map(f => (
+            <li key={f.id}><button type="button" onClick={() => onPick(f)}>
+              <span className="line"><span>{[f.name, f.brand].filter(Boolean).join(" · ")}</span><span className="qty num">{Math.round(f.kcal)} kcal/100 g</span></span>
+            </button></li>
+          ))}
+          {offItems.map(h => (
+            <li key={`off-${h.code}`}><button type="button" onClick={() => onPickOff(h)}>
+              <span className="line"><span>{[h.name, h.brand].filter(Boolean).join(" · ")}<small className="muted"> · Open Food Facts</small></span>
+                <span className="qty num">{Math.round(h.prefill.values.kcal)} kcal/100 g</span></span>
+            </button></li>
+          ))}
+        </ul>
+      )}
+      {off.state === "loading" && <p className="muted">Cerco anche tra i prodotti di marca…</p>}
+      {results && !list?.length && !offItems.length && off.state !== "loading" && <p className="muted">Nessun risultato: prova un altro nome o la marca.</p>}
+    </div>
+  );
+}

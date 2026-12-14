@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { FileUp, MessageSquareText } from "lucide-react";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { formatDay } from "../../lib/format.js";
 import DietNotes from "./DietNotes.jsx";
 import MealDiary from "./MealDiary.jsx";
 import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
 import { countCoachAlternatives } from "../../lib/planEdit.js";
+import { SoonAiButton } from "../../ui/SoonAi.jsx";
 import { activatePlan, deleteDraft, duplicatePlan, listPlans, pdfUrl, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
 
 const STATUS = { draft: "Bozza", active: "Attivo", archived: "Archiviato" };
@@ -21,7 +23,11 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   const [diet, setDiet] = useState(null);
   // Nota per l'atleta sul cambio di dieta (Nave 11/12): si apre dopo l'attivazione, o dal piano attivo.
   const [noteFor, setNoteFor] = useState(null);
+  // Nota sul cambio di dieta solo se il coach usa i cambi di dieta (Nave 13/12).
+  const [prefs] = useCoachPrefs(actorId);
   const fileRef = useRef(null);
+  const [showArchive, setShowArchive] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(null);
 
   const reload = () => listPlans(athleteId).then(setPlans).catch(() => setError("Non riesco a caricare i piani."));
   useEffect(() => { reload(); }, [athleteId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -123,35 +129,50 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
           <button type="button" className="btn secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
             <FileUp strokeWidth={1.5} aria-hidden="true" />{busy ? "Lettura…" : "Importa PDF Fiber"}
           </button>
+          <SoonAiButton icon={FileUp}>Piani in PDF non Fiber</SoonAiButton>
         </div>
       )}
       {error && <p className="notice error" role="alert">{error}</p>}
       {plans === null ? <p className="muted">Caricamento…</p> : plans.length === 0 ? (
         <p className="muted">Nessun piano alimentare. Importa il PDF esportato da Fiber.</p>
       ) : (
-        <ul className="list">
-          {plans.map(p => (
-            <li key={p.id} className="row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-              <button type="button" className="btn ghost" style={{ flex: 1, justifyContent: "flex-start", textAlign: "left" }}
-                aria-expanded={openId === p.id} onClick={() => setOpenId(openId === p.id ? null : p.id)}>
-                <span>{p.title} · v{p.version}{p.valid_from ? ` · dal ${formatDay(p.valid_from)}` : ""}</span>
-              </button>
-              <span className="badge">{STATUS[p.status]}</span>
-              {p.source_path && <button type="button" className="btn ghost" onClick={() => openPdf(p.source_path)}>PDF</button>}
-              {!readOnly && p.status === "active" && (
-                <button type="button" className="btn ghost" onClick={() => setNoteFor(p.id)}>
-                  <MessageSquareText size={16} strokeWidth={1.5} aria-hidden="true" />Nota sul cambio
+        <>
+          <ul className="plan-cards">
+            {plans.filter(p => p.status !== "archived" || showArchive).map(p => (
+              <li key={p.id} className={`plan-card ${p.status}${openId === p.id ? " open" : ""}`}>
+                <button type="button" className="plan-card-main" aria-expanded={openId === p.id} onClick={() => setOpenId(openId === p.id ? null : p.id)}>
+                  <span className="plan-card-title">{p.title}<small>v{p.version}{p.valid_from ? ` · dal ${formatDay(p.valid_from)}` : ""}</small></span>
+                  <span className={`status-chip ${p.status}`}>{STATUS[p.status]}</span>
                 </button>
-              )}
-              {!readOnly && p.status === "draft" && (
-                <>
-                  <button type="button" className="btn" disabled={busy} onClick={() => run(() => activatePlan(p.id)).then(ok => ok && setNoteFor(p.id))}>Attiva</button>
-                  <button type="button" className="btn ghost" disabled={busy} onClick={() => run(() => deleteDraft(p))}>Elimina</button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+                <div className="plan-card-actions">
+                  {p.source_path && <button type="button" className="btn ghost sm" onClick={() => openPdf(p.source_path)}>PDF</button>}
+                  {!readOnly && prefs.planChangesDiet && p.status === "active" && (
+                    <button type="button" className="btn ghost sm" onClick={() => setNoteFor(p.id)}>
+                      <MessageSquareText size={16} strokeWidth={1.5} aria-hidden="true" />Nota sul cambio
+                    </button>
+                  )}
+                  {!readOnly && p.status === "draft" && (
+                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlan(p.id)).then(ok => ok && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
+                  )}
+                  {/* Bozze e piani archiviati si eliminano (Nave 13/12), con conferma al secondo tocco. */}
+                  {!readOnly && p.status !== "active" && (confirmDel === p.id ? (
+                    <>
+                      <button type="button" className="btn sm danger" disabled={busy} onClick={() => run(() => deleteDraft(p, plans)).then(() => setConfirmDel(null))}>Elimina davvero</button>
+                      <button type="button" className="btn ghost sm" onClick={() => setConfirmDel(null)}>Annulla</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setConfirmDel(p.id)}>Elimina</button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {plans.some(p => p.status === "archived") && (
+            <button type="button" className="btn link" onClick={() => setShowArchive(v => !v)}>
+              {showArchive ? "Nascondi l'archivio" : `Archivio · ${plans.filter(p => p.status === "archived").length} ${plans.filter(p => p.status === "archived").length === 1 ? "piano" : "piani"}`}
+            </button>
+          )}
+        </>
       )}
       {open && (
         <>

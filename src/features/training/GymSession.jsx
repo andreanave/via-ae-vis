@@ -1,3 +1,4 @@
+import { scrollToY } from "../../lib/scroller.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
@@ -265,7 +266,7 @@ export default function GymSession() {
   const firstOpen = blocks.findIndex(b => !blockDone(b));
   const current = step ?? (firstOpen === -1 ? blocks.length : firstOpen);
   const block = blocks[current];
-  const goTo = i => { setStep(i); setConfirmEnd(false); window.scrollTo({ top: 0 }); };
+  const goTo = i => { setStep(i); setConfirmEnd(false); scrollToY(0); };
   // Prossima serie da registrare: nei jump set si alterna, serie 1 di A1, serie 1 di A2, poi serie 2...
   const nextSet = block && (() => {
     // Prima i riscaldamenti aggiunti e non ancora fatti.

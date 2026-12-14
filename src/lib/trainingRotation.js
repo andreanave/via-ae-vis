@@ -45,6 +45,12 @@ export const nextSessionIndex = (sessions, logs, programOrId) => {
     if (i === -1) return done.length % list.length;
     candidates = [i];
   }
+  // Settimana fissa: una seduta ripetuta si riconosce dal giorno in cui è stata fatta (Push di giovedì = quella del giovedì).
+  const week = candidates.length > 1 ? fixedWeek(program, list) : null;
+  if (week) {
+    const same = candidates.filter(c => week[c] === weekdayOf(last.performed_on));
+    if (same.length) candidates = same;
+  }
   for (let k = 1; candidates.length > 1 && k < done.length; k++) {
     const prev = done[done.length - 1 - k];
     const narrowed = candidates.filter(c => sameSession(list[(c - k + list.length * k) % list.length], prev));
@@ -54,27 +60,52 @@ export const nextSessionIndex = (sessions, logs, programOrId) => {
   return (candidates[0] + 1) % list.length;
 };
 
-// Senza sedute fatte la rotazione parte dal giorno della settimana (Nave 11/12, Toty: lun Push, mar Pull 1,
-// gio Push, ven Pull 2, sab Lower). Se le sedute della rotazione sono tante quanti i giorni della scheda,
-// il primo giorno di allenamento da "day" in poi prende la seduta del suo posto nella settimana (lunedì per primo);
-// altrimenti si parte dalla prima. Con sedute fatte decide lo storico, come prima.
+// Il giorno è stato segnato come saltato senza recupero (Nave 14/12): è riposo, ma la sua seduta si perde.
+const skipRow = (day, overrides) => overrides.find(o => o.day === day && o.source === "skip");
+
+// Settimana fissa: ogni giorno della scheda ha la sua seduta (tante sedute nella rotazione quanti i giorni, lunedì per primo).
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
+const fixedWeek = (program, list) => {
+  const week = MON_FIRST.filter(d => (program?.training_weekdays || []).includes(d));
+  return list.length && list.length === week.length ? week : null;
+};
+
+// Un giorno passato "consuma" la sua seduta se era di allenamento e non c'è niente nel registro (Nave 14/12, Toty:
+// sabato non ha fatto Lower e lunedì l'app gli proponeva Lower, con tutta la settimana traslata). Un allenamento non fatto
+// non si recupera per forza: la seduta di quel giorno si perde e la settimana resta com'è. Per recuperarla l'atleta la
+// segna come saltata con "La recupero" (il giorno diventa riposo e la seduta passa al prossimo), oppure la fa in un altro giorno.
+const consumesSlot = (day, program, logs, overrides) => {
+  if (skipRow(day, overrides)) return true;
+  if (logs.some(l => l.performed_on === day && (l.status === "done" || l.status === "skipped"))) return false;
+  return isTrainingDay(day, program.training_weekdays, overrides);
+};
+
+// Indice della seduta del giorno "day". Senza sedute fatte, con la settimana fissa, si parte dal giorno della settimana
+// (Toty 11/12, e chi comincia a usare l'app a metà settimana); altrimenti dalla prima. Con sedute fatte decide lo storico,
+// più i giorni di allenamento passati da allora senza seduta, che non si recuperano.
+const MAX_GAP = 120;
 export const startIndex = ({ day, program, sessions, logs, overrides = [] }) => {
   const i = nextSessionIndex(sessions || [], logs, program);
-  if (i <= 0 && day && program) {
-    const done = logs.some(l => l.status === "done" && (!program.id || l.program_id === program.id));
-    const list = rotationSlots(sessions, program);
-    const week = MON_FIRST.filter(d => (program.training_weekdays || []).includes(d));
-    if (!done && list.length && list.length === week.length) {
-      for (let n = 0; n < 14; n++) {
-        const d = addDays(day, n);
-        if (!isTrainingDay(d, program.training_weekdays, overrides)) continue;
-        const k = week.indexOf(weekdayOf(d));
-        return k === -1 ? 0 : k;
-      }
+  if (i === -1 || !day || !program) return i;
+  const list = rotationSlots(sessions, program);
+  const done = doneLogs(logs.filter(l => !program.id || l.program_id === program.id));
+  if (!done.length) {
+    const week = fixedWeek(program, list);
+    if (!week) return i;
+    for (let n = 0; n < 14; n++) {
+      const d = addDays(day, n);
+      if (!isTrainingDay(d, program.training_weekdays, overrides) && !skipRow(d, overrides)) continue;
+      const k = week.indexOf(weekdayOf(d));
+      return k === -1 ? 0 : k;
     }
+    return i;
   }
-  return i;
+  let k = i;
+  let d = addDays(done[done.length - 1].performed_on, 1);
+  for (let n = 0; d < day && n < MAX_GAP; n++, d = addDays(d, 1)) {
+    if (consumesSlot(d, program, logs, overrides)) k = (k + 1) % list.length;
+  }
+  return k;
 };
 
 export const nextSession = (sessions, logs, programOrId, { day = null, overrides = [] } = {}) => {
@@ -84,7 +115,7 @@ export const nextSession = (sessions, logs, programOrId, { day = null, overrides
 };
 
 // Cosa propone l'app per un giorno: riprendere una seduta aperta, allenarsi o riposare.
-export const planForDay = ({ day, program, sessions, logs, overrides }) => {
+export const planForDay = ({ day, program, sessions, logs, overrides = [] }) => {
   if (!program || !sessions?.length) return { kind: "none" };
   const today = logs.filter(l => l.performed_on === day);
   const open = today.find(l => l.status === "in_progress");
@@ -99,7 +130,7 @@ export const planForDay = ({ day, program, sessions, logs, overrides }) => {
 };
 
 // Calendario dei prossimi giorni: ogni giorno di allenamento riceve la seduta successiva della rotazione.
-export const upcomingDays = ({ from, days = 14, program, sessions, logs, overrides }) => {
+export const upcomingDays = ({ from, days = 14, program, sessions, logs, overrides = [] }) => {
   const list = rotationSlots(sessions, program);
   if (!program || !list.length) return [];
   let i = startIndex({ day: from, program, sessions, logs, overrides });
@@ -108,11 +139,19 @@ export const upcomingDays = ({ from, days = 14, program, sessions, logs, overrid
     const day = addDays(from, n);
     const doneToday = logs.find(l => l.performed_on === day && l.status === "done");
     if (doneToday) { out.push({ day, kind: "done", session: list.find(s => s.id === doneToday.session_id) || null }); continue; }
-    if (logs.some(l => l.performed_on === day && l.status === "skipped")) { out.push({ day, kind: "skipped" }); continue; }
+    if (logs.some(l => l.performed_on === day && l.status === "skipped")) {
+      // Saltata senza recupero: la sua seduta si perde e i giorni dopo fanno la loro.
+      if (skipRow(day, overrides)) i = (i + 1) % list.length;
+      out.push({ day, kind: "skipped" });
+      continue;
+    }
     if (isTrainingDay(day, program.training_weekdays, overrides)) {
       out.push({ day, kind: "training", session: list[i] });
       i = (i + 1) % list.length;
-    } else out.push({ day, kind: "rest" });
+    } else {
+      if (skipRow(day, overrides)) i = (i + 1) % list.length;
+      out.push({ day, kind: "rest" });
+    }
   }
   return out;
 };
@@ -149,15 +188,34 @@ export const previousNote = ({ exercise, workouts, sets, excludeWorkoutId }) => 
   return null;
 };
 
+// RIR con più numeri separati da trattini (Nave 13/12): «0-0» vuol dire RIR 0 nella prima serie e RIR 0 nella seconda,
+// «1-1-0» RIR 1, 1 e poi 0. Restituisce il RIR della serie numero index (da 0); se i numeri sono meno delle serie,
+// le serie in più tengono l'ultimo. Un testo che non è una lista di numeri (es. «RPE 9», «cedimento») resta com'è.
+const RIR_LIST = /^\s*\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)+\s*$/;
+export const rirParts = rir => (RIR_LIST.test(String(rir || "")) ? String(rir).split(/\s*[-–]\s*/).map(x => x.trim()) : null);
+export const rirForSet = (rir, index) => {
+  const parts = rirParts(rir);
+  if (!parts) return rir || "";
+  return parts[Math.min(Math.max(0, index), parts.length - 1)];
+};
+
 // Prescrizione della singola serie: i dettagli per serie, se presenti, sostituiscono i valori generali.
+// Il RIR a trattini si divide per serie: quello della riga conta le serie della riga, quello dell'esercizio tutte.
 export const setTarget = (exercise, index) => {
-  const d = (exercise.set_details || [])[index] || {};
+  const details = exercise.set_details || [];
+  const d = details[index] || {};
+  let inRow = d.rir && d.row != null ? details.slice(0, index).filter(x => x?.row === d.row).length : index;
+  // Un RIR a trattini lungo quanto tutte le serie (es. «1-0» su 1 × 5-7 + 1 × 8-10) vale per l'esercizio intero.
+  const parts = rirParts(d.rir);
+  if (parts && parts.length === Number(exercise.sets) && parts.length > details.filter(x => x?.row === d.row).length) inRow = index;
   return {
     reps: d.reps || exercise.reps || "",
     load: d.load || exercise.load || "",
-    rir: d.rir || exercise.rir || "",
+    rir: d.rir ? rirForSet(d.rir, inRow) : rirForSet(exercise.rir, index),
     tempo: d.tempo || exercise.tempo || "",
-    note: d.note || "",
+    // Approccio della riga, se diverso da quello dell'esercizio (Nave 13/12), davanti alla nota della serie.
+    note: [d.approach && d.approach !== exercise.load ? d.approach : "", d.note || ""].filter(Boolean).join(" · "),
+    approach: d.approach || exercise.load || "",
   };
 };
 

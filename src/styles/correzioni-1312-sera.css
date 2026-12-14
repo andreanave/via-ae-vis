@@ -1,0 +1,45 @@
+/* Correzioni del 13/12 sera (Nave): barra ferma su iPhone, integratori, voci saltate, RIR per serie. Ultimo import. */
+
+/* ------------------------------------------------ Barra in basso ferma (app installata su iPhone) */
+/* src/lib/scroller.js mette inner-scroll su <html>: la pagina intera non scorre, scorre solo .shell.
+   Su iOS 26 gli elementi fissi si spostano quando scorre la pagina intera (dopo la tastiera, nel rimbalzo):
+   con la pagina ferma la barra non ha più niente che la trascini. Le pagine fuori dall'app (accesso) non cambiano. */
+html.inner-scroll:has(.shell), html.inner-scroll:has(.shell) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html.inner-scroll .shell {
+  position: fixed; inset: 0; min-height: 0;
+  overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
+}
+html.inner-scroll.sheet-open .shell { overflow: hidden; }
+
+/* ------------------------------------------------ Integrazione (foglio dal piano) */
+.supp-sheet .supp-block { overflow: hidden; }
+.supp-sheet .supp-head { padding-top: 0.85rem; padding-bottom: 0.75rem; }
+.supp-sheet .supp-head strong { font-size: 1.02rem; letter-spacing: -0.01em; }
+.supp-sheet .supp-split-row { gap: 0.45rem; padding-top: 0.7rem; padding-bottom: 0.8rem; }
+.supp-sheet .supp-split.seg { padding: 3px; gap: 3px; grid-auto-columns: minmax(max-content, 1fr); }
+.supp-sheet .supp-split.seg .seg-btn { min-height: 40px; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; }
+.supp-sheet .supp-split.seg .seg-btn[aria-checked="true"] { font-weight: 600; }
+/* Orario: su iPhone il campo ora metteva il testo in alto a sinistra in una casella più alta del resto. */
+.supp-sheet input.supp-time {
+  -webkit-appearance: none; appearance: none;
+  box-sizing: border-box; width: 7.25rem; height: 44px; min-height: 44px; margin: 0;
+  padding: 0 0.6rem; line-height: 44px; text-align: center;
+  font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.supp-sheet input.supp-time::-webkit-date-and-time-value { text-align: center; margin: 0; min-height: 0; line-height: 44px; }
+.supp-sheet input.supp-time::-webkit-datetime-edit { padding: 0; }
+.supp-sheet .supp-row { grid-template-columns: 7.25rem minmax(0, 1fr) 44px; min-height: 64px; gap: 0.85rem; }
+.supp-sheet .supp-row .ios-label { font-size: 0.98rem; }
+.supp-sheet .supp-row .btn.sm { padding-inline: 0.75rem; }
+.supp-sheet .supp-row:has(.btn.sm) { grid-template-columns: 7.25rem minmax(0, 1fr) auto; }
+.supp-sheet .supp-block > .supp-reset {
+  display: flex; align-items: center; justify-content: flex-start; width: 100%;
+  min-height: 48px; border: 0; background: none; font: inherit; font-size: 0.92rem; font-weight: 500; text-align: left; cursor: pointer;
+}
+
+/* ------------------------------------------------ Report: voce saltata oggi */
+.day-field-sheet .skip-note { font-size: 0.88rem; }
+
+/* ------------------------------------------------ Scheda: RIR serie per serie */
+.rir-split { min-height: 0; padding-top: 0.45rem; padding-bottom: 0.55rem; font-size: 0.82rem; line-height: 1.45; }
+html.inner-scroll .shell > * { flex-shrink: 0; }

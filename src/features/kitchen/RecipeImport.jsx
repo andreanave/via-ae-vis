@@ -1,7 +1,10 @@
 // "Compila da link o testo" (Nave 10/12): link di un blog o di YouTube, oppure la didascalia copiata da TikTok e Instagram.
-// Nessuna IA: regole fisse leggono ingredienti, dosi e passaggi; il risultato va nell'editor come bozza da controllare.
+// Regole fisse leggono ingredienti, dosi e passaggi; il risultato va nell'editor come bozza da controllare.
+// Da uno screenshot (Nave 13/12): l'IA trascrive la ricetta dalle immagini, solo se attiva per l'account (ai_access.recipe).
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, ClipboardPaste, FileText, Link2, Video } from "lucide-react";
+import { ChevronRight, ClipboardPaste, FileText, ImageIcon, Link2, Video } from "lucide-react";
+import { SoonAiRow } from "../../ui/SoonAi.jsx";
+import { aiReadReason, aiToolsStatus, readWithAi } from "../../lib/aiRead.js";
 import { matchIngredients, parseRecipeText, readLink, recipesFromPdf, SOURCE_LABELS, splitInput } from "../../lib/recipeImport.js";
 
 const shownBook = (book, q) => {
@@ -17,6 +20,9 @@ export default function RecipeImport({ initialText = "", onDraft }) {
   const [book, setBook] = useState(null); // ricette trovate in un PDF: { name, recipes }
   const [bookQ, setBookQ] = useState("");
   const fileInput = useRef(null);
+  const shotInput = useRef(null);
+  const [ai, setAi] = useState(null);
+  useEffect(() => { aiToolsStatus().then(setAi); }, []);
   const link = useRef(null); // ultimo link letto: resta come fonte quando poi si incolla la didascalia
   const auto = useRef(Boolean(initialText));
 
@@ -76,6 +82,24 @@ export default function RecipeImport({ initialText = "", onDraft }) {
     try { await finish(r.draft, "", { source: "pdf" }); setBook(null); } finally { setBusy(false); }
   };
 
+  // Screenshot del post (fino a 4): l'IA trascrive, la didascalia nel riquadro (se c'è) l'aiuta. Le immagini non si salvano.
+  const readShots = async files => {
+    if (!files?.length) return;
+    setBusy(true); setError(""); setNote("");
+    try {
+      const { url, text: rest } = splitInput(text);
+      const res = await readWithAi("recipe", files, { text: rest });
+      if (res?.error) { setError(res.message || aiReadReason(res.reason)); return; }
+      const r = res.recipe;
+      if (!r?.readable || !r.ingredients.length) { setError("Negli screenshot non trovo una ricetta con gli ingredienti. Prova con le immagini dove si leggono le dosi."); return; }
+      await finish({ ...r, title: r.title || link.current?.title || "" }, url || link.current?.url || "", { source: "screenshot" });
+      if (r.ingredients.some(i => i.estimated)) setNote("Alcune dosi erano a pezzi o cucchiai: ho messo grammi tipici, controllali.");
+    } finally {
+      setBusy(false);
+      if (shotInput.current) shotInput.current.value = "";
+    }
+  };
+
   const finish = async (draft, url, res) => {
     const matched = await matchIngredients(draft.ingredients);
     onDraft({ ...draft, ingredients: matched, source_url: url, from: res ? SOURCE_LABELS[res.source] || "" : "" });
@@ -98,17 +122,21 @@ export default function RecipeImport({ initialText = "", onDraft }) {
         <button type="button" className="btn" disabled={!text.trim() || busy} onClick={read}><Link2 size={16} strokeWidth={2} aria-hidden="true" />{busy ? "Leggo…" : "Leggi"}</button>
       </div>
       <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={e => readPdf(e.target.files?.[0])} />
+      <input ref={shotInput} type="file" accept="image/*" multiple hidden onChange={e => readShots([...(e.target.files || [])].slice(0, 4))} />
       <div className="ios-group import-more">
         <button type="button" className="ios-row" disabled={busy} onClick={() => fileInput.current?.click()}>
           <FileText size={18} strokeWidth={2} aria-hidden="true" />
           <span className="ios-label">Da un PDF di ricette<small className="muted">Ricettari e schede con il testo selezionabile</small></span>
           <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="ios-chevron" />
         </button>
-        <div className="ios-row soon" aria-disabled="true">
-          <Video size={18} strokeWidth={2} aria-hidden="true" />
-          <span className="ios-label">Da un video<small className="muted">Per le ricette solo parlate</small></span>
-          <span className="book-badge warn">Prossimamente</span>
-        </div>
+        {ai?.recipe_ok ? (
+          <button type="button" className="ios-row" disabled={busy} onClick={() => shotInput.current?.click()}>
+            <ImageIcon size={18} strokeWidth={2} aria-hidden="true" />
+            <span className="ios-label">Da uno screenshot<small className="muted">Fino a 4 immagini dello stesso post · letto con l'IA</small></span>
+            <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="ios-chevron" />
+          </button>
+        ) : <SoonAiRow icon={ImageIcon} title="Da uno screenshot" hint="Ricetta scritta nelle foto del post" />}
+        <SoonAiRow icon={Video} title="Da un video" hint="Per le ricette solo parlate: trascrizione e dosi" />
       </div>
       {book && (
         <div className="stack book-pick">
@@ -124,7 +152,9 @@ export default function RecipeImport({ initialText = "", onDraft }) {
           </div>
         </div>
       )}
-      <p className="muted hint" style={{ margin: 0 }}>Leggo ingredienti, dosi e passaggi con regole fisse, senza intelligenza artificiale: controlla la bozza prima di salvarla.</p>
+      <p className="muted hint" style={{ margin: 0 }}>{ai?.recipe_ok
+        ? "Link, testo e PDF li leggo con regole fisse; gli screenshot con l'IA. Controlla sempre la bozza prima di salvarla."
+        : "Leggo ingredienti, dosi e passaggi con regole fisse, senza intelligenza artificiale: controlla la bozza prima di salvarla."}</p>
     </div>
   );
 }
