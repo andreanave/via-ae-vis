@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Calculator, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeftRight, Calculator, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
 import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
@@ -26,6 +26,8 @@ import Stepper from "../../ui/Stepper.jsx";
 import { recipeIdeas, scaleMacros, scaleQty } from "../../lib/recipes.js";
 import { freeTextGroup, fruitBase, groupTitle, textOf } from "../../lib/mealChecklist.js";
 import ProducePicker from "./ProducePicker.jsx";
+import OffPlanSheet from "./OffPlanSheet.jsx";
+import { CONFIDENCE_LABEL, SOURCE_LABEL, newExtraKey, offPlanOf } from "../../lib/offPlan.js";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -53,12 +55,12 @@ const partTitle = c => groupTitle({ options: [{ components: [c] }] });
 export default function MealPage() {
   const { mealKey } = useParams();
   const actor = useActor();
-  const location = useLocation();
   const [params] = useSearchParams();
   const otherDay = params.get("giorno");
   const onlyLook = params.get("sola") === "1"; // Guarda domani: solo da consultare, anche se è lo stesso tipo di giorno
-  const from = location.state?.from || (otherDay ? "/alimentazione" : "/");
-  const backLabel = from === "/alimentazione" ? "Alimentazione" : "Oggi";
+  // Indietro dal pasto porta sempre al piano (Nave 12/12: «deve rimanere sulla mia alimentazione»).
+  const from = "/alimentazione";
+  const backLabel = "Il tuo piano";
   const today = todayIso();
   const [data, setData] = useState(null);
   const [choices, setChoices] = useState({});
@@ -77,6 +79,8 @@ export default function MealPage() {
   const [portions, setPortions] = useState(1);
   const [busy, setBusy] = useState(false);
   const [composing, setComposing] = useState(false);
+  const [offPlan, setOffPlan] = useState(null); // null | "replace" | "extra": foglio del pasto fuori piano (Nave 13/12)
+  const [savedExtra, setSavedExtra] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -150,6 +154,7 @@ export default function MealPage() {
   };
   const swaps = meal.groups.flatMap(g => [customOf(choices[g.key]), ...partSwaps(g, chosen(g), choices)]).filter(Boolean);
   const composed = composedOf(choices);
+  const off = offPlanOf(choices);
   const macros = composed ? composedMacros(composed) : mealMacros(meal.printed || {}, swaps);
   // Target del pasto nel piano, nelle chiavi del catalogo: serve a comporre un pasto nuovo.
   const mealTarget = meal.printed ? { carbs_g: Number(meal.printed.carbs) || 0, protein_g: Number(meal.printed.protein) || 0, fat_g: Number(meal.printed.fat) || 0, kcal: Number(meal.printed.kcal) || 0 } : null;
@@ -163,14 +168,15 @@ export default function MealPage() {
   };
 
   // Salva subito ogni modifica. Senza modifiche né nota la riga del diario si toglie: vale il piano.
-  async function persist(nextChoices, nextNote = note, status = log?.status === "skipped" ? "skipped" : "done", base = data) {
+  // keep: la riga resta anche senza modifiche né nota = «fatto» confermato a mano (pulsante Fatto in alto).
+  async function persist(nextChoices, nextNote = note, status = log?.status === "skipped" ? "skipped" : "done", base = data, keep = false) {
     setChoices(nextChoices); setNote(nextNote);
     if (actor.assisting || base.readOnly || !base.target) return;
     setBusy(true); setError("");
     try {
-      const plain = status === "done" && !Object.keys(nextChoices).length && !nextNote.trim();
+      const plain = !keep && status === "done" && !Object.keys(nextChoices).length && !nextNote.trim();
       if (plain) {
-        if (base.log) await deleteMealLog(base.log.id);
+        if (base.log) await deleteMealLog(base.log);
         setData({ ...base, log: null });
       } else {
         const m = effectiveMeal(base.plan.content, base.target, nextChoices);
@@ -198,23 +204,32 @@ export default function MealPage() {
   // Il pasto di oggi con l'orario di oggi (spostato o scambiato solo per oggi, Nave 10/12).
   const time = mealTime(meal, readOnly ? data.times : timesForDay(data.times, today));
   const skipped = log?.status === "skipped";
+  // Fatto confermato: c'è la riga del diario con «fatto» (a mano, o perché hai scelto un'alternativa).
+  const confirmed = log?.status === "done";
+  const confirmDone = () => persist(choices, note, "done", data, true);
   const edited = Object.keys(choices).some(k => k !== OTHER_DAY);
   // Alternative già nel piano, frutta e verdura: specificano cosa hai mangiato, niente ricalcolo né avviso
   // (revisione 6/12). Solo un alimento fuori piano ricalcola i valori e lo segnala al coach.
   const outOfPlan = Object.values(choices).some(v => customOf(v)) || Boolean(composed);
   const status = skipped
     ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
+    : off
+      ? { icon: UtensilsCrossed, tone: "edit", text: `Fuori piano${off.offPlan.aiUsed ? ", stimato con l'IA" : ""}: valori indicativi, il coach lo vede.`, action: ["Torna al piano", resetChoices] }
     : composed
       ? { icon: Calculator, tone: "edit", text: "Pasto composto da te sul target del piano: il coach lo vede.", action: ["Torna al piano", resetChoices] }
     : outOfPlan || swappedIn
       ? { icon: Pencil, tone: "edit", text: outOfPlan ? "Alimento fuori piano: valori ricalcolati, il coach lo vede." : "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
       : edited
       ? { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}, con le scelte del piano.`, action: ["Torna alla prima riga", resetChoices] }
-      : { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}. Spunta l\u2019alternativa che hai mangiato.`, action: null };
+      : confirmed
+      ? { icon: CircleCheck, tone: "ok", text: "Fatto: l'hai confermato tu.", action: null }
+      : { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}, oppure confermalo tu con Fatto. Spunta l\u2019alternativa che hai mangiato.`, action: null };
   const menuItems = actor.assisting || readOnly ? [] : [
     skipped ? { label: "L'ho fatto", icon: CircleCheck, onSelect: () => persist(choices, note, "done") }
       : { label: "Ho saltato questo pasto", icon: CircleSlash, onSelect: () => persist(choices, note, "skipped") },
-    ...(mealTarget ? [{ label: composed ? "Modifica il pasto composto" : "Componi il pasto sul target", icon: Calculator, onSelect: () => setComposing(true) }] : []),
+    { label: off ? "Correggi il pasto fuori piano" : "Pasto fuori piano", icon: UtensilsCrossed, onSelect: () => setOffPlan("replace") },
+    { label: "Aggiungi un pasto extra", icon: Plus, onSelect: () => setOffPlan("extra") },
+    ...(mealTarget && !off ? [{ label: composed ? "Modifica il pasto composto" : "Componi il pasto sul target", icon: Calculator, onSelect: () => setComposing(true) }] : []),
     { label: note ? "Modifica la nota" : "Nota per il coach", icon: MessageSquare, onSelect: () => { setDraftNote(note); setNoteOpen(true); } },
     { label: "Cambia l'orario di oggi", icon: Clock, onSelect: () => setMoving(true) },
     ...(edited ? [{ label: "Torna al piano", icon: RotateCcw, onSelect: resetChoices }] : []),
@@ -228,7 +243,15 @@ export default function MealPage() {
   return (
     <section className="hf-page hf-flow meal-page">
       <Band back={{ to: from, label: backLabel }} eyebrow={`${data.plan?.content.dayTypes?.length > 1 ? `Giorno ${dayType.key} · ${dayShortLabel(dayType).toLowerCase()}` : dayShortLabel(dayType)} · ${time}`} title={meal.name}
-        actions={menuItems.length > 0 && <Menu items={menuItems} label="Altre azioni sul pasto" buttonClass="icon-btn on-band" />} />
+        actions={menuItems.length > 0 && <>
+          {/* Conferma a un tocco (Nave 12/12): pasto anticipato o fatto con un'alternativa, senza aspettare l'orario. */}
+          {confirmed && !skipped
+            ? <span className="meal-done-pill" role="status"><Check size={16} strokeWidth={2.6} aria-hidden="true" />Fatto</span>
+            : <button type="button" className="btn meal-done-btn" disabled={busy} onClick={confirmDone}>
+                <Check size={18} strokeWidth={2.4} aria-hidden="true" />{skipped ? "L'ho fatto" : "Fatto"}
+              </button>}
+          <Menu items={menuItems} label="Altre azioni sul pasto" buttonClass="icon-btn on-band" />
+        </>} />
       <div className="day-macros">
         {[["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]].map(([k, l]) => (
           <div key={k}><span className="num">{p[k] ?? "—"}</span><small>{l}</small></div>
@@ -243,6 +266,14 @@ export default function MealPage() {
         </div>
       )}
       {error && <div className="notice error" role="alert">{error}</div>}
+      {savedExtra && <div className="notice" role="status">{savedExtra} <Link to="/alimentazione">Vedi la giornata</Link></div>}
+      {!readOnly && !actor.assisting && !off && !skipped && (
+        <button type="button" className="hf-card offplan-entry" onClick={() => setOffPlan("replace")}>
+          <Sparkles size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span className="meal-food"><strong>Hai mangiato altro?</strong><small className="muted">Pasto fuori piano: foto, descrizione o valori</small></span>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+        </button>
+      )}
       {readOnly && (
         <div className="notice" role="status">
           {onlyLook ? <>Pasto di domani (giorno {dayType.key}, {dayShortLabel(dayType).toLowerCase()}): solo da guardare, qui non si registra niente.</> : <>
@@ -269,14 +300,20 @@ export default function MealPage() {
 
       {composed && (
         <section className="meal-check-group" aria-label="Pasto composto">
-          <h3 className="ios-header">Il tuo pasto<span className="meal-check-hint">Grammature sul target del piano</span></h3>
+          <h3 className="ios-header">{off ? "Fuori piano" : "Il tuo pasto"}<span className="meal-check-hint">{off ? `Attendibilità ${CONFIDENCE_LABEL[off.offPlan.confidence] || "—"}` : "Grammature sul target del piano"}</span></h3>
           <div className="ios-group" role="list">
             {composed.items.map(i => (
               <div key={`${i.foodId}-${i.name}`} role="listitem" className="ios-row alt-row single">
-                <span className="meal-food"><strong>{i.name}</strong></span>
-                <span className="qty num">{i.grams} g</span>
+                <span className="meal-food"><strong>{i.name}</strong>{off && <small className="muted">{SOURCE_LABEL[i.source] || i.source}</small>}</span>
+                <span className="qty num">{i.total ? `${i.total.kcal} kcal` : `${i.grams} g`}</span>
               </div>
             ))}
+            {off && !readOnly && !actor.assisting && (
+              <button type="button" className="ios-row meal-other" onClick={() => setOffPlan("replace")}>
+                <Pencil size={16} strokeWidth={1.75} aria-hidden="true" /><span>Correggi</span>
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+              </button>
+            )}
           </div>
         </section>
       )}
@@ -573,6 +610,24 @@ export default function MealPage() {
             onSave={c => { persist({ ...Object.fromEntries(Object.entries(choices).filter(([k]) => k === OTHER_DAY)), [COMPOSED]: c }); setComposing(false); }} />
         )}
       </Sheet>
+
+      {!readOnly && !actor.assisting && (
+        <OffPlanSheet open={Boolean(offPlan)} onClose={() => setOffPlan(null)} mealName={meal.name}
+          subtitle={`${new Date().toLocaleDateString("it-IT", { weekday: "long" })} · ${meal.name}`}
+          planned={meal.printed ? { kcal: Number(meal.printed.kcal) || 0, carbs: Number(meal.printed.carbs) || 0, protein: Number(meal.printed.protein) || 0, fat: Number(meal.printed.fat) || 0 } : null}
+          defaultMode={offPlan || "replace"} initial={offPlan === "replace" && off ? off : null}
+          onConfirm={async ({ mode, composed: c }) => {
+            if (mode === "replace") {
+              await persist({ ...Object.fromEntries(Object.entries(choices).filter(([k]) => k === OTHER_DAY)), [COMPOSED]: c }, note, "done", data, true);
+              setSavedExtra("");
+            } else {
+              await saveMealLog({ athleteId: actor.id, day: today, key: newExtraKey(meal.key), name: `Extra dopo ${meal.name.toLowerCase()}`, planId: data.plan?.id || null,
+                status: "done", choices: { [COMPOSED]: c }, choiceNames: c.items.map(i => `${i.name} ${i.grams} g`) });
+              setSavedExtra("Pasto extra registrato: si aggiunge ai valori di oggi.");
+            }
+            setOffPlan(null);
+          }} />
+      )}
 
       <Sheet open={Boolean(noteOf)} onClose={() => setNoteOf(null)} title={noteOf?.title || ""}>
         {noteOf && (

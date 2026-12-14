@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScanBarcode } from "lucide-react";
 import { cameraAvailable } from "../../lib/barcodeScan.js";
-import { isBarcode } from "../../lib/openFoodFacts.js";
+import { isBarcode, isProductCode } from "../../lib/openFoodFacts.js";
 import { addFood, searchFoods } from "../../lib/foodApi.js";
 import { MACROS, valueProblems } from "../../lib/foodMath.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
@@ -20,9 +20,9 @@ const toText = v => (v === null || v === undefined ? "" : String(v).replace(".",
 // prefill (facoltativo): dati già letti da Open Food Facts, vedi offToFood().
 export default function AddFoodForm({ initialName = "", prefill, onDone, onPick }) {
   const [food, setFood] = useState({
-    brand: prefill?.food.brand || "", name: prefill?.food.name || (isBarcode(initialName) ? "" : initialName), variant: "",
+    brand: prefill?.food.brand || "", name: prefill?.food.name || (isProductCode(initialName) ? "" : initialName), variant: "",
     basis: prefill?.food.basis || "g", unit_weight_g: "", portion_g: toText(prefill?.food.portion_g), drained_weight_g: "",
-    barcode: prefill?.food.barcode || (isBarcode(initialName) ? initialName : ""),
+    barcode: prefill?.food.barcode || (isProductCode(initialName) ? initialName.toUpperCase() : ""),
   });
   const [values, setValues] = useState(() =>
     Object.fromEntries(Object.entries(prefill?.values || {}).map(([k, v]) => [k, toText(v)])));
@@ -34,6 +34,11 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
   const [scanning, setScanning] = useState(false);
   const onScan = useCallback(code => { setFood(f => ({ ...f, barcode: code })); setScanning(false); }, []);
   const set = (k, v) => setFood(f => ({ ...f, [k]: v }));
+  // Valori trascritti dall'IA dalla foto dell'etichetta: riempiono i campi, la persona li controlla.
+  const fromLabel = useCallback(l => {
+    setValues(v => ({ ...v, ...Object.fromEntries(Object.entries(l.values).filter(([k]) => k !== "kj").map(([k, x]) => [k, toText(x)])) }));
+    setFood(f => ({ ...f, basis: l.basis || f.basis, portion_g: f.portion_g || toText(l.portion_g) }));
+  }, []);
 
   useEffect(() => {
     const q = [food.brand, food.name].join(" ").trim();
@@ -103,7 +108,7 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
           ))}
         </div>
       </div>
-      <LabelPhotoField path={photo} onPath={setPhoto} unreadable={unreadable} onUnreadable={setUnreadable} />
+      <LabelPhotoField path={photo} onPath={setPhoto} unreadable={unreadable} onUnreadable={setUnreadable} onValues={fromLabel} />
       <FoodValuesForm values={values} onChange={setValues} basis={food.basis} />
       <div className="ex-grid label-grid">
         {text("unit_weight_g", "Peso di un pezzo (g)", { inputMode: "decimal" })}
@@ -112,7 +117,7 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
         <div className="field">
           <label htmlFor="af-barcode">Codice a barre</label>
           <div className="search-row">
-            <input id="af-barcode" className="input" value={food.barcode} inputMode="numeric" onChange={e => set("barcode", e.target.value)} />
+            <input id="af-barcode" className="input" value={food.barcode} inputMode="text" autoCapitalize="characters" autoComplete="off" onChange={e => set("barcode", e.target.value)} />
             {cameraAvailable() && (
               <button className="icon-btn" type="button" onClick={() => setScanning(true)} aria-label="Leggi il codice con la fotocamera">
                 <ScanBarcode aria-hidden="true" />

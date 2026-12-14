@@ -10,7 +10,7 @@ import { dayProgress } from "../../lib/dayReport.js";
 import { dailyPoints, weeklySeries, workoutsPerWeek } from "../../lib/progress.js";
 import { foodDayState } from "../../lib/foodDay.js";
 import { upcomingDays } from "../../lib/trainingRotation.js";
-import { loadEntries, loadSettings, loadWeekly } from "../checkin/checkinApi.js";
+import { loadDueWeekly, loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, loadMealLogs } from "../nutrition/mealLogApi.js";
 import { useTrainingData } from "../training/useTrainingData.js";
@@ -47,10 +47,12 @@ export default function DashboardPage() {
         supabase.from("workout_logs").select("id, performed_on, status").eq("athlete_id", actor.id).gte("performed_on", from).then(r => r.data || []),
         loadActivePlan(actor.id).catch(() => null),
         loadMealLogs(actor.id, start, addDays(start, 6)).catch(() => []),
-        loadWeekly(actor.id, weekEnd).catch(() => null),
+        loadDueWeekly(actor.id, config).catch(() => ({ show: false })),
         loadDayTimes(actor.id).catch(() => ({})),
       ]);
-      if (active) setData({ today, config, weekEnd, start, entries, workouts, plan, logs, weekly, times });
+      // Settimanale da inviare (Nave 13/12): dalla sera dell'ultimo giorno finché non è inviato; altrimenti la consegna prossima.
+      const due = weekly;
+      if (active) setData({ today, config, weekEnd: due?.show ? due.end : weekEnd, start, entries, workouts, plan, logs, weekly: due?.show ? due.weekly : null, due, times });
     })().catch(() => active && setData({ failed: true }));
     return () => { active = false; };
   }, [actor.id]);
@@ -104,7 +106,7 @@ export default function DashboardPage() {
   if (!view) return <section className="hf-page dash-page">{head}<div className="hf-cards"><div className="hf-card"><p style={{ margin: 0 }}>Non riesco a leggere i dati: controlla la connessione e riprova.</p></div></div></section>;
 
   const weeklyDone = data.weekly?.status === "confirmed";
-  const dueLabel = data.weekEnd === data.today ? "oggi" : new Date(`${data.weekEnd}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long" });
+  const dueLabel = data.due?.late ? "adesso, la settimana è finita" : data.weekEnd === data.today ? (data.due?.show ? "stasera" : "stasera dalle 17") : new Date(`${data.weekEnd}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long" }) + " sera";
   const lines = [
     view.hasTraining && ["train", "Allenamento", r => ({ full: "fatto", skip: "saltato", todo: "in programma", none: "riposo" })[r.train]],
     view.hasFood && ["food", "Pasti", r => ({ full: "come da piano", half: r.skipped ? `${r.skipped} saltati` : `${r.done} di ${r.planned} fatti`, skip: "saltati", todo: "da fare", none: "—" })[r.food]],
@@ -147,7 +149,7 @@ export default function DashboardPage() {
         {view.hasCheck && (
           <nav className="hf-card" aria-label="Check-in">
             <ul className="hf-rows">
-              <li><Link to="/settimanale" className="hf-row">
+              <li><Link to={`/settimanale?settimana=${data.weekEnd}`} className="hf-row">
                 <span className="hf-head-icon" aria-hidden="true"><ClipboardCheck size={16} strokeWidth={2} /></span>
                 <span className="hf-row-text"><strong>Check settimanale</strong><small className="muted">{weeklyDone ? "Inviato al coach" : data.weekly?.status === "draft" ? `Bozza iniziata · da inviare ${dueLabel}` : `Da inviare ${dueLabel}`}</small></span>
                 <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />

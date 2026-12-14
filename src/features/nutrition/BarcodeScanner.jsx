@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { getDetector, validGtin } from "../../lib/barcodeScan.js";
+import { getDetector, readableCode } from "../../lib/barcodeScan.js";
 
 // Inquadra un codice a barre con la fotocamera posteriore. Si chiude da solo alla prima lettura valida.
 // Il video resta sul telefono: nessuna immagine viene inviata o salvata.
-export default function BarcodeScanner({ onDetected, onClose }) {
+// Dopo qualche secondo senza lettura (codice rovinato, curvo, formato non supportato) propone le alternative:
+// scrivere il codice o aggiungere il prodotto dall'etichetta (onManual).
+export default function BarcodeScanner({ onDetected, onClose, onManual }) {
   const video = useRef(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const [slow, setSlow] = useState(false);
   const detected = useRef(onDetected);
   detected.current = onDetected;
 
@@ -34,12 +37,13 @@ export default function BarcodeScanner({ onDetected, onClose }) {
         const detector = await getDetector();
         if (stopped) return;
         setReady(true);
+        setTimeout(() => !stopped && setSlow(true), 7000);
         const tick = async () => {
           if (stopped) return;
           try {
             if (el.readyState >= 2) {
               const found = await detector.detect(el);
-              const hit = found.map(b => b.rawValue).find(validGtin);
+              const hit = found.map(b => readableCode(b.rawValue, b.format)).find(Boolean);
               if (hit) {
                 navigator.vibrate?.(60);
                 stop();
@@ -77,6 +81,15 @@ export default function BarcodeScanner({ onDetected, onClose }) {
         <div className="scanner-view">
           <video ref={video} playsInline muted />
           <div className="scanner-frame" aria-hidden="true" />
+        </div>
+      )}
+      {(slow || error) && (
+        <div className="scanner-help" role="status">
+          {!error && <p>Non riesco a leggerlo. Avvicina il telefono e tieni il codice dritto, oppure:</p>}
+          <div className="scanner-help-actions">
+            <button type="button" className="btn secondary" onClick={onClose}>Scrivi il codice</button>
+            {onManual && <button type="button" className="btn" onClick={onManual}>Aggiungi dall'etichetta</button>}
+          </div>
         </div>
       )}
     </div>

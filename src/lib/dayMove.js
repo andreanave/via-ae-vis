@@ -12,10 +12,14 @@ export const moveRows = ({ athleteId, from, to }) => [row(athleteId, from, "rest
 export const trainHereRows = ({ athleteId, day, from = null }) => [row(athleteId, day, "training"), ...(from ? [row(athleteId, from, "rest")] : [])];
 
 // Seduta saltata (anomalia): il giorno diventa riposo, anche per l'alimentazione.
-// "slide": le sedute scalano sui giorni di allenamento che ci sono già (la seduta saltata passa al prossimo).
+// "drop" (Nave 14/12, il predefinito): non la recupero, la seduta di quel giorno si perde e la settimana resta com'è
+// (riga con source "skip").
+// "slide": la recupero, le sedute scalano sui giorni di allenamento che ci sono già (la seduta saltata passa al prossimo).
 // "shift": tutta la settimana si sposta di un giorno, come "Salto l'allenamento di oggi".
 export const skipRows = ({ athleteId, day, mode, weekdays, overrides }) =>
-  mode === "shift" ? shiftRows({ athleteId, today: day, weekdays, overrides }) : [row(athleteId, day, "rest")];
+  mode === "shift" ? shiftRows({ athleteId, today: day, weekdays, overrides })
+    : mode === "drop" ? [{ ...row(athleteId, day, "rest"), source: "skip" }]
+    : [row(athleteId, day, "rest")];
 
 // Seduta saltata da registrare: resta nel registro con la nota, il coach la vede, la rotazione non avanza.
 export const skippedLog = ({ id, athleteId, programId, day, session, note, now = new Date().toISOString() }) => ({

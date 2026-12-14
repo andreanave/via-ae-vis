@@ -31,15 +31,15 @@ export const recLabel = s => (restLabel(s) ? `REC ${restLabel(s)}` : "");
 // Dal 10/12 la riga ha anche carico indicativo e nota (prima erano nel pannello "Imposta ogni serie", che ripeteva
 // le stesse cose serie per serie): un top set e un back-off sono due righe con carico diverso.
 const ROW_FIELDS = ["reps", "rir", "tempo"];
-const SET_FIELDS = ["load", "note"];
+const SET_FIELDS = ["load", "note", "approach"]; // approccio della riga (Nave 13/12): un back-off diverso dalla prima riga
 export function exerciseRows(ex) {
   const sets = Math.max(1, Number(ex.sets) || 1);
   const rows = [];
   for (let i = 0; i < sets; i++) {
     const d = (ex.set_details || [])[i] || {};
     const v = { reps: d.reps || ex.reps || "", rir: d.rir || ex.rir || "", tempo: d.tempo || ex.tempo || "" };
-    const extra = { load: d.load || undefined, note: d.note || undefined };
-    const key = d.row ?? [...ROW_FIELDS.map(f => v[f]), extra.load || "", extra.note || ""].join("|");
+    const extra = { load: d.load || undefined, note: d.note || undefined, approach: d.approach || undefined };
+    const key = d.row ?? [...ROW_FIELDS.map(f => v[f]), extra.load || "", extra.note || "", extra.approach || ""].join("|");
     const last = rows.at(-1);
     if (last && last.key === key) last.sets += 1;
     else rows.push({ key, sets: 1, ...v, ...extra });
@@ -69,7 +69,7 @@ export function applyRows(ex, rows) {
   return { sets: total, reps: first.reps, rir: first.rir, tempo: first.tempo, set_details: used ? details : [] };
 }
 
-const rowText = r => [`${r.sets} × ${r.reps || "—"}`, r.load && `@ ${r.load}`, r.rir && `RIR ${r.rir}`, r.tempo && `TUT ${r.tempo}`].filter(Boolean).join(" ");
+const rowText = r => [r.approach && `${r.approach}:`, `${r.sets} × ${r.reps || "—"}`, r.load && `@ ${r.load}`, r.rir && `RIR ${r.rir}`, r.tempo && `TUT ${r.tempo}`].filter(Boolean).join(" ");
 
 // L'approccio va sempre per primo (Nave 10/12), il recupero in fondo con "REC":
 // "Carico fisso · 3 × 6-8 · RIR 2 · TUT 3-1-1 · REC 2 min 30 s";

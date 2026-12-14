@@ -34,7 +34,7 @@ export function splitInput(input) {
   return { url, text };
 }
 
-export const SOURCE_LABELS = { blog: "Sito di ricette", youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", pagina: "Pagina web", pdf: "PDF" };
+export const SOURCE_LABELS = { blog: "Sito di ricette", youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", pagina: "Pagina web", pdf: "PDF", screenshot: "screenshot con l'IA" };
 
 /** Legge un link con la edge function ricetta-link. */
 export async function readLink(url) {

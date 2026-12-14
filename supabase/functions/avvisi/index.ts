@@ -87,7 +87,7 @@ async function sendAll() {
 
   const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; group_chat: boolean; subs: Sub[] }[]>("notify_due", { lim: 50 });
   await Promise.all(due.map(async n => {
-    await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id }, ok, gone);
+    await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id, badge: true }, ok, gone);
     // Nel gruppo il messaggio arriva già per intero (specchio): niente avviso doppio.
     if (n.chat_id && !(n.group_chat && n.link.startsWith("/messaggi/"))) await telegram(n.chat_id, n.title, n.link, n.group_chat);
   }));

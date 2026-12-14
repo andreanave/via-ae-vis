@@ -21,3 +21,11 @@ verify_jwt = false
 # Ricetta da un link: controlla da sé l'accesso dell'utente (chiede /auth/v1/user), come le altre non usa la verifica del gateway.
 [functions.ricetta-link]
 verify_jwt = false
+
+# Stima del pasto fuori piano con l'IA: controlla da sé l'accesso dell'atleta, permessi e limiti stanno nel database.
+[functions.estimate-meal]
+verify_jwt = false
+
+# Letture con l'IA di etichette e ricette: stessi controlli di estimate-meal.
+[functions.ai-read]
+verify_jwt = false

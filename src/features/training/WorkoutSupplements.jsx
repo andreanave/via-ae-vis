@@ -33,7 +33,7 @@ export default function WorkoutSupplements({ athleteId, readOnly }) {
         await setSupplementTaken({ athleteId, day, item, taken: !item.done, logs: state.logs, planId: state.plan.id });
       } else {
         const log = state.logs.find(l => l.kind === "meal" && l.item_key === item.meal.key);
-        if (log?.status === "done") await deleteMealLog(log.id);
+        if (log?.status === "done") await deleteMealLog(log);
         else await saveMealLog({ athleteId, day, kind: "meal", key: item.meal.key, name: item.title, planId: state.plan.id });
       }
       setVersion(v => v + 1);

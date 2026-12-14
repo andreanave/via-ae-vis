@@ -1,0 +1,106 @@
+/* Pasto fuori piano ed extra (Nave 13/12). Stessi componenti del pasto (ios-group, hf-card, sheet-cta),
+   palette e vetro invariati: qui solo la disposizione delle parti nuove. */
+.offplan { gap: 0.9rem; }
+.offplan-sub { margin: -0.4rem 0 0; text-transform: capitalize; }
+.offplan-photo-btns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; }
+.offplan-photo-btns .btn { min-height: 56px; justify-content: center; gap: 0.5rem; }
+.offplan-photo { position: relative; display: grid; gap: 0.4rem; }
+.offplan-photo img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 18px; border: 1px solid var(--line, rgba(0,0,0,.08)); }
+.offplan-photo .icon-btn { position: absolute; top: 0.5rem; right: 0.5rem; background: var(--surface); border-radius: 999px; }
+.offplan-or { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: 0.8rem; }
+.offplan-or::before, .offplan-or::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.25; }
+.offplan-text textarea { width: 100%; min-height: 6.5rem; }
+.offplan .sheet-cta .btn { justify-content: center; gap: 0.45rem; min-height: 52px; }
+.offplan .sheet-cta .btn.link { min-height: 48px; }
+.offplan-quota { text-align: center; }
+.offplan-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; }
+.offplan-row .btn:only-child { grid-column: 1 / -1; }
+.offplan-loading { display: grid; justify-items: center; gap: 0.4rem; padding: 2.5rem 0; text-align: center; color: var(--accent); }
+.offplan-loading svg { animation: offplan-pulse 1.4s ease-in-out infinite; }
+.offplan-loading strong { color: var(--text); }
+@keyframes offplan-pulse { 50% { opacity: 0.35; transform: scale(0.92); } }
+@media (prefers-reduced-motion: reduce) { .offplan-loading svg { animation: none; } }
+
+.offplan-total { display: grid; gap: 0.5rem; }
+.offplan-kcal { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 0.5rem; }
+.offplan-kcal > .num { font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; }
+.offplan-kcal > small { color: var(--muted); }
+.offplan-conf { margin-left: auto; font-size: 0.78rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); white-space: nowrap; }
+.offplan-conf.low { background: color-mix(in srgb, #b4690e 16%, transparent); color: #a15c07; }
+:root[data-theme="dark"] .offplan-conf.low { color: #e7a85a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .offplan-conf.low { color: #e7a85a; } }
+.offplan-total .day-macros { margin: 0; }
+
+.offplan-ask { display: grid; gap: 0.6rem; }
+.offplan-q { display: grid; gap: 0.4rem; font-size: 0.92rem; }
+.offplan-q .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.offplan-q .chip { min-height: 44px; }
+
+.offplan-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.5rem; }
+.offplan-item .meal-food { min-width: 0; display: grid; gap: 2px; }
+.offplan-item .meal-food small { overflow-wrap: anywhere; }
+.offplan-num { display: inline-flex; align-items: center; gap: 0.25rem; }
+.offplan-num .grams-input { width: 4.6rem; text-align: right; min-height: 44px; }
+.offplan-num small { color: var(--muted); }
+.offplan-acts { display: inline-flex; }
+.offplan-acts .icon-btn { min-width: 44px; min-height: 44px; }
+.offplan-fix { justify-content: flex-start; padding: 0; min-height: 32px; gap: 0.3rem; }
+
+.offplan-mode { border: 0; padding: 0; margin: 0; }
+.offplan-mode legend { padding: 0; }
+.offplan-mode .ios-row { display: flex; align-items: center; gap: 0.75rem; min-height: 56px; cursor: pointer; }
+.offplan-mode input[type="radio"] { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.offplan-mode .meal-food { display: grid; gap: 2px; }
+
+/* Voce nel pasto: «Hai mangiato altro?» */
+.offplan-entry { display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; min-height: 56px; color: var(--text); }
+.offplan-entry > svg:first-child { color: var(--accent); flex: none; }
+.offplan-entry .meal-food { flex: 1; display: grid; gap: 2px; }
+
+/* Pasti extra in Nutrizione */
+.extra-meals { display: grid; gap: 0.25rem; }
+.extra-meals .ios-header { margin: 0 0 0.25rem; }
+.extra-row { display: flex; align-items: center; gap: 0.25rem; }
+.extra-row .hf-row { flex: 1; min-width: 0; }
+.extra-row .hf-row-text small { overflow-wrap: anywhere; }
+.extra-add { width: 100%; }
+.offplan-q .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Intestazioni con suggerimento a destra, come nel pasto */
+.offplan .ios-header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.offplan .ios-header .meal-check-hint { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 0.78rem; color: var(--muted); }
+/* Riga alimento: nome e fonte su tutta la larghezza, sotto grammi e azioni */
+.offplan-item { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "food food" "qty acts"; row-gap: 0.4rem; }
+.offplan-item .meal-food { grid-area: food; }
+.offplan-item > .offplan-num, .offplan-item > .qty { grid-area: qty; justify-self: start; }
+.offplan-item > .offplan-acts { grid-area: acts; justify-self: end; }
+.offplan-num .grams-input { -moz-appearance: textfield; appearance: textfield; }
+.offplan-num .grams-input::-webkit-outer-spin-button, .offplan-num .grams-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Diario del coach: righe lunghe dei pasti fuori piano dentro lo schermo del telefono */
+.meal-diary { min-width: 0; max-width: 100%; }
+.meal-diary .md-head { min-width: 0; flex-wrap: wrap; }
+.meal-diary .md-head .seg { max-width: 100%; overflow-x: auto; }
+.meal-diary .diary-day, .meal-diary .lines, .meal-diary .lines li { min-width: 0; }
+.meal-diary .lines li small, .md-offplan { overflow-wrap: anywhere; }
+
+/* «Prossimamente con l'IA» (Nave 13/12): promemoria delle funzioni previste, non attive */
+.soon-ai { gap: 3px; white-space: nowrap; }
+.soon-ai-btn { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.soon-ai-btn .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.soon-ai-line { margin: 0 0 0.5rem; }
+.soon-ai-note { display: block; margin-top: 2px; font-size: 0.72rem; opacity: 0.7; }
+.label-photo .soon-ai-btn { margin: 0.25rem 0; }
+
+/* Console del master › IA (13/12): consumi e chi può usarla */
+.ai-panel .ai-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.ai-panel .ai-stat { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.7rem 0.75rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--line, rgba(0,0,0,0.08)); min-width: 0; }
+.ai-panel .ai-stat strong { font-size: 1.35rem; line-height: 1.1; }
+.ai-panel .ai-stat .muted { font-size: 0.78rem; line-height: 1.3; }
+.ai-panel .ai-meter { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.ai-panel .ai-meter span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.ai-panel .ai-limit { width: 6.5rem; text-align: right; flex: none; }
+.ai-panel .ios-row { min-height: 48px; }
+.ai-panel .ai-table td, .ai-panel .ai-table th { white-space: nowrap; }
+.ai-panel .search-row select { flex: 1; min-width: 0; }

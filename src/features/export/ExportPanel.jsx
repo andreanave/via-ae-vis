@@ -18,6 +18,10 @@ export default function ExportPanel({ inSheet = false, mode = "self", athleteIds
   const options = sectionsFor(modules, full);
   const [chosen, setChosen] = useState(() => new Set(options.map(s => s.key).filter(k => full || REPORT_KEYS.includes(k))));
   const [period, setPeriod] = useState(full ? "all" : "3m");
+  // Periodo a date libere (Nave 13/12: «anche solo un periodo di un atleta»).
+  const today = new Date().toISOString().slice(0, 10);
+  const [custom, setCustom] = useState({ from: periodRange("1m").from, to: today });
+  const rangeOf = () => (period === "custom" ? custom : periodRange(period));
   const [state, setState] = useState(""); // "" | xlsx | json | done | error
   const [msg, setMsg] = useState("");
   const toggle = key => setChosen(prev => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
@@ -25,7 +29,8 @@ export default function ExportPanel({ inSheet = false, mode = "self", athleteIds
   const busy = state === "xlsx" || state === "json";
 
   const periodText = () => {
-    const r = periodRange(period);
+    const r = rangeOf();
+    if (period === "custom") return `Dal ${new Date(`${r.from}T12:00:00`).toLocaleDateString("it-IT")} al ${new Date(`${r.to}T12:00:00`).toLocaleDateString("it-IT")}`;
     const p = PERIODS.find(x => x.key === period);
     return r.from ? `${p.long || p.label} (dal ${new Date(`${r.from}T12:00:00`).toLocaleDateString("it-IT")} al ${new Date(`${r.to}T12:00:00`).toLocaleDateString("it-IT")})` : "Tutto lo storico";
   };
@@ -34,7 +39,7 @@ export default function ExportPanel({ inSheet = false, mode = "self", athleteIds
     setState(kind); setMsg("");
     try {
       const keys = kind === "json" ? options.map(s => s.key) : options.map(s => s.key).filter(k => chosen.has(k));
-      const range = kind === "json" ? { from: null, to: null } : periodRange(period);
+      const range = kind === "json" ? { from: null, to: null } : rangeOf();
       const raw = await loadExportData({ athleteIds, sections: keys, ...range, me });
       let result;
       if (kind === "json") {
@@ -73,7 +78,14 @@ export default function ExportPanel({ inSheet = false, mode = "self", athleteIds
           <button key={p.key} type="button" role="radio" className="seg-btn" aria-checked={period === p.key} aria-selected={period === p.key}
             onClick={() => setPeriod(p.key)}>{p.label}</button>
         ))}
+        <button type="button" role="radio" className="seg-btn" aria-checked={period === "custom"} aria-selected={period === "custom"} onClick={() => setPeriod("custom")}>Date</button>
       </div>
+      {period === "custom" && (
+        <div className="md-dates">
+          <label>Dal <input type="date" className="input" value={custom.from} max={custom.to} onChange={e => e.target.value && setCustom({ ...custom, from: e.target.value })} /></label>
+          <label>al <input type="date" className="input" value={custom.to} min={custom.from} max={today} onChange={e => e.target.value && setCustom({ ...custom, to: e.target.value })} /></label>
+        </div>
+      )}
       <div className="section-head export-head">
         <h3 className="ios-header">Cosa esportare</h3>
         <button type="button" className="ios-foot-link" onClick={() => setChosen(allOn ? new Set() : new Set(options.map(s => s.key)))}>

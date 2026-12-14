@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import Avatar from "../../ui/Avatar.jsx";
 import { Link } from "react-router-dom";
-import { ChartColumn, MessageCircle, NotebookPen, Search, Video } from "lucide-react";
+import { ArrowDownUp, ChartColumn, Layers, MessageCircle, NotebookPen, Search, UsersRound, Video } from "lucide-react";
+import FilterMenu from "../../ui/FilterMenu.jsx";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { initials, nameWithNickname } from "../../lib/format.js";
 import { supabase } from "../../lib/supabase.js";
 import { MODULE_LABELS } from "../../lib/format.js";
@@ -61,49 +63,58 @@ const byName = (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "i
 const waitKey = a => a.attention?.waitingHours ?? -1;
 const checkinKey = a => (!a.modules.includes("checkin") ? -2 : a.attention?.lastCheckinDaysAgo ?? 9999);
 const WAIT_HOURS = 24;
+// Ordinamenti (Nave 13/12: «Da guardare prima» non era chiaro, tolto; si parte da «Più notifiche»).
 const SORTS = {
-  priority: { label: "Da guardare prima", fn: null },
-  name: { label: "Nome", fn: (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it") },
-  recent: { label: "Ultimi arrivati", fn: (a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) },
-  surname: { label: "Cognome", fn: (a, b) => surname(a).localeCompare(surname(b), "it") || (a.full_name || "").localeCompare(b.full_name || "", "it") },
+  count: { label: "Più notifiche", fn: (a, b) => (b.attention?.count || 0) - (a.attention?.count || 0) || Number(b.attention?.urgent || 0) - Number(a.attention?.urgent || 0) || byName(a, b) },
   // Chi aspetta una risposta in chat da più tempo (Nave 11/12), poi chi ha il check-in più vecchio.
   waiting: { label: "Aspetta risposta da più tempo", fn: (a, b) => waitKey(b) - waitKey(a) || byName(a, b) },
   checkin: { label: "Check-in più vecchio", fn: (a, b) => checkinKey(b) - checkinKey(a) || byName(a, b) },
-  count: { label: "Più notifiche", fn: (a, b) => (b.attention?.count || 0) - (a.attention?.count || 0) },
+  name: { label: "Nome", fn: byName },
+  surname: { label: "Cognome", fn: (a, b) => surname(a).localeCompare(surname(b), "it") || byName(a, b) },
+  recent: { label: "Ultimi arrivati", fn: (a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) },
   oldest: { label: "Dieta o scheda più vecchia", fn: (a, b) => oldestDays(b) - oldestDays(a) },
 };
+// Filtri (Nave 13/12): Tutti, Da leggere, Attesa risposta 24 ore, In avvio, Archiviati. «Da seguire» e «Tutto visto»
+// tolti. «In pausa» compare solo se qualcuno è in pausa.
 const FILTERS = {
   // «Tutti» non comprende gli archiviati (Nave 11/12): stanno nel loro filtro, da riattivare con un tocco.
   all: { label: "Tutti", test: a => a.pauseState !== "archived" },
   unread: { label: "Da leggere", test: a => (a.attention?.count || 0) > 0 },
-  urgent: { label: "Da seguire", test: a => Boolean(a.attention?.urgent) },
-  waiting: { label: "Aspettano risposta da 24 ore", test: a => (a.attention?.waitingHours ?? -1) >= WAIT_HOURS },
+  waiting: { label: "Attesa risposta 24 ore", test: a => (a.attention?.waitingHours ?? -1) >= WAIT_HOURS },
   setup: { label: "In avvio", test: a => a.inSetup },
-  paused: { label: "In pausa", test: a => a.pauseState === "paused" },
+  paused: { label: "In pausa", test: a => a.pauseState === "paused", onlyIfAny: true },
   archived: { label: "Archiviati", test: a => a.pauseState === "archived" },
-  quiet: { label: "Tutto visto", test: a => a.attention && !(a.attention.count > 0) && !(a.attention.origins?.length > 0) },
 };
-// Che cosa segue il professionista per l'atleta (10/12): utile quando lo studio ha atleti solo dieta o solo allenamento.
-const MODULES = { all: "Tutto", training: "Allenamento", nutrition: "Alimentazione", checkin: "Check-in" };
+// Che cosa segue il coach per l'atleta (Nave 13/12): completo, solo allenamento o solo alimentazione.
+// Il check-in non è più un filtro: lo chiedono tutti i coach, e si spegne nel singolo atleta.
+const has = (a, m) => a.modules.includes(m);
+const MODULES = {
+  all: { label: "Tutti", test: () => true },
+  full: { label: "Completo (allenamento + alimentazione)", test: a => has(a, "training") && has(a, "nutrition") },
+  training: { label: "Solo allenamento", test: a => has(a, "training") && !has(a, "nutrition") },
+  nutrition: { label: "Solo alimentazione", test: a => has(a, "nutrition") && !has(a, "training") },
+};
 const readPref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const writePref = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
 
 // Elenco degli atleti del coach (design: colonna con ricerca, contatore e badge), con filtri e ordinamento
 // pensati per quando gli atleti sono tanti. Le scelte restano su questo dispositivo.
-export default function AthleteList({ athletes, current, onInvite, groups = [], onGroups }) {
+export default function AthleteList({ athletes, current, onInvite, groups = [], onGroups, professionalId }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState(() => readPref("app.coach.filter", "all"));
-  const [sort, setSort] = useState(() => readPref("app.coach.sort", "priority"));
-  const [module, setModule] = useState(() => readPref("app.coach.module", "all"));
+  const [prefs] = useCoachPrefs(professionalId);
+  const [filter, setFilter] = useState(() => { const f = readPref("app.coach.filter", "all"); return FILTERS[f] ? f : "all"; });
+  const [sort, setSort] = useState(() => { const k = readPref("app.coach.sort", "count"); return SORTS[k] ? k : "count"; });
+  const [module, setModule] = useState(() => { const m = readPref("app.coach.module", "all"); return MODULES[m] ? m : "all"; });
   // Gruppi del coach (Nave 11/12): un gruppo scelto restringe l'elenco ai suoi atleti.
   const [group, setGroup] = useState(() => readPref("app.coach.group", "all"));
   const inGroup = groups.find(g => g.id === group);
   const q = query.trim().toLowerCase();
-  const byModule = (athletes || []).filter(a => (module === "all" || !MODULES[module] || a.modules.includes(module))
+  const byModule = (athletes || []).filter(a => (MODULES[module] || MODULES.all).test(a)
     && (!inGroup || inGroup.links.includes(a.linkId)));
   const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, byModule.filter(a => f.test(a) && (k === "archived" || a.pauseState !== "archived")).length]));
   const list = byModule.filter(a => (FILTERS[filter] || FILTERS.all).test(a) && (filter === "archived" || a.pauseState !== "archived") && (!q || `${a.full_name || ""} ${a.nickname || ""}`.toLowerCase().includes(q)));
-  const visible = SORTS[sort]?.fn ? [...list].sort(SORTS[sort].fn) : list;
+  const visible = [...list].sort((SORTS[sort] || SORTS.count).fn);
+  const ageText = a => ageLine(a.age && { diet: prefs.planAgeDiet ? a.age.diet : null, program: prefs.planAgeProgram ? a.age.program : null });
   const pickFilter = k => { setFilter(k); writePref("app.coach.filter", k); };
   const pickSort = k => { setSort(k); writePref("app.coach.sort", k); };
   const pickModule = k => { setModule(k); writePref("app.coach.module", k); };
@@ -114,35 +125,23 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
         <Search size={16} strokeWidth={1.5} aria-hidden="true" />
         <input type="search" placeholder="Cerca per nome o cognome" aria-label="Cerca un atleta" value={query} onChange={e => setQuery(e.target.value)} />
       </label>
-      <div className="chips athlete-filters" role="group" aria-label="Filtra gli atleti">
-        {Object.entries(FILTERS).filter(([k]) => k === "all" || k === filter || counts[k] > 0).map(([k, f]) => (
-          <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => pickFilter(k)}>
-            {f.label} <span className="num">{counts[k]}</span>
+      <div className="seg-scroll athlete-filters" role="group" aria-label="Filtra gli atleti">
+        {Object.entries(FILTERS).filter(([k, f]) => !f.onlyIfAny || k === filter || counts[k] > 0).map(([k, f]) => (
+          <button key={k} type="button" className="seg-chip" aria-pressed={filter === k} onClick={() => pickFilter(k)}>
+            {f.label}<span className="num">{counts[k]}</span>
           </button>
         ))}
       </div>
-      <div className="athlete-list-head">
-        <label className="sort-select">
-          <span className="eyebrow">Ordina</span>
-          <select value={sort} onChange={e => pickSort(e.target.value)} aria-label="Ordina gli atleti">
-            {Object.entries(SORTS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}
-          </select>
-        </label>
-        <label className="sort-select">
-          <span className="eyebrow">Segui</span>
-          <select value={module} onChange={e => pickModule(e.target.value)} aria-label="Mostra gli atleti per cosa segui">
-            {Object.entries(MODULES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </select>
-        </label>
+      {/* Ordina, Segui e Gruppo come menu a pillola sulla stessa riga (Nave 13/12: «più ordinati»). */}
+      <div className="athlete-list-head tools-row">
+        <FilterMenu label="Ordina" icon={ArrowDownUp} value={sort} onChange={pickSort}
+          options={Object.entries(SORTS).map(([k, x]) => ({ value: k, label: x.label }))} />
+        <FilterMenu label="Segui" icon={Layers} value={module} onChange={pickModule}
+          options={Object.entries(MODULES).map(([k, x]) => ({ value: k, label: x.label, count: (athletes || []).filter(x.test).length }))} />
         {(groups.length > 0 || onGroups) && (
-          <label className="sort-select">
-            <span className="eyebrow">Gruppo</span>
-            <select value={inGroup ? group : "all"} onChange={e => pickGroup(e.target.value)} aria-label="Mostra gli atleti di un gruppo">
-              <option value="all">Tutti</option>
-              {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-              {onGroups && <option value="manage">{groups.length ? "Modifica i gruppi…" : "Crea un gruppo…"}</option>}
-            </select>
-          </label>
+          <FilterMenu label="Gruppo" icon={UsersRound} value={inGroup ? group : "all"} onChange={pickGroup}
+            options={[{ value: "all", label: "Tutti i gruppi" }, ...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length })),
+              ...(onGroups ? ["-", { value: "manage", label: groups.length ? "Modifica i gruppi…" : "Crea un gruppo…" }] : [])]} />
         )}
         {onInvite && <button type="button" className="btn link" onClick={onInvite}>Invita</button>}
       </div>
@@ -155,16 +154,14 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
               <span className="athlete-item-text">
                 <span className="athlete-item-name">{nameWithNickname(a.full_name, a.nickname) || "Atleta"}</span>
                 <span className="muted">{reason(a)}</span>
-                {ageLine(a.age) && (
-                  <span className="plan-age-line" title="Da quanto è attivo lo stesso piano alimentare e da quanto la scheda non cambia esercizi">{ageLine(a.age)}</span>
+                {ageText(a) && (
+                  <span className="plan-age-line" title="Da quanto è attivo lo stesso piano alimentare e da quanto la scheda non cambia esercizi">{ageText(a)}</span>
                 )}
                 {/* Stile HubFit: stato a pillola, "Da rivedere" se c'è qualcosa di nuovo. */}
                 {a.inSetup && <span className="status-pill setup">In avvio</span>}
                 {a.pauseState && <span className="status-pill paused">{a.pauseState === "archived" ? "Archiviato" : "In pausa"}</span>}
                 {(a.attention?.waitingHours ?? -1) >= WAIT_HOURS && <span className="status-pill wait">{waitLabel(a.attention.waitingHours)}</span>}
-                {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0
-                  ? <span className="status-pill todo">Da rivedere</span>
-                  : <span className="status-pill ok">Tutto visto</span>)}
+                {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0) && <span className="status-pill todo">Da rivedere</span>}
               </span>
               {a.attention?.origins?.length > 0 && (
                 <span className="origin-badges">

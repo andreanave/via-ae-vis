@@ -7,11 +7,11 @@ import { loadEntries, loadSettings } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
 import WeekCompare from "./WeekCompare.jsx";
 import Sheet from "../../ui/Sheet.jsx";
-import { ArrowLeftRight, MessageCircle } from "lucide-react";
-import ReplyAboutSheet from "../messages/ReplyAboutSheet.jsx";
+import { ArrowLeftRight, MessageSquarePlus } from "lucide-react";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
+import { REPORT_WEEKS } from "../coach/CoachViewSettings.jsx";
 import "../../styles/comunicati-1112.css";
 
-const WEEKS = 6;
 
 // Resoconto per il professionista: settimana corrente (anche se non ancora confermata) e confronto
 // con le settimane precedenti sui parametri scelti.
@@ -22,7 +22,10 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   const [weeklies, setWeeklies] = useState([]);
   const [selected, setSelected] = useState(null);
   const [comparing, setComparing] = useState(false);
-  const [replyAbout, setReplyAbout] = useState(null);
+  const [pick, setPick] = useState(null);
+  // Settimane dello storico (Nave 13/12): 3, 4, 6, 8 o 12, scelte dal coach e ricordate su ogni dispositivo.
+  const [prefs, updatePrefs] = useCoachPrefs(professionalId);
+  const WEEKS = REPORT_WEEKS.includes(prefs.reportWeeks) ? prefs.reportWeeks : 6;
 
   useEffect(() => {
     let active = true;
@@ -41,7 +44,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
       setSelected(initialWeek && initialWeek >= firstDay && initialWeek <= currentEnd && w.some(x => x.week_end === initialWeek) ? initialWeek : currentEnd);
     })();
     return () => { active = false; };
-  }, [athleteId, refreshKey, initialWeek]);
+  }, [athleteId, refreshKey, initialWeek, WEEKS]);
 
   const byDay = useMemo(() => groupEntries(entries), [entries]);
 
@@ -63,22 +66,27 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   const numericKeys = config.weekly.map(w => w.key).filter(k => !["text", "choice"].includes(FIELD_BY_KEY[k].type));
   const textKeys = config.weekly.map(w => w.key).filter(k => ["text", "choice"].includes(FIELD_BY_KEY[k].type));
   const sel = weeklyOf(selected);
-  const weekName = `settimana ${formatDay(weekDays(selected)[0])} – ${formatDay(selected)}`;
   const replyItems = [
     ...numericKeys.map(key => {
       const f = FIELD_BY_KEY[key], v = valueOf(selected, key).value;
       if (v === null || v === undefined || v === "") return null;
       const val = `${formatNumber(v, f)}${f.unit && f.format !== "duration" ? ` ${f.unit}` : ""}`;
-      return { key, short: `${f.label} ${val}`, label: `${f.label}, ${weekName}`, value: val };
+      return { key, short: `${f.label} ${val}`, value: val };
     }),
-    ...textKeys.map(key => (sel?.answers?.[key] ? { key, short: FIELD_BY_KEY[key].label, label: `${FIELD_BY_KEY[key].label}, ${weekName}`, value: sel.answers[key] } : null)),
-    sel?.notes ? { key: "notes", short: "Note dell'atleta", label: `Note dell'atleta, ${weekName}`, value: sel.notes } : null,
+    ...textKeys.map(key => (sel?.answers?.[key] ? { key, short: FIELD_BY_KEY[key].label, value: sel.answers[key] } : null)),
   ].filter(Boolean);
-  const canReply = Boolean(professionalId) && !readOnly && replyItems.length > 0;
+  const canReply = Boolean(professionalId) && !readOnly && replyItems.length > 0 && Boolean(sel?.id);
   const status = sel?.status === "confirmed" ? "Confermato dall'atleta" : sel ? "Bozza in corso" : "Non ancora iniziato";
 
   return (
     <div className="summary">
+      {professionalId && (
+        <div className="seg sm report-weeks" role="group" aria-label="Settimane nello storico">
+          {REPORT_WEEKS.map(n => (
+            <button key={n} type="button" className="seg-btn" aria-pressed={WEEKS === n} disabled={readOnly} onClick={() => updatePrefs({ reportWeeks: n })}>{n} sett.</button>
+          ))}
+        </div>
+      )}
       <div className="table-scroll">
         <table className="data-table">
           <caption className="muted">Settimana per settimana (tocca una colonna per i dettagli)</caption>
@@ -123,7 +131,6 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
           <ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden="true" />Confronta due settimane
         </button>
       </div>
-      <ReplyAboutSheet about={replyAbout} onClose={() => setReplyAbout(null)} athleteId={athleteId} professionalId={professionalId} />
       <Sheet open={comparing} onClose={() => setComparing(false)} title="Confronta due settimane" wide>
         {comparing && <WeekCompare athleteId={athleteId} config={config} />}
       </Sheet>
@@ -135,15 +142,15 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
           <p key={key}><strong>{FIELD_BY_KEY[key].label}:</strong> {sel?.answers?.[key] || <span className="muted">—</span>}</p>
         ))}
         {sel?.notes && <p><strong>Note dell'atleta:</strong> {sel.notes}</p>}
-        {/* «Rispondi in chat» da un dato della settimana, con il valore già citato (Nave 11/12). */}
+        {/* Commento come post su un dato (Nave 13/12: non più in chat, dove si perde): resta qui sotto con il suo filo. */}
         {canReply && (
           <>
-            <span className="eyebrow">Rispondi in chat su un dato</span>
+            <span className="eyebrow">Commenta un dato</span>
             <ul className="reply-chips">
               {replyItems.map(it => (
                 <li key={it.key}>
-                  <button type="button" className="chip" onClick={() => setReplyAbout({ source: "report", day: selected, label: it.label, value: it.value })}>
-                    <MessageCircle size={14} strokeWidth={1.75} aria-hidden="true" />{it.short}
+                  <button type="button" className="chip" onClick={() => setPick({ key: it.key, value: it.value, n: Date.now() })}>
+                    <MessageSquarePlus size={14} strokeWidth={1.75} aria-hidden="true" />{it.short}
                   </button>
                 </li>
               ))}
@@ -153,7 +160,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
       </div>
 
       {sel?.id ? (
-        <WeekComments weeklyId={sel.id} athleteId={athleteId} fieldKeys={config.weekly.map(w => w.key)} />
+        <WeekComments weeklyId={sel.id} athleteId={athleteId} fieldKeys={config.weekly.map(w => w.key)} pick={pick} />
       ) : (
         <p className="muted">Potrai commentare questa settimana quando l'atleta avrà iniziato il resoconto.</p>
       )}

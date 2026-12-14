@@ -1,0 +1,54 @@
+/* Stile vetro esteso a tutta l'app (Nave 13/12: "ottimizza su questo stile tutta l'app").
+   Riprende i token di vetro.css (--glass, --glass-fill, --glass-edge...) sulle parti rimaste indietro:
+   barra in alto del coach, barra laterale e menu laterale, blocchi "hero", sezioni della scheda atleta,
+   avvisi, campi e fogli. Caricato per ultimo. Nessuna classe rinominata. */
+
+/* Barra in alto del coach su telefono: vetro verde che lascia intravedere la pagina sotto */
+.shell.pro .mobile-bar {
+  background: color-mix(in srgb, var(--accent) 80%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  border-bottom: 0; box-shadow: inset 0 -0.5px 0 rgb(255 255 255 / 0.1);
+}
+.shell.pro .mobile-bar .icon-btn { border-radius: 50%; }
+
+/* Barra laterale (computer): voci a capsula, quella aperta in una pillola di vetro */
+.sidebar .side-link, .side-nav.in-sheet .side-link { border-radius: var(--pill); }
+.sidebar .side-link.active, .side-nav.in-sheet .side-link.active { background: var(--glass-fill); box-shadow: var(--glass-edge); }
+.sidebar .side-link:hover:not(.active) { background: color-mix(in srgb, var(--glass-fill) 60%, transparent); }
+
+/* Menu laterale a scomparsa (telefono): lastra di vetro */
+.side-drawer-panel {
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8); backdrop-filter: blur(40px) saturate(1.8);
+  box-shadow: var(--glass-edge), 20px 0 60px -30px rgb(0 0 0 / 0.5);
+  border-radius: 0 30px 30px 0;
+}
+.side-drawer-list ul button, .side-drawer-list button[aria-current="page"] { border-radius: 16px; }
+
+/* Blocchi in evidenza (agenda del coach, prossimo momento): un riflesso in alto e il bordo di luce */
+.agenda-hero, .now.hero {
+  border-radius: 28px;
+  background-image: radial-gradient(120% 90% at 15% 0%, rgb(255 255 255 / 0.12), transparent 55%);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.22), inset 0 0 0 0.5px rgb(255 255 255 / 0.08), var(--glass-drop);
+}
+.agenda-counters > * { border-radius: 20px; box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.18), inset 0 0 0 0.5px rgb(255 255 255 / 0.12); }
+
+/* Sezioni della scheda atleta del coach: capsula di vetro con la voce aperta in rilievo, come i segmenti */
+.subnav {
+  gap: 2px; padding: 4px; border: 0; border-radius: var(--pill); width: fit-content; max-width: 100%;
+  background: var(--glass-fill); box-shadow: var(--glass-edge);
+}
+:root[data-theme="dark"] .subnav { background: var(--glass-fill); }
+.subnav button { min-height: 40px; padding: 0 1.05rem; border: 0; border-radius: var(--pill); font-weight: 600; }
+.subnav button[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--glass-edge), 0 3px 10px -4px rgb(0 0 0 / 0.25); }
+:root[data-theme="dark"] .subnav button[aria-current="page"] { background: rgb(255 255 255 / 0.14); }
+
+/* Avvisi neutri: vetro leggero; quelli colorati restano pieni ma con gli stessi angoli */
+.notice { border-radius: 18px; }
+.notice:not(.error):not(.warning):not(.success) { background: var(--glass-fill); box-shadow: var(--glass-edge); }
+
+/* Campi a riga intera e caselle orario: stessi angoli morbidi dei campi */
+input[type="time"].input, input[type="date"].input, select.input { border-radius: 14px; }
+
+/* Riquadri vuoti tratteggiati: più leggeri, nello stesso materiale */
+.empty, .agenda-empty { border-radius: 20px; }

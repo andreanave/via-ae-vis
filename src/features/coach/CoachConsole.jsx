@@ -22,7 +22,7 @@ export default function CoachConsole() {
   const [editingGroups, setEditingGroups] = useState(false);
   const reloadGroups = useCallback(() => loadGroups(actor.id).then(setGroups).catch(() => {}), [actor.id]);
   useEffect(() => { reloadGroups(); }, [reloadGroups]);
-  const groupProps = { groups, onGroups: actor.assisting ? undefined : () => setEditingGroups(true) };
+  const groupProps = { professionalId: actor.id, groups, onGroups: actor.assisting ? undefined : () => setEditingGroups(true) };
   const links = (athletes || []).map(a => ({ linkId: a.linkId, id: a.id, full_name: a.full_name, nickname: a.nickname }))
     .sort((a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it"));
 

@@ -69,6 +69,7 @@ describe("rotazione che parte dal giorno della settimana (Toty 11/12)", () => {
   });
   it("con sedute fatte decide lo storico", () => {
     const l = [{ program_id: "t", session_id: "push", session_name: "Push", performed_on: "2026-12-10", status: "done", finished_at: "x" }];
-    expect(wk("2026-12-11", l)[0]).toBe("11:pull1");
+    // Push fatta di giovedì = la Push del giovedì: dopo viene Pull 2 (14/12, prima l'app ripartiva da Pull 1).
+    expect(wk("2026-12-11", l)[0]).toBe("11:pull2");
   });
 });

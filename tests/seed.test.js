@@ -69,7 +69,7 @@ describe("seed dei dati di prova", () => {
   it("crea atleti, check-in, sedute, chat e agenda", async () => {
     await db.exec(SEED);
     const t = await totals();
-    expect(t.athletes).toBe(9);
+    expect(t.athletes).toBe(10);
     expect(t.daily).toBeGreaterThan(5 * 30);
     expect(t.weekly).toBeGreaterThanOrEqual(16);
     expect(t.workouts).toBeGreaterThan(30);
@@ -129,8 +129,8 @@ describe("seed dei dati di prova", () => {
     expect(jump.map(r => r.group_label)).toEqual(["A1", "A2"]);
     const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'nave@test.it'`);
     for (const t of ["daily_entries", "weekly_checkins", "workout_logs", "meal_logs"]) expect(await mine(t)).toBe(0);
-    // Gli altri atleti tengono la loro copia della scheda vecchia; Toty ha la sua (10/12).
-    expect(await count(`select count(*) n from programs where status = 'active'`)).toBe(5);
+    // Gli altri atleti tengono la loro copia della scheda vecchia; Toty (10/12) e Pino (13/12) hanno la loro.
+    expect(await count(`select count(*) n from programs where status = 'active'`)).toBe(7);
   });
 
   it("Andrea Totaro (toty@test.it): Push / Pull / Lower con la Push che si ripete, esercizi dal catalogo unico", async () => {
@@ -152,6 +152,63 @@ describe("seed dei dati di prova", () => {
       where s.program_id = '${p.id}' and e.exercise_id is null`)).toBe(0);
     expect(await count(`select count(*) n from exercises where name in ('Plank', 'Crunch al cavo', 'Affondi in camminata')`)).toBe(3);
     expect(await count(`select count(*) n from exercises where name = 'Affondi camminati'`)).toBe(0);
+  });
+
+  it("Daniele Franco (pino@test.it): Upper / Lower / Push / Pull dalle sue schermate, esercizi dal catalogo unico", async () => {
+    const p = (await db.query(`select p.* from programs p join auth.users u on u.id = p.athlete_id
+      where u.email = 'pino@test.it' and p.status = 'active'`)).rows[0];
+    expect(p).toMatchObject({ name: "Upper / Lower / Push / Pull", training_weekdays: [1, 2, 4, 5] });
+    const sessions = (await db.query(`select id, name from program_sessions where program_id = $1 order by position`, [p.id])).rows;
+    const byId = Object.fromEntries(sessions.map(x => [x.id, x.name]));
+    expect(p.rotation.map(id => byId[id])).toEqual(["Upper", "Lower", "Push", "Pull"]);
+    const n = name => count(`select count(*) n from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = '${p.id}' and s.name = '${name}'`);
+    expect([await n("Upper"), await n("Lower"), await n("Push"), await n("Pull")]).toEqual([7, 7, 6, 6]);
+    // Ogni riga ha la sua voce di catalogo con gruppo muscolare; niente doppioni nel catalogo.
+    expect(await count(`select count(*) n from session_exercises e left join exercises x on x.id = e.exercise_id
+      join program_sessions s on s.id = e.session_id where s.program_id = '${p.id}' and (x.id is null or x.muscle_group is null)`)).toBe(0);
+    expect(await count(`select count(*) n from (select owner_id, name from exercises group by 1, 2 having count(*) > 1) d`)).toBe(0);
+    const row = async (sess, name) => (await db.query(`select e.* from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = $1 and s.name = $2 and e.name = $3`, [p.id, sess, name])).rows[0];
+    expect(await row("Push", "Spinte su panca 15° al multipower")).toMatchObject({ sets: 2, warmup_sets: 2, load: "Back-off",
+      rest_seconds: 210, film: "Prima serie di lato", video_url: "https://youtu.be/qGRESEg715k" });
+    expect((await row("Push", "Spinte su panca 15° al multipower")).set_details.at(-1)).toMatchObject({ reps: "8-10", tempo: "2-0-1-0" });
+    expect(await row("Lower", "Calf-raise alla leg-press orizzontale")).toMatchObject({ reps: "10", load: "Target set @ 10RM", tempo: "3-3-1-1", rest_seconds: 60 });
+    expect(await row("Upper", "Alzate a Y su panca ai cavi doppi")).toMatchObject({ reps: "8-11", rir: "1-0-0", tempo: "2-1-1-1" });
+    expect(await row("Push", "Alzate a Y su panca ai cavi doppi")).toMatchObject({ reps: "7-10" });
+    expect((await row("Lower", "Leg-curl sdraiata")).video_url).toBe("https://youtu.be/MuBiZewTbXk");
+    // Nave 13/12: stacchi con 2 serie allenanti a RIR 1.
+    const stacchi = await row("Pull", "Stacchi a gambe semi-tese con bilanciere");
+    expect(stacchi.rir).toBe("1-1");
+    expect(stacchi.set_details.map(d => d.rir)).toEqual(["1", "1"]);
+  });
+
+  it("Guè Fattore (ruggeatleta@test.it): senza anamnesi, Pull 1 / Push / Lower / Pull 2 con RIR per serie", async () => {
+    const [g] = (await db.query(`select p.full_name, p.nickname, cl.setup_done_at, cl.modules from auth.users u join profiles p on p.id = u.id
+      join care_links cl on cl.athlete_id = u.id where u.email = 'ruggeatleta@test.it'`)).rows;
+    expect(g).toMatchObject({ full_name: "Guè Fattore", nickname: "Guė", modules: ["training", "nutrition", "checkin"] });
+    expect(g.setup_done_at).not.toBeNull();
+    const p = (await db.query(`select p.* from programs p join auth.users u on u.id = p.athlete_id
+      where u.email = 'ruggeatleta@test.it' and p.status = 'active'`)).rows[0];
+    expect(p).toMatchObject({ name: "Pull / Push / Lower / Pull", training_weekdays: [1, 2, 3, 5] });
+    const sessions = (await db.query(`select id, name from program_sessions where program_id = $1 order by position`, [p.id])).rows;
+    const byId = Object.fromEntries(sessions.map(x => [x.id, x.name]));
+    expect(p.rotation.map(id => byId[id])).toEqual(["Pull 1", "Push", "Lower", "Pull 2"]);
+    const n = name => count(`select count(*) n from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = '${p.id}' and s.name = '${name}'`);
+    expect([await n("Pull 1"), await n("Push"), await n("Lower"), await n("Pull 2")]).toEqual([5, 8, 5, 5]);
+    expect(await count(`select count(*) n from session_exercises e left join exercises x on x.id = e.exercise_id
+      join program_sessions s on s.id = e.session_id where s.program_id = '${p.id}' and (x.id is null or x.muscle_group is null)`)).toBe(0);
+    expect(await count(`select count(*) n from (select owner_id, name from exercises group by 1, 2 having count(*) > 1) d`)).toBe(0);
+    const row = async (sess, name) => (await db.query(`select e.* from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = $1 and s.name = $2 and e.name = $3`, [p.id, sess, name])).rows[0];
+    // Un valore di RIR per ogni serie allenante.
+    expect(await count(`select count(*) n from session_exercises e join program_sessions s on s.id = e.session_id
+      where s.program_id = '${p.id}' and e.rir <> '' and e.rir not like '%-%' and e.sets > 1`)).toBe(0);
+    expect(await row("Pull 1", "Lat pulldown plate loaded Prime Strength")).toMatchObject({ sets: 3, warmup_sets: 2, rir: "1-1-0", tempo: "3-1-1-1", rest_seconds: 120 });
+    expect((await row("Lower", "Leg-curl machine seduta")).set_details.map(d => [d.reps, d.rir])).toEqual([["7-10", "1"], ["7-10", "0"], ["11-15", "0"]]);
+    expect((await row("Pull 2", "Seated row plate loaded Prime Strength")).set_details.map(d => d.reps)).toEqual(["5-7", "8-10", "8-10"]);
+    expect(await row("Pull 1", "Ab-roller in piedi")).toMatchObject({ bodyweight: true, reps: "MAX" });
   });
 
   it("Andrea Navetta (nave@test.it): toglie lo storico prima del 7/12 e tiene quello di oggi, una volta sola", async () => {
@@ -205,9 +262,9 @@ describe("seed dei dati di prova", () => {
     for (const e of ["nave@test.it", "vals@test.it", "pino@test.it"]) expect(by[e].ids, e).toBe(1);
     const [pino] = (await db.query(`select cl.modules from care_links cl join auth.users u on u.id = cl.athlete_id where u.email = 'pino@test.it'`)).rows;
     expect(pino.modules).toEqual(["training", "nutrition", "checkin"]);
-    // Pino parte vuoto, come Nave e Vals.
+    // Pino parte vuoto, come Nave e Vals: solo la sua scheda vera del 13/12 (test a parte).
     const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'pino@test.it'`);
-    for (const t of ["nutrition_plans", "programs", "daily_entries", "weekly_checkins", "meal_logs"]) expect(await mine(t), t).toBe(0);
+    for (const t of ["nutrition_plans", "daily_entries", "weekly_checkins", "meal_logs"]) expect(await mine(t), t).toBe(0);
     expect(await mine("checkin_settings")).toBe(1);
     // Toty come Pino; Avvio parte da zero: avvio aperto, niente Report e niente soprannome.
     expect(by["toty@test.it"]).toMatchObject({ full_name: "Andrea Totaro", nickname: "Toty", role: "athlete", studio: 1 });

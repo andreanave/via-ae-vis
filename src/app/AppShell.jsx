@@ -1,3 +1,4 @@
+import { onPageScroll, scrollToY, scrollY } from "../lib/scroller.js";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ErrorBoundary from "./ErrorBoundary.jsx";
 import { createPortal } from "react-dom";
@@ -7,6 +8,7 @@ import { useSwipe } from "../ui/useSwipe.js";
 import "../styles/navigazione-1012.css";
 import "../styles/giorni-1112.css";
 import "../styles/eta-piani-1112.css";
+import "../styles/correzioni-1212.css";
 import { SectionNavContext } from "./sectionNav.jsx";
 import { ATHLETE_SECTIONS, navKind, readActiveWorkout, sectionsFor, tabOf } from "./sections.js";
 import BrandMark from "../ui/BrandMark.jsx";
@@ -15,17 +17,21 @@ import AthleteSideNav from "./AthleteSideNav.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardCheck, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { setStudioAccent } from "../ui/theme.js";
 import ThemePicker from "../ui/ThemePicker.jsx";
+import { BADGE_EVENT, badgeCount, badgeEnabled } from "../lib/appBadge.js";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
+import { backIsParent, historyIdx, parentOf, previousPath, recordHistory } from "../lib/backNav.js";
 import { useCatalogSync } from "../lib/useCatalogSync.js";
+import { flushOutbox } from "../lib/outbox.js";
 import WhatsNew from "../features/athlete/WhatsNew.jsx";
+import { UnsavedGuardHost } from "../lib/unsavedGuard.jsx";
 
 
 // Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
@@ -53,7 +59,32 @@ export default function AppShell() {
   const { brand } = useBrand();
   const unread = useUnreadCount(actor.id, !actor.assisting);
   const navigate = useNavigate();
+  // Numero dei non letti sull'icona dell'app, come le app vere (Nave 12/12). Su iPhone serve l'app aggiunta
+  // alla Home con le notifiche permesse; dove non c'è l'API non succede niente.
+  // Si spegne dal profilo > Impostazioni > "Numero sull'icona" (src/lib/appBadge.js).
+  const [badgeOn, setBadgeOn] = useState(badgeEnabled);
+  useEffect(() => {
+    const sync = () => setBadgeOn(badgeEnabled());
+    window.addEventListener(BADGE_EVENT, sync);
+    return () => window.removeEventListener(BADGE_EVENT, sync);
+  }, []);
+  useEffect(() => {
+    if (actor.assisting || !("setAppBadge" in navigator)) return;
+    const n = badgeCount(unread, badgeOn);
+    (n ? navigator.setAppBadge(n) : navigator.clearAppBadge?.())?.catch?.(() => {});
+  }, [unread, actor.assisting, badgeOn]);
   useCatalogSync(Boolean(profile));
+  // Coda di check-in, pasti e messaggi salvati senza rete: parte all'avvio, al ritorno della rete e in primo piano.
+  useEffect(() => {
+    if (actor.assisting) return undefined;
+    const go = () => { if (navigator.onLine !== false) flushOutbox(supabase).catch(() => {}); };
+    go();
+    const vis = () => document.visibilityState === "visible" && go();
+    window.addEventListener("online", go);
+    document.addEventListener("visibilitychange", vis);
+    const t = setInterval(go, 60000);
+    return () => { window.removeEventListener("online", go); document.removeEventListener("visibilitychange", vis); clearInterval(t); };
+  }, [actor.assisting]);
   useEffect(() => { setStudioAccent(brand?.accent); return () => setStudioAccent(null); }, [brand?.accent]);
   const isProfessional = actor.role === "professional" || actor.isMaster;
   const exitAssist = () => { stop(); navigate("/gestione"); };
@@ -75,7 +106,12 @@ export default function AppShell() {
   useSwipe(mainRef, {
     onLeft: () => goTab(1),
     onRight: () => goTab(-1),
-    onEdgeBack: () => { if (!TAB_ROOTS.includes(pathname) && window.history.length > 1) navigate(-1); },
+    // Dal bordo sinistro: la schermata di sopra (Nave 12/12), come il pulsante Indietro in alto.
+    onEdgeBack: () => {
+      if (TAB_ROOTS.includes(pathname)) { window.dispatchEvent(new Event("app:open-sections")); return; }
+      const up = parentOf(pathname);
+      if (backIsParent(previousPath(), up)) navigate(-1); else navigate(up, { replace: true });
+    },
   });
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
@@ -124,7 +160,7 @@ export default function AppShell() {
     onClick: e => {
       if (press.current.fired) { e.preventDefault(); press.current.fired = false; return; }
       // Già all'inizio della sezione: si torna in cima alla pagina, come su iPhone.
-      if (pathname === to && !location.search) { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      if (pathname === to && !location.search) { e.preventDefault(); scrollToY(0, "smooth"); }
     },
   });
   useEffect(() => { setPeek(null); }, [pathname]);
@@ -154,15 +190,18 @@ export default function AppShell() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (actor.assisting) return;
-    const save = () => writeLastScreen(actor.id, pathname + location.search, window.scrollY);
+    const save = () => writeLastScreen(actor.id, pathname + location.search, scrollY());
     save();
     let t = null;
     const onScroll = () => { clearTimeout(t); t = setTimeout(save, 250); };
     const onHide = () => { if (document.visibilityState === "hidden") save(); };
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const stop = onPageScroll(onScroll);
     document.addEventListener("visibilitychange", onHide);
-    return () => { clearTimeout(t); window.removeEventListener("scroll", onScroll); document.removeEventListener("visibilitychange", onHide); };
+    return () => { clearTimeout(t); stop(); document.removeEventListener("visibilitychange", onHide); };
   }, [pathname, location.search, actor.id, actor.assisting]);
+
+  // Dove porta ogni posizione della cronologia: serve a «Indietro» per capire se la schermata prima è quella di sopra.
+  useLayoutEffect(() => { recordHistory(historyIdx(), pathname + location.search); }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tornando indietro si ritrova anche il punto della pagina in cui eri.
   const scrolls = useRef(new Map());
@@ -173,12 +212,10 @@ export default function AppShell() {
       const y = back ? scrolls.current.get(key) : pendingScroll.current;
       pendingScroll.current = null;
       let tries = 0;
-      const again = () => { window.scrollTo(0, y); if (Math.abs(window.scrollY - y) > 4 && tries++ < 20) setTimeout(again, 60); };
+      const again = () => { scrollToY(y); if (Math.abs(scrollY() - y) > 4 && tries++ < 20) setTimeout(again, 60); };
       requestAnimationFrame(again);
-    } else if (navType !== "REPLACE") window.scrollTo(0, 0);
-    const onScroll = () => scrolls.current.set(key, window.scrollY);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    } else if (navType !== "REPLACE") scrollToY(0);
+    return onPageScroll(() => scrolls.current.set(key, scrollY()));
   }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // Sezioni del professionista: barra laterale su computer, pannello a comparsa su telefono.
   const proNav = [
@@ -186,7 +223,6 @@ export default function AppShell() {
     { to: "/agenda", label: "Agenda", icon: CalendarDays },
     { to: "/riepilogo", label: "Riepilogo", icon: ListChecks },
     { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange },
-    { to: "/rivedi-checkin", label: "Rivedi check-in", icon: ClipboardCheck },
     { to: "/messaggi", label: "Chat", icon: MessageCircle },
     { to: "/comunicati", label: "Comunicati", icon: Megaphone },
     { to: "/community", label: "Community", icon: UsersRound },
@@ -246,6 +282,7 @@ export default function AppShell() {
         <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}{profileRow}</nav>
       </Sheet>
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
+      <UnsavedGuardHost />
       {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused} />}
       <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}

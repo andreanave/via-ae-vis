@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CloudOff, ScanBarcode, X } from "lucide-react";
+import { Camera, CloudOff, ScanBarcode, X } from "lucide-react";
 import { cameraAvailable } from "../../lib/barcodeScan.js";
 import { catalog, searchFoods } from "../../lib/foodApi.js";
-import { getOffProduct, isBarcode, offToFood, searchOffWithValues } from "../../lib/openFoodFacts.js";
+import { getOffProduct, isBarcode, isPharmaCode, isProductCode, offToFood, searchOffWithValues } from "../../lib/openFoodFacts.js";
 import { useCatalogState } from "../../lib/useCatalogSync.js";
 import FoodRow from "./FoodRow.jsx";
 import BarcodeScanner from "./BarcodeScanner.jsx";
@@ -112,7 +112,7 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
   };
   useEffect(() => {
     const text = q.trim();
-    if (!onAdd || !online || text.length < 3) return undefined;
+    if (!onAdd || !online || text.length < 3 || isPharmaCode(text)) return undefined;
     if (isBarcode(text) && (!results || results.some(f => f.barcode === text))) return undefined;
     if (offCache.has(text)) { setOff(offCache.get(text)); return undefined; }
     setOffState("loading");
@@ -150,7 +150,8 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
           {local.ready ? `Sei offline: cerco nella copia sul telefono${local.syncedAt ? `, aggiornata ${syncedText(local.syncedAt)}` : ""}.` : "Sei offline."}
         </p>
       )}
-      {scanning && <BarcodeScanner onDetected={onScan} onClose={() => setScanning(false)} />}
+      {scanning && <BarcodeScanner onDetected={onScan} onClose={() => setScanning(false)}
+        onManual={onAdd ? () => { setScanning(false); onAdd(isProductCode(q.trim()) ? q.trim() : ""); } : undefined} />}
       {error && <div className="notice error" role="alert">{error}</div>}
 
       {text.length < 2 && recentFoods.length > 0 && (
@@ -184,7 +185,21 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
               </ul>
             )}
             {searching && text.length >= 3 && <p className="muted food-more" role="status">Cerco anche tra i prodotti confezionati…</p>}
-            {none && !searching && (
+            {/* Codice letto ma prodotto sconosciuto (Nave 12/12, integratore col codice ministeriale): non un
+                «nessun risultato» muto, ma il prossimo passo già pronto, col codice compilato. */}
+            {none && !searching && isProductCode(text) && onAdd && (online || isPharmaCode(text)) && (
+              <div className="code-missing" role="status">
+                <ScanBarcode size={22} strokeWidth={1.75} aria-hidden="true" />
+                <div className="code-missing-text">
+                  <strong>Prodotto non ancora nel catalogo</strong>
+                  <span>Codice <span className="num">{text.toUpperCase()}</span>{isPharmaCode(text) ? " (codice ministeriale, da integratore o farmacia)" : ""}. Aggiungilo una volta con la foto dell'etichetta: poi lo ritrovi scansionando, tu e gli altri atleti.</span>
+                </div>
+                <button type="button" className="btn block" onClick={() => onAdd(text.toUpperCase())} disabled={!online}>
+                  <Camera size={18} strokeWidth={1.75} aria-hidden="true" />{online ? "Aggiungi il prodotto" : "Per aggiungerlo serve la rete"}
+                </button>
+              </div>
+            )}
+            {none && !searching && !(isProductCode(text) && onAdd && (online || isPharmaCode(text))) && (
               <p className="muted">
                 {isBarcode(text) && !online
                   ? "Questo codice non è nel catalogo del telefono. Quando torni online lo cerco anche tra i prodotti confezionati."
@@ -202,7 +217,7 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
           </>
         );
       })()}
-      {onAdd && text.length >= 2 && (
+      {onAdd && text.length >= 2 && !(isProductCode(text) && results?.length === 0) && (
         <button className="btn link" type="button" onClick={() => onAdd(text)} disabled={!online}>
           {online ? "Non c'è: aggiungi un prodotto" : "Per aggiungere un prodotto serve la rete"}
         </button>
