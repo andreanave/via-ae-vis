@@ -15,7 +15,7 @@ describe("cosa serve a un esercizio", () => {
     expect(needsOf(ex("d", "Lat-machine con sbarra in presa prona larga", "Macchina"))).toEqual(["lat_machine"]);
     expect(needsOf(ex("e", "Trazioni alla sbarra presa neutra", "Corpo libero"))).toEqual(["sbarra"]);
     expect(needsOf(ex("f", "Plank", "Corpo libero"))).toEqual([]);
-    expect(needsOf(ex("g", "Calf-raise alla leg-press orizzontale", "Macchina"))).toEqual(["leg_press"]);
+    expect(needsOf(ex("g", "Calf-raise alla leg-press orizzontale", "Macchina"))).toEqual(["pressa_orizzontale"]);
   });
   it("macchine di marca che non si capiscono: da segnare a mano", () => {
     expect(needsOf(ex("h", "Pull-down sagittale unilaterale con maniglia", "Macchina"))).toBeNull();
@@ -52,6 +52,31 @@ describe("si può fare in palestra?", () => {
     const cat = [ex("a", "Curl con manubri", "Manubri"), ex("c", "Hack squat", "Macchina"), ex("h", "Nautilus", "Macchina")];
     expect([...availabilityMap(cat, casa)]).toEqual([["a", true], ["c", false]]);
     expect(usedByCatalog(cat).get("manubri")).toBe(1);
+  });
+});
+
+describe("attrezzatura vera della RS Fitness (Nave 14/12)", () => {
+  const rsVera = { equipment: new Set(["tapis_roulant", "ellittica", "cyclette", "leg_press", "calf_machine", "pressa_orizzontale",
+    "leg_extension", "leg_curl", "adductor", "abductor", "panca_romana", "seal_row", "hip_thrust_bench", "glute_machine", "multipower",
+    "lat_machine", "cavo_alto", "pulley", "cavi", "chest_press", "shoulder_press", "panca_piana", "incline_press", "rack", "panca",
+    "bilanciere", "row_machine", "kettlebell", "high_row", "sit_up_board", "crunch_board", "manubri", "sbarra"]), marks: new Map() };
+  it("macchine nuove riconosciute dal nome", () => {
+    expect(needsOf(ex("a", "Seal-row con bilanciere sagomato", "Bilanciere")).sort()).toEqual(["bilanciere", "seal_row"]);
+    expect(needsOf(ex("b", "High row convergente", "Macchina"))).toEqual(["high_row"]);
+    expect(needsOf(ex("c", "Curl unilaterale con maniglia al cavo alto", "Cavi"))).toEqual(["cavo_alto"]);
+    expect(needsOf(ex("d", "Hammer-curl con corda al cavo basso", "Cavi"))).toEqual(["pulley"]);
+    expect(needsOf(ex("e", "Tapis roulant in salita", "Altro"))).toEqual(["tapis_roulant"]);
+    expect(needsOf(ex("f", "Panca piana con bilanciere", "Bilanciere")).sort()).toEqual(["bilanciere", "panca_piana", "rack"]);
+  });
+  it("niente hack squat né pectoral alla RS", () => {
+    expect(availability(rsVera, ex("h", "Hack squat", "Macchina")).status).toBe("no");
+    expect(availability(rsVera, ex("p", "Pectoral machine", "Macchina")).status).toBe("no");
+    expect(availability(rsVera, ex("s", "Squat bulgaro al multipower", "Multipower")).status).toBe("si");
+  });
+  it("la croce cavi basta per cavo alto e cavo basso", () => {
+    const croce = { equipment: new Set(["cavi"]), marks: new Map() };
+    expect(availability(croce, ex("c", "Curl al cavo alto", "Cavi")).status).toBe("si");
+    expect(availability(croce, ex("d", "Curl al cavo basso", "Cavi")).status).toBe("si");
   });
 });
 
