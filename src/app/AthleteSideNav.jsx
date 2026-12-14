@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { tabOf } from "./sections.js";
-import { canHover } from "../ui/hover.js";
+import { canHover, useMenuAim } from "../ui/hover.js";
 
 // Colonna di sinistra dell'atleta su computer: una riga per sezione della barra. Passando col mouse su una
 // riga si apre accanto il sottomenu con le sue schermate (Nave 12/12); col tocco o la tastiera si apre con
@@ -26,12 +26,24 @@ export default function AthleteSideNav({ sections, unread = 0 }) {
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
   }, [flyout]);
 
+  const aiming = useMenuAim(Boolean(flyout));
+  // Al passaggio del mouse (Nave 14/12, «troppo sensibili»): si apre dopo un attimo di sosta sulla riga e,
+  // se un sottomenu è già aperto e il mouse sta andando verso di lui, le righe attraversate non lo cambiano.
+  const hoverRow = (tab, el) => {
+    clearTimeout(timer.current);
+    if (flyout?.tab === tab) return;
+    const tryShow = () => {
+      if (flyout && aiming(pop.current?.getBoundingClientRect())) { timer.current = setTimeout(tryShow, 160); return; }
+      show(tab, el);
+    };
+    timer.current = setTimeout(tryShow, flyout ? 220 : 140);
+  };
   const show = (tab, el) => {
     clearTimeout(timer.current);
     const r = el.getBoundingClientRect();
     setFlyout({ tab, top: Math.max(8, Math.min(r.top - 6, window.innerHeight - 320)), left: r.right + 6 });
   };
-  const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setFlyout(null), 220); };
+  const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setFlyout(null), 450); };
   const keep = () => clearTimeout(timer.current);
   const open = flyout && sections.find(s => s.tab === flyout.tab);
 
@@ -42,7 +54,7 @@ export default function AthleteSideNav({ sections, unread = 0 }) {
         const many = sec.pages.length > 1;
         return (
           <div key={sec.tab} className={`side-group${flyout?.tab === sec.tab ? " hover" : ""}`}
-            onMouseEnter={many && canHover() ? e => show(sec.tab, e.currentTarget) : undefined}
+            onMouseEnter={many && canHover() ? e => hoverRow(sec.tab, e.currentTarget) : undefined}
             onMouseLeave={many && canHover() ? hideSoon : undefined}>
             <NavLink to={sec.tab} end={sec.tab === "/"} className={() => `side-link${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
               <sec.icon strokeWidth={1.6} aria-hidden="true" /><span>{sec.label}</span>

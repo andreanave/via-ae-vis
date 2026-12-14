@@ -85,7 +85,7 @@ export default function SectionTitle({ children, className = "" }) {
         <span className="sr-only">, menu delle sezioni</span>
       </button>
       {open && createPortal(
-        <div ref={pop} className="menu-pop section-pop main-menu" aria-label="Sezioni" {...hover.handlers}
+        <div ref={pop} className="menu-pop section-pop main-menu" aria-label="Sezioni" {...hover.menuHandlers}
           style={pos ? { left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxHeight } : { visibility: "hidden" }}>
           <SectionGroups sections={sections} pathname={pathname} here={here} unread={nav?.unread || 0} onGo={() => setOpen(false)} />
         </div>,
@@ -189,8 +189,9 @@ export function SectionGroups({ sections, pathname, here, unread = 0, onGo }) {
         const isOpen = expanded === sec.tab;
         const id = `mm-${sec.tab.replace(/\W/g, "") || "oggi"}`;
         return (
-          <li key={sec.tab} className={`main-menu-group${isOpen ? " open" : ""}${current === sec.tab ? " here" : ""}`}
-            onMouseEnter={canHover() ? () => setExpanded(sec.tab) : undefined}>
+          // Si apre col clic anche su PC (Nave 14/12): aprendosi al passaggio, le sezioni si chiudevano e si
+          // riaprivano sotto il mouse e l'elenco saltava.
+          <li key={sec.tab} className={`main-menu-group${isOpen ? " open" : ""}${current === sec.tab ? " here" : ""}`}>
             <button type="button" className="main-menu-head" aria-expanded={isOpen} aria-controls={id}
               onClick={() => setExpanded(isOpen ? null : sec.tab)}>
               <sec.icon size={20} strokeWidth={1.5} aria-hidden="true" />

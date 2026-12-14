@@ -113,3 +113,8 @@
 .menu-list .menu-switch { display: flex; align-items: center; gap: 0.85rem; min-height: 56px; padding: 0 0.75rem; border-radius: 12px; cursor: pointer; }
 .menu-list .menu-switch > span { display: grid; gap: 0.1rem; flex: 1; min-width: 0; }
 .menu-list .menu-switch .ios-switch { flex: none; }
+
+/* Sottomenu dei filtri accanto al menu su PC (Nave 14/12) */
+.menu-pop.fm-fly { position: fixed; z-index: 91; transform-origin: left top; overflow-y: auto; overscroll-behavior: contain; }
+.fm-pop .fm-item.sub-open { background: var(--ios-fill, var(--surface-2)); }
+.fm-pop { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
