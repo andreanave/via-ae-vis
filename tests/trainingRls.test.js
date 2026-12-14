@@ -128,6 +128,14 @@ describe("sedute registrate", () => {
     expect(await rows("nutri", "select day_type, like_day from schedule_overrides where day = '2026-12-02'")).toHaveLength(1);
     await expect(rows("coach", `insert into schedule_overrides (athlete_id, day, kind) values ('${ids.athlete}', '2026-12-03', 'rest')`)).rejects.toThrow();
   });
+
+  it("saltata senza recupero (14/12): l'atleta scrive la riga 'skip', il coach la vede ma non la scrive, altre origini no", async () => {
+    await rows("athlete", `insert into schedule_overrides (athlete_id, day, kind, source) values ('${ids.athlete}', '2026-12-05', 'rest', 'skip')`);
+    expect(await rows("coach", "select source from schedule_overrides where day = '2026-12-05'")).toEqual([{ source: "skip" }]);
+    expect(await rows("other", "select source from schedule_overrides where day = '2026-12-05'")).toHaveLength(0);
+    await expect(rows("coach", `insert into schedule_overrides (athlete_id, day, kind, source) values ('${ids.athlete}', '2026-12-06', 'rest', 'skip')`)).rejects.toThrow();
+    await expect(rows("athlete", `insert into schedule_overrides (athlete_id, day, kind, source) values ('${ids.athlete}', '2026-12-07', 'rest', 'boh')`)).rejects.toThrow();
+  });
 });
 
 describe("note per esercizio, macchinari e riscaldamento (4/12)", () => {
