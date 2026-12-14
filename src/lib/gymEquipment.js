@@ -7,24 +7,32 @@ import { equipmentOf, normalize } from "./exerciseCatalog.js";
 
 // Voci dell'attrezzatura, a gruppi come nelle app da palestra. id stabili: si salvano nel database.
 export const EQUIPMENT_GROUPS = [
-  { name: "Pesi liberi", items: [
+  { name: "Cardio", items: [
+    ["tapis_roulant", "Tapis roulant"], ["ellittica", "Ellittica"], ["cyclette", "Cyclette"],
+  ] },
+  { name: "Pesi liberi e panche", items: [
     ["bilanciere", "Bilanciere"], ["manubri", "Manubri"], ["kettlebell", "Kettlebell"],
-    ["panca", "Panca regolabile"], ["rack", "Rack o gabbia per squat"],
+    ["panca", "Panca regolabile"], ["panca_piana", "Panca piana"], ["rack", "Rack o gabbia per squat"],
+    ["hip_thrust_bench", "Panca per hip thrust"], ["seal_row", "Panca per seal row"],
   ] },
   { name: "Cavi", items: [
-    ["cavi", "Cavi regolabili (croce cavi)"], ["lat_machine", "Lat machine"], ["pulley", "Pulley (rematore basso)"],
+    ["cavi", "Cavi doppi regolabili (croce cavi)"], ["cavo_alto", "Cavo alto"], ["pulley", "Cavo basso o pulley"],
+    ["lat_machine", "Lat machine"],
   ] },
   { name: "Macchine gambe", items: [
-    ["leg_press", "Leg press"], ["hack_squat", "Hack squat"], ["pendulum", "Pendulum squat"], ["leg_extension", "Leg extension"],
-    ["leg_curl", "Leg curl"], ["adductor", "Adductor machine"], ["abductor", "Abductor machine"], ["glute_machine", "Hip thrust o glute machine"],
+    ["leg_press", "Leg press 45°"], ["pressa_orizzontale", "Pressa orizzontale"], ["hack_squat", "Hack squat"],
+    ["pendulum", "Pendulum squat"], ["leg_extension", "Leg extension"], ["leg_curl", "Leg curl"],
+    ["adductor", "Adductor machine"], ["abductor", "Abductor machine"], ["glute_machine", "Hip thrust machine o glute machine"],
     ["calf_machine", "Calf machine"],
   ] },
   { name: "Macchine busto e braccia", items: [
-    ["chest_press", "Chest press"], ["pectoral", "Pectoral o butterfly"], ["shoulder_press", "Shoulder press"],
-    ["row_machine", "Rematore a macchina"], ["arm_machine", "Curl o tricipiti a macchina"], ["multipower", "Multipower"],
+    ["chest_press", "Chest press"], ["incline_press", "Panca inclinata a macchina (super inclined)"], ["pectoral", "Pectoral o butterfly"],
+    ["shoulder_press", "Shoulder press"], ["row_machine", "Rowing machine (rematore a macchina)"], ["high_row", "High row convergente"],
+    ["arm_machine", "Curl o tricipiti a macchina"], ["multipower", "Multipower o Smith machine"],
   ] },
-  { name: "Corpo libero e altro", items: [
+  { name: "Corpo libero e addominali", items: [
     ["sbarra", "Sbarra per trazioni"], ["parallele", "Parallele per dip"], ["panca_romana", "Panca romana"],
+    ["sit_up_board", "Panca per sit-up"], ["crunch_board", "Panca crunch regolabile"],
     ["elastici", "Elastici"], ["trx", "TRX o anelli"], ["fitball", "Fitball"],
   ] },
 ];
@@ -33,25 +41,36 @@ const LABEL = Object.fromEntries(EQUIPMENT_ITEMS.map(i => [i.id, i.label]));
 export const equipmentLabel = id => LABEL[id] || id;
 
 // Cosa basta al posto di un attrezzo: con i cavi regolabili si fa anche il rematore basso.
-const ALSO = { pulley: ["cavi"] };
+// Con la panca regolabile si fa anche ciò che chiede la panca piana; sulla panca piana si appoggia l'hip thrust.
+const ALSO = { pulley: ["cavi"], cavo_alto: ["cavi", "lat_machine"], panca_piana: ["panca"], hip_thrust_bench: ["panca", "panca_piana"] };
 
 // Macchine e attrezzi riconosciuti dal nome dell'esercizio, dal più specifico.
 const BY_NAME = [
+  ["tapis_roulant", /\btapis\b|\btreadmill\b/],
+  ["ellittica", /\bellittic|\belliptical\b/],
+  ["cyclette", /\bcyclette\b|\bbike\b/],
+  ["seal_row", /\bseal ?row\b/],
+  ["high_row", /\bhigh ?row\b/],
+  ["incline_press", /\bsuper incline/],
+  ["sit_up_board", /\bsit ?up\b/],
+  ["crunch_board", /\bcrunch board\b|\bpanca (per (il )?)?crunch\b/],
   ["hack_squat", /\bhack\b/],
   ["pendulum", /\bpendulum\b/],
+  ["pressa_orizzontale", /\b(leg ?press|pressa) orizzontale\b|\bhorizontal leg ?press\b/],
   ["leg_press", /\bleg ?press\b|\bpressa\b/],
   ["leg_extension", /\bleg ?extension\b/],
   ["leg_curl", /\bleg ?curl\b/],
   ["adductor", /\badductor\b|\badduttor/],
   ["abductor", /\babductor\b|\babduttor/],
-  ["calf_machine", /\bcalf\b.*\b(machine|macchina)\b/],
+  ["calf_machine", /\bcalf\b.*\b(machine|macchina|in piedi)\b/],
   ["glute_machine", /\bglute ?machine\b|\bhip thrust\b.*\bmacchina\b/],
   ["chest_press", /\bchest ?press\b/],
   ["pectoral", /\bpectoral\b|\bbutterfly\b|\bpeck ?deck\b|\bpec ?deck\b/],
   ["shoulder_press", /\bshoulder ?press\b.*\b(machine|macchina)\b/],
   ["lat_machine", /\blat ?machine\b/],
-  ["pulley", /\bpulley\b|\blow row\b/],
+  ["pulley", /\bpulley\b|\blow row\b|\bcavo basso\b|\bcavi bassi\b/],
   ["multipower", /\bmultipower\b|\bsmith\b/],
+  ["cavo_alto", /\bcavo alto\b|\bcavi alti\b/],
   ["sbarra", /\btrazion|\bpull ?up\b|\bchin ?up\b/],
   ["parallele", /\bdips?\b|\bparallel/],
   ["panca_romana", /\bpanca romana\b|\bhyperextension\b/],
@@ -76,12 +95,13 @@ export function needsOf(exercise) {
   const specific = BY_NAME.find(([, re]) => re.test(name))?.[0]
     || (category === "Macchina" ? MACHINE_ONLY.find(([, re]) => re.test(name))?.[0] : undefined);
   if (specific) out.add(specific);
-  if (CATEGORY[category] && !(category === "Cavi" && /^(lat_machine|pulley)$/.test(specific || ""))) out.add(CATEGORY[category]);
+  if (CATEGORY[category] && !(category === "Cavi" && /^(lat_machine|pulley|cavo_alto)$/.test(specific || ""))) out.add(CATEGORY[category]);
   // Panca e rack servono ai pesi liberi: "spinte su panca 30° con manubri", "squat con bilanciere".
-  if (/\bpanca\b/.test(name) && !/\bpanca romana\b/.test(name) && ["Bilanciere", "Manubri", "Cavi", "Kettlebell"].includes(category)) out.add("panca");
+  if (/\bpanca piana\b/.test(name) && category !== "Macchina") out.add("panca_piana");
+  else if (/\bpanca\b/.test(name) && !/\bpanca romana\b/.test(name) && ["Bilanciere", "Manubri", "Cavi", "Kettlebell"].includes(category)) out.add("panca");
   if (category === "Bilanciere" && /\b(squat|military|lento avanti|panca piana|bench)\b/.test(name)) out.add("rack");
   if (category === "Macchina" && !specific) return null;
-  if (category === "Altro" || (!category && !specific)) return null;
+  if (!specific && (category === "Altro" || !category)) return null;
   return [...out];
 }
 
