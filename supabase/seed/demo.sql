@@ -575,6 +575,76 @@ begin
 end;
 $navetest$;
 
+-- Storico della scheda di Nave Test (Nave 14/12): la versione caricata il 7/12, ricostruita dalle stesse righe del
+-- blocco $navetest$, così lo storico mostra cosa Nave ha cambiato a mano il 14/12 (esercizio sostituito, serie,
+-- RIR, recuperi, approcci). Gira una volta sola e solo se lo storico della scheda esiste già.
+do $navestorico$
+declare
+  prog uuid := md5('seed:nave:upper-lower')::uuid;
+  p public.programs%rowtype;
+  snap jsonb;
+begin
+  select * into p from public.programs where id = prog;
+  if p.id is null or to_regclass('public.program_versions') is null then return; end if;
+  if exists (select 1 from public.program_versions where program_id = prog and note like 'Ricostruita%') then return; end if;
+  with x as (select * from (values
+    -- Upper 1
+    (1, 1, 'Scott-curl unilaterale con manubrio', null, 2, '7-11', 'Carico fisso', '3-1-1-1', '0-0', 90, '', '', '[]'),
+    (1, 2, 'Alzate laterali su panca ai cavi doppi', null, 2, '7-11', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (1, 3, 'Seal-row con bilanciere sagomato', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    (1, 4, 'Spinte su panca 30° con manubri', null, 2, '7-10', 'Carico fisso', '3-2-1-0', '1-1', 150, '', '', '[]'),
+    (1, 5, 'Pull-down sagittale unilaterale con maniglia', null, 2, '8-12', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (1, 6, 'Crunch al cavo', 'A1', 2, '8-12', 'Carico fisso', '3-1-2-1', '0-0', 90, 'Jump set con la flesso-estensione spinale.', '', '[]'),
+    (1, 7, 'Flesso-estensione spinale alla panca romana', 'A2', 2, '7-10', 'Carico fisso', '3-2-2-1', '1-1', 90, 'Jump set con il crunch al cavo.', '', '[]'),
+    -- Lower 1
+    (2, 1, 'Push-down su panca al cavo', 'A1', 3, '10-15', 'Carico fisso + drop meccanico', '2-1-1-1', '2-2-2', 0, 'Drop meccanico: passa subito al french-press al cavo.', '', '[]'),
+    (2, 2, 'French-press al cavo', 'A2', 3, 'MAX', 'Carico fisso + drop meccanico', '2-1-1-1', '0-0-0', 120, 'Drop meccanico: subito dopo il push-down, stesso carico.', '', '[]'),
+    (2, 3, 'Plank', null, 2, '45-75 s', 'Carico fisso', '', '', null, 'RPE 8-9.', 'Ultima serie di lato', '[]'),
+    (2, 4, 'Calf-raise alla leg-press orizzontale', null, 3, '12', 'Target set @ 12RM', '3-3-1-1', '', 40, '', '', '[]'),
+    (2, 5, 'Leg-curl sdraiata', null, 2, '8-11', 'Carico fisso', '3-1-1-1', '0-0', 120, '', '', '[]'),
+    (2, 6, 'Hip-hinge alla panca romana', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 150, '', 'Ultima serie di lato', '[]'),
+    (2, 7, 'Adductor machine', null, 3, '10', 'Target set @ 10RM', '3-1-2-2', '', 30, '', '', '[]'),
+    (2, 8, 'Squat bulgaro al multipower', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    -- Upper 2
+    (3, 1, 'Curl unilaterale con maniglia al cavo alto', null, 2, '8-12', 'Carico fisso', '3-1-2-1', '0-0', 90, '', '', '[]'),
+    (3, 2, 'Hammer-curl con corda al cavo basso', null, 2, '7-11', 'Carico fisso', '2-0-1-1', '0-0', 120, '', '', '[]'),
+    (3, 3, 'Seal-row con bilanciere sagomato', null, 2, '7-10', 'Carico fisso', '3-1-1-1', '1-1', 120, '', '', '[]'),
+    (3, 4, 'Spinte su panca 80° ai cavi doppi regolabili con maniglie', null, 2, '7-11', 'Carico fisso', '3-1-2-1', '0-0', 120, '', '', '[]'),
+    (3, 5, 'Trazioni alla sbarra presa neutra', null, 3, 'MAX', 'Corpo libero', '3-1-1-1', '1-1', 120, '', 'Ultima serie di lato', '[]'),
+    (3, 6, 'Ab-roller', null, 2, 'MAX', 'Target set · corpo libero', '', '', 120, '', 'Prima serie di lato',
+      '[{"note": "In piedi con elastico"}, {"note": "In ginocchio"}]'),
+    -- Lower 2
+    (4, 1, 'Push-down su panca al cavo', 'A1', 3, '10-15', 'Carico fisso + drop meccanico', '2-1-1-1', '2-2-2', 0, 'Drop meccanico: passa subito al french-press al cavo.', '', '[]'),
+    (4, 2, 'French-press al cavo', 'A2', 3, 'MAX', 'Carico fisso + drop meccanico', '2-1-1-1', '0-0-0', 120, 'Drop meccanico: subito dopo il push-down, stesso carico.', '', '[]'),
+    (4, 3, 'Plank', null, 2, '45-75 s', 'Carico fisso', '', '', null, 'RPE 8-9.', '', '[]'),
+    (4, 4, 'Calf-raise alla leg-press orizzontale', null, 3, '12', 'Target set @ 12RM', '3-3-1-1', '', 40, '', '', '[]'),
+    (4, 5, 'Leg-curl sdraiata', null, 3, '7-10', 'Carico fisso + back-off', '3-1-1-1', '1', 120, '2 top set a 7-10 e poi 1 back-off a 12-15.', 'Ultima serie di lato',
+      '[{"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 0, "reps": "7-10", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "12-15", "rir": "0", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (4, 6, 'Stacchi a gambe semi-tese con bilanciere', null, 2, '5-7', 'Back-off', '3-1-1-1', '1', 240, '', 'Ultima serie di lato',
+      '[{"row": 0, "reps": "5-7", "rir": "1", "tempo": "3-1-1-1"}, {"row": 1, "reps": "8-11", "rir": "1", "tempo": "2-0-1-0", "note": "Back-off"}]'),
+    (4, 7, 'Affondi in camminata', null, 2, '7-10 per gamba', 'Carico fisso', '', '1-1', 120, '', '', '[]')
+  ) x(s, p, name, g, sets, reps, load, tempo, rir, rest, notes, film, det)),
+  ex as (
+    select x.s, x.p, jsonb_build_object(
+      'id', md5('seed:nave:sx:' || x.s || ':' || x.p)::uuid, 'exercise_id', md5('seed:exercise:' || x.name)::uuid, 'name', x.name,
+      'group_label', x.g, 'sets', x.sets, 'reps', x.reps, 'load', x.load, 'tempo', x.tempo, 'rir', x.rir, 'rest_seconds', x.rest,
+      'notes', x.notes, 'film', x.film, 'video_url', (select video_url from public.exercises where id = md5('seed:exercise:' || x.name)::uuid),
+      'bodyweight', coalesce((select bodyweight from public.exercises where id = md5('seed:exercise:' || x.name)::uuid), false),
+      'resistance', false, 'set_details', x.det::jsonb, 'warmup_sets', 0) as j
+    from x
+  )
+  select jsonb_build_object('name', p.name, 'notes', p.notes, 'training_weekdays', to_jsonb(p.training_weekdays),
+    'starts_on', p.starts_on, 'rotation', to_jsonb(p.rotation),
+    'sessions', jsonb_agg(jsonb_build_object('id', md5('seed:nave:session:' || s.pos)::uuid, 'name', s.name, 'notes', '',
+      'exercises', (select jsonb_agg(ex.j order by ex.p) from ex where ex.s = s.pos)) order by s.pos))
+  into snap
+  from (values (1, 'Upper 1'), (2, 'Lower 1'), (3, 'Upper 2'), (4, 'Lower 2')) s(pos, name);
+  insert into public.program_versions (program_id, athlete_id, saved_by, saved_at, snapshot, note)
+  values (prog, p.athlete_id, p.professional_id, timestamptz '2026-12-07 08:00:00+01', snap,
+    'Ricostruita dal caricamento del 7/12');
+end;
+$navestorico$;
+
 -- Guè Fattore «Guė» (ruggeatleta@test.it, 13/12) entra come loro, ma senza anamnesi: l'avvio lo chiude il blocco
 -- $guescheda$ in fondo, insieme alla sua scheda.
 -- Daniele Franco «Pino» (pino@test.it) e Andrea Totaro «Toty» (toty@test.it), atleti di Ruggero nello studio

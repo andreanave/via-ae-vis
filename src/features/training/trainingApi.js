@@ -73,6 +73,18 @@ export async function saveProgram(program, original) {
     const r = await supabase.from("session_exercises").upsert(exRows, { onConflict: "id" });
     if (r.error) throw r.error;
   }
+  // Storico (Nave 14/12): dopo ogni salvataggio la fotografia della scheda, se è cambiata. Se non riesce la scheda
+  // resta salvata lo stesso; la volta dopo la fotografia comprende anche queste modifiche.
+  await supabase.rpc("save_program_version", { program: row.id }).then(() => {}, () => {});
+}
+
+// Versioni salvate di una scheda (storico del coach), dalla più vecchia.
+export async function loadProgramVersions(programId) {
+  const { data, error } = await supabase.from("program_versions")
+    .select("id, program_id, saved_at, saved_by, snapshot, note, author:profiles!program_versions_saved_by_fkey(full_name)")
+    .eq("program_id", programId).order("saved_at");
+  if (error) throw error;
+  return data || [];
 }
 
 // Copia di una scheda come nuova bozza (per il blocco successivo).

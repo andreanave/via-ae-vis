@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, Dumbbell, FilePlus2, GripVertical, Link2, Link2Off, ListChecks,
+  ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, Dumbbell, FilePlus2, GripVertical, History, Link2, Link2Off, ListChecks,
   MessageSquareText, NotebookPen, Pencil, Plus, Repeat, Trash2, TriangleAlert, X, Zap,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
@@ -17,6 +17,7 @@ import ExerciseHistory from "./ExerciseHistory.jsx";
 import ExercisePicker from "./ExercisePicker.jsx";
 import ExerciseSheet from "./ExerciseSheet.jsx";
 import GymSheet from "./GymSheet.jsx";
+import ProgramVersions from "./ProgramVersions.jsx";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import ReplyAboutSheet from "../messages/ReplyAboutSheet.jsx";
 import { loadAthleteGym, loadGymMarks, loadGyms, setAthleteGym } from "./gymApi.js";
@@ -230,6 +231,7 @@ export default function ProgramEditor({ embedded = false }) {
     programs?.length > 0 && { label: "Tutte le schede", hint: `${programs.length} per questo atleta`, icon: ListChecks, onSelect: () => setSheet("programs") },
     !readOnly && { label: "Nuova scheda", icon: FilePlus2, onSelect: () => startNew(null) },
     !readOnly && original && { label: "Duplica scheda", hint: "Per il blocco successivo", icon: Copy, onSelect: () => startNew(original) },
+    original && { label: "Storico modifiche", hint: "Cosa è cambiato e quando", icon: History, onSelect: () => setSheet("versions") },
     { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate("/esercizi") },
     !readOnly && draft && "-",
     !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
@@ -471,6 +473,7 @@ export default function ProgramEditor({ embedded = false }) {
       <ChangeNoteSheet open={sheet === "change-note"} onClose={() => setSheet(null)} refId={draft?.id} what="scheda" readOnly={readOnly} />
       <GymSheet open={sheet === "gym"} onClose={() => setSheet(null)} ownerId={actor.id} gyms={gyms} currentId={gymLink?.gym_id || null}
         athleteName={athlete?.full_name} onChoose={chooseGym} onChanged={() => loadGyms(actor.id).then(setGyms)} />
+      <ProgramVersions open={sheet === "versions"} programId={original?.id} onClose={() => setSheet(null)} />
       <Sheet open={sheet === "programs"} onClose={() => setSheet(null)} title="Schede dell'atleta">
         <ul className="ios-group">
           {(programs || []).map(p => (

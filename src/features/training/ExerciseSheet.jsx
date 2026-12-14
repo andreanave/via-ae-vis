@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { rmMethod } from "../../lib/progression.js";
 import { rirForSet, rirParts } from "../../lib/trainingRotation.js";
 import { ChevronDown, ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
@@ -11,10 +11,10 @@ const RANGE = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/;
 const rangeText = (a, b) => (a === "" && b === "" ? "" : b === "" || a === b ? String(a === "" ? b : a) : a === "" ? String(b) : `${a}-${b}`);
 
 // Campo numerico compatto per minimo e massimo delle ripetizioni, sulla stessa riga ("6 – 8").
-function RepBox({ id, label, value, readOnly, onChange }) {
+function RepBox({ id, label, value, readOnly, onChange, onBlur, digits = 3 }) {
   return (
     <input id={id} className="ios-cell num rep-box" inputMode="numeric" aria-label={label} placeholder="—" readOnly={readOnly}
-      value={value} onFocus={e => e.target.select()} onChange={e => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, 3); onChange(v === "" ? "" : Number(v)); }} />
+      value={value} onFocus={e => e.target.select()} onBlur={onBlur} onChange={e => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, digits); onChange(v === "" ? "" : Number(v)); }} />
   );
 }
 
@@ -39,22 +39,38 @@ export const repMode = reps => {
   return "free";
 };
 const numIn = t => (String(t || "").match(/\d+/) || [""])[0];
-// Approccio suggerisce il modo (Isometrica a secondi, Serie target a RM): cambia i campi da compilare.
-const MODE_FOR_APPROACH = { Isometrica: "seconds", "Serie target": "rm" };
-export const modeForApproach = a => MODE_FOR_APPROACH[a] || null;
 
-function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode, approach }) {
-  const mode = askedMode || repMode(row.reps) || modeForApproach(approach) || "range";
-  const m = String(row.reps || "").match(RANGE);
-  const lo = m ? Number(m[1]) : "";
-  const hi = m ? Number(m[2] || m[1]) : "";
+function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode }) {
+  const reps = String(row.reps || "");
+  // Nave 14/12: scegliere l'approccio cambiava i campi della riga (Isometrica → secondi, Serie target → RM) e la riga
+  // sembrava svuotarsi. Ora l'approccio non tocca mai la riga: il modo si cambia solo dal menu «Ripetizioni».
+  const mode = askedMode || repMode(reps) || "range";
+  // Minimo e massimo si scrivono uno alla volta (Nave 14/12): finché si scrive non si corregge niente, altrimenti
+  // il primo «1» di «12» nel massimo diventava più piccolo del minimo e lo sovrascriveva. Si sistemano solo all'uscita.
+  const [edit, setEdit] = useState(null);
+  const m = reps.match(RANGE);
+  const parsed = { lo: m ? Number(m[1]) : "", hi: m ? Number(m[2] || m[1]) : "" };
+  const { lo, hi } = edit && edit.reps === reps ? edit : parsed;
+  // L'ultimo numero scritto resta in memoria: passando a «A cedimento» e tornando indietro non si perde.
+  const lastNumber = useRef(numIn(reps));
+  if (numIn(reps)) lastNumber.current = numIn(reps);
   const tag = multi ? ` riga ${k + 1}` : "";
   const id = `ex-r${k}`;
+  // Il modo scelto resta fermo mentre si scrive: «8» scritto nel minimo non trasforma la riga in ripetizioni fisse.
+  const change = patch => { if (!askedMode) onMode(mode); onChange(patch); };
+  const writeRange = (a, b) => { const text = rangeText(a, b); setEdit({ lo: a, hi: b, reps: text }); change({ reps: text }); };
+  const tidyRange = () => { if (lo !== "" && hi !== "" && lo > hi) writeRange(hi, lo); };
   const pickMode = next => {
     onMode(next);
-    const n = numIn(row.reps);
-    const reps = next === "fixed" ? n : next === "range" ? (n ? `${n}-${Number(n) + 2}` : "") : next === "rm" ? (n ? `${n} RM` : "") : next === "seconds" ? (n ? `${n} s` : "") : next === "max" ? "max" : row.reps;
-    onChange({ reps });
+    const n = numIn(reps) || lastNumber.current;
+    if (next === "range") {
+      if (mode === "range") return;
+      setEdit({ lo: n ? Number(n) : "", hi: "", reps: n });
+      onChange({ reps: n });
+      return;
+    }
+    const text = next === "fixed" ? n : next === "rm" ? (n ? `${n} RM` : "") : next === "seconds" ? (n ? `${n} s` : "") : next === "max" ? "max" : reps;
+    onChange({ reps: text });
   };
   return (
     <>
@@ -72,7 +88,7 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode,
           <ChevronDown size={16} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
         </li>
       )}
-      <li className="ios-row">
+      <li className="ios-row rep-row">
         <label className="ios-label" htmlFor={`${id}-mode`}>Ripetizioni</label>
         <select id={`${id}-mode`} className="ios-select rep-mode" disabled={readOnly} value={mode} onChange={e => pickMode(e.target.value)}>
           {Object.entries(REP_MODES).map(([key, x]) => <option key={key} value={key}>{x.label}</option>)}
@@ -80,16 +96,16 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode,
         {mode === "range" && (
           <span className="rep-range">
             <RepBox id={`${id}-lo`} label={`Ripetizioni minime${tag}`} value={lo} readOnly={readOnly}
-              onChange={v => onChange({ reps: rangeText(v, hi === "" || (v !== "" && v > hi) ? v : hi) })} />
+              digits={2} onChange={v => writeRange(v, hi)} onBlur={tidyRange} />
             <span aria-hidden="true">–</span>
             <RepBox id={`${id}-hi`} label={`Ripetizioni massime${tag}`} value={hi} readOnly={readOnly}
-              onChange={v => onChange({ reps: rangeText(lo === "" || (v !== "" && v < lo) ? v : lo, v) })} />
+              digits={2} onChange={v => writeRange(lo, v)} onBlur={tidyRange} />
           </span>
         )}
         {["fixed", "rm", "seconds"].includes(mode) && (
           <span className="rep-range">
             <RepBox id={`${id}-n`} label={`${mode === "seconds" ? "Secondi" : mode === "rm" ? "RM" : "Ripetizioni"}${tag}`} value={numIn(row.reps) === "" ? "" : Number(numIn(row.reps))} readOnly={readOnly}
-              onChange={v => onChange({ reps: v === "" ? "" : mode === "rm" ? `${v} RM` : mode === "seconds" ? `${v} s` : String(v) })} />
+              onChange={v => change({ reps: v === "" ? "" : mode === "rm" ? `${v} RM` : mode === "seconds" ? `${v} s` : String(v) })} />
             {mode !== "fixed" && <span className="muted">{mode === "rm" ? "RM" : "s"}</span>}
           </span>
         )}
@@ -98,7 +114,7 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode,
       {mode === "free" && (
         <li className="ios-row">
           <label className="ios-label" htmlFor={`${id}-reps`}>Testo</label>
-          <input id={`${id}-reps`} className="ios-input" placeholder="es. 10+5+5, AMRAP 8 min" readOnly={readOnly} value={row.reps} onChange={e => onChange({ reps: e.target.value })} />
+          <input id={`${id}-reps`} className="ios-input" placeholder="es. 10+5+5, AMRAP 8 min" readOnly={readOnly} value={row.reps} onChange={e => change({ reps: e.target.value })} />
         </li>
       )}
       <li className="ios-row pair-row">
@@ -216,7 +232,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
               <div className="ex-row-head">
                 <span className="ios-sub">Riga {k + 1}</span>
                 {!readOnly && (
-                  <button type="button" className="btn link danger" onClick={() => setRows(rows.filter((_, j) => j !== k))}>
+                  <button type="button" className="btn link danger" onClick={() => { setRows(rows.filter((_, j) => j !== k)); setModes(x => Object.fromEntries(Object.entries(x).filter(([j]) => +j !== k).map(([j, v]) => [+j > k ? +j - 1 : +j, v]))); }}>
                     <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Togli la riga {k + 1}
                   </button>
                 )}
@@ -224,7 +240,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             )}
             <ul className="ios-group">
               <RowFields row={row} k={k} multi={multi} readOnly={readOnly} onChange={patch => editRow(k, patch)}
-                mode={modes[k]} onMode={v => setModes(x => ({ ...x, [k]: v }))} approach={row.approach || ex.load} />
+                mode={modes[k]} onMode={v => setModes(x => ({ ...x, [k]: v }))} />
             </ul>
           </div>
         ))}
