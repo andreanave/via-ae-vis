@@ -67,6 +67,12 @@ describe("attrezzatura vera della RS Fitness (Nave 14/12)", () => {
     expect(needsOf(ex("d", "Hammer-curl con corda al cavo basso", "Cavi"))).toEqual(["pulley"]);
     expect(needsOf(ex("e", "Tapis roulant in salita", "Altro"))).toEqual(["tapis_roulant"]);
     expect(needsOf(ex("f", "Panca piana con bilanciere", "Bilanciere")).sort()).toEqual(["bilanciere", "panca_piana", "rack"]);
+    expect(needsOf(ex("g", "Sit-up su panca", "Corpo libero"))).toEqual(["sit_up_board"]);
+    expect(needsOf(ex("h", "Calf in piedi", "Macchina"))).toEqual(["calf_machine"]);
+  });
+  it("sit-up a terra e calf con i manubri non chiedono macchine", () => {
+    expect(needsOf(ex("a", "Sit-up a terra", "Corpo libero"))).toEqual([]);
+    expect(needsOf(ex("b", "Calf raise in piedi con manubri", "Manubri"))).toEqual(["manubri"]);
   });
   it("niente hack squat né pectoral alla RS", () => {
     expect(availability(rsVera, ex("h", "Hack squat", "Macchina")).status).toBe("no");

@@ -52,7 +52,7 @@ const BY_NAME = [
   ["seal_row", /\bseal ?row\b/],
   ["high_row", /\bhigh ?row\b/],
   ["incline_press", /\bsuper incline/],
-  ["sit_up_board", /\bsit ?up\b/],
+  ["sit_up_board", /\bsit ?up\b.*\b(panca|board|bench)\b|\b(panca|board|bench)\b.*\bsit ?up\b/],
   ["crunch_board", /\bcrunch board\b|\bpanca (per (il )?)?crunch\b/],
   ["hack_squat", /\bhack\b/],
   ["pendulum", /\bpendulum\b/],
@@ -62,7 +62,7 @@ const BY_NAME = [
   ["leg_curl", /\bleg ?curl\b/],
   ["adductor", /\badductor\b|\badduttor/],
   ["abductor", /\babductor\b|\babduttor/],
-  ["calf_machine", /\bcalf\b.*\b(machine|macchina|in piedi)\b/],
+  ["calf_machine", /\bcalf\b.*\b(machine|macchina)\b/],
   ["glute_machine", /\bglute ?machine\b|\bhip thrust\b.*\bmacchina\b/],
   ["chest_press", /\bchest ?press\b/],
   ["pectoral", /\bpectoral\b|\bbutterfly\b|\bpeck ?deck\b|\bpec ?deck\b/],
@@ -79,6 +79,7 @@ const BY_NAME = [
 ];
 // Solo per gli esercizi a macchina: nomi generici che altrimenti si confonderebbero ("curl", "rematore").
 const MACHINE_ONLY = [
+  ["calf_machine", /\bcalf\b/],
   ["row_machine", /\bseated row\b|\brow machine\b|\brematore\b|\brow\b/],
   ["arm_machine", /\bcurl\b|\btricip|\bbicip|\btriceps\b|\bbiceps\b/],
   ["shoulder_press", /\bshoulder press\b|\blento\b|\bmilitary\b/],
