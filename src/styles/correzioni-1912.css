@@ -36,11 +36,12 @@
 /* Report: evacuazioni e nota rapida «in qualsiasi momento». */
 .ck-anytime { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
 .ck-anytime-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
-.ck-anytime-btn { display: flex; align-items: center; gap: 0.6rem; min-height: 64px; padding: 0.6rem 0.75rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform 120ms, background-color 160ms; }
+.ck-anytime-btn { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "icon plus" "text text"; align-items: center; gap: 0.35rem 0.6rem; min-height: 64px; padding: 0.7rem 0.8rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform 120ms, background-color 160ms; }
 .ck-anytime-btn:active { transform: scale(0.97); }
-.ck-anytime-btn > svg:first-child { flex: none; color: var(--accent); }
-.ck-anytime-btn > svg:last-child { flex: none; margin-left: auto; color: var(--text-2); }
-.ck-anytime-btn span { display: grid; min-width: 0; }
+.ck-anytime-btn > svg:first-child { grid-area: icon; color: var(--accent); }
+.ck-anytime-btn > svg:last-child { grid-area: plus; justify-self: end; color: var(--text-2); }
+.ck-anytime-btn span { grid-area: text; display: grid; min-width: 0; }
+.ck-anytime-btn strong { overflow-wrap: normal; word-break: normal; hyphens: none; }
 .ck-anytime-btn strong { font-size: 0.95rem; }
 .ck-anytime-btn small { font-size: 0.78rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ck-anytime-btn.filled { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
