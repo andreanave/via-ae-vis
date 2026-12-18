@@ -134,7 +134,7 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
         {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} onReply={onReply}
           marks={{ of: t => markOf(t), legend, edit: coachId ? (target, title) => setMarking({ target, title }) : null }} />}
         {sel && editable && sel.status !== "skipped" && (
-          <Link to={sel.status === "in_progress" ? `/allenamento/seduta/${sel.id}` : `/allenamento/registro/${sel.id}`} className="btn secondary block" style={{ marginTop: "1rem" }}>
+          <Link to={sel.bonus ? `/allenamento/bonus/${sel.id}` : sel.status === "in_progress" ? `/allenamento/seduta/${sel.id}` : `/allenamento/registro/${sel.id}`} className="btn secondary block" style={{ marginTop: "1rem" }}>
             {sel.status === "in_progress" ? "Riprendi la seduta" : "Correggi serie, carichi e ripetizioni"}
           </Link>
         )}

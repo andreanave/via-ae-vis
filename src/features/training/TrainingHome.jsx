@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, CalendarDays, CalendarCog, Check, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarCog, Check, Zap, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
@@ -22,6 +22,7 @@ import { keepTogether } from "../../ui/text.js";
 import DayStrip from "./DayStrip.jsx";
 import DaySheet from "./DaySheet.jsx";
 import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
+import { startBonus } from "./BonusSession.jsx";
 
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
@@ -37,8 +38,9 @@ export default function TrainingHome() {
   useEffect(() => {
     if (data.loading || actor.assisting || !data.workouts) return;
     const o = data.workouts.find(w => w.status === "in_progress");
-    writeActiveWorkout(actor.id, o ? `/allenamento/seduta/${o.id}` : null);
-  }, [data.loading, data.workouts, actor.id, actor.assisting]);
+    const b = (data.bonusWorkouts || []).find(w => w.status === "in_progress");
+    writeActiveWorkout(actor.id, o ? `/allenamento/seduta/${o.id}` : b ? `/allenamento/bonus/${b.id}` : null);
+  }, [data.loading, data.workouts, data.bonusWorkouts, actor.id, actor.assisting]);
   // Gruppo Telegram per i video al coach (Nave 10/12: per ora i video passano dal gruppo di ogni atleta).
   const [videoGroup, setVideoGroup] = useState(null);
   useEffect(() => {
@@ -61,6 +63,10 @@ export default function TrainingHome() {
   const workouts = [...(data.workouts || [])].sort((a, b) => (b.performed_on || "").localeCompare(a.performed_on || "") || (b.started_at || "").localeCompare(a.started_at || ""));
   // Seduta lasciata aperta (anche di un altro giorno): si riprende, oppure si chiude iniziandone un'altra.
   const open = workouts.find(w => w.status === "in_progress") || null;
+  // Allenamento bonus (Nave 19/12): a parte dalla scheda, si apre nei giorni liberi o dopo la seduta del giorno.
+  const bonusOpen = (data.bonusWorkouts || []).find(w => w.status === "in_progress") || null;
+  const bonusToday = (data.bonusWorkouts || []).filter(w => w.performed_on === today && w.status === "done");
+  const goBonus = () => navigate(bonusOpen ? `/allenamento/bonus/${bonusOpen.id}` : startBonus(data, actor.id, today));
   const suggested = program ? nextSession(sessions, data.workouts, program, { day: todayIso(), overrides: data.overrides || [] }) : null;
   const lastOf = s => workouts.find(w => w.session_id === s.id && w.status === "done");
   const openSession = sessions.find(s => s.id === openId) || null;
@@ -149,6 +155,7 @@ export default function TrainingHome() {
             </div>
             {!readOnly && shifted && <button type="button" className="rc-today-rest" disabled={dayBusy} onClick={undoRest}><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />Annulla, oggi mi alleno</button>}
             {!readOnly && !shifted && <button type="button" className="rc-today-rest" onClick={() => setPickedDay(today)}><Dumbbell size={16} strokeWidth={1.75} aria-hidden="true" />Oggi mi alleno lo stesso</button>}
+            {!readOnly && !bonusOpen && <button type="button" className="rc-today-rest" onClick={goBonus}><Zap size={16} strokeWidth={1.75} aria-hidden="true" />Allenamento bonus, scelgo io gli esercizi</button>}
           </div>
         ) : plan.kind === "skipped" ? (
           <button type="button" className="hf-card now-card rc-resume is-skipped" onClick={() => setPickedDay(today)} disabled={readOnly}>
@@ -164,6 +171,18 @@ export default function TrainingHome() {
             <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
           </Link>
         ) : null}
+        {bonusOpen ? (
+          <Link to={`/allenamento/bonus/${bonusOpen.id}`} className="hf-card now-card rc-resume bonus">
+            <span className="now-icon" aria-hidden="true"><Zap size={20} strokeWidth={1.75} /></span>
+            <span className="now-text"><span className="now-eyebrow">Bonus in corso</span><strong>Allenamento bonus</strong><small>Tocca per riprendere</small></span>
+            <span className="now-go" aria-label="Riprendi"><ArrowRight size={18} strokeWidth={2} aria-hidden="true" /></span>
+          </Link>
+        ) : !readOnly && plan.kind === "done" ? (
+          <button type="button" className="btn ghost sm rc-bonus" onClick={goBonus}><Zap size={16} strokeWidth={1.75} aria-hidden="true" />Aggiungi un allenamento bonus</button>
+        ) : null}
+        {bonusToday.length > 0 && !bonusOpen && (
+          <p className="muted hint rc-bonus-done">Oggi anche {bonusToday.length === 1 ? "un allenamento bonus" : `${bonusToday.length} allenamenti bonus`}: li trovi nel registro, a parte dalla scheda.</p>
+        )}
         {dayError && <p className="error" role="alert" style={{ margin: 0 }}>{dayError}</p>}
 
         {days.length > 0 && (

@@ -16,7 +16,7 @@ const doneSets = (sets, workout) => sets.filter(s => s.workout_id === workout.id
 
 // Esercizi fatti almeno una volta, dal più recente: nome, numero di sedute, ultima data e ultima serie più pesante.
 export function exerciseList(workouts, sets) {
-  const done = workouts.filter(w => w.status === "done").sort((a, b) => b.performed_on.localeCompare(a.performed_on));
+  const done = workouts.filter(w => w.status === "done" && !w.bonus).sort((a, b) => b.performed_on.localeCompare(a.performed_on));
   const map = new Map();
   for (const w of done) {
     const seen = new Set();
@@ -35,7 +35,7 @@ export function exerciseList(workouts, sets) {
 // Storico di un esercizio, dal più vecchio al più recente, con i record.
 export function exerciseHistory(workouts, sets, name) {
   const k = key(name);
-  const sessions = workouts.filter(w => w.status === "done")
+  const sessions = workouts.filter(w => w.status === "done" && !w.bonus)
     .sort((a, b) => (a.performed_on + (a.finished_at || "")).localeCompare(b.performed_on + (b.finished_at || "")))
     .map(w => {
       const mine = doneSets(sets, w).filter(s => key(s.exercise_name) === k).sort((a, b) => a.set_index - b.set_index)

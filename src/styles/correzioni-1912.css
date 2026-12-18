@@ -119,3 +119,21 @@
 .legend-edit .ios-row { gap: 0.5rem; }
 .legend-color { flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
 .legend-edit .ios-input { flex: 1; min-width: 0; text-align: left; }
+
+/* Allenamento bonus (Nave 19/12): esercizi e serie scritti dall'atleta, a parte dalla scheda. */
+.bonus-session .bonus-empty { display: flex; gap: 0.75rem; align-items: center; }
+.bonus-session .bonus-empty p { margin: 0; }
+.bonus-session .bonus-empty svg { color: var(--accent); flex: none; }
+.bonus-ex { display: grid; gap: 0.75rem; }
+.bonus-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.bonus-ex-head h2 { margin: 0; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }
+.bonus-table { display: grid; gap: 0.5rem; }
+.bonus-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) var(--tap-gym, 56px); align-items: center; gap: 0.5rem; }
+.bonus-row.head { font-size: 0.75rem; color: var(--text-muted, var(--muted)); text-transform: uppercase; letter-spacing: 0.04em; }
+.bonus-row .gym-input { text-align: center; min-height: 48px; }
+.bonus-row.done .gym-input { color: var(--accent); font-weight: 700; }
+.bonus-ex .add-set { justify-self: start; }
+.bonus-actions { display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr; }
+.bonus-actions .btn { min-height: 52px; justify-content: center; }
+.rc-bonus { justify-self: start; }
+.rc-bonus-done { margin: 0; }

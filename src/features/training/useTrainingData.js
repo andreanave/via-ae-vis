@@ -64,7 +64,9 @@ export function useTrainingData(athleteId) {
     const workouts = [...base.workouts.filter(w => !localIds.has(w.id)), ...local.map(e => e.workout)];
     const localSets = local.flatMap(e => Object.values(e.sets).filter(s => !s.deleted));
     const sets = [...base.sets.filter(s => !localIds.has(s.workout_id)), ...localSets];
-    return { ...base, workouts, sets };
+    // Allenamenti bonus (Nave 19/12): a parte, così non contano nella rotazione della scheda e i loro carichi
+    // non diventano le proposte della volta dopo.
+    return { ...base, workouts: workouts.filter(w => !w.bonus), bonusWorkouts: workouts.filter(w => w.bonus), sets };
   }, [remote, outbox, pending, version]);
 
   return { ...merged, outbox, loading, offline, pending, syncFailed, sync, reload: () => setVersion(v => v + 1), setPending };
