@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Calculator, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, Calculator, CalendarCheck, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
 import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
@@ -13,7 +13,7 @@ import { suggestFor } from "../../lib/recipeBook/fit.js";
 import { RECIPES } from "../../lib/recipeBook/recipes.js";
 import { loadRecipes } from "../kitchen/recipeApi.js";
 import { RecipeDetail, fitNote } from "../kitchen/RecipeBookPage.jsx";
-import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog } from "./mealLogApi.js";
+import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog } from "./mealLogApi.js";
 import { equalKcalGrams, swapGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import { MealComposer, RecalibrateCard, planSeed } from "./MealRecalc.jsx";
@@ -52,6 +52,11 @@ const partTitle = c => groupTitle({ options: [{ components: [c] }] });
 
 // Un pasto del giorno. Si dà per fatto: l'atleta tocca solo se cambia qualcosa (alternativa, altro alimento,
 // nota o pasto saltato) e ogni modifica si salva da sola.
+const aheadKey = (day, mealKey) => `ahead:${day}:${mealKey}`;
+const tomorrowIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+// Tiene solo i pasti decisi per oggi o dopo: quelli passati non servono più.
+const dropOldAhead = (times, today) => Object.fromEntries(Object.entries(times || {}).filter(([k]) => !k.startsWith("ahead:") || k.slice(6, 16) >= today));
+
 export default function MealPage() {
   const { mealKey } = useParams();
   const actor = useActor();
@@ -81,6 +86,8 @@ export default function MealPage() {
   const [composing, setComposing] = useState(false);
   const [offPlan, setOffPlan] = useState(null); // null | "replace" | "extra": foglio del pasto fuori piano (Nave 13/12)
   const [savedExtra, setSavedExtra] = useState("");
+  // Pasto di domani deciso in anticipo (Nave 19/12): si salva negli orari dell'atleta e domani si ritrova già pronto.
+  const [ahead, setAhead] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -114,7 +121,9 @@ export default function MealPage() {
       setData({ plan, todayType, dayType: readOnly || !plan ? dayType : plan.content.dayTypes.find(d => d.meals.includes(meal)) || dayType,
         readOnly, meal, target, log, targetLog: readOnly && target ? todayLog(target.key) : null, times,
         others: mealLogs.filter(l => l.day >= weekStart(today)), older: mealLogs });
-      setChoices(log?.choices || {});
+      // Pasto deciso il giorno prima: se oggi non è ancora registrato, si propone già composto (da confermare con Fatto).
+      const planned = !readOnly && target && !log ? times?.[aheadKey(today, target.key)] : null;
+      setChoices(log?.choices || (planned ? { [COMPOSED]: planned } : {}));
       setNote(log?.note || "");
     })().catch(() => active && setData({ plan: null }));
     return () => { active = false; };
@@ -276,10 +285,35 @@ export default function MealPage() {
       )}
       {readOnly && (
         <div className="notice" role="status">
-          {onlyLook ? <>Pasto di domani (giorno {dayType.key}, {dayShortLabel(dayType).toLowerCase()}): solo da guardare, qui non si registra niente.</> : <>
+          {onlyLook ? <>Pasto di domani (giorno {dayType.key}, {dayShortLabel(dayType).toLowerCase()}): solo da guardare. Se domani mangi altro, decidilo qui sotto.</> : <>
           Questo è il pasto del giorno {dayType.key} ({dayShortLabel(dayType).toLowerCase()}); oggi segui il giorno {todayType?.key}.
           {" "}Qui puoi solo consultarlo: se oggi segui un altro tipo di giorno, cambialo da Oggi › Cambia giornata.</>}
         </div>
+      )}
+      {onlyLook && !actor.assisting && (() => {
+        const planned = data.times?.[aheadKey(tomorrowIso(), meal.key)];
+        const kcal = planned ? Math.round(composedMacros(planned)?.kcal || 0) : 0;
+        return planned ? (
+          <div className="hf-card offplan-entry ahead-card">
+            <CalendarCheck size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span className="meal-food"><strong>Domani: {planned.items.map(i => i.name).join(" + ")}</strong>
+              <small className="muted">Circa {kcal} kcal. Domani lo trovi già pronto: confermalo con Fatto.</small></span>
+            <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setAhead(true)}>Cambia</button>
+            <button type="button" className="btn ghost sm" disabled={busy} onClick={async () => {
+              const next = { ...data.times }; delete next[aheadKey(tomorrowIso(), meal.key)];
+              setBusy(true); try { await saveDayTimes(actor.id, next); setData({ ...data, times: next }); } catch { setError("Non sono riuscito a salvare."); } setBusy(false);
+            }}>Togli</button>
+          </div>
+        ) : (
+          <button type="button" className="hf-card offplan-entry" onClick={() => setAhead(true)}>
+            <CalendarCheck size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span className="meal-food"><strong>Domani mangio altro</strong><small className="muted">Es. pinsa e fiocchi di latte: scrivilo, vedi la stima dei valori e domani è già pronto</small></span>
+            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+          </button>
+        );
+      })()}
+      {!readOnly && !log && composedOf(choices) && data.times?.[aheadKey(today, target?.key)] && (
+        <p className="notice" role="status">L'hai deciso ieri: se l'hai mangiato tocca Fatto, altrimenti cambialo.</p>
       )}
       {swappedIn && (
         <div className="notice" role="status">
@@ -631,6 +665,19 @@ export default function MealPage() {
               setSavedExtra("Pasto extra registrato: si aggiunge ai valori di oggi.");
             }
             setOffPlan(null);
+          }} />
+      )}
+
+      {onlyLook && !actor.assisting && (
+        <OffPlanSheet open={ahead} onClose={() => setAhead(false)} mealName={meal.name} allowReplace
+          subtitle={`Domani · ${meal.name}`}
+          planned={meal.printed ? { kcal: Number(meal.printed.kcal) || 0, carbs: Number(meal.printed.carbs) || 0, protein: Number(meal.printed.protein) || 0, fat: Number(meal.printed.fat) || 0 } : null}
+          defaultMode="replace" initial={data.times?.[aheadKey(tomorrowIso(), meal.key)] || null}
+          onConfirm={async ({ composed: c }) => {
+            const next = { ...dropOldAhead(data.times, today), [aheadKey(tomorrowIso(), meal.key)]: c };
+            await saveDayTimes(actor.id, next);
+            setData({ ...data, times: next });
+            setAhead(false);
           }} />
       )}
 
