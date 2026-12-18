@@ -33,6 +33,13 @@ export const ALLERGENS = {
   solfiti: { label: "Solfiti", words: [/\bvino\b/, /\bfrutta secca\b/, /\balbicocche secche\b/, /\buvett/] },
   lupini: { label: "Lupini", words: [/\blupin/] },
   molluschi: { label: "Molluschi", words: [/\bcozz/, /\bvongol/, /\bcalamar/, /\bpolp[oi]\b/, /\bseppi/, /\bostric/, /\bmoscardin/] },
+  // Nave 19/12: non sono allergeni dell'allegato II, ma capitano (sindrome orale allergica). Esclusi secchi, sciroppati e succhi.
+  frutta_fresca: { label: "Frutta fresca", words: [/\bmel[ae]\b/, /\bper[ae]\b/, /\bbanan/, /\barance?\b/, /\barancia\b/, /\bmandarin/, /\bclementin/,
+    /\bkiwi\b/, /\bfragol/, /\bpesc[ah]e?\b/, /\balbicocc(?!he secche)/, /\bciliegi/, /\buva\b/, /\bananas\b/, /\bmango\b/, /\bmelone\b/,
+    /\banguria\b/, /\bprugn/, /\bsusin/, /\bfichi?\b/, /\bcachi\b/, /\bmirtill/, /\blampon/, /\bfrutti di bosco\b/, /\bfrutta\b(?! secca| a guscio)/] },
+  verdura_fresca: { label: "Verdura fresca", words: [/\bpomodor/, /\bzucchin/, /\bcarot/, /\binsalat/, /\blattug/, /\brucola\b/, /\bspinac/,
+    /\bpeperon/, /\bmelanzan/, /\bfinocch/, /\bcetriol/, /\bbroccol/, /\bcavol/, /\bverza\b/, /\bfagiolin/, /\basparag/, /\bcarciof/,
+    /\bradicchi/, /\bbietol/, /\bcicori/, /\bzucca\b/, /\bverdur/, /\bortagg/, /\bsedano\b/] },
 };
 export const allergensInName = name => {
   const n = normalize(name);

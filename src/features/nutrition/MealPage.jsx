@@ -392,7 +392,12 @@ export default function MealPage() {
                     </>
                   );
                   // La nota per esteso (e il link al prodotto) si aprono da qui, senza occupare la riga.
-                  const info = !short && hasNote(note) ? (
+                  // Ricetta consigliata dal coach come alternativa (Nave 19/12): si apre la ricetta.
+                  const info = o.recipeId ? (
+                    <Link to={`/cucina/ricette?ricetta=${o.recipeId}`} className="alt-info" aria-label={`Apri la ricetta ${optionLabel(o)}`}>
+                      <ChefHat size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </Link>
+                  ) : !short && hasNote(note) ? (
                     <button type="button" className="alt-info" aria-label={`Nota su ${optionLabel(o)}`} onClick={() => setNoteOf({ title: optionLabel(o), text: note })}>
                       <Info size={18} strokeWidth={1.75} aria-hidden="true" />
                     </button>

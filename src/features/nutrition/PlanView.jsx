@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { ChefHat, Plus, Trash2, X } from "lucide-react";
+import Sheet from "../../ui/Sheet.jsx";
+import FoodSearch from "./FoodSearch.jsx";
 import { formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { supplementShop } from "../../lib/fiber/supplementLinks.js";
 import { linkLabel } from "../../ui/NoteText.jsx";
-import { addAlternative, removeAlternative } from "../../lib/planEdit.js";
+import { addAlternative, addGroup, addMeal, addRecipeAlternative, removeGroup, removeMeal, removeOption, setQty } from "../../lib/planEdit.js";
 import { componentGrams } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 
+export const WEEKDAY_SHORT = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 const MACRO_LABELS = [["carbs", "Carb"], ["protein", "Prot"], ["fat", "Grassi"]];
 
 export function Macros({ values }) {
@@ -20,47 +23,111 @@ export function Macros({ values }) {
 
 const optionText = option => option.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
 
-function Group({ group, rules, content, onEdit }) {
-  const [adding, setAdding] = useState(false);
+const grammed = c => c.unit === "g" || c.unit === "ml";
+
+// Grammi modificabili al volo (Nave 19/12): si scrive e al blur si salva.
+function QtyInput({ c, onSave }) {
+  const [v, setV] = useState(String(c.qty ?? "").replace(".", ","));
+  const commit = () => { const n = Number(v.replace(",", ".")); if (n > 0 && n !== Number(c.qty)) onSave(n); else setV(String(c.qty ?? "").replace(".", ",")); };
+  return (
+    <span className="qty-edit">
+      <input className="input num" inputMode="decimal" aria-label={`Grammi di ${c.name}`} value={v}
+        onChange={e => setV(e.target.value.replace(/[^\d.,]/g, ""))} onBlur={commit} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} onFocus={e => e.target.select()} />
+      <span className="muted">{c.unit}</span>
+    </span>
+  );
+}
+
+function Group({ group, rules, content, onEdit, recipes }) {
+  const [adding, setAdding] = useState(null); // "food" | "recipe"
   const base = group.options[0];
   const canAdd = onEdit && base?.components.length === 1 && componentGrams(base.components[0]) !== null;
   return (
-    <li style={{ padding: "0.6rem 0", borderTop: "1px solid var(--border)" }}>
+    <li className={`plan-group${onEdit ? " editing" : ""}`}>
       {group.options.map((option, i) => {
         const limit = option.maxPerWeek || rules.get(option.key);
         return (
-          <div key={option.key} style={{ paddingLeft: i ? "1rem" : 0, marginTop: i ? "0.35rem" : 0 }}>
+          <div key={option.key} className="plan-option" style={{ paddingLeft: i ? "1rem" : 0, marginTop: i ? "0.35rem" : 0 }}>
             {i > 0 && <span className="muted" style={{ fontSize: "0.85rem" }}>oppure </span>}
-            <span style={{ fontWeight: i ? 400 : 500 }}>{optionText(option)}</span>
+            {onEdit ? (
+              <span className="plan-option-edit" style={{ fontWeight: i ? 400 : 500 }}>
+                {option.components.map((c, k) => (
+                  <span key={k} className="plan-comp">
+                    {k > 0 && " + "}{c.name}{" "}
+                    {grammed(c) ? <QtyInput key={`${option.key}-${k}-${c.qty}`} c={c} onSave={n => onEdit(setQty(content, group.key, option.key, k, n))} /> : formatQty(c)}
+                  </span>
+                ))}
+              </span>
+            ) : <span style={{ fontWeight: i ? 400 : 500 }}>{optionText(option)}</span>}
             {limit && <span className="badge" style={{ marginLeft: "0.5rem" }}>max {limit} a settimana</span>}
+            {option.recipeId && <span className="badge" style={{ marginLeft: "0.5rem" }}>ricetta</span>}
             {option.notes.map(n => <div key={n} className="muted" style={{ fontSize: "0.85rem" }}>{n}</div>)}
-            {onEdit && option.addedBy === "coach" && (
-              <button type="button" className="btn ghost sm" aria-label={`Togli ${optionText(option)}`}
-                onClick={() => onEdit(removeAlternative(content, group.key, option.key))}>
+            {onEdit && group.options.length > 1 && (
+              <button type="button" className="btn ghost sm" aria-label={`Togli l'alternativa ${optionText(option)}`}
+                onClick={() => onEdit(removeOption(content, group.key, option.key))}>
                 <X size={16} strokeWidth={1.5} aria-hidden="true" />Togli
               </button>
             )}
           </div>
         );
       })}
-      {canAdd && !adding && (
-        <button type="button" className="btn link" onClick={() => setAdding(true)}>
-          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />Aggiungi un'alternativa
-        </button>
-      )}
-      {adding && (
-        <div style={{ marginTop: "0.5rem" }}>
-          <SubstitutePanel component={base.components[0]} grams={componentGrams(base.components[0])} onClose={() => setAdding(false)}
-            onPick={sw => { onEdit(addAlternative(content, group.key, { name: sw.name, grams: sw.grams, foodId: sw.foodId })); setAdding(false); }} />
+      {onEdit && !adding && (
+        <div className="plan-group-tools">
+          {canAdd && <button type="button" className="btn link" onClick={() => setAdding("food")}><Plus size={16} strokeWidth={1.5} aria-hidden="true" />Alternativa</button>}
+          {recipes?.length > 0 && <button type="button" className="btn link" onClick={() => setAdding("recipe")}><ChefHat size={16} strokeWidth={1.5} aria-hidden="true" />Ricetta come alternativa</button>}
+          <button type="button" className="btn link danger-link" onClick={() => onEdit(removeGroup(content, group.key))}><Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />Togli l'alimento</button>
         </div>
       )}
+      {adding === "food" && (
+        <div style={{ marginTop: "0.5rem" }}>
+          <SubstitutePanel component={base.components[0]} grams={componentGrams(base.components[0])} onClose={() => setAdding(null)}
+            onPick={sw => { onEdit(addAlternative(content, group.key, { name: sw.name, grams: sw.grams, foodId: sw.foodId })); setAdding(null); }} />
+        </div>
+      )}
+      <Sheet open={adding === "recipe"} onClose={() => setAdding(null)} title="Ricetta come alternativa">
+        <p className="muted hint" style={{ marginTop: 0 }}>L'atleta la vede tra le alternative e la tocca per aprire la ricetta.</p>
+        <div className="ios-group">
+          {(recipes || []).map(r => (
+            <button key={r.id} type="button" className="ios-row" onClick={() => { onEdit(addRecipeAlternative(content, group.key, r)); setAdding(null); }}>
+              <ChefHat size={16} strokeWidth={1.75} aria-hidden="true" /><span>{r.title}</span>
+            </button>
+          ))}
+        </div>
+      </Sheet>
     </li>
+  );
+}
+
+// Aggiunta di un alimento o di uno spuntino intero (Nave 19/12).
+function AddFood({ onAdd }) {
+  const [open, setOpen] = useState(false);
+  const [food, setFood] = useState(null);
+  const [grams, setGrams] = useState("");
+  const close = () => { setOpen(false); setFood(null); setGrams(""); };
+  return (
+    <>
+      <button type="button" className="btn link" onClick={() => setOpen(true)}><Plus size={16} strokeWidth={1.5} aria-hidden="true" />Aggiungi un alimento</button>
+      <Sheet open={open} onClose={close} title={food ? food.name : "Aggiungi un alimento"}>
+        {food ? (
+          <div className="stack" style={{ gap: "0.75rem" }}>
+            <div className="field">
+              <label htmlFor="add-food-g">Grammi</label>
+              <input id="add-food-g" className="input num" inputMode="decimal" autoFocus value={grams} onChange={e => setGrams(e.target.value.replace(/[^\d.,]/g, ""))} />
+            </div>
+            <button type="button" className="btn" disabled={!(Number(grams.replace(",", ".")) > 0)}
+              onClick={() => { onAdd({ name: food.name, grams: Number(grams.replace(",", ".")), foodId: food.id }); close(); }}>Aggiungi</button>
+            <button type="button" className="btn ghost" onClick={() => setFood(null)}>Un altro alimento</button>
+          </div>
+        ) : <FoodSearch autoFocus onPick={f => setFood(f)} />}
+      </Sheet>
+    </>
   );
 }
 
 // Piano di un tipo di giorno: pasti, alimenti con alternative, integratori e tabelle porzioni.
 // Con onEdit (solo sulle bozze) il coach aggiunge o toglie alternative: onEdit riceve il contenuto aggiornato.
-export default function PlanView({ content, initialDay, date = null, onEdit = null }) {
+export default function PlanView({ content, initialDay, date = null, onEdit = null, recipes = null }) {
+  const [newMeal, setNewMeal] = useState("");
   const days = content?.dayTypes || [];
   const [dayKey, setDayKey] = useState(initialDay || days[0]?.key);
   const day = days.find(d => d.key === dayKey) || days[0];
@@ -96,10 +163,25 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
             {(meal.notes || []).map(n => <p key={n} className="muted" style={{ fontSize: "0.85rem", margin: "0.25rem 0 0" }}>{n}</p>)}
           </div>
           <ul className="list" style={{ gap: 0, marginTop: "0.5rem" }}>
-            {meal.groups.map(g => <Group key={g.key} group={g} rules={rules} content={content} onEdit={onEdit} />)}
+            {meal.groups.map(g => <Group key={g.key} group={g} rules={rules} content={content} onEdit={onEdit} recipes={recipes} />)}
           </ul>
+          {onEdit && (
+            <div className="plan-group-tools">
+              <AddFood onAdd={food => onEdit(addGroup(content, day.key, meal.key, food))} />
+              <button type="button" className="btn link danger-link" onClick={() => onEdit(removeMeal(content, day.key, meal.key))}>
+                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />Togli {meal.name.toLowerCase()}
+              </button>
+            </div>
+          )}
         </div>
       ))}
+      {onEdit && (
+        <form className="plan-add-meal" onSubmit={e => { e.preventDefault(); if (newMeal.trim()) { onEdit(addMeal(content, day.key, newMeal)); setNewMeal(""); } }}>
+          <input className="input" placeholder="Nuovo pasto o spuntino, es. Spuntino pomeriggio" value={newMeal} maxLength={60}
+            aria-label={`Nuovo pasto nel giorno ${day.key}`} onChange={e => setNewMeal(e.target.value)} />
+          <button type="submit" className="btn secondary" disabled={!newMeal.trim()}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />Aggiungi</button>
+        </form>
+      )}
       {supplements.length > 0 && (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Integrazione</h3>
@@ -112,6 +194,7 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
                   {s.instructions ? ` · ${s.instructions}` : ""}
                   {(s.alternatives || []).map(a => ` · oppure ${[a.product, a.brand].filter(Boolean).join(" – ")}${a.dose ? ` ${formatQty(a.dose)}` : ""}${a.instructions ? ` ${a.instructions}` : ""}`).join("")}
                   {s.schedule === "alternate" ? (date ? (s.today ? " · oggi sì" : " · oggi no") : " · a giorni alterni") : ""}
+                  {s.schedule === "weekdays" && s.weekdays?.length ? ` · ${s.weekdays.map(n => WEEKDAY_SHORT[n - 1]).join(", ")}` : ""}
                 </div>
                 {(() => { const shop = supplementShop(content, s); return shop ? (
                   <div className="muted" style={{ fontSize: "0.85rem" }}>

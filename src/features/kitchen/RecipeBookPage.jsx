@@ -169,7 +169,13 @@ export default function RecipeBookPage() {
   useEffect(() => {
     if (actor.assisting) { setHome(null); }
     else recipeHome(actor).then(setHome).catch(() => setHome(null));
-    loadRecipes().then(setMine).catch(() => setMine([]));
+    loadRecipes().then(list => {
+      setMine(list);
+      // Ricetta suggerita dal coach come alternativa nel piano (Nave 19/12): ?ricetta=<id> la apre subito.
+      const want = params.get("ricetta");
+      const hit = want && list.find(r => r.id === want);
+      if (hit) setOpen(hit);
+    }).catch(() => setMine([]));
     loadCollections().then(setCollections).catch(() => setCollections([]));
   }, [actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

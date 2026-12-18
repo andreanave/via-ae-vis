@@ -63,3 +63,20 @@ describe("allenamento bonus", () => {
     expect((await rows("coach", "select bonus from workout_logs order by performed_on")).map(r => r.bonus)).toEqual([false, true]);
   });
 });
+
+describe("allergie a frutta e verdura fresca (Nave 19/12)", () => {
+  it("il coach dell'alimentazione le può segnare, codici inventati no", async () => {
+    await rows("nutri", "insert into athlete_diet_notes (athlete_id, allergens, updated_by) values ($1, array['frutta_fresca','verdura_fresca'], $2)", [ids.athlete, ids.nutri]);
+    expect(await rows("athlete", "select allergens from athlete_diet_notes")).toEqual([{ allergens: ["frutta_fresca", "verdura_fresca"] }]);
+    expect(await fails("nutri", "update athlete_diet_notes set allergens = array['funghi'] where athlete_id = $1", [ids.athlete])).not.toBeNull();
+  });
+});
+
+describe("modifica rapida della dieta (Nave 19/12)", () => {
+  it("la nuova versione attivata segna sui grafici cosa è cambiato", async () => {
+    const [{ id }] = await rows("nutri", `insert into nutrition_plans (athlete_id, created_by, version, valid_from, content)
+      values ($1, $2, 1, '2026-12-19', '{"editNote":"Integrazione cambiata","dayTypes":[]}'::jsonb) returning id`, [ids.athlete, ids.nutri]);
+    await rows("nutri", "select activate_nutrition_plan($1)", [id]);
+    expect(await rows("athlete", "select title, area from plan_changes where ref_id = $1", [id])).toEqual([{ title: "Integrazione cambiata", area: "nutrition" }]);
+  });
+});
