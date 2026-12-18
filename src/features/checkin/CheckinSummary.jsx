@@ -124,9 +124,9 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
           <button type="button" className="btn block" onClick={() => setChoosing(false)}>Fatto</button>
         </div>
       </Sheet>
+      <p className="muted report-caption" id="report-caption">Settimana per settimana: tocca una colonna per i dettagli</p>
       <div className="table-scroll">
-        <table className="data-table">
-          <caption className="muted">Settimana per settimana (tocca una colonna per i dettagli)</caption>
+        <table className="data-table report-table" aria-describedby="report-caption">
           <thead>
             <tr>
               <th>Parametro</th>
@@ -175,9 +175,11 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
       <div className="week-detail">
         <span className="eyebrow">{status}</span>
         <h3>Settimana dal {formatDay(weekDays(selected)[0])} al {formatDay(selected)}</h3>
-        {textKeys.map(key => (
-          <p key={key}><strong>{FIELD_BY_KEY[key].label}:</strong> {sel?.answers?.[key] || <span className="muted">—</span>}</p>
+        {/* Solo le note scritte (Nave 19/12: le righe vuote con «—» rendevano la scheda difficile da leggere). */}
+        {textKeys.filter(key => String(sel?.answers?.[key] || "").trim()).map(key => (
+          <p key={key} className="week-note"><strong>{FIELD_BY_KEY[key].label}</strong><span className="pre">{sel.answers[key]}</span></p>
         ))}
+        {sel && !textKeys.some(key => String(sel?.answers?.[key] || "").trim()) && !sel.notes && <p className="muted" style={{ margin: 0 }}>Nessuna nota scritta nel resoconto.</p>}
         {sel?.notes && <p><strong>Note dell'atleta:</strong> {sel.notes}</p>}
         {/* Giorno per giorno (Nave 19/12): evacuazioni con i tipi di Bristol e tutte le note scritte nei giorni. */}
         {(() => {

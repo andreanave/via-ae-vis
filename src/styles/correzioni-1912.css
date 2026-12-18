@@ -129,7 +129,7 @@
 .bonus-ex-head h2 { margin: 0; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }
 .bonus-table { display: grid; gap: 0.5rem; }
 .bonus-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) var(--tap-gym, 56px); align-items: center; gap: 0.5rem; }
-.bonus-row.head { font-size: 0.75rem; color: var(--text-muted, var(--muted)); text-transform: uppercase; letter-spacing: 0.04em; }
+.bonus-row.head { font-size: 0.75rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
 .bonus-row .gym-input { text-align: center; min-height: 48px; }
 .bonus-row.done .gym-input { color: var(--accent); font-weight: 700; }
 .bonus-ex .add-set { justify-self: start; }
@@ -167,3 +167,13 @@
 .change-day-days .chip, .change-day-reasons .chip { flex: none; min-height: 44px; }
 .change-day-reasons { flex-wrap: wrap; overflow: visible; }
 .change-day-times { justify-content: flex-start; gap: 0.4rem; min-height: 44px; padding-left: 0; }
+
+/* Storico report del coach più leggibile su telefono (Nave 19/12). */
+.report-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.report-caption { margin: 0.75rem 0 0.25rem; font-size: 0.9rem; }
+.report-table th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--surface); max-width: 9.5rem; min-width: 7.5rem;
+  font-size: 0.9rem; line-height: 1.3; box-shadow: 1px 0 0 var(--border); }
+.report-table thead th:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); }
+.report-table td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-detail .week-note { display: grid; gap: 0.15rem; margin: 0 0 0.6rem; }
+.week-detail .week-note strong { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); font-weight: 600; }
