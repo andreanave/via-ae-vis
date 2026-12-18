@@ -1,0 +1,88 @@
+/* Correzioni di Nave del 19/12. */
+
+/* Seduta: i valori proposti dall'ultima seduta sono suggerimenti (segnaposto tenue, bordo tratteggiato),
+   quelli scritti o confermati sono pieni e in grassetto. I numeri stanno al centro della casella. */
+.set-table .set-row .gym-input,
+.set-table .warmup-row .gym-input { text-align: center; padding: 0 0.25rem; font-weight: 600; color: var(--text); }
+.set-table .gym-input::placeholder { color: var(--text-2); opacity: 0.6; font-weight: 400; }
+.set-table .set:not(.done) .gym-input:placeholder-shown { border-style: dashed; background: transparent; }
+.set-table .set.next .gym-input:placeholder-shown { border-style: dashed; }
+.set-table .set:not(.done) .gym-input:not(:placeholder-shown) { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.set-table .set.done .gym-input { color: var(--accent); font-weight: 700; }
+:root[data-theme="dark"] .set-table .set.done .gym-input { color: #cfe3d7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .set-table .set.done .gym-input { color: #cfe3d7; } }
+.set-table .set-row.head > :nth-child(n+3) { text-align: center; }
+.set-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0 0 0.5rem; font-size: 0.75rem; color: var(--text-2); }
+.set-legend i { display: inline-block; width: 18px; height: 12px; margin-right: 0.35rem; vertical-align: -1px; border-radius: 4px; border: 1.5px dashed var(--border-strong); }
+.set-legend i.full { border-style: solid; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+
+/* Swipe della serie da destra verso sinistra: lo sfondo "Fatto" compare a destra. */
+.set-swipe.swipe-left .set-swipe-under { justify-content: flex-end; padding-left: 0; padding-right: 1.1rem; transition: background-color 160ms; }
+.set-swipe.swipe-left .set-swipe-under svg { transition: transform 200ms var(--spring, cubic-bezier(.2,.9,.3,1.2)); }
+.set-swipe.swipe-left.armed .set-swipe-under svg { transform: scale(1.25); }
+.set-swipe-front { will-change: transform; transition: transform 360ms cubic-bezier(.2, .9, .25, 1.05); }
+.set-swipe-front.dragging { transition: none; }
+.swipe-front { will-change: transform; transition: transform 340ms cubic-bezier(.2, .9, .25, 1.05); }
+.swipe-front.dragging { transition: none; }
+
+/* Video da girare: una fascia ben visibile al posto della riga grigia. */
+.film-cue { display: flex; gap: 0.75rem; align-items: center; padding: 0.8rem 0.95rem; border-radius: 16px;
+  background: color-mix(in srgb, #e5484d 14%, var(--surface)); border: 1.5px solid color-mix(in srgb, #e5484d 55%, transparent); color: var(--text); }
+.film-cue .film-dot { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #e5484d; color: #fff; }
+.film-cue strong { display: block; font-size: 0.95rem; }
+.film-cue span { display: block; font-size: 0.85rem; color: var(--text-2); }
+.set .film-tag { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; color: #e5484d; }
+
+/* Report: evacuazioni e nota rapida «in qualsiasi momento». */
+.ck-anytime { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
+.ck-anytime-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.ck-anytime-btn { display: flex; align-items: center; gap: 0.6rem; min-height: 64px; padding: 0.6rem 0.75rem; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform 120ms, background-color 160ms; }
+.ck-anytime-btn:active { transform: scale(0.97); }
+.ck-anytime-btn > svg:first-child { flex: none; color: var(--accent); }
+.ck-anytime-btn > svg:last-child { flex: none; margin-left: auto; color: var(--text-2); }
+.ck-anytime-btn span { display: grid; min-width: 0; }
+.ck-anytime-btn strong { font-size: 0.95rem; }
+.ck-anytime-btn small { font-size: 0.78rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ck-anytime-btn.filled { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+@media (max-width: 360px) { .ck-anytime-row { grid-template-columns: 1fr; } }
+
+/* Oggi: le cose spuntate restano in lista, barrate e tenui; la spunta fa un piccolo «pop». */
+.today-todo .todo-li.is-done .hf-row-text strong { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-2) 70%, transparent); color: var(--text-2); }
+.today-todo .todo-li.is-done .hf-row-text small { opacity: 0.75; }
+.today-todo .todo-li.is-late .hf-row-text strong { color: var(--warning, #c47f17); }
+.today-check { transition: background-color 180ms, border-color 180ms, transform 180ms; }
+.today-check.on { animation: todo-pop 320ms cubic-bezier(.2,.9,.3,1.4); }
+@keyframes todo-pop { 0% { transform: scale(0.7); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .today-check.on { animation: none; } }
+.todo-kind { flex: none; color: var(--text-2); }
+.today-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.today-quick-btn { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 52px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; transition: transform 120ms; }
+.today-quick-btn:active { transform: scale(0.97); }
+.today-quick-btn svg { color: var(--accent); }
+
+/* Campanella delle notifiche accanto al cerchio del profilo (atleta, telefono). */
+.home-profile.with-bell { display: none; }
+@media (max-width: 899px) {
+  .home-profile.with-bell { display: flex; align-items: center; gap: 0.5rem; }
+  .home-profile.with-bell.sub { display: none; }
+  .content.athlete-content:has(.hf-page .hf-band .hf-back) .home-profile.with-bell.sub { display: flex; }
+  .home-profile .bell-btn { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+  .content.athlete-content:has(.hf-page) .home-profile .bell-btn { background: color-mix(in srgb, var(--on-accent) 16%, transparent); color: var(--on-accent); border: 0; }
+  :root[data-theme="dark"] .content.athlete-content:has(.hf-page) .home-profile .bell-btn { background: rgb(238 241 236 / 0.14); color: #eef1ec; }
+  .home-profile .bell-btn .icon-badge { position: absolute; top: -2px; right: -2px; background: #e5484d; color: #fff; }
+  .home-profile .bell-btn[aria-current="page"] { box-shadow: inset 0 0 0 1.5px currentColor; }
+  /* Le azioni con l'icona stanno accanto alla campanella; quelle scritte («Segna come lette») vanno sotto il titolo:
+     prima finivano sopra il titolo e la freccia del menu (Nave 19/12). */
+  .content.athlete-content:has(> .home-profile.with-bell) .hf-band .hf-actions { right: calc(1.25rem + 88px + 1rem); }
+  .content.athlete-content:has(> .home-profile) .hf-band .hf-actions:has(> .btn:not(.icon-btn)) { position: static; height: auto; margin: 0.75rem 0 0; }
+}
+@media (min-width: 900px) { .home-profile .bell-btn { display: none; } }
+@media (max-width: 899px) {
+  /* Campanella e cerchio stanno sulla riga della data: il titolo scende sotto e ha tutta la larghezza;
+     le azioni della pagina (⋯, +) tornano accanto al titolo invece di accavallarsi alla data. */
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) > .hf-date { display: flex; align-items: center; min-height: 44px; padding-right: calc(88px + 0.75rem); }
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) h1 { padding-right: 0; }
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)):not(:has(> .hf-date)) h1 { padding-right: calc(88px + 0.75rem); }
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) .hf-actions { position: static; height: auto; margin: 0; align-self: center; }
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) .hf-title-row { flex-wrap: nowrap; align-items: center; }
+}

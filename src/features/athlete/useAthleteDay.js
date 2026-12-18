@@ -6,6 +6,7 @@ import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { planForDay } from "../../lib/trainingRotation.js";
 import { loadDueWeekly, loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { dayProgress } from "../../lib/dayReport.js";
+import { addDays } from "../../lib/checkinMath.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, loadMealLogs } from "../nutrition/mealLogApi.js";
 import { useTrainingData } from "../training/useTrainingData.js";
@@ -38,12 +39,17 @@ export function useAthleteDay(athleteId) {
       if (times === FAILED) times = {};
       let checkin = null;
       if (config) {
-        const [rows, due] = await Promise.all([loadEntries(athleteId, day, day), loadDueWeekly(athleteId, config).catch(() => ({ show: false }))]);
+        const yesterday = addDays(day, -1);
+        const [all, due] = await Promise.all([loadEntries(athleteId, yesterday, day), loadDueWeekly(athleteId, config).catch(() => ({ show: false }))]);
+        const rows = all.filter(r => r.day === day);
         // Fatto = tutte le voci obbligatorie del momento compilate (le note e le voci a parole sono facoltative).
         const m = dayProgress(config, rows, "morning"), e = dayProgress(config, rows, "evening");
+        // Fine giornata di ieri non compilata (Nave 19/12): resta tra le cose da fare di oggi.
+        const ye = dayProgress(config, all.filter(r => r.day === yesterday), "evening");
         checkin = {
           morning: { enabled: m.total > 0, done: m.done, answered: m.answered, total: m.total, rows },
           evening: { enabled: e.total > 0, done: e.done, answered: e.answered, total: e.total, rows },
+          yesterdayEvening: { enabled: ye.total > 0, done: ye.done, answered: ye.answered, total: ye.total, day: yesterday },
           // Il settimanale si chiede la sera dell'ultimo giorno e resta finché non è inviato (Nave 13/12).
           weekly: { enabled: Boolean(due.show), done: Boolean(due.done), late: Boolean(due.late), end: due.end || null, draft: due.weekly?.status === "draft" },
         };

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, RotateCcw, Send, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, NotebookPen, Pill, RotateCcw, Send, Toilet, UtensilsCrossed } from "lucide-react";
+import { setSupplementTaken } from "../nutrition/mealLogApi.js";
 import { clearDay, clearShift } from "../../lib/dayOverrides.js";
 import { isShifted } from "../../lib/dayShift.js";
 import { postToCoach } from "../../lib/coachPost.js";
@@ -107,15 +108,31 @@ export default function TodayHome() {
   const evening = a.checkin?.evening;
   const morning = a.checkin?.morning;
   const weekly = a.checkin?.weekly;
+  const yEve = a.checkin?.yesterdayEvening;
   const todo = [
+    yEve?.enabled && !yEve.done && { key: "ye", done: false, title: "Fine giornata di ieri", detail: `Non completata · ${yEve.answered}/${yEve.total}`, to: `/report?flusso=sera&giorno=${yEve.day}`, late: true },
     morning?.enabled && { key: "m", done: morning.done, title: "Mattino", detail: morning.done ? morningSummary : `Peso, sonno · ${morning.answered}/${morning.total}`, to: morning.done ? "/report" : "/report?flusso=mattino" },
     evening?.enabled && { key: "e", done: evening.done, title: "Fine giornata", detail: evening.done ? "Fatto" : `Passi, stress, stanchezza, fame · ${evening.answered}/${evening.total}`, to: evening.done ? "/report" : "/report?flusso=sera" },
     weekly?.enabled && { key: "w", done: weekly.done, title: "Check settimanale",
       detail: weekly.done ? "Inviato al coach" : `${weekly.late ? `Settimana fino a ${weekdayName(weekly.end)} · ` : ""}${weekly.draft ? "bozza iniziata, da inviare" : "le medie sono pronte: controlla e invia"}`.replace(/^./, c => c.toUpperCase()),
       to: weekly.end ? `/settimanale?settimana=${weekly.end}` : "/settimanale" },
   ].filter(Boolean);
-  const doneCount = todo.filter(x => x.done).length + tonight.tasks.filter(x => x.done).length;
-  const todoTotal = todo.length + tonight.tasks.length;
+  // Integratori di oggi tra le cose da fare (Nave 19/12), con la spunta subito visibile anche prima del salvataggio.
+  const [taken, setTaken] = useState({});
+  const sups = items.filter(i => i.kind === "supplement" && !i.workout).map(i => ({ ...i, done: taken[i.id] ?? i.done }));
+  const toggleSup = async item => {
+    if (readOnly) return;
+    const next = !item.done;
+    setTaken(x => ({ ...x, [item.id]: next }));
+    try {
+      await setSupplementTaken({ athleteId: actor.id, day: today, item, taken: next, logs: a.logs || [], planId: a.plan?.id || null });
+      a.reload?.();
+    } catch { setTaken(x => ({ ...x, [item.id]: !next })); }
+  };
+  // Video già segnalati oggi: restano spuntati nella lista (Nave 19/12: «sembra sparisca e basta»).
+  const [videosDone, setVideosDone] = useState([]);
+  const doneCount = todo.filter(x => x.done).length + tonight.tasks.filter(x => x.done).length + sups.filter(x => x.done).length + videosDone.length;
+  const todoTotal = todo.length + tonight.tasks.length + sups.length + videosDone.length;
   const rest = t?.kind === "rest" || (!t && dayType?.training === false);
   // Orario della seduta di oggi: quello spostato solo per oggi, se c'è, altrimenti quello di sempre.
   const trainingAt = items.find(i => i.kind === "training")?.time || a.times?.training || null;
@@ -196,7 +213,7 @@ export default function TodayHome() {
             </div>
             <ul className="hf-rows">
               {todo.map(x => (
-                <li key={x.key}>
+                <li key={x.key} className={`todo-li${x.done ? " is-done" : ""}${x.late ? " is-late" : ""}`}>
                   <Link to={x.to} className="hf-row">
                     <span className={`today-check${x.done ? " on" : ""}`} aria-hidden="true">{x.done && <Check size={14} strokeWidth={3} />}</span>
                     <span className="hf-row-text"><strong>{x.title}</strong><small className="muted">{x.detail}</small></span>
@@ -205,8 +222,20 @@ export default function TodayHome() {
                 </li>
               ))}
               {/* Stasera per domani (Nave 11/12): solo freezer e ammollo, quando servono, da spuntare. */}
+              {sups.map(x => (
+                <li key={x.id} className={`todo-li${x.done ? " is-done" : ""}`}>
+                  <div className="hf-row">
+                    <button type="button" className={`today-check${x.done ? " on" : ""}`} disabled={readOnly}
+                      aria-pressed={x.done} aria-label={`${x.title}: ${x.done ? "preso, tocca per togliere" : "da prendere"}`} onClick={() => toggleSup(x)}>
+                      {x.done && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+                    </button>
+                    <span className="hf-row-text"><strong>{x.title}</strong><small className="muted">{[x.time && `ore ${x.time}`, x.auto ? "segnato da solo all'orario" : x.detail].filter(Boolean).join(" · ")}</small></span>
+                    <Pill size={16} strokeWidth={1.75} className="todo-kind" aria-hidden="true" />
+                  </div>
+                </li>
+              ))}
               {tonight.tasks.map(x => (
-                <li key={x.id}>
+                <li key={x.id} className={`todo-li${x.done ? " is-done" : ""}`}>
                   <div className="hf-row">
                     <button type="button" className={`today-check${x.done ? " on" : ""}`} disabled={readOnly}
                       aria-pressed={x.done} aria-label={`${x.title}: ${x.done ? "fatto" : "da fare"}`} onClick={() => tonight.toggle(x.id)}>
@@ -216,11 +245,19 @@ export default function TodayHome() {
                   </div>
                 </li>
               ))}
+              {videosDone.map(v => (
+                <li key={`fatto:${v.w.id}:${v.ex.id}`} className="todo-li is-done">
+                  <div className="hf-row">
+                    <span className="today-check on" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
+                    <span className="hf-row-text"><strong>Video caricato</strong><small className="muted">{v.ex.name} · segnalato al coach</small></span>
+                  </div>
+                </li>
+              ))}
               {videos.list.map(v => (
-                <li key={`${v.w.id}:${v.ex.id}`}>
+                <li key={`${v.w.id}:${v.ex.id}`} className="todo-li">
                   <div className="hf-row">
                     <button type="button" className="today-check" disabled={readOnly || !videos.link}
-                      aria-label={`Ho caricato il video di ${v.ex.name}`} onClick={() => videos.markSent(v)} />
+                      aria-label={`Ho caricato il video di ${v.ex.name}`} onClick={() => { setVideosDone(d => [...d, v]); videos.markSent(v); }} />
                     <span className="hf-row-text"><strong>Video da caricare</strong>
                       <small className="muted">{v.ex.name} · {v.w.session_name} di {v.w.performed_on === today ? "oggi" : shortDate(v.w.performed_on)}{v.w.status !== "done" ? " · da filmare in seduta" : ""}</small></span>
                     {videos.link?.telegram_url && (
@@ -232,6 +269,14 @@ export default function TodayHome() {
             </ul>
             {videos.list.length > 0 && <small className="muted today-hint">Spunta il cerchio quando hai caricato il video, anche per sedute passate.</small>}
           </section>
+        )}
+
+        {/* Scorciatoie (Nave 19/12): evacuazione e nota rapida si segnano nel momento in cui succedono. */}
+        {!readOnly && a.config && (
+          <div className="today-quick" role="group" aria-label="Segna adesso">
+            <Link to="/report?voce=bristol" className="today-quick-btn"><Toilet size={18} strokeWidth={1.75} aria-hidden="true" />Evacuazione</Link>
+            <Link to="/report?voce=day_notes" className="today-quick-btn"><NotebookPen size={18} strokeWidth={1.75} aria-hidden="true" />Nota rapida</Link>
+          </div>
         )}
 
         <nav className="hf-card today-links" aria-label="Report">

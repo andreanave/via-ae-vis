@@ -16,6 +16,8 @@ export const PREF_DEFAULTS = {
   customChart: [], // dati del grafico e tabella su misura
   digestRules: null, // cosa fa arrivare una variazione nel Riepilogo { meal, workout, move, weight, weightKg }
   digestSeen: null, // { atleta: giorno } variazioni viste fino a quel giorno
+  hiddenApproaches: [], // metodiche spente dal coach (19/12): non compaiono nel menu «Approccio»
+  defaultRepMode: "range", // ripetizioni di un esercizio nuovo: range | fixed | rm
 };
 
 const cache = new Map(); // id → prefs

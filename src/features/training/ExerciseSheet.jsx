@@ -38,13 +38,20 @@ export const repMode = reps => {
   if (/^max$/i.test(t)) return "max";
   return "free";
 };
+// Caselle del RIR per serie → testo: vuote = come la serie prima; tutte uguali = un numero solo.
+export const joinRir = cells => {
+  if (cells.every(x => !x)) return "";
+  const filled = [];
+  cells.forEach((x, j) => filled.push(x || filled[j - 1] || cells.find(Boolean)));
+  return filled.every(x => x === filled[0]) ? filled[0] : filled.join("-");
+};
 const numIn = t => (String(t || "").match(/\d+/) || [""])[0];
 
-function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode }) {
+function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode, hiddenApproaches = [], defaultMode = "range" }) {
   const reps = String(row.reps || "");
   // Nave 14/12: scegliere l'approccio cambiava i campi della riga (Isometrica → secondi, Serie target → RM) e la riga
   // sembrava svuotarsi. Ora l'approccio non tocca mai la riga: il modo si cambia solo dal menu «Ripetizioni».
-  const mode = askedMode || repMode(reps) || "range";
+  const mode = askedMode || repMode(reps) || defaultMode;
   // Minimo e massimo si scrivono uno alla volta (Nave 14/12): finché si scrive non si corregge niente, altrimenti
   // il primo «1» di «12» nel massimo diventava più piccolo del minimo e lo sovrascriveva. Si sistemano solo all'uscita.
   const [edit, setEdit] = useState(null);
@@ -83,7 +90,7 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode 
           <label className="ios-label" htmlFor={`${id}-appr`}>Approccio della riga</label>
           <select id={`${id}-appr`} className="ios-select" disabled={readOnly} value={row.approach || ""} onChange={e => onChange({ approach: e.target.value })}>
             <option value="">Come la prima riga</option>
-            {APPROACHES.map(a => <option key={a} value={a}>{a}</option>)}
+            {APPROACHES.filter(a => a === row.approach || !hiddenApproaches.includes(a)).map(a => <option key={a} value={a}>{a}</option>)}
           </select>
           <ChevronDown size={16} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
         </li>
@@ -127,12 +134,35 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode 
           <input className="ios-cell num" placeholder="3-1-1" readOnly={readOnly} aria-label={`TUT${tag}`} value={row.tempo || ""} onChange={e => onChange({ tempo: e.target.value })} />
         </label>
       </li>
-      {/* RIR a trattini = un numero per serie (Nave 13/12): lo mostro serie per serie, così si vede come lo legge l'atleta. */}
-      {rirParts(row.rir) && (
-        <li className="ios-row rir-split" aria-live="polite">
-          <span className="muted">{Array.from({ length: Math.max(1, Number(row.sets) || 1) }, (_, i) => `Serie ${i + 1}: RIR ${rirForSet(row.rir, i)}`).join(" · ")}
-            {rirParts(row.rir).length !== (Number(row.sets) || 1) && <><br />{rirParts(row.rir).length > (Number(row.sets) || 1) ? `Ci sono più RIR (${rirParts(row.rir).length}) che serie: quelli in più non si usano.` : "Meno RIR che serie: le ultime tengono l'ultimo RIR."}</>}
+      {/* RIR diviso sulle serie (Nave 19/12): una casella per serie, scritte insieme come «1-1-0». */}
+      {(Number(row.sets) || 1) > 1 && (Number(row.sets) || 1) <= 8 && (
+        <li className="ios-row rir-cells">
+          <span className="ios-label">RIR per serie</span>
+          <span className="rir-cells-list">
+            {Array.from({ length: Number(row.sets) || 1 }, (_, i) => {
+              const parts = rirParts(row.rir) || (row.rir ? [String(row.rir)] : []);
+              const cur = rirParts(row.rir) ? parts[i] ?? "" : i === 0 ? row.rir || "" : "";
+              return (
+                <label key={i} className="rir-cell">
+                  <small>S{i + 1}</small>
+                  <input className="ios-cell num" inputMode="numeric" readOnly={readOnly} placeholder={rirForSet(row.rir, i) || "—"}
+                    aria-label={`RIR serie ${i + 1}${tag}`} value={cur} maxLength={3}
+                    onFocus={e => e.target.select()}
+                    onChange={e => {
+                      const n = Number(row.sets) || 1;
+                      const base = Array.from({ length: n }, (_, j) => String(rirForSet(row.rir, j) ?? ""));
+                      base[i] = e.target.value.replace(/[^\d.,]/g, "");
+                      onChange({ rir: joinRir(base) });
+                    }} />
+                </label>
+              );
+            })}
           </span>
+        </li>
+      )}
+      {rirParts(row.rir) && rirParts(row.rir).length > (Number(row.sets) || 1) && (
+        <li className="ios-row rir-split" aria-live="polite">
+          <span className="muted">Ci sono più RIR ({rirParts(row.rir).length}) che serie: quelli in più non si usano.</span>
         </li>
       )}
       <li className="ios-row pair-row">
@@ -151,7 +181,7 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode 
 
 // Pannello "Modifica esercizio" del creatore di schede: righe raggruppate come nelle Impostazioni di iPhone.
 // Le modifiche valgono subito sulla bozza; "Fatto" chiude.
-export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace }) {
+export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace, hiddenApproaches = [], defaultMode = "range" }) {
   const [modes, setModes] = useState({}); // modo scelto per riga, finché il numero non è scritto
   const [otherApproach, setOtherApproach] = useState(false);
   if (!ex) return null;
@@ -203,9 +233,20 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             <label className="ios-label" htmlFor="ex-approach">Approccio</label>
             <select id="ex-approach" className="ios-select" disabled={readOnly}
               value={APPROACHES.includes(ex.load) ? ex.load : ex.load || otherApproach ? "__altro" : ""}
-              onChange={e => { const v = e.target.value; setOtherApproach(v === "__altro"); set({ load: v === "__altro" ? (APPROACHES.includes(ex.load) ? "" : ex.load || "") : v }); }}>
+              onChange={e => {
+                const v = e.target.value; setOtherApproach(v === "__altro");
+                const patch = { load: v === "__altro" ? (APPROACHES.includes(ex.load) ? "" : ex.load || "") : v };
+                // Serie target porta con sé le ripetizioni in RM (Nave 19/12): il numero già scritto resta, diventa «N RM».
+                if (v === "Serie target") {
+                  const next = rows.map(r => (repMode(r.reps) === "rm" ? r : { ...r, reps: numIn(r.reps) ? `${numIn(r.reps)} RM` : "" }));
+                  Object.assign(patch, applyRows(ex, next));
+                  setModes(Object.fromEntries(rows.map((_, k) => [k, "rm"])));
+                }
+                set(patch);
+              }}>
               <option value="">Nessuno</option>
-              {APPROACHES.map(a => <option key={a} value={a}>{a}</option>)}
+              {/* Metodiche spente dal coach (Nave 19/12): non compaiono, tranne quella già scelta. */}
+              {APPROACHES.filter(a => a === ex.load || !hiddenApproaches.includes(a)).map(a => <option key={a} value={a}>{a}</option>)}
               <option value="__altro">Altro…</option>
             </select>
             <ChevronDown size={16} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
@@ -240,7 +281,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             )}
             <ul className="ios-group">
               <RowFields row={row} k={k} multi={multi} readOnly={readOnly} onChange={patch => editRow(k, patch)}
-                mode={modes[k]} onMode={v => setModes(x => ({ ...x, [k]: v }))} />
+                mode={modes[k]} onMode={v => setModes(x => ({ ...x, [k]: v }))} hiddenApproaches={hiddenApproaches} defaultMode={defaultMode} />
             </ul>
           </div>
         ))}

@@ -58,6 +58,8 @@ export default function AppShell() {
   const actor = useActor();
   const { brand } = useBrand();
   const unread = useUnreadCount(actor.id, !actor.assisting);
+  // Sulla Chat solo i messaggi da leggere; tutte le notifiche hanno la loro campanella (Nave 19/12).
+  const unreadChat = useUnreadCount(actor.id, !actor.assisting && actor.role !== "professional" && !actor.isMaster, "/messaggi");
   const navigate = useNavigate();
   // Numero dei non letti sull'icona dell'app, come le app vere (Nave 12/12). Su iPhone serve l'app aggiunta
   // alla Home con le notifiche permesse; dove non c'è l'API non succede niente.
@@ -287,7 +289,16 @@ export default function AppShell() {
       <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}
-        {!isProfessional && !focused && <div className={`home-profile${TAB_ROOTS.includes(pathname) ? "" : " sub"}`}><ProfileMenu athlete training={training} /></div>}
+        {/* Campanella delle notifiche accanto al cerchio (Nave 19/12): prima stavano solo nel menu e chi era nuovo non le trovava. */}
+        {!isProfessional && !focused && (
+          <div className={`home-profile with-bell${TAB_ROOTS.includes(pathname) ? "" : " sub"}`}>
+            <NavLink className="icon-btn bell-btn" to="/notifiche" aria-label={unread ? `Notifiche, ${unread} da leggere` : "Notifiche"}>
+              <Bell strokeWidth={1.6} aria-hidden="true" />
+              {unread > 0 && <span className="badge icon-badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
+            </NavLink>
+            <ProfileMenu athlete training={training} />
+          </div>
+        )}
         <SectionNavContext.Provider value={isProfessional ? null : sectionNav}>
           <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}>
             <ErrorBoundary resetKey={pathname}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
@@ -300,10 +311,10 @@ export default function AppShell() {
             <NavLink key={to} to={tabTarget(to)} end={end} {...pressHandlers(to)}
               className={() => (tabOf(pathname) === to ? "active" : "")} aria-current={tabOf(pathname) === to ? "page" : undefined}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
-              <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}{to === "/messaggi" && unread > 0 ? `, ${unread} da leggere` : ""}</span>
+              <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}{to === "/messaggi" && unreadChat > 0 ? `, ${unreadChat} da leggere` : ""}</span>
               {to === "/alimentazione" && suppsDue > 0 && <i className="tab-badge num" aria-hidden="true">{suppsDue}</i>}
               {/* Messaggi e notifiche da leggere: prima il pallino stava sul cerchio, ora che il cerchio è solo profilo sta sulla Chat. */}
-              {to === "/messaggi" && unread > 0 && <i className="tab-badge num" aria-hidden="true">{unread > 9 ? "9+" : unread}</i>}
+              {to === "/messaggi" && unreadChat > 0 && <i className="tab-badge num" aria-hidden="true">{unreadChat > 9 ? "9+" : unreadChat}</i>}
             </NavLink>
           ))}
         </nav>
