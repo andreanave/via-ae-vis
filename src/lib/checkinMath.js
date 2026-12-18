@@ -37,6 +37,14 @@ export const dailyValue = (entriesOfDay = {}, key) => {
     const list = cells.flatMap(c => bristolList(c.v));
     return { ...cells[0], v: list.length ? list : BRISTOL_NONE };
   }
+  // Note a parole (Nave 19/12): quelle scritte al mattino e alla sera si tengono tutte, prima vinceva il mattino
+  // e le note della sera sparivano dal settimanale.
+  if (FIELD_BY_KEY[key]?.type === "text") {
+    const cells = ["morning", "evening"].map(m => entriesOfDay[m]?.values?.[key]).filter(c => c && isPresent(c.v));
+    if (cells.length < 2) return cells[0] || null;
+    const log = cells.flatMap(c => (Array.isArray(c.log) ? c.log : [{ at: null, text: String(c.v) }]));
+    return { ...cells[0], v: log.map(n => (n.at ? `${n.at} · ${n.text}` : n.text)).join("\n"), log };
+  }
   for (const moment of ["morning", "evening"]) {
     const cell = entriesOfDay[moment]?.values?.[key];
     if (cell && isPresent(cell.v)) return cell;

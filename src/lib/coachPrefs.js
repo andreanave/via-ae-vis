@@ -18,6 +18,8 @@ export const PREF_DEFAULTS = {
   digestSeen: null, // { atleta: giorno } variazioni viste fino a quel giorno
   hiddenApproaches: [], // metodiche spente dal coach (19/12): non compaiono nel menu «Approccio»
   defaultRepMode: "range", // ripetizioni di un esercizio nuovo: range | fixed | rm
+  reportHidden: {}, // { atleta: { weeks: [fine settimana], keys: [voci] } } colonne e righe nascoste dello storico report
+  markLegend: null, // legenda dei colori sugli storici (null = quella di partenza, MARK_LEGEND)
 };
 
 const cache = new Map(); // id → prefs

@@ -86,3 +86,36 @@
   .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) .hf-actions { position: static; height: auto; margin: 0; align-self: center; }
   .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) .hf-title-row { flex-wrap: nowrap; align-items: center; }
 }
+
+/* Coach: storico report a mesi, colonne e righe a scelta, diario giorno per giorno. */
+.report-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+.report-tools .seg { margin: 0; }
+.day-diary { display: grid; gap: 0.6rem; margin: 1rem 0; }
+.day-diary-day { border: 1px solid var(--border); border-radius: 14px; padding: 0.7rem 0.85rem; background: var(--surface); }
+.day-diary-day h4 { margin: 0 0 0.4rem; font-size: 0.9rem; text-transform: capitalize; }
+.day-diary-day dl { margin: 0; display: grid; gap: 0.35rem; }
+.day-diary-day dl > div { display: grid; grid-template-columns: minmax(7rem, 30%) 1fr; gap: 0.75rem; font-size: 0.88rem; }
+.day-diary-day dt { color: var(--text-2); }
+.day-diary-day dd { margin: 0; display: grid; gap: 0.2rem; }
+.day-diary-day dd b { font-weight: 600; margin-right: 0.4rem; color: var(--text-2); }
+.day-diary-day .warn dd { color: var(--warning, #c47f17); font-weight: 500; }
+@media (max-width: 520px) { .day-diary-day dl > div { grid-template-columns: 1fr; gap: 0.1rem; } }
+
+/* Segni del coach sugli storici (colori della legenda e note a comparsa). */
+.snap-sets li:has(> .mark-btn) { grid-template-columns: 2rem minmax(0, 1fr) 44px; align-items: center; }
+.snap-sets li.marked { background: color-mix(in srgb, var(--mark) 30%, transparent); border-radius: 10px; box-shadow: inset 4px 0 0 var(--mark); padding: 0.2rem 0 0.2rem 0.35rem; }
+.snap-sets .mark-btn { width: 44px; height: 44px; color: var(--text-2); }
+.snap-sets li.marked .mark-btn { color: var(--text); }
+.mark-note { display: block; font-size: 0.82rem; color: var(--text); font-style: italic; }
+.history-row.marked { box-shadow: inset 4px 0 0 var(--mark); }
+.history-row.marked .history-toggle { padding-left: 0.6rem; background: color-mix(in srgb, var(--mark) 14%, transparent); }
+.mark-workout { margin-bottom: 0.5rem; }
+.mark-workout.on { background: color-mix(in srgb, var(--mark) 35%, transparent); }
+.mark-note-line { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border-radius: 12px; border-left: 4px solid var(--mark); background: color-mix(in srgb, var(--mark) 18%, transparent); font-size: 0.9rem; }
+.mark-legend { display: grid; gap: 0.4rem; }
+.mark-opt { display: flex; align-items: center; gap: 0.7rem; min-height: 48px; padding: 0.4rem 0.7rem; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
+.mark-opt i { flex: none; width: 26px; height: 26px; border-radius: 8px; }
+.mark-opt.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.legend-edit .ios-row { gap: 0.5rem; }
+.legend-color { flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
+.legend-edit .ios-input { flex: 1; min-width: 0; text-align: left; }

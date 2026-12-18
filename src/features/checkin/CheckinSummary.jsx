@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
-import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
-import { addDays, aggregateField, formatNumber, groupEntries, resolveWeeklyValue, weekDays, weekEndFor } from "../../lib/checkinMath.js";
+import { BRISTOL_TYPES, FIELD_BY_KEY, bristolList } from "../../lib/checkinFields.js";
+import { addDays, aggregateField, dailyValue, formatNumber, groupEntries, resolveWeeklyValue, weekDays, weekEndFor } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { loadEntries, loadSettings } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
 import WeekCompare from "./WeekCompare.jsx";
 import Sheet from "../../ui/Sheet.jsx";
-import { ArrowLeftRight, MessageSquarePlus } from "lucide-react";
+import { ArrowLeftRight, Columns3, MessageSquarePlus } from "lucide-react";
+import { notesOf } from "../../lib/dayReport.js";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
-import { REPORT_WEEKS } from "../coach/CoachViewSettings.jsx";
+import { REPORT_SPANS, reportSpan } from "../coach/CoachViewSettings.jsx";
 import "../../styles/comunicati-1112.css";
 
 
@@ -25,7 +26,11 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   const [pick, setPick] = useState(null);
   // Settimane dello storico (Nave 13/12): 3, 4, 6, 8 o 12, scelte dal coach e ricordate su ogni dispositivo.
   const [prefs, updatePrefs] = useCoachPrefs(professionalId);
-  const WEEKS = REPORT_WEEKS.includes(prefs.reportWeeks) ? prefs.reportWeeks : 6;
+  const WEEKS = reportSpan(prefs.reportWeeks).weeks;
+  // Colonne e righe scelte dal coach (Nave 19/12): settimane nascoste e voci nascoste, per ogni atleta.
+  const hidden = prefs.reportHidden?.[athleteId] || { weeks: [], keys: [] };
+  const setHidden = patch => updatePrefs({ reportHidden: { ...(prefs.reportHidden || {}), [athleteId]: { ...hidden, ...patch } } });
+  const [choosing, setChoosing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -52,7 +57,8 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   if (config === null) return <p className="muted">Il check-in non è ancora attivo.</p>;
 
   const currentEnd = weekEndFor(todayIso(), config.weekday);
-  const weekEnds = Array.from({ length: WEEKS }, (_, i) => addDays(currentEnd, -7 * i));
+  const allWeekEnds = Array.from({ length: WEEKS }, (_, i) => addDays(currentEnd, -7 * i));
+  const weekEnds = allWeekEnds.filter(end => end === currentEnd || !(hidden.weeks || []).includes(end));
   const weeklyOf = end => weeklies.find(w => w.week_end === end);
 
   // Valore di una settimana: quello confermato (fotografia al momento dell'invio) o quello calcolato ora.
@@ -63,7 +69,8 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
     return resolveWeeklyValue(agg, w?.overrides?.[key]);
   };
 
-  const numericKeys = config.weekly.map(w => w.key).filter(k => !["text", "choice"].includes(FIELD_BY_KEY[k].type));
+  const allNumeric = config.weekly.map(w => w.key).filter(k => !["text", "choice"].includes(FIELD_BY_KEY[k].type));
+  const numericKeys = allNumeric.filter(k => !(hidden.keys || []).includes(k));
   const textKeys = config.weekly.map(w => w.key).filter(k => ["text", "choice"].includes(FIELD_BY_KEY[k].type));
   const sel = weeklyOf(selected);
   const replyItems = [
@@ -81,12 +88,42 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   return (
     <div className="summary">
       {professionalId && (
-        <div className="seg sm report-weeks" role="group" aria-label="Settimane nello storico">
-          {REPORT_WEEKS.map(n => (
-            <button key={n} type="button" className="seg-btn" aria-pressed={WEEKS === n} disabled={readOnly} onClick={() => updatePrefs({ reportWeeks: n })}>{n} sett.</button>
-          ))}
+        <div className="report-tools">
+          <div className="seg sm report-weeks" role="group" aria-label="Periodo dello storico">
+            {REPORT_SPANS.map(x => (
+              <button key={x.weeks} type="button" className="seg-btn" aria-pressed={WEEKS === x.weeks} disabled={readOnly} onClick={() => updatePrefs({ reportWeeks: x.weeks })}>{x.label}</button>
+            ))}
+          </div>
+          <button type="button" className="btn ghost sm" disabled={readOnly} onClick={() => setChoosing(true)}>
+            <Columns3 size={16} strokeWidth={1.75} aria-hidden="true" />Colonne e righe{(hidden.weeks?.length || hidden.keys?.length) ? ` · ${(hidden.weeks?.length || 0) + (hidden.keys?.length || 0)} nascoste` : ""}
+          </button>
         </div>
       )}
+      <Sheet open={choosing} onClose={() => setChoosing(false)} title="Colonne e righe">
+        <div className="ios-form">
+          <h3 className="ios-header">Settimane (colonne)</h3>
+          <ul className="ios-group">
+            {allWeekEnds.map(end => (
+              <li key={end} className="ios-row">
+                <label className="ios-label" htmlFor={`rw-${end}`}>{end === currentEnd ? "Questa settimana" : `Fino al ${formatDay(end)}`}{weeklyOf(end)?.status === "confirmed" ? <small>Confermata</small> : null}</label>
+                <input id={`rw-${end}`} type="checkbox" role="switch" className="ios-switch" disabled={end === currentEnd} checked={!(hidden.weeks || []).includes(end)}
+                  onChange={e => setHidden({ weeks: e.target.checked ? (hidden.weeks || []).filter(x => x !== end) : [...(hidden.weeks || []), end] })} />
+              </li>
+            ))}
+          </ul>
+          <h3 className="ios-header">Voci (righe)</h3>
+          <ul className="ios-group">
+            {allNumeric.map(key => (
+              <li key={key} className="ios-row">
+                <label className="ios-label" htmlFor={`rk-${key}`}>{FIELD_BY_KEY[key].label}</label>
+                <input id={`rk-${key}`} type="checkbox" role="switch" className="ios-switch" checked={!(hidden.keys || []).includes(key)}
+                  onChange={e => setHidden({ keys: e.target.checked ? (hidden.keys || []).filter(x => x !== key) : [...(hidden.keys || []), key] })} />
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn block" onClick={() => setChoosing(false)}>Fatto</button>
+        </div>
+      </Sheet>
       <div className="table-scroll">
         <table className="data-table">
           <caption className="muted">Settimana per settimana (tocca una colonna per i dettagli)</caption>
@@ -142,6 +179,41 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
           <p key={key}><strong>{FIELD_BY_KEY[key].label}:</strong> {sel?.answers?.[key] || <span className="muted">—</span>}</p>
         ))}
         {sel?.notes && <p><strong>Note dell'atleta:</strong> {sel.notes}</p>}
+        {/* Giorno per giorno (Nave 19/12): evacuazioni con i tipi di Bristol e tutte le note scritte nei giorni. */}
+        {(() => {
+          const dayKeys = [...new Set([...(config.morning || []), ...(config.evening || [])])].filter(k => FIELD_BY_KEY[k] && (FIELD_BY_KEY[k].type === "text" || FIELD_BY_KEY[k].type === "bristol"));
+          const days = weekDays(selected).map(d => {
+            const lines = dayKeys.map(k => {
+              const c = dailyValue(byDay[d], k);
+              if (!c) return null;
+              if (FIELD_BY_KEY[k].type === "bristol") {
+                const list = bristolList(c.v);
+                return { k, label: "Evacuazioni", text: list.length ? list.map(t => `tipo ${t}${BRISTOL_TYPES[t] ? ` (${BRISTOL_TYPES[t].toLowerCase()})` : ""}`).join(", ") : "nessuna", warn: list.some(t => t <= 2 || t >= 6) };
+              }
+              return { k, label: FIELD_BY_KEY[k].label, notes: notesOf(c) };
+            }).filter(Boolean);
+            return { d, lines };
+          }).filter(x => x.lines.length);
+          if (!days.length) return null;
+          return (
+            <div className="day-diary">
+              <span className="eyebrow">Giorno per giorno</span>
+              {days.map(({ d, lines }) => (
+                <section key={d} className="day-diary-day">
+                  <h4>{formatDay(d)}</h4>
+                  <dl>
+                    {lines.map(l => (
+                      <div key={l.k} className={l.warn ? "warn" : ""}>
+                        <dt>{l.label}</dt>
+                        <dd>{l.notes ? l.notes.map((n, i) => <span key={i} className="pre">{n.at ? <b className="num">{n.at}</b> : null}{n.text}</span>) : l.text}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
+            </div>
+          );
+        })()}
         {/* Commento come post su un dato (Nave 13/12: non più in chat, dove si perde): resta qui sotto con il suo filo. */}
         {canReply && (
           <>

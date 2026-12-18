@@ -10,7 +10,10 @@ export const PREVIEW_ITEMS = [
   { key: "checkin", label: "Check-in arrivati" },
 ];
 export const DEFAULT_PREVIEW = PREVIEW_ITEMS.map(i => i.key);
-export const REPORT_WEEKS = [3, 4, 6, 8, 12];
+// Storico report (Nave 19/12): non più 3 o 6 settimane ma 1, 2 o 3 mesi; le settimane si possono poi nascondere una per una.
+export const REPORT_SPANS = [{ weeks: 4, label: "1 mese" }, { weeks: 9, label: "2 mesi" }, { weeks: 13, label: "3 mesi" }];
+export const REPORT_WEEKS = REPORT_SPANS.map(x => x.weeks);
+export const reportSpan = n => REPORT_SPANS.reduce((best, x) => (Math.abs(x.weeks - (Number(n) || 4)) < Math.abs(best.weeks - (Number(n) || 4)) ? x : best), REPORT_SPANS[0]);
 
 // Che cosa cambia nel riquadro in cima alla scheda dell'atleta (lo si vede chiudendo questo foglio).
 const STYLE_HINTS = {
@@ -62,8 +65,8 @@ export default function CoachViewSettings({ professionalId, readOnly, part = "al
           </ul>
           <h3 className="ios-header">Storico report</h3>
           <div className="seg" role="group" aria-label="Settimane nello storico" style={{ alignSelf: "flex-start" }}>
-            {REPORT_WEEKS.map(n => (
-              <button key={n} type="button" className="seg-btn" aria-pressed={prefs.reportWeeks === n} disabled={readOnly} onClick={() => update({ reportWeeks: n })}>{n} sett.</button>
+            {REPORT_SPANS.map(x => (
+              <button key={x.weeks} type="button" className="seg-btn" aria-pressed={reportSpan(prefs.reportWeeks).weeks === x.weeks} disabled={readOnly} onClick={() => update({ reportWeeks: x.weeks })}>{x.label}</button>
             ))}
           </div>
         </>

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, MessageCircle, Trash2 } from "lucide-react";
+import { ChevronDown, Highlighter, MessageCircle, Trash2 } from "lucide-react";
+import { legendOf, loadMarks, saveMark, setTarget as markSet, swatch, workoutTarget } from "../../lib/coachMarks.js";
+import { useCoachPrefs } from "../../lib/coachPrefs.js";
+import { MarkSheet, LegendSheet } from "./MarkSheet.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { formatDay } from "../../lib/format.js";
 import { deleteWorkout, loadWorkouts } from "./trainingApi.js";
@@ -43,7 +46,19 @@ const groupSets = (sets, w) => {
 
 // Sedute registrate dall'atleta (diario): elenco per mese; toccando una seduta si apre la sua "fotografia"
 // in un pannello, con orari, durata, serie per esercizio, riscaldamento, serie aggiunte e note (Nave 7/12).
-export default function WorkoutHistory({ athleteId, editable = false, deletable = editable, onReply }) {
+export default function WorkoutHistory({ athleteId, editable = false, deletable = editable, onReply, coachId = null }) {
+  // Segni del coach (Nave 19/12): colori e note sugli storici; senza coach si vedono solo quelli condivisi.
+  const [prefs, updatePrefs] = useCoachPrefs(coachId);
+  const legend = legendOf(prefs);
+  const [marks, setMarks] = useState([]);
+  const [marking, setMarking] = useState(null); // { target, title }
+  const [legendOpen, setLegendOpen] = useState(false);
+  useEffect(() => { loadMarks(athleteId).then(setMarks); }, [athleteId]);
+  const markOf = target => marks.find(m => m.target === target) || null;
+  const doMark = async values => {
+    const saved = await saveMark(athleteId, marking.target, values);
+    setMarks(list => [...list.filter(m => m.target !== marking.target), ...(saved ? [saved] : [])]);
+  };
   const [data, setData] = useState(undefined);
   const [openId, setOpenId] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -87,15 +102,18 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
               const d = new Date(`${w.performed_on}T12:00:00`);
               const done = data.sets.filter(s => s.workout_id === w.id && s.done_at && s.kind !== "warmup").length;
               const mins = durationMin(w);
+              const wm = markOf(workoutTarget(w.id));
+              const wc = wm && swatch(legend, wm.color);
+              const setMarks = data.sets.filter(x => x.workout_id === w.id && markOf(markSet(x.id))).length;
               return (
-                <li key={w.id} className={`history-row ${w.status}`}>
+                <li key={w.id} className={`history-row ${w.status}${wc ? " marked" : ""}`} style={wc ? { "--mark": wc.color } : undefined} title={wm?.note || undefined}>
                   <button type="button" className="history-toggle" aria-haspopup="dialog" onClick={() => setOpenId(w.id)}>
                     <span className="history-date num" aria-hidden="true">
                       <strong>{d.getDate()}</strong>{d.toLocaleDateString("it-IT", { weekday: "short" })}
                     </span>
                     <span className="history-main">
                       <span className="history-name">{w.session_name || "Seduta"}</span>
-                      <span className="muted">{STATUS[w.status]}{mins ? ` · ${mins} min` : ""}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).length ? " · con note" : ""}</span>
+                      <span className="muted">{STATUS[w.status]}{mins ? ` · ${mins} min` : ""}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).length ? " · con note" : ""}{w.bonus ? " · bonus" : ""}{setMarks ? ` · ${setMarks} ${setMarks === 1 ? "segno" : "segni"}` : ""}</span>
                     </span>
                     <ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" className="history-chev" />
                   </button>
@@ -106,7 +124,15 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
         </section>
       ))}
       <Sheet open={Boolean(sel)} onClose={close} title={sel ? `${sel.session_name || "Seduta"} · ${formatDay(sel.performed_on)}` : ""}>
-        {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} onReply={onReply} />}
+        {sel && coachId && (
+          <button type="button" className={`btn ghost sm mark-workout${markOf(workoutTarget(sel.id)) ? " on" : ""}`} style={markOf(workoutTarget(sel.id)) ? { "--mark": swatch(legend, markOf(workoutTarget(sel.id)).color)?.color } : undefined}
+            onClick={() => setMarking({ target: workoutTarget(sel.id), title: `Segna la seduta del ${formatDay(sel.performed_on)}` })}>
+            <Highlighter size={16} strokeWidth={1.75} aria-hidden="true" />{markOf(workoutTarget(sel.id)) ? "Seduta segnata" : "Segna la seduta"}
+          </button>
+        )}
+        {sel && markOf(workoutTarget(sel.id))?.note && <p className="mark-note-line" style={{ "--mark": swatch(legend, markOf(workoutTarget(sel.id)).color)?.color }}>{markOf(workoutTarget(sel.id)).note}</p>}
+        {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} onReply={onReply}
+          marks={{ of: t => markOf(t), legend, edit: coachId ? (target, title) => setMarking({ target, title }) : null }} />}
         {sel && editable && sel.status !== "skipped" && (
           <Link to={sel.status === "in_progress" ? `/allenamento/seduta/${sel.id}` : `/allenamento/registro/${sel.id}`} className="btn secondary block" style={{ marginTop: "1rem" }}>
             {sel.status === "in_progress" ? "Riprendi la seduta" : "Correggi serie, carichi e ripetizioni"}
@@ -127,11 +153,14 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
           </button>
         ))}
       </Sheet>
+      <MarkSheet open={Boolean(marking)} title={marking?.title} mark={marking ? markOf(marking.target) : null} legend={legend}
+        onSave={doMark} onClose={() => setMarking(null)} onEditLegend={() => setLegendOpen(true)} />
+      <LegendSheet open={legendOpen} legend={legend} onSave={list => updatePrefs({ markLegend: list })} onClose={() => setLegendOpen(false)} />
     </div>
   );
 }
 
-function WorkoutSnapshot({ w, groups, trends, onReply }) {
+function WorkoutSnapshot({ w, groups, trends, onReply, marks = null }) {
   const mins = durationMin(w);
   const work = groups.flatMap(g => g.sets).filter(s => s.done_at && s.kind !== "warmup");
   const anyTrend = work.some(s => trends.get(s.id)?.load || trends.get(s.id)?.reps);
@@ -173,8 +202,12 @@ function WorkoutSnapshot({ w, groups, trends, onReply }) {
                 const p = t?.prev;
                 const isWarm = s.kind === "warmup";
                 if (!isWarm) n += 1;
+                const pos = n; // il numero di questa serie (n cambia con le righe dopo)
+                const mk = marks?.of(markSet(s.id));
+                const mc = mk && swatch(marks.legend, mk.color);
                 return (
-                  <li key={s.id} className={s.done_at ? "" : "muted"}>
+                  <li key={s.id} className={`${s.done_at ? "" : "muted"}${mk ? " marked" : ""}`} style={mc ? { "--mark": mc.color } : undefined}
+                    title={mk ? [mc?.label, mk.note].filter(Boolean).join(" · ") : undefined}>
                     <span className="num snap-n">{isWarm ? "R" : n}</span>
                     <span>
                       <span className="num" title={p ? `Volta prima: ${formatLoad(p.load, false)} × ${p.reps ?? "—"}` : undefined}>
@@ -185,7 +218,14 @@ function WorkoutSnapshot({ w, groups, trends, onReply }) {
                       </span>
                       {s.extra && <span className="snap-tag">{isWarm ? "riscaldamento aggiunto" : "aggiunta"}</span>}
                       {s.note ? <span className="muted"> · {s.note}</span> : ""}{!s.done_at ? " · non completata" : ""}
+                      {mk?.note && <span className="mark-note">{mk.note}</span>}
                     </span>
+                    {marks?.edit && (
+                      <button type="button" className="icon-btn mark-btn" aria-label={`${mk ? "Cambia il segno" : "Segna"} della serie ${isWarm ? "di riscaldamento" : pos}`}
+                        onClick={() => marks.edit(markSet(s.id), `${g.name} · serie ${isWarm ? "R" : pos}`)}>
+                        <Highlighter size={16} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    )}
                   </li>
                 );
               })}
