@@ -89,6 +89,7 @@ describe("attrezzatura vera della RS Fitness (Nave 14/12)", () => {
 describe("zone del corpo", () => {
   it("Petto e Spalle sono divise", () => {
     expect(AREAS.find(a => a.name === "Petto").groups).toEqual(["Pettorali"]);
-    expect(AREAS.find(a => a.name === "Spalle").groups).toEqual(["Deltoidi"]);
+    expect(AREAS.find(a => a.name === "Spalle").groups).toEqual(["Deltoide frontale", "Deltoide laterale", "Deltoide posteriore"]);
+    expect(AREAS.find(a => a.name === "Core").groups).toEqual(["Addominali"]);
   });
 });

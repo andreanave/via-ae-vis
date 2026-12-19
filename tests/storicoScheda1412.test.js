@@ -118,11 +118,16 @@ describe("cosa è cambiato tra due versioni", () => {
 describe("evacuazioni nel settimanale", () => {
   it("con la scala di Bristol resta solo lei, al posto delle volte al giorno", () => {
     const w = normalizeConfig({ evening: ["bristol"], weekly: [{ key: "weight", required: true }, { key: "bowel_frequency", required: false }] }).weekly;
-    expect(w.map(x => x.key)).toEqual(["weight", "bristol"]);
+    expect(w.map(x => x.key)).toEqual(["weight", "bristol", "day_notes"]);
     const both = normalizeConfig({ evening: ["bristol"], weekly: [{ key: "bowel_frequency" }, { key: "bristol", required: true }] }).weekly;
-    expect(both).toEqual([{ key: "bristol", required: true }]);
+    expect(both[0]).toEqual({ key: "bristol", required: true });
+    expect(both.filter(w => w.key === "bristol")).toHaveLength(1);
   });
-  it("senza la scala le volte al giorno restano", () => {
-    expect(normalizeConfig({ evening: ["steps"], weekly: [{ key: "bowel_frequency" }] }).weekly.map(x => x.key)).toEqual(["bowel_frequency"]);
+  it("Nave 19/12: anche senza la scala resta solo Bristol, e le note dei giorni arrivano sempre nel settimanale", () => {
+    expect(normalizeConfig({ evening: ["steps"], weekly: [{ key: "bowel_frequency" }] }).weekly.map(x => x.key)).toEqual(["bristol", "day_notes"]);
+    const c = normalizeConfig({ morning: ["sleep_notes"], evening: ["bowel_frequency", "gut_notes", "gi_issues"], weekly: [{ key: "weight" }] });
+    expect(c.evening).toEqual(["bristol", "gut_notes", "gi_issues", "day_notes"]);
+    expect(c.weekly.map(w => w.key)).toEqual(["weight", "sleep_notes", "bristol", "gut_notes", "gi_issues", "day_notes"]);
+    expect(c.weekly.filter(w => w.auto).every(w => w.required === false)).toBe(true);
   });
 });

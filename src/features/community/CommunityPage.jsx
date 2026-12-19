@@ -23,6 +23,9 @@ const when = iso => {
 
 // Community dello studio (Nave 7/12): il canale dello studio. Il coach pubblica per tutti gli iscritti,
 // gli atleti commentano e mettono 💪. Niente chat privata tra atleti.
+// Colore fisso per persona, come i nomi nei gruppi di Telegram (Nave 19/12).
+const hueOf = id => { let h = 0; for (const ch of String(id || "")) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+
 export default function CommunityPage() {
   const actor = useActor();
   const [params] = useSearchParams();
@@ -357,7 +360,7 @@ function Post({ post: p, votes = [], results = [], onVote, onClosePoll, actorId,
   return (
     <article id={`post-${p.id}`} className={`post community-post${p.kind === "result" ? " result" : ""}${p.pinned ? " pinned" : ""}`}>
       <header className="community-head">
-        <span className="avatar sm" aria-hidden="true">{initials(fullOf(p.author_id))}</span>
+        <span className="avatar sm community-avatar" aria-hidden="true" style={{ "--hue": hueOf(p.author_id) }}>{initials(fullOf(p.author_id))}</span>
         <span className="community-who">
           <strong>{nameOf(p.author_id)}</strong>
           {isStaffOf(p.author_id) && <span className="community-tag">Coach</span>}
@@ -404,11 +407,16 @@ function Post({ post: p, votes = [], results = [], onVote, onClosePoll, actorId,
       {shown.length > 0 && (
         <ul className="post-replies">
           {shown.map(c => (
-            <li key={c.id}>
-              <strong>{nameOf(c.author_id)}</strong> {c.body} <span className="muted num">· {when(c.created_at)}</span>
-              {canWrite && (isStaff || c.author_id === actorId) && (
-                <button type="button" className="btn link community-del" onClick={() => onRemoveComment(c)}>Elimina</button>
-              )}
+            <li key={c.id} className={`cm${c.author_id === actorId ? " mine" : ""}`}>
+              <span className="cm-avatar" aria-hidden="true" style={{ "--hue": hueOf(c.author_id) }}>{initials(fullOf(c.author_id))}</span>
+              <span className="cm-bubble">
+                <strong style={{ "--hue": hueOf(c.author_id) }}>{nameOf(c.author_id)}</strong>
+                <span className="cm-text">{c.body}</span>
+                <small className="cm-foot"><span className="num">{when(c.created_at)}</span>
+                  {canWrite && (isStaff || c.author_id === actorId) && (
+                    <button type="button" className="btn link community-del" onClick={() => onRemoveComment(c)}>Elimina</button>
+                  )}</small>
+              </span>
             </li>
           ))}
         </ul>

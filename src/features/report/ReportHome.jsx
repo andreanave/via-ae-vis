@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Moon, Sunrise, Trash2 } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Moon, NotebookPen, Plus, Sunrise, Toilet, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
@@ -34,6 +34,7 @@ export function splitLabel(label = "") {
   return m ? [m[1], m[2].charAt(0).toUpperCase() + m[2].slice(1)] : [label, null];
 }
 
+const ANYTIME = ["bristol", "day_notes"];
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
 
 const SKIP_LABEL = { weight: "Oggi non mi sono pesato", sleep_hours: "Non so quanto ho dormito", steps: "Oggi non ho i passi" };
@@ -225,6 +226,14 @@ export default function ReportHome() {
   // Dalle notifiche dei promemoria (Nave 10/12): ?flusso=sera|mattina apre le voci una dopo l'altra;
   // ?giorno=AAAA-MM-GG prima sceglie il giorno (il check-out di ieri dalla notifica del mattino).
   // Un giorno fuori dalla settimana caricata non si apre: resta il check-in di oggi.
+  // ?voce=bristol|day_notes (dalla Home, Nave 19/12): apre subito quella voce di oggi.
+  useEffect(() => {
+    const v = params.get("voce");
+    if (!data || !v || readOnly) return;
+    const next = new URLSearchParams(params); next.delete("voce");
+    setParams(next, { replace: true });
+    if (fields.some(f => f.key === v)) { setDay(today); setOpenKey(v); }
+  }, [data, params]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = params.get("flusso");
     if (!data || !m || readOnly) return;
@@ -314,8 +323,32 @@ export default function ReportHome() {
             {fields.length === 0 && <p className="muted" style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p>}
             {/* Lista rifatta (Nave 12/12): una scheda per momento, con quante voci mancano e un pulsante solo per
                 compilarle in fila; sotto le voci, toccabili una per una. */}
+            {/* In qualsiasi momento (Nave 19/12): evacuazioni e nota rapida si segnano quando capita, anche fuori
+                dal mattino e dalla fine giornata; restano salvate nella riga della sera e il flusso della sera le ripropone. */}
+            {(() => {
+              const list = fields.filter(f => ANYTIME.includes(f.key));
+              if (!list.length) return null;
+              return (
+                <section className="ck-anytime" aria-label="In qualsiasi momento">
+                  <span className="day-group">In qualsiasi momento</span>
+                  <div className="ck-anytime-row">
+                    {list.map(f => {
+                      const shown = shortValue(f.field, cellOf(dayRows, f.key, f.moment), formatNumber);
+                      const Icon = f.key === "bristol" ? Toilet : NotebookPen;
+                      return (
+                        <button key={f.key} type="button" className={`ck-anytime-btn${shown ? " filled" : ""}`} disabled={readOnly} onClick={() => setOpenKey(f.key)}>
+                          <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                          <span><strong>{f.key === "bristol" ? "Evacuazione" : "Nota rapida"}</strong><small>{shown || (f.key === "bristol" ? "Segnala adesso" : "Scrivi cosa succede")}</small></span>
+                          <Plus size={18} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })()}
             {["morning", "evening"].map(moment => {
-              const list = fields.filter(f => f.moment === moment);
+              const list = fields.filter(f => f.moment === moment && !ANYTIME.includes(f.key));
               if (!list.length) return null;
               const mp = dayProgress(data.config, dayRows, moment);
               const firstEmpty = list.find(f => !f.optional && emptyOf(f)) || list.find(f => emptyOf(f));
@@ -349,7 +382,8 @@ export default function ReportHome() {
                       return (
                         <li key={f.key} className="day-field-li">
                           {groupTitle && <span className="day-group">{groupTitle}</span>}
-                          <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => setOpenKey(f.key)}>
+                          {/* Voce vuota toccata (Nave 19/12): dopo questa si passa alle altre vuote del momento, senza uscire ogni volta. */}
+                          <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => (!shown && !readOnly && !mp.done ? startFlow(moment, f.key) : setOpenKey(f.key))}>
                             <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
                             <span className="day-field-label">{main}{(sub || isMulti(f.field)) && <small>{[sub, isMulti(f.field) && "Facoltativa"].filter(Boolean).join(" · ")}</small>}</span>
                             <span className={`day-field-value${shown ? "" : " empty"}`}>{shown || (isMulti(f.field) ? "Scrivi" : "Aggiungi")}</span>

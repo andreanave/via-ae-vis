@@ -9,7 +9,11 @@ import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
 import { countCoachAlternatives } from "../../lib/planEdit.js";
 import { SoonAiButton } from "../../ui/SoonAi.jsx";
-import { activatePlan, deleteDraft, duplicatePlan, listPlans, pdfUrl, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
+import { activatePlan, deleteDraft, duplicatePlan, listPlans, pdfUrl, quickVersion, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
+import SupplementsEditor from "./SupplementsEditor.jsx";
+import { setSupplements } from "../../lib/planEdit.js";
+import { loadRecipes } from "../kitchen/recipeApi.js";
+import { todayIso } from "../../lib/format.js";
 
 const STATUS = { draft: "Bozza", active: "Attivo", archived: "Archiviato" };
 
@@ -28,6 +32,13 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   const fileRef = useRef(null);
   const [showArchive, setShowArchive] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
+  // Modifiche rapide al piano attivo (Nave 19/12): si accumulano qui e si attivano da oggi con un tocco.
+  const [pending, setPending] = useState(null); // { planId, content }
+  const [recipes, setRecipes] = useState([]);
+  useEffect(() => {
+    if (readOnly) return;
+    loadRecipes().then(list => setRecipes(list.filter(r => r.row?.professional_id === actorId || r.row?.author_id === actorId))).catch(() => {});
+  }, [actorId, readOnly]);
 
   const reload = () => listPlans(athleteId).then(setPlans).catch(() => setError("Non riesco a caricare i piani."));
   useEffect(() => { reload(); }, [athleteId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -65,6 +76,13 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
     setError("");
     try { await savePlanContent(plan.id, content); } catch { setError("Modifica non salvata. Controlla la connessione e riprova."); reload(); }
   };
+  const activeNow = plans?.find(p => p.status === "active") || null;
+  const applyQuick = (plan, content, editNote) => run(async () => {
+    const saved = await quickVersion({ plan, content, actorId, existing: plans || [], editNote, validFrom: todayIso() });
+    setPending(null);
+    setOpenId(saved.id);
+  });
+  const saveSupplements = list => applyQuick(activeNow, setSupplements(activeNow.content, list), "Integrazione cambiata");
   const duplicate = plan => run(async () => {
     const copy = await duplicatePlan({ plan, actorId, existing: plans || [] });
     setOpenId(copy.id);
@@ -122,6 +140,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   return (
     <div className="stack" style={{ gap: "1rem" }}>
       <DietNotes athleteId={athleteId} actorId={actorId} readOnly={readOnly} onChange={setDiet} />
+      {activeNow && <SupplementsEditor supplements={activeNow.content?.supplements || []} readOnly={readOnly || busy} onSave={saveSupplements} />}
       <MealDiary athleteId={athleteId} />
       {!readOnly && (
         <div>
@@ -178,22 +197,33 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
         <>
           <PlanSuggestions key={`s-${open.id}`} content={open.content} diet={diet} planKey={open.id} />
           {!readOnly && open.status === "active" && (
-            <div className="notice" role="status">
-              Per aggiungere alternative o cambiare il piano attivo crea una nuova versione: resta in bozza finché non la attivi,
-              e intanto l'atleta continua a vedere quella di adesso.
-              <div style={{ marginTop: "0.6rem" }}>
-                <button type="button" className="btn secondary" disabled={busy} onClick={() => duplicate(open)}>Modifica il piano</button>
-              </div>
+            <div className={`notice quick-edit${pending?.planId === open.id ? " has-changes" : ""}`} role="status">
+              {pending?.planId === open.id ? (
+                <>
+                  <strong>Modifiche pronte</strong> L'atleta le vede quando le attivi; la versione di adesso resta nell'archivio.
+                  <div className="quick-edit-actions">
+                    <button type="button" className="btn" disabled={busy} onClick={() => applyQuick(open, pending.content, "Dieta ritoccata")}>Attiva da oggi</button>
+                    <button type="button" className="btn ghost" disabled={busy} onClick={() => setPending(null)}>Annulla</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  Ritocchi veloci: cambia i grammi, togli o aggiungi alimenti, alternative, ricette o spuntini qui sotto, poi «Attiva da oggi».
+                  Per un piano nuovo importa il PDF, o <button type="button" className="btn link inline" disabled={busy} onClick={() => duplicate(open)}>crea una bozza</button>.
+                </>
+              )}
             </div>
           )}
           {!readOnly && open.status === "draft" && (
             <p className="muted" style={{ margin: 0 }}>
-              Bozza modificabile: sotto ogni alimento puoi aggiungere un'alternativa dal catalogo, con la grammatura già ricalcolata.
+              Bozza modificabile: grammi, alimenti, alternative dal catalogo, ricette e spuntini.
               {countCoachAlternatives(open.content) > 0 && ` Alternative aggiunte: ${countCoachAlternatives(open.content)}.`}
               {" "}Le modifiche si salvano da sole; quando hai finito premi Attiva.
             </p>
           )}
-          <PlanView key={open.id} content={open.content} onEdit={!readOnly && open.status === "draft" ? edit(open) : null} />
+          <PlanView key={open.id} recipes={readOnly ? null : recipes}
+            content={pending?.planId === open.id ? pending.content : open.content}
+            onEdit={readOnly ? null : open.status === "draft" ? edit(open) : open.status === "active" ? content => setPending({ planId: open.id, content }) : null} />
         </>
       )}
       <ChangeNoteSheet open={Boolean(noteFor)} onClose={() => setNoteFor(null)} refId={noteFor} what="dieta" readOnly={readOnly} />

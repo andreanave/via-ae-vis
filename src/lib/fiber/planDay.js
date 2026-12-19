@@ -42,6 +42,11 @@ const dayDiff = (date, from) => {
 export const supplementsFor = (content, date = new Date(), times = {}) => {
   const list = content?.supplements || [];
   return list.map(s => {
+    // Giorni della settimana scelti dal coach (Nave 19/12): 1 = lunedì … 7 = domenica.
+    if (s.schedule === "weekdays" && Array.isArray(s.weekdays) && s.weekdays.length) {
+      const d = date instanceof Date ? date : new Date(`${date}T12:00:00`);
+      return { ...s, today: s.weekdays.includes(((d.getDay() + 6) % 7) + 1) };
+    }
     if (s.schedule !== "alternate") return { ...s, today: true };
     const own = times?.[altKey(s)];
     const from = ISO.test(own || "") ? own : content?.startDate;

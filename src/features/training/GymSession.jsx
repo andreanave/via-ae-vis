@@ -394,10 +394,17 @@ export default function GymSession() {
                 </dl>
                   );
                 })()}
-                {(ex.film || ex.notes) && (
+                {/* Video da girare ben in vista (Nave 19/12): fascia rossa da "registra", separata dalla nota del coach. */}
+                {ex.film && (
+                  <div className="film-cue" role="note">
+                    <span className="film-dot" aria-hidden="true"><Video size={20} strokeWidth={2} /></span>
+                    <div><strong>Da filmare: {ex.film}</strong><span>Gira il video durante la serie, mandalo nel gruppo Telegram e poi tocca «Ho mandato il video» qui sotto.</span></div>
+                  </div>
+                )}
+                {ex.notes && (
                   <div className="coach-cue">
-                    {ex.film ? <Video size={20} strokeWidth={1.5} aria-hidden="true" /> : <Info size={20} strokeWidth={1.5} aria-hidden="true" />}
-                    <p className="pre">{ex.film && <strong>Filma: {ex.film}. </strong>}{ex.notes}</p>
+                    <Info size={20} strokeWidth={1.5} aria-hidden="true" />
+                    <p className="pre">{ex.notes}</p>
                   </div>
                 )}
 
@@ -438,11 +445,11 @@ export default function GymSession() {
                                   <span className="num set-n" aria-hidden="true">R{k + 1}</span>
                                   <input className={`input gym-input${proposed ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
                                     aria-label={`Carico riscaldamento ${k + 1} in kg${proposed ? ", proposto" : ""}`}
-                                    value={saved[k]?.loadText ?? num(r.load)} onFocus={e => e.target.select()}
+                                    placeholder={proposed ? num(r.load) : ""} value={proposed ? "" : saved[k]?.loadText ?? num(r.load)} onFocus={e => e.target.select()}
                                     onChange={e => { const v = parseNumber(e.target.value); saveWarmup(ex.id, k, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }, rows); }} />
                                   <input className={`input gym-input${proposed ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
                                     aria-label={`Ripetizioni riscaldamento ${k + 1}${proposed ? ", proposte" : ""}`}
-                                    value={r.reps ?? ""} onFocus={e => e.target.select()}
+                                    placeholder={proposed && r.reps != null ? String(r.reps) : ""} value={proposed ? "" : r.reps ?? ""} onFocus={e => e.target.select()}
                                     onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); saveWarmup(ex.id, k, { reps: v === "" ? null : Number(v) }, rows); }} />
                                   <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}
                                     aria-label={`Riscaldamento ${k + 1} ${done ? "fatto, tocca per annullare" : "da fare, conferma"}`}
@@ -488,6 +495,9 @@ export default function GymSession() {
                     </div>
                   );
                 })()}
+                {prev && !readOnly && (
+                  <p className="set-legend" aria-hidden="true"><span><i />proposta dalla volta scorsa</span><span><i className="full" />scritta da te</span></p>
+                )}
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
                   <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
                   {rowsOf(ex).map((i, _, all) => {
@@ -520,23 +530,23 @@ export default function GymSession() {
                           {usesResistance(ex) ? (
                             <input id={`${id}-load`} className={`input gym-input gym-resist${resistSuggested ? " suggested" : ""}`} readOnly={readOnly} maxLength={60}
                               aria-label={`Resistenza serie ${i + 1}, per esempio elastico giallo 5 kg${resistSuggested ? ", proposta dall'ultima seduta" : ""}`}
-                              placeholder="es. giallo"
-                              value={resistSuggested ? sug.resistance : s?.resistance ?? ""}
+                              placeholder={resistSuggested ? sug.resistance : "es. giallo"}
+                              value={resistSuggested ? "" : s?.resistance ?? ""}
                               enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                               onChange={e => writeSet(ex, i, { resistanceTouched: true, resistance: e.target.value.trim() ? e.target.value : null, load: null })} />
                           ) : (
                           <input id={`${id}-load`} className={`input gym-input${loadSuggested ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
                             aria-label={`${ex.bodyweight ? "Zavorra" : "Carico"} serie ${i + 1} in kg${loadSuggested ? ", proposto dall'ultima seduta" : ""}`}
-                            placeholder={ex.bodyweight ? "0" : (warm ? "" : ex.set_details?.[i]?.load) || "–"}
-                            value={loadSuggested ? num(sug.load) : loadSaved}
+                            placeholder={loadSuggested ? num(sug.load) : ex.bodyweight ? "0" : (warm ? "" : ex.set_details?.[i]?.load) || "–"}
+                            value={loadSuggested ? "" : loadSaved}
                             enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
                           )}
                           <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
                             aria-label={`Ripetizioni serie ${i + 1}${goal === "max" ? ", più che puoi con lo stesso peso" : goal ? `, obiettivo ${goal}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
                             aria-describedby={outOfRange ? `${id}-warn` : undefined}
-                            placeholder={goal || "–"}
-                            value={repsSuggested ? String(sug.reps) : s?.reps ?? ""}
+                            placeholder={repsSuggested ? String(sug.reps) : goal || "–"}
+                            value={repsSuggested ? "" : s?.reps ?? ""}
                             enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
                             onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { repsTouched: true, reps: v === "" ? null : Number(v) }); }} />
                           <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}

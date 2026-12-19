@@ -2,8 +2,8 @@
 // superset (gruppi A1, A2...) e spostamenti nell'elenco.
 
 // Gruppi muscolari del catalogo: la lista di Nave del 6/12, in quest'ordine.
-export const MUSCLE_GROUPS = ["Abduttori coscia", "Addominali", "Adduttori coscia", "Avambracci", "Bicipiti", "Core", "Deltoidi",
-  "Erettori spinali", "Glutei", "Dorsali", "Ischiocrurali", "Pettorali", "Polpacci", "Quadricipiti", "Tibiali", "Tricipiti", "Upper-back"];
+export const MUSCLE_GROUPS = ["Abduttori coscia", "Addominali", "Adduttori coscia", "Avambracci", "Bicipiti",
+  "Deltoide frontale", "Deltoide laterale", "Deltoide posteriore", "Erettori spinali", "Glutei", "Dorsali", "Ischiocrurali", "Pettorali", "Polpacci", "Quadricipiti", "Tibiali", "Tricipiti", "Upper-back"];
 
 // Approcci (10/12): solo quelli del documento di Nave "Istruzioni diario allenamento", che l'atleta può toccare
 // per leggerne la spiegazione (src/lib/trainingMethods.js). Nave 10/12: tolti quelli che nel documento non ci sono.
@@ -37,7 +37,10 @@ export function exerciseRows(ex) {
   const rows = [];
   for (let i = 0; i < sets; i++) {
     const d = (ex.set_details || [])[i] || {};
-    const v = { reps: d.reps || ex.reps || "", rir: d.rir || ex.rir || "", tempo: d.tempo || ex.tempo || "" };
+    // Con più righe (dettagli con «row») ogni riga tiene i suoi valori anche vuoti (Nave 19/12): prima una riga
+    // svuotata mostrava le ripetizioni della prima e il da–a «si sballava» mentre si cancellava.
+    const own = d.row != null;
+    const v = Object.fromEntries(ROW_FIELDS.map(f => [f, own && f in d ? d[f] || "" : d[f] || ex[f] || ""]));
     const extra = { load: d.load || undefined, note: d.note || undefined, approach: d.approach || undefined };
     const key = d.row ?? [...ROW_FIELDS.map(f => v[f]), extra.load || "", extra.note || "", extra.approach || ""].join("|");
     const last = rows.at(-1);

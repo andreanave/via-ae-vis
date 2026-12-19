@@ -12,7 +12,8 @@ const cmp = (a, b) => {
 
 /** Mappa id della serie → { load, reps, prev } per tutte le serie fatte. */
 export function setTrends(workouts, sets) {
-  const day = new Map(workouts.map(w => [w.id, w.performed_on || ""]));
+  // Gli allenamenti bonus (19/12) non entrano nei confronti con la scheda.
+  const day = new Map(workouts.filter(w => !w.bonus).map(w => [w.id, w.performed_on || ""]));
   const done = sets.filter(s => s.done_at && s.kind !== "warmup" && day.has(s.workout_id));
   const out = new Map();
   for (const s of done) {

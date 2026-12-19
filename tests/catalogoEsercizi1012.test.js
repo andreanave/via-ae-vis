@@ -13,7 +13,7 @@ const list = [
 ];
 
 describe("catalogo esercizi", () => {
-  it("le zone coprono tutti i 17 gruppi una volta sola", () => {
+  it("le zone coprono tutti i 18 gruppi una volta sola", () => {
     const all = AREAS.flatMap(a => a.groups);
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...MUSCLE_GROUPS].sort());

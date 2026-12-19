@@ -71,9 +71,9 @@ export default function DayTimes() {
     const ok = v => /^\d{2}:\d{2}$/.test(v);
     // Restano anche gli orari spostati solo per un giorno ("day:<data>"), come si segnano gli integratori
     // e il giorno da cui riparte un integratore a giorni alterni ("alt:<prodotto>").
-    // E le varianti (sabato, turni, periodi), che si salvano anche da sole.
+    // E le varianti (sabato, turni, periodi), che si salvano anche da sole, e i pasti di domani decisi prima ("ahead:", 19/12).
     const clean = Object.fromEntries(Object.entries(times).filter(([k, v]) => ok(v) || (Array.isArray(v) && v.every(ok)) || isVariantKey(k)
-      || (k.startsWith("day:") && v && typeof v === "object") || k === SUPP_MODE_KEY
+      || ((k.startsWith("day:") || k.startsWith("ahead:")) && v && typeof v === "object") || k === SUPP_MODE_KEY
       || (k.startsWith("alt:") && /^\d{4}-\d{2}-\d{2}$/.test(v))));
     try { await saveDayTimes(actor.id, clean); navigate("/"); } catch { setState("error"); }
   };

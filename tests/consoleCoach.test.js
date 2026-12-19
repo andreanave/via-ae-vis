@@ -7,7 +7,9 @@ import { CHARTS, VARIABLES, axisDomain, cleanRanges, niceTicks } from "../src/li
 
 describe("gruppi muscolari", () => {
   it("sono esattamente le 17 voci di Nave", () => {
-    expect(MUSCLE_GROUPS).toHaveLength(17);
+    expect(MUSCLE_GROUPS).toHaveLength(18);
+    expect(MUSCLE_GROUPS).not.toContain("Deltoidi");
+    expect(MUSCLE_GROUPS).not.toContain("Core");
     expect(MUSCLE_GROUPS).toContain("Upper-back");
     expect(MUSCLE_GROUPS).toContain("Ischiocrurali");
     expect(MUSCLE_GROUPS).not.toContain("Femorali");

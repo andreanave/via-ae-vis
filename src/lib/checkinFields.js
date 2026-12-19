@@ -122,12 +122,18 @@ const movedToEvening = config => (config.morning || []).filter(k => FIELD_BY_KEY
 // Evacuazioni (Nave 14/12): nel settimanale c'erano «Evacuazioni al giorno» e «Evacuazioni (scala di Bristol)».
 // Se la scala c'è (nel giorno o nel settimanale) resta solo lei, al posto delle volte al giorno, e la media della
 // settimana è quella dei tipi di Bristol registrati.
+// Nave 19/12: «Evacuazioni al giorno» non si usa più, resta solo la scala di Bristol (che conta già quante sono).
+// Nel settimanale arrivano sempre, giorno per giorno, le evacuazioni e le note scritte nei giorni (intestino,
+// disturbi, sonno, nutrizione, diario): prima comparivano solo se il coach le aveva messe anche nel settimanale.
+const daily = config => [...(config.morning || []), ...(config.evening || [])].map(k => (k === "bowel_frequency" ? "bristol" : k));
 const weeklyGut = config => {
-  const weekly = (config.weekly || []).filter(w => FIELD_BY_KEY[w.key]);
-  const bristol = ["morning", "evening"].some(m => (config[m] || []).includes("bristol")) || weekly.some(w => w.key === "bristol");
-  if (!bristol) return weekly;
-  const hasBristol = weekly.some(w => w.key === "bristol");
-  return weekly.flatMap(w => (w.key !== "bowel_frequency" ? [w] : hasBristol ? [] : [{ ...w, key: "bristol" }]));
+  const list = (config.weekly || []).filter(w => FIELD_BY_KEY[w.key]);
+  const hasBristol = list.some(w => w.key === "bristol");
+  const weekly = list.flatMap(w => (w.key !== "bowel_frequency" ? [w] : hasBristol ? [] : [{ ...w, key: "bristol" }]));
+  const auto = [...new Set([...daily(config), "day_notes"])]
+    .filter(k => FIELD_BY_KEY[k]?.moments.includes("weekly") && (k === "bristol" || FIELD_BY_KEY[k].type === "text") && !weekly.some(w => w.key === k))
+    .map(key => ({ key, required: false, locked: false, auto: true }));
+  return [...weekly, ...auto];
 };
 export const normalizeConfig = (config = {}) => (registerCustom(config.custom), {
   custom: cleanCustom(config.custom),
@@ -137,7 +143,10 @@ export const normalizeConfig = (config = {}) => (registerCustom(config.custom), 
     evening: (config.requiredDaily?.evening || []).filter(k => (config.evening || []).includes(k)),
   },
   morning: (config.morning || []).filter(k => FIELD_BY_KEY[k]?.moments.includes("morning")),
-  evening: [...new Set([...movedToEvening(config), ...(config.evening || [])])].filter(k => FIELD_BY_KEY[k]?.moments.includes("evening")),
+  // Nota rapida della giornata sempre in fondo alla fine giornata (Nave 19/12), anche se il coach non l'ha scelta.
+  evening: [...new Set([...movedToEvening(config), ...(config.evening || []).map(k => (k === "bowel_frequency" ? "bristol" : k)),
+    ...((config.morning || []).includes("day_notes") ? [] : ["day_notes"])])]
+    .filter(k => FIELD_BY_KEY[k]?.moments.includes("evening")),
   weekly: weeklyGut(config),
   weekday: Number.isInteger(config.weekday) ? config.weekday : 0,
 });

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Menu from "./Menu.jsx";
 
 // Riga che si trascina verso sinistra per mostrare azioni rapide (come Mail o Promemoria su iPhone).
@@ -14,12 +14,21 @@ export default function SwipeRow({ actions = [], children, className = "", disab
   const start = useRef(null);
   const moved = useRef(false);
   const max = actions.length * ACTION_W;
+  const me = useId();
+  const dxNow = useRef(0);
+  dxNow.current = dx;
+  // Come su iPhone (19/12): aprire una riga chiude quella aperta prima.
+  useEffect(() => {
+    const other = e => { if (e.detail !== me) setDx(0); };
+    window.addEventListener("swiperow:open", other);
+    return () => window.removeEventListener("swiperow:open", other);
+  }, [me]);
 
   const down = e => {
     moved.current = false;
     if (disabled || !actions.length || e.button > 0) return;
     if (e.target.closest("input, select, textarea, [data-no-swipe]")) return;
-    start.current = { x: e.clientX, y: e.clientY, base: dx, id: e.pointerId, decided: false };
+    start.current = { x: e.clientX, y: e.clientY, base: dx, id: e.pointerId, decided: false, t: e.timeStamp, vx: 0, lx: e.clientX };
   };
   const move = e => {
     const s = start.current;
@@ -31,6 +40,9 @@ export default function SwipeRow({ actions = [], children, className = "", disab
       s.decided = true; moved.current = true; setDragging(true);
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
+    // Velocità dell'ultimo tratto: un colpo deciso apre o chiude anche se il dito si è mosso poco.
+    const dt = Math.max(1, e.timeStamp - s.t);
+    s.vx = (e.clientX - s.lx) / dt; s.lx = e.clientX; s.t = e.timeStamp;
     const next = Math.min(0, Math.max(-max - 40, s.base + mx));
     setDx(next < -max ? -max + (next + max) / 3 : next);
   };
@@ -39,7 +51,10 @@ export default function SwipeRow({ actions = [], children, className = "", disab
     start.current = null;
     if (!s?.decided) return;
     setDragging(false);
-    setDx(d => (d < -max / 2 ? -max : 0));
+    const open = s.vx < -0.45 ? true : s.vx > 0.45 ? false : null;
+    const next = (open ?? dxNow.current < -max / 2) ? -max : 0;
+    setDx(next);
+    if (next) window.dispatchEvent(new CustomEvent("swiperow:open", { detail: me }));
   };
   const run = a => { setDx(0); a.onSelect?.(); };
 

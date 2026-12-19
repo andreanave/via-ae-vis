@@ -45,12 +45,12 @@ describe("evacuazioni a fine giornata", () => {
   it("Bristol messo al mattino dal coach passa alla sera", () => {
     const c = normalizeConfig({ morning: ["sleep_hours", "bristol"], evening: ["steps"], weekly: [] });
     expect(c.morning).toEqual(["sleep_hours"]);
-    expect(c.evening).toEqual(["bristol", "steps"]);
+    expect(c.evening).toEqual(["bristol", "steps", "day_notes"]);
     expect(dayFields(c).find(f => f.key === "bristol").moment).toBe("evening");
   });
   it("non si duplica se c'è già la sera, e la configurazione di partenza la chiede la sera", () => {
     const c = normalizeConfig({ morning: ["bristol"], evening: ["bristol", "steps"] });
-    expect(c.evening).toEqual(["bristol", "steps"]);
+    expect(c.evening).toEqual(["bristol", "steps", "day_notes"]);
     expect(DEFAULT_CONFIG.morning).not.toContain("bristol");
     expect(normalizeConfig(DEFAULT_CONFIG).evening[0]).toBe("bristol");
   });

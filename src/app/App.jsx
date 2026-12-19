@@ -19,6 +19,7 @@ import WeeklyCheckin from "../features/checkin/WeeklyCheckin.jsx";
 import CatalogPage from "../features/nutrition/CatalogPage.jsx";
 import TrainingHome from "../features/training/TrainingHome.jsx";
 import GymSession from "../features/training/GymSession.jsx";
+import BonusSession from "../features/training/BonusSession.jsx";
 import MyWorkouts from "../features/training/MyWorkouts.jsx";
 import MonthReport from "../features/training/MonthReport.jsx";
 import TrainingDays from "../features/training/TrainingDays.jsx";
@@ -79,6 +80,7 @@ function Routed() {
         <Route path="/catalogo" element={<CatalogPage />} />
         <Route path="/allenamento" element={<TrainingHome />} />
         <Route path="/allenamento/seduta/:workoutId" element={<GymSession />} />
+        <Route path="/allenamento/bonus/:workoutId" element={<BonusSession />} />
         <Route path="/allenamento/riepilogo/:workoutId" element={<WorkoutRecap />} />
         <Route path="/allenamento/storico" element={<MyWorkouts />} />
         <Route path="/allenamento/mese" element={<MonthReport />} />

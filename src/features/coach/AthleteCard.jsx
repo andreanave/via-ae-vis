@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Avatar from "../../ui/Avatar.jsx";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, Salad, MessageSquareText, Send, SlidersHorizontal, Settings2, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, LayoutDashboard, LineChart, MessageCircle, NotebookPen, Salad, MessageSquareText, Send, SlidersHorizontal, Settings2, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -29,20 +29,24 @@ import CoachViewSettings from "./CoachViewSettings.jsx";
 import { confirmLeave } from "../../lib/unsavedGuard.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { SoonAiButton } from "../../ui/SoonAi.jsx";
+import AthleteDashboard from "./AthleteDashboard.jsx";
+import AthleteSwitcher from "./AthleteSwitcher.jsx";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
 // si aprono in pannelli a comparsa, senza cambiare pagina.
+// Panoramica (Nave 19/12): la prima pagina è una dashboard con tutto a colpo d'occhio, le altre restano com'erano.
 const SECTIONS = [
-  { key: "report", label: "Report" },
-  { key: "allenamento", label: "Allenamento", module: "training" },
-  { key: "nutrizione", label: "Nutrizione", module: "nutrition" },
-  { key: "chat", label: "Chat" },
+  { key: "panoramica", label: "Panoramica", icon: LayoutDashboard },
+  { key: "report", label: "Report", icon: LineChart },
+  { key: "allenamento", label: "Allenamento", module: "training", icon: Dumbbell },
+  { key: "nutrizione", label: "Nutrizione", module: "nutrition", icon: Salad },
+  { key: "chat", label: "Chat", icon: MessageCircle, count: "unread" },
   // Note e promemoria come linguetta accanto alle altre (Nave 13/12), non più in un pannello a comparsa.
-  { key: "note", label: "Note" },
+  { key: "note", label: "Note", icon: NotebookPen, count: "tasks" },
 ];
 // Indirizzi vecchi (?sezione=checkin, alimentazione...) restano validi.
-const ALIASES = { panoramica: "report", checkin: "report", andamento: "report", alimentazione: "nutrizione" };
+const ALIASES = { checkin: "report", andamento: "report", alimentazione: "nutrizione" };
 
 export default function AthleteCard() {
   const { id } = useParams();
@@ -61,6 +65,8 @@ export default function AthleteCard() {
   const [intake, setIntake] = useState(null);
   const [intakeVersion, setIntakeVersion] = useState(0);
   const [age, setAge] = useState(null);
+  const [counts, setCounts] = useState({});
+  useEffect(() => { setCounts({}); }, [id]);
   // Età di dieta e scheda accendibili dal coach (Nave 13/12): a chi non cambia davvero scheda non servono.
   const [prefs] = useCoachPrefs(actor.id);
   const [params, setParams] = useSearchParams();
@@ -127,16 +133,23 @@ export default function AthleteCard() {
 
   const sections = SECTIONS.filter(x => !x.module || link.modules.includes(x.module));
   const asked = params.get("sezione");
-  const current = sections.find(x => x.key === (ALIASES[asked] || asked))?.key || "report";
+  const current = sections.find(x => x.key === (ALIASES[asked] || asked))?.key || "panoramica";
   // Cambiando sezione con una scheda o un modulo non salvati, prima l'avviso (Nave 13/12).
-  const open = async key => (await confirmLeave()) && setParams(key === "report" ? {} : { sezione: key }, { replace: true });
+  const open = async key => {
+    if (!(await confirmLeave())) return;
+    setParams(key === "panoramica" ? {} : { sezione: key }, { replace: true });
+    window.scrollTo?.({ top: 0, behavior: "smooth" });
+  };
   const hasCheckin = link.modules.includes("checkin");
 
   return (
     <div className="coach-split athlete-open">
     <section className="stack coach-main" style={{ gap: "1.25rem" }}>
       <div className="hf-band athlete-band">
-        <Link to="/" className="hf-back"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Atleti</Link>
+        <div className="athlete-topbar">
+          <Link to="/" className="hf-back"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Atleti</Link>
+          <AthleteSwitcher professionalId={actor.id} athleteId={id} section={current === "panoramica" ? null : current} />
+        </div>
         <div className="athlete-head">
           <Avatar id={athlete.id} path={athlete.avatar_path ?? undefined} name={athlete.full_name} className="avatar xl" />
           <div className="page-head" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
@@ -186,11 +199,24 @@ export default function AthleteCard() {
           onFinished={() => { setLink({ ...link, setup_done_at: new Date().toISOString() }); setIntakeVersion(v => v + 1); }} />
       )}
 
-      <nav aria-label="Sezioni della scheda" className="subnav">
-        {sections.map(x => (
-          <button key={x.key} type="button" aria-current={current === x.key ? "page" : undefined} onClick={() => open(x.key)}>{x.label}</button>
-        ))}
+      {/* Barra delle sezioni ferma in alto mentre si scorre (Nave 19/12: strumenti per muoversi nella dashboard). */}
+      <nav aria-label="Sezioni della scheda" className="subnav ad-nav">
+        {sections.map(x => {
+          const Icon = x.icon;
+          const n = x.count ? counts[x.count] : 0;
+          return (
+            <button key={x.key} type="button" aria-current={current === x.key ? "page" : undefined} onClick={() => open(x.key)}>
+              <Icon size={16} strokeWidth={1.9} aria-hidden="true" />{x.label}
+              {n > 0 && <span className="ad-nav-count num" aria-label={`${n} ${x.count === "unread" ? "da leggere" : "aperti"}`}>{n}</span>}
+            </button>
+          );
+        })}
       </nav>
+
+      {current === "panoramica" && (
+        <AthleteDashboard athlete={athlete} link={link} intake={intake} professionalId={actor.id} note={savedNote.current}
+          onOpen={open} onIntake={() => setSheet("intake")} onCounts={setCounts} />
+      )}
 
       {/* Report (6/12): un solo storico dei report e i grafici a doppio asse, nient'altro. */}
       {current === "report" && (
@@ -204,7 +230,7 @@ export default function AthleteCard() {
                 </button>
               </div>
               <div className="soon-ai-line"><SoonAiButton className="btn ghost sm">Riassunto della settimana</SoonAiButton></div>
-              <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} />
+              <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} initialWeek={params.get("settimana") || undefined} />
             </section>
           )}
           <section className="panel" aria-labelledby="p-charts">

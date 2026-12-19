@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, Moon } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Check, Clock, Moon } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { useDraft } from "../../lib/useDraft.js";
 import { clearDay, clearShift, saveOverrides } from "../../lib/dayOverrides.js";
@@ -11,14 +12,20 @@ import { formatDay, todayIso } from "../../lib/format.js";
 // Cambia giornata (revisione 6/12): da Oggi e dal fondo del Report l'atleta sceglie il giorno che fa davvero
 // (A, B... del piano, oppure Riposo), scrive il motivo e conferma una volta: cambiano insieme allenamento e
 // nutrizione. Il motivo arriva al coach come post nella chat. Riposo sposta la settimana di un giorno.
+const REASONS = ["Palestra chiusa", "Turno di lavoro", "Non mi sento bene", "Impegno", "Viaggio"];
+const WD = new Intl.DateTimeFormat("it-IT", { weekday: "short" });
+
+// Nave 19/12: più veloce. Si sceglie anche un giorno dei prossimi (non solo oggi) e il motivo si tocca tra i più comuni.
 export default function ChangeDaySheet({ open, onClose, athleteId, content = null, weekdays = [], overrides = [], onChanged }) {
-  const today = todayIso();
+  const realToday = todayIso();
+  const [today, setDay] = useState(realToday);
+  const date = new Date(`${today}T12:00:00`);
   const [pick, setPick] = useState(null);
   const [reason, setReason] = useDraft("cambia-giornata");
   const [state, setState] = useState("idle");
   const days = content?.dayTypes || [];
-  const current = content ? dayTypeFor(content, new Date(), overrides) : null;
-  const planned = content ? dayTypeFor(content, new Date()) : null;
+  const current = content ? dayTypeFor(content, date, overrides) : null;
+  const planned = content ? dayTypeFor(content, date) : null;
   const row = overrides.find(o => o.day === today);
   const shifted = isShifted(overrides, today);
   const options = [
@@ -44,9 +51,9 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
       else if (chosen.type) await saveOverrides([dayTypeRow({ athleteId, day: today, dayType: chosen.type, current: fresh.find(o => o.day === today) })]);
       // Senza piano alimentare: "Allenamento" va salvato esplicitamente, anche se il programma oggi dice riposo.
       else await saveOverrides([{ athlete_id: athleteId, day: today, kind: "training", day_type: null, like_day: null, source: "manual" }]);
-      await postToCoach(athleteId, `Ho cambiato la giornata di oggi (${formatDay(today)}): ${chosen.label}.\nMotivo: ${reason.trim()}`,
+      await postToCoach(athleteId, `Ho cambiato la giornata di ${today === realToday ? "oggi" : formatDay(today)} (${formatDay(today)}): ${chosen.label}.\nMotivo: ${reason.trim()}`,
         { type: "day_change", day: today, choice: chosen.label }).catch(() => {});
-      setReason(""); setPick(null); setState("idle");
+      setReason(""); setPick(null); setState("idle"); setDay(realToday);
       onChanged?.();
       onClose();
     } catch { setState("error"); }
@@ -62,7 +69,18 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
   return (
     <Sheet open={open} onClose={onClose} title="Cambia giornata">
       <form className="stack change-day" onSubmit={confirm}>
-        <p className="muted hint" style={{ margin: 0 }}>Scegli la giornata che fai davvero oggi: allenamento, pasti, macro e integratori cambiano insieme.</p>
+        <div className="change-day-days" role="radiogroup" aria-label="Quale giorno">
+          {Array.from({ length: 7 }, (_, n) => { const d = new Date(`${realToday}T12:00:00`); d.setDate(d.getDate() + n); return d; }).map((d, n) => {
+            const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            const on = iso === today;
+            return (
+              <button key={iso} type="button" role="radio" aria-checked={on} className={`chip${on ? " on" : ""}`} onClick={() => { setDay(iso); setPick(null); }}>
+                {n === 0 ? "Oggi" : n === 1 ? "Domani" : `${WD.format(d)} ${d.getDate()}`}
+              </button>
+            );
+          })}
+        </div>
+        <p className="muted hint" style={{ margin: 0 }}>Scegli la giornata che fai davvero {today === realToday ? "oggi" : `${formatDay(today)}`}: allenamento, pasti, macro e integratori cambiano insieme.</p>
         <div className="ios-group" role="radiogroup" aria-label="Giornata di oggi">
           {options.map(o => {
             const on = o.key === chosen?.key;
@@ -76,8 +94,12 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
         </div>
         <label className="field">
           <span>Motivo del cambio</span>
-          <textarea rows={3} required value={reason} onChange={e => setReason(e.target.value)} placeholder="Es. palestra chiusa, turno di lavoro, mi sento poco bene" />
+          <textarea rows={2} required value={reason} onChange={e => setReason(e.target.value)} placeholder="Es. palestra chiusa, turno di lavoro, mi sento poco bene" />
         </label>
+        <div className="change-day-reasons" aria-label="Motivi frequenti">
+          {REASONS.map(r => <button key={r} type="button" className={`chip${reason.trim() === r ? " on" : ""}`} onClick={() => setReason(r)}>{r}</button>)}
+        </div>
+        <Link to="/orari" className="btn link change-day-times" onClick={onClose}><Clock size={16} strokeWidth={1.75} aria-hidden="true" />Solo orari diversi (turno, sabato, periodo)? Cambiali qui</Link>
         {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
         <div className="sheet-cta">
           <button type="submit" className="btn lg block" disabled={state === "saving" || !reason.trim() || !chosen || chosen.key === currentKey}>

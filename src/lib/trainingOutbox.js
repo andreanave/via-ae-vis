@@ -2,6 +2,8 @@
 // Gli id sono generati qui, quindi reinviare gli stessi dati aggiorna le righe invece di duplicarle.
 
 const WORKOUT_COLUMNS = ["id", "athlete_id", "program_id", "session_id", "session_name", "performed_on", "status", "notes", "exercise_notes", "warmups", "started_at", "finished_at", "client_updated_at"];
+// «bonus» (19/12) solo in scrittura e solo se c'è: le sedute normali non lo mandano.
+const WORKOUT_WRITE = [...WORKOUT_COLUMNS, "bonus"];
 const SET_COLUMNS = ["id", "workout_id", "session_exercise_id", "exercise_name", "set_index", "load", "reps", "note", "done_at", "extra", "kind", "resistance", "client_updated_at"];
 const pick = (row, cols) => Object.fromEntries(cols.filter(c => row[c] !== undefined).map(c => [c, row[c]]));
 // Serie da inviare tutte con le stesse colonne. Con un invio di più righe il server prende l'unione delle colonne
@@ -96,7 +98,7 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
     for (const [id, entry] of Object.entries(data)) {
       if (!entry.dirty) continue;
       try {
-        const { error: we } = await client.from("workout_logs").upsert(pick(entry.workout, WORKOUT_COLUMNS), { onConflict: "id" });
+        const { error: we } = await client.from("workout_logs").upsert(pick(entry.workout, WORKOUT_WRITE), { onConflict: "id" });
         if (we) throw we;
         const sets = Object.values(entry.sets);
         const live = sets.filter(s => !s.deleted).map(setRow);

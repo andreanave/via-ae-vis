@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/useDraft.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUp, Check, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck, Clock, CornerUpLeft, Dumbbell, Megaphone, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
+import { ArrowUp, ChartColumn, Check, CheckCheck, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck, Clock, CornerUpLeft, Dumbbell, Megaphone, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
@@ -37,6 +37,42 @@ function stampLabel(iso) {
   const day = days === 0 ? "Oggi" : days === 1 ? "Ieri" : d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", ...(days > 300 ? { year: "numeric" } : {}) }).replace(/\./g, "");
   return `${day} ${time(iso)}`;
 }
+// Solo il giorno, per le pillole al centro come WhatsApp e Telegram (Nave 19/12): «Oggi», «Ieri», «lunedì 7 dicembre».
+function dayPill(iso) {
+  const d = new Date(iso), now = new Date();
+  const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000);
+  if (days === 0) return "Oggi";
+  if (days === 1) return "Ieri";
+  return d.toLocaleDateString("it-IT", { weekday: days < 7 ? "long" : "short", day: "numeric", month: "long", ...(days > 300 ? { year: "numeric" } : {}) });
+}
+// Trascina a destra un messaggio per rispondere (come WhatsApp e Telegram).
+function useSwipeReply(onReply) {
+  const st = useRef(null);
+  const set = (el, x) => { el.style.transform = x ? `translate3d(${x}px,0,0)` : ""; el.classList.toggle("armed", x >= 56); };
+  return {
+    onPointerDown: e => { if (e.pointerType === "mouse") return; st.current = { x: e.clientX, y: e.clientY, el: e.currentTarget, dx: 0, lock: null }; },
+    onPointerMove: e => {
+      const s = st.current; if (!s) return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (s.lock === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) s.lock = Math.abs(dx) > Math.abs(dy) * 1.2 && dx > 0 ? "x" : "y";
+      if (s.lock !== "x") return;
+      s.dx = Math.max(0, Math.min(84, dx * 0.7));
+      s.el.classList.add("dragging");
+      set(s.el, s.dx);
+    },
+    onPointerUp: () => { const s = st.current; st.current = null; if (!s) return; s.el.classList.remove("dragging"); if (s.dx >= 56) { navigator.vibrate?.(8); onReply(); } set(s.el, 0); },
+    onPointerCancel: () => { const s = st.current; st.current = null; if (s) { s.el.classList.remove("dragging"); set(s.el, 0); } },
+  };
+}
+function SwipeRow({ onReply, children, disabled }) {
+  const h = useSwipeReply(onReply);
+  return (
+    <div className="msg-row" {...(disabled ? {} : h)}>
+      {!disabled && <span className="swipe-reply-icon" aria-hidden="true"><CornerUpLeft size={16} strokeWidth={2} /></span>}
+      {children}
+    </div>
+  );
+}
 // Valore per <input type="datetime-local"> nell'ora locale.
 const localInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const tomorrowAt8 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return localInput(d); };
@@ -54,6 +90,21 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const actor = useActor();
   const [link, setLink] = useState(undefined);
   const [messages, setMessages] = useState([]);
+  // Commenti del report arrivati in chat: settimana e atleta per aprire il filo giusto (Nave 19/12).
+  const [reportRefs, setReportRefs] = useState({});
+  const reportIds = [...new Set(messages.map(m => m.checkin_comment_id).filter(Boolean))].sort().join(",");
+  useEffect(() => {
+    const missing = reportIds ? reportIds.split(",").filter(id => !reportRefs[id]) : [];
+    if (!missing.length) return undefined;
+    let active = true;
+    supabase.from("checkin_comments").select("id, field_key, weekly:weekly_checkins(week_end, athlete_id)").in("id", missing)
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setReportRefs(cur => ({ ...cur, ...Object.fromEntries(data.filter(c => c.weekly).map(c => [c.id, { week: c.weekly.week_end, athlete: c.weekly.athlete_id }])) }));
+      });
+    return () => { active = false; };
+  }, [reportIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reportLink = r => (actor.id === r.athlete ? `/settimanale?settimana=${r.week}` : `/atleti/${r.athlete}?sezione=report&settimana=${r.week}`);
   const [text, setText] = useDraft(linkId ? `chat.${linkId}` : null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
@@ -370,7 +421,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const quote = m => {
     const q = m.reply_to && byId[m.reply_to];
     if (!m.reply_to || postIds.has(m.reply_to)) return null;
-    return <span className="msg-quote">{q ? q.body : "Messaggio non disponibile"}</span>;
+    return <span className="msg-quote">{q && <strong className="msg-quote-name">{q.sender_id === actor.id ? "Tu" : other?.full_name || ""}</strong>}<span className="msg-quote-text">{q ? q.body : "Messaggio non disponibile"}</span></span>;
   };
   const chips = m => {
     const list = reactionSummary(reactions, m.id, actor.id);
@@ -382,6 +433,13 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     );
   };
   const toggleSel = m => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id);
+  // Ora e spunte dentro la bolla, in basso a destra (WhatsApp/Telegram, Nave 19/12).
+  const meta = m => {
+    const mine = m.sender_id === actor.id;
+    const tick = !mine ? null : m.pending ? <Clock size={12} strokeWidth={2.25} aria-label={m.queued ? "in coda" : "invio"} />
+      : m.read_at ? <CheckCheck size={15} strokeWidth={2.25} className="read" aria-label="letto" /> : <Check size={15} strokeWidth={2.25} aria-label="consegnato" />;
+    return <span className="msg-meta num" aria-hidden={mine ? undefined : "true"}>{isFuture(m) ? when(m.created_at) : time(m.created_at)}{tick}</span>;
+  };
   const bubble = (m, cls = "") => m.audio_path ? (
     // Vocale: il tasto play sta dentro la bolla, quindi la bolla non può essere un pulsante; si apre il menu toccando lo spazio intorno.
     <div id={`msg-${m.id}`} role="group" aria-label={`Messaggio vocale di ${clock(m.audio_seconds)}, ${name(m.sender_id)}, ${time(m.created_at)}`}
@@ -391,9 +449,12 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
       {quote(m)}
       <VoicePlayer path={m.audio_path} localUrl={m.localUrl} seconds={m.audio_seconds} mine={m.sender_id === actor.id} />
+      {meta(m)}
     </div>
   ) : (
-    <button type="button" id={`msg-${m.id}`} aria-expanded={readOnly || m.pending ? undefined : selected === m.id}
+    // div con ruolo di pulsante: dentro un <button> il browser misurava male la bolla e l'ora andava a capo (19/12).
+    <div role="button" tabIndex={0} id={`msg-${m.id}`} aria-expanded={readOnly || m.pending ? undefined : selected === m.id}
+      onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleSel(m); } }}
       className={`msg${m.sender_id === actor.id ? " mine" : ""}${m.pending ? " pending" : ""}${isFuture(m) ? " scheduled" : ""}${m.kind === "announcement" ? " announcement" : ""}${cls}`}
       onClick={() => !readOnly && !m.pending && setSelected(selected === m.id ? null : m.id)}>
       {m.pinned_at && m.kind !== "announcement" && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
@@ -403,9 +464,15 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       {quote(m)}
       {/* Dato del report o della seduta citato dal coach con «Rispondi in chat» (Nave 11/12). */}
       {m.context?.type === "data" && <span className="msg-quote msg-data"><strong>{m.context.label}</strong>{m.context.value ? `: ${m.context.value}` : ""}</span>}
+      {/* Commento del report mandato in chat (Nave 19/12): la conversazione continua nel filo del report. */}
+      {m.checkin_comment_id && <span className="msg-tag msg-report-tag"><ChartColumn size={13} strokeWidth={2} aria-hidden="true" />Commento sul report</span>}
       <span className="msg-body">{m.body}</span>
+      {m.checkin_comment_id && reportRefs[m.checkin_comment_id] && (
+        <Link className="msg-report-link" to={reportLink(reportRefs[m.checkin_comment_id])} onClick={e => e.stopPropagation()}>Apri il filo nel report</Link>
+      )}
+      {meta(m)}
       <span className="sr-only">, {name(m.sender_id)}, {time(m.created_at)}</span>
-    </button>
+    </div>
   );
   const name = id => (id === actor.id ? "Tu" : other?.full_name || "");
   const otherIsCoach = actor.id === link.athlete_id;
@@ -422,7 +489,6 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       el?.classList.remove("flash"); void el?.offsetWidth; el?.classList.add("flash");
     }, 80);
   };
-  const otherInitials = initials(other?.full_name) || "·";
   // Ultimo messaggio mio già letto: sotto compare «Letto», come su iPhone.
   const lastMine = [...sent].reverse().find(m => m.sender_id === actor.id);
 
@@ -430,10 +496,15 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     <section className={`chat chat-v3${embedded ? " chat-embedded" : " hf-page chat-page"}`}>
       {!embedded && (
         // Intestazione compatta di vetro (Nave 11/12, riferimento HubFit): indietro, nome al centro, iniziali a destra.
-        <header className="chat-head">
-          <Link to="/messaggi" className="chat-head-btn" onClick={goBack} aria-label="Torna ai messaggi"><ChevronLeft size={22} strokeWidth={2} aria-hidden="true" /></Link>
-          <h1 className="chat-head-name"><span>{other?.full_name || "Conversazione"}</span><small>{otherIsCoach ? "Il tuo coach" : "Atleta"}</small></h1>
+        // Barra in stile WhatsApp/Telegram (Nave 19/12): indietro, foto e nome a sinistra, ricerca a destra.
+        <header className="chat-head chat-head-v4">
+          <Link to="/messaggi" className="chat-head-btn" onClick={goBack} aria-label="Torna ai messaggi"><ChevronLeft size={24} strokeWidth={2} aria-hidden="true" /></Link>
           <Avatar id={other?.id} name={other?.full_name} className="chat-head-avatar" />
+          <h1 className="chat-head-name"><span>{other?.full_name || "Conversazione"}</span><small>{otherIsCoach ? "Il tuo coach" : "Atleta"}</small></h1>
+          <button type="button" className={`chat-head-btn chat-head-search${searchOpen ? " on" : ""}`} aria-expanded={searchOpen} aria-label={searchOpen ? "Chiudi la ricerca" : "Cerca nella conversazione"}
+            onClick={() => { setSearchOpen(!searchOpen); setQuery(""); }}>
+            {searchOpen ? <X size={22} strokeWidth={2} aria-hidden="true" /> : <Search size={22} strokeWidth={2} aria-hidden="true" />}
+          </button>
         </header>
       )}
       <div className="chat-bar">
@@ -444,10 +515,10 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
         </button>
       </div>
       {/* Ricerca nella conversazione (Nave 11/12): messaggi e post, tocca un risultato per andarci. */}
-      <button type="button" className={`chat-search-btn${searchOpen ? " on" : ""}`} aria-expanded={searchOpen} aria-label={searchOpen ? "Chiudi la ricerca" : "Cerca nella conversazione"}
+      {embedded && <button type="button" className={`chat-search-btn${searchOpen ? " on" : ""}`} aria-expanded={searchOpen} aria-label={searchOpen ? "Chiudi la ricerca" : "Cerca nella conversazione"}
         onClick={() => { setSearchOpen(!searchOpen); setQuery(""); }}>
         {searchOpen ? <X size={20} strokeWidth={2} aria-hidden="true" /> : <Search size={20} strokeWidth={2} aria-hidden="true" />}
-      </button>
+      </button>}
       </div>
       {searchOpen && (
         <div className="chat-search">
@@ -495,21 +566,20 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
           const prev = sent[i - 1], next = sent[i + 1];
           // Data e ora al centro solo quando cambia il giorno o passa più di un'ora; i messaggi vicini
           // della stessa persona formano un gruppo (angoli uniti, iniziali solo sull'ultimo).
-          const stamp = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at) || gap(prev, m) > 60;
+          const stamp = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at);
           const joinPrev = prev && !stamp && prev.sender_id === m.sender_id && gap(prev, m) <= 10;
           const joinNext = next && next.sender_id === m.sender_id && dayLabel(next.created_at) === dayLabel(m.created_at) && gap(m, next) <= 10;
           const cls = `${joinPrev ? " join-prev" : ""}${joinNext ? " join-next" : ""}`;
-          const status = mine && m.id === lastMine?.id && (m.pending ? (isFuture(m) ? "Programmo…" : m.queued ? "In coda, parte con la rete" : "Invio…") : m.read_at ? "Letto" : "Consegnato");
+          // Lo stato sta nelle spunte della bolla; sotto resta solo la coda senza rete.
+          const status = mine && m.id === lastMine?.id && m.pending && (isFuture(m) ? "Programmo…" : m.queued ? "In coda, parte con la rete" : null);
           return (
             <div key={m.id} className={`msg-wrap${mine ? " mine" : ""}${joinNext ? "" : " group-end"}`}>
-              {stamp && <span className="chat-day">{stampLabel(m.created_at)}</span>}
-              <div className="msg-row">
-                {!mine && <span className={`msg-avatar${joinNext ? " ghost" : ""}`} aria-hidden="true">{joinNext ? "" : otherInitials}</span>}
+              {stamp && <span className="chat-day">{dayPill(m.created_at)}</span>}
+              <SwipeRow disabled={readOnly || closed || m.pending} onReply={() => startReply(m)}>
                 {bubble(m, cls)}
-              </div>
+              </SwipeRow>
               {chips(m)}
               {requestLine(m)}
-              {selected === m.id && <span className="msg-time num">{time(m.created_at)}{mine && m.read_at ? " · letto" : ""}</span>}
               {actions(m)}
               {status && <span className="msg-status">{status}</span>}
             </div>

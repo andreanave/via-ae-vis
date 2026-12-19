@@ -498,7 +498,7 @@ begin
   select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', e.video, e.bw, e.mg
   from (values
     ('Scott-curl unilaterale con manubrio', 'https://youtube.com/shorts/9MYDPPbsAAI', false, 'Bicipiti'),
-    ('Alzate laterali su panca ai cavi doppi', 'https://youtube.com/shorts/l7adlq7fIps', false, 'Deltoidi'),
+    ('Alzate laterali su panca ai cavi doppi', 'https://youtube.com/shorts/l7adlq7fIps', false, 'Deltoide laterale'),
     ('Seal-row con bilanciere sagomato', null, false, 'Upper-back'),
     ('Spinte su panca 30° con manubri', 'https://youtu.be/qY4hlQn5Dak', false, 'Pettorali'),
     ('Pull-down sagittale unilaterale con maniglia', 'https://youtu.be/tffImWNPrOs', false, 'Dorsali'),
@@ -506,7 +506,7 @@ begin
     ('Flesso-estensione spinale alla panca romana', 'https://youtube.com/shorts/zNhG70AyEAw', false, 'Erettori spinali'),
     ('Push-down su panca al cavo', 'https://youtube.com/shorts/G3O2wUrihQU', false, 'Tricipiti'),
     ('French-press al cavo', null, false, 'Tricipiti'),
-    ('Plank', 'https://youtu.be/KyClvRbkf3M', true, 'Core'),
+    ('Plank', 'https://youtu.be/KyClvRbkf3M', true, 'Addominali'),
     ('Calf-raise alla leg-press orizzontale', 'https://youtu.be/YEi_UUE52-I', false, 'Polpacci'),
     ('Leg-curl sdraiata', null, false, 'Ischiocrurali'),
     ('Hip-hinge alla panca romana', 'https://youtu.be/lNig-XSIo8Q', false, 'Glutei'),
@@ -514,7 +514,7 @@ begin
     ('Squat bulgaro al multipower', null, false, 'Quadricipiti'),
     ('Curl unilaterale con maniglia al cavo alto', 'https://youtube.com/shorts/m1H-5h76YqI', false, 'Bicipiti'),
     ('Hammer-curl con corda al cavo basso', null, false, 'Bicipiti'),
-    ('Spinte su panca 80° ai cavi doppi regolabili con maniglie', 'https://youtu.be/DEQxbNe2YFM', false, 'Deltoidi'),
+    ('Spinte su panca 80° ai cavi doppi regolabili con maniglie', 'https://youtu.be/DEQxbNe2YFM', false, 'Deltoide frontale'),
     ('Trazioni alla sbarra presa neutra', null, true, 'Dorsali'),
     ('Ab-roller', 'https://youtu.be/KyClvRbkf3M', true, 'Addominali'),
     ('Stacchi a gambe semi-tese con bilanciere', 'https://youtu.be/-kALeMFdOBA', false, 'Ischiocrurali'),
@@ -790,10 +790,10 @@ begin
   insert into public.exercises (id, owner_id, name, instructions, video_url, bodyweight, muscle_group, equipment)
   select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', e.video, false, e.mg, e.eq
   from (values
-    ('Alzate a Y su panca 45° con manubri', 'https://youtube.com/shorts/Pd6AFKnSRec', 'Deltoidi', 'Manubri'),
+    ('Alzate a Y su panca 45° con manubri', 'https://youtube.com/shorts/Pd6AFKnSRec', 'Deltoide laterale', 'Manubri'),
     ('Spinte su panca 15° con manubri', 'https://youtu.be/qY4hlQn5Dak', 'Pettorali', 'Manubri'),
     ('Chest-press machine presa prona', null, 'Pettorali', 'Macchina'),
-    ('Chest-supported rear-delt-flyes ai cavi doppi', 'https://youtu.be/3Jp1AywxidQ', 'Deltoidi', 'Cavi'),
+    ('Chest-supported rear-delt-flyes ai cavi doppi', 'https://youtu.be/3Jp1AywxidQ', 'Deltoide posteriore', 'Cavi'),
     ('Pull-down al cavo con vulken', 'https://youtube.com/shorts/UjhYYWM0rdw', 'Dorsali', 'Cavi'),
     ('Lat-machine con sbarra in presa prona larga', 'https://youtu.be/ECx1b61veQg', 'Dorsali', 'Macchina'),
     ('Chest-supported-row al multipower', 'https://youtube.com/shorts/xtuXTbFqXbE', 'Upper-back', 'Multipower'),
@@ -931,7 +931,7 @@ begin
   insert into public.exercises (id, owner_id, name, instructions, video_url, bodyweight, muscle_group, equipment)
   select md5('seed:exercise:' || e.name)::uuid, coach, e.name, '', e.video, false, e.mg, e.eq
   from (values
-    ('Alzate a Y su panca ai cavi doppi', 'https://youtu.be/vpsz554MXK4', 'Deltoidi', 'Cavi'),
+    ('Alzate a Y su panca ai cavi doppi', 'https://youtu.be/vpsz554MXK4', 'Deltoide laterale', 'Cavi'),
     ('Pull-down con triangolo', 'https://youtube.com/shorts/Y14rt6s8wLo', 'Dorsali', 'Cavi'),
     ('T-bar chest-supported-row machine', 'https://youtu.be/--XNhSL2QZM', 'Upper-back', 'Macchina'),
     ('Hammer curl con manubri', null, 'Bicipiti', 'Manubri'),
@@ -1044,11 +1044,11 @@ begin
     ('Lat pulldown plate loaded Prime Strength', 'Dorsali', 'Macchina'),
     ('Pull-over Technogym', 'Dorsali', 'Macchina'),
     ('Lat-machine con multigrip', 'Dorsali', 'Macchina'),
-    ('Alzate laterali ai cavi doppi', 'Deltoidi', 'Cavi'),
+    ('Alzate laterali ai cavi doppi', 'Deltoide laterale', 'Cavi'),
     ('Chest-press machine', 'Pettorali', 'Macchina'),
-    ('Alzate a Y ai cavi doppi', 'Deltoidi', 'Cavi'),
+    ('Alzate a Y ai cavi doppi', 'Deltoide laterale', 'Cavi'),
     ('Spinte su panca con manubri', 'Pettorali', 'Manubri'),
-    ('Rear-delt-flyes ai cavi doppi', 'Deltoidi', 'Cavi'),
+    ('Rear-delt-flyes ai cavi doppi', 'Deltoide posteriore', 'Cavi'),
     ('Push-down al cavo alto', 'Tricipiti', 'Cavi'),
     ('Nautilus Nitro EVO triceps extension', 'Tricipiti', 'Macchina'),
     ('Hyperextension hinge Granite x TbJP', 'Glutei', 'Macchina'),

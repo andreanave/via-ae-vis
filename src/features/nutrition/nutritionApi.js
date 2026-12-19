@@ -122,3 +122,18 @@ export const loadActivePlanCached = async athleteId => {
     throw e;
   }
 };
+
+// Modifica rapida del piano attivo (Nave 19/12): nuova versione con le modifiche, attiva subito da oggi.
+// La versione di prima resta nell'archivio, così lo storico non si perde. editNote dice cosa è cambiato
+// (finisce nel segno del cambio sui grafici).
+export const quickVersion = async ({ plan, content, actorId, existing = [], editNote = "", validFrom }) => {
+  const version = Math.max(0, ...existing.map(p => p.version)) + 1;
+  const { data, error } = await supabase.from("nutrition_plans").insert({
+    athlete_id: plan.athlete_id, created_by: actorId, title: plan.title, version, valid_from: validFrom || plan.valid_from,
+    week_pattern: plan.week_pattern || [], content: { ...content, editNote: editNote || undefined }, review: plan.review || [],
+    parser_version: plan.content?.parserVersion || null, source_path: plan.source_path || null,
+  }).select(COLUMNS).single();
+  if (error) throw error;
+  await activatePlan(data.id);
+  return data;
+};

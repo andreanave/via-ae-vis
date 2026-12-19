@@ -1,14 +1,15 @@
 // Catalogo esercizi più snello (Nave 10/12): due livelli di categorie (zona del corpo → gruppo muscolare),
 // attrezzo come secondo filtro, ricerca che non si ferma ad accenti e trattini, e avviso sui doppioni.
 
-// Zone del corpo: raggruppano i 17 gruppi muscolari di Nave (nessuno resta fuori, lo controlla un test).
+// Zone del corpo: raggruppano i 18 gruppi muscolari di Nave (nessuno resta fuori, lo controlla un test).
 export const AREAS = [
   { name: "Gambe", groups: ["Quadricipiti", "Ischiocrurali", "Glutei", "Adduttori coscia", "Abduttori coscia", "Polpacci", "Tibiali"] },
   { name: "Petto", groups: ["Pettorali"] },
-  { name: "Spalle", groups: ["Deltoidi"] },
+  // Nave 19/12: spalle divise nei tre capi del deltoide, core solo addominali.
+  { name: "Spalle", groups: ["Deltoide frontale", "Deltoide laterale", "Deltoide posteriore"] },
   { name: "Schiena", groups: ["Dorsali", "Upper-back", "Erettori spinali"] },
   { name: "Braccia", groups: ["Bicipiti", "Tricipiti", "Avambracci"] },
-  { name: "Core", groups: ["Addominali", "Core"] },
+  { name: "Core", groups: ["Addominali"] },
 ];
 export const NO_GROUP = "Senza gruppo";
 export const areaOf = group => AREAS.find(a => a.groups.includes(group))?.name || NO_GROUP;
