@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDraft } from "../../lib/useDraft.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUp, Check, CheckCheck, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck, Clock, CornerUpLeft, Dumbbell, Megaphone, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
+import { ArrowUp, ChartColumn, Check, CheckCheck, CheckCircle2, ChevronLeft, CircleDashed, ClipboardCheck, Clock, CornerUpLeft, Dumbbell, Megaphone, MessageSquareText, MessagesSquare, Mic, Pin, PinOff, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { newId } from "../../lib/trainingOutbox.js";
@@ -90,6 +90,21 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const actor = useActor();
   const [link, setLink] = useState(undefined);
   const [messages, setMessages] = useState([]);
+  // Commenti del report arrivati in chat: settimana e atleta per aprire il filo giusto (Nave 19/12).
+  const [reportRefs, setReportRefs] = useState({});
+  const reportIds = [...new Set(messages.map(m => m.checkin_comment_id).filter(Boolean))].sort().join(",");
+  useEffect(() => {
+    const missing = reportIds ? reportIds.split(",").filter(id => !reportRefs[id]) : [];
+    if (!missing.length) return undefined;
+    let active = true;
+    supabase.from("checkin_comments").select("id, field_key, weekly:weekly_checkins(week_end, athlete_id)").in("id", missing)
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setReportRefs(cur => ({ ...cur, ...Object.fromEntries(data.filter(c => c.weekly).map(c => [c.id, { week: c.weekly.week_end, athlete: c.weekly.athlete_id }])) }));
+      });
+    return () => { active = false; };
+  }, [reportIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reportLink = r => (actor.id === r.athlete ? `/settimanale?settimana=${r.week}` : `/atleti/${r.athlete}?sezione=report&settimana=${r.week}`);
   const [text, setText] = useDraft(linkId ? `chat.${linkId}` : null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
@@ -449,7 +464,13 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       {quote(m)}
       {/* Dato del report o della seduta citato dal coach con «Rispondi in chat» (Nave 11/12). */}
       {m.context?.type === "data" && <span className="msg-quote msg-data"><strong>{m.context.label}</strong>{m.context.value ? `: ${m.context.value}` : ""}</span>}
-      <span className="msg-body">{m.body}</span>{meta(m)}
+      {/* Commento del report mandato in chat (Nave 19/12): la conversazione continua nel filo del report. */}
+      {m.checkin_comment_id && <span className="msg-tag msg-report-tag"><ChartColumn size={13} strokeWidth={2} aria-hidden="true" />Commento sul report</span>}
+      <span className="msg-body">{m.body}</span>
+      {m.checkin_comment_id && reportRefs[m.checkin_comment_id] && (
+        <Link className="msg-report-link" to={reportLink(reportRefs[m.checkin_comment_id])} onClick={e => e.stopPropagation()}>Apri il filo nel report</Link>
+      )}
+      {meta(m)}
       <span className="sr-only">, {name(m.sender_id)}, {time(m.created_at)}</span>
     </div>
   );

@@ -188,3 +188,62 @@
 .ad-notes p { margin: 0; font-size: 0.86rem; line-height: 1.45; white-space: pre-line; }
 .ad-notes li.ad-more { background: transparent; padding: 0.2rem 0.7rem; font-size: 0.78rem; color: var(--text-2); }
 .ad-tasks, .ad-notes, .ad-plans, .ad-flags { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- Report come posto di lavoro del coach (Nave 19/12) */
+.rn-td { padding: 0 !important; }
+.rn-cell-btn { position: relative; display: block; width: 100%; min-height: 44px; padding: 0.55rem 0.7rem; border: 0; background: transparent;
+  font: inherit; color: inherit; text-align: right; cursor: pointer; border-radius: 6px; }
+.rn-cell-btn:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.rn-cell-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Triangolino giallo come la nota di una cella di Excel */
+.rn-flag { position: absolute; top: 0; right: 0; width: 0; height: 0; border-style: solid; border-width: 0 10px 10px 0; border-color: transparent #e0b028 transparent transparent; border-top-right-radius: 4px; }
+.rn-flag.inline { position: static; display: inline-block; vertical-align: middle; border-radius: 0; }
+.rn-bubble { position: absolute; top: 3px; left: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px 8px 8px 2px;
+  font-size: 0.62rem; line-height: 16px; font-weight: 700; text-align: center; color: var(--on-accent); background: var(--accent); }
+.rn-bubble.inline { position: static; display: inline-block; vertical-align: middle; }
+
+.rn-week { display: grid; gap: 0.5rem; margin: 0.75rem 0 1rem; padding: 0.85rem; border-radius: 14px;
+  background: color-mix(in srgb, #e0b028 10%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #e0b028 35%, transparent); }
+.rn-week h4 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.4rem; font-size: 0.92rem; }
+.rn-week h4 svg { align-self: center; }
+.rn-week h4 small, .rn-block h3 small { font-weight: 500; font-size: 0.74rem; color: var(--text-2); }
+.rn-week h4 svg { color: #b8860b; }
+.rn-item { display: grid; gap: 0.1rem; padding: 0.5rem 0.65rem; border: 0; border-radius: 10px; text-align: left; font: inherit; color: var(--text);
+  background: var(--surface); cursor: pointer; min-height: 44px; }
+.rn-item strong { font-size: 0.78rem; color: #8a6508; }
+.rn-item span { font-size: 0.86rem; white-space: pre-line; }
+.rn-field { display: grid; gap: 0.25rem; }
+.rn-field textarea { width: 100%; padding: 0.65rem 0.75rem; resize: vertical; }
+.rn-state { min-height: 1em; font-size: 0.74rem; color: var(--text-2); }
+
+.rn-cell { display: grid; gap: 1rem; }
+.rn-cell-value { display: grid; gap: 0.2rem; }
+.rn-cell-value strong { font-size: 1.8rem; letter-spacing: -0.03em; }
+.rn-block { display: grid; gap: 0.6rem; }
+.rn-block h3 { margin: 0; display: flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; }
+.rn-comment { display: grid; gap: 0.4rem; padding: 0.7rem 0.8rem; border-radius: 12px; background: var(--surface-2); border-left: 3px solid var(--accent); }
+.rn-comment header, .rn-reply header { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.76rem; color: var(--text-2); }
+.rn-comment header strong, .rn-reply header strong { color: var(--text); }
+.rn-comment p, .rn-reply p { margin: 0; font-size: 0.88rem; white-space: pre-line; }
+.rn-reply { margin-left: 0.75rem; padding: 0.5rem 0.65rem; border-radius: 10px; background: var(--surface); }
+.rn-reply.athlete { border-left: 3px solid #b87333; }
+
+.day-values { margin: 0.75rem 0; }
+.day-values summary { cursor: pointer; list-style: none; min-height: 36px; display: flex; align-items: center; }
+.day-values summary::-webkit-details-marker { display: none; }
+.day-values-table th, .day-values-table td { white-space: nowrap; }
+
+.check-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; min-height: 44px; font-size: 0.88rem; }
+.check-line input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+/* Riquadro del commento del report in chat */
+.msg-report-tag { color: var(--accent); }
+.msg-report-link { flex-basis: 100%; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; margin-top: 0.4rem;
+  padding: 0 0.8rem; border-radius: 10px; font-size: 0.82rem; font-weight: 600; text-decoration: none; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent); }
+:root[data-theme="dark"] .rn-week { background: color-mix(in srgb, #e0b028 8%, var(--surface)); }
+:root[data-theme="dark"] .rn-item strong { color: #e0b028; }
+/* La tabella dei giorni scorre dentro il riquadro, senza allargare la pagina. */
+.summary, .week-detail, .day-values { min-width: 0; max-width: 100%; }
+.summary > *, .week-detail > * { min-width: 0; }
+.day-values .table-scroll { max-width: 100%; overflow-x: auto; }

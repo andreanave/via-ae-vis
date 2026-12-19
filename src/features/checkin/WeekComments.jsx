@@ -13,7 +13,7 @@ const fieldName = k => (k ? FIELD_BY_KEY[k]?.label || "Dato" : "Tutta la settima
 // ogni post è legato a un dato (o a tutta la settimana) e sotto tiene il suo filo di risposte, del coach e
 // dell'atleta. Filtri per dato e ordine per dato o per data.
 // pick: { key, value, n } dal riquadro dei dati: prepara un post su quel dato con il valore citato.
-export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick }) {
+export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick, onPosted }) {
   const { user } = useAuth();
   const actor = useActor();
   const [items, setItems] = useState([]);
@@ -26,6 +26,8 @@ export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [order, setOrder] = useState("field"); // field | recent
+  // Il commento va anche in chat come riquadro che apre questo filo (Nave 19/12), così l'atleta lo vede subito.
+  const [toChat, setToChat] = useState(true);
   const isAthlete = actor.id === athleteId;
   const canWrite = !actor.assisting;
   const athleteName = useCallName(athleteId, !isAthlete && canWrite);
@@ -48,10 +50,19 @@ export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick
     requestAnimationFrame(() => { composer.current?.scrollIntoView({ block: "center", behavior: "smooth" }); composer.current?.querySelector("textarea")?.focus(); });
   }, [pick]);
 
-  const post = async (row, done) => {
-    const { error: err } = await supabase.from("checkin_comments").insert({ weekly_checkin_id: weeklyId, author_id: user.id, ...row });
+  const post = async (row, done, chat = false) => {
+    const { data: made, error: err } = await supabase.from("checkin_comments")
+      .insert({ weekly_checkin_id: weeklyId, author_id: user.id, ...row }).select("id").single();
     if (err) { setError("Non riesco a inviare. Riprova."); return; }
-    setError(""); done(); load();
+    if (chat && made?.id) {
+      const { data: l } = await supabase.from("care_links").select("id").eq("athlete_id", athleteId).eq("professional_id", user.id).eq("status", "active").maybeSingle();
+      const label = row.field_key ? FIELD_BY_KEY[row.field_key]?.label : "Report della settimana";
+      const { error: e2 } = l?.id
+        ? await supabase.from("messages").insert({ care_link_id: l.id, sender_id: user.id, body: `${label}: ${row.body}`.slice(0, 4000), checkin_comment_id: made.id })
+        : { error: true };
+      if (e2) { setError("Commento pubblicato nel report, ma non sono riuscito a mandarlo in chat."); done(); load(); onPosted?.(); return; }
+    }
+    setError(""); done(); load(); onPosted?.();
   };
 
   const roots = items.filter(c => !c.reply_to);
@@ -132,7 +143,7 @@ export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick
         );
       })}
       {!isAthlete && canWrite && (
-        <form ref={composer} onSubmit={e => { e.preventDefault(); if (body.trim()) post({ kind, body: body.trim(), field_key: fieldKey || null }, () => setBody("")); }}
+        <form ref={composer} onSubmit={e => { e.preventDefault(); if (body.trim()) post({ kind, body: body.trim(), field_key: fieldKey || null }, () => setBody(""), toChat); }}
           className="comment-form post-composer">
           <span className="eyebrow"><MessageSquarePlus size={14} aria-hidden="true" />Nuovo post</span>
           <div className="actions">
@@ -147,6 +158,10 @@ export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick
           </div>
           <textarea className="input" rows={3} aria-label="Testo" value={body} onChange={e => setBody(e.target.value)} />
           <SavedRepliesButton draft={body} athleteName={athleteName} onPick={t => setBody(mergeReply(body, t))} />
+          <label className="check-line">
+            <input type="checkbox" checked={toChat} onChange={e => setToChat(e.target.checked)} />
+            Manda anche in chat <small className="muted">l'atleta lo vede in chat e risponde qui, nel filo</small>
+          </label>
           <button className="btn" type="submit" disabled={!body.trim()}>
             {kind === "question" ? "Pubblica la domanda" : "Pubblica il commento"}
           </button>

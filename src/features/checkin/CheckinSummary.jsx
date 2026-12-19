@@ -7,7 +7,8 @@ import { loadEntries, loadSettings } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
 import WeekCompare from "./WeekCompare.jsx";
 import Sheet from "../../ui/Sheet.jsx";
-import { ArrowLeftRight, Columns3, MessageSquarePlus } from "lucide-react";
+import { ArrowLeftRight, MessageSquarePlus, Settings2, StickyNote } from "lucide-react";
+import { CellSheetBody, NoteField, useReportNotes } from "./ReportNotes.jsx";
 import { notesOf } from "../../lib/dayReport.js";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { REPORT_SPANS, reportSpan } from "../coach/CoachViewSettings.jsx";
@@ -17,6 +18,15 @@ import "../../styles/comunicati-1112.css";
 // Resoconto per il professionista: settimana corrente (anche se non ancora confermata) e confronto
 // con le settimane precedenti sui parametri scelti.
 // initialWeek: settimana da aprire (da «Rivedi i check-in»), se è tra quelle mostrate.
+// Parti del report che il coach può nascondere (Nave 19/12). Nascoste, i dati restano.
+const REPORT_PARTS = [
+  ["notes", "I tuoi appunti", "Appunti sulla settimana e sulle voci"],
+  ["answers", "Note del resoconto", "Quello che l'atleta scrive nel settimanale"],
+  ["values", "Valori giorno per giorno", "Ogni numero registrato nei giorni"],
+  ["diary", "Note giorno per giorno", "Evacuazioni e note scritte nei giorni"],
+  ["comments", "Commenti con l'atleta", "Post sui dati con il loro filo"],
+];
+
 export default function CheckinSummary({ athleteId, refreshKey, professionalId, readOnly, initialWeek }) {
   const [config, setConfig] = useState(undefined);
   const [entries, setEntries] = useState([]);
@@ -31,6 +41,13 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   const hidden = prefs.reportHidden?.[athleteId] || { weeks: [], keys: [] };
   const setHidden = patch => updatePrefs({ reportHidden: { ...(prefs.reportHidden || {}), [athleteId]: { ...hidden, ...patch } } });
   const [choosing, setChoosing] = useState(false);
+  // Parti del report da mostrare (Nave 19/12: «menu di configurazione dei propri report»), uguali per tutti gli atleti.
+  const hiddenParts = prefs.reportParts || [];
+  const showPart = k => !professionalId || !hiddenParts.includes(k);
+  const [cell, setCell] = useState(null); // { end, key }
+  const [comments, setComments] = useState([]);
+  const [commentNames, setCommentNames] = useState({});
+  const [commentsVersion, setCommentsVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -52,6 +69,22 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   }, [athleteId, refreshKey, initialWeek, WEEKS]);
 
   const byDay = useMemo(() => groupEntries(entries), [entries]);
+  const weeklyIds = weeklies.map(w => w.id).join(",");
+  // Commenti di tutte le settimane mostrate: servono per i segni nelle caselle, come i commenti di Excel.
+  useEffect(() => {
+    if (!professionalId || !weeklyIds) { setComments([]); return undefined; }
+    let active = true;
+    supabase.from("checkin_comments").select("id, weekly_checkin_id, author_id, field_key, reply_to, body, created_at, author:profiles!checkin_comments_author_id_fkey(full_name, nickname)")
+      .in("weekly_checkin_id", weeklyIds.split(",")).order("created_at")
+      .then(({ data }) => {
+        if (!active) return;
+        setComments(data || []);
+        setCommentNames(Object.fromEntries((data || []).map(c => [c.author_id, c.author?.nickname || c.author?.full_name || ""])));
+      });
+    return () => { active = false; };
+  }, [professionalId, weeklyIds, commentsVersion]);
+  const oldestWeek = config ? addDays(weekEndFor(todayIso(), config.weekday), -7 * (WEEKS - 1)) : null;
+  const report = useReportNotes(athleteId, professionalId, oldestWeek, Boolean(professionalId));
 
   if (config === undefined) return <p className="muted">Caricamento…</p>;
   if (config === null) return <p className="muted">Il check-in non è ancora attivo.</p>;
@@ -83,6 +116,22 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
     ...textKeys.map(key => (sel?.answers?.[key] ? { key, short: FIELD_BY_KEY[key].label, value: sel.answers[key] } : null)),
   ].filter(Boolean);
   const canReply = Boolean(professionalId) && !readOnly && replyItems.length > 0 && Boolean(sel?.id);
+  const commentsOf = (end, key) => {
+    const w = weeklyOf(end);
+    return w ? comments.filter(c => c.weekly_checkin_id === w.id && (c.field_key || "") === (key || "")) : [];
+  };
+  const cellValue = (end, key) => {
+    const f = FIELD_BY_KEY[key];
+    if (!f) return "";
+    const v = valueOf(end, key).value;
+    return v === null || v === undefined || v === "" ? "" : `${formatNumber(v, f)}${f.unit && f.format !== "duration" ? ` ${f.unit}` : ""}`;
+  };
+  // Dalla casella: commento su quella voce, nella settimana di quella colonna (prepara il post qui sotto).
+  const commentCell = (end, key) => {
+    setCell(null);
+    setSelected(end);
+    setPick({ key, value: cellValue(end, key), n: Date.now() });
+  };
   const status = sel?.status === "confirmed" ? "Confermato dall'atleta" : sel ? "Bozza in corso" : "Non ancora iniziato";
 
   return (
@@ -95,12 +144,23 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
             ))}
           </div>
           <button type="button" className="btn ghost sm" disabled={readOnly} onClick={() => setChoosing(true)}>
-            <Columns3 size={16} strokeWidth={1.75} aria-hidden="true" />Colonne e righe{(hidden.weeks?.length || hidden.keys?.length) ? ` · ${(hidden.weeks?.length || 0) + (hidden.keys?.length || 0)} nascoste` : ""}
+            <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />Configura il report{(hidden.weeks?.length || hidden.keys?.length || hiddenParts.length) ? ` · ${(hidden.weeks?.length || 0) + (hidden.keys?.length || 0) + hiddenParts.length} nascoste` : ""}
           </button>
         </div>
       )}
-      <Sheet open={choosing} onClose={() => setChoosing(false)} title="Colonne e righe">
+      <Sheet open={choosing} onClose={() => setChoosing(false)} title="Configura il report">
         <div className="ios-form">
+          <h3 className="ios-header">Parti del report (per tutti gli atleti)</h3>
+          <ul className="ios-group">
+            {REPORT_PARTS.map(([k, label, hint]) => (
+              <li key={k} className="ios-row">
+                <label className="ios-label" htmlFor={`rp-${k}`}>{label}<small>{hint}</small></label>
+                <input id={`rp-${k}`} type="checkbox" role="switch" className="ios-switch" checked={!hiddenParts.includes(k)}
+                  onChange={e => updatePrefs({ reportParts: e.target.checked ? hiddenParts.filter(x => x !== k) : [...hiddenParts, k] })} />
+              </li>
+            ))}
+          </ul>
+          <p className="muted hint" style={{ margin: "0 0 1rem" }}>Nascondere una parte non cancella niente: i dati restano e la riaccendi quando vuoi.</p>
           <h3 className="ios-header">Settimane (colonne)</h3>
           <ul className="ios-group">
             {allWeekEnds.map(end => (
@@ -150,11 +210,26 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
                   {weekEnds.map(end => {
                     const r = valueOf(end, key);
                     return (
-                      <td key={end} className={`n${selected === end ? " sel" : ""}`}
+                      <td key={end} className={`n${selected === end ? " sel" : ""}${professionalId ? " rn-td" : ""}`}
                         title={r.origin === "override" ? `Corretto dall'atleta (calcolato ${formatNumber(r.computed, f)})` : r.count ? `Da ${r.count} rilevazioni` : ""}>
-                        {formatNumber(r.value, f)}
-                        {r.origin === "override" && <span aria-label="corretto dall'atleta"> *</span>}
-                        {r.origin === "computed" && r.count > 0 && <span className="muted count"> /{r.count}</span>}
+                        {(() => {
+                          const content = <>
+                            {formatNumber(r.value, f)}
+                            {r.origin === "override" && <span aria-label="corretto dall'atleta"> *</span>}
+                            {r.origin === "computed" && r.count > 0 && <span className="muted count"> /{r.count}</span>}
+                          </>;
+                          if (!professionalId) return content;
+                          const hasNote = Boolean(report.get(end, key));
+                          const nComments = commentsOf(end, key).length;
+                          return (
+                            <button type="button" className="rn-cell-btn" onClick={() => setCell({ end, key })}
+                              aria-label={`${f.label}, settimana al ${formatDay(end)}: ${formatNumber(r.value, f)}${hasNote ? ", con appunto" : ""}${nComments ? `, ${nComments} commenti` : ""}`}>
+                              {content}
+                              {hasNote && <span className="rn-flag" aria-hidden="true" />}
+                              {nComments > 0 && <span className="rn-bubble num" aria-hidden="true">{nComments}</span>}
+                            </button>
+                          );
+                        })()}
                       </td>
                     );
                   })}
@@ -163,7 +238,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
             })}
           </tbody>
         </table>
-        <p className="muted hint">/n = numero di rilevazioni usate · * = valore corretto dall'atleta · ✓ = confermato</p>
+        <p className="muted hint">/n = numero di rilevazioni usate · * = valore corretto dall'atleta · ✓ = confermato{professionalId ? <> · <span className="rn-flag inline" aria-hidden="true" /> appunto · <span className="rn-bubble inline num" aria-hidden="true">1</span> commenti · tocca una casella per scrivere</> : null}</p>
         <button type="button" className="btn ghost sm" onClick={() => setComparing(true)}>
           <ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden="true" />Confronta due settimane
         </button>
@@ -171,35 +246,102 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
       <Sheet open={comparing} onClose={() => setComparing(false)} title="Confronta due settimane" wide>
         {comparing && <WeekCompare athleteId={athleteId} config={config} />}
       </Sheet>
+      <Sheet open={Boolean(cell)} onClose={() => setCell(null)} title={cell ? FIELD_BY_KEY[cell.key]?.label || "Voce" : ""}>
+        {cell && (
+          <CellSheetBody weekEnd={cell.end} fieldKey={cell.key} value={cellValue(cell.end, cell.key)} note={report.get(cell.end, cell.key)}
+            onSaveNote={t => report.save(cell.end, cell.key, t)} comments={commentsOf(cell.end, cell.key)} athleteId={athleteId} names={commentNames}
+            readOnly={readOnly} onComment={weeklyOf(cell.end)?.id ? () => commentCell(cell.end, cell.key) : null} />
+        )}
+      </Sheet>
 
       <div className="week-detail">
         <span className="eyebrow">{status}</span>
         <h3>Settimana dal {formatDay(weekDays(selected)[0])} al {formatDay(selected)}</h3>
+
+        {/* Appunti del coach (Nave 19/12): al posto di Excel e Word, uno per settimana più quelli sulle singole voci. */}
+        {professionalId && showPart("notes") && (
+          <section className="rn-week">
+            <h4><StickyNote size={15} strokeWidth={2} aria-hidden="true" />I tuoi appunti sulla settimana <small>solo tu li vedi</small></h4>
+            <NoteField value={report.get(selected, "")} onSave={t => report.save(selected, "", t)} label="Appunti sulla settimana" readOnly={readOnly}
+              placeholder="Cosa noti, cosa cambiare, cosa ricontrollare la prossima volta" rows={3} />
+            {Object.values(report.notes).filter(n => n.week_end === selected && n.field_key).map(n => (
+              <button key={n.field_key} type="button" className="rn-item" onClick={() => setCell({ end: selected, key: n.field_key })}>
+                <strong>{FIELD_BY_KEY[n.field_key]?.label || n.field_key}</strong><span>{n.body}</span>
+              </button>
+            ))}
+            {report.error && <p className="error" role="alert" style={{ margin: 0 }}>{report.error}</p>}
+          </section>
+        )}
+
         {/* Solo le note scritte (Nave 19/12: le righe vuote con «—» rendevano la scheda difficile da leggere). */}
-        {textKeys.filter(key => String(sel?.answers?.[key] || "").trim()).map(key => (
-          <p key={key} className="week-note"><strong>{FIELD_BY_KEY[key].label}</strong><span className="pre">{sel.answers[key]}</span></p>
-        ))}
-        {sel && !textKeys.some(key => String(sel?.answers?.[key] || "").trim()) && !sel.notes && <p className="muted" style={{ margin: 0 }}>Nessuna nota scritta nel resoconto.</p>}
-        {sel?.notes && <p><strong>Note dell'atleta:</strong> {sel.notes}</p>}
-        {/* Giorno per giorno (Nave 19/12): evacuazioni con i tipi di Bristol e tutte le note scritte nei giorni. */}
-        {(() => {
-          const dayKeys = [...new Set([...(config.morning || []), ...(config.evening || [])])].filter(k => FIELD_BY_KEY[k] && (FIELD_BY_KEY[k].type === "text" || FIELD_BY_KEY[k].type === "bristol"));
+        {showPart("answers") && (
+          <>
+            {textKeys.filter(key => String(sel?.answers?.[key] || "").trim()).map(key => (
+              <p key={key} className="week-note"><strong>{FIELD_BY_KEY[key].label}</strong><span className="pre">{sel.answers[key]}</span></p>
+            ))}
+            {/* Risposte a voci di testo tolte dal check-in: non si perdono (Nave 19/12). */}
+            {Object.entries(sel?.answers || {}).filter(([key, v]) => !textKeys.includes(key) && FIELD_BY_KEY[key]?.type === "text" && String(v || "").trim()).map(([key, v]) => (
+              <p key={key} className="week-note"><strong>{FIELD_BY_KEY[key].label}</strong><span className="pre">{v}</span></p>
+            ))}
+            {sel && !Object.values(sel.answers || {}).some(v => typeof v === "string" && v.trim()) && !sel.notes && <p className="muted" style={{ margin: 0 }}>Nessuna nota scritta nel resoconto.</p>}
+            {sel?.notes && <p><strong>Note dell'atleta:</strong> {sel.notes}</p>}
+          </>
+        )}
+
+        {/* Valori giorno per giorno: ogni numero registrato nella settimana resta raggiungibile. */}
+        {showPart("values") && (() => {
+          const days = weekDays(selected);
+          const keys = [...new Set(days.flatMap(d => ["morning", "evening"].flatMap(m => Object.keys(byDay[d]?.[m]?.values || {}))))]
+            .filter(k => FIELD_BY_KEY[k] && ["number", "scale"].includes(FIELD_BY_KEY[k].type))
+            .sort((a, b) => Object.keys(FIELD_BY_KEY).indexOf(a) - Object.keys(FIELD_BY_KEY).indexOf(b));
+          if (!keys.length) return null;
+          return (
+            <details className="day-values" open>
+              <summary><span className="eyebrow">Valori giorno per giorno</span></summary>
+              <div className="table-scroll">
+                <table className="data-table report-table day-values-table">
+                  <thead><tr><th>Voce</th>{days.map(d => <th key={d} className="n">{formatDay(d).split(" ").slice(0, 2).join(" ")}</th>)}</tr></thead>
+                  <tbody>
+                    {keys.map(k => (
+                      <tr key={k}>
+                        <th scope="row">{FIELD_BY_KEY[k].label}</th>
+                        {days.map(d => {
+                          const c = dailyValue(byDay[d], k);
+                          return <td key={d} className="n">{c && c.v !== null && c.v !== undefined && c.v !== "" ? formatNumber(c.v, FIELD_BY_KEY[k]) : <span className="muted">—</span>}</td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          );
+        })()}
+
+        {/* Giorno per giorno (Nave 19/12): evacuazioni con i tipi di Bristol e tutte le note scritte nei giorni,
+            anche di voci non più chieste (nessuna informazione persa). */}
+        {showPart("diary") && (() => {
           const days = weekDays(selected).map(d => {
-            const lines = dayKeys.map(k => {
-              const c = dailyValue(byDay[d], k);
-              if (!c) return null;
-              if (FIELD_BY_KEY[k].type === "bristol") {
-                const list = bristolList(c.v);
-                return { k, label: "Evacuazioni", text: list.length ? list.map(t => `tipo ${t}${BRISTOL_TYPES[t] ? ` (${BRISTOL_TYPES[t].toLowerCase()})` : ""}`).join(", ") : "nessuna", warn: list.some(t => t <= 2 || t >= 6) };
-              }
-              return { k, label: FIELD_BY_KEY[k].label, notes: notesOf(c) };
-            }).filter(Boolean);
+            const present = [...new Set(["morning", "evening"].flatMap(m => Object.keys(byDay[d]?.[m]?.values || {})))];
+            const order = k => { const i = [...(config.morning || []), ...(config.evening || [])].indexOf(k); return i < 0 ? 999 : i; };
+            const lines = present.filter(k => FIELD_BY_KEY[k] && (FIELD_BY_KEY[k].type === "text" || FIELD_BY_KEY[k].type === "bristol"))
+              .sort((a, b) => order(a) - order(b))
+              .map(k => {
+                const c = dailyValue(byDay[d], k);
+                if (!c) return null;
+                if (FIELD_BY_KEY[k].type === "bristol") {
+                  const list = bristolList(c.v);
+                  return { k, label: "Evacuazioni", text: list.length ? list.map(t => `tipo ${t}${BRISTOL_TYPES[t] ? ` (${BRISTOL_TYPES[t].toLowerCase()})` : ""}`).join(", ") : "nessuna", warn: list.some(t => t <= 2 || t >= 6) };
+                }
+                const notes = notesOf(c);
+                return notes.length ? { k, label: FIELD_BY_KEY[k].label, notes } : null;
+              }).filter(Boolean);
             return { d, lines };
           }).filter(x => x.lines.length);
           if (!days.length) return null;
           return (
             <div className="day-diary">
-              <span className="eyebrow">Giorno per giorno</span>
+              <span className="eyebrow">Note giorno per giorno</span>
               {days.map(({ d, lines }) => (
                 <section key={d} className="day-diary-day">
                   <h4>{formatDay(d)}</h4>
@@ -217,7 +359,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
           );
         })()}
         {/* Commento come post su un dato (Nave 13/12: non più in chat, dove si perde): resta qui sotto con il suo filo. */}
-        {canReply && (
+        {canReply && showPart("comments") && (
           <>
             <span className="eyebrow">Commenta un dato</span>
             <ul className="reply-chips">
@@ -233,8 +375,9 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
         )}
       </div>
 
-      {sel?.id ? (
-        <WeekComments weeklyId={sel.id} athleteId={athleteId} fieldKeys={config.weekly.map(w => w.key)} pick={pick} />
+      {!showPart("comments") ? null : sel?.id ? (
+        <WeekComments weeklyId={sel.id} athleteId={athleteId} fieldKeys={config.weekly.map(w => w.key)} pick={pick}
+          onPosted={() => setCommentsVersion(v => v + 1)} />
       ) : (
         <p className="muted">Potrai commentare questa settimana quando l'atleta avrà iniziato il resoconto.</p>
       )}

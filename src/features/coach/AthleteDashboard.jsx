@@ -6,7 +6,6 @@ import { addDays, formatNumber } from "../../lib/checkinMath.js";
 import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
 import { ageOf, dietSince, programSince } from "../../lib/planAge.js";
 import { dayStrip, healthFlags, personFacts, scaleAverage, sessionSummary, stripScore, weekNotes, weightSummary } from "../../lib/athleteDashboard.js";
-import "../../styles/dashboard-1912.css";
 
 const comma = v => String(v).replace(".", ",");
 const signed = v => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${comma(Math.abs(v))}`;
