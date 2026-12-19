@@ -46,7 +46,7 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
   const [value, setVal] = useState("");
   const [text, setText] = useDraft(item ? `report.${item.key}` : null);
   const [error, setError] = useState(null);
-  const [editing, setEditing] = useState(null); // indice della nota che si sta modificando
+  const [editing, setEditing] = useState(null); // la nota che si sta modificando ({ at, text })
   // «Com'è andata oggi» (Nave 19/12): note senza orario, si toccano per modificarle.
   const plain = true;
   useEffect(() => {
@@ -71,8 +71,8 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
     if (!text.trim()) return;
     const t = text; const at = nowHm();
     if (editing !== null) {
-      const old = notes[editing];
-      onSave(c => replaceNote(c, notesOf(c).findIndex(x => x.at === old.at && x.text === old.text), t), false);
+      const old = editing;
+      onSave(c => { const k = notesOf(c).findIndex(x => x.at === old.at && x.text === old.text); return k < 0 ? addNote(c, t, at) : replaceNote(c, k, t); }, false);
       setEditing(null);
     } else onSave(c => addNote(c, t, at), false);
     setText("");
@@ -110,14 +110,14 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
             {notes.length > 0 ? (
               <ul className="ios-group day-notes">
                 {notes.map((n, i) => (
-                  <li key={`${i}-${n.at}`} className={`ios-row${plain ? " day-note-plain" : ""}${editing === i ? " editing" : ""}`}>
+                  <li key={`${i}-${n.at}`} className={`ios-row${plain ? " day-note-plain" : ""}${editing && editing.at === n.at && editing.text === n.text ? " editing" : ""}`}>
                     {!plain && <span className="day-note-at num">{n.at || "—"}</span>}
                     {plain && !readOnly ? (
                       <button type="button" className="day-note-text day-note-edit" aria-label={`Modifica la nota: ${n.text}`}
-                        onClick={() => { setEditing(i); setText(n.text); }}>{n.text}</button>
+                        onClick={() => { setEditing({ at: n.at, text: n.text }); setText(n.text); }}>{n.text}</button>
                     ) : <span className="day-note-text">{n.text}</span>}
                     {!readOnly && (
-                      <button type="button" className="icon-btn" aria-label="Togli la nota" onClick={() => { const n = notes[i]; onSave(c => removeNote(c, notesOf(c).findIndex(x => x.at === n.at && x.text === n.text)), false); }}>
+                      <button type="button" className="icon-btn" aria-label="Togli la nota" onClick={() => { const n = notes[i]; if (editing && editing.at === n.at && editing.text === n.text) { setEditing(null); setText(""); } onSave(c => removeNote(c, notesOf(c).findIndex(x => x.at === n.at && x.text === n.text)), false); }}>
                         <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     )}
