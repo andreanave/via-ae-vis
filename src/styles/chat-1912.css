@@ -181,3 +181,29 @@
 .community .poll-bar { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .community .community-new { border-radius: 18px; }
 @media (max-width: 899px) { .community .community-feed { margin: 0 -0.5rem; } }
+
+/* ---------------------------------------------------------------- Chat uniforme all'app (Nave 19/12 10:04)
+   «Non sembra qualcosa in app»: niente carta stile WhatsApp né barra a pillola. Sfondo della pagina,
+   bolle nei colori dell'app (verde del marchio tenue per le mie, superficie per le altre), testata
+   come le altre pagine. Restano spunte, pillole dei giorni e scorrimento per rispondere. */
+.chat-v3 {
+  --bubble-mine: color-mix(in srgb, #2f7a5a 16%, #fff);
+  --bubble-mine-text: var(--text);
+  --bubble-other: var(--surface);
+  --bubble-other-text: var(--text);
+  --chat-wall: transparent;
+}
+:root[data-theme="dark"] .chat-v3 { --bubble-mine: color-mix(in srgb, var(--accent) 45%, var(--surface)); --bubble-mine-text: var(--text); --bubble-other: var(--surface); --chat-wall: transparent; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .chat-v3 { --bubble-mine: color-mix(in srgb, var(--accent) 45%, var(--surface)); --bubble-mine-text: var(--text); --bubble-other: var(--surface); --chat-wall: transparent; }
+}
+.chat-v3 .chat-log { background-color: transparent; background-image: none; border-radius: 0; }
+.chat-v3 .chat-head.chat-head-v4 {
+  background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0;
+  border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.08)); padding-left: 0; padding-right: 0;
+}
+.chat-v3 .chat-day { background: var(--surface-2, var(--surface)); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.community .community-feed,
+:root[data-theme="dark"] .community .community-feed { background-color: transparent; background-image: none; padding-left: 0; padding-right: 0; border-radius: 0; }
+.community .community-post { border-radius: 18px; box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.06)); }
+.chat-v3 .msg-row:not(.mine) .msg-bubble, .chat-v3 .bubble.other { box-shadow: 0 0 0 1px var(--ios-sep, rgba(0, 0, 0, 0.06)); }

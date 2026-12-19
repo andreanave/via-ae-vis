@@ -43,7 +43,7 @@ export const dailyValue = (entriesOfDay = {}, key) => {
     const cells = ["morning", "evening"].map(m => entriesOfDay[m]?.values?.[key]).filter(c => c && isPresent(c.v));
     if (cells.length < 2) return cells[0] || null;
     const log = cells.flatMap(c => (Array.isArray(c.log) ? c.log : [{ at: null, text: String(c.v) }]));
-    return { ...cells[0], v: log.map(n => (n.at ? `${n.at} · ${n.text}` : n.text)).join("\n"), log };
+    return { ...cells[0], v: log.map(n => n.text).join("\n"), log };
   }
   for (const moment of ["morning", "evening"]) {
     const cell = entriesOfDay[moment]?.values?.[key];

@@ -7,7 +7,7 @@ import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { weekTable } from "../../lib/reportWeek.js";
-import { MOMENT_TITLES, addNote, isSkipped, skipValue, flowKeys, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, setValue, shortValue } from "../../lib/dayReport.js";
+import { MOMENT_TITLES, addNote, isSkipped, skipValue, flowKeys, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, replaceNote, setValue, shortValue } from "../../lib/dayReport.js";
 import { loadDueWeekly, loadEntries, loadSettings, saveEntry } from "../checkin/checkinApi.js";
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -46,10 +46,14 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
   const [value, setVal] = useState("");
   const [text, setText] = useDraft(item ? `report.${item.key}` : null);
   const [error, setError] = useState(null);
+  const [editing, setEditing] = useState(null); // indice della nota che si sta modificando
+  // «Com'è andata oggi» (Nave 19/12): note senza orario, si toccano per modificarle.
+  const plain = true;
   useEffect(() => {
     setVal(current?.v ?? "");
     setError(null);
   }, [item?.key, current]);
+  useEffect(() => { setEditing(null); }, [item?.key]);
   if (!item) return <Sheet open={false} onClose={onClose} title="" />;
   const notes = notesOf(current);
 
@@ -66,7 +70,11 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
   const add = () => {
     if (!text.trim()) return;
     const t = text; const at = nowHm();
-    onSave(c => addNote(c, t, at), false);
+    if (editing !== null) {
+      const old = notes[editing];
+      onSave(c => replaceNote(c, notesOf(c).findIndex(x => x.at === old.at && x.text === old.text), t), false);
+      setEditing(null);
+    } else onSave(c => addNote(c, t, at), false);
     setText("");
   };
 
@@ -102,9 +110,12 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
             {notes.length > 0 ? (
               <ul className="ios-group day-notes">
                 {notes.map((n, i) => (
-                  <li key={`${i}-${n.at}`} className="ios-row">
-                    <span className="day-note-at num">{n.at || "—"}</span>
-                    <span className="day-note-text">{n.text}</span>
+                  <li key={`${i}-${n.at}`} className={`ios-row${plain ? " day-note-plain" : ""}${editing === i ? " editing" : ""}`}>
+                    {!plain && <span className="day-note-at num">{n.at || "—"}</span>}
+                    {plain && !readOnly ? (
+                      <button type="button" className="day-note-text day-note-edit" aria-label={`Modifica la nota: ${n.text}`}
+                        onClick={() => { setEditing(i); setText(n.text); }}>{n.text}</button>
+                    ) : <span className="day-note-text">{n.text}</span>}
                     {!readOnly && (
                       <button type="button" className="icon-btn" aria-label="Togli la nota" onClick={() => { const n = notes[i]; onSave(c => removeNote(c, notesOf(c).findIndex(x => x.at === n.at && x.text === n.text)), false); }}>
                         <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -116,9 +127,11 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
             ) : <p className="muted" style={{ margin: 0 }}>Ancora nessuna nota per questo giorno.</p>}
             {!readOnly && (
               <form className="stack" style={{ gap: "0.6rem" }} onSubmit={e => { e.preventDefault(); add(); }}>
-                <textarea rows={3} value={text} onChange={e => setText(e.target.value)} aria-label="Nuova nota"
+                <textarea rows={3} value={text} onChange={e => setText(e.target.value)} aria-label={editing !== null ? "Modifica la nota" : "Nuova nota"}
+                  name="nota-del-giorno" autoComplete="off" autoCorrect="on" spellCheck="true"
                   placeholder={field.placeholder || "Scrivi quello che vuoi far sapere al coach"} />
-                <button type="submit" className={`btn block${step && notes.length ? " secondary" : ""}`} disabled={!text.trim()}>Aggiungi la nota</button>
+                <button type="submit" className={`btn block${step && notes.length ? " secondary" : ""}`} disabled={!text.trim()}>{editing !== null ? "Salva la modifica" : "Aggiungi la nota"}</button>
+                {editing !== null && <button type="button" className="btn ghost block" onClick={() => { setEditing(null); setText(""); }}>Annulla la modifica</button>}
               </form>
             )}
             {!readOnly && step && (

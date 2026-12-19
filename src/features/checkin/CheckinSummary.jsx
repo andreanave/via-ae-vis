@@ -349,7 +349,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
                     {lines.map(l => (
                       <div key={l.k} className={l.warn ? "warn" : ""}>
                         <dt>{l.label}</dt>
-                        <dd>{l.notes ? l.notes.map((n, i) => <span key={i} className="pre">{n.at ? <b className="num">{n.at}</b> : null}{n.text}</span>) : l.text}</dd>
+                        <dd>{l.notes ? l.notes.map((n, i) => <span key={i} className="pre">{n.text}</span>) : l.text}</dd>
                       </div>
                     ))}
                   </dl>

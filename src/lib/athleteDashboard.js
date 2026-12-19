@@ -116,7 +116,7 @@ export function weekNotes(entries = [], fields = {}, today, days = 7) {
     if (e.day < from || e.day > today) continue;
     for (const [key, cell] of Object.entries(e.values || {})) {
       const f = fields[key];
-      const t = typeof cell?.v === "string" ? cell.v.trim() : "";
+      const t = Array.isArray(cell?.log) ? cell.log.map(n => n.text).join("\n").trim() : typeof cell?.v === "string" ? cell.v.trim() : "";
       if (f?.type === "text" && t) out.push({ day: e.day, moment: e.moment, key, label: f.label, text: t });
     }
   }

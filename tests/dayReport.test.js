@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addNote, cellOf, dayFields, dayProgress, notesOf, removeNote, setValue, shortValue } from "../src/lib/dayReport.js";
+import { addNote, cellOf, dayFields, dayProgress, notesOf, removeNote, replaceNote, setValue, shortValue } from "../src/lib/dayReport.js";
 import { FIELD_BY_KEY } from "../src/lib/checkinFields.js";
 
 const config = { morning: ["weight", "sleep_hours"], evening: ["steps", "nutrition_notes"], weekly: [], weekday: 0 };
@@ -14,12 +14,14 @@ describe("report a raccolta", () => {
       ["weight", "morning"], ["sleep_hours", "morning"], ["steps", "evening"], ["nutrition_notes", "evening"],
     ]);
   });
-  it("le note si aggiungono con l'ora e restano leggibili come testo", () => {
+  it("le note si aggiungono, si modificano e restano leggibili come testo, senza orari", () => {
     let c = addNote(null, "Ho sgarrato con una pizza", "13:05");
     c = addNote(c, "Mal di pancia", "18:40");
     expect(notesOf(c)).toHaveLength(2);
-    expect(c.v).toBe("13:05 · Ho sgarrato con una pizza\n18:40 · Mal di pancia");
-    expect(removeNote(c, 0).v).toBe("18:40 · Mal di pancia");
+    // Nave 19/12: il testo resta senza orari (l'ora rimane solo nel registro interno).
+    expect(c.v).toBe("Ho sgarrato con una pizza\nMal di pancia");
+    expect(removeNote(c, 0).v).toBe("Mal di pancia");
+    expect(replaceNote(c, 1, "Mal di pancia leggero").v).toBe("Ho sgarrato con una pizza\nMal di pancia leggero");
     expect(removeNote(removeNote(c, 0), 0)).toBeNull();
   });
   it("una nota vecchia senza registro resta come nota", () => {
