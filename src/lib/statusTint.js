@@ -10,6 +10,12 @@ function meta() {
   return m;
 }
 
+// iOS vuole il colore in esadecimale: rgb(28, 61, 50) → #1c3d32.
+export function toHex(c) {
+  const m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(c || "");
+  return m ? "#" + m.slice(1, 4).map(n => Number(n).toString(16).padStart(2, "0")).join("") : c;
+}
+
 const opaque = c => c && c !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(c);
 
 export function topColor(doc = document) {
@@ -37,7 +43,7 @@ export function tintStatusBar() {
   let frame = 0, last = "";
   const apply = () => {
     frame = 0;
-    const c = topColor();
+    const c = toHex(topColor());
     if (c && c !== last) { last = c; meta().setAttribute("content", c); }
   };
   const later = () => { if (!frame) frame = requestAnimationFrame(apply); };

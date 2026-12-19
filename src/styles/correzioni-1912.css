@@ -187,3 +187,21 @@
   .home-profile.with-bell .avatar-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
   .hf-band .nav-burger { border-radius: 50%; margin-left: 0; }
 }
+
+/* App installata su iPhone (19/12 pomeriggio): la pagina passa sotto la barra di stato (black-translucent).
+   Una striscia ferma nel verde del marchio dietro ora e batteria (che iOS scrive in bianco), così sopra la
+   fascia verde è un pezzo solo e nelle pagine chiare l'ora resta leggibile. */
+@media (display-mode: standalone) and (max-width: 899px) {
+  body::before {
+    content: ""; position: fixed; z-index: 1000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top);
+    background: #1c3d32; pointer-events: none;
+  }
+  :root[data-theme="dark"] body::before { background: #1f4033; }
+}
+/* Telefono: la freccia accanto al titolo apriva lo stesso pannello del menu a sinistra (doppione). */
+@media (max-width: 899px) {
+  .section-title.with-burger .section-title-chev { display: none; }
+}
+@media (max-width: 899px) {
+  .hf-band h1.section-title.with-burger { font-size: clamp(1.45rem, 6.6vw, 1.75rem); }
+}
