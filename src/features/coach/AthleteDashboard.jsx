@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Activity, CalendarCheck2, ChevronRight, ClipboardList, Dumbbell, HeartPulse, ListTodo, MessageCircle, NotebookPen, Salad, Scale, Send, TriangleAlert, UserRound } from "lucide-react";
+import { Activity, BatteryMedium, CalendarCheck2, Footprints, MessageSquareQuote, Moon, Utensils, ChevronRight, ClipboardList, Dumbbell, HeartPulse, ListTodo, MessageCircle, NotebookPen, Salad, Scale, Send, TriangleAlert, UserRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { formatDay, todayIso } from "../../lib/format.js";
-import { addDays } from "../../lib/checkinMath.js";
+import { addDays, formatNumber } from "../../lib/checkinMath.js";
+import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
 import { ageOf, dietSince, programSince } from "../../lib/planAge.js";
-import { dayStrip, healthFlags, personFacts, scaleAverage, sessionSummary, stripScore, weightSummary } from "../../lib/athleteDashboard.js";
+import { dayStrip, healthFlags, personFacts, scaleAverage, sessionSummary, stripScore, weekNotes, weightSummary } from "../../lib/athleteDashboard.js";
 import "../../styles/dashboard-1912.css";
 
 const comma = v => String(v).replace(".", ",");
@@ -109,8 +110,11 @@ export default function AthleteDashboard({ athlete, link, intake, professionalId
   const sessions = sessionSummary(data.workouts, today);
   const strip = dayStrip(data.entries, data.workouts, today, 14);
   const constancy = stripScore(strip);
-  const energy = scaleAverage(data.entries, "energy", today);
-  const adherence = scaleAverage(data.entries, "diet_adherence", today);
+  const avg = key => scaleAverage(data.entries, key, today);
+  const minis = [
+    ["steps", "Passi", Footprints, ""], ["sleep_hours", "Sonno", Moon, ""], ["diet_adherence", "Aderenza dieta", Utensils, "/10"], ["energy", "Energia", BatteryMedium, "/10"],
+  ].map(([key, label, icon, unit]) => ({ key, label, icon, unit, v: avg(key) }));
+  const notes = weekNotes(data.entries, FIELD_BY_KEY, today);
   const answers = intake?.status === "done" || intake?.submitted_at ? intake.answers : null;
   const facts = personFacts(answers || {}, today);
   const flags = healthFlags(answers || {});
@@ -152,6 +156,18 @@ export default function AthleteDashboard({ athlete, link, intake, professionalId
           sub={data.lastMsg ? `${fromAthlete ? "Ultimo dall'atleta" : "Ultimo tuo"} ${ago(data.lastMsg.created_at)}` : "Nessun messaggio"} />
       </div>
 
+      {hasCheckin && (
+        <div className="ad-minis" role="group" aria-label="Medie degli ultimi 7 giorni">
+          {minis.map(({ key, label, icon: Icon, unit, v }) => (
+            <button key={key} type="button" className="ad-mini-tile" onClick={goReport}>
+              <span className="ad-mini-label"><Icon size={14} strokeWidth={2} aria-hidden="true" />{label}</span>
+              <span className="ad-mini-value num">{v ? formatNumber(v.value, FIELD_BY_KEY[key]) : "—"}{v && unit && <small>{unit}</small>}</span>
+              <span className="ad-mini-sub">{v ? `media di ${v.count} ${v.count === 1 ? "giorno" : "giorni"}` : "nessun dato in 7 giorni"}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="ad-grid">
         {hasCheckin && (
           <Card icon={Activity} title="Ultimi 14 giorni" action="Storico report" onAction={goReport} className="ad-wide">
@@ -172,16 +188,25 @@ export default function AthleteDashboard({ athlete, link, intake, professionalId
                 </div>
               ))}
             </div>
-            {(energy || adherence) && (
-              <dl className="ad-mini">
-                {energy && <div><dt>Energia</dt><dd className="num">{comma(energy.value)}<small>/10</small></dd></div>}
-                {adherence && <div><dt>Aderenza dieta</dt><dd className="num">{comma(adherence.value)}<small>/10</small></dd></div>}
-                <div><dt>Media su</dt><dd className="num">7<small> giorni</small></dd></div>
-              </dl>
-            )}
           </Card>
         )}
 
+        {hasCheckin && (
+          <Card icon={MessageSquareQuote} title="Note della settimana" action="Report" onAction={goReport} className="ad-notes-card">
+            {notes.length ? (
+              <ul className="ad-notes">
+                {notes.slice(0, 8).map((n, i) => (
+                  <li key={`${n.day}-${n.moment}-${n.key}-${i}`}>
+                    <span className="ad-notes-when">{ago(n.day)} · {n.moment === "morning" ? "mattino" : n.moment === "evening" ? "sera" : "settimana"}</span>
+                    <span className="ad-notes-label">{n.label}</span>
+                    <p>{n.text}</p>
+                  </li>
+                ))}
+                {notes.length > 8 && <li className="ad-more">e altre {notes.length - 8} nel report</li>}
+              </ul>
+            ) : <p className="ad-empty">Nessuna nota scritta negli ultimi 7 giorni.</p>}
+          </Card>
+        )}
         <Card icon={UserRound} title="Chi è" action={intake ? "Anamnesi" : null} onAction={onIntake}>
           {facts.length ? (
             <dl className="ad-facts">

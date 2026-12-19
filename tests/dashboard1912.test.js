@@ -40,3 +40,17 @@ describe("Panoramica dell'atleta (Nave 19/12)", () => {
     expect(healthFlags({ injuries: "Spalla sinistra", conditions: "no", medicines: "Nessuno", lactose: "yes" }).map(x => x.key)).toEqual(["injuries", "lactose"]);
   });
 });
+
+import { weekNotes } from "../src/lib/athleteDashboard.js";
+describe("Note della settimana", () => {
+  it("solo voci di testo degli ultimi 7 giorni, dalla più recente", () => {
+    const F = { day_notes: { label: "Com'è andata oggi", type: "text" }, sleep_notes: { label: "Note sul sonno", type: "text" }, energy: { label: "Energia", type: "scale" } };
+    const n = weekNotes([
+      { day: "2026-12-14", moment: "morning", values: { sleep_notes: { v: "svegliato due volte" }, energy: { v: 7 } } },
+      { day: "2026-12-14", moment: "evening", values: { day_notes: { v: "cena fuori" } } },
+      { day: "2026-12-13", moment: "evening", values: { day_notes: { v: "  " } } },
+      { day: "2026-12-01", moment: "evening", values: { day_notes: { v: "vecchia" } } },
+    ], F, "2026-12-14");
+    expect(n.map(x => x.text)).toEqual(["cena fuori", "svegliato due volte"]);
+  });
+});

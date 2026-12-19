@@ -105,3 +105,20 @@ export function healthFlags(answers = {}) {
   if (yes(a.lactose)) out.push({ key: "lactose", label: "Intolleranza", value: "Lattosio" });
   return out;
 }
+
+// Note scritte dall'atleta negli ultimi 7 giorni (diario, sonno, pancia, nutrizione...), dalla più recente.
+// fields = { key: { label, type } }: si prendono solo le voci di testo.
+const MOMENT_ORDER = { evening: 0, morning: 1 };
+export function weekNotes(entries = [], fields = {}, today, days = 7) {
+  const from = addDays(today, -(days - 1));
+  const out = [];
+  for (const e of entries) {
+    if (e.day < from || e.day > today) continue;
+    for (const [key, cell] of Object.entries(e.values || {})) {
+      const f = fields[key];
+      const t = typeof cell?.v === "string" ? cell.v.trim() : "";
+      if (f?.type === "text" && t) out.push({ day: e.day, moment: e.moment, key, label: f.label, text: t });
+    }
+  }
+  return out.sort((a, b) => b.day.localeCompare(a.day) || (MOMENT_ORDER[a.moment] ?? 2) - (MOMENT_ORDER[b.moment] ?? 2));
+}
