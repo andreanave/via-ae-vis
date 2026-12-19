@@ -178,3 +178,12 @@
 .report-table td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .week-detail .week-note { display: grid; gap: 0.15rem; margin: 0 0 0.6rem; }
 .week-detail .week-note strong { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); font-weight: 600; }
+
+/* Icone in testata tutte uguali (Nave 19/12 «piccolo disallineamento di icone»): menu, campanella e
+   profilo sono cerchi da 44px sullo stesso asse; il menu parte in linea con la data, senza rientro. */
+@media (max-width: 899px) {
+  .home-profile.with-bell { height: 44px; }
+  .home-profile.with-bell .avatar-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; overflow: hidden; }
+  .home-profile.with-bell .avatar-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .hf-band .nav-burger { border-radius: 50%; margin-left: 0; }
+}
