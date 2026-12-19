@@ -53,7 +53,8 @@ export const notesOf = cell => {
   return present(cell.v) ? [{ at: null, text: String(cell.v) }] : [];
 };
 
-const joinNotes = log => log.map(n => (n.at ? `${n.at} · ${n.text}` : n.text)).join("\n");
+// Senza orari (Nave 19/12: «non è necessario che compaiano gli orari delle note»).
+const joinNotes = log => log.map(n => n.text).join("\n");
 
 // Aggiunge una nota; at = "HH:MM".
 export const addNote = (cell, text, at) => {
@@ -66,6 +67,14 @@ export const addNote = (cell, text, at) => {
 export const removeNote = (cell, index) => {
   const log = notesOf(cell).filter((_, i) => i !== index);
   return log.length ? { ...cell, v: joinNotes(log), log } : null;
+};
+
+// Cambia il testo di una nota già scritta (Nave 19/12: «scrivi la nota, dai l'ok, puoi modificarla»).
+export const replaceNote = (cell, index, text) => {
+  const t = String(text || "").trim();
+  if (!t) return removeNote(cell, index);
+  const log = notesOf(cell).map((n, i) => (i === index ? { ...n, text: t } : n));
+  return { ...cell, v: joinNotes(log), log };
 };
 
 // Valore singolo; null toglie la risposta.

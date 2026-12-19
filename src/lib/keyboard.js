@@ -57,11 +57,34 @@ export function revealField(el) {
   if (!el?.isConnected) return;
   const box = el.closest(".sheet-body, .chat-log, .hf-page") || null;
   if (box && box.classList.contains("sheet-body")) {
-    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const f = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    // Il pulsante che invia il campo (es. «Aggiungi la nota») resta in vista sopra la tastiera (Nave 19/12),
+    // se sta subito sotto il campo e ci stanno entrambi.
+    const send = el.form?.querySelector('[type="submit"]');
+    const s = send?.getBoundingClientRect();
+    const withSend = s && s.top >= f.top && s.bottom - f.top < b.height - 28;
+    const r = withSend ? { top: f.top, bottom: s.bottom } : f;
     const bottom = b.bottom - 16, top = b.top + 12;
     if (r.bottom > bottom) box.scrollTop += r.bottom - bottom;
     else if (r.top < top) box.scrollTop -= top - r.top;
     return;
   }
   el.scrollIntoView?.({ block: "center" });
+}
+
+// Note e campi di testo libero: niente barra «Inserisci info» (compilazione automatica di iPhone) sopra la
+// tastiera (Nave 19/12). I campi che la vogliono davvero (e-mail, password) hanno già il loro autocomplete.
+export function noAutofillOnTextareas(root = document) {
+  const SEL = 'textarea, input[type="text"], input:not([type])';
+  const fix = el => { if (el.matches?.(SEL) && !el.hasAttribute("autocomplete")) el.setAttribute("autocomplete", "off"); };
+  root.querySelectorAll?.(SEL).forEach(fix);
+  const obs = new MutationObserver(list => {
+    for (const m of list) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      fix(n);
+      n.querySelectorAll?.(SEL).forEach(fix);
+    }
+  });
+  obs.observe(root.body || root, { childList: true, subtree: true });
+  return () => obs.disconnect();
 }

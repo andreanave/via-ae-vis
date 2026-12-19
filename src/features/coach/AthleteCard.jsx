@@ -5,8 +5,6 @@ import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, 
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
-import TaskList from "./TaskList.jsx";
-import DatedNotes from "./DatedNotes.jsx";
 import CheckinSummary from "../checkin/CheckinSummary.jsx";
 import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
 import NutritionPanel from "../nutrition/NutritionPanel.jsx";
@@ -31,6 +29,7 @@ import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { SoonAiButton } from "../../ui/SoonAi.jsx";
 import AthleteDashboard from "./AthleteDashboard.jsx";
 import AthleteSwitcher from "./AthleteSwitcher.jsx";
+import CoachNotesTab from "./CoachNotesTab.jsx";
 
 // Scheda dell'atleta vista dal coach, nelle stesse 4 sezioni dell'app dell'atleta (vocali 30/11 e 4/12):
 // Report (check-in, andamento, KPI), Allenamento, Nutrizione, Chat. Note, promemoria e "Cosa chiedere"
@@ -54,7 +53,6 @@ export default function AthleteCard() {
   const [athlete, setAthlete] = useState(undefined);
   const [link, setLink] = useState(null);
   const [note, setNote] = useState("");
-  const [noteState, setNoteState] = useState("idle"); // idle | saving | saved | error
   const [telegram, setTelegram] = useState("");
   const [tgSaved, setTgSaved] = useState(false);
   const savedNote = useRef("");
@@ -103,15 +101,7 @@ export default function AthleteCard() {
     return () => { active = false; };
   }, [id, link, askedSection]);
 
-  const saveNote = async () => {
-    if (readOnly || note === savedNote.current) return;
-    setNoteState("saving");
-    const { error } = await supabase.from("coach_notes")
-      .upsert({ athlete_id: id, professional_id: actor.id, body: note, updated_at: new Date().toISOString() });
-    if (error) { setNoteState("error"); return; }
-    savedNote.current = note;
-    setNoteState("saved");
-  };
+
 
   const telegramValid = !telegram || /^https:\/\/(t\.me|telegram\.me)\//.test(telegram.trim());
   const saveTelegram = async () => {
@@ -290,37 +280,10 @@ export default function AthleteCard() {
       </Sheet>
 
       {current === "note" && (
-        <div className="notes-tab">
-          <section aria-labelledby="p-tasks" className="panel">
-            <h3 id="p-tasks" className="panel-title">Promemoria</h3>
-            <TaskList professionalId={actor.id} athleteId={id} readOnly={readOnly} />
-          </section>
-
-          <section aria-labelledby="p-dated" className="panel stack" style={{ gap: "0.5rem" }}>
-            <h3 id="p-dated" className="panel-title">Note per data</h3>
-            <p className="muted hint" style={{ margin: 0 }}>Visibili solo a te, una per visita, telefonata o cosa da ricordare.</p>
-            <DatedNotes athleteId={id} professionalId={actor.id} readOnly={readOnly} />
-          </section>
-
-          <section aria-labelledby="p-note" className="panel stack" style={{ gap: "0.5rem" }}>
-            <div className="section-head">
-              <h3 id="p-note" className="panel-title">Nota generale</h3>
-              <span className="muted" role="status" style={{ fontSize: "0.85rem" }}>
-                {noteState === "saving" ? "Salvataggio…" : noteState === "saved" ? "Salvata" : noteState === "error" ? "Non salvata, riprova" : ""}
-              </span>
-            </div>
-            <p className="muted hint" style={{ margin: 0 }}>Visibile solo a te. Per scrivere all'atleta usa la chat.</p>
-            <textarea className="input" rows={6} style={{ width: "100%", padding: "0.75rem", resize: "vertical" }}
-              aria-label="Nota generale sull'atleta" value={note} readOnly={readOnly}
-              onChange={e => { setNote(e.target.value); setNoteState("idle"); }} onBlur={saveNote} />
-            {!readOnly && (
-              <button type="button" className="btn save-btn" disabled={note === savedNote.current || noteState === "saving"} onClick={saveNote}>
-                {note === savedNote.current && noteState === "saved" ? "Salvata" : "Salva la nota"}
-              </button>
-            )}
-          </section>
-
-          <section aria-labelledby="p-tg" className="panel">
+        <CoachNotesTab athleteId={id} professionalId={actor.id} readOnly={readOnly} note={savedNote.current}
+          onNoteSaved={v => { savedNote.current = v; setNote(v); }} onTaskCount={n => setCounts(c => ({ ...c, tasks: n }))}
+          telegramSlot={
+          <section aria-labelledby="p-tg" className="cn-card cn-tg">
             <h3 id="p-tg" className="panel-title">Chat Telegram per i video</h3>
             <div className={`field${telegramValid ? "" : " invalid"}`} style={{ marginBottom: 0 }}>
               <label htmlFor="tg">Link alla chat (facoltativo)</label>
@@ -337,7 +300,7 @@ export default function AthleteCard() {
               {!telegramValid && <span className="error">Il link deve iniziare con https://t.me/</span>}
             </div>
           </section>
-        </div>
+          } />
       )}
     </section>
     </div>

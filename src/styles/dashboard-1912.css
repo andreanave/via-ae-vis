@@ -247,3 +247,107 @@
 .summary, .week-detail, .day-values { min-width: 0; max-width: 100%; }
 .summary > *, .week-detail > * { min-width: 0; }
 .day-values .table-scroll { max-width: 100%; overflow-x: auto; }
+
+/* Correzioni dopo la pubblicazione (Nave 19/12, foto da iPhone) */
+/* Barra delle sezioni: piena, senza sfumatura a destra che tagliava la pillola attiva. */
+.athlete-open .subnav.ad-nav { -webkit-mask-image: none; mask-image: none; background: var(--bg); box-shadow: 0 0 0 0.5px var(--border), 0 8px 16px -10px rgb(20 20 19 / 0.35); }
+:root[data-theme="dark"] .athlete-open .subnav.ad-nav { background: var(--bg); }
+/* Tabella dei valori giorno per giorno: le voci lunghe vanno a capo, non finiscono sotto i numeri. */
+.day-values-table th[scope="row"] { white-space: normal; min-width: 8.5rem; max-width: 10.5rem; line-height: 1.3; }
+.day-values-table td { white-space: nowrap; }
+/* Promemoria: campo, data e Aggiungi in fila ordinata. */
+.tasks .task-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
+.tasks .task-add > .input:first-child { grid-column: 1 / -1; }
+.tasks .task-add .due-field { min-width: 0; }
+.tasks .task-add .due-field .input { min-height: 44px; height: 44px; padding: 0 0.75rem; line-height: 44px; -webkit-appearance: none; appearance: none; }
+.tasks .task-add > .btn { min-height: 44px; }
+.tasks .task-add .btn:disabled { opacity: 0.55; }
+.tasks .task-add > .inline-check { grid-column: 1 / -1; }
+/* Chat: le bolle non toccano più i bordi della carta. */
+.chat-v3 .chat-log { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+.chat-v3 .msg-row { box-sizing: border-box; }
+/* «Com'è andata oggi»: note senza orario, toccandole si modificano. */
+.day-note-plain .day-note-edit { flex: 1; min-width: 0; min-height: 44px; padding: 0.4rem 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.day-note-plain.editing { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* ---------- Note e promemoria del coach rifatti (Nave 19/12) */
+.cn-grid { display: grid; gap: 0.85rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .cn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cn-col { display: grid; gap: 0.85rem; min-width: 0; }
+.cn-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; padding: 1rem; border-radius: var(--radius); background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--border), 0 1px 2px rgb(20 20 19 / 0.04); min-width: 0; }
+.cn-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 36px; }
+.cn-head h3 { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
+.cn-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cn-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; font-size: 0.72rem; line-height: 22px; text-align: center; background: var(--surface-2); color: var(--text-2); font-weight: 700; }
+.cn-late { font-size: 0.74rem; font-weight: 700; color: var(--danger); }
+.cn-add { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 40px; padding: 0 0.85rem; border: 0; border-radius: 999px; flex: none;
+  font: inherit; font-size: 0.84rem; font-weight: 600; color: var(--on-accent); background: var(--accent); cursor: pointer; }
+.cn-sub { margin: -0.3rem 0 0; font-size: 0.82rem; color: var(--text-2); }
+.cn-empty { margin: 0; padding: 0.9rem; border-radius: 12px; text-align: center; font-size: 0.86rem; color: var(--text-2); background: var(--surface-2); }
+
+.cn-quick { display: flex; align-items: center; gap: 0.4rem; padding: 4px 4px 4px 0.9rem; border-radius: 999px; background: var(--surface-2); }
+.cn-quick .input { flex: 1; min-width: 0; height: 40px; min-height: 40px; padding: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 0.92rem; }
+.cn-quick-send { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; flex: none; color: var(--on-accent); background: var(--accent); cursor: pointer; }
+.cn-quick-send:disabled { opacity: 0.35; cursor: default; }
+
+.cn-tasks { margin: 0; padding: 0; list-style: none; display: grid; }
+.cn-tasks > li { border-bottom: 0.5px solid var(--border); transition: opacity 300ms ease, transform 300ms ease; }
+.cn-tasks > li:last-child { border-bottom: 0; }
+.cn-tasks > li.leaving { opacity: 0; transform: translateX(16px); }
+.cn-task { display: flex; align-items: center; gap: 0.7rem; min-height: 56px; background: var(--surface); }
+.cn-check { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0; border: 1.75px solid var(--border-strong); border-radius: 50%;
+  color: transparent; background: transparent; cursor: pointer; transition: background var(--ease), border-color var(--ease), color var(--ease); position: relative; }
+.cn-check::after { content: ""; position: absolute; inset: -10px; }
+.cn-check:hover { border-color: var(--accent); color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.cn-check.on, .cn-tasks li.leaving .cn-check { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.cn-task-main { flex: 1; min-width: 0; display: grid; gap: 0.15rem; padding: 0.5rem 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cn-task-main.static { cursor: default; }
+.cn-task-title { font-size: 0.93rem; line-height: 1.35; overflow-wrap: anywhere; }
+.cn-tasks.done .cn-task-title { color: var(--text-2); text-decoration: line-through; }
+.cn-task-meta { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.cn-tag, .cn-due { display: inline-flex; align-items: center; gap: 0.25rem; height: 22px; padding: 0 0.5rem; border-radius: 6px; font-size: 0.72rem; font-weight: 600;
+  color: var(--text-2); background: var(--surface-2); white-space: nowrap; }
+.cn-due.today { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cn-due.late { color: var(--danger); background: var(--danger-bg); }
+.cn-done-toggle { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 40px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 0.84rem; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.cn-done-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.cn-form { display: grid; gap: 0.75rem; }
+.cn-title { font-size: 1.05rem; }
+.cn-label { font-size: 0.78rem; font-weight: 600; color: var(--text-2); margin-bottom: -0.35rem; }
+.cn-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.cn-chip { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 0.85rem; border: 0; border-radius: 999px;
+  font: inherit; font-size: 0.86rem; font-weight: 500; color: var(--text); background: var(--surface-2); cursor: pointer; }
+.cn-chip[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.cn-chip:disabled { opacity: 0.4; cursor: default; }
+.cn-date input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.cn-switch { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 56px; padding: 0.5rem 0.85rem; border-radius: 12px; background: var(--surface-2); }
+.cn-switch span { display: grid; gap: 0.1rem; }
+.cn-switch strong { font-size: 0.9rem; font-weight: 600; }
+.cn-switch small { font-size: 0.76rem; color: var(--text-2); }
+.cn-actions { display: grid; gap: 0.5rem; }
+.btn.danger { color: var(--danger); }
+
+.cn-search { display: flex; align-items: center; gap: 0.5rem; height: 42px; padding: 0 0.85rem; border-radius: 12px; background: var(--surface-2); color: var(--text-2); }
+.cn-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: var(--text); outline: none; }
+.cn-month h4 { margin: 0.25rem 0 0.4rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.cn-timeline { margin: 0; padding: 0 0 0 0.25rem; list-style: none; display: grid; gap: 0.5rem; position: relative; }
+.cn-timeline::before { content: ""; position: absolute; left: 2.6rem; top: 6px; bottom: 6px; width: 1.5px; background: var(--border); }
+.cn-timeline li { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 0.5rem; align-items: start; position: relative; }
+.cn-timeline li::before { content: ""; position: absolute; left: calc(2.6rem - 3px); top: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--surface); }
+.cn-day { padding-top: 0.55rem; font-size: 0.74rem; font-weight: 600; color: var(--text-2); }
+.cn-entry { display: flex; gap: 0.5rem; align-items: flex-start; margin-left: 0.6rem; padding: 0.6rem 0.75rem; border: 0; border-radius: 12px; min-height: 44px;
+  text-align: left; font: inherit; font-size: 0.9rem; line-height: 1.45; color: var(--text); background: var(--surface-2); cursor: pointer; }
+.cn-entry span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cn-entry svg { flex: none; margin-top: 3px; color: var(--text-2); }
+
+.cn-sticky { background: color-mix(in srgb, #f3d36b 18%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #e0b028 30%, transparent); }
+.cn-state { font-size: 0.76rem; color: var(--text-2); }
+.cn-paper { width: 100%; min-height: 150px; padding: 0.25rem 0; border: 0; resize: vertical; background: transparent; font: inherit; font-size: 0.94rem; line-height: 1.6;
+  color: var(--text); outline: none; background-image: linear-gradient(to bottom, transparent calc(1.6em - 1px), color-mix(in srgb, #e0b028 22%, transparent) 1.6em); background-size: 100% 1.6em; }
+.cn-tg .panel-title { margin: 0; font-size: 1rem; }
+:root[data-theme="dark"] .cn-sticky { background: color-mix(in srgb, #e0b028 8%, var(--surface)); }
+.cn-tg .inline-save { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
+.cn-tg .inline-save .input { min-width: 0; width: 100%; }
+.cn-tg .inline-save .save-btn { min-height: 48px; padding: 0 1rem; }
