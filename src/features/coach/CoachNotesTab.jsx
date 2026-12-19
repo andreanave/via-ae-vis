@@ -32,8 +32,10 @@ function dueLabel(t, today) {
 function TaskSheet({ task, onClose, onSave, onDelete }) {
   const today = todayIso();
   const [f, setF] = useState(task);
-  useEffect(() => { setF(task); }, [task]);
-  if (!task) return <Sheet open={false} onClose={onClose} title="" />;
+  const [from, setFrom] = useState(task);
+  // Bozza allineata subito al promemoria aperto (niente render con la bozza vuota).
+  if (task !== from) { setFrom(task); setF(task); }
+  if (!task || !f) return <Sheet open={false} onClose={onClose} title="" />;
   const set = patch => setF(x => ({ ...x, ...patch }));
   const valid = f.title.trim() && (!f.repeat || f.due_on);
   return (
@@ -317,7 +319,8 @@ function GeneralNote({ athleteId, professionalId, initial, readOnly, onSaved }) 
   const [state, setState] = useState("idle");
   const saved = useRef(initial);
   const timer = useRef(null);
-  useEffect(() => { setText(initial); saved.current = initial; }, [initial]);
+  // Solo un cambio arrivato da fuori (non la conferma del nostro salvataggio) riscrive il testo.
+  useEffect(() => { if (initial !== saved.current) { setText(initial); saved.current = initial; } }, [initial]);
   const commit = async (value = text) => {
     clearTimeout(timer.current);
     if (readOnly || value === saved.current) return;
