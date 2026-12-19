@@ -191,12 +191,14 @@
 /* App installata su iPhone (19/12 pomeriggio): la pagina passa sotto la barra di stato (black-translucent).
    Una striscia ferma nel verde del marchio dietro ora e batteria (che iOS scrive in bianco), così sopra la
    fascia verde è un pezzo solo e nelle pagine chiare l'ora resta leggibile. */
-@media (display-mode: standalone) and (max-width: 899px) {
+/* Safari su iOS 26 colora la zona in alto (ora, Dynamic Island) col fondo di un elemento fisso in cima:
+   la striscia prende il colore di ciò che c'è sotto (--top-tint da src/lib/statusTint.js: verde con la fascia,
+   sfondo della pagina altrimenti). */
+@media (max-width: 899px) {
   body::before {
-    content: ""; position: fixed; z-index: 1000; top: 0; left: 0; right: 0; height: env(safe-area-inset-top);
-    background: #1c3d32; pointer-events: none;
+    content: ""; position: fixed; z-index: 1000; top: 0; left: 0; right: 0; height: max(env(safe-area-inset-top), 2px);
+    background: var(--top-tint, var(--bg)); pointer-events: none; transition: background-color 200ms;
   }
-  :root[data-theme="dark"] body::before { background: #1f4033; }
 }
 /* Telefono: la freccia accanto al titolo apriva lo stesso pannello del menu a sinistra (doppione). */
 @media (max-width: 899px) {
@@ -204,4 +206,22 @@
 }
 @media (max-width: 899px) {
   .hf-band h1.section-title.with-burger { font-size: clamp(1.45rem, 6.6vw, 1.75rem); }
+}
+
+/* Spunte di «Da fare oggi»: il cerchio pieno resta grande come quello vuoto (il pulsante è più largo per il dito). */
+button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px, transparent 13px); border: 0; color: var(--on-accent); }
+/* Foglio Integrazione del coach: i campi restano dentro la scheda. */
+.supp-edit { grid-template-columns: minmax(0, 1fr); }
+.supp-edit > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.supp-edit .input, .supp-edit select { width: 100%; box-sizing: border-box; }
+.supp-edit .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.supp-edit .seg .seg-btn { min-width: 0; padding: 0 0.4rem; font-size: 0.85rem; white-space: normal; line-height: 1.15; }
+/* «…» del piano nella fascia: stesso cerchio di menu e campanella. */
+.hf-band .hf-actions .icon-btn.on-band { width: 44px; height: 44px; border-radius: 50%; border: 0; box-shadow: none;
+  background: color-mix(in srgb, var(--on-accent) 16%, transparent); color: var(--on-accent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="dark"] .hf-band .hf-actions .icon-btn.on-band { background: rgb(238 241 236 / 0.14); color: #eef1ec; }
+/* App installata: ora e batteria sono bianche (black-translucent), quindi la striscia resta sempre verde. */
+@media (display-mode: standalone) and (max-width: 899px) {
+  body::before { background: #1c3d32; }
+  :root[data-theme="dark"] body::before { background: #1f4033; }
 }

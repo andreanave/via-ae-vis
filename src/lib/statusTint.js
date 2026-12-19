@@ -44,7 +44,7 @@ export function tintStatusBar() {
   const apply = () => {
     frame = 0;
     const c = toHex(topColor());
-    if (c && c !== last) { last = c; meta().setAttribute("content", c); }
+    if (c && c !== last) { last = c; meta().setAttribute("content", c); document.documentElement.style.setProperty("--top-tint", c); }
   };
   const later = () => { if (!frame) frame = requestAnimationFrame(apply); };
   document.addEventListener("scroll", later, { capture: true, passive: true });
