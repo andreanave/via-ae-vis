@@ -5,7 +5,7 @@ import { formatQty } from "../../lib/fiber/planDay.js";
 import { WEEKDAY_SHORT } from "./PlanView.jsx";
 
 const UNITS = ["capsula", "compressa", "misurino", "g", "ml", "gocce", "bustina", "cucchiaino", "porzione"];
-const SCHEDULES = [["daily", "Tutti i giorni"], ["alternate", "A giorni alterni"], ["weekdays", "Giorni scelti"]];
+const SCHEDULES = [["daily", "Tutti i giorni"], ["alternate", "Alterni"], ["weekdays", "Giorni scelti"]];
 
 const scheduleText = s => (s.schedule === "alternate" ? "a giorni alterni"
   : s.schedule === "weekdays" && s.weekdays?.length ? s.weekdays.map(n => WEEKDAY_SHORT[n - 1]).join(", ") : "tutti i giorni");
