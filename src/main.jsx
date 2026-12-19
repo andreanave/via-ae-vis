@@ -57,6 +57,7 @@ import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
 import { sharedImport } from "./lib/recipeImport.js";
+import { tintStatusBar } from "./lib/statusTint.js";
 import { noAutofillOnTextareas, watchKeyboard } from "./lib/keyboard.js";
 import { setupInnerScroll } from "./lib/scroller.js";
 
@@ -77,6 +78,7 @@ applyTheme(loadThemePreference());
 setupInnerScroll();
 noAutofillOnTextareas();
 watchKeyboard();
+tintStatusBar();
 
 // Aggiornamenti: sul telefono l'app installata riprende da dove era e non ricarica mai la pagina,
 // quindi la nuova versione si cerca anche al ritorno in primo piano e ogni 30 minuti.
