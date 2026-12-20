@@ -272,7 +272,7 @@ button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px
 .gym .gym-step.gym-step-add { border-style: dashed; color: var(--accent); }
 .gym .add-set-row:has(.bonus-remove) { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .gym .add-set-row:has(.bonus-remove) .add-set { flex: 1 1 0; width: auto; min-width: 0; }
-.gym .add-set-row .bonus-remove { flex: 1.4 1 0; color: var(--danger, #b3261e); }
+.gym .add-set-row .bonus-remove { color: var(--danger, #b3261e); }
 
 /* Esercizi unilaterali (Nave 19/12 sera): arto debole e forte, recupero tra i due arti, avvisi. */
 .gym .limb-card { display: grid; gap: 0.6rem; padding: 0.9rem 1rem; border-radius: 18px; background: var(--surface-2, rgba(20, 20, 19, 0.04)); margin-block: 0.75rem; }
@@ -301,3 +301,16 @@ button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px
    pagina e barra in basso si allungano fino al fondo vero (--vp-gap da src/lib/keyboard.js, 0 quando va tutto bene). */
 html.vp-stuck.inner-scroll .shell { bottom: calc(-1 * var(--vp-gap, 0px)); }
 html.vp-stuck .tabbar { bottom: calc(10px + env(safe-area-inset-bottom) - var(--vp-gap, 0px)); }
+/* Fila degli esercizi (Nave 20/12): il bordo dell'esercizio attivo non si taglia a sinistra e il «+» sta accanto. */
+ol.gym-steps { justify-content: flex-start; padding: 2px 2px 0.35rem; margin-inline: -2px; }
+/* Bonus: «Togli esercizio» su una riga sua, così la scritta non esce dal pulsante. */
+.gym .add-set-row:has(.bonus-remove) .bonus-remove { flex: 1 1 100%; }
+
+/* App installata su iPhone, iOS 26 (Nave 20/12): con la barra di stato trasparente iOS dà alla pagina una finestra
+   più corta dello schermo (della barra di stato, bug WebKit 301108) finché la pagina è più bassa dello schermo; i
+   fissi come .shell e la barra in basso si fermano lì e sotto resta una fascia vuota. Con la pagina alta quanto lo
+   schermo iOS dà la finestra intera. Il min() evita di far scorrere la pagina dove la barra di stato non è trasparente. */
+@media (display-mode: standalone) {
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+  html.inner-scroll:has(.shell) { height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+}

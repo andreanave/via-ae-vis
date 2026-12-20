@@ -61,13 +61,16 @@ export default function WorkoutLog() {
       setEntry({ workout: w, sets: Object.fromEntries((sets || []).map(s => [s.id, s])) });
     })().catch(() => {
       // Senza rete: la copia del registro sul telefono.
-      const w = (data.workouts || []).find(x => x.id === workoutId);
+      const w = [...(data.workouts || []), ...(data.bonusWorkouts || [])].find(x => x.id === workoutId);
       setEntry(w ? { workout: w, sets: Object.fromEntries(data.sets.filter(s => s.workout_id === workoutId).map(s => [s.id, s])) } : null);
     });
   }, [workoutId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const session = useMemo(() => data.program?.sessions.find(s => s.id === entry?.workout?.session_id), [data.program, entry]);
+  // Allenamento bonus: nessuna seduta della scheda, l'ordine è quello in cui l'atleta ha scelto gli esercizi.
+  const session = useMemo(() => (entry?.workout?.bonus
+    ? { exercises: (entry.workout.exercise_notes?._bonus || []).map(it => ({ id: it.name })) }
+    : data.program?.sessions.find(s => s.id === entry?.workout?.session_id)), [data.program, entry]);
   const groups = useMemo(() => logGroups(entry?.sets, session), [entry, session]);
   // Esercizi a corpo libero con resistenza nella scheda: si scrive la resistenza anche se nella serie manca.
   const resistanceEx = useMemo(() => new Set((session?.exercises || []).filter(e => e.bodyweight && e.resistance).map(e => e.id)), [session]);
@@ -76,7 +79,7 @@ export default function WorkoutLog() {
   if (entry === null) return <div className="notice">Seduta non trovata. <Link to="/allenamento">Torna all'allenamento</Link></div>;
   const w = entry.workout;
   if (w.status === "in_progress") {
-    return <div className="notice">Questa seduta è ancora aperta. <Link to={`/allenamento/seduta/${w.id}`}>Riprendila</Link></div>;
+    return <div className="notice">Questa seduta è ancora aperta. <Link to={`/allenamento/${w.bonus ? "bonus" : "seduta"}/${w.id}`}>Riprendila</Link></div>;
   }
 
   // Una correzione mette la seduta nella coda del telefono (se non c'è già) e la invia poco dopo.
