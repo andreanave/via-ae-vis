@@ -296,3 +296,8 @@ button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px
   :root:not([data-theme="light"]) .gym .limb-warn.match { color: #f2c46b; }
   :root:not([data-theme="light"]) .gym .limb-warn.rest { color: #f7a07a; }
 }
+
+/* App installata su iPhone (Nave 20/12): se dopo la tastiera iOS lascia la finestra più bassa dello schermo,
+   pagina e barra in basso si allungano fino al fondo vero (--vp-gap da src/lib/keyboard.js, 0 quando va tutto bene). */
+html.vp-stuck.inner-scroll .shell { bottom: calc(-1 * var(--vp-gap, 0px)); }
+html.vp-stuck .tabbar { bottom: calc(10px + env(safe-area-inset-bottom) - var(--vp-gap, 0px)); }

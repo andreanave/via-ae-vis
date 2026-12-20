@@ -42,6 +42,41 @@ export function watchKeyboard() {
   };
   const later = () => { if (!raf) raf = requestAnimationFrame(measure); };
 
+  // App installata su iPhone (Nave 20/12): dopo la prima tastiera iOS a volte resta con la finestra più bassa
+  // (innerHeight non torna su): la barra in basso sale e sotto resta una fascia vuota. Chiusa la tastiera si
+  // confronta l'altezza con la più alta vista nello stesso verso; se manca, si fa ricalcolare la
+  // pagina nascondendola e mostrandola in uno stesso istante. Se non basta, --vp-gap sposta barra e pagina giù.
+  const standalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const best = { portrait: 0, landscape: 0 };
+  const side = () => (window.innerWidth > window.innerHeight ? "landscape" : "portrait");
+  const expected = () => best[side()];
+  const gap = () => Math.max(0, Math.round(expected() - window.innerHeight));
+  const setGap = () => {
+    const g = !isTypingField(document.activeElement) && gap() > 4 ? gap() : 0;
+    root.style.setProperty("--vp-gap", `${g}px`);
+    root.classList.toggle("vp-stuck", g > 0);
+  };
+  const heal = (tries = 2) => {
+    if (!standalone || !touch || isTypingField(document.activeElement)) return;
+    if (gap() <= 4) { setGap(); return; }
+    const shell = document.querySelector(".shell");
+    const y = shell?.scrollTop || 0;
+    document.body.style.display = "none";
+    void document.body.offsetHeight;
+    document.body.style.display = "";
+    if (shell) shell.scrollTop = y;
+    measure();
+    if (tries > 1 && gap() > 4) setTimeout(() => heal(tries - 1), 300);
+    else setGap();
+  };
+  const note = () => { const h = window.innerHeight; if (!isTypingField(document.activeElement) && h > best[side()]) best[side()] = h; };
+  if (standalone && touch) {
+    note();
+    window.addEventListener("resize", () => { note(); setGap(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => heal(), 200); });
+    window.addEventListener("orientationchange", () => setTimeout(() => { note(); setGap(); }, 400));
+  }
+
   vv?.addEventListener("resize", later);
   vv?.addEventListener("scroll", later);
   window.addEventListener("resize", later);
@@ -53,8 +88,10 @@ export function watchKeyboard() {
       // iPhone: chiusa la tastiera la pagina a volte resta spostata in su ("la schermata rimane storta").
       if (touch && !isTypingField(document.activeElement) && root.classList.contains("page-locked")) window.scrollTo(0, 0);
     }, 120);
+    if (standalone && touch) setTimeout(() => heal(), 450);
   });
   measure();
+  if (standalone && touch) setTimeout(() => heal(), 600);
 }
 
 // Porta il campo in uso a metà della parte visibile, dentro il contenitore che scorre (foglio, chat).
