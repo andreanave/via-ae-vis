@@ -13,7 +13,9 @@ export function foodDayState({ day, today, content, overrides = [], logs = [], t
   const mine = logs.filter(l => l.day === day);
   const skipped = mine.filter(l => l.kind === "meal" && l.status === "skipped").length;
   if (day > today) return { food: "todo", planned, skipped, done: 0 };
-  if (day < today) return { food: skipped ? (skipped >= planned ? "skip" : "half") : "full", planned, skipped, done: planned - skipped };
+  // Un pasto lasciato «non ancora fatto» (spunta tolta e mai rimessa) non conta come mangiato.
+  const open = mine.filter(l => l.kind === "meal" && l.status === "open").length;
+  if (day < today) return { food: skipped ? (skipped >= planned ? "skip" : "half") : open ? "half" : "full", planned, skipped, done: Math.max(0, planned - skipped - open) };
   const meals = buildDay({ content, date: now, now, times, logs: mine, overrides }).items.filter(i => i.kind === "meal");
   const done = meals.filter(i => i.done).length;
   const total = meals.length || planned;

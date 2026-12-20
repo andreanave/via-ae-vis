@@ -154,7 +154,7 @@ export async function loadExportData({ athleteIds, sections, from = null, to = n
 const STATUS_WORKOUT = { done: "Fatta", skipped: "Saltata", in_progress: "In corso" };
 const STATUS_PROGRAM = { active: "Attiva", archived: "Archiviata", draft: "Bozza" };
 const STATUS_PLAN = { active: "Attivo", archived: "Archiviato", draft: "Bozza" };
-const STATUS_MEAL = { done: "Fatto", skipped: "Saltato" };
+const STATUS_MEAL = { done: "Fatto", skipped: "Saltato", open: "Non segnato come fatto" };
 const DAY_SHORT = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
 const HEALTH_LABELS = { steps: "Passi", weight: "Peso (kg)", sleep_hours: "Sonno (ore)", resting_hr: "Battito a riposo", hrv: "HRV", active_kcal: "Calorie attive" };
 const COMMENT_KIND = { comment: "Commento", question: "Domanda", answer: "Risposta" };

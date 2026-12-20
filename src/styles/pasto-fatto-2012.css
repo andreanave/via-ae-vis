@@ -1,0 +1,13 @@
+/* Pasto: il pulsante «Fatto» segna e toglie la spunta e non si sposta più (Nave 20/12).
+   Prima, una volta fatto, diventava un'etichetta: le azioni risalivano nella riga in alto e si accavallavano
+   alla data. Ora è sempre lo stesso pulsante, a larghezza fissa, accanto al titolo. */
+.meal-page .hf-band .hf-title-row { flex-wrap: nowrap; align-items: center; gap: 0.75rem; }
+.meal-page .hf-band .hf-title-row h1 { flex: 1; min-width: 0; }
+.meal-page .hf-band .hf-actions,
+.content.athlete-content:has(> .home-profile) .meal-page .hf-band .hf-actions:has(> .btn:not(.icon-btn)) {
+  position: static; height: auto; margin: 0; flex: none; flex-wrap: nowrap; }
+.meal-page .meal-done-btn { min-width: 6.75rem; min-height: 44px; justify-content: center; padding: 0 0.95rem;
+  transition: background-color 160ms, color 160ms; }
+/* Spunta tolta / non ancora: pulsante pieno chiaro da toccare. Spuntato: velato, con la spunta. */
+.meal-page .meal-done-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--on-accent) 16%, transparent); color: var(--on-accent); }
+:root[data-theme="dark"] .meal-page .meal-done-btn[aria-pressed="true"] { background: rgb(238 241 236 / 0.14); color: #eef1ec; }

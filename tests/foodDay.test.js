@@ -28,4 +28,11 @@ describe("pasti nella dashboard (Nave 10/12)", () => {
   it("i giorni passati sono come da piano salvo i saltati", () => {
     expect(foodDayState({ day: "2026-12-09", today: DAY, content, logs: [] }).food).toBe("full");
   });
+
+  it("spunta tolta («non ancora fatto»): non conta nemmeno passato l'orario, poi si rispunta (Nave 20/12)", () => {
+    const open = [log("c", { status: "open" })];
+    expect(foodDayState({ day: DAY, today: DAY, content, logs: open, now: at("23:30") })).toMatchObject({ food: "half", done: 2 });
+    expect(foodDayState({ day: DAY, today: DAY, content, logs: [log("c")], now: at("23:30") })).toMatchObject({ food: "full", done: 3 });
+    expect(foodDayState({ day: "2026-12-09", today: DAY, content, logs: [{ ...open[0], day: "2026-12-09" }] })).toMatchObject({ food: "half", done: 2 });
+  });
 });

@@ -233,8 +233,9 @@ export function buildDay({ content = null, date = new Date(), now = date, times:
     items.push({
       id: `meal:${meal.key}`, kind: "meal", time, title: meal.name,
       detail: (eaten !== meal ? `Dal giorno ${log.choices[OTHER_DAY]}: ` : "") + mealSummary(eaten, log?.choices), macros,
-      // Il pasto si dà per fatto: passato il suo orario conta come mangiato, a meno che l'atleta lo segni saltato.
-      done: log?.status !== "skipped" && (log?.status === "done" || toMinutes(time) <= nowMin), skipped: log?.status === "skipped",
+      // Il pasto si dà per fatto: passato il suo orario conta come mangiato, a meno che l'atleta lo segni saltato
+      // o tolga la spunta («open», non ancora fatto: Nave 20/12). Con una riga del diario vale la riga.
+      done: log ? log.status === "done" : toMinutes(time) <= nowMin, skipped: log?.status === "skipped", open: log?.status === "open",
       edited: Boolean(log && (log.note || Object.keys(log.choices || {}).length)), note: log?.note || "",
       logged: Boolean(log), // con una riga nel diario il pasto è registrato, altrimenti solo presunto dall'orario
       to: `/alimentazione/pasto/${encodeURIComponent(meal.key)}`, meal,
