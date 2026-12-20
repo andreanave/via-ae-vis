@@ -20,7 +20,9 @@ export const CHECKIN_FIELDS = [
   { key: "fatigue", label: "Stanchezza", type: "scale", min: 1, max: 10, lowLabel: "Nessuna", highLabel: "Esausto", agg: "avg", group: "day", moments: ["evening", "weekly"] },
   { key: "hunger", label: "Fame", type: "scale", min: 1, max: 10, lowLabel: "Nessuna", highLabel: "Fortissima", agg: "avg", group: "day", moments: ["evening", "weekly"] },
   { key: "food_focus", label: "Food focus", hint: "Quanto il pensiero del cibo ti ha occupato la testa", type: "scale", min: 1, max: 10, lowLabel: "Mai", highLabel: "Sempre", agg: "avg", group: "day", moments: ["evening", "weekly"] },
-  { key: "training_enjoyment", label: "Piacere di allenarsi", type: "scale", min: 1, max: 10, lowLabel: "Nessuno", highLabel: "Moltissimo", agg: "avg", group: "day", moments: ["evening", "weekly"] },
+  // days: "training" = solo nei giorni con la seduta (fatta, in corso o prevista), "rest" = solo nei giorni senza (Nave 20/12:
+// nei giorni di riposo il check-out chiedeva il piacere di allenarsi).
+  { key: "training_enjoyment", label: "Piacere di allenarsi", type: "scale", min: 1, max: 10, lowLabel: "Nessuno", highLabel: "Moltissimo", agg: "avg", group: "day", days: "training", moments: ["evening", "weekly"] },
   { key: "libido", label: "Libido", type: "scale", min: 1, max: 10, lowLabel: "Assente", highLabel: "Altissima", agg: "avg", group: "day", moments: ["evening", "weekly"] },
   { key: "neat", label: "Attività fisica non sportiva", type: "text", agg: "none", group: "day", moments: ["evening", "weekly"] },
   { key: "cycle", label: "Ciclo mestruale", type: "choice", options: { start: "Inizio ciclo", during: "Ciclo in corso", end: "Fine ciclo" }, agg: "none", group: "cycle", moments: ["morning", "evening", "weekly"] },
@@ -47,9 +49,17 @@ export const CUSTOM_KINDS = {
   scale: { label: "Da 1 a 10" },
   yesno: { label: "Sì o no" },
 };
+// In quali giorni il coach chiede la sua domanda (Nave 20/12).
+export const DAY_KINDS = { all: "Ogni giorno", training: "Solo giorni di allenamento", rest: "Solo giorni di riposo" };
+// La voce va chiesta in un giorno con (true) o senza (false) allenamento? Con null (non si sa ancora) si chiede.
+export const askedOn = (field, training) => {
+  const days = field?.days || "all";
+  if (days === "all" || training === null || training === undefined) return true;
+  return days === "training" ? training : !training;
+};
 export const customKey = () => `c_${Math.random().toString(36).slice(2, 9)}`;
 export function customToField(c) {
-  const base = { key: c.key, label: (c.label || "Domanda").slice(0, 80), group: "custom", custom: true, kind: c.kind, moments: c.moments?.length ? c.moments : ["evening", "weekly"] };
+  const base = { key: c.key, label: (c.label || "Domanda").slice(0, 80), group: "custom", custom: true, kind: c.kind, days: DAY_KINDS[c.days] ? c.days : "all", moments: c.moments?.length ? c.moments : ["evening", "weekly"] };
   switch (c.kind) {
     case "number": return { ...base, type: "number", unit: c.unit || "", step: 0.1, min: 0, max: 100000, agg: "avg" };
     case "duration": return { ...base, type: "number", format: "duration", unit: "h", step: 0.25, min: 0, max: 24, agg: "avg" };
@@ -62,6 +72,7 @@ export function customToField(c) {
 const cleanCustom = list => (Array.isArray(list) ? list : [])
   .filter(c => c && /^c_[a-z0-9]{3,12}$/.test(c.key) && CUSTOM_KINDS[c.kind])
   .map(c => ({ key: c.key, label: String(c.label || "").trim().slice(0, 80) || "Domanda", kind: c.kind, unit: c.kind === "number" ? String(c.unit || "").slice(0, 16) : undefined,
+    days: DAY_KINDS[c.days] && c.days !== "all" ? c.days : undefined,
     moments: ["morning", "evening", "weekly"].filter(m => (c.moments || []).includes(m)) }));
 export function registerCustom(list) {
   for (const c of cleanCustom(list)) FIELD_BY_KEY[c.key] = customToField(c);

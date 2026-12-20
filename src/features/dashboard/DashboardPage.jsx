@@ -9,7 +9,7 @@ import { addDays, weekEndFor } from "../../lib/checkinMath.js";
 import { dayProgress } from "../../lib/dayReport.js";
 import { dailyPoints, weeklySeries, workoutsPerWeek } from "../../lib/progress.js";
 import { foodDayState } from "../../lib/foodDay.js";
-import { upcomingDays } from "../../lib/trainingRotation.js";
+import { trainingOn, upcomingDays } from "../../lib/trainingRotation.js";
 import { loadDueWeekly, loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, loadMealLogs } from "../nutrition/mealLogApi.js";
@@ -75,7 +75,8 @@ export default function DashboardPage() {
       const { food, planned, skipped, done } = foodDayState({ day, today, content: plan?.content, overrides, logs, times });
       // Check-in: mattino e sera con le voci obbligatorie.
       const r = entries.filter(e => e.day === day);
-      const m = config ? dayProgress(config, r, "morning") : null, e = config ? dayProgress(config, r, "evening") : null;
+      const td = trainingOn(day, training);
+      const m = config ? dayProgress(config, r, "morning", td) : null, e = config ? dayProgress(config, r, "evening", td) : null;
       const parts = [m, e].filter(p => p && p.total > 0);
       const okParts = parts.filter(p => p.done).length;
       const check = !parts.length ? "none" : okParts === parts.length ? "full" : okParts ? "half" : future || day === today ? "todo" : "skip";
@@ -99,7 +100,7 @@ export default function DashboardPage() {
       rawWeight: dailyPoints(entries, "weight").filter(p => p.day >= addDays(today, -7 * WEEKS)).map(p => ({ x: p.day, value: p.value })),
       hasTraining: !!program, hasFood: !!plan?.content, hasCheck: !!config,
     };
-  }, [data, training.program, training.workouts, training.overrides]);
+  }, [data, training.program, training.workouts, training.overrides, training.loading]);
 
   const head = <Band eyebrow={data?.start ? `Settimana ${shortDay(data.start)} – ${shortDay(addDays(data.start, 6))}` : "La tua settimana"} title="Dashboard" />;
   if (!data) return <section className="hf-page dash-page">{head}<div className="hf-cards"><div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div></div></section>;

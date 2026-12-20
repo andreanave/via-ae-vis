@@ -4,17 +4,22 @@
 // - Voci a parole (note): si aggiungono più volte, ognuna con la sua ora.
 // I dati restano nelle righe di daily_entries (mattino/sera), così medie, settimanale e coach non cambiano:
 // ogni voce si salva nella riga del momento in cui il coach l'ha messa.
-import { FIELD_BY_KEY, bristolList, formatDuration } from "./checkinFields.js";
+import { FIELD_BY_KEY, askedOn, bristolList, formatDuration } from "./checkinFields.js";
 import { dailyKeys } from "./reportWeek.js";
 
 export const isMulti = field => field?.type === "text";
 
 // Voci del giorno, con il momento (riga) in cui si salvano.
 // Le evacuazioni al giorno si contano dalle schede di Bristol: se c'è Bristol, la voce col numero non si chiede.
-export const dayFields = config => {
+// day.training (Nave 20/12): true = giorno con la seduta, false = riposo o seduta saltata, null = non si sa.
+// Le voci che non c'entrano con quel giorno (il piacere di allenarsi a riposo) non si chiedono e non servono
+// per dare il momento per fatto; se però hanno già una risposta restano, per non nascondere un dato scritto.
+export const dayFields = (config, day = {}) => {
   const keys = dailyKeys(config);
+  const rows = day.rows || [];
   return keys
     .filter(key => !(key === "bowel_frequency" && keys.includes("bristol")))
+    .filter(key => askedOn(FIELD_BY_KEY[key], day.training) || rows.some(r => present(r.values?.[key]?.v) || isSkipped(r.values?.[key])))
     .map(key => ({
       key,
       field: FIELD_BY_KEY[key],
@@ -93,8 +98,8 @@ export const nextRowValues = (rowValues, key, cell) => {
 
 // Quante voci obbligatorie hanno una risposta: per i giorni della settimana (percentuale) e per il riepilogo.
 // moment: solo quelle del mattino o della fine giornata. done = tutte le obbligatorie compilate.
-export const dayProgress = (config, rows, moment = null) => {
-  const fields = dayFields(config).filter(f => !f.optional && (!moment || f.moment === moment));
+export const dayProgress = (config, rows, moment = null, training = null) => {
+  const fields = dayFields(config, { training, rows }).filter(f => !f.optional && (!moment || f.moment === moment));
   const answered = fields.filter(f => answeredCell(cellOf(rows, f.key, f.moment))).length;
   return { answered, total: fields.length, pct: fields.length ? Math.round((answered / fields.length) * 100) : 0,
     done: fields.length > 0 && answered === fields.length };
