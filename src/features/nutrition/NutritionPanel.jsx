@@ -9,7 +9,7 @@ import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
 import { countCoachAlternatives } from "../../lib/planEdit.js";
 import { SoonAiButton } from "../../ui/SoonAi.jsx";
-import { activatePlan, deleteDraft, duplicatePlan, listPlans, pdfUrl, quickVersion, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
+import { activatePlanKeepingAge, deleteDraft, duplicatePlan, listPlans, pdfUrl, quickVersion, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
 import SupplementsEditor from "./SupplementsEditor.jsx";
 import { setSupplements } from "../../lib/planEdit.js";
 import { loadRecipes } from "../kitchen/recipeApi.js";
@@ -65,7 +65,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
 
   const save = activate => run(async () => {
     const saved = await saveDraft({ athleteId, actorId, ...draft, existing: plans || [] });
-    if (activate) await activatePlan(saved.id);
+    if (activate) await activatePlanKeepingAge(saved, plans?.find(p => p.status === "active"));
     setDraft(null);
     setOpenId(saved.id);
   });
@@ -171,7 +171,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
                     </button>
                   )}
                   {!readOnly && p.status === "draft" && (
-                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlan(p.id)).then(ok => ok && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
+                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlanKeepingAge(p, activeNow)).then(ok => ok && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
                   )}
                   {/* Bozze e piani archiviati si eliminano (Nave 13/12), con conferma al secondo tocco. */}
                   {!readOnly && p.status !== "active" && (confirmDel === p.id ? (

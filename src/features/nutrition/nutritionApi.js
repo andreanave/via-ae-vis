@@ -1,7 +1,7 @@
 import { saveRow } from "../../lib/saveRow.js";
 import { supabase } from "../../lib/supabase.js";
 import { todayIso } from "../../lib/format.js";
-import { carryDietAge } from "../../lib/planAge.js";
+import { carryDietAge, sameDiet } from "../../lib/planAge.js";
 import { extractPdfPages } from "../../lib/fiber/pdfLines.js";
 import { parseFiberPlan, splitPairedGroups } from "../../lib/fiber/parseFiber.js";
 
@@ -62,6 +62,15 @@ export const saveDraft = async ({ athleteId, actorId, plan, file, title, validFr
 export const activatePlan = async planId => {
   const { error } = await supabase.rpc("activate_nutrition_plan", { plan: planId });
   if (error) throw error;
+};
+
+// Attiva una bozza (Nave 20/12): se rispetto alla dieta attiva cambiano solo gli integratori, prima di attivarla
+// le passa la data di partenza della dieta e annota il piccolo cambio, come la modifica rapida.
+export const activatePlanKeepingAge = async (plan, active) => {
+  if (active && active.id !== plan.id && sameDiet(active.content, plan.content)) {
+    await savePlanContent(plan.id, carryDietAge(active, plan.content, { on: todayIso(), note: plan.content?.editNote || "Integrazione cambiata" }));
+  }
+  await activatePlan(plan.id);
 };
 
 // Una versione modificata dal coach condivide il PDF della versione da cui nasce: il file si cancella
