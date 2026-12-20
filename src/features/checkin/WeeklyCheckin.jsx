@@ -292,7 +292,7 @@ export default function WeeklyCheckin() {
         </div>
       )}
     </form>
-    {weekly?.id && <WeekComments weeklyId={weekly.id} athleteId={actor.id} />}
+    {weekEnd && <WeekComments weekEnd={weekEnd} athleteId={actor.id} />}
     </div>
   );
 }

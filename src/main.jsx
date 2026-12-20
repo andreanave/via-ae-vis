@@ -53,6 +53,7 @@ import "./styles/pasto-fatto-2012.css";
 // Chat in stile WhatsApp/Telegram (Nave 19/12).
 import "./styles/chat-1912.css";
 import "./styles/dashboard-1912.css";
+import "./styles/report-2012.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
