@@ -70,3 +70,15 @@ describe("piccoli cambi di integrazione", () => {
     expect(dietAgeOf({ valid_from: "2026-12-20", diet_since: "2026-11-01", minor_changes: [{ on: "2026-12-20", note: "Integrazione cambiata" }] }, "2026-12-20").since).toBe("2026-11-01");
   });
 });
+
+describe("bozza copiata da una versione con piccolo cambio", () => {
+  it("se la dieta cambia, la data ereditata e gli appunti spariscono", () => {
+    const old = { dayTypes: [{ code: "A" }], dietSince: "2026-10-01", minorChanges: [{ on: "2026-12-20", note: "Integrazione cambiata" }] };
+    const active = { valid_from: "2026-12-20", content: old };
+    const draft = { ...old, dayTypes: [{ code: "B" }] };
+    const next = carryDietAge(active, draft, { on: "2026-12-21" });
+    expect(next.dietSince).toBeUndefined();
+    expect(next.minorChanges).toBeUndefined();
+    expect(carryDietAge(null, old).dietSince).toBeUndefined();
+  });
+});

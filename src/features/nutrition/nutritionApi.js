@@ -1,7 +1,7 @@
 import { saveRow } from "../../lib/saveRow.js";
 import { supabase } from "../../lib/supabase.js";
 import { todayIso } from "../../lib/format.js";
-import { carryDietAge, sameDiet } from "../../lib/planAge.js";
+import { carryDietAge } from "../../lib/planAge.js";
 import { extractPdfPages } from "../../lib/fiber/pdfLines.js";
 import { parseFiberPlan, splitPairedGroups } from "../../lib/fiber/parseFiber.js";
 
@@ -66,10 +66,12 @@ export const activatePlan = async planId => {
 
 // Attiva una bozza (Nave 20/12): se rispetto alla dieta attiva cambiano solo gli integratori, prima di attivarla
 // le passa la data di partenza della dieta e annota il piccolo cambio, come la modifica rapida.
+// Una bozza copiata da una versione nata da un piccolo cambio si porta dietro dietSince/minorChanges: se la dieta
+// è cambiata li togliamo, così il contatore riparte.
 export const activatePlanKeepingAge = async (plan, active) => {
-  if (active && active.id !== plan.id && sameDiet(active.content, plan.content)) {
-    await savePlanContent(plan.id, carryDietAge(active, plan.content, { on: todayIso(), note: plan.content?.editNote || "Integrazione cambiata" }));
-  }
+  const base = active && active.id !== plan.id ? active : null;
+  const next = carryDietAge(base, plan.content || {}, { on: todayIso(), note: plan.content?.editNote || "Integrazione cambiata" });
+  if (JSON.stringify(plan.content || {}) !== JSON.stringify(next)) await savePlanContent(plan.id, next);
   await activatePlan(plan.id);
 };
 
