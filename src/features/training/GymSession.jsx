@@ -18,7 +18,7 @@ import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
-import { ArrowLeft, ArrowRight, ArrowUp, Check, History, Info, Pencil, PlayCircle, Plus, Trash2, Video, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, History, Info, Pencil, PlayCircle, Plus, Timer, Trash2, Video, X } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
 import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
 import { blockMethod, methodById } from "../../lib/trainingMethods.js";
@@ -245,18 +245,6 @@ export default function GymSession() {
     scheduleSync();
   };
 
-  // Riscaldamento effettivo: valori e conferma per riga, salvati nella seduta (non contano come serie allenanti).
-  const saveWarmup = (exId, k, patch, ramp) => {
-    if (readOnly) return;
-    const all = { ...(outbox.get(workoutId)?.workout?.warmups || {}) };
-    const rows = ramp.map((r, j) => ({ load: r.load, reps: r.reps, ...(all[exId]?.[j] || {}) }));
-    rows[k] = { ...rows[k], ...patch };
-    all[exId] = rows;
-    outbox.putWorkout({ id: workoutId, warmups: all });
-    refresh();
-    scheduleSync();
-  };
-
   const doneCount = Object.values(entry.sets).filter(s => !s.deleted && s.done_at).length;
   const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0)
     + Object.values(entry.sets).filter(s => !s.deleted && s.extra).length;
@@ -422,46 +410,25 @@ export default function GymSession() {
 
                 <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.assisting} />
 
-                {ex.warmup_sets > 0 && !ex.bodyweight && (() => {
-                  // Carico allenante: quello scritto nella prima serie, altrimenti quello proposto dall'ultima seduta.
+                {ex.warmup_sets > 0 && (() => {
+                  // Riscaldamento (Nave 19/12): solo un'indicazione del coach, il minimo di serie da fare. Non si registra:
+                  // se quel giorno ne serve una in più, la si fa e basta. I carichi sono un esempio dalla prima serie allenante.
                   const first = findSet(ex, 0);
-                  const work = first?.load ?? propose(ex, 0, prev).load;
-                  const saved = w.warmups?.[ex.id] || [];
-                  const ramp = warmupSets(work, ex.warmup_sets);
-                  // Righe già toccate o confermate restano come le ha lasciate l'atleta, anche se il carico allenante cambia.
-                  const rows = Array.from({ length: Math.max(ramp.length, saved.length) }, (_, k) => ({ ...(ramp[k] || {}), ...(saved[k] || {}) }))
-                    .filter(r => r.load != null || r.reps != null);
+                  const work = ex.bodyweight ? null : first?.load ?? propose(ex, 0, prev).load;
+                  const ramp = work ? warmupSets(work, ex.warmup_sets) : [];
+                  const warmRest = ex.rest_seconds ? Math.round(ex.rest_seconds / 2 / 15) * 15 || 15 : 0;
                   return (
-                    <div className="warmup" aria-label="Riscaldamento">
-                      <span className="eyebrow">Riscaldamento{work ? ` · da ${num(work)} kg` : ""}</span>
-                      {rows.length ? (
-                        <div className="set-table warmup-table" role="group" aria-label={`Riscaldamento di ${ex.name}`}>
-                          {rows.map((r, k) => {
-                            const done = Boolean(r.done_at);
-                            const proposed = !saved[k];
-                            return (
-                              <div key={k} className={`set${done ? " done" : ""}`}>
-                                <div className="set-row warmup-row">
-                                  <span className="num set-n" aria-hidden="true">R{k + 1}</span>
-                                  <input className={`input gym-input${proposed ? " suggested" : ""}`} inputMode="decimal" readOnly={readOnly}
-                                    aria-label={`Carico riscaldamento ${k + 1} in kg${proposed ? ", proposto" : ""}`}
-                                    placeholder={proposed ? num(r.load) : ""} value={proposed ? "" : saved[k]?.loadText ?? num(r.load)} onFocus={e => e.target.select()}
-                                    onChange={e => { const v = parseNumber(e.target.value); saveWarmup(ex.id, k, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }, rows); }} />
-                                  <input className={`input gym-input${proposed ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
-                                    aria-label={`Ripetizioni riscaldamento ${k + 1}${proposed ? ", proposte" : ""}`}
-                                    placeholder={proposed && r.reps != null ? String(r.reps) : ""} value={proposed ? "" : r.reps ?? ""} onFocus={e => e.target.select()}
-                                    onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); saveWarmup(ex.id, k, { reps: v === "" ? null : Number(v) }, rows); }} />
-                                  <button type="button" className="set-done" aria-pressed={done} disabled={readOnly}
-                                    aria-label={`Riscaldamento ${k + 1} ${done ? "fatto, tocca per annullare" : "da fare, conferma"}`}
-                                    onClick={() => saveWarmup(ex.id, k, { done_at: done ? null : new Date().toISOString() }, rows)}>
-                                    <Check size={22} strokeWidth={done ? 2 : 1.5} aria-hidden="true" />
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : <span className="muted hint">Scrivi il carico della prima serie: calcolo io le {ex.warmup_sets} serie di riscaldamento.</span>}
+                    <div className="warmup-cue" role="note" aria-label="Riscaldamento">
+                      <div className="warmup-cue-text">
+                        <strong>Riscaldamento: almeno {ex.warmup_sets} serie</strong>
+                        <span>{ramp.length ? `Per esempio ${ramp.map(r => `${num(r.load)} kg × ${r.reps}`).join(" · ")}. ` : ""}Se te ne serve una in più, falla: non va segnata.</span>
+                      </div>
+                      {!readOnly && warmRest > 0 && ex.warmup_sets > 1 && (
+                        <button type="button" className="btn ghost sm warmup-timer"
+                          onClick={() => { unlockAudio(); const t = Date.now(); setRest({ endsAt: t + warmRest * 1000, startedAt: t, label: "Riscaldamento", total: warmRest, free: true }); }}>
+                          <Timer size={16} strokeWidth={1.75} aria-hidden="true" />Recupero {restLabel(warmRest)}
+                        </button>
+                      )}
                     </div>
                   );
                 })()}
@@ -589,9 +556,6 @@ export default function GymSession() {
                 </div>
                 {!readOnly && (
                   <div className="add-set-row">
-                    <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex, "warmup")}>
-                      <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Riscaldamento
-                    </button>
                     <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex)}>
                       <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Serie
                     </button>

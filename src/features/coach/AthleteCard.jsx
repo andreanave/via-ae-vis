@@ -10,6 +10,7 @@ import CheckinSettingsEditor from "../checkin/CheckinSettingsEditor.jsx";
 import NutritionPanel from "../nutrition/NutritionPanel.jsx";
 import ProgramEditor from "../training/ProgramEditor.jsx";
 import CoachCharts from "../progress/CoachCharts.jsx";
+import GroupVolume from "./GroupVolume.jsx";
 import ToAnswer from "./ToAnswer.jsx";
 import Chat from "../messages/Chat.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -230,7 +231,7 @@ export default function AthleteCard() {
         </div>
       )}
 
-      {current === "allenamento" && <ProgramEditor embedded />}
+      {current === "allenamento" && (<><GroupVolume athleteId={id} /><ProgramEditor embedded /></>)}
 
       {current === "nutrizione" && <NutritionPanel athleteId={id} actorId={actor.id} readOnly={readOnly} />}
 

@@ -13,6 +13,7 @@ export const PREF_DEFAULTS = {
   previewKeys: null, // voci dell'anteprima «Dall'ultima visita» (null = tutte)
   previewStyle: "list", // list | tiles | off
   chartKeys: null, // grafici mostrati e loro ordine (null = tutti)
+  chartKnown: null, // grafici che esistevano quando il coach ha scelto i suoi: i nuovi compaiono lo stesso
   customChart: [], // dati del grafico e tabella su misura
   digestRules: null, // cosa fa arrivare una variazione nel Riepilogo { meal, workout, move, weight, weightKg }
   digestSeen: null, // { atleta: giorno } variazioni viste fino a quel giorno
