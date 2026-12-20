@@ -8,7 +8,7 @@ import { todayIso } from "../../lib/format.js";
 import { crossWeeks } from "../../lib/crossWeek.js";
 import { CHARTS, SCALES, VARIABLES, axisDomain, cleanRanges, niceTicks, seriesOf } from "../../lib/coachCharts.js";
 import { loadEntries, loadSettings } from "../checkin/checkinApi.js";
-import { workoutVolumes } from "../../lib/groupVolume.js";
+import { workoutSetCounts } from "../../lib/groupVolume.js";
 import Sheet from "../../ui/Sheet.jsx";
 import { CHANGE_AREAS, changeLabel, placeChanges } from "../../lib/planChanges.js";
 import "../../styles/comunicati-1112.css";
@@ -163,17 +163,17 @@ export default function CoachCharts({ athleteId, professionalId, readOnly }) {
         supabase.from("plan_changes").select("area, kind, title, changed_on, note, note_seen_at").eq("athlete_id", athleteId).gte("changed_on", from)
           .then(r => r.data || [], () => []),
       ]);
-      // Volume di ogni seduta fatta (kg × rip. delle serie allenanti), a blocchi per non fare richieste troppo lunghe.
+      // Serie allenanti di ogni seduta fatta (riscaldamento escluso), a blocchi per non fare richieste troppo lunghe.
       const doneIds = workouts.filter(w => w.status === "done").map(w => w.id);
       const sets = [];
       for (let k = 0; k < doneIds.length; k += 150) {
-        const { data: rows } = await supabase.from("set_logs").select("workout_id, load, reps, kind, done_at").in("workout_id", doneIds.slice(k, k + 150));
+        const { data: rows } = await supabase.from("set_logs").select("workout_id, kind, done_at").in("workout_id", doneIds.slice(k, k + 150));
         sets.push(...(rows || []));
       }
-      const vols = workoutVolumes(sets);
-      const withVolume = workouts.map(w => ({ ...w, volume: w.status === "done" ? Math.round(vols.get(w.id) || 0) : null }));
+      const counts = workoutSetCounts(sets);
+      const withSets = workouts.map(w => ({ ...w, sets: w.status === "done" ? counts.get(w.id) || 0 : null }));
       if (!active) return;
-      setData({ today, weekday: config?.weekday ?? 0, entries, workouts: withVolume, weeklies, plans, changes });
+      setData({ today, weekday: config?.weekday ?? 0, entries, workouts: withSets, weeklies, plans, changes });
       setRanges(saved || {});
     })();
     return () => { active = false; };
@@ -191,7 +191,7 @@ export default function CoachCharts({ athleteId, professionalId, readOnly }) {
     const right = custom.filter(k => VARIABLES[k].scale === scales[1]);
     return { id: "custom", title: "Il tuo grafico", left, right: right.length ? right : left };
   }, [custom.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Grafici nuovi (volume e kcal, 19/12): compaiono anche a chi aveva già scelto i suoi, finché non li toglie.
+  // Grafici nuovi (serie allenanti e kcal, 19/12): compaiono anche a chi aveva già scelto i suoi, finché non li toglie.
   const known = prefs.chartKnown || ["kcal-macro", "kcal-weight", "weight-steps", "kcal-load"];
   const keys = prefs.chartKeys ? [...prefs.chartKeys, ...CHARTS.map(c => c.id).filter(id => !known.includes(id) && !prefs.chartKeys.includes(id))] : CHARTS.map(c => c.id);
   const chosen = keys.map(id => CHARTS.find(c => c.id === id)).filter(Boolean);

@@ -7,7 +7,7 @@ export const SCALES = {
   macro: { label: "Macronutrienti", unit: "g" },
   weight: { label: "Peso corporeo", unit: "kg" },
   steps: { label: "Passi", unit: "passi" },
-  volume: { label: "Volume allenante", unit: "kg" },
+  sets: { label: "Serie allenanti", unit: "serie" },
   scores: { label: "Allenamenti, stress, stanchezza e sonno", unit: "", floor: [0, 10] },
 };
 
@@ -22,7 +22,7 @@ export const VARIABLES = {
   workouts: { label: "Allenamenti", scale: "scores", color: "#0E9AA7", decimals: 0, unit: "sedute", pick: r => r.workouts },
   stress: { label: "Stress", scale: "scores", color: "#D64545", decimals: 1, pick: r => r.stress },
   fatigue: { label: "Stanchezza", scale: "scores", color: "#9C6B4E", decimals: 1, pick: r => r.fatigue },
-  volume: { label: "Volume allenante (kg × rip.)", scale: "volume", color: "#3D5A80", decimals: 0, unit: "kg", pick: r => r.volume },
+  sets: { label: "Serie allenanti", scale: "sets", color: "#3D5A80", decimals: 0, unit: "serie", pick: r => r.sets },
   sleep: { label: "Ore di sonno", scale: "scores", color: "#5BA8E0", decimals: 1, unit: "h", pick: r => r.sleep },
 };
 
@@ -31,7 +31,8 @@ export const CHARTS = [
   { id: "kcal-macro", title: "Kcal e macronutrienti", left: ["kcal"], right: ["carbs", "protein", "fat"] },
   { id: "kcal-weight", title: "Kcal e peso corporeo", left: ["kcal"], right: ["weight"] },
   { id: "weight-steps", title: "Peso corporeo e passi", left: ["weight"], right: ["steps"] },
-  { id: "volume-kcal", title: "Volume allenante e kcal", left: ["volume"], right: ["kcal"] },
+  // Nave 20/12: solo il numero totale di serie allenanti (non più kg × rip.); l'id resta per le scelte già salvate.
+  { id: "volume-kcal", title: "Serie allenanti e kcal", left: ["sets"], right: ["kcal"] },
   { id: "kcal-load", title: "Kcal, allenamenti, stress, stanchezza e sonno", left: ["kcal"], right: ["workouts", "stress", "fatigue", "sleep"] },
 ];
 
