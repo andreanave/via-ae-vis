@@ -22,7 +22,7 @@ import { keepTogether } from "../../ui/text.js";
 import DayStrip from "./DayStrip.jsx";
 import DaySheet from "./DaySheet.jsx";
 import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
-import { startBonus } from "./BonusSession.jsx";
+import { startBonus } from "./startBonus.js";
 
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };

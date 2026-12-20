@@ -262,3 +262,14 @@ button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px
 .warmup-cue-text { display: grid; gap: 0.15rem; flex: 1 1 14rem; min-width: 0; }
 .warmup-cue-text span { color: var(--text-2); font-size: 0.88rem; line-height: 1.35; }
 .warmup-cue .warmup-timer { flex: none; }
+
+/* Allenamento bonus nella schermata della seduta (Nave 19/12 sera): scelta del prossimo esercizio. */
+.gym .bonus-next { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem 0.85rem; align-items: start; padding: 1.1rem; margin-block: 0.75rem; }
+.gym .bonus-next > svg { color: var(--accent); margin-top: 0.15rem; }
+.gym .bonus-next strong { display: block; font-size: 1.05rem; }
+.gym .bonus-next span { display: block; color: var(--muted, var(--text-2)); font-size: 0.9rem; line-height: 1.4; margin-top: 0.2rem; }
+.gym .bonus-next .btn { grid-column: 1 / -1; min-height: 56px; }
+.gym .gym-step.gym-step-add { border-style: dashed; color: var(--accent); }
+.gym .add-set-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.gym .add-set-row .add-set { flex: 1 1 0; width: auto; min-width: 0; }
+.gym .add-set-row .bonus-remove { flex: 1.4 1 0; color: var(--danger, #b3261e); }

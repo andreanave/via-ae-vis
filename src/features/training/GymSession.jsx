@@ -18,10 +18,12 @@ import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
-import { ArrowLeft, ArrowRight, ArrowUp, Check, History, Info, Pencil, PlayCircle, Plus, Timer, Trash2, Video, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Check, History, Info, Minus, Pencil, PlayCircle, Plus, Timer, Trash2, Video, X, Zap } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
 import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
 import { blockMethod, methodById } from "../../lib/trainingMethods.js";
+import { addBonusItem, bonusExercises, bonusItems } from "../../lib/bonusSession.js";
+import ExercisePicker from "./ExercisePicker.jsx";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 // Ora "hh:mm" di un istante salvato, e lo stesso giorno con un'altra ora (per correggere inizio e fine).
@@ -67,13 +69,28 @@ export default function GymSession() {
   });
   const timer = useRef(null);
   const readOnly = actor.assisting || entry?.workout?.status === "done";
+  // Allenamento bonus (Nave 19/12 sera): la stessa seduta, ma gli esercizi li sceglie l'atleta man mano.
+  const isBonus = Boolean(entry?.workout?.bonus);
+  const [picker, setPicker] = useState(false);
+  const [pickCatalog, setPickCatalog] = useState([]);
+  useEffect(() => {
+    if (!isBonus) return;
+    supabase.from("exercises").select("id, name, muscle_group, equipment, bodyweight").order("name")
+      .then(({ data: rows }) => setPickCatalog(rows || []), () => {});
+  }, [isBonus]);
+  // Bonus appena iniziato: si apre subito la scelta del primo esercizio.
+  const askedFirst = useRef(false);
+  const bonusEmpty = isBonus && entry?.workout?.status === "in_progress" && !actor.assisting
+    && bonusItems(entry.workout, entry.sets).length === 0;
+  useEffect(() => { if (bonusEmpty && !askedFirst.current) { askedFirst.current = true; setPicker(true); } }, [bonusEmpty]);
   // La scheda Allenamento della barra riporta qui finché la seduta è aperta (Nave 10/12).
   const wStatus = entry?.workout?.status;
   useEffect(() => {
     if (actor.assisting || !wStatus) return;
-    if (wStatus === "in_progress") writeActiveWorkout(actor.id, `/allenamento/seduta/${workoutId}`);
-    else if (readActiveWorkout(actor.id) === `/allenamento/seduta/${workoutId}`) writeActiveWorkout(actor.id, null);
-  }, [wStatus, workoutId, actor.id, actor.assisting]);
+    const here = `/allenamento/${isBonus ? "bonus" : "seduta"}/${workoutId}`;
+    if (wStatus === "in_progress") writeActiveWorkout(actor.id, here);
+    else if (readActiveWorkout(actor.id) === here) writeActiveWorkout(actor.id, null);
+  }, [wStatus, workoutId, actor.id, actor.assisting, isBonus]);
 
   // Seduta aperta su un altro dispositivo: la scarica e la mette nella coda locale.
   useEffect(() => {
@@ -113,15 +130,19 @@ export default function GymSession() {
   // Schermo acceso finché la seduta è aperta, così il recupero resta visibile e udibile.
   useWakeLock(Boolean(entry) && !readOnly);
 
-  const session = useMemo(() => data.program?.sessions.find(s => s.id === entry?.workout?.session_id), [data.program, entry]);
+  const session = useMemo(() => (isBonus
+    ? { id: null, notes: "", exercises: bonusExercises(entry.workout, entry.sets, data.program) }
+    : data.program?.sessions.find(s => s.id === entry?.workout?.session_id)), [data.program, entry, isBonus]);
   const catalog = useMemo(() => Object.fromEntries((data.catalog || []).map(c => [c.id, c])), [data.catalog]);
   const blocks = useMemo(() => groupBlocks(session?.exercises || []), [session]);
 
-  if (entry === undefined || (data.loading && !data.program)) return <p className="muted">Caricamento…</p>;
+  if (entry === undefined || (data.loading && !data.program && !isBonus)) return <p className="muted">Caricamento…</p>;
   if (entry === null) return <div className="notice">Seduta non trovata. <Link to="/allenamento">Torna all'allenamento</Link></div>;
 
   const w = entry.workout;
-  const findIn = (sets, ex, i) => Object.values(sets || {}).find(s => !s.deleted && s.session_exercise_id === ex.id && s.set_index === i);
+  // Le serie del bonus non sono righe della scheda: si riconoscono dal nome dell'esercizio.
+  const sameEx = (s, ex) => (ex.bonus ? !s.session_exercise_id && s.exercise_name === ex.name : s.session_exercise_id === ex.id);
+  const findIn = (sets, ex, i) => Object.values(sets || {}).find(s => !s.deleted && sameEx(s, ex) && s.set_index === i);
   const findSet = (ex, i) => findIn(entry.sets, ex, i);
   const prevOf = ex => previousSets({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
   // Valori proposti per una serie: quelli dell'ultima seduta, con l'aumento di carico se l'atleta l'ha accettato.
@@ -144,13 +165,13 @@ export default function GymSession() {
     if (readOnly) return;
     // Parte dalla copia in coda, non da quella sullo schermo: può essere stata allineata al server.
     const current = findIn(outbox.get(workoutId)?.sets, ex, i);
-    outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
+    outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.bonus ? null : ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
     refresh();
     scheduleSync();
   };
 
   // Serie aggiunte in seduta (7/12): oltre a quelle della scheda, allenanti o di riscaldamento. Il coach le vede.
-  const extrasOf = ex => Object.values(entry.sets || {}).filter(x => !x.deleted && x.session_exercise_id === ex.id && x.set_index >= ex.sets)
+  const extrasOf = ex => Object.values(entry.sets || {}).filter(x => !x.deleted && sameEx(x, ex) && x.set_index >= ex.sets)
     .sort((a, b) => a.set_index - b.set_index);
   // Ordine delle righe (Nave 8/12): i riscaldamenti aggiunti in testa, poi le serie della scheda, poi le serie in più.
   const rowsOf = ex => {
@@ -158,9 +179,31 @@ export default function GymSession() {
     return [...extras.filter(x => x.kind === "warmup").map(x => x.set_index), ...Array.from({ length: ex.sets }, (_, i) => i),
       ...extras.filter(x => x.kind !== "warmup").map(x => x.set_index)];
   };
+  // Nel bonus la lista degli esercizi sta nella seduta: "+ Serie" ne allunga una, "−" toglie l'ultima se è vuota.
+  const saveBonus = items => {
+    outbox.putWorkout({ id: workoutId, exercise_notes: { ...(outbox.get(workoutId)?.workout?.exercise_notes || {}), _bonus: items } });
+    refresh();
+    scheduleSync();
+  };
+  const bonusList = () => bonusItems(outbox.get(workoutId)?.workout, outbox.get(workoutId)?.sets);
+  const resizeBonus = (ex, delta) => saveBonus(bonusList().map(it => (it.name === ex.name ? { ...it, sets: Math.max(1, it.sets + delta) } : it)));
+  const removeBonus = ex => {
+    for (const s2 of Object.values(outbox.get(workoutId)?.sets || {})) if (!s2.deleted && sameEx(s2, ex)) outbox.removeSet(workoutId, s2.id);
+    const at = blocks.findIndex(b => b.items.some(x => x.id === ex.id));
+    saveBonus(bonusList().filter(it => it.name !== ex.name));
+    setStep(Math.max(0, at - 1));
+  };
+  const pickBonus = items => {
+    const pick = items[0];
+    if (!pick) return;
+    const list = addBonusItem(outbox.get(workoutId)?.workout, outbox.get(workoutId)?.sets, pick, data.program);
+    saveBonus(list);
+    goTo(list.findIndex(it => it.name.trim().toLowerCase() === pick.name.trim().toLowerCase()));
+  };
   const addSet = (ex, kind = "work") => {
+    if (ex.bonus) { resizeBonus(ex, 1); return; }
     // Indice mai usato nella seduta, nemmeno da una serie tolta: sul server la riga tolta sparisce dopo.
-    const used = Object.values(outbox.get(workoutId)?.sets || {}).filter(x => x.session_exercise_id === ex.id).map(x => x.set_index);
+    const used = Object.values(outbox.get(workoutId)?.sets || {}).filter(x => sameEx(x, ex)).map(x => x.set_index);
     const i = Math.max(ex.sets - 1, ...used) + 1;
     writeSet(ex, i, { extra: true, kind });
   };
@@ -247,7 +290,7 @@ export default function GymSession() {
 
   const doneCount = Object.values(entry.sets).filter(s => !s.deleted && s.done_at).length;
   const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0)
-    + Object.values(entry.sets).filter(s => !s.deleted && s.extra).length;
+    + (isBonus ? 0 : Object.values(entry.sets).filter(s => !s.deleted && s.extra).length);
 
   // Un blocco alla volta (esercizio singolo o jump set), come nel design; l'ultimo passo è la chiusura.
   const blockDone = block => block.items.every(ex => Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)?.done_at).every(Boolean));
@@ -276,7 +319,7 @@ export default function GymSession() {
     return null;
   })();
   const upcomingText = (() => {
-    if (!upcoming) return "fine della seduta";
+    if (!upcoming) return isBonus ? "scegli il prossimo esercizio" : "fine della seduta";
     const { ex, i } = upcoming;
     const saved = findSet(ex, i);
     const sug = propose(ex, i);
@@ -292,7 +335,7 @@ export default function GymSession() {
     <section className="gym">
       <div className="gym-top">
         <Link to="/allenamento" className="round-btn" aria-label="Chiudi la seduta, le serie restano salvate"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
-        <span className="eyebrow gym-where">{w.session_name} · {Math.min(current + 1, blocks.length)}/{blocks.length || 1}</span>
+        <span className="eyebrow gym-where">{isBonus ? "Bonus" : w.session_name} · {Math.min(current + 1, blocks.length)}/{blocks.length || 1}</span>
         <span className={`gym-status${data.offline || unsaved ? " off" : ""}`} role="status"><span className="dot" aria-hidden="true" />{status}</span>
         <FreeTimerButton onStart={setRest} running={Boolean(rest)} />
         <TimerSettingsButton />
@@ -307,8 +350,8 @@ export default function GymSession() {
       )}
       {data.offline && <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync()} />}
       {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} />}
-      {!session && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
-      {blocks.length > 1 && (
+      {!session && !isBonus && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
+      {(blocks.length > 1 || (isBonus && blocks.length > 0)) && (
         <ol className="gym-steps" aria-label="Esercizi della seduta">
           {blocks.map((b, k) => {
             const done = blockDone(b);
@@ -321,6 +364,14 @@ export default function GymSession() {
               </li>
             );
           })}
+          {isBonus && !readOnly && (
+            <li>
+              <button type="button" className="gym-step gym-step-add" onClick={() => setPicker(true)}>
+                <span className="gym-step-n num"><Plus size={12} strokeWidth={3} aria-hidden="true" /></span>
+                <span className="gym-step-name">Esercizio</span>
+              </button>
+            </li>
+          )}
         </ol>
       )}
       {current === 0 && session?.notes && <div className="notice pre">{session.notes}</div>}
@@ -559,6 +610,16 @@ export default function GymSession() {
                     <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex)}>
                       <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Serie
                     </button>
+                    {ex.bonus && ex.sets > 1 && !findSet(ex, ex.sets - 1) && (
+                      <button type="button" className="btn ghost sm add-set" aria-label="Togli l'ultima serie" onClick={() => resizeBonus(ex, -1)}>
+                        <Minus size={16} strokeWidth={1.75} aria-hidden="true" />Serie
+                      </button>
+                    )}
+                    {ex.bonus && (
+                      <button type="button" className="btn ghost sm add-set bonus-remove" onClick={() => removeBonus(ex)}>
+                        <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Togli esercizio
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -600,7 +661,19 @@ export default function GymSession() {
         </div>
       )}
 
-      {!block && (
+      {!block && isBonus && !readOnly && (
+        <div className="hf-card bonus-next">
+          <Zap size={22} strokeWidth={1.75} aria-hidden="true" />
+          <div>
+            <strong>{blocks.length ? "Scegli il prossimo esercizio" : "Scegli il primo esercizio"}</strong>
+            <span>Dalla libreria o scrivendone il nome. Se è nella tua scheda prende recupero e indicazioni del coach. Il bonus resta a parte: non cambia la scheda né le proposte della prossima seduta.</span>
+          </div>
+          <button type="button" className="btn lg block" onClick={() => setPicker(true)}>
+            <Plus size={18} strokeWidth={2} aria-hidden="true" />{blocks.length ? "Prossimo esercizio" : "Primo esercizio"}
+          </button>
+        </div>
+      )}
+      {!block && (blocks.length > 0 || !isBonus) && (
         <div className="stack gym-end">
           <div className="page-head">
             <span className="eyebrow">Fine seduta · {doneCount}/{totalSets} serie</span>
@@ -642,7 +715,7 @@ export default function GymSession() {
         </button>
         {block && (
           <button type="button" className="btn ghost" onClick={() => goTo(current + 1)}>
-            {current + 1 < blocks.length ? "Prossimo esercizio" : "Fine seduta"}<ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />
+            {current + 1 < blocks.length ? "Prossimo esercizio" : isBonus ? "Fine bonus" : "Fine seduta"}<ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
         )}
       </nav>
@@ -653,10 +726,15 @@ export default function GymSession() {
           ? <button type="button" className="btn lg block" onClick={() => complete(nextSet.ex, nextSet.i, block.items)}>
               {nextSet.warm ? "Registra il riscaldamento" : `Registra serie ${nextSet.i + 1}`}{block.items.length > 1 ? ` · ${nextSet.ex.group_label || nextSet.ex.name}` : ""}
             </button>
-          : <button type="button" className="btn lg block" onClick={() => goTo(current + 1)}>
+          : isBonus && current + 1 >= blocks.length
+            ? <button type="button" className="btn lg block" onClick={() => setPicker(true)}>
+                <Plus size={18} strokeWidth={2} aria-hidden="true" />Scegli il prossimo esercizio
+              </button>
+            : <button type="button" className="btn lg block" onClick={() => goTo(current + 1)}>
               {current + 1 < blocks.length ? "Prossimo esercizio" : "Vai alla fine della seduta"}<ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>)}
       </div>
+      {isBonus && <ExercisePicker open={picker} onClose={() => setPicker(false)} catalog={pickCatalog} multi={false} title="Prossimo esercizio" onPick={pickBonus} />}
     </section>
     </MethodInfoProvider>
   );

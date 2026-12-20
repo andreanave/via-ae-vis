@@ -22,7 +22,7 @@ export default function WorkoutRecap() {
   const [total, setTotal] = useState(null);
   const [shared, setShared] = useState("");
 
-  const workout = data.workouts.find(w => w.id === workoutId) || null;
+  const workout = data.workouts.find(w => w.id === workoutId) || (data.bonusWorkouts || []).find(w => w.id === workoutId) || null;
   const session = data.program?.sessions?.find(s => s.id === workout?.session_id) || null;
   const recap = useMemo(() => (workout ? workoutRecap({ workout, workouts: data.workouts, sets: data.sets, exercises: session?.exercises || [] }) : null),
     [workout, data.workouts, data.sets, session]);
