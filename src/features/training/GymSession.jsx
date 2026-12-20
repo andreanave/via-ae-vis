@@ -13,7 +13,7 @@ import RestTimer, { FreeTimerButton, TimerSettingsButton, readRest, writeRest } 
 import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
-import { warmupSets } from "../../lib/warmup.js";
+import { lastWarmup, warmupPlan } from "../../lib/warmup.js";
 import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
@@ -201,6 +201,32 @@ export default function GymSession() {
     const list = addBonusItem(outbox.get(workoutId)?.workout, outbox.get(workoutId)?.sets, pick, data.program);
     saveBonus(list);
     goTo(list.findIndex(it => it.name.trim().toLowerCase() === pick.name.trim().toLowerCase()));
+  };
+  // Riscaldamento (Nave 20/12): righe in workout_logs.warmups[esercizio], senza done_at (il coach non le vede).
+  const warmupMemory = ex => lastWarmup({ exercise: ex, workouts: [...(data.workouts || []), ...(data.bonusWorkouts || [])], excludeWorkoutId: workoutId });
+  const warmupRowsOf = ex => {
+    const first = findSet(ex, 0);
+    const work = ex.bodyweight ? null : first?.load ?? propose(ex, 0, prevOf(ex)).load;
+    return warmupPlan({ count: ex.warmup_sets || 0, workLoad: work, saved: w.warmups?.[ex.id], memory: warmupMemory(ex) });
+  };
+  const writeWarmups = (ex, rows) => {
+    if (readOnly) return;
+    const all = { ...(outbox.get(workoutId)?.workout?.warmups || {}) };
+    all[ex.id] = rows;
+    outbox.putWorkout({ id: workoutId, warmups: all });
+    refresh();
+    scheduleSync();
+  };
+  const savedWarmup = ex => (outbox.get(workoutId)?.workout?.warmups?.[ex.id] || []).map(({ done_at: _d, ...r }) => r);
+  const saveWarmup = (ex, k, patch, length) => {
+    const rows = Array.from({ length: Math.max(length, k + 1) }, (_, j) => ({ name: ex.name, ...(savedWarmup(ex)[j] || {}) }));
+    rows[k] = { ...rows[k], ...patch };
+    writeWarmups(ex, rows);
+  };
+  const resizeWarmup = (ex, length) => {
+    const cur = savedWarmup(ex);
+    const rows = Array.from({ length }, (_, j) => ({ name: ex.name, ...(cur[j] || {}) }));
+    writeWarmups(ex, rows);
   };
   const addSet = (ex, kind = "work") => {
     if (ex.bonus) { resizeBonus(ex, 1); return; }
@@ -465,24 +491,56 @@ export default function GymSession() {
 
                 <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.assisting} />
 
-                {ex.warmup_sets > 0 && (() => {
-                  // Riscaldamento (Nave 19/12): solo un'indicazione del coach, il minimo di serie da fare. Non si registra:
-                  // se quel giorno ne serve una in più, la si fa e basta. I carichi sono un esempio dalla prima serie allenante.
-                  const first = findSet(ex, 0);
-                  const work = ex.bodyweight ? null : first?.load ?? propose(ex, 0, prev).load;
-                  const ramp = work ? warmupSets(work, ex.warmup_sets) : [];
+                {(() => {
+                  // Riscaldamento (Nave 19-20/12): il coach dà il minimo di serie, i carichi sono proposti (dall'ultima volta
+                  // o calcolati dalla prima serie allenante) e l'atleta può scriverli. Restano solo per lui, come proposta
+                  // della volta dopo: niente conferma, niente statistiche, il coach non li vede.
+                  const plan = warmupRowsOf(ex);
+                  if (!plan.length) return null;
                   const warmRest = ex.rest_seconds ? Math.round(ex.rest_seconds / 2 / 15) * 15 || 15 : 0;
+                  const extraRows = plan.length > (ex.warmup_sets || 0);
                   return (
-                    <div className="warmup-cue" role="note" aria-label="Riscaldamento">
+                    <div className="warmup-cue" role="group" aria-label={`Riscaldamento di ${ex.name}`}>
                       <div className="warmup-cue-text">
-                        <strong>Riscaldamento: almeno {ex.warmup_sets} serie</strong>
-                        <span>{ramp.length ? `Per esempio ${ramp.map(r => `${num(r.load)} kg × ${r.reps}`).join(" · ")}. ` : ""}Se te ne serve una in più, falla: non va segnata.</span>
+                        <strong>{ex.warmup_sets > 0 ? `Riscaldamento: almeno ${ex.warmup_sets} serie` : "Riscaldamento"}</strong>
+                        <span>{readOnly ? "Solo per te: non entra nelle statistiche." : "I carichi tratteggiati sono proposti. Se ne usi altri scrivili: la prossima volta ripartono da lì. Non entra nelle statistiche."}</span>
                       </div>
-                      {!readOnly && warmRest > 0 && ex.warmup_sets > 1 && (
-                        <button type="button" className="btn ghost sm warmup-timer"
-                          onClick={() => { unlockAudio(); const t = Date.now(); setRest({ endsAt: t + warmRest * 1000, startedAt: t, label: "Riscaldamento", total: warmRest, free: true }); }}>
-                          <Timer size={16} strokeWidth={1.75} aria-hidden="true" />Recupero {restLabel(warmRest)}
-                        </button>
+                      <div className="set-table warmup-table">
+                        {plan.map(r => (
+                          <div key={r.k} className="set">
+                            <div className="set-row warmup-row wu-row">
+                              <span className="num set-n" aria-hidden="true">R{r.k + 1}</span>
+                              <input className="input gym-input" inputMode="decimal" readOnly={readOnly}
+                                aria-label={`Carico riscaldamento ${r.k + 1} in kg${r.load == null && r.suggestLoad != null ? `, proposto ${num(r.suggestLoad)}` : ""}`}
+                                placeholder={r.suggestLoad != null ? `${num(r.suggestLoad)} kg` : "kg"} value={r.loadText ?? num(r.load)} onFocus={e => e.target.select()}
+                                onChange={e => { const v = parseNumber(e.target.value); saveWarmup(ex, r.k, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }, plan.length); }} />
+                              <input className="input gym-input" inputMode="numeric" readOnly={readOnly}
+                                aria-label={`Ripetizioni riscaldamento ${r.k + 1}${r.reps == null && r.suggestReps != null ? `, proposte ${r.suggestReps}` : ""}`}
+                                placeholder={r.suggestReps != null ? `× ${r.suggestReps}` : "rip."} value={r.reps ?? ""} onFocus={e => e.target.select()}
+                                onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); saveWarmup(ex, r.k, { reps: v === "" ? null : Number(v) }, plan.length); }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {!readOnly && (
+                        <div className="wu-actions">
+                          {plan.length < 5 && (
+                            <button type="button" className="btn ghost sm" onClick={() => resizeWarmup(ex, plan.length + 1)}>
+                              <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Una in più
+                            </button>
+                          )}
+                          {extraRows && (
+                            <button type="button" className="btn ghost sm" aria-label="Togli l'ultima serie di riscaldamento" onClick={() => resizeWarmup(ex, plan.length - 1)}>
+                              <Minus size={16} strokeWidth={1.75} aria-hidden="true" />Togli
+                            </button>
+                          )}
+                          {warmRest > 0 && plan.length > 1 && (
+                            <button type="button" className="btn ghost sm warmup-timer"
+                              onClick={() => { unlockAudio(); const t = Date.now(); setRest({ endsAt: t + warmRest * 1000, startedAt: t, label: "Riscaldamento", total: warmRest, free: true }); }}>
+                              <Timer size={16} strokeWidth={1.75} aria-hidden="true" />Recupero {restLabel(warmRest)}
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   );
@@ -638,6 +696,11 @@ export default function GymSession() {
                     <button type="button" className="btn ghost sm add-set" onClick={() => addSet(ex)}>
                       <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Serie
                     </button>
+                    {warmupRowsOf(ex).length === 0 && (
+                      <button type="button" className="btn ghost sm add-set" onClick={() => resizeWarmup(ex, 1)}>
+                        <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Riscaldamento
+                      </button>
+                    )}
                     {ex.bonus && ex.sets > 1 && !findSet(ex, ex.sets - 1) && (
                       <button type="button" className="btn ghost sm add-set" aria-label="Togli l'ultima serie" onClick={() => resizeBonus(ex, -1)}>
                         <Minus size={16} strokeWidth={1.75} aria-hidden="true" />Serie

@@ -63,6 +63,8 @@ export default function TrainingHome() {
   const workouts = [...(data.workouts || [])].sort((a, b) => (b.performed_on || "").localeCompare(a.performed_on || "") || (b.started_at || "").localeCompare(a.started_at || ""));
   // Seduta lasciata aperta (anche di un altro giorno): si riprende, oppure si chiude iniziandone un'altra.
   const open = workouts.find(w => w.status === "in_progress") || null;
+  // Registro (Nave 20/12): anche gli allenamenti bonus, che restano fuori da rotazione e proposte ma vanno ritrovati.
+  const logged = [...workouts, ...(data.bonusWorkouts || [])].sort((a, b) => (b.performed_on || "").localeCompare(a.performed_on || "") || (b.started_at || "").localeCompare(a.started_at || ""));
   // Allenamento bonus (Nave 19/12): a parte dalla scheda, si apre nei giorni liberi o dopo la seduta del giorno.
   const bonusOpen = (data.bonusWorkouts || []).find(w => w.status === "in_progress") || null;
   const bonusToday = (data.bonusWorkouts || []).filter(w => w.performed_on === today && w.status === "done");
@@ -234,15 +236,15 @@ export default function TrainingHome() {
 
         <section aria-labelledby="rc-log" className="rc-section">
           <h2 id="rc-log" className="rc-title">Registro</h2>
-          {workouts.length === 0 ? (
+          {logged.length === 0 ? (
             <div className="hf-card"><p className="muted" style={{ margin: 0 }}>Le sedute che fai finiscono qui e nel Report.</p></div>
           ) : (
             <ul className="ios-group rc-log">
-              {workouts.slice(0, 4).map(w => (
+              {logged.slice(0, 4).map(w => (
                 <li key={w.id}>
-                  <Link to={w.status === "skipped" ? "/allenamento/storico" : w.status === "in_progress" ? `/allenamento/seduta/${w.id}` : `/allenamento/registro/${w.id}`} className="ios-row">
+                  <Link to={w.status === "skipped" ? "/allenamento/storico" : w.status === "in_progress" ? `/allenamento/${w.bonus ? "bonus" : "seduta"}/${w.id}` : `/allenamento/registro/${w.id}`} className="ios-row">
                     <span className="rc-log-date num"><strong>{Number((w.performed_on || "").slice(8))}</strong><small>{new Date(`${w.performed_on}T12:00:00`).toLocaleDateString("it-IT", { month: "short" })}</small></span>
-                    <span className="day-field-label">{w.session_name}<small>{STATUS[w.status] || w.status}</small></span>
+                    <span className="day-field-label">{w.session_name}<small>{STATUS[w.status] || w.status}{w.bonus ? " · a parte dalla scheda" : ""}</small></span>
                     {w.status === "done" ? <Check size={16} strokeWidth={2.5} aria-hidden="true" className="rc-ok" /> : w.status === "skipped" ? <SkipForward size={16} strokeWidth={1.75} aria-hidden="true" /> : null}
                   </Link>
                 </li>
