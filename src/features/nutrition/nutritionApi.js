@@ -1,5 +1,7 @@
 import { saveRow } from "../../lib/saveRow.js";
 import { supabase } from "../../lib/supabase.js";
+import { todayIso } from "../../lib/format.js";
+import { carryDietAge } from "../../lib/planAge.js";
 import { extractPdfPages } from "../../lib/fiber/pdfLines.js";
 import { parseFiberPlan, splitPairedGroups } from "../../lib/fiber/parseFiber.js";
 
@@ -125,8 +127,10 @@ export const loadActivePlanCached = async athleteId => {
 
 // Modifica rapida del piano attivo (Nave 19/12): nuova versione con le modifiche, attiva subito da oggi.
 // La versione di prima resta nell'archivio, così lo storico non si perde. editNote dice cosa è cambiato
-// (finisce nel segno del cambio sui grafici).
+// (finisce nel segno del cambio sui grafici). Se cambiano solo gli integratori (Nave 20/12) l'età della dieta
+// non riparte: la nuova versione si porta dietro la data e annota il piccolo cambio per il coach.
 export const quickVersion = async ({ plan, content, actorId, existing = [], editNote = "", validFrom }) => {
+  content = carryDietAge(plan, content, { on: validFrom || todayIso(), note: editNote });
   const version = Math.max(0, ...existing.map(p => p.version)) + 1;
   const { data, error } = await supabase.from("nutrition_plans").insert({
     athlete_id: plan.athlete_id, created_by: actorId, title: plan.title, version, valid_from: validFrom || plan.valid_from,

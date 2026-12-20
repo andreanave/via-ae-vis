@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { addDays, formatNumber } from "../../lib/checkinMath.js";
 import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
-import { ageOf, dietSince, programSince } from "../../lib/planAge.js";
+import { DIET_AGE_COLUMNS, ageOf, dietAgeOf, minorText, programSince } from "../../lib/planAge.js";
 import { dayStrip, healthFlags, personFacts, scaleAverage, sessionSummary, stripScore, weekNotes, weightSummary } from "../../lib/athleteDashboard.js";
 
 const comma = v => String(v).replace(".", ",");
@@ -91,7 +91,7 @@ export default function AthleteDashboard({ athlete, link, intake, professionalId
       rows(supabase.from("messages").select("body, created_at, sender_id").eq("care_link_id", link.id).order("created_at", { ascending: false }).limit(1)),
       rows(supabase.from("coach_tasks").select("id, title, due_on").eq("professional_id", professionalId).eq("athlete_id", athlete.id).is("done_at", null).order("due_on", { ascending: true, nullsFirst: false }).limit(20)),
       hasTraining ? rows(supabase.from("programs").select("id, name, starts_on, exercises_changed_at, created_at").eq("athlete_id", athlete.id).eq("status", "active").limit(1)) : [],
-      hasNutrition ? rows(supabase.from("nutrition_plans").select("id, title, valid_from, activated_at, created_at").eq("athlete_id", athlete.id).eq("status", "active").limit(1)) : [],
+      hasNutrition ? rows(supabase.from("nutrition_plans").select(`id, title, ${DIET_AGE_COLUMNS}`).eq("athlete_id", athlete.id).eq("status", "active").limit(1)) : [],
     ]).then(([entries, workouts, weeklies, unread, lastMsg, tasks, programs, plans]) => {
       if (!active) return;
       setData({ entries, workouts, weeklies, unread, lastMsg: lastMsg[0] || null, tasks, program: programs[0] || null, plan: plans[0] || null });
@@ -120,7 +120,7 @@ export default function AthleteDashboard({ athlete, link, intake, professionalId
   const weekly = data.weeklies[0] || null;
   const lastConfirmed = data.weeklies.find(w => w.status === "confirmed") || null;
   const programAge = ageOf(programSince(data.program), today);
-  const dietAge = ageOf(dietSince(data.plan, today), today);
+  const dietAge = dietAgeOf(data.plan, today);
   const overdue = data.tasks.filter(t => t.due_on && t.due_on < today).length;
   const fromAthlete = data.lastMsg && data.lastMsg.sender_id === athlete.id;
   const goReport = () => onOpen("report");
@@ -240,7 +240,7 @@ export default function AthleteDashboard({ athlete, link, intake, professionalId
                 <button type="button" className="ad-plan" onClick={() => onOpen("nutrizione")}>
                   <span className="ad-plan-icon food" aria-hidden="true"><Salad size={18} strokeWidth={1.75} /></span>
                   <span className="ad-plan-text"><strong>{data.plan?.title || "Nessun piano attivo"}</strong>
-                    <small>{data.plan ? (dietAge ? `Stessa dieta ${dietAge.long}` : "Piano attivo") : "Carica o attiva un piano"}</small></span>
+                    <small>{data.plan ? (dietAge ? `Stessa dieta ${dietAge.long}${dietAge.minor ? ` · ${minorText(dietAge.minor)}` : ""}` : "Piano attivo") : "Carica o attiva un piano"}</small></span>
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
               )}

@@ -7,3 +7,4 @@
 }
 .plan-age-pill svg { flex: none; opacity: 0.85; }
 .plan-age-line { font-size: 0.75rem; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-age-minor { font-size: 0.72rem; color: var(--text-2); font-weight: 400; margin-left: 0.25rem; }
