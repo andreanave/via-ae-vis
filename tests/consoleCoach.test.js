@@ -81,12 +81,12 @@ describe("sedute svolte: verde o rosso rispetto alla volta prima", () => {
 });
 
 describe("grafici a doppio asse", () => {
-  it("i grafici della lista di Nave (più volume e kcal del 19/12), peso sempre blu", () => {
+  it("i grafici della lista di Nave (più serie allenanti e kcal, 19-20/12), peso sempre blu", () => {
     expect(CHARTS.map(c => [c.left, c.right])).toEqual([
       [["kcal"], ["carbs", "protein", "fat"]],
       [["kcal"], ["weight"]],
       [["weight"], ["steps"]],
-      [["volume"], ["kcal"]],
+      [["sets"], ["kcal"]],
       [["kcal"], ["workouts", "stress", "fatigue", "sleep"]],
     ]);
     expect(VARIABLES.weight.color).toBe("#2F6FD6");
