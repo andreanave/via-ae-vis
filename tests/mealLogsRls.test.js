@@ -43,6 +43,14 @@ describe("diario dei pasti", () => {
     await expect(log("coach", "athlete")).rejects.toThrow();
   });
 
+  it("il pasto si può segnare «non ancora fatto» (open) e rispuntare; altri stati no (Nave 20/12)", async () => {
+    await rows("athlete", "update meal_logs set status = 'open' where item_key = 'pranzo'");
+    expect((await rows("athlete", "select status from meal_logs where item_key = 'pranzo'"))[0].status).toBe("open");
+    await expect(rows("athlete", "update meal_logs set status = 'boh' where item_key = 'pranzo'")).rejects.toThrow();
+    await rows("athlete", "update meal_logs set status = 'done' where item_key = 'pranzo'");
+    expect((await rows("athlete", "select status from meal_logs where item_key = 'pranzo'"))[0].status).toBe("done");
+  });
+
   it("legge chi segue l'alimentazione e il master; il coach senza modulo e gli altri no", async () => {
     expect(await rows("nutri", "select id from meal_logs")).toHaveLength(1);
     expect(await rows("master", "select id from meal_logs")).toHaveLength(1);

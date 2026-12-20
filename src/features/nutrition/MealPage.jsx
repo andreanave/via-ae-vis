@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Calculator, CalendarCheck, Check, ChefHat, ChevronLeft, ChevronRight, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, Calculator, CalendarCheck, Check, ChefHat, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
+import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, toMinutes, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
 import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
@@ -178,7 +178,8 @@ export default function MealPage() {
 
   // Salva subito ogni modifica. Senza modifiche né nota la riga del diario si toglie: vale il piano.
   // keep: la riga resta anche senza modifiche né nota = «fatto» confermato a mano (pulsante Fatto in alto).
-  async function persist(nextChoices, nextNote = note, status = log?.status === "skipped" ? "skipped" : "done", base = data, keep = false) {
+  // Saltato e «non ancora fatto» (open) restano tali finché l'atleta non tocca Fatto.
+  async function persist(nextChoices, nextNote = note, status = ["skipped", "open"].includes(log?.status) ? log.status : "done", base = data, keep = false) {
     setChoices(nextChoices); setNote(nextNote);
     if (actor.assisting || base.readOnly || !base.target) return;
     setBusy(true); setError("");
@@ -215,13 +216,22 @@ export default function MealPage() {
   const skipped = log?.status === "skipped";
   // Fatto confermato: c'è la riga del diario con «fatto» (a mano, o perché hai scelto un'alternativa).
   const confirmed = log?.status === "done";
-  const confirmDone = () => persist(choices, note, "done", data, true);
+  // Spunta tolta: «non ancora fatto», non vale più l'orario (Nave 20/12).
+  const notYet = log?.status === "open";
+  const now = new Date();
+  const timeReached = toMinutes(time) <= now.getHours() * 60 + now.getMinutes();
+  // La spunta del pulsante Fatto: confermata a mano, o data per fatta dall'orario senza una riga del diario.
+  const ticked = !skipped && (log ? confirmed : timeReached);
+  // Un solo pulsante, sempre nello stesso posto: segna e toglie (Nave 20/12: prima spariva e si spostava).
+  const toggleDone = () => persist(choices, note, ticked ? "open" : "done", data, true);
   const edited = Object.keys(choices).some(k => k !== OTHER_DAY);
   // Alternative già nel piano, frutta e verdura: specificano cosa hai mangiato, niente ricalcolo né avviso
   // (revisione 6/12). Solo un alimento fuori piano ricalcola i valori e lo segnala al coach.
   const outOfPlan = Object.values(choices).some(v => customOf(v)) || Boolean(composed);
   const status = skipped
     ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
+    : notYet
+      ? { icon: Circle, tone: "warn", text: "Non ancora fatto: tocca Fatto quando l'hai mangiato.", action: null }
     : off
       ? { icon: UtensilsCrossed, tone: "edit", text: `Fuori piano${off.offPlan.aiUsed ? ", stimato con l'IA" : ""}: valori indicativi, il coach lo vede.`, action: ["Torna al piano", resetChoices] }
     : composed
@@ -232,7 +242,9 @@ export default function MealPage() {
       ? { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}, con le scelte del piano.`, action: ["Torna alla prima riga", resetChoices] }
       : confirmed
       ? { icon: CircleCheck, tone: "ok", text: "Fatto: l'hai confermato tu.", action: null }
-      : { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}, oppure confermalo tu con Fatto. Spunta l\u2019alternativa che hai mangiato.`, action: null };
+      : timeReached
+      ? { icon: CircleCheck, tone: "ok", text: `Dato per fatto alle ${time}. Se non l'hai ancora mangiato, togli la spunta da Fatto.`, action: null }
+      : { icon: Circle, tone: "ok", text: `Lo conto come fatto alle ${time}, oppure tocca Fatto se l'hai già mangiato. Spunta l\u2019alternativa che hai mangiato.`, action: null };
   const menuItems = actor.assisting || readOnly ? [] : [
     skipped ? { label: "L'ho fatto", icon: CircleCheck, onSelect: () => persist(choices, note, "done") }
       : { label: "Ho saltato questo pasto", icon: CircleSlash, onSelect: () => persist(choices, note, "skipped") },
@@ -254,11 +266,10 @@ export default function MealPage() {
       <Band back={{ to: from, label: backLabel }} eyebrow={`${data.plan?.content.dayTypes?.length > 1 ? `Giorno ${dayType.key} · ${dayShortLabel(dayType).toLowerCase()}` : dayShortLabel(dayType)} · ${time}`} title={meal.name}
         actions={menuItems.length > 0 && <>
           {/* Conferma a un tocco (Nave 12/12): pasto anticipato o fatto con un'alternativa, senza aspettare l'orario. */}
-          {confirmed && !skipped
-            ? <span className="meal-done-pill" role="status"><Check size={16} strokeWidth={2.6} aria-hidden="true" />Fatto</span>
-            : <button type="button" className="btn meal-done-btn" disabled={busy} onClick={confirmDone}>
-                <Check size={18} strokeWidth={2.4} aria-hidden="true" />{skipped ? "L'ho fatto" : "Fatto"}
-              </button>}
+          <button type="button" className="btn meal-done-btn" aria-pressed={ticked} disabled={busy} onClick={toggleDone}
+            aria-label={ticked ? "Fatto: tocca per togliere la spunta" : "Segna come fatto"}>
+            {ticked ? <Check size={18} strokeWidth={2.4} aria-hidden="true" /> : <Circle size={18} strokeWidth={2} aria-hidden="true" />}Fatto
+          </button>
           <Menu items={menuItems} label="Altre azioni sul pasto" buttonClass="icon-btn on-band" />
         </>} />
       <div className="day-macros">
