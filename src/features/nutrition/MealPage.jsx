@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, Calculator, CalendarCheck, Check, ChefHat, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
+import useMinuteTick from "../../ui/useMinuteTick.js";
 import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, toMinutes, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
 import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
@@ -60,6 +61,7 @@ const dropOldAhead = (times, today) => Object.fromEntries(Object.entries(times |
 export default function MealPage() {
   const { mealKey } = useParams();
   const actor = useActor();
+  useMinuteTick(); // la spunta data dall'orario segue l'ora anche a pagina aperta
   const [params] = useSearchParams();
   const otherDay = params.get("giorno");
   const onlyLook = params.get("sola") === "1"; // Guarda domani: solo da consultare, anche se è lo stesso tipo di giorno
@@ -231,7 +233,7 @@ export default function MealPage() {
   const status = skipped
     ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
     : notYet
-      ? { icon: Circle, tone: "warn", text: "Non ancora fatto: tocca Fatto quando l'hai mangiato.", action: null }
+      ? { icon: Circle, tone: "warn", text: "Non ancora fatto: tocca Fatto quando l'hai mangiato.", action: edited ? ["Torna al piano", resetChoices] : null }
     : off
       ? { icon: UtensilsCrossed, tone: "edit", text: `Fuori piano${off.offPlan.aiUsed ? ", stimato con l'IA" : ""}: valori indicativi, il coach lo vede.`, action: ["Torna al piano", resetChoices] }
     : composed

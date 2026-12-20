@@ -13,6 +13,8 @@ const grams = g => (g == null || g === "" ? "" : ` ${String(g).replace(".", ",")
 export function mealVariations(log) {
   if (!log || log.kind !== "meal") return [];
   if (log.status === "skipped") return [{ kind: "skipped", text: "Saltato" }];
+  // Spunta tolta (non ancora fatto, Nave 20/12): le scelte restano in sospeso, non sono cibo mangiato.
+  if (log.status === "open") return [];
   const out = [];
   const choices = log.choices || {};
   const other = choices[OTHER_DAY];
