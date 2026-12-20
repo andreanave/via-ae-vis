@@ -3,7 +3,7 @@ import { supabase } from "../../lib/supabase.js";
 import { buildDay } from "../../lib/dayPlan.js";
 import { todayIso } from "../../lib/format.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
-import { planForDay } from "../../lib/trainingRotation.js";
+import { planForDay, trainingOn } from "../../lib/trainingRotation.js";
 import { loadDueWeekly, loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { dayProgress } from "../../lib/dayReport.js";
 import { addDays } from "../../lib/checkinMath.js";
@@ -37,30 +37,20 @@ export function useAthleteDay(athleteId) {
       const trusted = plan !== FAILED && times !== FAILED;
       if (plan === FAILED) plan = null;
       if (times === FAILED) times = {};
-      let checkin = null;
+      // Il check-in si calcola fuori di qui, quando si sa se oggi (e ieri) c'è la seduta (Nave 20/12).
+      let checkinRaw = null;
       if (config) {
         const yesterday = addDays(day, -1);
         const [all, due] = await Promise.all([loadEntries(athleteId, yesterday, day), loadDueWeekly(athleteId, config).catch(() => ({ show: false }))]);
-        const rows = all.filter(r => r.day === day);
-        // Fatto = tutte le voci obbligatorie del momento compilate (le note e le voci a parole sono facoltative).
-        const m = dayProgress(config, rows, "morning"), e = dayProgress(config, rows, "evening");
-        // Fine giornata di ieri non compilata (Nave 19/12): resta tra le cose da fare di oggi.
-        const ye = dayProgress(config, all.filter(r => r.day === yesterday), "evening");
-        checkin = {
-          morning: { enabled: m.total > 0, done: m.done, answered: m.answered, total: m.total, rows },
-          evening: { enabled: e.total > 0, done: e.done, answered: e.answered, total: e.total, rows },
-          yesterdayEvening: { enabled: ye.total > 0, done: ye.done, answered: ye.answered, total: ye.total, day: yesterday },
-          // Il settimanale si chiede la sera dell'ultimo giorno e resta finché non è inviato (Nave 13/12).
-          weekly: { enabled: Boolean(due.show), done: Boolean(due.done), late: Boolean(due.late), end: due.end || null, draft: due.weekly?.status === "draft" },
-        };
+        checkinRaw = { day, yesterday, all, due };
       }
       // Integratori all'ora giusta con una push: solo per il proprio account (non quando il coach assiste).
       const { data: { session } } = await supabase.auth.getSession();
       if (trusted && session?.user?.id === athleteId) {
         try { syncSupplementPushes(athleteId, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ }
       }
-      if (active) setState({ links, plan, config, checkin, logs, times, modules: new Set(links.flatMap(l => l.modules || [])) });
-    })().catch(() => active && setState(s => s || { links: [], plan: null, checkin: null, logs: [], times: {}, modules: new Set() }));
+      if (active) setState({ links, plan, config, checkinRaw, logs, times, modules: new Set(links.flatMap(l => l.modules || [])) });
+    })().catch(() => active && setState(s => s || { links: [], plan: null, checkinRaw: null, logs: [], times: {}, modules: new Set() }));
     return () => { active = false; };
   }, [athleteId, version]);
 
@@ -83,6 +73,26 @@ export function useAthleteDay(athleteId) {
     };
   }
 
-  const day = state ? buildDay({ content: state.plan?.content || null, times: state.times, training: trainingItem, checkin: state.checkin, logs: state.logs, overrides: training?.overrides || [] }) : null;
-  return { loading: !state, ...state, day, reload, trainingItem, training };
+  let checkin = null;
+  if (state?.config && state.checkinRaw) {
+    const { config } = state;
+    const { day: today, yesterday, all, due } = state.checkinRaw;
+    const rows = all.filter(r => r.day === today);
+    const tToday = trainingOn(today, training), tYesterday = trainingOn(yesterday, training);
+    // Fatto = tutte le voci obbligatorie del momento compilate (le note e le voci a parole sono facoltative).
+    // Le voci sull'allenamento contano solo nei giorni con la seduta.
+    const m = dayProgress(config, rows, "morning", tToday), e = dayProgress(config, rows, "evening", tToday);
+    // Fine giornata di ieri non compilata (Nave 19/12): resta tra le cose da fare di oggi.
+    const ye = dayProgress(config, all.filter(r => r.day === yesterday), "evening", tYesterday);
+    checkin = {
+      morning: { enabled: m.total > 0, done: m.done, answered: m.answered, total: m.total, rows },
+      evening: { enabled: e.total > 0, done: e.done, answered: e.answered, total: e.total, rows },
+      yesterdayEvening: { enabled: ye.total > 0, done: ye.done, answered: ye.answered, total: ye.total, day: yesterday },
+      // Il settimanale si chiede la sera dell'ultimo giorno e resta finché non è inviato (Nave 13/12).
+      weekly: { enabled: Boolean(due.show), done: Boolean(due.done), late: Boolean(due.late), end: due.end || null, draft: due.weekly?.status === "draft" },
+    };
+  }
+
+  const day = state ? buildDay({ content: state.plan?.content || null, times: state.times, training: trainingItem, checkin, logs: state.logs, overrides: training?.overrides || [] }) : null;
+  return { loading: !state, ...state, checkin, day, reload, trainingItem, training };
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import { CHECKIN_FIELDS, CUSTOM_KINDS, DEFAULT_CONFIG, FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS, WEEKDAYS, customKey, normalizeConfig, registerCustom } from "../../lib/checkinFields.js";
+import { CHECKIN_FIELDS, CUSTOM_KINDS, DAY_KINDS, DEFAULT_CONFIG, FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS, WEEKDAYS, customKey, normalizeConfig, registerCustom } from "../../lib/checkinFields.js";
 import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 
@@ -60,7 +60,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
 
   const saveCustom = c => {
     const key = c.key || customKey();
-    const row = { key, label: c.label.trim(), kind: c.kind, unit: c.unit, moments: c.moments };
+    const row = { key, label: c.label.trim(), kind: c.kind, unit: c.unit, moments: c.moments, days: c.days && c.days !== "all" ? c.days : undefined };
     const custom = c.key ? config.custom.map(x => (x.key === key ? row : x)) : [...config.custom, row];
     registerCustom(custom);
     // Nei momenti tolti la domanda sparisce; in quelli nuovi si aggiunge in fondo.
@@ -149,7 +149,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
                 if (!f) return null;
                 return (
                   <li key={key} className="cb-row">
-                    <span className="cb-label">{f.label}<small>{f.custom ? `Tua · ${CUSTOM_KINDS[f.kind]?.label}` : GROUP_LABELS[f.group]}</small></span>
+                    <span className="cb-label">{f.label}<small>{f.custom ? `Tua · ${CUSTOM_KINDS[f.kind]?.label}` : GROUP_LABELS[f.group]}{m !== "weekly" && f.days && f.days !== "all" ? ` · ${DAY_KINDS[f.days].toLowerCase()}` : ""}</small></span>
                     {!readOnly && (
                       <span className="cb-tools">
                         <label className="cb-req" title="L'atleta non può confermare senza rispondere">
@@ -179,7 +179,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
         <ul className="cb-list">
           {config.custom.map(c => (
             <li key={c.key} className="cb-row">
-              <span className="cb-label">{c.label}<small>{CUSTOM_KINDS[c.kind].label}{c.unit ? ` (${c.unit})` : ""} · {c.moments.map(m => MOMENT_LABELS[m]).join(", ") || "nessun momento"}</small></span>
+              <span className="cb-label">{c.label}<small>{CUSTOM_KINDS[c.kind].label}{c.unit ? ` (${c.unit})` : ""} · {c.moments.map(m => MOMENT_LABELS[m]).join(", ") || "nessun momento"}{c.days ? ` · ${DAY_KINDS[c.days].toLowerCase()}` : ""}</small></span>
               {!readOnly && <button type="button" className="icon-btn" aria-label={`Modifica ${c.label}`} onClick={() => setEditingCustom({ ...c, unit: c.unit || "" })}><Pencil size={16} strokeWidth={1.75} /></button>}
             </li>
           ))}
@@ -268,6 +268,18 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
                   </button>
                 ))}
               </div>
+            </div>
+            {/* Nave 20/12: una domanda sull'allenamento non va chiesta nei giorni di riposo (vale per mattino e sera;
+                nel settimanale arriva comunque). */}
+            <div className="field">
+              <span className="label">In quali giorni</span>
+              <div className="chips" role="radiogroup" aria-label="In quali giorni">
+                {Object.entries(DAY_KINDS).map(([k, label]) => (
+                  <button key={k} type="button" role="radio" className="chip" aria-checked={(editingCustom.days || "all") === k} aria-pressed={(editingCustom.days || "all") === k}
+                    onClick={() => setEditingCustom({ ...editingCustom, days: k })}>{label}</button>
+                ))}
+              </div>
+              <span className="muted hint">Giorni di allenamento: quelli con la seduta prevista o fatta. Riposo e sedute saltate contano come riposo.</span>
             </div>
             <button type="submit" className="btn block" disabled={!editingCustom.label.trim() || editingCustom.moments.length === 0}>
               {editingCustom.key ? "Aggiorna la domanda" : "Aggiungi la domanda"}
