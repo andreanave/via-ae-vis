@@ -1,0 +1,7 @@
+/* Riscaldamento scrivibile dentro l'indicazione del coach (Nave 20/12): righe R1, R2… con kg e ripetizioni,
+   senza la casella di conferma (non si registra come serie). */
+.warmup-cue .warmup-table { flex: 1 1 100%; display: grid; gap: 0.4rem; }
+.set-table .set-row.warmup-row.wu-row { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); }
+.warmup-cue .wu-row .gym-input { min-height: var(--tap-gym, 56px); }
+.warmup-cue .wu-actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.warmup-cue .wu-actions .btn { min-height: 48px; }

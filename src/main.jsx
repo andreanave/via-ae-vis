@@ -48,6 +48,7 @@ import "./styles/telefono-1312.css";
 import "./styles/correzioni-1312-sera.css";
 import "./styles/storico-1412.css";
 import "./styles/correzioni-1912.css";
+import "./styles/riscaldamento-2012.css";
 // Chat in stile WhatsApp/Telegram (Nave 19/12).
 import "./styles/chat-1912.css";
 import "./styles/dashboard-1912.css";
