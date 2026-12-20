@@ -8,6 +8,7 @@ import { GROUP_LABELS } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { weekTable } from "../../lib/reportWeek.js";
 import { MOMENT_TITLES, addNote, isSkipped, skipValue, flowKeys, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, replaceNote, setValue, shortValue } from "../../lib/dayReport.js";
+import { trainingOn } from "../../lib/trainingRotation.js";
 import { loadDueWeekly, loadEntries, loadSettings, saveEntry } from "../checkin/checkinApi.js";
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -202,11 +203,13 @@ export default function ReportHome() {
   const dateLabel = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   const week = data ? weekTable(data.config, data.entries, data.end) : null;
   const rowsOf = d => (data?.entries || []).filter(e => e.day === d);
-  const fields = data ? groupedFields(dayFields(data.config)) : [];
   const dayRows = rowsOf(day);
-  const progress = data ? dayProgress(data.config, dayRows) : null;
+  // Voci sull'allenamento solo nei giorni con la seduta (Nave 20/12: a riposo chiedeva il piacere di allenarsi).
+  const trainingDay = d => trainingOn(d, athleteDay.training);
+  const fields = data ? groupedFields(dayFields(data.config, { training: trainingDay(day), rows: dayRows })) : [];
+  const progress = data ? dayProgress(data.config, dayRows, null, trainingDay(day)) : null;
   const weeklyOn = Boolean(data?.due?.show);
-  const days = week ? week.days.map(d => ({ d, ...dayProgress(data.config, rowsOf(d)) })) : [];
+  const days = week ? week.days.map(d => ({ d, ...dayProgress(data.config, rowsOf(d), null, trainingDay(d)) })) : [];
   const openItem = fields.find(f => f.key === openKey) || null;
   const emptyOf = f => !shortValue(f.field, cellOf(rowsOf(day), f.key, f.moment));
   // Nel flusso ci sono anche le voci facoltative (note), nel loro ordine: si vedono man mano e si possono saltare.
@@ -363,7 +366,7 @@ export default function ReportHome() {
             {["morning", "evening"].map(moment => {
               const list = fields.filter(f => f.moment === moment && !ANYTIME.includes(f.key));
               if (!list.length) return null;
-              const mp = dayProgress(data.config, dayRows, moment);
+              const mp = dayProgress(data.config, dayRows, moment, trainingDay(day));
               const firstEmpty = list.find(f => !f.optional && emptyOf(f)) || list.find(f => emptyOf(f));
               const late = day < today || new Date().getHours() >= 14;
               const suggested = !mp.done && (moment === "evening" ? late : !late || fields.every(f => f.moment !== "evening"));
