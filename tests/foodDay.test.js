@@ -36,3 +36,14 @@ describe("pasti nella dashboard (Nave 10/12)", () => {
     expect(foodDayState({ day: "2026-12-09", today: DAY, content, logs: [{ ...open[0], day: "2026-12-09" }] })).toMatchObject({ food: "half", done: 2 });
   });
 });
+
+import { mealVariations, offPlanDay } from "../src/lib/mealVariations.js";
+describe("pasto con la spunta tolta per il coach (Nave 20/12)", () => {
+  it("le scelte di un pasto non ancora fatto non contano come variazioni né come scostamento", () => {
+    const choices = { "@composto": { items: [{ name: "Pizza", grams: 300, kcal: 800, carbs_g: 100, protein_g: 30, fat_g: 30 }], offPlan: { from: "replace", planned: { kcal: 500 } } } };
+    const open = { kind: "meal", item_key: "c", status: "open", choices };
+    expect(mealVariations(open)).toEqual([]);
+    expect(offPlanDay([open]).offPlan).toBe(0);
+    expect(mealVariations({ ...open, status: "done" }).length).toBeGreaterThan(0);
+  });
+});
