@@ -77,24 +77,29 @@ export default function RestTimer({ rest, onChange, next }) {
 
   if (!rest) return settings ? <TimerSettings open onClose={() => setSettings(false)} /> : null;
   const shift = s => onChange({ ...rest, endsAt: Math.max(Date.now(), rest.endsAt + s * 1000), notified: false });
-  const clock = countdown ? left : restElapsed(rest.startedAt || now, now);
+  // Finito il conto (Nave 19/12): il timer si rimette sull'ultimo tempo e un tocco lo fa ripartire,
+  // senza tornare all'icona del timer (serve anche nel riscaldamento, quando non si segna nessuna serie).
+  const again = () => { const t = Date.now(); onChange({ ...rest, endsAt: t + rest.total * 1000, startedAt: t, notified: false }); };
+  const canAgain = over && rest.total > 0;
+  const clock = canAgain ? rest.total : countdown ? left : restElapsed(rest.startedAt || now, now);
   const progress = countdown && rest.total > 0 ? Math.min(1, 1 - left / rest.total) : 0;
   const label = rest.free ? (over ? "Tempo finito" : rest.label) : over ? "Recupero finito" : countdown ? "Recupero" : "Recupero libero";
+  const progressShown = canAgain ? 0 : progress;
 
   const ring = size => (
-    <span className="rt-ring" style={{ "--p": `${Math.round(progress * 360)}deg`, width: size, height: size }} aria-hidden="true" />
+    <span className="rt-ring" style={{ "--p": `${Math.round(progressShown * 360)}deg`, width: size, height: size }} aria-hidden="true" />
   );
 
   // Ridotto (Nave 7/12): pillola in alto, poco invadente, con le scorciatoie a portata di pollice.
   const overlay = mini ? (
     <div className={`rt-mini${over ? " over" : ""}`} role="timer" aria-live={over ? "assertive" : "off"}>
-      <button type="button" className="rt-pill" onClick={toggleMini} aria-label={`${label} ${formatClock(clock)}: tocca per ingrandire`}>
+      <button type="button" className="rt-pill" onClick={canAgain ? again : toggleMini} aria-label={canAgain ? `${label}: tocca per ripartire da ${formatClock(clock)}` : `${label} ${formatClock(clock)}: tocca per ingrandire`}>
         {ring(22)}
         <span className="num">{formatClock(clock)}</span>
         {over ? <Play size={14} strokeWidth={2.5} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={2.5} aria-hidden="true" />}
       </button>
-      {countdown && !over && <button type="button" className="rt-mini-btn num" onClick={() => shift(-15)} aria-label="Togli 15 secondi">−15</button>}
-      {countdown && <button type="button" className="rt-mini-btn num" onClick={() => shift(15)} aria-label="Aggiungi 15 secondi">+15</button>}
+      {countdown && !over && <button type="button" className="rt-mini-btn num" onClick={() => shift(-15)} aria-label="Togli 15 secondi">−15 s</button>}
+      {countdown && !canAgain && <button type="button" className="rt-mini-btn num" onClick={() => shift(15)} aria-label="Aggiungi 15 secondi">+15 s</button>}
       <button type="button" className="rt-mini-btn" onClick={() => onChange(null)} aria-label={over ? "Chiudi il timer" : "Salta il recupero"}><X size={16} strokeWidth={2.25} aria-hidden="true" /></button>
     </div>
   ) : (
@@ -105,15 +110,24 @@ export default function RestTimer({ rest, onChange, next }) {
         <button type="button" className="rt-icon" onClick={toggleMini} aria-label="Riduci il timer"><ChevronUp size={18} strokeWidth={2} /></button>
       </div>
       <div className="rt-main">
-        <div className="rt-dial">
-          {ring(108)}
-          <span className="num rt-clock">{formatClock(clock)}</span>
-        </div>
+        {canAgain ? (
+          <button type="button" className="rt-dial rt-again" onClick={again} aria-label={`Fai ripartire il timer da ${formatClock(clock)}`}>
+            {ring(108)}
+            <span className="num rt-clock">{formatClock(clock)}</span>
+            <span className="rt-again-tag"><Play size={12} strokeWidth={2.5} aria-hidden="true" />Riparti</span>
+          </button>
+        ) : (
+          <div className="rt-dial">
+            {ring(108)}
+            <span className="num rt-clock">{formatClock(clock)}</span>
+          </div>
+        )}
         <div className="rt-side">
           {next && <p className="rt-next"><span>{over ? "Tocca a te" : "Dopo"}</span>{next}</p>}
           <div className="rt-actions">
-            {countdown && !over && <button type="button" className="rt-btn num" onClick={() => shift(-15)} aria-label="Togli 15 secondi">−15</button>}
-            {countdown && <button type="button" className="rt-btn num" onClick={() => shift(15)} aria-label="Aggiungi 15 secondi">+15</button>}
+            {countdown && !over && <button type="button" className="rt-btn num" onClick={() => shift(-15)} aria-label="Togli 15 secondi">−15 s</button>}
+            {countdown && !canAgain && <button type="button" className="rt-btn num" onClick={() => shift(15)} aria-label="Aggiungi 15 secondi">+15 s</button>}
+            {canAgain && <button type="button" className="rt-btn num" onClick={again}><Play size={14} strokeWidth={2.5} aria-hidden="true" />{formatClock(rest.total)}</button>}
             <button type="button" className="rt-btn strong" onClick={() => onChange(null)}>{over ? "Via" : "Salta"}</button>
           </div>
         </div>
@@ -164,9 +178,9 @@ export function FreeTimerButton({ onStart, running }) {
             {PRESETS.map(s => <button key={s} type="button" className="ft-preset num" onClick={() => start(s)}>{s < 60 ? `${s} s` : clockOf(s)}</button>)}
           </div>
           <div className="ft-custom" role="group" aria-label="Tempo a scelta">
-            <button type="button" className="rt-btn num" onClick={() => step(-15)} aria-label="Togli 15 secondi">−15</button>
+            <button type="button" className="rt-btn num" onClick={() => step(-15)} aria-label="Togli 15 secondi">−15 s</button>
             <span className="num ft-clock" aria-live="polite">{clockOf(secs)}</span>
-            <button type="button" className="rt-btn num" onClick={() => step(15)} aria-label="Aggiungi 15 secondi">+15</button>
+            <button type="button" className="rt-btn num" onClick={() => step(15)} aria-label="Aggiungi 15 secondi">+15 s</button>
           </div>
           <div className="ft-fine" role="group" aria-label="Minuti">
             {[-60, 60, 300].map(d => <button key={d} type="button" className="btn ghost sm num" onClick={() => step(d)}>{d > 0 ? "+" : "−"}{Math.abs(d) / 60} min</button>)}

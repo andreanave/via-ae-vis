@@ -136,7 +136,7 @@
 .bonus-ex .add-set { justify-self: start; }
 .bonus-actions { display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr; }
 .bonus-actions .btn { min-height: 52px; justify-content: center; }
-.rc-bonus { justify-self: start; }
+.rc-bonus { justify-self: stretch; width: 100%; min-height: 52px; justify-content: center; border-radius: 18px; }
 .rc-bonus-done { margin: 0; }
 
 /* Modifiche rapide del piano alimentare e integrazione separata (Nave 19/12). */
@@ -225,3 +225,35 @@ button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px
   body::before { background: #1c3d32; }
   :root[data-theme="dark"] body::before { background: #1f4033; }
 }
+
+/* 19/12 sera (Nave): campanella e profilo sulla riga del titolo, accanto al menu, tutto su un asse; la data
+   sopra ha tutta la larghezza. «…» del piano accanto alla ricerca (prima stava da solo a destra del titolo). */
+@media (max-width: 899px) {
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) > .hf-date { display: block; min-height: 0; height: 1.25rem; line-height: 1.25rem; padding-right: 0; }
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)):has(.hf-band > .hf-date):not(:has(.hf-back)) > .home-profile { top: calc(1.5rem + 1.25rem + 0.35rem + env(safe-area-inset-top)); }
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) .hf-title-row { padding-right: calc(88px + 0.75rem); min-height: 44px; }
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) h1 { padding-right: 0; }
+}
+.plan-search-line { display: flex; align-items: center; gap: 0.5rem; }
+.plan-search-line .plan-search-field { flex: 1; min-width: 0; }
+.plan-search-line .icon-btn.on-band { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; box-shadow: none;
+  background: color-mix(in srgb, var(--on-accent) 16%, transparent); color: var(--on-accent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="dark"] .plan-search-line .icon-btn.on-band { background: rgb(238 241 236 / 0.14); color: #eef1ec; }
+/* Pagine che sbordavano a destra su iPhone (Allenamento, bonus): la griglia della pagina si allargava
+   al contenuto più largo (striscia dei giorni). La colonna resta larga quanto lo schermo. */
+.hf-page { grid-template-columns: minmax(0, 1fr); }
+.hf-page > *, .hf-cards > * { min-width: 0; }
+@media (max-width: 899px) {
+  .hf-band h1.section-title.with-burger { font-size: clamp(1.2rem, 5.6vw, 1.75rem); min-width: 0; }
+  .hf-band h1.section-title.with-burger .section-title-btn { min-width: 0; white-space: normal; text-align: left; }
+}
+.hf-title-row { box-sizing: border-box; }
+/* Foglio esercizi (bonus e scheda): la barra Regolare/Superset/Aggiungi resta attaccata al fondo del foglio,
+   senza esercizi che si vedono sotto. */
+.picker { padding-bottom: 0; }
+.picker-bar { bottom: -1.5rem; z-index: 3; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Timer finito: il quadrante mostra l'ultimo tempo e si tocca per ripartire. */
+.rt-dial.rt-again { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rt-dial.rt-again:active { transform: scale(0.96); }
+.rt-again-tag { position: absolute; bottom: 18px; display: inline-flex; align-items: center; gap: 3px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.85; }
+.rt-btn svg { margin-right: 4px; vertical-align: -2px; }

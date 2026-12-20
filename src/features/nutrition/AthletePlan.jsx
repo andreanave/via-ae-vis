@@ -283,8 +283,9 @@ export default function AthletePlan() {
   const mealLink = meal => `/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`;
   return (
     <section className="hf-page plan-page">
-      <Band eyebrow={`Nutrizione · ${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano"
-        actions={<Menu label="Altro del piano" buttonClass="icon-btn on-band" items={[
+      <Band eyebrow={`Nutrizione · ${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano">
+        <PlanSearch content={content} onSupplements={supplements.length ? () => setPanel("supps") : null}
+          aside={<Menu label="Altro del piano" buttonClass="icon-btn on-band" items={[
           ...(supplements.length ? [{ label: "Integrazione", icon: Pill, onSelect: () => setPanel("supps") }] : []),
           ...(content.portionTables || []).map(t => ({ label: t.title, icon: Table2, onSelect: () => setPanel(t === fruitTable || t === vegTable ? "season" : `table:${t.key}`) })),
           ...((content.notes || []).length ? [{ label: "Note del nutrizionista", icon: Info, onSelect: () => setPanel("notes") }] : []),
@@ -293,8 +294,7 @@ export default function AthletePlan() {
           "-",
           { label: "Leggi un codice a barre", icon: ScanBarcode, onSelect: () => navigate("/catalogo?scan=1") },
           { label: "Cerca un alimento", icon: Search, onSelect: () => navigate("/catalogo") },
-        ]} />}>
-        <PlanSearch content={content} onSupplements={supplements.length ? () => setPanel("supps") : null} />
+        ]} />} />
         <div className="seg plan-when" role="tablist" aria-label="Giorno">
           <button type="button" role="tab" className="seg-btn" aria-selected={view === "today" && isToday} onClick={() => setParams(prev => { const n = new URLSearchParams(prev); n.delete("vista"); n.delete("guarda"); return n; }, { replace: true })}>Oggi</button>
           <button type="button" role="tab" className="seg-btn" aria-selected={view === "tomorrow"} onClick={() => setView("tomorrow")}><Eye size={16} strokeWidth={1.75} aria-hidden="true" />Guarda domani</button>

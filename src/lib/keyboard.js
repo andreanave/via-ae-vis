@@ -32,8 +32,13 @@ export function watchKeyboard() {
     root.style.setProperty("--vv-top", `${Math.round(top)}px`);
     root.style.setProperty("--kb", `${kb}px`);
     // Aperta = un campo di testo ha il fuoco e la parte visibile si è accorciata (o non lo sappiamo dire).
-    const open = touch && isTypingField(document.activeElement) && (!vv || kb > 80 || h < window.innerHeight - 80);
+    // Safari su iOS 26 a volte non accorcia la parte visibile: basta il fuoco su un campo per nascondere la barra
+    // delle schede (Nave 19/12: la barra restava tra la casella della chat e la tastiera). kb-sized solo quando
+    // l'altezza della tastiera si misura davvero: lì la chat si aggancia alla parte visibile.
+    const open = touch && isTypingField(document.activeElement);
+    const sized = open && (!vv || kb > 80 || h < window.innerHeight - 80);
     root.classList.toggle("kb-open", Boolean(open));
+    root.classList.toggle("kb-sized", Boolean(sized));
   };
   const later = () => { if (!raf) raf = requestAnimationFrame(measure); };
 

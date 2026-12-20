@@ -6,7 +6,7 @@ import { searchMeals, searchPlan, searchSupplements } from "../../lib/planSearch
 // Ricerca in cima a Nutrizione (Nave 12/12): cerca solo nelle voci del tuo piano (alimenti, pasti,
 // integratori) e dice dove si trovano, con la quantità. Non è la ricerca degli alimenti in generale:
 // quella resta negli Alimenti e nelle sostituzioni.
-export default function PlanSearch({ content, onSupplements }) {
+export default function PlanSearch({ content, onSupplements, aside }) {
   const [query, setQuery] = useState("");
   const q = query.trim();
   const foods = searchPlan(content, q, 20);
@@ -18,7 +18,8 @@ export default function PlanSearch({ content, onSupplements }) {
   const mealTo = key => `/alimentazione/pasto/${encodeURIComponent(key)}`;
 
   return (
-    <div className="plan-search" role="search">
+    <div className={`plan-search${aside ? " with-aside" : ""}`} role="search">
+      <div className="plan-search-line">
       <label className="plan-search-field">
         <Search size={18} strokeWidth={1.75} aria-hidden="true" />
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} enterKeyHint="search" autoComplete="off"
@@ -29,6 +30,8 @@ export default function PlanSearch({ content, onSupplements }) {
           </button>
         )}
       </label>
+      {aside}
+      </div>
       {q && (
         <div className="plan-search-results" aria-live="polite">
           {q.length < 2 && <p className="muted plan-search-note">Scrivi almeno due lettere.</p>}
