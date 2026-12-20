@@ -16,8 +16,10 @@ const search = q => searchFoods(q, 10);
 
 // Pasto fuori piano (Nave 13/12): foto, galleria, descrizione o valori a mano → alimenti da controllare → conferma.
 // Niente si registra prima di «Conferma e registra». onConfirm({ mode: "replace" | "extra", composed }).
-// planned: valori del pasto del piano (per lo scostamento). allowReplace: false quando si aggiunge solo un extra.
-export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", planned = null, allowReplace = true, defaultMode = "replace", initial = null, onConfirm }) {
+// planned: valori del pasto del piano (per lo scostamento). allowReplace: false quando si parte da «Pasto extra».
+// meals (solo con allowReplace false, Nave 20/12): i pasti di oggi [{ key, name, planned }]: l'extra può anche
+// prendere il posto di uno di questi. defaultMeal: quello proposto. onConfirm riceve allora anche mealKey.
+export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", planned = null, allowReplace = true, defaultMode = "replace", initial = null, meals = null, defaultMeal = null, initialMode = "extra", onConfirm }) {
   const [step, setStep] = useState("start"); // start | loading | review | manual
   const [status, setStatus] = useState(null);
   const [text, setText] = useState("");
@@ -27,6 +29,8 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   const [clarifications, setClarifications] = useState([]);
   const [answers, setAnswers] = useState({});
   const [mode, setMode] = useState(allowReplace ? defaultMode : "extra");
+  const pickMeal = !allowReplace && meals?.length > 0;
+  const [mealKey, setMealKey] = useState(defaultMeal);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(null); // null | "new" | key dell'alimento da sostituire
@@ -41,7 +45,8 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
     if (!open) return;
     aiStatus().then(setStatus).catch(() => setStatus({ enabled: false }));
     setError(""); setBusy(false); confirming.current = false; setAdding(null);
-    setMode(allowReplace ? (initial?.offPlan?.mode || defaultMode) : "extra");
+    setMode(allowReplace ? (initial?.offPlan?.mode || defaultMode) : pickMeal ? initialMode : "extra");
+    setMealKey(meals?.some(m => m.key === defaultMeal) ? defaultMeal : meals?.[0]?.key || null);
     if (initial?.items?.length) {
       // Correzione di un pasto già registrato: si riparte dalla lista confermata.
       setItems(initial.items.map((i, n) => ({ ...i, key: `${i.name}-${n}`, quantityLabel: "", alternatives: [] })));
@@ -60,6 +65,8 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   const confidence = useMemo(() => overallConfidence(items, meta.modelConfidence), [items, meta.modelConfidence]);
   const range = kcalRange(sum.kcal, confidence);
   const missing = missingValues(items);
+  const target = pickMeal && mode === "replace" ? meals.find(m => m.key === mealKey) || null : null;
+  const plannedNow = pickMeal ? target?.planned || null : planned;
 
   async function pickPhoto(file) {
     setError("");
@@ -140,8 +147,9 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
     if (missing.length) { setError(`Mancano i valori di: ${missing.map(i => i.name).join(", ")}. Scegli la voce del catalogo o toglilo.`); return; }
     confirming.current = true; setBusy(true); setError("");
     try {
-      const composed = toComposed(items, { mode, via: meta.via, confidence, aiUsed: meta.aiUsed, corrected, planned: mode === "replace" ? planned : null });
-      await onConfirm({ mode, composed });
+      if (pickMeal && mode === "replace" && !target) { setError("Scegli quale pasto del piano ha sostituito."); confirming.current = false; setBusy(false); return; }
+      const composed = toComposed(items, { mode, via: meta.via, confidence, aiUsed: meta.aiUsed, corrected, planned: mode === "replace" ? plannedNow : null });
+      await onConfirm({ mode, composed, mealKey: target?.key || null });
     } catch {
       setError("Non sono riuscito a registrare il pasto. Controlla la connessione e riprova.");
       confirming.current = false;
@@ -237,8 +245,8 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
               <div className="day-macros">
                 {MACROS.slice(0, 3).map(([k, l]) => <div key={k}><span className="num">{fmt(sum[k])}</span><small>{l}</small></div>)}
               </div>
-              {planned?.kcal > 0 && mode === "replace" && (
-                <small className="muted num">Pasto del piano: {fmt(planned.kcal)} kcal · differenza {sum.kcal - planned.kcal >= 0 ? "+" : "−"}{fmt(Math.abs(sum.kcal - planned.kcal))} kcal</small>
+              {plannedNow?.kcal > 0 && mode === "replace" && (
+                <small className="muted num">{target ? `${target.name} del piano` : "Pasto del piano"}: {fmt(plannedNow.kcal)} kcal · differenza {sum.kcal - plannedNow.kcal >= 0 ? "+" : "−"}{fmt(Math.abs(sum.kcal - plannedNow.kcal))} kcal</small>
               )}
               {meta.readableNote && <small className="muted">{meta.readableNote}</small>}
             </section>
@@ -320,8 +328,28 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
               </fieldset>
             )}
 
+            {pickMeal && (
+              <fieldset className="offplan-mode">
+                <legend className="ios-header">È in più o al posto di un pasto?</legend>
+                <div className="ios-group">
+                  <label className="ios-row"><input type="radio" name="offplan-extra-mode" checked={mode === "extra"} onChange={() => setMode("extra")} />
+                    <span className="meal-food"><strong>In più</strong><small className="muted">Si aggiunge ai pasti del piano di oggi</small></span></label>
+                  <label className="ios-row"><input type="radio" name="offplan-extra-mode" checked={mode === "replace"} onChange={() => setMode("replace")} />
+                    <span className="meal-food"><strong>Al posto di un pasto del piano</strong><small className="muted">Quel pasto non conta più per oggi: valgono questi valori</small></span></label>
+                </div>
+                {mode === "replace" && (
+                  <div className="chips offplan-meals" role="radiogroup" aria-label="Pasto sostituito">
+                    {meals.map(m => (
+                      <button key={m.key} type="button" role="radio" className="chip" aria-checked={mealKey === m.key}
+                        onClick={() => setMealKey(m.key)}>{m.name}{m.time ? <small className="num"> {m.time}</small> : null}</button>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+            )}
+
             <p className="muted hint" style={{ margin: 0 }}>
-              {meta.via === "photo" ? "Stima indicativa dalla foto. " : meta.aiUsed ? "Stima indicativa. " : ""}Puoi correggere le quantità prima di confermare. I valori stimati restano nel tuo diario e non entrano nel catalogo.
+              {pickMeal ? "Il coach riceve la stima come nota del pasto. " : ""}{meta.via === "photo" ? "Stima indicativa dalla foto. " : meta.aiUsed ? "Stima indicativa. " : ""}Puoi correggere le quantità prima di confermare. I valori stimati restano nel tuo diario e non entrano nel catalogo.
             </p>
             <div className="sheet-cta">
               <button type="button" className="btn" disabled={busy || !items.length} onClick={confirm}>{busy ? "Registro…" : "Conferma e registra"}</button>

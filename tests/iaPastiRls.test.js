@@ -111,6 +111,23 @@ describe("ia dei pasti: avviso al coach", () => {
   });
 });
 
+describe("pasto extra al posto di un pasto del piano (Nave 20/12)", () => {
+  it("un solo avviso al coach, con la stima della nota come testo", async () => {
+    const choices = JSON.stringify({ "@composto": { items: [{ name: "Piadina", grams: 250, per100: { kcal: 300 } }], offPlan: { mode: "replace", from: "extra", at: "t9", planned: { kcal: 600 } } } });
+    const note = "Stima del pasto: al posto di «Pranzo». Piadina 250 g ≈ 750 kcal (piano 600 kcal, +150 kcal)";
+    await rows("athlete", `insert into meal_logs (athlete_id, day, item_key, item_name, choices, note) values ('${ids.athlete}', current_date, 'pranzo', 'Pranzo', '${choices}', '${note}')`);
+    const n = await rows("coach", "select title, body from notifications where kind = 'meal_note' and (title like '%pranzo%' or body like '%Piadina%')");
+    expect(n).toHaveLength(1);
+    expect(n[0].title).toBe("Un atleta ha mangiato altro al posto di pranzo");
+    expect(n[0].body).toBe(note);
+    // Una nota scritta dopo, da sola, avvisa come sempre.
+    await rows("athlete", "update meal_logs set note = note || E'\\nera buona' where item_key = 'pranzo'");
+    expect(await rows("coach", "select 1 from notifications where title like '%nota su pranzo%'")).toHaveLength(1);
+    // L'atleta non può scrivere il pasto di un altro.
+    await expect(rows("other", `insert into meal_logs (athlete_id, day, item_key, item_name, choices) values ('${ids.athlete}', current_date, 'cena', 'Cena', '${choices}')`)).rejects.toThrow();
+  });
+});
+
 describe("ia per etichette e ricette (13/12)", () => {
   it("spente finché il master non le accende per la persona, con quota separata dai pasti", async () => {
     expect((await begin("coach", "label", "req-label-01")).reason).toBe("disabled");
