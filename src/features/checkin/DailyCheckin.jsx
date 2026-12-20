@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useActor } from "../../lib/assist.jsx";
-import { FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS } from "../../lib/checkinFields.js";
+import { FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS, askedOn } from "../../lib/checkinFields.js";
+import { trainingOn } from "../../lib/trainingRotation.js";
+import { useTrainingData } from "../training/useTrainingData.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import FieldInput, { parseNumber } from "./FieldInput.jsx";
 import { loadEntries, loadSettings, saveEntry } from "./checkinApi.js";
@@ -16,7 +18,7 @@ export default function DailyCheckin() {
   const day = params.get("giorno") || todayIso();
   const actor = useActor();
   const navigate = useNavigate();
-  const [keys, setKeys] = useState(null);
+  const [allKeys, setKeys] = useState(null);
   const [required, setRequired] = useState([]);
   const [form, setForm] = useState({});
   const [stored, setStored] = useState({});
@@ -25,6 +27,10 @@ export default function DailyCheckin() {
   const [errors, setErrors] = useState({});
   const timer = useRef(null);
   const readOnly = actor.assisting;
+  // Voci sull'allenamento solo nei giorni con la seduta (Nave 20/12); una voce già compilata resta comunque.
+  const training = useTrainingData(actor.id);
+  const trainingDay = trainingOn(day, training);
+  const keys = allKeys === null ? null : allKeys.filter(k => askedOn(FIELD_BY_KEY[k], trainingDay) || stored[k]);
 
   useEffect(() => {
     let active = true;

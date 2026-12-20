@@ -271,3 +271,13 @@ export const groupBlocks = exercises => {
   }
   return blocks;
 };
+
+// Il giorno ha la seduta? Per le voci del check-in che c'entrano solo con l'allenamento (Nave 20/12).
+// true = seduta prevista, in corso o fatta (anche in un giorno di riposo); false = riposo, seduta saltata o nessuna scheda;
+// null = i dati dell'allenamento non sono ancora arrivati (si chiede tutto, come prima).
+export const trainingOn = (day, training) => {
+  if (!training || (training.loading && !training.program)) return null;
+  if (!training.program) return false;
+  const kind = planForDay({ day, program: training.program, sessions: training.program.sessions, logs: training.workouts || [], overrides: training.overrides || [] }).kind;
+  return ["training", "resume", "done"].includes(kind);
+};
