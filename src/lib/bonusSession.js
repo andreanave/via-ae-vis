@@ -36,6 +36,7 @@ export const bonusExercises = (workout, sets, program) => bonusItems(workout, se
     rest_seconds: match?.rest_seconds || DEFAULT_BONUS_REST,
     reps: match?.reps || "", rir: match?.rir || "", tempo: match?.tempo || "", load: match?.load || "",
     notes: match?.notes || "", video_url: match?.video_url || null, warmup_sets: match?.warmup_sets || 0,
+    unilateral: Boolean(match?.unilateral),
   };
 });
 

@@ -116,6 +116,16 @@ describe("sedute registrate", () => {
     expect(await rows("athlete", "select kind, extra from set_logs where set_index = 0")).toEqual([{ kind: "work", extra: false }]);
   });
 
+  it("unilaterale (19/12 sera): il coach lo segna nella scheda, l'atleta scrive le ripetizioni dell'arto forte", async () => {
+    await rows("coach", `update session_exercises set unilateral = true where id = '${exerciseRowId}'`);
+    expect(await rows("athlete", `select unilateral from session_exercises where id = '${exerciseRowId}'`)).toEqual([{ unilateral: true }]);
+    await expect(rows("athlete", `update session_exercises set unilateral = false where id = '${exerciseRowId}' returning id`)).resolves.toHaveLength(0);
+    await rows("athlete", `update set_logs set reps_strong = 10 where id = '${uuid(2)}'`);
+    expect(await rows("coach", `select reps, reps_strong from set_logs where id = '${uuid(2)}'`)).toEqual([{ reps: 8, reps_strong: 10 }]);
+    expect(await rows("other", `select reps_strong from set_logs where id = '${uuid(2)}'`)).toHaveLength(0);
+    await expect(rows("athlete", `update set_logs set reps_strong = -1 where id = '${uuid(2)}'`)).rejects.toThrow();
+  });
+
   it("l'atleta sposta un allenamento; coach e nutrizionista vedono il calendario", async () => {
     await rows("athlete", `insert into schedule_overrides (athlete_id, day, kind) values ('${ids.athlete}', '2026-12-01', 'training')`);
     expect(await rows("coach", "select kind from schedule_overrides")).toHaveLength(1);
@@ -165,6 +175,14 @@ describe("note per esercizio, macchinari e riscaldamento (4/12)", () => {
     expect(await rows("athlete", "select body from machine_settings")).toEqual([{ body: "Schienale 4" }]);
     // Chi scrive non può fingersi un altro.
     await expect(rows("athlete", `insert into machine_settings (athlete_id, exercise_key, body, updated_by) values ('${ids.athlete}', 'panca', 'x', '${ids.coach}')`)).rejects.toThrow();
+  });
+
+  it("arto debole e recupero tra gli arti: li scrive l'atleta, li legge il coach, valori fuori lista rifiutati", async () => {
+    await rows("athlete", `update machine_settings set weak_side = 'sx', limb_rest = 30, updated_by = '${ids.athlete}' where athlete_id = '${ids.athlete}'`);
+    expect(await rows("coach", "select weak_side, limb_rest from machine_settings")).toEqual([{ weak_side: "sx", limb_rest: 30 }]);
+    expect(await rows("nutri", "select weak_side from machine_settings")).toHaveLength(0);
+    await expect(rows("athlete", `update machine_settings set weak_side = 'centro', updated_by = '${ids.athlete}' where athlete_id = '${ids.athlete}'`)).rejects.toThrow();
+    await expect(rows("athlete", `update machine_settings set limb_rest = 9999, updated_by = '${ids.athlete}' where athlete_id = '${ids.athlete}'`)).rejects.toThrow();
   });
 });
 

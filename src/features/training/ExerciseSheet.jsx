@@ -223,6 +223,12 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
               </div>
             </li>
           )}
+          {/* Unilaterale (Nave 19/12 sera): nella seduta l'atleta segna le ripetizioni di arto debole e forte. */}
+          <li className="ios-row">
+            <label className="ios-label" htmlFor="ex-uni">Unilaterale<small>Ripetizioni separate per arto debole e forte</small></label>
+            <input id="ex-uni" type="checkbox" role="switch" className="ios-switch" disabled={readOnly} checked={Boolean(ex.unilateral)}
+              onChange={e => set({ unilateral: e.target.checked })} />
+          </li>
         </ul>
 
         {/* L'approccio per primo, come nel riepilogo della riga e nell'app dell'atleta (Nave 10/12). */}
@@ -305,7 +311,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             <Stepper label="Recupero in secondi" min={0} max={1800} step={15} value={ex.rest_seconds ?? ""} disabled={readOnly} onChange={v => set({ rest_seconds: v })} />
           </li>
           <li className="ios-row">
-            <span className="ios-label">Riscaldamento<small>Serie calcolate dal carico di lavoro</small></span>
+            <span className="ios-label">Riscaldamento<small>Minimo indicativo: l'atleta non le registra</small></span>
             <Stepper label="Serie di riscaldamento" min={0} max={5} value={ex.warmup_sets ?? 0} disabled={readOnly || ex.bodyweight} onChange={v => set({ warmup_sets: v === "" ? 0 : v })} />
           </li>
         </ul>

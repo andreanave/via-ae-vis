@@ -68,6 +68,8 @@ export async function saveProgram(program, original) {
     notes: e.notes || "", film: e.film || "", video_url: e.video_url?.trim() || null, bodyweight: Boolean(e.bodyweight), resistance: Boolean(e.bodyweight && e.resistance),
     set_details: e.set_details || [],
     ...(e.warmup_sets != null ? { warmup_sets: Math.min(5, Math.max(0, Number(e.warmup_sets) || 0)) } : {}),
+    // Unilaterale (19/12 sera): si manda solo se la riga lo conosce, così prima della migrazione il salvataggio non si rompe.
+    ...(e.unilateral != null ? { unilateral: Boolean(e.unilateral) } : {}),
   })));
   if (exRows.length) {
     const r = await supabase.from("session_exercises").upsert(exRows, { onConflict: "id" });
@@ -100,7 +102,7 @@ export const cloneProgram = program => {
 
 export const emptyExercise = () => ({
   id: newId(), exercise_id: null, name: "", group_label: "", sets: 3, reps: "", load: "", tempo: "", rir: "",
-  rest_seconds: 90, notes: "", film: "", video_url: "", bodyweight: false, resistance: false, set_details: [], warmup_sets: 0,
+  rest_seconds: 90, notes: "", film: "", video_url: "", bodyweight: false, resistance: false, set_details: [], warmup_sets: 0, unilateral: false,
 });
 
 // Sedute registrate con le serie, dalla più recente.
