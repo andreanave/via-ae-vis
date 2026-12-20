@@ -20,7 +20,7 @@ import IntakeAnswers from "../onboarding/IntakeAnswers.jsx";
 import CommunitySwitch from "../community/CommunitySwitch.jsx";
 import { LEVEL_LABELS } from "../community/communityApi.js";
 import { keepTogether } from "../../ui/text.js";
-import { loadPlanAges } from "../../lib/planAge.js";
+import { loadPlanAges, minorText } from "../../lib/planAge.js";
 import SinceVisitCard from "./SinceVisitCard.jsx";
 import AthletePauseSheet, { PauseBanner, pauseLabel } from "./AthletePause.jsx";
 import ExportPanel from "../export/ExportPanel.jsx";
@@ -149,8 +149,9 @@ export default function AthleteCard() {
             {((prefs.planAgeDiet && age?.diet) || (prefs.planAgeProgram && age?.program)) && (
               <div className="plan-age" aria-label="Da quanto durano dieta e scheda">
                 {prefs.planAgeDiet && age.diet && (
-                  <span className="plan-age-pill" title={`Piano alimentare attivo dal ${age.diet.sinceLabel}`}>
+                  <span className="plan-age-pill" title={`Stessa dieta dal ${age.diet.sinceLabel}${age.diet.minor ? ` · ${minorText(age.diet.minor)}` : ""}`}>
                     <Salad size={14} strokeWidth={1.75} aria-hidden="true" />Stessa dieta {age.diet.long}
+                    {age.diet.minor && <small className="plan-age-minor">· {minorText(age.diet.minor)}</small>}
                   </span>
                 )}
                 {prefs.planAgeProgram && age.program && (

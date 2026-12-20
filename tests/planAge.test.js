@@ -31,3 +31,42 @@ describe("età di dieta e scheda", () => {
     expect(ageLine(undefined)).toBe("");
   });
 });
+
+// Nave 20/12: cambiare solo gli integratori non fa ripartire l'età della dieta.
+import { carryDietAge, dietAgeOf, minorText, sameDiet } from "../src/lib/planAge.js";
+
+describe("piccoli cambi di integrazione", () => {
+  const content = { dayTypes: [{ code: "A", meals: [{ name: "Pranzo", groups: [{ items: [{ name: "Riso", qty: 80 }] }] }] }], supplements: [{ name: "Creatina" }] };
+  const plan = { valid_from: "2026-11-01", activated_at: "2026-11-01T08:00:00Z", content };
+
+  it("solo integratori: stessa dieta, la data resta e il cambio è annotato", () => {
+    const next = carryDietAge(plan, { ...content, supplements: [{ name: "Creatina" }, { name: "Omega 3" }] }, { on: "2026-12-20", note: "Integrazione cambiata" });
+    expect(next.dietSince).toBe("2026-11-01");
+    expect(next.minorChanges).toEqual([{ on: "2026-12-20", note: "Integrazione cambiata" }]);
+    const nuovo = { valid_from: "2026-12-20", activated_at: "2026-12-20T08:00:00Z", content: next };
+    const age = dietAgeOf(nuovo, "2026-12-20");
+    expect(age).toMatchObject({ since: "2026-11-01", weeks: 7 });
+    expect(minorText(age.minor)).toMatch(/^integrazione cambiata il /);
+    // un secondo piccolo cambio tiene ancora la data di partenza e accoda l'appunto
+    const again = carryDietAge(nuovo, { ...next, supplements: [] }, { on: "2026-12-27", note: "Integrazione cambiata" });
+    expect(again.dietSince).toBe("2026-11-01");
+    expect(again.minorChanges).toHaveLength(2);
+  });
+
+  it("cambia un alimento: la dieta riparte da capo", () => {
+    const changed = { ...content, dayTypes: [{ code: "A", meals: [{ name: "Pranzo", groups: [{ items: [{ name: "Riso", qty: 90 }] }] }] }] };
+    expect(sameDiet(content, changed)).toBe(false);
+    const next = carryDietAge({ ...plan, content: { ...content, dietSince: "2026-10-01", minorChanges: [{ on: "2026-11-10" }] } }, changed, { on: "2026-12-20" });
+    expect(next.dietSince).toBeUndefined();
+    expect(next.minorChanges).toBeUndefined();
+    expect(dietAgeOf({ valid_from: "2026-12-20", content: next }, "2026-12-20")).toMatchObject({ days: 0 });
+  });
+
+  it("l'ordine delle chiavi non conta", () => {
+    expect(sameDiet({ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1, editNote: "x" })).toBe(true);
+  });
+
+  it("colonne dell'elenco atleti senza il contenuto intero", () => {
+    expect(dietAgeOf({ valid_from: "2026-12-20", diet_since: "2026-11-01", minor_changes: [{ on: "2026-12-20", note: "Integrazione cambiata" }] }, "2026-12-20").since).toBe("2026-11-01");
+  });
+});
