@@ -34,6 +34,12 @@ export function crossWeeks({ entries = [], workouts = [], weeklies = [], plans =
   const stress = weeklySeries(entries, "stress", opts);
   const fatigue = weeklySeries(entries, "fatigue", opts);
   const done = workoutsPerWeek(workouts, opts);
+  // Volume allenante della settimana (Nave 19/12): kg × ripetizioni delle serie allenanti delle sedute fatte.
+  const volumeOf = end => {
+    const start = addDays(end, -6);
+    const list = workouts.filter(w => w.status === "done" && w.performed_on >= start && w.performed_on <= end && w.volume != null);
+    return list.length ? Math.round(list.reduce((t, w) => t + w.volume, 0)) : null;
+  };
   return weight.map((w, i) => {
     const end = w.weekEnd;
     const report = weeklies.find(x => x.week_end === end && x.status === "confirmed");
@@ -42,7 +48,7 @@ export function crossWeeks({ entries = [], workouts = [], weeklies = [], plans =
       weekEnd: end,
       reportAt: report?.confirmed_at || null,
       weight: w.value, sleep: sleep[i].value, steps: steps[i].value, workouts: done[i].done,
-      stress: stress[i].value, fatigue: fatigue[i].value,
+      stress: stress[i].value, fatigue: fatigue[i].value, volume: volumeOf(end),
       plan: plan ? plannedWeek(plan.content, end) : null,
       planTitle: plan ? `${plan.title || "Piano"} v${plan.version ?? ""}`.trim() : null,
     };

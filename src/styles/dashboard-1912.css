@@ -351,3 +351,16 @@
 .cn-tg .inline-save { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
 .cn-tg .inline-save .input { min-width: 0; width: 100%; }
 .cn-tg .inline-save .save-btn { min-height: 48px; padding: 0 1rem; }
+
+/* Volume per gruppo muscolare (coach, sezione Allenamento). */
+.gv { display: grid; gap: 0.75rem; margin-bottom: 1rem; min-width: 0; }
+.gv-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.gv-tools .seg-btn { min-height: 36px; font-size: 0.85rem; padding: 0 0.75rem; }
+.gv-note { margin: 0; }
+.gv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.gv-row { display: grid; grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+.gv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gv-bar { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.gv-bar > span { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
+.gv-val { min-width: 4.5rem; text-align: right; font-weight: 600; }
+.gv-val small { font-weight: 500; color: var(--text-2); }

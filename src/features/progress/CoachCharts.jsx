@@ -8,6 +8,7 @@ import { todayIso } from "../../lib/format.js";
 import { crossWeeks } from "../../lib/crossWeek.js";
 import { CHARTS, SCALES, VARIABLES, axisDomain, cleanRanges, niceTicks, seriesOf } from "../../lib/coachCharts.js";
 import { loadEntries, loadSettings } from "../checkin/checkinApi.js";
+import { workoutVolumes } from "../../lib/groupVolume.js";
 import Sheet from "../../ui/Sheet.jsx";
 import { CHANGE_AREAS, changeLabel, placeChanges } from "../../lib/planChanges.js";
 import "../../styles/comunicati-1112.css";
@@ -154,7 +155,7 @@ export default function CoachCharts({ athleteId, professionalId, readOnly }) {
       const [config, entries, workouts, weeklies, plans, saved, changes] = await Promise.all([
         loadSettings(athleteId).catch(() => null),
         loadEntries(athleteId, from, today).catch(() => []),
-        supabase.from("workout_logs").select("performed_on, status").eq("athlete_id", athleteId).gte("performed_on", from).then(r => r.data || []),
+        supabase.from("workout_logs").select("id, performed_on, status").eq("athlete_id", athleteId).gte("performed_on", from).then(r => r.data || []),
         supabase.from("weekly_checkins").select("week_end, status, confirmed_at").eq("athlete_id", athleteId).gte("week_end", from).then(r => r.data || []),
         supabase.from("nutrition_plans").select("id, title, version, status, valid_from, activated_at, created_at, content").eq("athlete_id", athleteId).neq("status", "draft").then(r => r.data || []),
         supabase.from("coach_notes").select("chart_ranges").eq("athlete_id", athleteId).eq("professional_id", professionalId).maybeSingle()
@@ -162,8 +163,17 @@ export default function CoachCharts({ athleteId, professionalId, readOnly }) {
         supabase.from("plan_changes").select("area, kind, title, changed_on, note, note_seen_at").eq("athlete_id", athleteId).gte("changed_on", from)
           .then(r => r.data || [], () => []),
       ]);
+      // Volume di ogni seduta fatta (kg × rip. delle serie allenanti), a blocchi per non fare richieste troppo lunghe.
+      const doneIds = workouts.filter(w => w.status === "done").map(w => w.id);
+      const sets = [];
+      for (let k = 0; k < doneIds.length; k += 150) {
+        const { data: rows } = await supabase.from("set_logs").select("workout_id, load, reps, kind, done_at").in("workout_id", doneIds.slice(k, k + 150));
+        sets.push(...(rows || []));
+      }
+      const vols = workoutVolumes(sets);
+      const withVolume = workouts.map(w => ({ ...w, volume: w.status === "done" ? Math.round(vols.get(w.id) || 0) : null }));
       if (!active) return;
-      setData({ today, weekday: config?.weekday ?? 0, entries, workouts, weeklies, plans, changes });
+      setData({ today, weekday: config?.weekday ?? 0, entries, workouts: withVolume, weeklies, plans, changes });
       setRanges(saved || {});
     })();
     return () => { active = false; };
@@ -181,7 +191,10 @@ export default function CoachCharts({ athleteId, professionalId, readOnly }) {
     const right = custom.filter(k => VARIABLES[k].scale === scales[1]);
     return { id: "custom", title: "Il tuo grafico", left, right: right.length ? right : left };
   }, [custom.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chosen = (prefs.chartKeys || CHARTS.map(c => c.id)).map(id => CHARTS.find(c => c.id === id)).filter(Boolean);
+  // Grafici nuovi (volume e kcal, 19/12): compaiono anche a chi aveva già scelto i suoi, finché non li toglie.
+  const known = prefs.chartKnown || ["kcal-macro", "kcal-weight", "weight-steps", "kcal-load"];
+  const keys = prefs.chartKeys ? [...prefs.chartKeys, ...CHARTS.map(c => c.id).filter(id => !known.includes(id) && !prefs.chartKeys.includes(id))] : CHARTS.map(c => c.id);
+  const chosen = keys.map(id => CHARTS.find(c => c.id === id)).filter(Boolean);
   const allCharts = [...chosen, ...(customChart ? [customChart] : [])];
 
   const save = async () => {
@@ -265,7 +278,7 @@ export default function CoachCharts({ athleteId, professionalId, readOnly }) {
       </Sheet>
 
       <Sheet open={panel === "choose"} onClose={() => setPanel(null)} title="Scegli i grafici">
-        <ChartChooser chosen={chosen.map(c => c.id)} readOnly={readOnly} onChange={ids => updatePrefs({ chartKeys: ids })} />
+        <ChartChooser chosen={chosen.map(c => c.id)} readOnly={readOnly} onChange={ids => updatePrefs({ chartKeys: ids, chartKnown: CHARTS.map(c => c.id) })} />
       </Sheet>
       <Sheet open={panel === "custom"} onClose={() => setPanel(null)} title="Grafico e tabella su misura">
         <CustomPicker keys={custom} readOnly={readOnly} onChange={keys => updatePrefs({ customChart: keys })} />
