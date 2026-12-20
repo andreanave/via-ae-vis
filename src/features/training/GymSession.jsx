@@ -24,6 +24,8 @@ import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
 import { blockMethod, methodById } from "../../lib/trainingMethods.js";
 import { addBonusItem, bonusExercises, bonusItems } from "../../lib/bonusSession.js";
 import ExercisePicker from "./ExercisePicker.jsx";
+import LimbSettings from "./LimbSettings.jsx";
+import { limbAdvice, limbCheck, repsText } from "../../lib/unilateral.js";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 // Ora "hh:mm" di un istante salvato, e lo stesso giorno con un'altra ora (per correggere inizio e fine).
@@ -230,6 +232,8 @@ export default function GymSession() {
       else if (!current?.loadTouched && (current?.load == null || current?.load === "")) patch.load = suggested.load;
       if (!current?.repsTouched && (current?.reps == null || current?.reps === "")) patch.reps = suggested.reps;
       if (usesResistance(ex) && !current?.resistanceTouched && !current?.resistance && suggested.resistance) patch.resistance = suggested.resistance;
+      // Unilaterale: se il forte non è scritto ha pareggiato il debole.
+      if (ex.unilateral && current?.kind !== "warmup" && (current?.reps_strong == null || current?.reps_strong === "")) patch.reps_strong = patch.reps ?? current?.reps ?? null;
     }
     writeSet(ex, i, patch);
     // Dopo l'ultima serie si resta sull'esercizio (note, parere del coach): si va avanti con "Prossimo esercizio".
@@ -484,6 +488,11 @@ export default function GymSession() {
                   );
                 })()}
 
+                {ex.unilateral && (
+                  <LimbSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={readOnly}
+                    onRest={sec => { unlockAudio(); const t = Date.now(); setRest({ endsAt: t + sec * 1000, startedAt: t, label: "Tra i due arti", total: sec, free: true }); }} />
+                )}
+
                 {rm && (
                   <p className="rm-hint muted">
                     Serie target: stesso carico in tutte le serie, ognuna fino al cedimento (le ripetizioni scendono, va bene così).
@@ -517,7 +526,7 @@ export default function GymSession() {
                   <p className="set-legend" aria-hidden="true"><span><i />proposta dalla volta scorsa</span><span><i className="full" />scritta da te</span></p>
                 )}
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
-                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>Rip.</span><span /></div>
+                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>{ex.unilateral ? "Deb." : "Rip."}</span><span /></div>
                   {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
                     const extra = i >= ex.sets;
@@ -544,7 +553,7 @@ export default function GymSession() {
                         <SetSwipe done={done} disabled={readOnly} onToggle={() => complete(ex, i, block.items)}>
                         <div className="set-row">
                           <span className="num set-n" title={extra ? (warm ? "Riscaldamento aggiunto" : "Serie aggiunta") : undefined}>{warm ? "R" : pos + 1}</span>
-                          <span className="num set-prev">{prevSet ? `${usesResistance(ex) ? prevSet.resistance || "—" : num(prevSet.load) || "0"} × ${prevSet.reps ?? "—"}` : "—"}</span>
+                          <span className="num set-prev">{prevSet ? `${usesResistance(ex) ? prevSet.resistance || "—" : num(prevSet.load) || "0"} × ${repsText(prevSet)}` : "—"}</span>
                           {usesResistance(ex) ? (
                             <input id={`${id}-load`} className={`input gym-input gym-resist${resistSuggested ? " suggested" : ""}`} readOnly={readOnly} maxLength={60}
                               aria-label={`Resistenza serie ${i + 1}, per esempio elastico giallo 5 kg${resistSuggested ? ", proposta dall'ultima seduta" : ""}`}
@@ -574,6 +583,25 @@ export default function GymSession() {
                           </button>
                         </div>
                         </SetSwipe>
+                        {ex.unilateral && !warm && (() => {
+                          // Arto forte (Nave 19/12 sera): sotto la riga, con l'avviso se non pareggia il debole.
+                          const strongSuggested = !done && !readOnly && s?.reps_strong == null;
+                          const weakReps = s?.reps ?? (repsSuggested ? sug.reps : null);
+                          const check = limbCheck(s?.reps, s?.reps_strong);
+                          return (
+                            <>
+                              <div className="set-strong">
+                                <label htmlFor={`${id}-strong`}>Arto forte</label>
+                                <input id={`${id}-strong`} className={`input gym-input${strongSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
+                                  aria-label={`Ripetizioni dell'arto forte, serie ${pos + 1}`} aria-describedby={check ? `${id}-limb` : undefined}
+                                  placeholder={weakReps != null ? String(weakReps) : "–"} value={s?.reps_strong ?? ""}
+                                  enterKeyHint="next" onKeyDown={focusNext} onFocus={e => e.target.select()}
+                                  onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(ex, i, { reps_strong: v === "" ? null : Number(v) }); }} />
+                              </div>
+                              {check && <p id={`${id}-limb`} className={`set-warn limb-warn ${check}`} role="status">{limbAdvice(check, s.reps)}</p>}
+                            </>
+                          );
+                        })()}
                         {extra && !readOnly && (
                           <div className="set-extra">
                             <div className="seg" role="radiogroup" aria-label={`Tipo: ${setName.toLowerCase()} aggiunta`}>
@@ -628,7 +656,7 @@ export default function GymSession() {
                   const nid = `exnote-${ex.id}`;
                   if (actor.assisting && !note) return null;
                   const setsText = [...Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)), ...extrasOf(ex)].filter(x => x?.done_at && x.kind !== "warmup")
-                    .map(x => `${x.resistance || num(x.load) || "0"}×${x.reps ?? "—"}`).join(" · ");
+                    .map(x => `${x.resistance || num(x.load) || "0"}×${repsText(x)}`).join(" · ");
                   const ask = !actor.assisting && (<>
                     <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />
                     {ex.film && <VideoSent athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />}

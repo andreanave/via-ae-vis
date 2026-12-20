@@ -191,7 +191,7 @@ function WorkoutSnapshot({ w, groups, trends, onReply, marks = null }) {
                 <button type="button" className="btn ghost sm" onClick={() => onReply({
                   source: "seduta", day: w.performed_on,
                   label: `${g.name} · ${w.session_name || "seduta"} del ${formatDay(w.performed_on)}`,
-                  value: g.sets.filter(s => s.done_at && s.kind !== "warmup").map(s => `${s.resistance || formatLoad(s.load, false)}×${s.reps ?? "—"}`).join(" · "),
+                  value: g.sets.filter(s => s.done_at && s.kind !== "warmup").map(s => `${s.resistance || formatLoad(s.load, false)}×${s.reps ?? "—"}${s.reps_strong != null && s.reps_strong !== s.reps ? `/${s.reps_strong}` : ""}`).join(" · "),
                 })}><MessageCircle size={16} strokeWidth={1.5} aria-hidden="true" />Rispondi</button>
               )}
             </div>
@@ -214,6 +214,7 @@ function WorkoutSnapshot({ w, groups, trends, onReply, marks = null }) {
                         <span className={t?.load && !s.resistance ? `trend ${t.load}` : undefined}>{s.resistance || formatLoad(s.load, false)}</span>
                         {" × "}
                         <span className={t?.reps ? `trend ${t.reps}` : undefined}>{s.reps ?? "—"}</span>
+                        {s.reps_strong != null && s.reps_strong !== s.reps && <span className="limb-strong" title="Ripetizioni dell'arto forte">/{s.reps_strong}</span>}
                         {(t?.load || t?.reps) && <span className="sr-only">{trendLabel(t.load, "carico")}{trendLabel(t.reps, "ripetizioni")}</span>}
                       </span>
                       {s.extra && <span className="snap-tag">{isWarm ? "riscaldamento aggiunto" : "aggiunta"}</span>}

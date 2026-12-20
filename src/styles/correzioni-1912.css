@@ -270,6 +270,29 @@ button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px
 .gym .bonus-next span { display: block; color: var(--muted, var(--text-2)); font-size: 0.9rem; line-height: 1.4; margin-top: 0.2rem; }
 .gym .bonus-next .btn { grid-column: 1 / -1; min-height: 56px; }
 .gym .gym-step.gym-step-add { border-style: dashed; color: var(--accent); }
-.gym .add-set-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.gym .add-set-row .add-set { flex: 1 1 0; width: auto; min-width: 0; }
+.gym .add-set-row:has(.bonus-remove) { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.gym .add-set-row:has(.bonus-remove) .add-set { flex: 1 1 0; width: auto; min-width: 0; }
 .gym .add-set-row .bonus-remove { flex: 1.4 1 0; color: var(--danger, #b3261e); }
+
+/* Esercizi unilaterali (Nave 19/12 sera): arto debole e forte, recupero tra i due arti, avvisi. */
+.gym .limb-card { display: grid; gap: 0.6rem; padding: 0.9rem 1rem; border-radius: 18px; background: var(--surface-2, rgba(20, 20, 19, 0.04)); margin-block: 0.75rem; }
+.gym .limb-card > strong { font-size: 1rem; }
+.gym .limb-hint { color: var(--muted, var(--text-2)); font-size: 0.9rem; line-height: 1.4; }
+.gym .limb-line { display: grid; gap: 0.35rem; }
+.gym .limb-label { font-size: 0.8rem; font-weight: 600; color: var(--muted, var(--text-2)); }
+.gym .limb-line .seg { width: 100%; }
+.gym .limb-line .seg-btn { flex: 1 1 0; min-height: 44px; }
+.gym .limb-card .warmup-timer { justify-self: start; }
+.gym .set-strong { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--tap-gym); gap: 0.5rem; align-items: center; padding-bottom: 0.5rem; }
+.gym .set-strong label { grid-column: 2 / 4; font-size: 0.85rem; color: var(--muted, var(--text-2)); text-align: right; }
+.gym .set-strong .gym-input { grid-column: 4; }
+.gym .set-strong .gym-input { min-height: 48px; }
+.gym .limb-warn.match { color: #8a5a00; }
+.gym .limb-warn.rest { color: #9a3412; }
+:root[data-theme="dark"] .gym .limb-warn.match { color: #f2c46b; }
+:root[data-theme="dark"] .gym .limb-warn.rest { color: #f7a07a; }
+.limb-strong { color: var(--muted, var(--text-2)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gym .limb-warn.match { color: #f2c46b; }
+  :root:not([data-theme="light"]) .gym .limb-warn.rest { color: #f7a07a; }
+}

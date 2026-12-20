@@ -14,6 +14,7 @@ const FIELDS = [
   ["warmup_sets", "Riscaldamento", v => (Number(v) ? `${v} serie` : "nessuno")],
   ["group_label", "Gruppo", v => v || "da solo"],
   ["bodyweight", "Corpo libero", v => (v ? "sì" : "no")],
+  ["unilateral", "Unilaterale", v => (v ? "sì" : "no")],
   ["notes", "Note"],
   ["film", "Da filmare"],
   ["video_url", "Video"],
@@ -31,7 +32,8 @@ export function exerciseChanges(before, after) {
   const multi = exerciseRows(before).length > 1 || exerciseRows(after).length > 1;
   for (const [key, label, fmt = shown] of FIELDS) {
     if (multi && ["sets", "reps", "rir", "tempo"].includes(key)) continue;
-    if (!same(before[key] ?? (key === "warmup_sets" ? 0 : ""), after[key] ?? (key === "warmup_sets" ? 0 : ""))) {
+    const empty = key === "warmup_sets" ? 0 : key === "unilateral" ? false : "";
+    if (!same(before[key] ?? empty, after[key] ?? empty)) {
       out.push({ label, from: fmt(before[key]), to: fmt(after[key]) });
     }
   }
