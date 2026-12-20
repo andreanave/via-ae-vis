@@ -5,6 +5,8 @@ import { addDays, aggregateField, dailyValue, formatNumber, groupEntries, resolv
 import { formatDay, todayIso } from "../../lib/format.js";
 import { loadEntries, loadSettings } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
+import { loadComments, namesOf } from "./reportPosts.js";
+import { useCallName } from "../messages/SavedReplies.jsx";
 import WeekCompare from "./WeekCompare.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { ArrowLeftRight, MessageSquarePlus, Settings2, StickyNote } from "lucide-react";
@@ -19,6 +21,9 @@ import "../../styles/comunicati-1112.css";
 // con le settimane precedenti sui parametri scelti.
 // initialWeek: settimana da aprire (da «Rivedi i check-in»), se è tra quelle mostrate.
 // Parti del report che il coach può nascondere (Nave 19/12). Nascoste, i dati restano.
+// Intestazione di colonna: la settimana finisce sempre nello stesso giorno, basta «13 dic» (Nave 20/12: era tagliata).
+const shortDay = iso => formatDay(iso).split(" ").slice(1).join(" ");
+
 const REPORT_PARTS = [
   ["notes", "I tuoi appunti", "Appunti sulla settimana e sulle voci"],
   ["answers", "Note del resoconto", "Quello che l'atleta scrive nel settimanale"],
@@ -27,7 +32,8 @@ const REPORT_PARTS = [
   ["comments", "Commenti con l'atleta", "Post sui dati con il loro filo"],
 ];
 
-export default function CheckinSummary({ athleteId, refreshKey, professionalId, readOnly, initialWeek }) {
+// initialKey: voce da aprire in quella settimana (dal riquadro «Commento sul report» in chat): apre il foglio della casella.
+export default function CheckinSummary({ athleteId, refreshKey, professionalId, readOnly, initialWeek, initialKey }) {
   const [config, setConfig] = useState(undefined);
   const [entries, setEntries] = useState([]);
   const [weeklies, setWeeklies] = useState([]);
@@ -63,27 +69,28 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
       ]);
       if (!active) return;
       setConfig(cfg); setEntries(rows); setWeeklies(w);
-      setSelected(initialWeek && initialWeek >= firstDay && initialWeek <= currentEnd && w.some(x => x.week_end === initialWeek) ? initialWeek : currentEnd);
+      const openWeek = initialWeek && initialWeek >= firstDay && initialWeek <= currentEnd && weekEndFor(initialWeek, cfg.weekday) === initialWeek;
+      setSelected(openWeek ? initialWeek : currentEnd);
+      if (openWeek && initialKey && FIELD_BY_KEY[initialKey] && professionalId) setCell({ end: initialWeek, key: initialKey });
     })();
     return () => { active = false; };
-  }, [athleteId, refreshKey, initialWeek, WEEKS]);
+  }, [athleteId, refreshKey, initialWeek, initialKey, WEEKS]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byDay = useMemo(() => groupEntries(entries), [entries]);
-  const weeklyIds = weeklies.map(w => w.id).join(",");
-  // Commenti di tutte le settimane mostrate: servono per i segni nelle caselle, come i commenti di Excel.
-  useEffect(() => {
-    if (!professionalId || !weeklyIds) { setComments([]); return undefined; }
-    let active = true;
-    supabase.from("checkin_comments").select("id, weekly_checkin_id, author_id, field_key, reply_to, body, created_at, author:profiles!checkin_comments_author_id_fkey(full_name, nickname)")
-      .in("weekly_checkin_id", weeklyIds.split(",")).order("created_at")
-      .then(({ data }) => {
-        if (!active) return;
-        setComments(data || []);
-        setCommentNames(Object.fromEntries((data || []).map(c => [c.author_id, c.author?.nickname || c.author?.full_name || ""])));
-      });
-    return () => { active = false; };
-  }, [professionalId, weeklyIds, commentsVersion]);
   const oldestWeek = config ? addDays(weekEndFor(todayIso(), config.weekday), -7 * (WEEKS - 1)) : null;
+  const newestWeek = config ? weekEndFor(todayIso(), config.weekday) : null;
+  // Post di tutte le settimane mostrate, anche senza resoconto dell'atleta (Nave 20/12): segni nelle caselle, come Excel.
+  useEffect(() => {
+    if (!professionalId || !oldestWeek) { setComments([]); return undefined; }
+    let active = true;
+    loadComments(athleteId, oldestWeek, newestWeek).then(data => {
+      if (!active) return;
+      setComments(data);
+      setCommentNames(namesOf(data));
+    });
+    return () => { active = false; };
+  }, [professionalId, athleteId, oldestWeek, newestWeek, commentsVersion]);
+  const athleteName = useCallName(athleteId, Boolean(professionalId) && !readOnly);
   const report = useReportNotes(athleteId, professionalId, oldestWeek, Boolean(professionalId));
 
   if (config === undefined) return <p className="muted">Caricamento…</p>;
@@ -115,22 +122,13 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
     }),
     ...textKeys.map(key => (sel?.answers?.[key] ? { key, short: FIELD_BY_KEY[key].label, value: sel.answers[key] } : null)),
   ].filter(Boolean);
-  const canReply = Boolean(professionalId) && !readOnly && replyItems.length > 0 && Boolean(sel?.id);
-  const commentsOf = (end, key) => {
-    const w = weeklyOf(end);
-    return w ? comments.filter(c => c.weekly_checkin_id === w.id && (c.field_key || "") === (key || "")) : [];
-  };
+  const canReply = Boolean(professionalId) && !readOnly && replyItems.length > 0;
+  const commentsOf = (end, key) => comments.filter(c => c.week_end === end && (c.field_key || "") === (key || ""));
   const cellValue = (end, key) => {
     const f = FIELD_BY_KEY[key];
     if (!f) return "";
     const v = valueOf(end, key).value;
     return v === null || v === undefined || v === "" ? "" : `${formatNumber(v, f)}${f.unit && f.format !== "duration" ? ` ${f.unit}` : ""}`;
-  };
-  // Dalla casella: commento su quella voce, nella settimana di quella colonna (prepara il post qui sotto).
-  const commentCell = (end, key) => {
-    setCell(null);
-    setSelected(end);
-    setPick({ key, value: cellValue(end, key), n: Date.now() });
   };
   const status = sel?.status === "confirmed" ? "Confermato dall'atleta" : sel ? "Bozza in corso" : "Non ancora iniziato";
 
@@ -184,7 +182,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
           <button type="button" className="btn block" onClick={() => setChoosing(false)}>Fatto</button>
         </div>
       </Sheet>
-      <p className="muted report-caption" id="report-caption">Settimana per settimana: tocca una colonna per i dettagli</p>
+      <p className="muted report-caption" id="report-caption">{professionalId ? "Settimana per settimana: tocca una casella per una nota tua o un post all'atleta" : "Settimana per settimana: tocca una colonna per i dettagli"}</p>
       <div className="table-scroll">
         <table className="data-table report-table" aria-describedby="report-caption">
           <thead>
@@ -194,7 +192,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
                 <th key={end} className="n">
                   <button type="button" className="week-tab" aria-pressed={selected === end}
                     onClick={() => setSelected(end)}>
-                    {end === currentEnd ? "Questa" : formatDay(end)}
+                    {end === currentEnd ? "Questa" : shortDay(end)}
                     {weeklyOf(end)?.status === "confirmed" ? " ✓" : ""}
                   </button>
                 </th>
@@ -224,9 +222,9 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
                           return (
                             <button type="button" className="rn-cell-btn" onClick={() => setCell({ end, key })}
                               aria-label={`${f.label}, settimana al ${formatDay(end)}: ${formatNumber(r.value, f)}${hasNote ? ", con appunto" : ""}${nComments ? `, ${nComments} commenti` : ""}`}>
-                              {content}
-                              {hasNote && <span className="rn-flag" aria-hidden="true" />}
+                              <span className="rn-cell-val">{content}</span>
                               {nComments > 0 && <span className="rn-bubble num" aria-hidden="true">{nComments}</span>}
+                              {hasNote && <span className="rn-flag" aria-hidden="true" />}
                             </button>
                           );
                         })()}
@@ -238,7 +236,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
             })}
           </tbody>
         </table>
-        <p className="muted hint">/n = numero di rilevazioni usate · * = valore corretto dall'atleta · ✓ = confermato{professionalId ? <> · <span className="rn-flag inline" aria-hidden="true" /> appunto · <span className="rn-bubble inline num" aria-hidden="true">1</span> commenti · tocca una casella per scrivere</> : null}</p>
+        <p className="muted hint">/n = numero di rilevazioni usate · * = valore corretto dall'atleta · ✓ = confermato{professionalId ? <> · <span className="rn-flag inline" aria-hidden="true" /> nota per te · <span className="rn-bubble inline num" aria-hidden="true">1</span> post con l'atleta · tocca una casella per scrivere</> : null}</p>
         <button type="button" className="btn ghost sm" onClick={() => setComparing(true)}>
           <ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden="true" />Confronta due settimane
         </button>
@@ -250,7 +248,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
         {cell && (
           <CellSheetBody weekEnd={cell.end} fieldKey={cell.key} value={cellValue(cell.end, cell.key)} note={report.get(cell.end, cell.key)}
             onSaveNote={t => report.save(cell.end, cell.key, t)} comments={commentsOf(cell.end, cell.key)} athleteId={athleteId} names={commentNames}
-            readOnly={readOnly} onComment={weeklyOf(cell.end)?.id ? () => commentCell(cell.end, cell.key) : null} />
+            readOnly={readOnly} userId={professionalId} athleteName={athleteName} onChanged={() => setCommentsVersion(v => v + 1)} />
         )}
       </Sheet>
 
@@ -375,11 +373,9 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
         )}
       </div>
 
-      {!showPart("comments") ? null : sel?.id ? (
-        <WeekComments weeklyId={sel.id} athleteId={athleteId} fieldKeys={config.weekly.map(w => w.key)} pick={pick}
-          onPosted={() => setCommentsVersion(v => v + 1)} />
-      ) : (
-        <p className="muted">Potrai commentare questa settimana quando l'atleta avrà iniziato il resoconto.</p>
+      {showPart("comments") && (
+        <WeekComments weekEnd={selected} athleteId={athleteId} fieldKeys={config.weekly.map(w => w.key)} pick={pick}
+          version={commentsVersion} onPosted={() => setCommentsVersion(v => v + 1)} />
       )}
     </div>
   );

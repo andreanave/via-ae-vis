@@ -221,7 +221,7 @@ export default function AthleteCard() {
                 </button>
               </div>
               <div className="soon-ai-line"><SoonAiButton className="btn ghost sm">Riassunto della settimana</SoonAiButton></div>
-              <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} initialWeek={params.get("settimana") || undefined} />
+              <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} initialWeek={params.get("settimana") || undefined} initialKey={params.get("voce") || undefined} />
             </section>
           )}
           <section className="panel" aria-labelledby="p-charts">

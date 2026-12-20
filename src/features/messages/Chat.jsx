@@ -97,14 +97,14 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     const missing = reportIds ? reportIds.split(",").filter(id => !reportRefs[id]) : [];
     if (!missing.length) return undefined;
     let active = true;
-    supabase.from("checkin_comments").select("id, field_key, weekly:weekly_checkins(week_end, athlete_id)").in("id", missing)
+    supabase.from("checkin_comments").select("id, field_key, week_end, athlete_id").in("id", missing)
       .then(({ data }) => {
         if (!active || !data) return;
-        setReportRefs(cur => ({ ...cur, ...Object.fromEntries(data.filter(c => c.weekly).map(c => [c.id, { week: c.weekly.week_end, athlete: c.weekly.athlete_id }])) }));
+        setReportRefs(cur => ({ ...cur, ...Object.fromEntries(data.map(c => [c.id, { week: c.week_end, athlete: c.athlete_id, key: c.field_key || "" }])) }));
       });
     return () => { active = false; };
   }, [reportIds]); // eslint-disable-line react-hooks/exhaustive-deps
-  const reportLink = r => (actor.id === r.athlete ? `/settimanale?settimana=${r.week}` : `/atleti/${r.athlete}?sezione=report&settimana=${r.week}`);
+  const reportLink = r => (actor.id === r.athlete ? `/settimanale?settimana=${r.week}` : `/atleti/${r.athlete}?sezione=report&settimana=${r.week}${r.key ? `&voce=${r.key}` : ""}`);
   const [text, setText] = useDraft(linkId ? `chat.${linkId}` : null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);

@@ -1,0 +1,26 @@
+/* Caselle del report: nota per me / post all'atleta (Nave 20/12) */
+
+/* Segni nella casella: niente più numero appoggiato sul bordo a sinistra (sembrava della colonna accanto
+   e copriva l'intestazione). Il numero dei post sta subito a destra del valore, il triangolino nell'angolo. */
+.rn-cell-btn { display: flex; align-items: center; justify-content: flex-end; gap: 0.35rem; padding: 0.55rem 0.8rem 0.55rem 0.7rem; }
+.rn-cell-val { white-space: nowrap; }
+.rn-bubble { position: static; flex: none; }
+.rn-flag { position: absolute; top: 0; right: 0; border-width: 0 11px 11px 0; border-top-right-radius: 0; }
+.rn-flag.inline { position: static; margin-left: 0.25rem; }
+.report-table thead th.n { white-space: nowrap; }
+
+/* Foglio della casella: due strade */
+.rn-mode { display: grid; grid-template-columns: 1fr 1fr; }
+.rn-mode .seg-btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; font-weight: 600; }
+.rn-explain { margin: 0; display: flex; gap: 0.45rem; align-items: flex-start; font-size: 0.84rem; color: var(--text-2); }
+.rn-explain svg { flex: none; margin-top: 0.15rem; }
+.rn-field-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 32px; }
+.rn-field-foot .btn { display: inline-flex; align-items: center; gap: 0.3rem; }
+.rn-msg { margin: 0; padding: 0.5rem 0.7rem; border-radius: 10px; font-size: 0.86rem; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.rn-msg.error { background: color-mix(in srgb, #c0392b 12%, var(--surface)); color: var(--text); }
+.rn-reply-btn { justify-self: start; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; padding: 0; }
+.rn-reply-form, .rn-compose { display: grid; gap: 0.5rem; }
+.rn-reply-form textarea, .rn-compose textarea { width: 100%; padding: 0.6rem 0.75rem; resize: vertical; }
+.rn-reply-form .actions { display: flex; gap: 0.5rem; }
+.rn-compose { padding-top: 0.25rem; }
+.rn-compose .btn.block { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 48px; }

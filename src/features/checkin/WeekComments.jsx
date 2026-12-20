@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageSquarePlus, MessagesSquare } from "lucide-react";
-import { supabase } from "../../lib/supabase.js";
+import { loadComments, namesOf, publishReportPost } from "./reportPosts.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { useActor } from "../../lib/assist.jsx";
 import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
@@ -13,7 +13,8 @@ const fieldName = k => (k ? FIELD_BY_KEY[k]?.label || "Dato" : "Tutta la settima
 // ogni post è legato a un dato (o a tutta la settimana) e sotto tiene il suo filo di risposte, del coach e
 // dell'atleta. Filtri per dato e ordine per dato o per data.
 // pick: { key, value, n } dal riquadro dei dati: prepara un post su quel dato con il valore citato.
-export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick, onPosted }) {
+// Legati ad atleta e settimana (Nave 20/12): ci sono anche prima che l'atleta inizi il resoconto.
+export default function WeekComments({ weekEnd, athleteId, fieldKeys = [], pick, onPosted, version = 0 }) {
   const { user } = useAuth();
   const actor = useActor();
   const [items, setItems] = useState([]);
@@ -34,13 +35,12 @@ export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick
   const composer = useRef(null);
 
   const load = async () => {
-    const { data } = await supabase.from("checkin_comments")
-      .select("id, author_id, field_key, kind, reply_to, body, created_at, author:profiles!checkin_comments_author_id_fkey(full_name)")
-      .eq("weekly_checkin_id", weeklyId).order("created_at");
-    setItems(data || []);
-    setNames(Object.fromEntries((data || []).map(c => [c.author_id, c.author?.full_name || ""])));
+    if (!weekEnd) return;
+    const data = await loadComments(athleteId, weekEnd);
+    setItems(data);
+    setNames(namesOf(data));
   };
-  useEffect(() => { load(); }, [weeklyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [athleteId, weekEnd, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dal dato toccato nel riquadro: post già impostato su quel dato, con il valore come inizio del testo.
   useEffect(() => {
@@ -51,18 +51,10 @@ export default function WeekComments({ weeklyId, athleteId, fieldKeys = [], pick
   }, [pick]);
 
   const post = async (row, done, chat = false) => {
-    const { data: made, error: err } = await supabase.from("checkin_comments")
-      .insert({ weekly_checkin_id: weeklyId, author_id: user.id, ...row }).select("id").single();
-    if (err) { setError("Non riesco a inviare. Riprova."); return; }
-    if (chat && made?.id) {
-      const { data: l } = await supabase.from("care_links").select("id").eq("athlete_id", athleteId).eq("professional_id", user.id).eq("status", "active").maybeSingle();
-      const label = row.field_key ? FIELD_BY_KEY[row.field_key]?.label : "Report della settimana";
-      const { error: e2 } = l?.id
-        ? await supabase.from("messages").insert({ care_link_id: l.id, sender_id: user.id, body: `${label}: ${row.body}`.slice(0, 4000), checkin_comment_id: made.id })
-        : { error: true };
-      if (e2) { setError("Commento pubblicato nel report, ma non sono riuscito a mandarlo in chat."); done(); load(); onPosted?.(); return; }
-    }
-    setError(""); done(); load(); onPosted?.();
+    const r = await publishReportPost({ userId: user.id, athleteId, weekEnd, fieldKey: row.field_key || "", kind: row.kind, body: row.body, replyTo: row.reply_to || null, toChat: chat });
+    if (!r.ok) { setError("Non riesco a inviare. Riprova."); return; }
+    setError(r.chatFailed ? "Commento pubblicato nel report, ma non sono riuscito a mandarlo in chat." : "");
+    done(); load(); onPosted?.();
   };
 
   const roots = items.filter(c => !c.reply_to);
