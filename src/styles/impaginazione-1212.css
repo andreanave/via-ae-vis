@@ -14,7 +14,7 @@
   .sheet-body { scroll-padding: 1rem 0 1.5rem; }
 
   /* Chat: con la tastiera la pagina segue la parte visibile; casella appena sopra la tastiera, messaggi sopra. */
-  .kb-open .chat-page.chat-v3 {
+  .kb-open.kb-sized .chat-page.chat-v3 {
     position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); z-index: 30; height: var(--vvh, 100dvh);
     box-sizing: border-box; padding: calc(0.5rem + env(safe-area-inset-top)) 1.25rem 0.4rem; background: var(--bg);
   }
