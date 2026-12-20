@@ -28,6 +28,7 @@ import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 import OffPlanSheet from "./OffPlanSheet.jsx";
 import ExtraMeals from "./ExtraMeals.jsx";
 import { newExtraKey } from "../../lib/offPlan.js";
+import { offPlanNote, withEstimateNote } from "../../lib/mealVariations.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -280,6 +281,12 @@ export default function AthletePlan() {
   const nowLabel = clock.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   const nearest = isToday ? nearestMeal(todayItems, clock.getHours() * 60 + clock.getMinutes()) : null;
   const featuredKey = nowFirst && nearest ? nearest.item.meal.key : null;
+  // Il pasto extra può prendere il posto di un pasto di oggi (Nave 20/12): si propone l'ultimo già passato.
+  const extraMeals = isToday && day ? [...day.meals].sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes)))
+    .map(m => ({ key: m.key, name: m.name, time: mealTime(m, shownTimes),
+      planned: m.printed ? { kcal: Number(m.printed.kcal) || 0, carbs: Number(m.printed.carbs) || 0, protein: Number(m.printed.protein) || 0, fat: Number(m.printed.fat) || 0 } : null })) : [];
+  const nowMin = clock.getHours() * 60 + clock.getMinutes();
+  const lastPast = [...extraMeals].reverse().find(m => toMinutes(m.time) <= nowMin) || extraMeals[0] || null;
   const mealLink = meal => `/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`;
   return (
     <section className="hf-page plan-page">
@@ -376,10 +383,24 @@ export default function AthletePlan() {
         <OffPlanSheet open={Boolean(extraOpen)} onClose={() => setExtraOpen(null)} allowReplace={false} mealName="Pasto extra"
           subtitle={`${new Date().toLocaleDateString("it-IT", { weekday: "long" })} · Pasto extra`}
           initial={extraOpen?.log ? extraOpen.log.choices["@composto"] : null}
-          onConfirm={async ({ composed }) => {
-            const key = extraOpen?.log?.item_key || newExtraKey();
-            await saveMealLog({ athleteId: actor.id, day: today, key, name: extraOpen?.log?.item_name || "Pasto extra", planId: data.plan?.id || null,
-              status: "done", choices: { "@composto": composed }, choiceNames: composed.items.map(i => `${i.name} ${i.grams} g`) });
+          meals={extraMeals} defaultMeal={lastPast?.key || null}
+          onConfirm={async ({ mode, composed, mealKey }) => {
+            const names = composed.items.map(i => (i.grams ? `${i.name} ${i.grams} g` : i.name));
+            const meal = mode === "replace" ? extraMeals.find(m => m.key === mealKey) : null;
+            if (meal) {
+              // Al posto di un pasto del piano: lo stesso salvataggio di «Pasto fuori piano» dentro il pasto,
+              // con la stima scritta come nota per il coach. L'extra da cui si partiva, se c'era, non serve più.
+              const prev = logFor(meal.key);
+              const c = { ...composed, offPlan: { ...composed.offPlan, from: "extra" } };
+              const other = prev?.choices?.["@giorno"] ? { "@giorno": prev.choices["@giorno"] } : {};
+              await saveMealLog({ athleteId: actor.id, day: today, key: meal.key, name: meal.name, planId: data.plan?.id || null, status: "done",
+                choices: { ...other, "@composto": c }, choiceNames: names, note: withEstimateNote(prev?.note, offPlanNote(c, { mealName: meal.name })) });
+              if (extraOpen?.log) await deleteMealLog(extraOpen.log);
+            } else {
+              const key = extraOpen?.log?.item_key || newExtraKey();
+              await saveMealLog({ athleteId: actor.id, day: today, key, name: extraOpen?.log?.item_name || "Pasto extra", planId: data.plan?.id || null,
+                status: "done", choices: { "@composto": composed }, choiceNames: names, note: withEstimateNote(extraOpen?.log?.note, offPlanNote(composed, { extra: true })) });
+            }
             setExtraOpen(null); setVersion(v => v + 1);
           }} />
       )}

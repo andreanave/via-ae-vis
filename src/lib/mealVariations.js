@@ -59,3 +59,23 @@ export function offPlanDay(logs) {
   }
   return { delta: Math.round(delta), offPlan, extras, estimated: Math.round(estimated) };
 }
+
+// Nota per il coach del pasto stimato (Nave 20/12): cosa, quanto, rispetto a quale pasto del piano.
+// Va nel campo nota del pasto, così compare fra le note «da rispondere» del coach. La riga si riconosce
+// dal prefisso: correggendo il pasto si sostituisce, il resto della nota dell'atleta resta com'è.
+export const ESTIMATE_PREFIX = "Stima del pasto:";
+export function offPlanNote(composed, { mealName = "", extra = false } = {}) {
+  if (!composed?.items?.length) return "";
+  const o = composed.offPlan || {};
+  const kcal = composedMacros(composed).kcal;
+  const plan = Number(o.planned?.kcal) || 0;
+  const what = composed.items.map(i => `${i.name}${grams(i.grams || null)}`).join(", ");
+  const how = [o.aiUsed ? "stima con l'IA" : VIA[o.via] || "", o.confidence ? `attendibilità ${CONF[o.confidence] || o.confidence}` : ""].filter(Boolean).join(", ");
+  const head = extra ? "pasto extra, in più rispetto al piano" : `al posto di «${mealName || "pasto del piano"}»`;
+  const diff = !extra && plan ? ` (piano ${Math.round(plan)} kcal, ${signed(kcal - plan)})` : "";
+  return `${ESTIMATE_PREFIX} ${head}. ${what} ≈ ${kcal} kcal${diff}${how ? ` · ${how}` : ""}`.slice(0, 600);
+}
+export function withEstimateNote(note, line) {
+  const keep = String(note || "").split("\n").filter(l => !l.startsWith(ESTIMATE_PREFIX)).join("\n").trim();
+  return [keep, line].filter(Boolean).join("\n").slice(0, 1000);
+}

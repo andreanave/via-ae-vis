@@ -28,7 +28,7 @@ export default function ExtraMeals({ extras, disabled, onAdd, onOpen, onRemove }
       {!disabled && (
         <button type="button" className="hf-row extra-add" onClick={onAdd}>
           <span className="hf-head-icon" aria-hidden="true"><Plus size={16} strokeWidth={2} /></span>
-          <span className="hf-row-text"><strong>Pasto extra</strong><small className="muted">Qualcosa in più rispetto al piano: foto, descrizione o valori</small></span>
+          <span className="hf-row-text"><strong>Pasto extra</strong><small className="muted">In più o al posto di un pasto del piano: foto, descrizione o valori</small></span>
           <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
         </button>
       )}
