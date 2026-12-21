@@ -7,6 +7,9 @@ import LoginPage from "../features/auth/LoginPage.jsx";
 import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
+// Prima di PR 246 questo foglio stava nel CSS principale a questo punto della cascata: lo teniamo lì
+// anche ora che le schermate che lo usano si caricano a richiesta.
+import "../styles/orari-prep-1012.css";
 const CoachConsole = lazy(() => import("../features/coach/CoachConsole.jsx"));
 const AthleteCard = lazy(() => import("../features/coach/AthleteCard.jsx"));
 const Agenda = lazy(() => import("../features/coach/Agenda.jsx"));
