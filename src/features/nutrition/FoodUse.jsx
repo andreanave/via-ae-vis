@@ -7,6 +7,7 @@ import { linkAlternative } from "../../lib/foodAlternatives.js";
 import { per100Of, reference } from "../../lib/foodReference.js";
 import { MACRO_LABEL } from "../../lib/substitution.js";
 import { namesToCheck, whereToUse } from "../../lib/whereToUse.js";
+import { usePractice } from "../../lib/practice.js";
 import { loadActivePlanCached } from "./nutritionApi.js";
 
 const daysText = days => (days.length > 1 ? `giorni ${days.join(" e ")}` : `giorno ${days[0]}`);
@@ -19,6 +20,7 @@ const deltaText = r => ["kcal", "carbs_g", "protein_g", "fat_g"]
 // "Usalo qui" lo lega all'alimento del piano: lo ritrovi fra le alternative del pasto e lo vede anche il nutrizionista.
 export default function FoodUse({ foodId }) {
   const actor = useActor();
+  const { nutrition } = usePractice();
   const [food, setFood] = useState(null);
   const [rows, setRows] = useState(undefined);
   const [plan, setPlan] = useState(undefined);
@@ -39,7 +41,7 @@ export default function FoodUse({ foodId }) {
       if (active) setRows(whereToUse({ food: item, content: p.content, refs: Object.fromEntries(found) }));
     })().catch(() => active && setRows([]));
     return () => { active = false; };
-  }, [foodId, actor.id]);
+  }, [foodId, actor.id, nutrition]);
 
   const use = async r => {
     setError("");
@@ -54,7 +56,7 @@ export default function FoodUse({ foodId }) {
     <section className="food-use" aria-labelledby="food-use-title">
       <h3 id="food-use-title" className="ios-header">Dove puoi usarlo</h3>
       {rows.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>Nel tuo piano non c'è un pasto dove questo alimento prenda il posto di un altro senza cambiare troppo i valori.</p>
+        <p className="muted" style={{ margin: 0 }}>{nutrition.swaps === "agreed" ? "Le sostituzioni le decide il tuo coach: se vuoi usarlo, chiedigli di metterlo tra le alternative." : "Nel tuo piano non c'è un pasto dove questo alimento prenda il posto di un altro senza cambiare troppo i valori."}</p>
       ) : (
         <ul className="ios-group food-use-list">
           {rows.map(r => (

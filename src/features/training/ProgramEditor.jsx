@@ -18,7 +18,6 @@ import ExercisePicker from "./ExercisePicker.jsx";
 import ExerciseSheet from "./ExerciseSheet.jsx";
 import GymSheet from "./GymSheet.jsx";
 import ProgramVersions from "./ProgramVersions.jsx";
-import MethodsSheet from "./MethodsSheet.jsx";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import ReplyAboutSheet from "../messages/ReplyAboutSheet.jsx";
 import { loadAthleteGym, loadGymMarks, loadGyms, setAthleteGym } from "./gymApi.js";
@@ -29,7 +28,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import SwipeRow from "../../ui/SwipeRow.jsx";
 import useReorder from "../../ui/useReorder.js";
 import { keepTogether } from "../../ui/text.js";
-import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
+import { confirmLeave, useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 
 const STATUS = { draft: "Bozza", active: "Attiva", archived: "Archiviata" };
@@ -109,7 +108,7 @@ export default function ProgramEditor({ embedded = false }) {
 
   useUnsavedGuard(!readOnly && state === "dirty", "la scheda");
   // Nota sul cambio di scheda solo se il coach usa i cambi di scheda (Nave 13/12: Rugge non li usa).
-  const [prefs, updatePrefs] = useCoachPrefs(actor.id);
+  const [prefs] = useCoachPrefs(actor.id);
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
   const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
   const sIndex = draft ? Math.min(si, draft.sessions.length - 1) : 0;
@@ -234,7 +233,7 @@ export default function ProgramEditor({ embedded = false }) {
     !readOnly && original && { label: "Duplica scheda", hint: "Per il blocco successivo", icon: Copy, onSelect: () => startNew(original) },
     original && { label: "Storico modifiche", hint: "Cosa è cambiato e quando", icon: History, onSelect: () => setSheet("versions") },
     { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate("/esercizi") },
-    !readOnly && { label: "Metodiche che uso", hint: "Spegni quelle che non usi", icon: SlidersHorizontal, onSelect: () => setSheet("methods") },
+    !readOnly && { label: "Metodiche che uso", hint: "Spegnile, riscrivile o aggiungi le tue", icon: SlidersHorizontal, onSelect: async () => { if (await confirmLeave()) navigate("/metodo?sez=allenamento"); } },
     !readOnly && draft && "-",
     !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
     !readOnly && prefs.planChangesProgram && draft && draft.status === "active" && { label: "Nota per l'atleta sul cambio", hint: "La legge in cima all'allenamento", icon: MessageSquareText, onSelect: () => setSheet("change-note") },
@@ -455,9 +454,7 @@ export default function ProgramEditor({ embedded = false }) {
       <ExerciseSheet key={editing || "none"} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
         onChange={patch => updateExercises(list => list.map((e, k) => (k === editIndex ? { ...e, ...patch } : e)))}
         onClose={() => setEditing(null)} onReplace={() => setPicker("replace")}
-        onDuplicate={() => { duplicateEx(editing); setEditing(null); }} onDelete={() => deleteEx(editing)}
-        hiddenApproaches={prefs.hiddenApproaches || []} defaultMode={prefs.defaultRepMode || "range"} />
-      <MethodsSheet open={sheet === "methods"} onClose={() => setSheet(null)} prefs={prefs} update={updatePrefs} />
+        onDuplicate={() => { duplicateEx(editing); setEditing(null); }} onDelete={() => deleteEx(editing)} />
 
       <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title="Note per l'atleta">
         <div className="ios-form">

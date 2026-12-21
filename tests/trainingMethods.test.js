@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { METHODS, blockMethod, methodById, methodsIn } from "../src/lib/trainingMethods.js";
-import { APPROACHES } from "../src/lib/programEdit.js";
+import { APPROACHES } from "../src/lib/trainingMethods.js";
 
 describe("metodiche di allenamento", () => {
   it("riconosce gli approcci scritti nella scheda di Nave Test", () => {

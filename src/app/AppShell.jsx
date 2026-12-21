@@ -17,7 +17,7 @@ import AthleteSideNav from "./AthleteSideNav.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, SlidersHorizontal, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -232,6 +232,7 @@ export default function AppShell() {
     { to: "/catalogo", label: "Alimenti", icon: Apple },
     { to: "/ricettario", label: "Ricette", icon: BookOpen },
     { to: "/esporta", label: "Esporta", icon: FileSpreadsheet },
+    { to: "/metodo", label: "Il mio metodo", icon: SlidersHorizontal },
     ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
   ];
   // Atleta su computer: le stesse sezioni della barra, con le loro schermate che si aprono al passaggio del

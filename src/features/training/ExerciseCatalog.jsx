@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { loadCatalog } from "./trainingApi.js";
 import { ArrowUpDown, Building2, Check, PersonStanding, ChevronRight, ExternalLink, PlayCircle, Plus, Search, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { BASE_EXERCISES } from "../../lib/baseExercises.js";
 import GymSheet from "./GymSheet.jsx";
 import { loadGymData, loadGyms, setGymMark } from "./gymApi.js";
 import { gymStatus, nextMark } from "../../lib/gyms.js";
@@ -221,6 +222,16 @@ export default function ExerciseCatalog() {
   const reload = () => loadCatalog(actor.id).then(setList).catch(() => setList([]));
   useEffect(() => { reload(); }, [actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Coach nuovo (Nave 21/12): gli esercizi comuni diventano suoi, da cambiare o eliminare come gli altri.
+  const [loadingBase, setLoadingBase] = useState(false);
+  const [baseError, setBaseError] = useState(false);
+  const addBase = async () => {
+    setLoadingBase(true); setBaseError(false);
+    const { error } = await supabase.from("exercises").insert(BASE_EXERCISES.map(e => ({ ...e, owner_id: actor.id })));
+    if (error) setBaseError(true); else await reload();
+    setLoadingBase(false);
+  };
+
   const open = ex => {
     setInitial(ex ? { ...blank, ...ex, video_url: ex.video_url || "", instructions: ex.instructions || "", equipment: ex.equipment || "" }
       : { ...blank, name: query.trim(), muscle_group: group || "" });
@@ -332,7 +343,13 @@ export default function ExerciseCatalog() {
       )}
 
       {list === undefined && <p className="muted">Caricamento…</p>}
-      {list && list.length === 0 && <div className="notice">Il catalogo è vuoto. Puoi anche scrivere gli esercizi direttamente nella scheda.</div>}
+      {list && list.length === 0 && (
+        <div className="notice">
+          <p style={{ margin: 0 }}>Il catalogo è vuoto. Puoi partire dagli {BASE_EXERCISES.length} esercizi più comuni e poi cambiarli, oppure scrivere i tuoi.</p>
+          {!readOnly && <button type="button" className="btn secondary" style={{ marginTop: "0.75rem" }} disabled={loadingBase} onClick={addBase}>{loadingBase ? "Carico…" : "Carica gli esercizi comuni"}</button>}
+          {baseError && <p role="alert" style={{ margin: "0.5rem 0 0" }}>Non riesco a caricarli. Riprova.</p>}
+        </div>
+      )}
       {list && list.length > 0 && shown.length === 0 && (
         <div className="notice">Nessun esercizio con questi filtri.{!readOnly && query.trim() && <> <button type="button" className="btn link" onClick={() => open(null)}>Crea «{query.trim()}»</button></>}</div>
       )}

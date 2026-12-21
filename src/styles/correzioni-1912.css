@@ -8,8 +8,8 @@
 .set-table .set.next .gym-input:placeholder-shown { border-style: dashed; }
 .set-table .set:not(.done) .gym-input:not(:placeholder-shown) { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .set-table .set.done .gym-input { color: var(--accent); font-weight: 700; }
-:root[data-theme="dark"] .set-table .set.done .gym-input { color: #cfe3d7; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .set-table .set.done .gym-input { color: #cfe3d7; } }
+:root[data-theme="dark"] .set-table .set.done .gym-input { color: var(--brand-soft, #cfe3d7); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .set-table .set.done .gym-input { color: var(--brand-soft, #cfe3d7); } }
 .set-table .set-row.head > :nth-child(n+3) { text-align: center; }
 .set-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0 0 0.5rem; font-size: 0.75rem; color: var(--text-2); }
 .set-legend i { display: inline-block; width: 18px; height: 12px; margin-right: 0.35rem; vertical-align: -1px; border-radius: 4px; border: 1.5px dashed var(--border-strong); }
@@ -202,8 +202,8 @@ button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px
 :root[data-theme="dark"] .hf-band .hf-actions .icon-btn.on-band { background: rgb(238 241 236 / 0.14); color: #eef1ec; }
 /* App installata: ora e batteria sono bianche (black-translucent), quindi la striscia resta sempre verde. */
 @media (display-mode: standalone) and (max-width: 899px) {
-  body::before { background: #1c3d32; }
-  :root[data-theme="dark"] body::before { background: #1f4033; }
+  body::before { background: var(--brand-deep, #1c3d32); }
+  :root[data-theme="dark"] body::before { background: var(--brand-deep, #1f4033); }
 }
 
 /* 19/12 sera (Nave): campanella e profilo sulla riga del titolo, accanto al menu, tutto su un asse; la data

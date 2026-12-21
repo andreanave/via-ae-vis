@@ -44,7 +44,7 @@
 /* ——— Pasto: Fatto accanto al titolo ——— */
 .meal-done-btn { min-height: 44px; padding: 0 0.95rem; display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px;
   background: var(--on-accent); color: var(--accent); border: 0; font-weight: 650; white-space: nowrap; }
-:root[data-theme="dark"] .meal-done-btn { background: #eef1ec; color: #1c3d32; }
+:root[data-theme="dark"] .meal-done-btn { background: #eef1ec; color: var(--brand-deep, #1c3d32); }
 .meal-page .hf-actions { display: flex; align-items: center; gap: 0.5rem; }
 
 /* ——— Codice a barre sconosciuto ——— */

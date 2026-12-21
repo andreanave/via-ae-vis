@@ -4,7 +4,16 @@
 // Qui c'è solo il testo e il riconoscimento del nome nel campo libero dell'approccio: la logica di progressione
 // dei carichi sta altrove (suggestedSet, thread "Aggiungere progressione carichi").
 
+import { practice } from "./practice.js";
+
+// Approcci (10/12): solo quelli del documento di Nave "Istruzioni diario allenamento", che l'atleta può toccare
+// per leggerne la spiegazione. Nave 10/12: tolti quelli che nel documento non ci sono.
+// Combinazioni come "Carico fisso + drop meccanico" si scrivono in "Altro" e vengono riconosciute lo stesso.
+export const APPROACHES = ["Carico fisso", "Back-off carico", "Back-off intensità", "Add-on carico", "Serie target", "Ripetizioni target",
+  "Weight-drop", "Drop meccanico", "Superserie", "Jump set", "Parziali", "Isometrica"];
+
 export const METHOD_GROUPS = [
+  { id: "coach", title: "Metodiche del coach", intro: "Quelle scritte dal tuo coach per le sue schede." },
   { id: "primari", title: "Approcci primari", intro: "Come si gestiscono carico e ripetizioni nelle serie allenanti, e quando aumentare il peso." },
   { id: "secondari", title: "Approcci secondari", intro: "Tecniche che si aggiungono a un approccio primario. Per la progressione del carico vale sempre quella dell'approccio primario." },
   { id: "parametri", title: "Come leggere la scheda", intro: "Serie, ripetizioni, intensità, recupero e tempo sotto tensione." },
@@ -120,12 +129,50 @@ export const METHODS = [
   },
 ];
 
-const BY_ID = Object.fromEntries(METHODS.map(m => [m.id, m]));
-export const methodById = id => BY_ID[id] || null;
+// Le metodiche da mostrare: quelle dell'app con i testi e i numeri del coach, più le sue.
+let built = { from: null, list: METHODS, byId: null };
+const pctText = v => String(Math.round(v * 10) / 10).replace(".", ",");
+function withRules(m, t) {
+  const own = t.methodTexts[m.id];
+  if (own) return { ...m, text: own, example: undefined };
+  if (m.id === "serie-target" && t.rmBonus !== 5) return { ...m, text: m.text.replace("5 ripetizioni in più", `${t.rmBonus} ripetizioni in più`), example: undefined };
+  if (m.id === "riscaldamento" && Object.keys(t.warmup).length) {
+    const lines = [1, 2, 3].map(n => {
+      const rows = t.warmup[n] || { 1: [[70, 8]], 2: [[60, 8], [80, 4]], 3: [[50, 8], [70, 4], [90, 2]] }[n];
+      return `${n} serie: ${rows.map(([p, r]) => `${pctText(p)}% × ${r}`).join(" + ")}`;
+    });
+    const all = m.text.split("\n");
+    return { ...m, text: [all[0], ...lines, all.at(-1)].join("\n") };
+  }
+  return m;
+}
+function build() {
+  const t = practice().training;
+  if (built.from !== t) {
+    const list = [...METHODS.map(m => withRules(m, t)), ...t.customMethods.map(m => ({ ...m, group: "coach", aliases: [m.name], text: m.text || "Chiedi al tuo coach come si esegue." }))];
+    built = { from: t, list, byId: Object.fromEntries(list.map(m => [m.id, m])), aliases: aliasesOf(list) };
+  }
+  return built;
+}
+export const methodById = id => build().byId[id] || null;
+// Guida: senza gli approcci che il coach ha spento (se compaiono in una scheda si riconoscono lo stesso).
+export const guideMethods = () => {
+  const off = new Set(practice().training.hiddenMethods.map(name => methodsIn(name)[0]));
+  return build().list.filter(m => m.group === "parametri" || m.group === "coach" || !off.has(m.id));
+};
+// Voci del menu «Approccio»: quelle accese dell'app più le metodiche del coach.
+export const approachNames = () => {
+  const t = practice().training;
+  return [...APPROACHES.filter(a => !t.hiddenMethods.includes(a)), ...t.customMethods.map(m => m.name)];
+};
+export const customMethodIn = text => {
+  const id = methodsIn(text).find(x => x.startsWith("x-"));
+  return id ? practice().training.customMethods.find(m => m.id === id) || null : null;
+};
 
 const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 // Alias dal più lungo al più corto: "back-off intensità" vince su "back-off", "drop meccanico" non diventa "drop set".
-const ALIASES = METHODS.filter(m => m.group !== "parametri")
+const aliasesOf = list => list.filter(m => m.group !== "parametri")
   .flatMap(m => m.aliases.map(a => ({ id: m.id, a: norm(a) })))
   .sort((x, y) => y.a.length - x.a.length);
 
@@ -135,7 +182,7 @@ export function methodsIn(text) {
   const raw = String(text || "");
   let t = ` ${norm(raw).replace(/[·,;/()]/g, " ")} `;
   const found = [];
-  for (const { id, a } of ALIASES) {
+  for (const { id, a } of build().aliases) {
     const re = new RegExp(`(^|[^a-z])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[^a-z]|$)`);
     const m = t.match(re);
     if (!m) continue;

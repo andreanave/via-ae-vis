@@ -169,12 +169,12 @@ h2 { font-weight: 600; letter-spacing: -0.025em; }
 :root[data-theme="dark"] .hf-band {
   background:
     radial-gradient(120% 90% at 15% 0%, rgb(255 255 255 / 0.07), transparent 55%),
-    linear-gradient(180deg, #1f4033 0, #1f4033 calc(100% - 5rem), color-mix(in srgb, #1f4033 45%, var(--bg)) calc(100% - 2.25rem), var(--bg) 100%);
+    linear-gradient(180deg, var(--brand-deep, #1f4033) 0, var(--brand-deep, #1f4033) calc(100% - 5rem), color-mix(in srgb, var(--brand-deep, #1f4033) 45%, var(--bg)) calc(100% - 2.25rem), var(--bg) 100%);
 }
 :root[data-theme="dark"] .hf-band.flat {
   background:
     radial-gradient(120% 90% at 15% 0%, rgb(255 255 255 / 0.07), transparent 55%),
-    linear-gradient(180deg, #1f4033 0, #1f4033 55%, var(--bg) 100%);
+    linear-gradient(180deg, var(--brand-deep, #1f4033) 0, var(--brand-deep, #1f4033) 55%, var(--bg) 100%);
 }
 /* Il cerchio del profilo sta fuori dalla fascia: colori fissi chiari quando c'è la fascia dietro,
    vetro neutro altrimenti. */

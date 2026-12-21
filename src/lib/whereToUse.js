@@ -4,6 +4,7 @@
 // (ruolo del gruppo, pasto sensato, tolleranze). Niente di cablato su una dieta precisa.
 import { componentGrams, equivalentGrams, macroDistance } from "./substitution.js";
 import { anchorMacro, coversRole, fitsMeal, judgeSwap, slotRole } from "./foodRules.js";
+import { practice } from "./practice.js";
 import { freeTextGroup, groupTitle } from "./mealChecklist.js";
 
 const MEAL_ORDER = [/colazion/i, /spuntin.*matt|metà mattin|meta mattin/i, /pranzo/i, /spuntin|merend|pre.?(work|allen)|post.?(work|allen)/i, /cena/i];
@@ -60,6 +61,8 @@ export function whereToUse({ food, content, refs = {} }) {
         qty: s.component.qty ? `${s.component.qty} ${s.component.unit || ""}`.trim() : "", score: 0, level: "ok" });
       continue;
     }
+    // Con le sole alternative concordate l'app non propone scambi: li mette il coach nel piano.
+    if (practice().nutrition.swaps === "agreed") continue;
     const original = refs[s.component.name];
     if (!original) continue;
     const role = slotRole({ groupTitle: s.title, name: s.component.name, per100: original });

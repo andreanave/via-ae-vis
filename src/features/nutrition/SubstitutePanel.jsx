@@ -3,6 +3,8 @@ import { searchFoods } from "../../lib/foodApi.js";
 import { GENERIC, contentWords, scoreCandidate, searchQueries } from "../../lib/foodMatch.js";
 import { per100Of, reference, setReference, withCategory } from "../../lib/foodReference.js";
 import { linkAlternative, loadAlternatives } from "../../lib/foodAlternatives.js";
+import { usePractice } from "../../lib/practice.js";
+import { useActor } from "../../lib/assist.jsx";
 import { CircleSlash } from "lucide-react";
 import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, portion, suggestionQueries } from "../../lib/substitution.js";
 import { ROLE_LABEL, anchorMacro, isGenericSource, judgeSwap, slotRole, sourceRank } from "../../lib/foodRules.js";
@@ -38,6 +40,10 @@ const signed = v => (v === null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${M
 // Pannello "Sostituisci con un altro alimento": suggerimenti dello stesso gruppo e ricerca nel catalogo,
 // con la grammatura che dà lo stesso macronutriente principale dell'alimento del piano.
 export default function SubstitutePanel({ component, grams, onPick, onClose, inSheet = false, mealName = "", groupTitle = "", athleteId = null }) {
+  const actor = useActor();
+  const { nutrition } = usePractice();
+  // Solo alternative concordate (scelta del coach): niente ricerca né suggerimenti. La frutta libera del piano resta libera.
+  const agreed = nutrition.swaps === "agreed" && actor.role === "athlete" && groupTitle !== "Frutta";
   const [linked, setLinked] = useState([]);
   const [ref, setRef] = useState(undefined);
   const [suggestions, setSuggestions] = useState(null);
@@ -69,11 +75,11 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
     if (!athleteId || !ref) { setLinked([]); return undefined; }
     let active = true;
     // Un'alternativa già concordata con il nutrizionista non si blocca: al massimo si scrive lo scostamento.
-    loadAlternatives(athleteId, component.name).then(rows => active && setLinked(rows
+    loadAlternatives(athleteId, component.name).then(rows => active && setLinked(rows.filter(r => !agreed || r.createdBy !== athleteId)
       .map(r => { const o = option(ref, r.food); return { ...o, linkId: r.linkId, judge: o.judge ? { ...o.judge, ok: true } : o.judge }; })
       .filter(o => o.food))).catch(() => {});
     return () => { active = false; };
-  }, [athleteId, ref, component.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [athleteId, ref, component.name, agreed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!ref || q.trim().length < 2) { setResults(null); return; }
@@ -154,8 +160,9 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
             Valori di riferimento: {ref.food.name} · {sourceText(ref.food)}.
             {isGenericSource(ref.food.source) && " Se il tuo prodotto ha un'etichetta, aggiungila dal catalogo: i suoi valori battono le tabelle."}
           </p>
-          <input className="input ios-search-input" type="search" placeholder="Cerca un alimento nel catalogo" aria-label="Cerca un alimento nel catalogo"
-            value={q} onChange={e => setQ(e.target.value)} />
+          {agreed && linked.length === 0 && <p className="muted" style={{ margin: 0 }}>Per questo alimento il coach non ha messo altre alternative oltre a quelle del piano. Se ti serve un cambio, scrivigli.</p>}
+          {!agreed && <input className="input ios-search-input" type="search" placeholder="Cerca un alimento nel catalogo" aria-label="Cerca un alimento nel catalogo"
+            value={q} onChange={e => setQ(e.target.value)} />}
           {results !== null && (
             <ul className="sub-list" aria-label="Risultati">
               {results.filter(o => o.food).length ? results.filter(o => o.food).map(row) : <li className="muted">Nessun alimento adatto: prova un altro nome.</li>}
@@ -165,12 +172,12 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
             <>
               {linked.length > 0 && (
                 <>
-                  <h3 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>Le tue alternative</h3>
+                  <h3 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>{agreed ? "Alternative del coach" : "Le tue alternative"}</h3>
                   <ul className="sub-list">{linked.map(row)}</ul>
                 </>
               )}
-              <h3 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>Suggeriti</h3>
-              {suggestions === null ? <p className="muted">Calcolo…</p> : (
+              {!agreed && <h3 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>Suggeriti</h3>}
+              {agreed ? null : suggestions === null ? <p className="muted">Calcolo…</p> : (
                 <ul className="sub-list">{suggestions.length ? suggestions.map(row) : <li className="muted">Nessun suggerimento: cerca un alimento.</li>}</ul>
               )}
             </>
