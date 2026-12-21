@@ -1,7 +1,7 @@
 // Console del master: filtri persone, stato collegamenti, cose da sistemare.
 import { describe, expect, it } from "vitest";
 import {
-  athleteFacts, attentionItems, coachFacts, connectionRows, exerciseStats, filterPeople, linksOf, personFlags, since, studioCommunity,
+  athleteFacts, attentionItems, coachFacts, connectionRows, euro, exerciseStats, feeState, feeTotals, feeWhen, filterPeople, isQuiet, logText, parseEuro, parseInviteList, scheduleText, setupProgress, usageRows, linksOf, personFlags, since, studioCommunity,
 } from "../src/lib/masterConsole.js";
 import { communitiesFor } from "../src/features/community/communityApi.js";
 
@@ -71,6 +71,7 @@ describe("console del master", () => {
       "1 invito scaduto da rinnovare o togliere",
       "Nuovo coach non è in nessuno studio",
       "1 account mai entrato",
+      "Bianca non apre l'app da più di una settimana",
     ]);
     expect(attentionItems({ system: { cron: null } })[0].text).toMatch(/non è attivo/);
   });
@@ -141,5 +142,44 @@ describe("console del master", () => {
     expect(communitiesFor("c", { ...tables, profiles: [{ id: "c", role: "professional" }] })).toEqual([{ studio_id: "s", name: "Vis Æ Vis", level: "staff" }]);
     expect(communitiesFor("a", { ...tables, profiles: [{ id: "a", role: "athlete" }] })[0].level).toBe("member");
     expect(communitiesFor("z", { ...tables, profiles: [] })).toEqual([]);
+  });
+});
+
+describe("gestionale 22/12", () => {
+  const T = new Date("2027-01-15T10:00:00").getTime();
+  it("conta chi usa davvero l'app, non chi ha rimesso la password", () => {
+    const p = { role: "athlete", last_sign_in_at: ago(20), last_seen: ago(1) };
+    expect(isQuiet(p, NOW)).toBe(false);
+    expect(isQuiet({ ...p, last_seen: ago(9) }, NOW)).toBe(true);
+    expect(isQuiet({ ...p, last_seen: ago(9), suspended_at: ago(1) }, NOW)).toBe(false);
+    expect(isQuiet({ role: "athlete" }, NOW)).toBe(false);
+  });
+  it("legge un elenco incollato in qualunque ordine e segnala le righe sbagliate", () => {
+    expect(parseInviteList("Mario Rossi, Mario@Test.it\nluca@test.it;Luca Bianchi\n\nSara Verdi <sara@test.it>\nSenza email\nX\tmario@test.it")).toEqual([
+      { name: "Mario Rossi", email: "mario@test.it", error: "" }, { name: "Luca Bianchi", email: "luca@test.it", error: "" },
+      { name: "Sara Verdi", email: "sara@test.it", error: "" }, { name: "Senza email", email: "", error: "Manca l'e-mail" },
+      { name: "X", email: "mario@test.it", error: "E-mail ripetuta" }]);
+  });
+  it("importi e scadenze", () => {
+    expect(["80", "80,50", "1.200", "1.200,5", "80.5", "€ 90", "abc", "-3", ""].map(parseEuro)).toEqual([8000, 8050, 120000, 120050, 8050, 9000, null, null, null]);
+    expect(euro(8000).replace(/\s/g, " ")).toBe("80 €");
+    const f = (due_on, paid_on = null) => ({ due_on, paid_on, amount_cents: 5000 });
+    expect(["2027-01-14", "2027-01-15", "2027-01-22", "2027-01-23"].map(d => feeState(f(d), T))).toEqual(["late", "soon", "soon", "open"]);
+    expect(feeWhen(f("2027-01-10"), T)).toBe("Scaduta da 5 giorni");
+    expect(feeWhen(f("2027-01-16"), T)).toBe("Scade domani");
+    expect(feeTotals([f("2027-01-10"), f("2027-01-30"), f("2027-02-01"), f("2027-01-02", "2027-01-03")], T)).toEqual({ late: 5000, lateCount: 1, dueThisMonth: 5000, paidThisMonth: 5000 });
+  });
+  it("l'avvio dice a che punto è e chi deve muoversi", () => {
+    const l = { athlete_id: "a", professional_id: "c", modules: ["nutrition"], setup_done_at: null };
+    expect(setupProgress(l, { last_seen: null })).toMatchObject({ next: "account", count: 0 });
+    expect(setupProgress(l, { last_seen: ago(1) }, { intakes: [{ athlete_id: "a", professional_id: "c", status: "sent" }] }).waiting).toBe("Deve compilare il questionario");
+    expect(setupProgress({ ...l, setup_done_at: ago(1) }, { last_seen: ago(1) }).waiting).toBe("Manca la dieta");
+    expect(setupProgress({ ...l, setup_done_at: ago(1) }, { last_seen: ago(1), last_meal: "2026-12-01" }, { plans: [{ athlete_id: "a", status: "active" }] })).toMatchObject({ next: null, count: 5 });
+  });
+  it("spazio, orari dei lavori e registro in parole", () => {
+    expect(usageRows({ db_bytes: 250 * 1048576, files: [{ bytes: 1048576 }] })[0].share).toBe(0.5);
+    expect(attentionItems({ usage: { db_bytes: 460 * 1048576 }, system: null })[0]).toMatchObject({ level: "high", section: "sistema" });
+    expect(["10 seconds", "*/5 * * * *", "0 8 * * *"].map(scheduleText)).toEqual(["ogni 10 secondi", "ogni 5 minuti", expect.stringMatching(/^ogni giorno alle (09|10):00$/)]);
+    expect(logText({ action: "modules", target_name: "Ada", detail: { coach: "Rugge", modules: ["training", "checkin"] } })).toBe("Moduli di Ada con Rugge: allenamento, check-in");
   });
 });
