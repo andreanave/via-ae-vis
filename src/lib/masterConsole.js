@@ -394,3 +394,25 @@ export function parseInviteList(text = "") {
     return { name, email, error };
   });
 }
+
+// Una riga per coach: atleti seguiti, quanti hanno usato l'app in 7 giorni, avvii non finiti, quote scadute.
+export function coachRows({ people = [], links = [], fees = [], flags = {}, now = Date.now() }) {
+  const byId = Object.fromEntries(people.map(p => [p.id, p]));
+  return people.filter(p => p.role === "professional" && !p.is_master).map(person => {
+    const mine = links.filter(l => l.professional_id === person.id && l.status === "active" && !byId[l.athlete_id]?.is_demo);
+    const ids = new Set(mine.map(l => l.id));
+    return {
+      person, athletes: mine.length,
+      active: mine.filter(l => { const d = daysAgo(seenAt(byId[l.athlete_id]), now); return d !== null && d < 7; }).length,
+      setup: mine.filter(l => !l.setup_done_at && !l.pause_state).length,
+      lateFees: fees.filter(f => ids.has(f.care_link_id) && feeState(f, now) === "late").length,
+    };
+  });
+}
+
+// Atleti di uno studio: quelli seguiti dai suoi coach o con lo studio scritto nel rapporto.
+export function studioPeople(id, { members, links }) {
+  const coaches = members.filter(m => m.studio_id === id);
+  const ids = new Set(coaches.map(m => m.profile_id));
+  return { coaches, athletes: [...new Set(links.filter(l => l.status === "active" && (ids.has(l.professional_id) || l.studio_id === id)).map(l => l.athlete_id))] };
+}

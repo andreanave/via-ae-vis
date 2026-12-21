@@ -5,6 +5,7 @@ import { AssistProvider, useActor } from "../lib/assist.jsx";
 import { BrandProvider } from "../lib/brand.jsx";
 import LoginPage from "../features/auth/LoginPage.jsx";
 import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
+import SuspendedPage from "../features/auth/SuspendedPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
 // Prima di PR 246 questo foglio stava nel CSS principale a questo punto della cascata: lo teniamo lì
@@ -16,6 +17,7 @@ const Agenda = lazy(() => import("../features/coach/Agenda.jsx"));
 import ReportHome from "../features/report/ReportHome.jsx";
 import AthleteHome from "../features/onboarding/AthleteHome.jsx";
 const IntakePage = lazy(() => import("../features/onboarding/IntakePage.jsx"));
+const FeesPage = lazy(() => import("../features/fees/FeesPage.jsx"));
 const MasterConsole = lazy(() => import("../features/master/MasterConsole.jsx"));
 import DailyCheckin from "../features/checkin/DailyCheckin.jsx";
 const WeeklyCheckin = lazy(() => import("../features/checkin/WeeklyCheckin.jsx"));
@@ -52,7 +54,9 @@ const ExportPage = lazy(() => import("../features/export/ExportPage.jsx"));
 
 function Home() {
   const actor = useActor();
-  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <AthleteHome />;
+  // Il super amministratore non segue atleti: la sua prima pagina è la Gestione.
+  if (actor.isMaster) return <Navigate to="/gestione" replace />;
+  return actor.role === "professional" ? <CoachConsole /> : <AthleteHome />;
 }
 
 function Routed() {
@@ -70,6 +74,7 @@ function Routed() {
   if (recovery) return <NewPasswordPage />;
   // Le rotte dipendono dal ruolo: aspettare il profilo evita che un link diretto (es. #/atleti/:id) finisca sulla Home.
   if (!profile) return <main className="center muted">Caricamento…</main>;
+  if (profile.suspended_at) return <SuspendedPage />;
   const isProfessional = actor.role === "professional" || actor.isMaster;
   return (
     <Routes>
@@ -118,8 +123,9 @@ function Routed() {
         {isProfessional && <Route path="/settimana-atleti" element={<WeekGridPage />} />}
         {/* «Rivedi check-in» tolta (Nave 13/12): le notifiche sugli atleti sono già nella prima pagina. */}
         <Route path="/rivedi-checkin" element={<Navigate to="/" replace />} />
+        {isProfessional && <Route path="/quote" element={actor.isMaster ? <Navigate to="/gestione/quote" replace /> : <FeesPage />} />}
         {isProfessional && <Route path="/ricettario" element={<RecipeBookPage />} />}
-        {profile?.is_master && <Route path="/gestione" element={<MasterConsole />} />}
+        {profile?.is_master && <Route path="/gestione/*" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

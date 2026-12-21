@@ -20,6 +20,8 @@ export default function NotificationsPage() {
 
   const open = async n => {
     if (!n.read_at && !actor.assisting) await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id);
+    // Gli avvisi della piattaforma si leggono qui per intero: non portano a un'altra pagina.
+    if (n.kind === "notice") { load(); return; }
     navigate(n.link || "/");
   };
   const readAll = async () => {
@@ -50,7 +52,7 @@ export default function NotificationsPage() {
                 <span aria-hidden="true" className="unread-dot" />
                 <span className="convo-text">
                   <span className="convo-name">{n.title}{n.read_at ? "" : <span className="sr-only"> (non letta)</span>}</span>
-                  {n.body && <span className="muted convo-last">{n.body}</span>}
+                  {n.body && <span className={`muted convo-last${n.kind === "notice" ? " full" : ""}`}>{n.body}</span>}
                 </span>
                 <span className="muted num convo-time">{when(n.created_at)}</span>
               </button>

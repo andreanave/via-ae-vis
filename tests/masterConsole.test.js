@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   athleteFacts, attentionItems, coachFacts, connectionRows, euro, exerciseStats, feeState, feeTotals, feeWhen, filterPeople, isQuiet, logText, parseEuro, parseInviteList, scheduleText, setupProgress, usageRows, linksOf, personFlags, since, studioCommunity,
-} from "../src/lib/masterConsole.js";
+  coachRows, studioPeople } from "../src/lib/masterConsole.js";
 import { communitiesFor } from "../src/features/community/communityApi.js";
 
 const NOW = new Date("2026-12-05T20:00:00Z").getTime();
@@ -181,5 +181,26 @@ describe("gestionale 22/12", () => {
     expect(attentionItems({ usage: { db_bytes: 460 * 1048576 }, system: null })[0]).toMatchObject({ level: "high", section: "sistema" });
     expect(["10 seconds", "*/5 * * * *", "0 8 * * *"].map(scheduleText)).toEqual(["ogni 10 secondi", "ogni 5 minuti", expect.stringMatching(/^ogni giorno alle (09|10):00$/)]);
     expect(logText({ action: "modules", target_name: "Ada", detail: { coach: "Rugge", modules: ["training", "checkin"] } })).toBe("Moduli di Ada con Rugge: allenamento, check-in");
+  });
+});
+
+describe("righe per coach e studio", () => {
+  const now = Date.parse("2026-12-22T10:00:00Z");
+  const people = [
+    { id: "c1", role: "professional", full_name: "Coach" }, { id: "m", role: "professional", is_master: true },
+    { id: "a1", role: "athlete", last_seen: "2026-12-21T10:00:00Z" }, { id: "a2", role: "athlete", last_seen: "2026-12-01T10:00:00Z" },
+    { id: "d", role: "athlete", is_demo: true, last_seen: "2026-12-22T09:00:00Z" },
+  ];
+  const links = ["a1", "a2", "d"].map(a => ({ id: `l${a}`, athlete_id: a, professional_id: "c1", status: "active", setup_done_at: a === "a1" ? "2026-12-01" : null }));
+  it("conta atleti, attivi, avvii e quote scadute senza l'atleta di prova e senza il master", () => {
+    const fees = [{ care_link_id: "la1", due_on: "2026-12-10" }, { care_link_id: "la2", due_on: "2026-12-30" }];
+    const rows = coachRows({ people, links, fees, now });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ athletes: 2, active: 1, setup: 1, lateFees: 1 });
+  });
+  it("gli atleti di uno studio sono quelli dei suoi coach, contati una volta", () => {
+    const { coaches, athletes } = studioPeople("s1", { members: [{ studio_id: "s1", profile_id: "c1", role: "owner" }], links: [...links, { athlete_id: "a1", professional_id: "x", studio_id: "s1", status: "active" }] });
+    expect(coaches).toHaveLength(1);
+    expect(athletes.sort()).toEqual(["a1", "a2", "d"]);
   });
 });

@@ -14,12 +14,12 @@ const freshDb = async () => {
   for (const f of readdirSync("supabase/migrations").sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   // Colonne e funzioni di Supabase Auth usate dal seed, ridotte al minimo.
   await db.exec(`
-    alter table auth.users add column instance_id uuid, add column aud text, add column role text,
-      add column encrypted_password text, add column email_confirmed_at timestamptz, add column raw_app_meta_data jsonb,
-      add column created_at timestamptz, add column updated_at timestamptz, add column confirmation_token text,
-      add column recovery_token text, add column email_change_token_new text, add column email_change text,
-      add column email_change_token_current text, add column phone_change text, add column phone_change_token text,
-      add column reauthentication_token text;
+    alter table auth.users add column if not exists instance_id uuid, add column if not exists aud text, add column if not exists role text,
+      add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz, add column if not exists raw_app_meta_data jsonb,
+      add column if not exists created_at timestamptz, add column if not exists updated_at timestamptz, add column if not exists confirmation_token text,
+      add column if not exists recovery_token text, add column if not exists email_change_token_new text, add column if not exists email_change text,
+      add column if not exists email_change_token_current text, add column if not exists phone_change text, add column if not exists phone_change_token text,
+      add column if not exists reauthentication_token text;
     create table auth.identities (provider_id text, user_id uuid, identity_data jsonb, provider text,
       last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz);
     create function gen_salt(text) returns text language sql as $$ select 'salt' $$;

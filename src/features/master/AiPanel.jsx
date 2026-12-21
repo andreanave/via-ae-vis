@@ -63,12 +63,12 @@ export default function AiPanel({ data }) {
   const over = Math.max(0, (todayRow?.neurons || 0) - FREE_NEURONS);
 
   return (
-    <div className="stack ai-panel">
+    <div className="gx-ai ai-panel">
       {error && <div className="notice error" role="alert">{error}</div>}
 
-      <section className="stack" aria-labelledby="ai-today">
+      <section className="gx-panel stack" aria-labelledby="ai-today">
         <div className="section-head">
-          <h2 id="ai-today" className="eyebrow">Oggi</h2>
+          <h2 id="ai-today" className="gx-h">Oggi</h2>
           <button type="button" className="btn ghost sm" onClick={load} disabled={busy}>
             <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />{busy ? "Aggiorno…" : "Aggiorna"}
           </button>
@@ -88,8 +88,8 @@ export default function AiPanel({ data }) {
       </section>
 
       {config && (
-        <section className="stack" aria-labelledby="ai-settings">
-          <h2 id="ai-settings" className="eyebrow">Impostazioni</h2>
+        <section className="gx-panel stack" aria-labelledby="ai-settings">
+          <h2 id="ai-settings" className="gx-h">Impostazioni</h2>
           <div className="ios-group">
             <label className="ios-row">
               <span className="ios-label">IA accesa<small className="muted">Interruttore generale per tutti</small></span>
@@ -111,8 +111,8 @@ export default function AiPanel({ data }) {
         </section>
       )}
 
-      <section className="stack" aria-labelledby="ai-days">
-        <h2 id="ai-days" className="eyebrow">Ultimi 14 giorni</h2>
+      <section className="gx-panel stack" aria-labelledby="ai-days">
+        <h2 id="ai-days" className="gx-h">Ultimi 14 giorni</h2>
         {days.length === 0 ? <p className="muted">Nessuna lettura con l'IA negli ultimi 14 giorni.</p> : (
           <div className="table-scroll">
             <table className="conn-table ai-table">
@@ -134,8 +134,8 @@ export default function AiPanel({ data }) {
         )}
       </section>
 
-      <section className="stack" aria-labelledby="ai-people">
-        <h2 id="ai-people" className="eyebrow">Chi può usarla</h2>
+      <section className="gx-panel stack" aria-labelledby="ai-people">
+        <h2 id="ai-people" className="gx-h">Chi può usarla</h2>
         {access.length === 0 ? <p className="muted">Nessuno: aggiungi una persona qui sotto.</p> : (
           <div className="table-scroll">
             <table className="conn-table ai-table">
