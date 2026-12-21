@@ -39,6 +39,7 @@ export function mealVariations(log) {
     if (key.startsWith("@")) continue;
     const c = customOf(value);
     if (!c) continue;
+    if (c.skipped) { out.push({ kind: "swap", text: `Non mangiato: ${c.replaces?.name || c.name}${grams(c.replaces?.grams)}` }); continue; }
     out.push(c.by === "ricalibra"
       ? { kind: "recalibrated", text: `Ricalibrato: ${c.name}${grams(c.grams)} al posto di${grams(c.replaces?.grams)}` }
       : { kind: "swap", text: `Fuori piano: ${c.name}${grams(c.grams)} al posto di ${c.replaces?.name || "quanto previsto"}${grams(c.replaces?.grams)}` });

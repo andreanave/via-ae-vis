@@ -14,6 +14,12 @@ export const loadMealLogs = async (athleteId, fromDay, toDay = fromDay) => {
 // Registra (o aggiorna) un pasto o un integratore del giorno.
 // Senza rete il pasto (o l'integratore) resta sul telefono e parte appena torna: la riga restituita ha queued: true
 // e id null, e si toglie con deleteMealLog(riga) usando giorno, tipo e chiave.
+export const SAVE_TIMEOUT_MS = 8000;
+const withTimeout = (promise, ms = SAVE_TIMEOUT_MS) => {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error("Salvataggio timed out"), { name: "TimeoutError" })), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
 const mealKey = (athleteId, day, kind, key) => `meal:${athleteId}:${day}:${kind}:${key}`;
 export const saveMealLog = async ({ athleteId, day, kind = "meal", key, name, planId = null, status = "done", choices = {}, choiceNames = [], note = "" }) => {
   const updatedAt = new Date().toISOString();
@@ -25,9 +31,11 @@ export const saveMealLog = async ({ athleteId, day, kind = "meal", key, name, pl
   };
   if (globalThis.navigator?.onLine === false) { const q = queued(); if (q) return q; }
   try {
-    const row = await saveRow(supabase, "meal_logs", { athlete_id: athleteId, day, kind, item_key: key }, {
+    // Rete lenta o appesa (iPhone che torna dal background): dopo SAVE_TIMEOUT_MS il pasto va in coda e parte dopo,
+    // invece di lasciare il pulsante Fatto spento per minuti (Nave 21/12).
+    const row = await withTimeout(saveRow(supabase, "meal_logs", { athlete_id: athleteId, day, kind, item_key: key }, {
       item_name: name, plan_id: planId, status, choices, choice_names: choiceNames, note: args.note, updated_at: updatedAt,
-    }, { insertOnly: { created_by: athleteId }, columns: COLUMNS });
+    }, { insertOnly: { created_by: athleteId }, columns: COLUMNS }));
     dropQueued(mealKey(athleteId, day, kind, key));
     return row;
   } catch (error) {

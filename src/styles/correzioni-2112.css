@@ -57,13 +57,14 @@
 .wk-sum-notes { margin: 0; padding: 0.8rem 0.9rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); white-space: pre-wrap; }
 
 /* Report: settimane da scorrere (frecce o trascinando i giorni), per vedere o completare i giorni passati. */
-.rw-nav { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto 48px; align-items: center; gap: 0.25rem; margin-top: 0.25rem; color: var(--on-accent); }
+.rw-nav { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 0.25rem; margin-top: 0.25rem; color: var(--on-accent); }
 .rw-nav .rw-arrow { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 999px; color: inherit; background: color-mix(in srgb, var(--on-accent) 10%, transparent); border: 0; }
 .rw-nav .rw-arrow:disabled { opacity: 0.3; }
 .rw-label { display: grid; justify-items: center; font-weight: 600; font-size: 0.95rem; line-height: 1.2; }
 .rw-label small { font-weight: 400; font-size: 0.8rem; opacity: 0.8; }
-.rw-nav .rw-today { min-height: 40px; color: inherit; border-color: color-mix(in srgb, var(--on-accent) 40%, transparent); }
-.rw-today-spacer { width: 0; }
+.rw-title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+.rw-title-row > :first-child { min-width: 0; }
+.rw-title-row .rw-today { flex: none; min-height: 44px; padding: 0 1.1rem; color: var(--on-accent); border-color: color-mix(in srgb, var(--on-accent) 40%, transparent); }
 .report-home .hf-days { touch-action: pan-y; }
 .wk-sum-btn > .ios-chev { grid-column: 3; grid-row: 1; }
 .wk-sum-btn > .wk-sum-label { grid-row: 1; }

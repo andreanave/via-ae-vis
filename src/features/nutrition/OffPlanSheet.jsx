@@ -5,14 +5,19 @@ import { searchFoods } from "../../lib/foodApi.js";
 import { searchOffWithValues } from "../../lib/openFoodFacts.js";
 import { preparePhoto } from "../../lib/mealPhoto.js";
 import {
-  CONFIDENCE_LABEL, SOURCE_LABEL, fromCatalog, fromOff, itemMacros, kcalRange, localParse, missingValues, overallConfidence,
+  CONFIDENCE_LABEL, EXTRA_VALUES, SOURCE_LABEL, fromCatalog, fromOff, itemMacros, kcalRange, localParse, manualItem, missingValues, overallConfidence,
   requestId as newRequestId, resolveItems, toComposed, totals,
 } from "../../lib/offPlan.js";
+import { NUTRIENTS } from "../../lib/foodMath.js";
 import { aiStatus, estimateMeal, reasonText } from "./offPlanApi.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const fmt = n => new Intl.NumberFormat("it-IT").format(Math.round(n || 0));
 const search = q => searchFoods(q, 10);
+const fmt1 = n => new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(n || 0);
+// «di cui zuccheri 12 g · saturi 3,5 g · fibre 2 g · sale 0,4 g», solo i valori che ci sono.
+const extrasText = m => EXTRA_VALUES.filter(([, , k]) => typeof m?.[k] === "number").map(([, l, k]) => `${l} ${fmt1(m[k])} g`).join(" · ");
+const EMPTY_MANUAL = { name: "", basis: "100", grams: "", values: {} };
 
 // Pasto fuori piano (Nave 13/12): foto, galleria, descrizione o valori a mano → alimenti da controllare → conferma.
 // Niente si registra prima di «Conferma e registra». onConfirm({ mode: "replace" | "extra", composed }).
@@ -34,7 +39,9 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(null); // null | "new" | key dell'alimento da sostituire
-  const [manual, setManual] = useState({ name: "", kcal: "", carbs: "", protein: "", fat: "" });
+  const [manual, setManual] = useState(EMPTY_MANUAL);
+  // Valori a mano: per tutto il pasto (dalla schermata iniziale), per un alimento da aggiungere ("new") o da sostituire (key).
+  const [manualFor, setManualFor] = useState(null);
   const [corrected, setCorrected] = useState(false);
   const request = useRef(null);
   const confirming = useRef(false);
@@ -44,7 +51,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   useEffect(() => {
     if (!open) return;
     aiStatus().then(setStatus).catch(() => setStatus({ enabled: false }));
-    setError(""); setBusy(false); confirming.current = false; setAdding(null);
+    setError(""); setBusy(false); confirming.current = false; setAdding(null); setManual(EMPTY_MANUAL); setManualFor(null);
     setMode(allowReplace ? (initial?.offPlan?.mode || defaultMode) : pickMeal ? initialMode : "extra");
     setMealKey(meals?.some(m => m.key === defaultMeal) ? defaultMeal : meals?.[0]?.key || null);
     if (initial?.items?.length) {
@@ -125,21 +132,33 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
   const update = (key, patch) => { setItems(list => list.map(i => (i.key === key ? { ...i, ...patch } : i))); setCorrected(true); };
   const remove = key => { setItems(list => list.filter(i => i.key !== key)); setCorrected(true); };
-  const choose = (food, off = false) => {
+  // grams: quelli scritti dall'atleta nel foglio «Quanti grammi?» (Nave 21/12: prima si aggiungeva sempre a 100 g).
+  const choose = (food, off = false, grams = null) => {
     const make = off ? fromOff : fromCatalog;
-    if (adding === "new") setItems(list => [...list, make(food, 100)]);
+    if (adding === "new") setItems(list => [...list, make(food, grams || 100)]);
     else setItems(list => list.map(i => (i.key === adding ? make(food, i.grams, i) : i)));
     setCorrected(true); setAdding(null);
   };
+  // Dal foglio di ricerca: «Non lo trovi? Scrivi i valori dell'etichetta».
+  const manualFromPicker = text => {
+    const target = adding;
+    setAdding(null); setError("");
+    setManual({ ...EMPTY_MANUAL, name: text || (target !== "new" ? items.find(i => i.key === target)?.name || "" : "") });
+    setManualFor(target); setStep("manual");
+  };
 
   function saveManual() {
-    const n = k => Math.max(0, Number(String(manual[k]).replace(",", ".")) || 0);
-    if (!n("kcal") && !n("carbs") && !n("protein") && !n("fat")) { setError("Scrivi almeno le calorie."); return; }
-    const kcal = n("kcal") || Math.round(n("carbs") * 4 + n("protein") * 4 + n("fat") * 9);
-    setItems([{ key: `manuale-${Date.now()}`, name: manual.name.trim() || "Pasto fuori piano", grams: 0, total: { kcal, carbs: n("carbs"), protein: n("protein"), fat: n("fat") },
-      source: "manual", confidence: "high", quantitySource: "stated", uncertainties: [], alternatives: [] }]);
-    setMeta({ via: "manual", aiUsed: false, modelConfidence: "high", readableNote: "" });
-    setClarifications([]); setError(""); setStep("review");
+    const item = manualItem(manual);
+    if (item.error) { setError(item.error); return; }
+    if (manualFor === "new") setItems(list => [...list, item]);
+    else if (manualFor) setItems(list => list.map(i => (i.key === manualFor ? { ...item, key: i.key } : i)));
+    else {
+      setItems([item]);
+      setMeta({ via: "manual", aiUsed: false, modelConfidence: "high", readableNote: "" });
+      setClarifications([]);
+    }
+    if (manualFor) setCorrected(true);
+    setManualFor(null); setManual(EMPTY_MANUAL); setError(""); setStep("review");
   }
 
   async function confirm() {
@@ -202,7 +221,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
               ) : (
                 <button type="button" className="btn" disabled={!text.trim()} onClick={() => analyze({ withAi: false })}><Search size={18} strokeWidth={2} aria-hidden="true" />Cerca negli alimenti</button>
               )}
-              <button type="button" className="btn link" onClick={() => { setError(""); setStep("manual"); }}><PenLine size={16} strokeWidth={2} aria-hidden="true" />Inserisci i valori a mano</button>
+              <button type="button" className="btn link" onClick={() => { setError(""); setManual(EMPTY_MANUAL); setManualFor(null); setStep("manual"); }}><PenLine size={16} strokeWidth={2} aria-hidden="true" />Inserisci i valori a mano</button>
             </div>
           </>
         )}
@@ -216,22 +235,8 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
         )}
 
         {step === "manual" && (
-          <>
-            <p className="muted" style={{ margin: 0 }}>Se conosci i valori (etichetta, app del ristorante) scrivili qui. Bastano le calorie.</p>
-            <div className="ios-group">
-              <label className="ios-row"><span className="ios-label">Cosa</span>
-                <input className="input" value={manual.name} maxLength={80} placeholder="Pasto fuori piano" onChange={e => setManual(m => ({ ...m, name: e.target.value }))} /></label>
-              {[["kcal", "Calorie", "kcal"], ["carbs", "Carboidrati", "g"], ["protein", "Proteine", "g"], ["fat", "Grassi", "g"]].map(([k, l, u]) => (
-                <label key={k} className="ios-row"><span className="ios-label">{l}</span>
-                  <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="0" max={k === "kcal" ? 6000 : 600}
-                    value={manual[k]} onChange={e => setManual(m => ({ ...m, [k]: e.target.value }))} aria-label={l} /><small>{u}</small></span></label>
-              ))}
-            </div>
-            <div className="sheet-cta">
-              <button type="button" className="btn" onClick={saveManual}>Continua</button>
-              <button type="button" className="btn link" onClick={() => setStep("start")}>Indietro</button>
-            </div>
-          </>
+          <ManualValues value={manual} onChange={setManual} single={Boolean(manualFor)} onSave={saveManual}
+            onBack={() => { setError(""); setStep(manualFor ? "review" : "start"); setManualFor(null); }} />
         )}
 
         {step === "review" && (
@@ -245,6 +250,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
               <div className="day-macros">
                 {MACROS.slice(0, 3).map(([k, l]) => <div key={k}><span className="num">{fmt(sum[k])}</span><small>{l}</small></div>)}
               </div>
+              {extrasText(sum) && <small className="muted num offplan-extras">Di cui {extrasText(sum)}</small>}
               {plannedNow?.kcal > 0 && mode === "replace" && (
                 <small className="muted num">{target ? `${target.name} del piano` : "Pasto del piano"}: {fmt(plannedNow.kcal)} kcal · differenza {sum.kcal - plannedNow.kcal >= 0 ? "+" : "−"}{fmt(Math.abs(sum.kcal - plannedNow.kcal))} kcal</small>
               )}
@@ -287,6 +293,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
                           {i.catalogName && i.catalogName.toLowerCase() !== i.name.toLowerCase() ? ` · ${i.catalogName}` : ""}
                           {m ? <> · <span className="num">{fmt(m.kcal)} kcal</span></> : null}
                         </small>
+                        {m && extrasText(m) && <small className="muted num">{extrasText(m)}</small>}
                         {(i.quantitySource === "standard" || i.uncertainties?.length > 0) && (
                           <small className="freq-warn">
                             {[i.quantitySource === "standard" ? "Porzione standard" : i.quantitySource === "estimated" ? "Quantità stimata" : "", ...(i.uncertainties || [])].filter(Boolean).join(" · ")}
@@ -364,15 +371,18 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
       <Sheet open={adding !== null} onClose={() => setAdding(null)} title={adding === "new" ? "Aggiungi un alimento" : "Scegli la voce giusta"}>
         {adding !== null && <CatalogPicker start={adding === "new" ? "" : items.find(i => i.key === adding)?.name || ""}
-          alternatives={adding === "new" ? [] : items.find(i => i.key === adding)?.alternatives || []} onPick={choose} onPickOff={f => choose(f, true)} />}
+          alternatives={adding === "new" ? [] : items.find(i => i.key === adding)?.alternatives || []} askGrams={adding === "new"}
+          onPick={(f, g) => choose(f, false, g)} onPickOff={(f, g) => choose(f, true, g)} onManual={manualFromPicker} />}
       </Sheet>
     </Sheet>
   );
 }
 
 // Ricerca nel catalogo (anche offline) per aggiungere o sostituire un alimento.
-function CatalogPicker({ start, alternatives, onPick, onPickOff }) {
+function CatalogPicker({ start, alternatives, askGrams = false, onPick, onPickOff, onManual }) {
   const [q, setQ] = useState(start);
+  // Alimento nuovo: prima di aggiungerlo si chiede quanto se n'è mangiato (Nave 21/12).
+  const [asking, setAsking] = useState(null); // { food, off, per100 }
   const [results, setResults] = useState(null);
   const [off, setOff] = useState({ state: "", items: [] });
   useEffect(() => {
@@ -395,18 +405,24 @@ function CatalogPicker({ start, alternatives, onPick, onPickOff }) {
   const list = results || alternatives;
   const known = new Set((list || []).map(f => f.barcode).filter(Boolean));
   const offItems = off.items.filter(h => !known.has(h.code));
+  const pickCatalog = f => (askGrams ? setAsking({ food: f, off: false, name: [f.name, f.brand].filter(Boolean).join(" · "), per100: f }) : onPick(f));
+  const pickOff = h => (askGrams ? setAsking({ food: h, off: true, name: [h.name, h.brand].filter(Boolean).join(" · "), per100: h.prefill.values }) : onPickOff(h));
+  if (asking) {
+    return <AskGrams name={asking.name} per100={asking.per100} portion={asking.off ? asking.food.prefill?.food?.portion_g : asking.food.portion_g}
+      onBack={() => setAsking(null)} onDone={g => (asking.off ? onPickOff(asking.food, g) : onPick(asking.food, g))} />;
+  }
   return (
     <div className="stack">
       <input className="input ios-search-input" type="search" placeholder="Cerca un alimento o una marca" aria-label="Cerca un alimento" value={q} onChange={e => setQ(e.target.value)} />
       {(list?.length > 0 || offItems.length > 0) && (
         <ul className="sub-list" aria-label="Risultati">
           {(list || []).map(f => (
-            <li key={f.id}><button type="button" onClick={() => onPick(f)}>
+            <li key={f.id}><button type="button" onClick={() => pickCatalog(f)}>
               <span className="line"><span>{[f.name, f.brand].filter(Boolean).join(" · ")}</span><span className="qty num">{Math.round(f.kcal)} kcal/100 g</span></span>
             </button></li>
           ))}
           {offItems.map(h => (
-            <li key={`off-${h.code}`}><button type="button" onClick={() => onPickOff(h)}>
+            <li key={`off-${h.code}`}><button type="button" onClick={() => pickOff(h)}>
               <span className="line"><span>{[h.name, h.brand].filter(Boolean).join(" · ")}<small className="muted"> · Open Food Facts</small></span>
                 <span className="qty num">{Math.round(h.prefill.values.kcal)} kcal/100 g</span></span>
             </button></li>
@@ -415,6 +431,85 @@ function CatalogPicker({ start, alternatives, onPick, onPickOff }) {
       )}
       {off.state === "loading" && <p className="muted">Cerco anche tra i prodotti di marca…</p>}
       {results && !list?.length && !offItems.length && off.state !== "loading" && <p className="muted">Nessun risultato: prova un altro nome o la marca.</p>}
+      {onManual && (
+        <button type="button" className="btn secondary" onClick={() => onManual(q.trim())}>
+          <PenLine size={16} strokeWidth={2} aria-hidden="true" />Non lo trovi? Scrivi i valori dell'etichetta
+        </button>
+      )}
     </div>
+  );
+}
+
+const toNum = t => { const v = Number(String(t ?? "").trim().replace(",", ".")); return String(t ?? "").trim() === "" || !Number.isFinite(v) ? null : v; };
+const preview = (per100, grams) => {
+  const g = toNum(grams);
+  if (!(g > 0)) return null;
+  const k = key => ((Number(per100?.[key]) || 0) * g) / 100;
+  return `≈ ${fmt(k("kcal"))} kcal · ${fmt(k("carbs_g"))} carbo · ${fmt(k("protein_g"))} prot · ${fmt(k("fat_g"))} grassi`;
+};
+
+// «Quanti grammi hai mangiato?» con i valori che ne vengono, prima di aggiungere l'alimento.
+function AskGrams({ name, per100, portion, onBack, onDone }) {
+  const [grams, setGrams] = useState("");
+  const g = toNum(grams);
+  const p = toNum(portion);
+  return (
+    <div className="stack offplan-ask-grams">
+      <p style={{ margin: 0 }}><strong>{name}</strong><br /><small className="muted num">{fmt(per100?.kcal)} kcal per 100 g</small></p>
+      <label className="ios-group"><span className="ios-row"><span className="ios-label">Quanti grammi hai mangiato?</span>
+        <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="1" max="3000" autoFocus
+          value={grams} onChange={e => setGrams(e.target.value)} aria-label={`Grammi di ${name}`} /><small>g</small></span></span></label>
+      {p > 0 && !grams && <button type="button" className="chip" onClick={() => setGrams(String(p))}>Una porzione dell'etichetta: {fmt(p)} g</button>}
+      {preview(per100, grams) && <small className="muted num">{preview(per100, grams)}</small>}
+      <div className="sheet-cta">
+        <button type="button" className="btn" disabled={!(g > 0)} onClick={() => onDone(Math.round(Math.min(g, 3000)))}>Aggiungi</button>
+        <button type="button" className="btn link" onClick={onBack}>Indietro</button>
+      </div>
+    </div>
+  );
+}
+
+// Valori a mano come in etichetta (Nave 21/12): tutti i valori, per 100 g con i grammi mangiati, oppure già totali.
+function ManualValues({ value, onChange, single, onSave, onBack }) {
+  const set = patch => onChange({ ...value, ...patch });
+  const per100 = value.basis === "100";
+  const values = value.values || {};
+  const asNumbers = Object.fromEntries(NUTRIENTS.map(({ key }) => [key, toNum(values[key])]));
+  if (asNumbers.kcal === null) asNumbers.kcal = (asNumbers.carbs_g || 0) * 4 + (asNumbers.protein_g || 0) * 4 + (asNumbers.fat_g || 0) * 9;
+  return (
+    <>
+      <p className="muted" style={{ margin: 0 }}>
+        {per100 ? "Copia la tabella dell'etichetta (valori per 100 g) e scrivi quanti grammi hai mangiato: il conto lo faccio io."
+          : "Scrivi i valori di quello che hai mangiato (app del ristorante, confezione intera). Bastano le calorie."}
+      </p>
+      <div className="seg" role="group" aria-label="I valori sono">
+        <button type="button" className="seg-btn" aria-pressed={per100} aria-selected={per100} onClick={() => set({ basis: "100" })}>Per 100 g</button>
+        <button type="button" className="seg-btn" aria-pressed={!per100} aria-selected={!per100} onClick={() => set({ basis: "total" })}>Totali</button>
+      </div>
+      <div className="ios-group">
+        <label className="ios-row"><span className="ios-label offplan-name-label">{single ? "Alimento" : "Nome"}</span>
+          <input className="input" value={value.name} maxLength={80} placeholder={single ? "Es. Panettoncino proteico" : "Pasto fuori piano"} onChange={e => set({ name: e.target.value })} /></label>
+      </div>
+      <h3 className="ios-header">{per100 ? "Valori per 100 g" : "Valori di quello che hai mangiato"}</h3>
+      <div className="ios-group offplan-values">
+        {NUTRIENTS.map(({ key, label, unit, sub }) => (
+          <label key={key} className={`ios-row${sub ? " sub" : ""}`}><span className="ios-label">{label}</span>
+            <span className="offplan-num"><input className="input grams-input num" type="text" inputMode="decimal" autoComplete="off"
+              value={values[key] ?? ""} onChange={e => set({ values: { ...values, [key]: e.target.value } })} aria-label={label} /><small>{unit}</small></span></label>
+        ))}
+      </div>
+      {per100 && (
+        <div className="ios-group">
+          <label className="ios-row"><span className="ios-label"><strong>Quanti grammi hai mangiato?</strong></span>
+            <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="1" max="3000"
+              value={value.grams} onChange={e => set({ grams: e.target.value })} aria-label="Grammi mangiati" /><small>g</small></span></label>
+        </div>
+      )}
+      {per100 && preview(asNumbers, value.grams) && <small className="muted num">Hai mangiato {preview(asNumbers, value.grams)}</small>}
+      <div className="sheet-cta">
+        <button type="button" className="btn" onClick={onSave}>{single ? "Aggiungi" : "Continua"}</button>
+        <button type="button" className="btn link" onClick={onBack}>Indietro</button>
+      </div>
+    </>
   );
 }

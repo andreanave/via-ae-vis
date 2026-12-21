@@ -110,3 +110,13 @@
 .offplan-meals .chip { min-height: 48px; }
 .offplan-meals .chip small { opacity: 0.75; margin-left: 0.25rem; }
 .offplan-meals .chip[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Valori a mano come in etichetta e «Quanti grammi?» (Nave 21/12) */
+.offplan-values .ios-row.sub .ios-label { padding-left: 1rem; color: var(--muted); }
+.offplan-values .grams-input, .offplan-ask-grams .grams-input { width: 5.2rem; }
+.offplan-extras { display: block; margin-top: 0.25rem; }
+.offplan-ask-grams .chip { justify-self: start; }
+.substitute .sub-skip { border-radius: 14px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.offplan-name-label { white-space: nowrap; flex: none; }
+.offplan-values .offplan-num small { width: 2rem; text-align: left; }
+.offplan .ios-row:has(.offplan-name-label) .input { min-width: 0; flex: 1 1 auto; width: auto; }
