@@ -39,6 +39,9 @@ npm run build
    Il connettore Supabase si usa liberamente solo per leggere (tabelle, log, avvisi di sicurezza e prestazioni).
    Qualunque scrittura diretta sul progetto Supabase richiede l'OK esplicito del proprietario.
 3. Ogni nuova tabella ha RLS attiva e un test che prova cosa può e non può vedere ciascun ruolo.
+   Nelle regole si scrive `(select auth.uid())` e `(select public.is_master())`, mai la forma nuda, e per gli atleti
+   seguiti `athlete_id in (select public.my_athletes('training'))`: così il controllo si fa una volta per richiesta
+   e non a ogni riga (`tests/regoleVeloci2212.test.js` lo verifica).
 4. Nel browser c'è solo la chiave `publishable`. Chiavi segrete, PDF personali e dati degli atleti
    non entrano mai nella repository, nei log o nelle issue.
 5. Dati degli atleti, soprattutto quelli sulla salute, non vanno mai nelle richieste a servizi esterni
