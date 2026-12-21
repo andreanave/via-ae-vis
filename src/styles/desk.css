@@ -188,3 +188,172 @@ kbd { padding: 0.1rem 0.4rem; border-radius: 6px; background: color-mix(in srgb,
 .palette-list .avatar.xs { flex: none; }
 .palette-none { padding: 1.5rem; text-align: center; color: var(--text-2); }
 .palette-hint { margin: 0; padding: 0.6rem 1.1rem; border-top: 1px solid var(--desk-line); font-size: 0.8rem; color: var(--text-2); }
+
+/* ================================================= Home: tabella degli atleti e giornata */
+.coach-home { display: grid; gap: var(--desk-gap); min-width: 0; }
+.coach-home > * { min-width: 0; }
+.home-list { display: grid; gap: 0.75rem; min-width: 0; align-content: start; }
+@media (min-width: 1200px) { .home-desk { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1.75rem; align-items: start; } }
+.dt-none { color: var(--text-2); opacity: 0.7; }
+.dt .cell-link { font-weight: 500; display: inline-flex; align-items: center; min-height: 32px; color: inherit; text-decoration: none; white-space: nowrap; }
+.dt .cell-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dt .cell-link.late, .today-panel .late { color: var(--danger); font-weight: 600; }
+.dt .has-news strong { font-weight: 700; }
+.dt tr:not(.has-news) strong { font-weight: 500; }
+.news-cell { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.news-cell .origin-badge { flex: none; text-decoration: none; min-height: 26px; }
+.dt td:has(> .dt-person) { max-width: 0; min-width: 220px; }
+.dt-person > span:last-child { min-width: 0; }
+.dt-person > span:last-child > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt .row-go { width: 36px; height: 36px; min-width: 36px; min-height: 36px; color: var(--text-2); }
+.dt .row-go:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.today-panel { display: grid; gap: 1.5rem; padding-left: 1.5rem; border-left: 1px solid var(--desk-line); }
+.today-panel h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 650; }
+.today-panel h2 .num { font-weight: 500; color: var(--text-2); }
+.today-panel ul { display: grid; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
+.today-panel p { margin: 0; font-size: 0.88rem; }
+.today-row { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.5rem 0; color: inherit; text-decoration: none; font-size: 0.9rem; }
+.today-row .check { flex: none; width: 20px; height: 20px; min-width: 20px; min-height: 20px; margin-top: 0.1rem; }
+.today-time { flex: none; width: 3.4rem; font-weight: 600; }
+.today-text { min-width: 0; }
+.today-row small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--text-2); }
+.today-row small a { color: inherit; }
+a.today-row:hover .today-text { text-decoration: underline; text-underline-offset: 3px; }
+.today-panel .btn.link { justify-self: start; }
+
+/* ================================================= Testata della scheda atleta: una riga sola */
+.head-tools { display: flex; align-items: center; gap: 0.5rem; }
+@media (min-width: 700px) {
+  .shell.pro .hf-band.hf-band.hf-band.hf-band.hf-band.athlete-band { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 0.9rem; padding-bottom: 0; }
+  .shell.pro .athlete-band .athlete-topbar, .shell.pro .athlete-band .athlete-head { display: contents; }
+  .shell.pro .athlete-band .hf-back.hf-back.hf-back.hf-back { grid-column: 1 / -1; grid-row: 1; }
+  .shell.pro .athlete-band .avatar.xl { grid-column: 1; grid-row: 2; width: 48px; height: 48px; font-size: 1rem; margin: 0; border: 0; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); box-shadow: none; }
+  .shell.pro .athlete-band .page-head { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.9rem; padding: 0; margin: 0; }
+  .shell.pro .athlete-band .page-head h1 { order: -1; flex: 1 0 100%; font-size: 1.4rem; }
+  .shell.pro .athlete-band .plan-age { display: contents; }
+  .shell.pro .athlete-band .plan-age-pill { padding: 0; background: none; box-shadow: none; border: 0; color: var(--text-2); font-size: 0.82rem; font-weight: 500; }
+  .shell.pro .athlete-band .head-tools { grid-column: 3; grid-row: 2; display: flex; align-items: center; gap: 0.5rem; }
+  .shell.pro .athlete-band .athlete-switch { background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); border-radius: 10px; min-height: 38px; padding: 0; color: var(--text); }
+  .shell.pro .athlete-band .athlete-switch-btn { width: 36px; height: 38px; min-height: 38px; background: none; color: var(--text); }
+  .shell.pro .athlete-band .athlete-switch-pos { color: var(--text-2); }
+
+  /* Sezioni come linguette su una riga, ferme in alto mentre si scorre. */
+  .shell.pro .subnav.ad-nav.ad-nav { position: sticky; top: 0; z-index: 20; display: flex; gap: 0.15rem; width: auto; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--desk-line); background: var(--bg); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; justify-self: stretch; }
+  .shell.pro .subnav.ad-nav.ad-nav button { position: relative; flex: none; min-height: 44px; padding: 0 0.85rem; border-radius: 0; background: none; box-shadow: none; color: var(--text-2); font-size: 0.92rem; font-weight: 500; }
+  .shell.pro .subnav.ad-nav.ad-nav button:hover { color: var(--text); }
+  .shell.pro .subnav.ad-nav.ad-nav button[aria-current="page"] { color: var(--text); font-weight: 650; }
+  .shell.pro .subnav.ad-nav.ad-nav button[aria-current="page"]::after { content: ""; position: absolute; left: 0.85rem; right: 0.85rem; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+}
+
+/* ================================================= Celle e pulsanti dentro le tabelle */
+.dt-strong { font-weight: 600; }
+.recipe-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
+.gym-cell { display: grid; gap: 0.15rem; }
+.dt .gym-marks { margin: 0; }
+.community-posts { display: contents; }
+
+@media (min-width: 700px) {
+  /* ================================================= Agenda */
+  .ag-grid { min-width: 0; border-top: 1px solid var(--desk-line); }
+  .ag-row { display: grid; grid-template-columns: 52px repeat(var(--ag-days), minmax(0, 1fr)); }
+  .ag-head { position: sticky; top: 0; z-index: 3; background: var(--surface); border-bottom: 1px solid var(--desk-line); }
+  .ag-head button { display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 46px; border: 0; background: none; color: var(--text-2); font: 500 0.82rem var(--font); cursor: pointer; }
+  .ag-head button:hover { color: var(--text); }
+  .ag-head b { display: grid; place-items: center; min-width: 28px; height: 28px; border-radius: 50%; font-size: 0.98rem; font-weight: 600; color: var(--text); }
+  .ag-head .today b { background: var(--accent); color: var(--on-accent); }
+  .ag-tasks { border-bottom: 1px solid var(--desk-line); }
+  .ag-tasks > small { padding: 0.5rem 0; font-size: 0.7rem; color: var(--text-2); }
+  .ag-tasks > div { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 4px; border-left: 1px solid var(--desk-line); }
+  .ag-task { display: flex; align-items: flex-start; gap: 0.4rem; min-height: 26px; padding: 0.25rem 0.4rem; border-radius: 6px; background: color-mix(in srgb, var(--text) 5%, transparent); font-size: 0.78rem; line-height: 1.3; cursor: pointer; }
+  .ag-task.planned { opacity: 0.65; cursor: default; }
+  .ag-task input { flex: none; width: 14px; height: 14px; margin: 0.1rem 0 0; accent-color: var(--accent); }
+  .ag-task span { min-width: 0; overflow-wrap: anywhere; }
+  .ag-hours { position: relative; }
+  .ag-hours span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 0.72rem; color: var(--text-2); }
+  .ag-day { position: relative; min-width: 0; border-left: 1px solid var(--desk-line); background-image: linear-gradient(to bottom, var(--desk-line) 1px, transparent 1px); background-size: 100% var(--ag-hour); }
+  .ag-day.can-add { cursor: cell; }
+  .ag-day.today { background-color: color-mix(in srgb, var(--accent) 4%, transparent); }
+  .ag-now { position: absolute; left: 0; right: 0; z-index: 2; height: 2px; background: var(--danger); pointer-events: none; }
+  .ag-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  .ag-appt { position: absolute; z-index: 1; display: flex; flex-direction: column; gap: 1px; margin-left: 2px; padding: 0.25rem 0.45rem; overflow: hidden; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--text); font: inherit; font-size: 0.78rem; line-height: 1.25; text-align: left; cursor: pointer; }
+  .ag-appt:hover { background: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
+  .ag-appt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .ag-appt strong, .ag-appt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .ag-appt strong { font-weight: 600; }
+  .ag-appt > span { color: var(--text-2); font-size: 0.74rem; }
+  .ag-appt svg { position: absolute; top: 5px; right: 5px; }
+  .ag-appt.short { flex-direction: row; gap: 0.35rem; padding-top: 0.1rem; }
+  .shell.pro .agenda-cal { overflow: visible; padding-bottom: 0.5rem; }
+  .shell.pro .agenda-side .agenda-late { margin: 0 0 1.25rem; padding: 0 0 1rem; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--desk-line); background: none; }
+  .shell.pro .agenda-side .agenda-task .btn { min-height: 32px; padding: 0 0.6rem; font-size: 0.8rem; }
+
+  /* ================================================= Messaggi: elenco, chat e dati insieme */
+  .shell.pro .content.content:has(.messenger) { max-width: none; padding: 0; }
+  .messenger { display: grid; grid-template-columns: clamp(270px, 26vw, 340px) minmax(0, 1fr); height: 100dvh; min-height: 0; }
+  .shell.pro:has(> .assist-banner) .messenger { height: calc(100dvh - 3.5rem); }
+  .messenger-list { display: flex; flex-direction: column; min-height: 0; padding: 1.25rem 0 0; border-right: 1px solid var(--desk-line); background: var(--surface); }
+  .messenger-list > :not(.messenger-scroll) { margin: 0 1rem 0.6rem; }
+  .messenger-head { display: flex; align-items: center; justify-content: space-between; }
+  .messenger-head h1 { margin: 0; font-size: 1.3rem; letter-spacing: -0.02em; }
+  .shell.pro .messenger-list .search-pill { min-height: 38px; border-radius: 10px; background: var(--bg); box-shadow: none; }
+  .shell.pro .messenger-list .desk-tabs { margin-bottom: 0; }
+  .messenger-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  .messenger-scroll > p { margin: 1rem; }
+  .shell.pro .messenger .convos.convos { margin: 0; padding: 0.4rem; border-radius: 0; background: none; box-shadow: none; }
+  .messenger .convos li.convo { padding: 0; border: 0; background: none; box-shadow: none; }
+  .messenger .convos a { min-height: 60px; padding: 0.55rem 0.6rem; border-radius: 10px; }
+  .messenger .convos a:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .messenger .convos a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+  .messenger .convos a > svg:last-child { display: none; }
+  .messenger-chat { min-width: 0; min-height: 0; padding: 0.75rem 1.25rem 1rem; }
+  .shell.pro .messenger .chat-page.chat-v3 { width: 100%; max-width: 860px; height: 100%; margin: 0 auto; }
+  .messenger .chat-head-v4 > a.chat-head-btn { display: none; }
+  .messenger-empty { display: grid; place-content: center; justify-items: center; gap: 0.5rem; height: 100%; color: var(--text-2); }
+  .shell.pro .messenger .athlete-aside { position: static; height: 100%; max-height: none; overflow-y: auto; scrollbar-width: thin; padding: 1.25rem 1.15rem; border: 0; border-left: 1px solid var(--desk-line); border-radius: 0; background: var(--surface); box-shadow: none; }
+
+  /* ================================================= Settimana, Riepilogo, Comunicati, Community */
+  .shell.pro .week-grid-tools.v2 { justify-content: flex-start; }
+  .shell.pro .digest .digest-tools { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.5rem; }
+  .shell.pro .digest .digest-tools .seg { flex: none; width: auto; }
+  .shell.pro .digest-cards .digest-card { margin: 0; }
+  .shell.pro .digest .digest-list { max-height: 320px; overflow-y: auto; scrollbar-width: thin; }
+  .shell.pro .sticky-actions.wg-actions { bottom: 1rem; justify-self: center; width: auto; margin: 0 auto; padding: 0.5rem; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line), 0 12px 32px -12px rgb(0 0 0 / 0.35); }
+  .shell.pro .sticky-actions.wg-actions .btn { min-height: 42px; border-radius: 10px; }
+}
+.digest-cards { display: grid; gap: var(--desk-gap); min-width: 0; }
+@media (min-width: 1000px) {
+  .shell.pro .digest-cards { grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); align-items: start; }
+  .shell.pro .ann-layout.ann-layout { display: grid; grid-template-columns: minmax(340px, 480px) minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+  .shell.pro .ann-layout .ios-header { margin-top: 0; }
+  .shell.pro .community-feed { display: grid; grid-template-columns: minmax(0, 680px) minmax(300px, 400px); gap: 1.75rem; align-items: start; }
+  .shell.pro .community-feed .community-new { grid-column: 2; grid-row: 1; position: sticky; top: 1.5rem; }
+  .shell.pro .community-feed .community-posts { display: grid; gap: var(--desk-gap); grid-column: 1; grid-row: 1; min-width: 0; }
+}
+@media (min-width: 1200px) {
+  .shell.pro .messenger.chat-open { grid-template-columns: 300px minmax(0, 1fr) 300px; }
+
+  /* ================================================= Scheda atleta: dieta e chat su due colonne */
+  .shell.pro .np-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 1.75rem; }
+  .shell.pro .np-side { grid-column: 2; grid-row: 1; }
+  .shell.pro .np-main { grid-column: 1; grid-row: 1; }
+  .shell.pro .coach-chat.single { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; max-width: none; align-items: start; }
+  .shell.pro .coach-chat-side { grid-column: 2; grid-row: 1; display: grid; gap: var(--desk-gap); }
+  .shell.pro .coach-chat.single > .chat { grid-column: 1; grid-row: 1; }
+  .shell.pro .coach-chat-side .athlete-aside { position: static; max-height: none; }
+}
+.np-layout { display: grid; gap: 1rem; min-width: 0; align-items: start; }
+.np-side, .np-main { gap: 1rem; min-width: 0; }
+
+/* ================================================= Archivio: esercizi, ricette, alimenti, esporta */
+.book-tools { display: grid; gap: 0.75rem; min-width: 0; }
+@media (min-width: 700px) {
+  .shell.pro .ex-tools, .shell.pro .book-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; padding: 0; }
+  .shell.pro .ex-tools > .ios-search, .shell.pro .book-tools > .book-search { flex: 0 1 280px; min-height: 38px; margin: 0; }
+  .shell.pro .ex-tools > .ex-toolbar, .shell.pro .book-tools > .book-filters { flex: 1 1 auto; margin: 0; padding: 0; width: auto; }
+  .shell.pro .ex-tools > :not(.ios-search, .ex-toolbar) { flex: 1 0 100%; margin: 0; }
+  .shell.pro .food-box { padding: 1rem 1.15rem; min-height: 280px; align-content: start; }
+}
+@media (min-width: 1000px) {
+  .shell.pro .export-page .hf-cards { max-width: 1040px; }
+  .shell.pro .export-page .ios-group:not(.export-pick) { display: grid; grid-template-columns: 1fr 1fr; }
+}

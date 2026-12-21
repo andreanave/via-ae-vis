@@ -32,7 +32,6 @@ const WorkoutRecap = lazy(() => import("../features/training/WorkoutRecap.jsx"))
 const WorkoutLog = lazy(() => import("../features/training/WorkoutLog.jsx"));
 const ProgramEditor = lazy(() => import("../features/training/ProgramEditor.jsx"));
 const ExerciseCatalog = lazy(() => import("../features/training/ExerciseCatalog.jsx"));
-const Conversations = lazy(() => import("../features/messages/Conversations.jsx"));
 import ChatRoute from "../features/messages/ChatRoute.jsx";
 const NotificationsPage = lazy(() => import("../features/messages/NotificationsPage.jsx"));
 import AthletePlan from "../features/nutrition/AthletePlan.jsx";
@@ -88,7 +87,7 @@ function Routed() {
         <Route path="/allenamento/mese" element={<MonthReport />} />
         <Route path="/allenamento/giorni" element={<TrainingDays />} />
         <Route path="/allenamento/registro/:workoutId" element={<WorkoutLog />} />
-        <Route path="/messaggi" element={<Conversations />} />
+        <Route path="/messaggi" element={<ChatRoute />} />
         <Route path="/messaggi/:linkId" element={<ChatRoute />} />
         <Route path="/notifiche" element={<NotificationsPage />} />
         <Route path="/community" element={<CommunityPage />} />

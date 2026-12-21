@@ -19,6 +19,9 @@ import { deleteCollection, deleteRecipe, loadCollections, loadRecipes, proposeRe
 import RecipeEditor from "./RecipeEditor.jsx";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
+import DataTable from "../../ui/desk/DataTable.jsx";
+import SplitView from "../../ui/desk/SplitView.jsx";
+import { useDesk } from "../../ui/desk/useDesk.js";
 import Stepper from "../../ui/Stepper.jsx";
 
 const r0 = v => Math.round(v || 0);
@@ -165,6 +168,8 @@ export default function RecipeBookPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
   const isCoach = actor.role === "professional";
+  // Coach da computer e tablet: ricette in tabella, la ricetta scelta si apre accanto.
+  const table = useDesk() !== "phone" && isCoach;
 
   useEffect(() => {
     if (actor.assisting) { setHome(null); }
@@ -204,9 +209,44 @@ export default function RecipeBookPage() {
   const collectionName = id => collections.find(c => c.id === id)?.name || "";
 
   const head = (
-    <Band back={isCoach ? { to: "/", label: "Atleti" } : { to: "/alimentazione", label: "Il tuo piano" }} eyebrow={isCoach ? "Alimentazione" : "Il tuo assistente"} title="Ricette"
-      actions={home && <button type="button" className="icon-btn on-band" aria-label="Nuova ricetta" onClick={() => setEditing("new")}><Plus size={22} strokeWidth={2} /></button>} />
+    <Band back={isCoach ? undefined : { to: "/alimentazione", label: "Il tuo piano" }} eyebrow={isCoach ? "Alimentazione" : "Il tuo assistente"} title="Ricette"
+      actions={home && (table ? <button type="button" className="btn primary" onClick={() => setEditing("new")}><Plus strokeWidth={2} aria-hidden="true" />Nuova ricetta</button> : <button type="button" className="icon-btn on-band" aria-label="Nuova ricetta" onClick={() => setEditing("new")}><Plus size={22} strokeWidth={2} /></button>)} />
   );
+  const closeOpen = () => { setOpen(null); setConfirmDelete(false); };
+  const pick = recipe => { setOpen(recipe); setConfirmDelete(false); setError(""); };
+  const detail = open && (
+    <RecipeDetail key={`${open.key}-${meal?.name}-${open.row?.updated_at || ""}`} recipe={open} target={target} mealName={meal?.name} avoid={k.avoid}
+      collectionName={collectionName(open.collectionId)}
+      badges={recipeBadges(open, actor.id, isCoach)}
+      actions={canEdit(open) && (
+        <div className="book-actions">
+          {error && <p className="error" role="alert">{error}</p>}
+          {isCoach && open.row.professional_id === actor.id && (open.row.proposed && !open.row.shared ? (
+            <button type="button" className="btn" onClick={() => toggleShare(open)}>
+              <Check size={16} strokeWidth={2} aria-hidden="true" />Approva: nel ricettario dello studio</button>
+          ) : (
+            <button type="button" className="btn secondary" onClick={() => toggleShare(open)}>
+              <Share2 size={16} strokeWidth={2} aria-hidden="true" />{open.row.shared ? "Non mostrarla più agli atleti" : "Condividi con gli atleti"}</button>
+          ))}
+          {!isCoach && open.row.author_id === actor.id && !open.row.shared && (
+            <button type="button" className="btn secondary" onClick={() => togglePropose(open)}>
+              <Send size={16} strokeWidth={2} aria-hidden="true" />{open.row.proposed ? "Ritira la proposta" : "Proponi al coach per lo studio"}</button>
+          )}
+          <button type="button" className="btn secondary" onClick={() => setEditing(open)}><Pencil size={16} strokeWidth={2} aria-hidden="true" />Modifica</button>
+          {confirmDelete
+            ? <button type="button" className="btn danger" onClick={() => { setConfirmDelete(false); remove(open); }}><Trash2 size={16} strokeWidth={2} aria-hidden="true" />Elimina davvero</button>
+            : <button type="button" className="btn link danger" onClick={() => setConfirmDelete(true)}>Elimina la ricetta</button>}
+        </div>
+      )} />
+  );
+  const columns = [
+    { key: "title", label: "Ricetta", width: "45%", sort: x => x.recipe.title, render: ({ recipe }) => (
+      <span className="recipe-cell"><strong className="dt-strong">{recipe.title}</strong>{recipe.row && <Badges list={recipeBadges(recipe, actor.id, isCoach)} />}</span>) },
+    { key: "cat", label: "Tipo", sort: x => catLabel(x.recipe.cat), render: x => catLabel(x.recipe.cat) },
+    { key: "minutes", label: "Tempo", align: "right", sort: x => x.recipe.minutes, render: x => (x.recipe.minutes ? `${x.recipe.minutes} min` : "—") },
+    ...[["kcal", "Kcal"], ["protein_g", "Proteine"], ["carbs_g", "Carbo"], ["fat_g", "Grassi"]].map(([key, label]) => (
+      { key, label, align: "right", first: "desc", sort: x => x.fit.total[key], render: x => `${r0(x.fit.total[key])}${key === "kcal" ? "" : " g"}` })),
+  ];
   if (k.loading) return <section className="hf-page hf-flow kitchen">{head}<p className="muted">Caricamento…</p></section>;
 
   return (
@@ -250,6 +290,8 @@ export default function RecipeBookPage() {
         </section>
       )}
 
+      <SplitView className="book-split" open={table && Boolean(open) && !editing} onClose={closeOpen} title={open?.title || ""} detail={table && detail} width={420}>
+      <div className="book-tools">
       <label className="book-search">
         <Search size={18} strokeWidth={2} aria-hidden="true" />
         <input className="input ios-search-input" type="search" placeholder="Cerca: pollo, friggitrice…" aria-label="Cerca una ricetta"
@@ -274,6 +316,7 @@ export default function RecipeBookPage() {
           </button>
         )}
       </div>
+      </div>
       {filtersOn > 0 && (
         <p className="muted ex-count" role="status">{list.length} ricette
           <button type="button" className="btn link" onClick={() => { setMealF("auto"); setCatF(""); setSourceF(""); setCollectionF(""); setApproveF(false); }}>Togli i filtri</button>
@@ -281,7 +324,8 @@ export default function RecipeBookPage() {
       )}
 
       {list.length === 0 && <p className="muted">Nessuna ricetta trovata: prova un'altra parola.</p>}
-      <div className="ios-group book-list">
+      {table && list.length > 0 && <DataTable label="Ricette" columns={columns} rows={list} rowKey={x => x.recipe.key} activeKey={open?.key} onOpen={x => pick(x.recipe)} />}
+      {!table && <div className="ios-group book-list">
         {list.map(({ recipe, fit, avoided }) => (
           <button key={recipe.key} type="button" className={`ios-row book-row${avoided.length ? " book-off" : ""}`} onClick={() => setOpen(recipe)}>
             <span className="meal-food">
@@ -295,8 +339,9 @@ export default function RecipeBookPage() {
             <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
           </button>
         ))}
-      </div>
-      {home && (
+      </div>}
+      </SplitView>
+      {home && !table && (
         <button type="button" className="btn secondary" onClick={() => setEditing("new")}><Plus size={16} strokeWidth={2} aria-hidden="true" />Aggiungi una ricetta, anche da un link</button>
       )}
       <p className="muted hint" style={{ margin: 0 }}>
@@ -305,33 +350,7 @@ export default function RecipeBookPage() {
           : "Le dosi si adattano al pasto che scegli: se il coach ti ha dato un pasto preciso, quello resta il riferimento. Una tua ricetta puoi proporla al coach: se la approva la trovano anche gli altri atleti dello studio."}
       </p>
 
-      <Sheet open={Boolean(open) && !editing} onClose={() => { setOpen(null); setConfirmDelete(false); }} title={open?.title || ""}>
-        {open && (
-          <RecipeDetail key={`${open.key}-${meal?.name}-${open.row?.updated_at || ""}`} recipe={open} target={target} mealName={meal?.name} avoid={k.avoid}
-            collectionName={collectionName(open.collectionId)}
-            badges={recipeBadges(open, actor.id, isCoach)}
-            actions={canEdit(open) && (
-              <div className="book-actions">
-                {error && <p className="error" role="alert">{error}</p>}
-                {isCoach && open.row.professional_id === actor.id && (open.row.proposed && !open.row.shared ? (
-                  <button type="button" className="btn" onClick={() => toggleShare(open)}>
-                    <Check size={16} strokeWidth={2} aria-hidden="true" />Approva: nel ricettario dello studio</button>
-                ) : (
-                  <button type="button" className="btn secondary" onClick={() => toggleShare(open)}>
-                    <Share2 size={16} strokeWidth={2} aria-hidden="true" />{open.row.shared ? "Non mostrarla più agli atleti" : "Condividi con gli atleti"}</button>
-                ))}
-                {!isCoach && open.row.author_id === actor.id && !open.row.shared && (
-                  <button type="button" className="btn secondary" onClick={() => togglePropose(open)}>
-                    <Send size={16} strokeWidth={2} aria-hidden="true" />{open.row.proposed ? "Ritira la proposta" : "Proponi al coach per lo studio"}</button>
-                )}
-                <button type="button" className="btn secondary" onClick={() => setEditing(open)}><Pencil size={16} strokeWidth={2} aria-hidden="true" />Modifica</button>
-                {confirmDelete
-                  ? <button type="button" className="btn danger" onClick={() => { setConfirmDelete(false); remove(open); }}><Trash2 size={16} strokeWidth={2} aria-hidden="true" />Elimina davvero</button>
-                  : <button type="button" className="btn link danger" onClick={() => setConfirmDelete(true)}>Elimina la ricetta</button>}
-              </div>
-            )} />
-        )}
-      </Sheet>
+      {!table && <Sheet open={Boolean(open) && !editing} onClose={closeOpen} title={open?.title || ""}>{detail}</Sheet>}
       <Sheet open={Boolean(idea)} onClose={() => setIdea(null)} title={idea?.title || ""}>
         {idea && (
           <div className="stack recipe-sheet">

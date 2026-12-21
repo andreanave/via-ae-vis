@@ -280,6 +280,7 @@ function Feed({ community, focusPost }) {
           </div>
         </form>
       )}
+      <div className="community-posts">
       {error && <div className="notice error" role="alert">{error}</div>}
       {feed === null && <p className="muted">Caricamento…</p>}
       {feed && posts.length === 0 && (
@@ -295,6 +296,7 @@ function Feed({ community, focusPost }) {
           onCheer={cheer} onComment={comment} onRemove={remove} onRemoveComment={removeComment} onPin={pin}
           open={focusPost === p.id} />
       ))}
+      </div>
     </div>
   );
 }

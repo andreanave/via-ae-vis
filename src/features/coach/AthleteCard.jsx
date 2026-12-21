@@ -29,6 +29,8 @@ import { confirmLeave } from "../../lib/unsavedGuard.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { SoonAiButton } from "../../ui/SoonAi.jsx";
 import AthleteDashboard from "./AthleteDashboard.jsx";
+import { useDesk } from "../../ui/desk/useDesk.js";
+import AthleteAside from "../messages/AthleteAside.jsx";
 import AthleteSwitcher from "./AthleteSwitcher.jsx";
 import CoachNotesTab from "./CoachNotesTab.jsx";
 
@@ -58,6 +60,7 @@ export default function AthleteCard() {
   const [tgSaved, setTgSaved] = useState(false);
   const savedNote = useRef("");
   const readOnly = actor.assisting;
+  const size = useDesk();
   const [sheet, setSheet] = useState(null); // null | "note" | "ask"
   // /atleti/ID?apri=note (dall'agenda): apre subito note e promemoria.
   const [checkinVersion, setCheckinVersion] = useState(0);
@@ -104,6 +107,20 @@ export default function AthleteCard() {
 
 
 
+  // Scorciatoie da tastiera sul computer (Nave 21/12): 1-6 per le sezioni, J e K per l'atleta dopo e prima.
+  const goSection = useRef(() => {});
+  useEffect(() => {
+    const onKey = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (e.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector("[role=dialog], [role=menu]")) return;
+      if (/^[1-9]$/.test(e.key)) goSection.current(Number(e.key) - 1);
+      const side = { j: "next", k: "prev" }[e.key.toLowerCase()];
+      if (side) document.querySelector(`.athlete-switch [data-go="${side}"]`)?.click();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const telegramValid = !telegram || /^https:\/\/(t\.me|telegram\.me)\//.test(telegram.trim());
   const saveTelegram = async () => {
     if (readOnly || !link || !telegramValid || (telegram.trim() || null) === link.telegram_url) return;
@@ -131,7 +148,21 @@ export default function AthleteCard() {
     setParams(key === "panoramica" ? {} : { sezione: key }, { replace: true });
     window.scrollTo?.({ top: 0, behavior: "smooth" });
   };
+  goSection.current = i => { if (sections[i] && sections[i].key !== current) open(sections[i].key); };
   const hasCheckin = link.modules.includes("checkin");
+
+  // Sotto il nome solo l'essenziale (Nave 12/12: «troppi pulsanti sotto l'atleta»): tutto nel menu «Altro»,
+  // accanto al passaggio da un atleta all'altro. La pausa attiva ha già il suo avviso sotto la testata.
+  const headActions = (
+    <Menu label="Altre azioni sull'atleta" buttonClass="btn ghost athlete-more" icon={MoreHorizontal} items={[
+...(link.setup_done_at && intake ? [{ label: "Anamnesi", icon: ClipboardList, onSelect: () => setSheet("intake") }] : []),
+{ label: "Community", hint: link.community && link.community !== "off" ? LEVEL_LABELS[link.community] : "Spenta", icon: UsersRound, onSelect: () => setSheet("community") },
+{ label: "Pausa o archivia", hint: link.pause_state ? pauseLabel(link.pause_state) : undefined, icon: CirclePause, onSelect: () => setSheet("pause") },
+{ label: "Esporta in Excel", icon: FileSpreadsheet, onSelect: () => setSheet("export") },
+{ label: "Cosa mostrare", hint: "Anteprima, età di dieta e scheda, storico", icon: Settings2, onSelect: () => setSheet("view") },
+...(link.telegram_url ? [{ label: "Video su Telegram", icon: Send, onSelect: () => window.open(link.telegram_url, "_blank", "noopener") }] : []),
+      ]} />
+  );
 
   return (
     <div className="coach-split athlete-open">
@@ -139,7 +170,10 @@ export default function AthleteCard() {
       <div className="hf-band athlete-band">
         <div className="athlete-topbar">
           <Link to="/" className="hf-back"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Atleti</Link>
-          <AthleteSwitcher professionalId={actor.id} athleteId={id} section={current === "panoramica" ? null : current} />
+          <div className="head-tools">
+            <AthleteSwitcher professionalId={actor.id} athleteId={id} section={current === "panoramica" ? null : current} />
+            {headActions}
+          </div>
         </div>
         <div className="athlete-head">
           <Avatar id={athlete.id} path={athlete.avatar_path ?? undefined} name={athlete.full_name} className="avatar xl" />
@@ -162,23 +196,6 @@ export default function AthleteCard() {
               </div>
             )}
           </div>
-          {/* Sotto il nome solo l'essenziale (Nave 12/12: «troppi pulsanti sotto l'atleta»): Note e promemoria in vista,
-              il resto nel menu «Altro». La pausa attiva resta visibile come pillola. */}
-          <div className="athlete-head-actions compact">
-            {link.pause_state && (
-              <button type="button" className="btn ghost" onClick={() => setSheet("pause")}>
-                <CirclePause strokeWidth={1.5} aria-hidden="true" />{pauseLabel(link.pause_state)}
-              </button>
-            )}
-            <Menu label="Altre azioni sull'atleta" buttonClass="btn ghost athlete-more" icon={MoreHorizontal} items={[
-              ...(link.setup_done_at && intake ? [{ label: "Anamnesi", icon: ClipboardList, onSelect: () => setSheet("intake") }] : []),
-              { label: "Community", hint: link.community && link.community !== "off" ? LEVEL_LABELS[link.community] : "Spenta", icon: UsersRound, onSelect: () => setSheet("community") },
-              ...(link.pause_state ? [] : [{ label: "Pausa o archivia", icon: CirclePause, onSelect: () => setSheet("pause") }]),
-              { label: "Esporta in Excel", icon: FileSpreadsheet, onSelect: () => setSheet("export") },
-              { label: "Cosa mostrare", hint: "Anteprima, età di dieta e scheda, storico", icon: Settings2, onSelect: () => setSheet("view") },
-              ...(link.telegram_url ? [{ label: "Video su Telegram", icon: Send, onSelect: () => window.open(link.telegram_url, "_blank", "noopener") }] : []),
-            ]} />
-          </div>
         </div>
       </div>
 
@@ -193,11 +210,11 @@ export default function AthleteCard() {
 
       {/* Barra delle sezioni ferma in alto mentre si scorre (Nave 19/12: strumenti per muoversi nella dashboard). */}
       <nav aria-label="Sezioni della scheda" className="subnav ad-nav">
-        {sections.map(x => {
+        {sections.map((x, i) => {
           const Icon = x.icon;
           const n = x.count ? counts[x.count] : 0;
           return (
-            <button key={x.key} type="button" aria-current={current === x.key ? "page" : undefined} onClick={() => open(x.key)}>
+            <button key={x.key} type="button" title={`${x.label} (tasto ${i + 1})`} aria-current={current === x.key ? "page" : undefined} onClick={() => open(x.key)}>
               <Icon size={16} strokeWidth={1.9} aria-hidden="true" />{x.label}
               {n > 0 && <span className="ad-nav-count num" aria-label={`${n} ${x.count === "unread" ? "da leggere" : "aperti"}`}>{n}</span>}
             </button>
@@ -232,17 +249,23 @@ export default function AthleteCard() {
         </div>
       )}
 
-      {current === "allenamento" && (<><GroupVolume athleteId={id} /><ProgramEditor embedded /></>)}
+      {/* Sul computer prima la scheda, che è quello che si modifica; il volume sotto. */}
+      {current === "allenamento" && (size === "phone"
+        ? <><GroupVolume athleteId={id} /><ProgramEditor embedded /></>
+        : <><ProgramEditor embedded /><GroupVolume athleteId={id} /></>)}
 
       {current === "nutrizione" && <NutritionPanel athleteId={id} actorId={actor.id} readOnly={readOnly} />}
 
       {current === "chat" && (
         <div className="coach-chat single">
+          <div className="coach-chat-side">
           <button type="button" className="hf-card tomorrow-card" onClick={() => setSheet("answer")}>
             <span className="hf-head-icon" aria-hidden="true"><MessageSquareText size={16} strokeWidth={2} /></span>
             <span className="ios-label"><strong>Note su pasti ed esercizi</strong><small>Le note dell'atleta da leggere e a cui rispondere</small></span>
             <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
           </button>
+          {size === "desk" && <AthleteAside linkId={link.id} professionalId={actor.id} readOnly={readOnly} inCard />}
+          </div>
           <Chat linkId={link.id} embedded />
         </div>
       )}

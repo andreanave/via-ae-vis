@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Plus } from "lucide-react";
 import FoodSearch from "./FoodSearch.jsx";
 import AddFoodForm from "./AddFoodForm.jsx";
 import FoodDetail from "./FoodDetail.jsx";
 import FoodUse from "./FoodUse.jsx";
 import Band from "../../ui/Band.jsx";
+import SplitView from "../../ui/desk/SplitView.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
 import { loadActivePlanCached } from "./nutritionApi.js";
@@ -65,13 +67,14 @@ export default function CatalogPage() {
   return (
     <section className="hf-page hf-flow wide">
       <Band eyebrow="Tabelle CREA e prodotti di marca" title="Catalogo alimenti"
-        sub="Alimenti generici dalle tabelle CREA e prodotti di marca inseriti da atleti e coach." />
+        sub="Alimenti generici dalle tabelle CREA e prodotti di marca inseriti da atleti e coach."
+        actions={adding === null && <button type="button" className="btn sm on-band primary" onClick={() => { setSelected(null); setAdding(""); setPrefill(null); setAdded(false); }}><Plus size={16} strokeWidth={2} aria-hidden="true" />Nuovo prodotto</button>} />
       {added && <div className="notice success" role="status">Prodotto aggiunto: puoi già usarlo.</div>}
       {adding !== null ? form : (
-        <div className="split">
-          {search}
-          {selected && <div className="editor-card split-detail"><FoodDetail id={selected} /></div>}
-        </div>
+        <SplitView open={Boolean(selected)} onClose={() => setSelected(null)} title="Valori per 100 g" width={460}
+          placeholder="Cerca un alimento e scegline uno: qui vedi valori, etichetta e fonte." detail={selected && <FoodDetail key={selected} id={selected} />}>
+          <div className="hf-card food-box">{search}</div>
+        </SplitView>
       )}
     </section>
   );
