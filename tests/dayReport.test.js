@@ -62,7 +62,7 @@ describe("sedute nel report", () => {
       { performed_on: "2026-12-05", status: "done" }, { performed_on: "2026-12-05", status: "done" },
       { performed_on: "2026-12-04", status: "done" }, { performed_on: "2026-12-04", status: "skipped" },
     ]);
-    expect(out.find(r => r.day === "2026-12-05").values).toEqual({ steps: { v: 8000 }, workouts_done: { v: 2, source: "training" } });
+    expect(out.find(r => r.day === "2026-12-05").values).toEqual({ steps: { v: 8000 }, workouts_done: { v: 2, source: "training", names: ["Seduta", "Seduta"] } });
     expect(out.find(r => r.day === "2026-12-04").values.workouts_done.v).toBe(1);
   });
   it("due sedute nello stesso giorno: tutte e due nella giornata", () => {
@@ -76,5 +76,17 @@ describe("sedute nel report", () => {
     expect(p.kind).toBe("done");
     expect(p.workout.session_name).toBe("B");
     expect(p.workouts.map(w => w.session_name)).toEqual(["A", "B"]);
+  });
+});
+
+describe("sedute per nome nel settimanale (Nave 21/12)", () => {
+  it("porta i nomi delle sedute e segna i bonus", () => {
+    const out = withWorkouts([], [
+      { performed_on: "2026-12-14", status: "done", session_name: "Upper 1" },
+      { performed_on: "2026-12-16", status: "done", session_name: "Lower 1" },
+      { performed_on: "2026-12-16", status: "done", session_name: "Braccia", bonus: true },
+    ]);
+    expect(out.find(r => r.day === "2026-12-14").values.workouts_done.names).toEqual(["Upper 1"]);
+    expect(out.find(r => r.day === "2026-12-16").values.workouts_done).toMatchObject({ v: 2, names: ["Lower 1", "Braccia (bonus)"] });
   });
 });

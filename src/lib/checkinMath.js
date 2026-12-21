@@ -64,7 +64,7 @@ export const aggregateField = (key, days, entriesByDay) => {
   const sources = [];
   for (const day of days) {
     const cell = dailyValue(entriesByDay[day], key);
-    if (cell) sources.push({ day, value: cell.v, source: cell.source || "manual", edited: Boolean(cell.edited) });
+    if (cell) sources.push({ day, value: cell.v, source: cell.source || "manual", edited: Boolean(cell.edited), ...(cell.names ? { names: cell.names } : {}) });
   }
   if (!field || field.agg === "none" || field.type === "text") {
     // Le note di testo possono essere più d'una al giorno (cell.log): si contano le note, non i giorni.
@@ -119,11 +119,17 @@ export const WORKOUTS_OK = Symbol("workoutsOk");
 export const WORKOUTS_FAILED = Symbol("workoutsFailed");
 export const withWorkouts = (rows, workouts = []) => {
   const perDay = {};
-  for (const w of workouts || []) if (w.status === "done" && w.performed_on) perDay[w.performed_on] = (perDay[w.performed_on] || 0) + 1;
+  const names = {};
+  for (const w of workouts || []) {
+    if (w.status !== "done" || !w.performed_on) continue;
+    perDay[w.performed_on] = (perDay[w.performed_on] || 0) + 1;
+    // Quali sedute (Nave 21/12): nel settimanale si vedono per nome, non solo contate.
+    (names[w.performed_on] = names[w.performed_on] || []).push(`${(w.session_name || "").trim() || "Seduta"}${w.bonus ? " (bonus)" : ""}`);
+  }
   const out = (rows || []).map(r => r);
   for (const [day, n] of Object.entries(perDay)) {
     const i = out.findIndex(r => r.day === day && r.moment === "evening");
-    const cell = { v: n, source: "training" };
+    const cell = { v: n, source: "training", names: names[day] };
     if (i >= 0) out[i] = { ...out[i], values: { ...(out[i].values || {}), workouts_done: cell } };
     else out.push({ day, moment: "evening", values: { workouts_done: cell }, status: "draft", synthetic: true });
   }

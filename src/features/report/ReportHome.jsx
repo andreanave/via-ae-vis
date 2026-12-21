@@ -36,6 +36,11 @@ export function splitLabel(label = "") {
 }
 
 const ANYTIME = ["bristol", "day_notes"];
+const rangeLabel = (a, b) => {
+  const da = new Date(`${a}T12:00:00`), db = new Date(`${b}T12:00:00`);
+  const month = d => d.toLocaleDateString("it-IT", { month: "short" });
+  return da.getMonth() === db.getMonth() ? `${da.getDate()} – ${db.getDate()} ${month(db)}` : `${da.getDate()} ${month(da)} – ${db.getDate()} ${month(db)}`;
+};
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
 
 const SKIP_LABEL = { weight: "Oggi non mi sono pesato", sleep_hours: "Non so quanto ho dormito", steps: "Oggi non ho i passi" };
@@ -188,26 +193,56 @@ export default function ReportHome() {
   const [flow, setFlow] = useState(null); // { moment, keys }
   const [params, setParams] = useSearchParams();
 
+  // Settimana mostrata (Nave 21/12): si scorre indietro per vedere o completare i giorni passati. È quella del giorno scelto.
+  const [cfg, setCfg] = useState(undefined);
+  const viewEnd = cfg ? weekEndFor(day, cfg.config.weekday) : null;
+  const thisEnd = cfg ? weekEndFor(today, cfg.config.weekday) : null;
   useEffect(() => {
     let active = true;
     (async () => {
       const config = await loadSettings(actor.id);
-      if (!config) { if (active) setData(null); return; }
-      const end = weekEndFor(today, config.weekday);
-      const [entries, due] = await Promise.all([loadEntries(actor.id, addDays(end, -6), end), loadDueWeekly(actor.id, config).catch(() => ({ show: false }))]);
-      if (active) { entriesRef.current = entries; setData({ config, end, entries, due }); }
-    })().catch(() => active && setData(null));
+      if (!config) { if (active) { setCfg(null); setData(null); } return; }
+      const due = await loadDueWeekly(actor.id, config).catch(() => ({ show: false }));
+      if (active) setCfg({ config, due });
+    })().catch(() => active && (setCfg(null), setData(null)));
     return () => { active = false; };
   }, [actor.id, today]);
+  useEffect(() => {
+    if (!cfg || !viewEnd) return undefined;
+    let active = true;
+    loadEntries(actor.id, addDays(viewEnd, -6), viewEnd)
+      .then(entries => { if (active) { entriesRef.current = entries; setData({ ...cfg, end: viewEnd, entries }); } })
+      .catch(() => active && setData(d => d ?? null));
+    return () => { active = false; };
+  }, [cfg, viewEnd, actor.id]);
+  // Dati della settimana giusta: finché arrivano quelli della settimana scelta si mostra il caricamento.
+  const weekReady = Boolean(data && data.end === viewEnd);
+  const goWeek = dir => {
+    if (!cfg) return;
+    const end = addDays(viewEnd, dir * 7);
+    if (end > thisEnd) return;
+    // Nella settimana corrente si torna a oggi; in quelle passate si apre l'ultimo giorno.
+    setOpenKey(null); setFlow(null); setSaveState(null);
+    setDay(end === thisEnd ? today : end);
+  };
+  const swipe = useRef(null);
+  const onTouchStart = e => { const t = e.touches[0]; swipe.current = { x: t.clientX, y: t.clientY }; };
+  const onTouchEnd = e => {
+    const st = swipe.current; swipe.current = null;
+    if (!st) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - st.x, dy = t.clientY - st.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) goWeek(dx > 0 ? -1 : 1);
+  };
 
   const dateLabel = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
-  const week = data ? weekTable(data.config, data.entries, data.end) : null;
+  const week = weekReady ? weekTable(data.config, data.entries, data.end) : null;
   const rowsOf = d => (data?.entries || []).filter(e => e.day === d);
   const dayRows = rowsOf(day);
   // Voci sull'allenamento solo nei giorni con la seduta (Nave 20/12: a riposo chiedeva il piacere di allenarsi).
   const trainingDay = d => trainingOn(d, athleteDay.training);
-  const fields = data ? groupedFields(dayFields(data.config, { training: trainingDay(day), rows: dayRows })) : [];
-  const progress = data ? dayProgress(data.config, dayRows, null, trainingDay(day)) : null;
+  const fields = weekReady ? groupedFields(dayFields(data.config, { training: trainingDay(day), rows: dayRows })) : [];
+  const progress = weekReady ? dayProgress(data.config, dayRows, null, trainingDay(day)) : null;
   const weeklyOn = Boolean(data?.due?.show);
   const days = week ? week.days.map(d => ({ d, ...dayProgress(data.config, rowsOf(d), null, trainingDay(d)) })) : [];
   const openItem = fields.find(f => f.key === openKey) || null;
@@ -241,26 +276,30 @@ export default function ReportHome() {
   const closeSheet = () => { setOpenKey(null); setFlow(null); };
   // Dalle notifiche dei promemoria (Nave 10/12): ?flusso=sera|mattina apre le voci una dopo l'altra;
   // ?giorno=AAAA-MM-GG prima sceglie il giorno (il check-out di ieri dalla notifica del mattino).
-  // Un giorno fuori dalla settimana caricata non si apre: resta il check-in di oggi.
+  // Il giorno può stare anche in una settimana passata (Nave 21/12): la settimana si carica e poi parte il flusso.
   // ?voce=bristol|day_notes (dalla Home, Nave 19/12): apre subito quella voce di oggi.
   useEffect(() => {
     const v = params.get("voce");
-    if (!data || !v || readOnly) return;
+    if (!weekReady || !v || readOnly) return;
     const next = new URLSearchParams(params); next.delete("voce");
     setParams(next, { replace: true });
     if (fields.some(f => f.key === v)) { setDay(today); setOpenKey(v); }
   }, [data, params]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = params.get("flusso");
-    if (!data || !m || readOnly) return;
     const g = params.get("giorno");
-    const inWeek = g && /^\d{4}-\d{2}-\d{2}$/.test(g) && g >= addDays(data.end, -6) && g <= today;
-    if (inWeek && g !== day) { setDay(g); return; }
+    if (!cfg || readOnly || (!m && !g)) return;
+    const valid = g && /^\d{4}-\d{2}-\d{2}$/.test(g) && g <= today;
+    // Prima si sposta sul giorno chiesto (anche di una settimana passata: «Fine giornata di ieri» il lunedì),
+    // poi, quando le sue voci sono caricate, parte il flusso di quel giorno.
+    if (valid && g !== day) { setDay(g); return; }
+    if (!weekReady) return;
     const next = new URLSearchParams(params); next.delete("flusso"); next.delete("giorno");
     setParams(next, { replace: true });
-    if (g && !inWeek) { setDay(today); startFlow("morning"); return; }
+    if (!m) return;
+    if (g && !valid) { setDay(today); return; }
     startFlow(m === "sera" ? "evening" : "morning");
-  }, [data, params, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg, params, day, weekReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Salva una voce nella riga del suo momento; la riga è "inviata" appena ha almeno un valore.
   // update riceve la cella più recente e restituisce quella nuova: due note aggiunte di fila, anche
@@ -306,8 +345,25 @@ export default function ReportHome() {
         <Link to="/" className="hf-back" onClick={goBack}><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Oggi</Link>
         <span className="hf-date">{dateLabel}</span>
         <SectionTitle>Report</SectionTitle>
+        {cfg && viewEnd && (
+          <div className="rw-nav">
+            <button type="button" className="icon-btn rw-arrow" aria-label="Settimana prima" onClick={() => goWeek(-1)}>
+              <ChevronLeft size={22} strokeWidth={2} aria-hidden="true" />
+            </button>
+            <span className="rw-label" aria-live="polite">
+              {viewEnd === thisEnd ? "Questa settimana" : viewEnd === addDays(thisEnd, -7) ? "Settimana scorsa" : "Settimana"}
+              <small className="num">{rangeLabel(addDays(viewEnd, -6), viewEnd)}</small>
+            </span>
+            {viewEnd !== thisEnd ? (
+              <button type="button" className="btn ghost sm rw-today" onClick={() => { setOpenKey(null); setFlow(null); setDay(today); }}>Oggi</button>
+            ) : <span className="rw-today-spacer" aria-hidden="true" />}
+            <button type="button" className="icon-btn rw-arrow" aria-label="Settimana dopo" disabled={viewEnd >= thisEnd} onClick={() => goWeek(1)}>
+              <ChevronRight size={22} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {days.length > 0 && (
-          <ol className="hf-days" aria-label="Report della settimana">
+          <ol className="hf-days" aria-label="Report della settimana" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             {days.map(({ d, pct }) => {
               const future = d > today;
               return (
@@ -325,13 +381,13 @@ export default function ReportHome() {
       </header>
 
       <div className="hf-cards">
-        {data === undefined && <div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div>}
+        {(data === undefined || (data && !weekReady)) && <div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div>}
         {data === null && <div className="hf-card"><p style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p></div>}
 
-        {data && (
+        {weekReady && (
           <section className="hf-card day-report" aria-labelledby="r-day">
             <div className="hf-head">
-              <h2 id="r-day">{day === today ? "Oggi" : formatDay(day)}</h2>
+              <h2 id="r-day">{day === today ? "Oggi" : day === addDays(today, -1) ? "Ieri" : formatDay(day)}</h2>
               <span className="hf-meta" role="status">
                 {saveState === "saving" ? "Salvo…" : saveState === "error" ? "Non salvato, riprova" : saveState === "queued" ? "Sul telefono, parte con la rete" : <><span className="num">{progress.answered}/{progress.total}</span> voci</>}
               </span>

@@ -13,7 +13,7 @@ import RestTimer, { FreeTimerButton, TimerSettingsButton, readRest, writeRest } 
 import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
-import { lastWarmup, warmupPlan } from "../../lib/warmup.js";
+import { MAX_WARMUP, lastWarmupCount, warmupPlan } from "../../lib/warmup.js";
 import { exerciseRows, restLabel } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
@@ -203,11 +203,14 @@ export default function GymSession() {
     goTo(list.findIndex(it => it.name.trim().toLowerCase() === pick.name.trim().toLowerCase()));
   };
   // Riscaldamento (Nave 20/12): righe in workout_logs.warmups[esercizio], senza done_at (il coach non le vede).
-  const warmupMemory = ex => lastWarmup({ exercise: ex, workouts: [...(data.workouts || []), ...(data.bonusWorkouts || [])], excludeWorkoutId: workoutId });
+  // Nave 21/12: niente da scrivere, i carichi si calcolano dalla prima serie allenante (anche mentre la si cambia).
+  const warmupLast = ex => lastWarmupCount({ exercise: ex, workouts: [...(data.workouts || []), ...(data.bonusWorkouts || [])], excludeWorkoutId: workoutId });
   const warmupRowsOf = ex => {
     const first = findSet(ex, 0);
-    const work = ex.bodyweight ? null : first?.load ?? propose(ex, 0, prevOf(ex)).load;
-    return warmupPlan({ count: ex.warmup_sets || 0, workLoad: work, saved: w.warmups?.[ex.id], memory: warmupMemory(ex) });
+    const work = ex.bodyweight || usesResistance(ex) ? null : first?.load ?? propose(ex, 0, prevOf(ex)).load;
+    const saved = w.warmups?.[ex.id];
+    return warmupPlan({ count: ex.warmup_sets || 0, workLoad: work, saved, last: warmupLast(ex) })
+      .map(r => ({ ...r, ok: Boolean(Array.isArray(saved) && saved[r.k]?.ok) }));
   };
   const writeWarmups = (ex, rows) => {
     if (readOnly) return;
@@ -491,61 +494,6 @@ export default function GymSession() {
 
                 <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.assisting} />
 
-                {(() => {
-                  // Riscaldamento (Nave 19-20/12): il coach dà il minimo di serie, i carichi sono proposti (dall'ultima volta
-                  // o calcolati dalla prima serie allenante) e l'atleta può scriverli. Restano solo per lui, come proposta
-                  // della volta dopo: niente conferma, niente statistiche, il coach non li vede.
-                  const plan = warmupRowsOf(ex);
-                  if (!plan.length) return null;
-                  const warmRest = ex.rest_seconds ? Math.round(ex.rest_seconds / 2 / 15) * 15 || 15 : 0;
-                  const extraRows = plan.length > (ex.warmup_sets || 0);
-                  return (
-                    <div className="warmup-cue" role="group" aria-label={`Riscaldamento di ${ex.name}`}>
-                      <div className="warmup-cue-text">
-                        <strong>{ex.warmup_sets > 0 ? `Riscaldamento: almeno ${ex.warmup_sets} serie` : "Riscaldamento"}</strong>
-                        <span>{readOnly ? "Solo per te: non entra nelle statistiche." : "I carichi tratteggiati sono proposti. Se ne usi altri scrivili: la prossima volta ripartono da lì. Non entra nelle statistiche."}</span>
-                      </div>
-                      <div className="set-table warmup-table">
-                        {plan.map(r => (
-                          <div key={r.k} className="set">
-                            <div className="set-row warmup-row wu-row">
-                              <span className="num set-n" aria-hidden="true">R{r.k + 1}</span>
-                              <input className="input gym-input" inputMode="decimal" readOnly={readOnly}
-                                aria-label={`Carico riscaldamento ${r.k + 1} in kg${r.load == null && r.suggestLoad != null ? `, proposto ${num(r.suggestLoad)}` : ""}`}
-                                placeholder={r.suggestLoad != null ? `${num(r.suggestLoad)} kg` : "kg"} value={r.loadText ?? num(r.load)} onFocus={e => e.target.select()}
-                                onChange={e => { const v = parseNumber(e.target.value); saveWarmup(ex, r.k, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }, plan.length); }} />
-                              <input className="input gym-input" inputMode="numeric" readOnly={readOnly}
-                                aria-label={`Ripetizioni riscaldamento ${r.k + 1}${r.reps == null && r.suggestReps != null ? `, proposte ${r.suggestReps}` : ""}`}
-                                placeholder={r.suggestReps != null ? `× ${r.suggestReps}` : "rip."} value={r.reps ?? ""} onFocus={e => e.target.select()}
-                                onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); saveWarmup(ex, r.k, { reps: v === "" ? null : Number(v) }, plan.length); }} />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      {!readOnly && (
-                        <div className="wu-actions">
-                          {plan.length < 5 && (
-                            <button type="button" className="btn ghost sm" onClick={() => resizeWarmup(ex, plan.length + 1)}>
-                              <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Una in più
-                            </button>
-                          )}
-                          {extraRows && (
-                            <button type="button" className="btn ghost sm" aria-label="Togli l'ultima serie di riscaldamento" onClick={() => resizeWarmup(ex, plan.length - 1)}>
-                              <Minus size={16} strokeWidth={1.75} aria-hidden="true" />Togli
-                            </button>
-                          )}
-                          {warmRest > 0 && plan.length > 1 && (
-                            <button type="button" className="btn ghost sm warmup-timer"
-                              onClick={() => { unlockAudio(); const t = Date.now(); setRest({ endsAt: t + warmRest * 1000, startedAt: t, label: "Riscaldamento", total: warmRest, free: true }); }}>
-                              <Timer size={16} strokeWidth={1.75} aria-hidden="true" />Recupero {restLabel(warmRest)}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
                 {ex.unilateral && (
                   <LimbSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={readOnly}
                     onRest={sec => { unlockAudio(); const t = Date.now(); setRest({ endsAt: t + sec * 1000, startedAt: t, label: "Tra i due arti", total: sec, free: true }); }} />
@@ -585,6 +533,57 @@ export default function GymSession() {
                 )}
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
                   <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>{ex.unilateral ? "Deb." : "Rip."}</span><span /></div>
+                  {(() => {
+                    // Riscaldamento (Nave 21/12): righe come le serie normali, ma niente da scrivere. Carico e ripetizioni
+                    // vengono dalla scala del coach (1 serie 70%×8, 2 serie 62,5%×8 e 81%×4, 3 serie 50%×8, 70%×4, 90%×2)
+                    // sulla prima serie allenante. La spunta resta solo per l'atleta: niente statistiche, il coach non le vede.
+                    const plan = warmupRowsOf(ex);
+                    if (!plan.length) return null;
+                    const warmRest = ex.rest_seconds ? Math.round(ex.rest_seconds / 2 / 15) * 15 || 15 : 0;
+                    const extraRows = plan.length > (ex.warmup_sets || 0);
+                    return (
+                      <div className="wu-block" role="group" aria-label={`Riscaldamento di ${ex.name}`}>
+                        <p className="wu-title"><strong>Riscaldamento</strong><span>{ex.warmup_sets > 0 ? `almeno ${ex.warmup_sets} · ` : ""}calcolato dalla prima serie, non si registra</span></p>
+                        {plan.map(r => (
+                          <div key={r.k} className={`set warm wu-set${r.ok ? " done" : ""}`}>
+                            <div className="set-row">
+                              <span className="num set-n" aria-hidden="true">R{r.k + 1}</span>
+                              <span className="num set-prev wu-pct">{Math.round(r.pct * 100)}%</span>
+                              <span className="num wu-cell" aria-label={`Riscaldamento ${r.k + 1}: ${r.load != null ? `${num(r.load)} chili` : "carico dalla prima serie"} per ${r.reps} ripetizioni`}>
+                                {r.load != null ? num(r.load) : "—"}
+                              </span>
+                              <span className="num wu-cell" aria-hidden="true">{r.reps}</span>
+                              <button type="button" className="set-done" aria-pressed={r.ok} disabled={readOnly}
+                                aria-label={`Riscaldamento ${r.k + 1} ${r.ok ? "fatto, tocca per annullare" : "da fare, tocca quando l'hai fatto"}`}
+                                onClick={() => saveWarmup(ex, r.k, { ok: !r.ok }, plan.length)}>
+                                <Check size={22} strokeWidth={r.ok ? 2 : 1.5} aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        {!readOnly && (
+                          <div className="wu-actions">
+                            {plan.length < MAX_WARMUP && (
+                              <button type="button" className="btn ghost sm" onClick={() => resizeWarmup(ex, plan.length + 1)}>
+                                <Plus size={16} strokeWidth={1.75} aria-hidden="true" />Una in più
+                              </button>
+                            )}
+                            {extraRows && (
+                              <button type="button" className="btn ghost sm" aria-label="Togli l'ultima serie di riscaldamento" onClick={() => resizeWarmup(ex, plan.length - 1)}>
+                                <Minus size={16} strokeWidth={1.75} aria-hidden="true" />Togli
+                              </button>
+                            )}
+                            {warmRest > 0 && plan.length > 1 && (
+                              <button type="button" className="btn ghost sm warmup-timer"
+                                onClick={() => { unlockAudio(); const t = Date.now(); setRest({ endsAt: t + warmRest * 1000, startedAt: t, label: "Riscaldamento", total: warmRest, free: true }); }}>
+                                <Timer size={16} strokeWidth={1.75} aria-hidden="true" />Recupero {restLabel(warmRest)}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                   {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
                     const extra = i >= ex.sets;

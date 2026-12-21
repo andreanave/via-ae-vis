@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Highlighter, MessageCircle, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Highlighter, MessageCircle, Trash2 } from "lucide-react";
 import { legendOf, loadMarks, saveMark, setTarget as markSet, swatch, workoutTarget } from "../../lib/coachMarks.js";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { MarkSheet, LegendSheet } from "./MarkSheet.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { formatDay } from "../../lib/format.js";
 import { deleteWorkout, loadWorkouts } from "./trainingApi.js";
-import { setTrends } from "../../lib/workoutTrend.js";
+import { setTrends, workoutVerdicts } from "../../lib/workoutTrend.js";
 
 const TREND = { up: "aumentato", down: "diminuito" };
 const trendLabel = (t, what) => (t ? `, ${what} ${TREND[t]} rispetto alla volta prima` : "");
@@ -46,7 +46,10 @@ const groupSets = (sets, w) => {
 
 // Sedute registrate dall'atleta (diario): elenco per mese; toccando una seduta si apre la sua "fotografia"
 // in un pannello, con orari, durata, serie per esercizio, riscaldamento, serie aggiunte e note (Nave 7/12).
-export default function WorkoutHistory({ athleteId, editable = false, deletable = editable, onReply, coachId = null }) {
+// Colori automatici (Nave 21/12): quelli di «Aumento» e «Riduzione» della legenda del coach, così automatico e a mano parlano uguale.
+const autoColors = legend => ({ up: swatch(legend, "up")?.color || "#7fbf7b", down: swatch(legend, "down")?.color || "#e9a3a3" });
+
+export default function WorkoutHistory({ athleteId, editable = false, deletable = editable, onReply, coachId = null, hideWarmups = false }) {
   // Segni del coach (Nave 19/12): colori e note sugli storici; senza coach si vedono solo quelli condivisi.
   const [prefs, updatePrefs] = useCoachPrefs(coachId);
   const legend = legendOf(prefs);
@@ -105,6 +108,7 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
               const wm = markOf(workoutTarget(w.id));
               const wc = wm && swatch(legend, wm.color);
               const setMarks = data.sets.filter(x => x.workout_id === w.id && markOf(markSet(x.id))).length;
+              const vv = workoutVerdicts(trends, data.sets.filter(x => x.workout_id === w.id && x.done_at && x.kind !== "warmup"));
               return (
                 <li key={w.id} className={`history-row ${w.status}${wc ? " marked" : ""}`} style={wc ? { "--mark": wc.color } : undefined} title={wm?.note || undefined}>
                   <button type="button" className="history-toggle" aria-haspopup="dialog" onClick={() => setOpenId(w.id)}>
@@ -115,6 +119,13 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
                       <span className="history-name">{w.session_name || "Seduta"}</span>
                       <span className="muted">{STATUS[w.status]}{mins ? ` · ${mins} min` : ""}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).length ? " · con note" : ""}{w.bonus ? " · bonus" : ""}{setMarks ? ` · ${setMarks} ${setMarks === 1 ? "segno" : "segni"}` : ""}</span>
                     </span>
+                    {(vv.up > 0 || vv.down > 0) && (
+                      <span className="hist-verdict num" style={{ "--up": autoColors(legend).up, "--down": autoColors(legend).down }}
+                        aria-label={`${vv.up} ${vv.up === 1 ? "serie migliorata" : "serie migliorate"}, ${vv.down} ${vv.down === 1 ? "peggiorata" : "peggiorate"} rispetto alla volta prima`}>
+                        {vv.up > 0 && <span className="up"><ArrowUp size={12} strokeWidth={2.5} aria-hidden="true" />{vv.up}</span>}
+                        {vv.down > 0 && <span className="down"><ArrowDown size={12} strokeWidth={2.5} aria-hidden="true" />{vv.down}</span>}
+                      </span>
+                    )}
                     <ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" className="history-chev" />
                   </button>
                 </li>
@@ -131,7 +142,7 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
           </button>
         )}
         {sel && markOf(workoutTarget(sel.id))?.note && <p className="mark-note-line" style={{ "--mark": swatch(legend, markOf(workoutTarget(sel.id)).color)?.color }}>{markOf(workoutTarget(sel.id)).note}</p>}
-        {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel)} trends={trends} onReply={onReply}
+        {sel && <WorkoutSnapshot w={sel} groups={groupSets(data.sets, sel).map(g => (hideWarmups ? { ...g, sets: g.sets.filter(x => x.kind !== "warmup") } : g)).filter(g => g.sets.length)} trends={trends} onReply={onReply} hideWarmups={hideWarmups}
           marks={{ of: t => markOf(t), legend, edit: coachId ? (target, title) => setMarking({ target, title }) : null }} />}
         {sel && editable && sel.status !== "skipped" && (
           <Link to={sel.bonus ? `/allenamento/bonus/${sel.id}` : sel.status === "in_progress" ? `/allenamento/seduta/${sel.id}` : `/allenamento/registro/${sel.id}`} className="btn secondary block" style={{ marginTop: "1rem" }}>
@@ -160,10 +171,11 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
   );
 }
 
-function WorkoutSnapshot({ w, groups, trends, onReply, marks = null }) {
+function WorkoutSnapshot({ w, groups, trends, onReply, marks = null, hideWarmups = false }) {
   const mins = durationMin(w);
   const work = groups.flatMap(g => g.sets).filter(s => s.done_at && s.kind !== "warmup");
-  const anyTrend = work.some(s => trends.get(s.id)?.load || trends.get(s.id)?.reps);
+  const anyTrend = work.some(s => trends.get(s.id)?.verdict || trends.get(s.id)?.load || trends.get(s.id)?.reps);
+  const colors = autoColors(marks?.legend || []);
   return (
     <div className="stack" style={{ gap: "0.75rem" }}>
       <dl className="snap-head">
@@ -174,13 +186,14 @@ function WorkoutSnapshot({ w, groups, trends, onReply, marks = null }) {
       <p className="muted hint" style={{ margin: 0 }}>{STATUS[w.status]} · {work.length} serie allenanti · {groups.length} {groups.length === 1 ? "esercizio" : "esercizi"}</p>
       {w.notes && <p className="coach-cue"><span><strong>Nota della seduta:</strong> {w.notes}</span></p>}
       {anyTrend && (
-        <p className="muted hint history-legend">
-          <span className="trend up">verde</span> in aumento, <span className="trend down">rosso</span> in calo, rispetto alla volta prima.
+        <p className="muted hint history-legend" style={{ "--up": colors.up, "--down": colors.down }}>
+          In automatico: <span className="trend up">verde</span> la serie è migliorata, <span className="trend down">rosso</span> è peggiorata rispetto alla volta prima
+          (carico e ripetizioni insieme).{marks?.edit ? " Il tuo segno a mano, con l'evidenziatore, vale sopra quello automatico." : ""}
         </p>
       )}
       {groups.length === 0 && <span className="muted">Nessuna serie registrata.</span>}
       {groups.map(g => {
-        const warm = (w.warmups?.[g.key] || []).filter(r => r.done_at);
+        const warm = hideWarmups ? [] : (w.warmups?.[g.key] || []).filter(r => r.done_at);
         let n = 0;
         return (
           <section key={g.key} className="snap-ex">
@@ -205,8 +218,11 @@ function WorkoutSnapshot({ w, groups, trends, onReply, marks = null }) {
                 const pos = n; // il numero di questa serie (n cambia con le righe dopo)
                 const mk = marks?.of(markSet(s.id));
                 const mc = mk && swatch(marks.legend, mk.color);
+                // Senza un segno a mano, la serie si colora da sola se è migliorata o peggiorata.
+                const auto = !mk && s.done_at && !isWarm ? t?.verdict : null;
                 return (
-                  <li key={s.id} className={`${s.done_at ? "" : "muted"}${mk ? " marked" : ""}`} style={mc ? { "--mark": mc.color } : undefined}
+                  <li key={s.id} className={`${s.done_at ? "" : "muted"}${mk ? " marked" : ""}${auto ? ` auto ${auto}` : ""}`}
+                    style={mc ? { "--mark": mc.color } : auto ? { "--mark": colors[auto] } : undefined}
                     title={mk ? [mc?.label, mk.note].filter(Boolean).join(" · ") : undefined}>
                     <span className="num snap-n">{isWarm ? "R" : n}</span>
                     <span>
@@ -216,6 +232,7 @@ function WorkoutSnapshot({ w, groups, trends, onReply, marks = null }) {
                         <span className={t?.reps ? `trend ${t.reps}` : undefined}>{s.reps ?? "—"}</span>
                         {s.reps_strong != null && s.reps_strong !== s.reps && <span className="limb-strong" title="Ripetizioni dell'arto forte">/{s.reps_strong}</span>}
                         {(t?.load || t?.reps) && <span className="sr-only">{trendLabel(t.load, "carico")}{trendLabel(t.reps, "ripetizioni")}</span>}
+                        {auto && <span className="sr-only">{auto === "up" ? ", serie migliorata" : ", serie peggiorata"}</span>}
                       </span>
                       {s.extra && <span className="snap-tag">{isWarm ? "riscaldamento aggiunto" : "aggiunta"}</span>}
                       {s.note ? <span className="muted"> · {s.note}</span> : ""}{!s.done_at ? " · non completata" : ""}
