@@ -21,7 +21,7 @@
 .today-day-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin: 0 -1.1rem; border-top: 1px solid var(--border); }
 .today-day-col { display: grid; gap: 0.15rem; align-content: start; padding: 0.85rem 1.1rem; color: var(--text); text-decoration: none; min-height: 88px; }
 .today-day-col + .today-day-col { border-left: 1px solid var(--border); }
-.today-day-col small { display: inline-flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; font-size: 0.82rem; }
+.today-day-col small { align-items: center; gap: 0.3rem; font-size: 0.82rem; }
 .today-day-col strong { font-size: 1.1rem; letter-spacing: -0.015em; line-height: 1.25; }
 
 /* Da fare oggi */
@@ -39,7 +39,6 @@ button.today-check { width: 44px; height: 44px; margin: -9px; border-width: 0; b
 .change-day textarea { width: 100%; padding: 0.75rem; }
 
 /* Nutrizione: Oggi / Guarda domani nella fascia */
-.plan-when { margin-top: 0.75rem; }
 .plan-when .seg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; }
 .plan-quick { padding-top: 0.25rem; padding-bottom: 0.25rem; }
 .plan-quick .hf-row { min-height: 60px; }
@@ -48,7 +47,6 @@ button.today-check { width: 44px; height: 44px; margin: -9px; border-width: 0; b
 .plan-meal .plan-alt span { color: var(--text-2); }
 .plan-meal .plan-produce { color: var(--accent); font-weight: 600; }
 :root[data-theme="dark"] .plan-meal .plan-produce { color: var(--text); }
-.plan-tomorrow { display: flex; gap: 0.5rem; align-items: flex-start; }
 
 /* Frutta e verdura a tendina con i grammi accanto a ogni scelta */
 .produce-drop { display: grid; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin: 0.25rem 0 0.5rem; }

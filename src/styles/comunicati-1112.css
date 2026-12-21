@@ -128,11 +128,6 @@
 
 /* ---------- Settimana di tutti gli atleti */
 .week-grid-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.week-nav { display: flex; align-items: center; gap: 0.25rem; }
-.week-nav .icon-btn { min-width: 44px; min-height: 44px; }
-.week-grid-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.week-grid-filters .chip { min-height: 44px; }
-.week-grid-filters .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .week-grid-card { padding: 0.5rem 0.25rem 0.75rem; }
 .wgrid { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .wgrid th, .wgrid td { padding: 0.45rem 0.3rem; text-align: center; border-bottom: 1px solid var(--border); }
@@ -203,19 +198,6 @@
 .pause-choice[aria-pressed="true"] svg { color: var(--accent); }
 
 /* ---------- Rivedi i check-in uno dopo l'altro */
-.review-all { max-width: 28rem; }
-.review-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.review-head .ios-label { display: grid; gap: 0.15rem; flex: 1; min-width: 12rem; }
-.review-head .eyebrow { color: var(--text-2); }
-.review-name { font-size: 1.15rem; }
-.review-links { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.review-links .btn { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; }
-.review-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0.75rem 0; background: var(--bg); bottom: 0; }
-.review-nav .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; min-height: 52px; }
-.empty-review { display: grid; justify-items: start; gap: 0.5rem; }
-.empty-review svg { color: var(--accent); }
-.empty-review p { margin: 0; }
-.review-count { margin: 0.25rem 0 0; }
 
 /* ---------- Dall'ultima visita (in cima alla scheda dell'atleta) */
 .since-visit { display: grid; gap: 0.6rem; }

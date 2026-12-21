@@ -5,13 +5,10 @@
 
 .chat-v3 {
   --bubble-mine: var(--accent);
-  --bubble-mine-text: var(--on-accent, #fff);
-  --bubble-other: #ebeae5;
-  --bubble-other-text: var(--text);
 }
-:root[data-theme="dark"] .chat-v3 { --bubble-mine: #2f5d4b; --bubble-mine-text: #f4f3ef; --bubble-other: #262725; --bubble-other-text: #eeede9; }
+:root[data-theme="dark"] .chat-v3 { --bubble-mine: #2f5d4b; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .chat-v3 { --bubble-mine: #2f5d4b; --bubble-mine-text: #f4f3ef; --bubble-other: #262725; --bubble-other-text: #eeede9; }
+  :root:not([data-theme="light"]) .chat-v3 { --bubble-mine: #2f5d4b; }
 }
 
 /* Intestazione: indietro (cerchio), nome al centro (pillola), iniziali a destra. */
@@ -34,30 +31,23 @@
 .chat-head-name small { font-size: 0.72rem; font-weight: 500; color: var(--text-2); letter-spacing: 0; }
 
 .chat-v3 > .chat-tabs { justify-self: center; align-self: center; }
-.chat-v3 .chat-tabs .seg-btn { min-height: 40px; padding: 0 1.1rem; font-size: 0.9rem; }
 
 /* Elenco dei messaggi */
-.chat-v3 .chat-log { gap: 0; padding: 0.25rem 0 0.75rem; }
+.chat-v3 .chat-log { gap: 0; }
 .chat-v3 .chat-empty { justify-self: center; margin: 2rem 0; }
-.chat-v3 .chat-day {
-  justify-self: center; margin: 1.1rem 0 0.6rem; padding: 0; background: none; box-shadow: none;
-  font-size: 0.78rem; font-weight: 600; color: var(--text-2); letter-spacing: 0; text-transform: none;
-}
-.chat-v3 .msg-wrap { display: grid; justify-items: start; margin-top: 2px; }
+.chat-v3 .msg-wrap { display: grid; justify-items: start; }
 .chat-v3 .msg-wrap.mine { justify-items: end; }
-.chat-v3 .msg-wrap.group-end { margin-bottom: 0.55rem; }
-.chat-v3 .msg-row { display: flex; align-items: flex-end; gap: 0.5rem; max-width: 100%; min-width: 0; }
+.chat-v3 .msg-row { display: flex; align-items: flex-end; max-width: 100%; min-width: 0; }
 .chat-v3 .msg-wrap.mine .msg-row { justify-content: flex-end; }
 .chat-v3 .msg-avatar {
-  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  flex: none; width: 30px; height: 30px; border-radius: 50%; place-items: center;
   background: var(--glass-fill); box-shadow: var(--glass-edge); color: var(--text); font-size: 0.68rem; font-weight: 700;
 }
 .chat-v3 .msg-avatar.ghost { background: none; box-shadow: none; }
 
 .chat-v3 .msg {
-  justify-self: auto; max-width: min(78vw, 520px); min-width: 0; margin: 0; padding: 0.6rem 0.95rem; border: 0;
-  border-radius: 22px; background: var(--bubble-other); color: var(--bubble-other-text); box-shadow: none;
-  font: inherit; font-size: 1.02rem; line-height: 1.38; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer;
+  justify-self: auto; min-width: 0; margin: 0; border: 0; background: var(--bubble-other); color: var(--bubble-other-text);
+  font: inherit; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer;
 }
 .chat-v3 .msg.mine { background: var(--bubble-mine); color: var(--bubble-mine-text); }
 /* Angoli uniti nei gruppi, come su iMessage. */
@@ -67,24 +57,22 @@
 .chat-v3 .msg.mine.join-next { border-bottom-right-radius: 8px; }
 .chat-v3 .msg.pending { opacity: 0.6; }
 .chat-v3 .msg.scheduled { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); border: 0; }
-.chat-v3 .msg[aria-expanded="true"] { filter: brightness(0.94); }
 :root[data-theme="dark"] .chat-v3 .msg[aria-expanded="true"] { filter: brightness(1.25); }
 .chat-v3 .msg-body { display: inline; }
-.chat-v3 .msg-quote { margin: -0.1rem 0 0.4rem; padding: 0.1rem 0 0.1rem 0.6rem; border-left: 2px solid currentColor; opacity: 0.72; font-size: 0.86rem; }
+.chat-v3 .msg-quote { border-left: 2px solid currentColor; }
 .chat-v3 .msg-time, .chat-v3 .msg-status { margin: 0.2rem 0.5rem 0; font-size: 0.72rem; font-weight: 500; color: var(--text-2); }
 .chat-v3 .msg-wrap:not(.mine) .msg-time { margin-left: calc(30px + 0.5rem + 0.5rem); }
-.chat-v3 .msg-actions { margin: 0.3rem 0 0.2rem; justify-self: auto; }
-.chat-v3 .msg-wrap:not(.mine) .msg-actions { margin-left: calc(30px + 0.5rem); }
+.chat-v3 .msg-actions { justify-self: auto; }
 
 /* Messaggi fissati: una striscia di vetro sotto l'intestazione. */
 .chat-v3 .pinned { border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge); margin: 0; }
 
 /* Casella di scrittura: + rotondo, campo a pillola, invio rotondo. */
 .chat-v3 .chat-composer {
-  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; border: 0; background: transparent; padding: 0.4rem 0 0.25rem;
+  display: flex; flex-wrap: wrap; align-items: flex-end; border: 0; background: transparent;
 }
 .chat-v3 .composer-round {
-  flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  flex: none; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
   color: var(--text); background: var(--glass); box-shadow: var(--glass-edge), var(--glass-line);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
@@ -96,12 +84,12 @@
 .chat-v3 .composer-round.send:active:not(:disabled) { transform: scale(0.92); }
 .chat-v3 .composer-round:disabled { cursor: default; opacity: 1; }
 .chat-v3 .composer-field {
-  flex: 1 1 0; min-width: 0; display: flex; align-items: center; min-height: 48px; box-sizing: border-box; padding: 0 0.35rem 0 1.1rem; border-radius: 24px;
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; box-sizing: border-box; padding: 0 0.35rem 0 1.1rem;
   background: var(--glass); box-shadow: var(--glass-edge), var(--glass-line);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .chat-v3 .composer-field textarea.input {
-  flex: 1; min-width: 0; min-height: 0; height: 24px; max-height: 150px; margin: 12px 0; padding: 0; border: 0; border-radius: 0;
+  flex: 1; min-width: 0; min-height: 0; height: 24px; max-height: 150px; padding: 0; border: 0; border-radius: 0;
   background: transparent; box-shadow: none; resize: none; font-size: 1.02rem; line-height: 24px; outline: none;
 }
 .chat-v3 .composer-field:focus-within { box-shadow: var(--glass-edge), 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -116,12 +104,10 @@
   .chat-page.chat-v3 > .chat-tabs { align-self: center; }
   .chat-page.chat-v3 > .chat-log {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 10px), transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 10px), transparent 100%);
   }
 }
 @media (min-width: 900px) {
-  .chat-page.chat-v3 { display: grid; gap: 0.75rem; }
-  .chat-page.chat-v3 > .chat-head { position: sticky; top: 0.75rem; z-index: 4; }
+  .chat-page.chat-v3 > .chat-head { top: 0.75rem; z-index: 4; }
 }
 
 /* Chat dentro la scheda dell'atleta del coach: niente intestazione, stesso stile delle bolle. */
@@ -144,26 +130,9 @@
 .menu-pop.section-pop { transform-origin: top left; }
 .menu-pop.section-pop button { justify-content: flex-start; gap: 0.6rem; padding-left: 0.5rem; }
 .menu-pop.section-pop button .menu-text { flex: 1; min-width: 0; }
-.section-pop-icon { width: 18px; flex: none; display: grid; place-items: center; color: var(--accent); }
 .menu-pop.section-pop button[aria-current="page"] { font-weight: 600; }
 
 /* Menu del cerchio più corto: sezioni a scomparsa. */
-.menu-sections.fold { gap: 2px; }
-.menu-fold { border-radius: 14px; }
-.menu-fold > summary {
-  display: flex; align-items: center; gap: 0.85rem; min-height: 56px; padding: 0 0.75rem; border-radius: 12px; cursor: pointer; list-style: none;
-}
-.menu-fold > summary::-webkit-details-marker { display: none; }
-.menu-fold > summary:hover { background: var(--surface-2); }
-.menu-fold > summary > svg:first-child { width: 20px; height: 20px; color: var(--text-2); flex: none; }
-.menu-fold > summary > span { flex: 1; min-width: 0; display: grid; gap: 0.1rem; font-weight: 550; }
-.menu-fold > summary small { font-size: 0.78rem; font-weight: 400; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-fold-chev { flex: none; color: var(--text-2); transition: transform 200ms var(--spring, ease); }
-.menu-fold[open] > summary .menu-fold-chev { transform: rotate(180deg); }
-.menu-fold[open] { background: var(--glass-fill); }
-.menu-fold > .menu-list { padding: 0 0 0.35rem 1.1rem; }
-.menu-fold > .menu-list a, .menu-fold > .menu-list button { min-height: 48px; }
-.menu-fold > .nickname-form { padding: 0 0.75rem 0.75rem; }
 
 /* Programmi della scheda: l'elenco degli esercizi resta su due righe e non finisce sopra la riga sotto. */
 .rc-program-ex {

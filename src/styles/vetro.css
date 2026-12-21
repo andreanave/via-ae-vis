@@ -62,8 +62,7 @@ h2 { font-weight: 600; letter-spacing: -0.025em; }
 }
 
 /* ------------------------------------------------------------------ Materiale vetro */
-.tabbar, .menu-pop, .profile-pop, .avatar-btn, .icon-btn.on-band, .hf-back, .seg,
-.content.athlete-content:has(.hf-page) .home-profile .avatar-btn {
+.tabbar, .menu-pop, .avatar-btn, .icon-btn.on-band, .hf-back, .seg, .content.athlete-content:has(.hf-page) .home-profile .avatar-btn {
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 
@@ -96,12 +95,12 @@ h2 { font-weight: 600; letter-spacing: -0.025em; }
 .round-btn { border: 0; background: var(--glass-fill); box-shadow: var(--glass-edge); }
 
 /* Menu a comparsa e profilo: lastra di vetro, voci alte, separatori sottili */
-.menu-pop, .profile-pop {
-  border: 0; border-radius: 24px; padding: 8px;
+.menu-pop {
+  border: 0; border-radius: 24px;
   background: var(--glass-strong);
   box-shadow: var(--glass-edge), var(--glass-line), 0 24px 60px -18px rgb(0 0 0 / 0.45);
 }
-.menu-pop button, .profile-pop a, .profile-pop button { min-height: 48px; border-radius: 16px; padding: 0.45rem 0.9rem; font-size: 1.02rem; }
+.menu-pop button { min-height: 48px; border-radius: 16px; padding: 0.45rem 0.9rem; font-size: 1.02rem; }
 .menu-pop hr { height: 0.5px; margin: 6px 12px; background: var(--ios-sep); }
 :root[data-theme="dark"] .menu-pop hr { background: var(--ios-sep); }
 
@@ -163,7 +162,7 @@ h2 { font-weight: 600; letter-spacing: -0.025em; }
 .ios-search { border-radius: var(--pill); min-height: 44px; background: var(--glass-fill); }
 
 @media (prefers-reduced-transparency: reduce) {
-  .tabbar, .menu-pop, .profile-pop, .sheet { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tabbar, .menu-pop, .sheet { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Tema scuro: la fascia resta verde profondo (non salvia) ma sfuma anche lei nello sfondo. */
@@ -237,25 +236,8 @@ h1, h2, .hf-band h1 { text-wrap: balance; }
 .ex-toolbar .seg { margin-left: auto; flex: none; }
 
 /* ------------------------------------------------------------------ Zone del corpo con la figura */
-.ex-zones { display: flex; gap: 0.5rem; }
-.zone-tile {
-  flex: none; display: inline-flex; align-items: center; gap: 0.55rem; min-height: 56px; padding: 0.35rem 1rem 0.35rem 0.6rem;
-  border: 0; border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge);
-  color: var(--text); font: 600 0.92rem var(--font); white-space: nowrap; cursor: pointer;
-}
-.zone-tile[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.zone-tile .num { font-weight: 500; margin-left: 0.15rem; }
-.body-fig { flex: none; }
-.body-fig .bf-base { fill: currentColor; opacity: 0.22; }
-.body-fig .bf-on { fill: var(--accent); }
-:root[data-theme="dark"] .body-fig .bf-on { fill: #a9c7b6; }
 
 /* ------------------------------------------------------------------ Durata, volume e serie della seduta */
-.gym-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0; }
-.gym-stats > div { display: grid; gap: 0.1rem; padding: 0.6rem 0.8rem; border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge); min-width: 0; }
-.gym-stats dt { font-size: 0.75rem; color: var(--text-2); font-weight: 500; }
-.gym-stats dd { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gym-stats dd .muted { font-weight: 500; font-size: 0.9rem; }
 
 /* ------------------------------------------------------------------ Report del mese */
 .month-report .hf-band .hf-title-row { align-items: center; }
@@ -280,13 +262,5 @@ h1, h2, .hf-band h1 { text-wrap: balance; }
 .mr-bar { height: 10px; border-radius: 5px; background: var(--glass-fill); overflow: hidden; }
 .mr-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .mr-bar-n { text-align: right; font-weight: 600; }
-.ex-chips-scroll, .ex-chips-scroll:not(.sub) { flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden; scrollbar-width: none; padding-block: 2px; }
-.ex-chips-scroll::-webkit-scrollbar { display: none; }
-.ex-chips-scroll > * { flex: none; }
 .ex-toolbar .fm-btn:last-child { margin-left: auto; }
 .fm-btn.compact { width: 40px; padding: 0; justify-content: center; }
-.ex-chips-scroll {
-  padding-right: 1.5rem;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent 100%);
-}

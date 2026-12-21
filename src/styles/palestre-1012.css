@@ -3,8 +3,6 @@
 
 /* Catalogo: riga delle palestre e filtro per disponibilità */
 .ex-gym { display: flex; align-items: center; gap: 0.4rem; }
-.ex-gym .ex-chips-scroll { flex: 1; min-width: 0; align-items: center; }
-.ex-gym-label { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; padding-right: 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
 .ex-gym .icon-btn { flex: none; }
 .ex-gym-hint { margin: 0; font-size: 0.85rem; line-height: 1.45; }
 .ex-gym-seg { width: 100%; }

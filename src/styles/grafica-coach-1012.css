@@ -49,8 +49,6 @@
 .conn-group-row.st-check .conn-group-actions { margin-left: calc(8px + 0.65rem); display: flex; gap: 0.4rem; }
 
 /* Catalogo esercizi: le zone vanno a capo; i gruppi (tanti) restano scorrevoli ma sfumano sul bordo, così si capisce che scorrono. */
-.ex-chips-scroll:not(.sub) { flex-wrap: wrap; overflow: visible; }
-.ex-chips-scroll.sub { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 2rem; }
 
 /* Modifica esercizio: recupero in una riga sola (minuti:secondi), approccio come menu. */
 .ex-rest-seg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; margin: 0 0 0.6rem; }
@@ -72,9 +70,9 @@
   .athlete-band .athlete-head .page-head { min-width: 0 !important; }
   .athlete-band .athlete-head .hf-date { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.68rem; }
   .athlete-band h1 { font-size: 1.6rem !important; line-height: 1.15; }
-  .athlete-band .athlete-head-actions { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0.4rem; }
+  .athlete-band .athlete-head-actions { flex-basis: 100%; overflow-x: auto; scrollbar-width: none; gap: 0.4rem; }
   .athlete-band .athlete-head-actions::-webkit-scrollbar { display: none; }
-  .athlete-band .athlete-head-actions .btn { flex: none; min-height: 44px; padding: 0 0.85rem; font-size: 0.88rem; white-space: nowrap; gap: 0.4rem; }
+  .athlete-band .athlete-head-actions .btn { min-height: 44px; padding: 0 0.85rem; font-size: 0.88rem; white-space: nowrap; gap: 0.4rem; }
   .athlete-band .athlete-head-actions .btn svg { width: 18px; height: 18px; }
 }
 /* Sezioni della scheda atleta: sul telefono scorrono, la sfumatura a destra lo fa capire. */

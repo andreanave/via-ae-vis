@@ -2,8 +2,7 @@
 
 /* Seduta: i valori proposti dall'ultima seduta sono suggerimenti (segnaposto tenue, bordo tratteggiato),
    quelli scritti o confermati sono pieni e in grassetto. I numeri stanno al centro della casella. */
-.set-table .set-row .gym-input,
-.set-table .warmup-row .gym-input { text-align: center; padding: 0 0.25rem; font-weight: 600; color: var(--text); }
+.set-table .set-row .gym-input { text-align: center; padding: 0 0.25rem; font-weight: 600; color: var(--text); }
 .set-table .gym-input::placeholder { color: var(--text-2); opacity: 0.6; font-weight: 400; }
 .set-table .set:not(.done) .gym-input:placeholder-shown { border-style: dashed; background: transparent; }
 .set-table .set.next .gym-input:placeholder-shown { border-style: dashed; }
@@ -31,7 +30,6 @@
 .film-cue .film-dot { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #e5484d; color: #fff; }
 .film-cue strong { display: block; font-size: 0.95rem; }
 .film-cue span { display: block; font-size: 0.85rem; color: var(--text-2); }
-.set .film-tag { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 600; color: #e5484d; }
 
 /* Report: evacuazioni e nota rapida «in qualsiasi momento». */
 .ck-anytime { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
@@ -81,15 +79,14 @@
 @media (max-width: 899px) {
   /* Campanella e cerchio stanno sulla riga della data: il titolo scende sotto e ha tutta la larghezza;
      le azioni della pagina (⋯, +) tornano accanto al titolo invece di accavallarsi alla data. */
-  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) > .hf-date { display: flex; align-items: center; min-height: 44px; padding-right: calc(88px + 0.75rem); }
-  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) h1 { padding-right: 0; }
+  .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) > .hf-date { align-items: center; }
   .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)):not(:has(> .hf-date)) h1 { padding-right: calc(88px + 0.75rem); }
   .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) .hf-actions { position: static; height: auto; margin: 0; align-self: center; }
   .content.athlete-content:has(> .home-profile.with-bell:not(.sub)) .hf-band:not(:has(.hf-back)) .hf-title-row { flex-wrap: nowrap; align-items: center; }
 }
 
 /* Coach: storico report a mesi, colonne e righe a scelta, diario giorno per giorno. */
-.report-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+.report-tools { justify-content: space-between; margin-bottom: 0.75rem; }
 .report-tools .seg { margin: 0; }
 .day-diary { display: grid; gap: 0.6rem; margin: 1rem 0; }
 .day-diary-day { border: 1px solid var(--border); border-radius: 14px; padding: 0.7rem 0.85rem; background: var(--surface); }
@@ -122,20 +119,6 @@
 .legend-edit .ios-input { flex: 1; min-width: 0; text-align: left; }
 
 /* Allenamento bonus (Nave 19/12): esercizi e serie scritti dall'atleta, a parte dalla scheda. */
-.bonus-session .bonus-empty { display: flex; gap: 0.75rem; align-items: center; }
-.bonus-session .bonus-empty p { margin: 0; }
-.bonus-session .bonus-empty svg { color: var(--accent); flex: none; }
-.bonus-ex { display: grid; gap: 0.75rem; }
-.bonus-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.bonus-ex-head h2 { margin: 0; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }
-.bonus-table { display: grid; gap: 0.5rem; }
-.bonus-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) var(--tap-gym, 56px); align-items: center; gap: 0.5rem; }
-.bonus-row.head { font-size: 0.75rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
-.bonus-row .gym-input { text-align: center; min-height: 48px; }
-.bonus-row.done .gym-input { color: var(--accent); font-weight: 700; }
-.bonus-ex .add-set { justify-self: start; }
-.bonus-actions { display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr; }
-.bonus-actions .btn { min-height: 52px; justify-content: center; }
 .rc-bonus { justify-self: stretch; width: 100%; min-height: 52px; justify-content: center; border-radius: 18px; }
 .rc-bonus-done { margin: 0; }
 
@@ -204,9 +187,6 @@
 @media (max-width: 899px) {
   .section-title.with-burger .section-title-chev { display: none; }
 }
-@media (max-width: 899px) {
-  .hf-band h1.section-title.with-burger { font-size: clamp(1.45rem, 6.6vw, 1.75rem); }
-}
 
 /* Spunte di «Da fare oggi»: il cerchio pieno resta grande come quello vuoto (il pulsante è più largo per il dito). */
 button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px, transparent 13px); border: 0; color: var(--on-accent); }
@@ -258,10 +238,6 @@ button.today-check.on { background: radial-gradient(circle, var(--accent) 12.5px
 .rt-again-tag { position: absolute; bottom: 18px; display: inline-flex; align-items: center; gap: 3px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.85; }
 .rt-btn svg { margin-right: 4px; vertical-align: -2px; }
 /* Riscaldamento come indicazione del coach (19/12 sera), con il recupero a metà a portata di tocco. */
-.warmup-cue { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.9rem; border-radius: 16px; background: var(--surface-2); flex-wrap: wrap; }
-.warmup-cue-text { display: grid; gap: 0.15rem; flex: 1 1 14rem; min-width: 0; }
-.warmup-cue-text span { color: var(--text-2); font-size: 0.88rem; line-height: 1.35; }
-.warmup-cue .warmup-timer { flex: none; }
 
 /* Allenamento bonus nella schermata della seduta (Nave 19/12 sera): scelta del prossimo esercizio. */
 .gym .bonus-next { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem 0.85rem; align-items: start; padding: 1.1rem; margin-block: 0.75rem; }

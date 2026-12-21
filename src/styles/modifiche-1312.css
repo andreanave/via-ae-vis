@@ -20,8 +20,6 @@
 /* ------------------------------------------------------------------ Anteprima «Dall'ultima visita» con la rotella */
 .since-visit-title, .since-visit-empty { position: relative; }
 .since-visit-gear { margin-left: auto; width: 36px; height: 36px; min-height: 36px; color: var(--text-2); }
-.since-visit-title { display: flex; align-items: center; gap: 0.4rem; }
-.since-visit-empty { display: flex; align-items: center; gap: 0.4rem; }
 .since-visit.tiles ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 @media (min-width: 900px) { .since-visit.tiles ul { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
 .since-visit.tiles li { flex-direction: column; gap: 0.35rem; padding: 0.65rem 0.75rem; border-radius: 14px; background: var(--glass-fill); box-shadow: 0 0 0 1px var(--border); font-size: 0.88rem; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
@@ -96,7 +94,7 @@
 .pe-cycle { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
 .pe-cycle-row { display: flex; align-items: center; gap: 0.5rem; }
 .pe-cycle-n { width: 2.2rem; flex: none; font-weight: 700; color: var(--text-2); }
-.pe-cycle-row .ios-select { flex: 1; min-width: 0; min-height: 40px; padding: 0 0.6rem; border-radius: 10px; background: var(--glass-fill); border: 0; color: var(--text); font: 500 0.95rem var(--font); }
+.pe-cycle-row .ios-select { flex: 1; min-width: 0; min-height: 40px; padding: 0 0.6rem; border-radius: 10px; background: var(--glass-fill); border: 0; font: 500 0.95rem var(--font); }
 .pe-cycle-day { color: var(--text-2); font-size: 0.8rem; min-width: 4.5rem; }
 .pe-cycle-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
 .rep-mode { max-width: 9.5rem; }
@@ -120,7 +118,7 @@
 .fm-pop .fm-back { color: var(--accent); }
 :root[data-theme="dark"] .fm-pop .fm-back { color: var(--text); }
 @media (hover: hover) and (pointer: fine) {
-  .menu-pop button, .profile-pop a, .profile-pop button { min-height: 40px; font-size: 0.95rem; border-radius: 10px; }
+  .menu-pop button { min-height: 40px; font-size: 0.95rem; border-radius: 10px; }
   .menu-pop button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .menu-pop button.danger:hover { background: color-mix(in srgb, var(--ios-red) 10%, transparent); }
   .menu-pop button:hover svg { color: var(--text); }
@@ -146,8 +144,6 @@
 .md-dates .input { width: auto; }
 .meal-diary .seg-scroll { display: flex; gap: 0.35rem; padding: 4px; border-radius: 14px; background: var(--glass-fill); overflow-x: auto; scrollbar-width: none; }
 .md-total { margin: 0; }
-.notes-tab { display: grid; gap: 1rem; }
-@media (min-width: 1100px) { .notes-tab { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 
 /* ------------------------------------------------------------------ Riepilogo */
 .digest-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }

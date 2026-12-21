@@ -1,12 +1,9 @@
 /* Assistente dell'atleta (5/12): home più corta, promemoria integratori, scorrimento orizzontale, pasti dati per fatti. */
 
 /* ------------------------------------------------------------------ Promemoria integratori */
-.supp-card.alert { box-shadow: 0 0 0 2px var(--accent), var(--shadow-float); }
-.supp-lead { margin: 0; font-size: 0.9rem; color: var(--text-2); line-height: 1.45; }
-.supp-card.alert .supp-lead { color: var(--text); }
 .supp-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .supp-list li + li { border-top: 1px solid var(--border); }
-.supp-row { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 56px; }
+.supp-row { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; align-items: center; min-height: 56px; }
 .supp-time { font-size: 0.85rem; color: var(--text-2); }
 .supp-text { display: grid; min-width: 0; }
 .supp-text strong { color: var(--text); font-weight: 600; font-size: 0.97rem; overflow-wrap: anywhere; }
@@ -15,8 +12,6 @@
 .supp-row.taken .supp-text strong { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--border-strong); }
 .supp-done { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; color: #fff; }
 .supp-done svg { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--c-ok); }
-.supp-later { font-size: 0.78rem; color: var(--text-2); }
-.supp-more { justify-self: start; min-height: 40px; padding: 0; }
 
 /* ------------------------------------------------------------------ Adesso (riga compatta) */
 .now-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.85rem; color: var(--text); text-decoration: none; min-height: 76px; }
@@ -26,25 +21,15 @@
 :root[data-theme="dark"] .now-eyebrow { color: var(--text-2); }
 .now-text strong { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
 .now-text small { font-size: 0.82rem; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.now-go { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--surface-2); color: var(--text); }
+.now-go { width: 40px; height: 40px; display: grid; place-items: center; }
 
 /* ------------------------------------------------------------------ Oggi in numeri */
-.today-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding-block: 0.9rem; }
-.today-stats > div { display: grid; align-content: start; gap: 2px; padding-inline: 0.75rem; min-width: 0; }
-.today-stats > div + div { border-left: 1px solid var(--border); }
-.today-stats > div:first-child { padding-left: 0; }
-.today-stats .num, .today-stats .stat-word { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
-.today-stats .stat-word { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.today-stats small { font-size: 0.75rem; color: var(--text-2); }
-.today-stats small .num { font-size: inherit; font-weight: 500; letter-spacing: 0; }
 .stat-bar { height: 4px; margin-top: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .stat-bar span { display: block; height: 100%; background: var(--c-carbs, var(--accent)); border-radius: inherit; }
 
 /* ------------------------------------------------------------------ Scorrimento orizzontale (scorciatoie, giorni, schede) */
 .hf-quick {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 38%); gap: 0.65rem;
-  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1rem; overscroll-behavior-x: contain;
-  margin-inline: -1rem; padding: 0.25rem 1rem 0.6rem; scrollbar-width: none;
+  overflow-x: auto; scroll-padding-inline: 1rem; overscroll-behavior-x: contain; scrollbar-width: none;
 }
 .hf-quick::-webkit-scrollbar { display: none; }
 .hf-q {
@@ -61,9 +46,9 @@
 }
 
 /* Barre orizzontali generiche: seg, sotto-menu e giorni scorrono col dito invece di andare a capo. */
-.subnav, .plan-days, .pe-sessions, .chip-row { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
-.subnav::-webkit-scrollbar, .plan-days::-webkit-scrollbar, .pe-sessions::-webkit-scrollbar, .chip-row::-webkit-scrollbar { display: none; }
-.subnav > *, .plan-days > *, .chip-row > * { scroll-snap-align: start; flex: none; }
+.subnav, .pe-sessions, .chip-row { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.subnav::-webkit-scrollbar, .pe-sessions::-webkit-scrollbar, .chip-row::-webkit-scrollbar { display: none; }
+.subnav > *, .chip-row > * { scroll-snap-align: start; flex: none; }
 
 /* ------------------------------------------------------------------ Griglia del testo */
 /* Testi lunghi: stessa colonna, stessa interlinea, niente parole che sfondano le schede. */
@@ -81,13 +66,10 @@
 .meal-status.warn svg { color: var(--warning, #b7791f); }
 .meal-status .btn.link { padding: 0; min-height: 40px; white-space: nowrap; }
 .meal-foods { margin: 0; }
-.meal-row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.75rem; min-height: 60px; text-align: left; width: 100%; }
-.meal-row .meal-food, .alt-row .meal-food { display: grid; gap: 1px; min-width: 0; }
-.meal-row .meal-food strong, .alt-row .meal-food strong { font-weight: 500; font-size: 0.98rem; }
-.meal-row .meal-food small, .alt-row .meal-food small { font-size: 0.8rem; color: var(--text-2); }
-.meal-row .qty, .alt-row .qty { font-size: 0.9rem; color: var(--text-2); white-space: nowrap; }
-.meal-change { display: inline-flex; align-items: center; gap: 2px; font-size: 0.8rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
-:root[data-theme="dark"] .meal-change { color: var(--text); }
+.alt-row .meal-food { display: grid; gap: 1px; min-width: 0; }
+.alt-row .meal-food strong { font-weight: 500; font-size: 0.98rem; }
+.alt-row .meal-food small { font-size: 0.8rem; color: var(--text-2); }
+.alt-row .qty { font-size: 0.9rem; color: var(--text-2); white-space: nowrap; }
 .alt-row { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 56px; width: 100%; text-align: left; }
 .alt-row .freq-warn { color: var(--warning, #b7791f) !important; }
 .meal-note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.7rem; align-items: start; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
@@ -108,7 +90,7 @@
 .recipe-tile strong { font-weight: 600; font-size: 0.92rem; line-height: 1.25; }
 .recipe-tile small { font-size: 0.78rem; color: var(--text-2); }
 .recipe-time { margin-top: auto; padding-top: 0.35rem; display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--text-2); }
-.recipe-steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.55rem; line-height: 1.5; }
+.recipe-steps { padding-left: 1.3rem; }
 .recipe-sheet .day-macros { margin: 0; }
 .ios-group > .ios-row + .ios-row { box-shadow: inset 0 1px 0 var(--ios-sep); }
 .ios-row > .meal-food { flex: 1; display: grid; gap: 1px; min-width: 0; }
@@ -153,7 +135,6 @@
 }
 .rt-pill .rt-ring { --ring: 4px; -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
 .rt-pill.over { background: #1c3d32; }
-.gym-top .icon-btn { margin-left: 0.25rem; }
 html:has(.rt-card) .gym { padding-top: 205px; }
 html:has(.rt-pill) .gym { padding-top: 40px; }
 .timer-settings input[type="range"] { accent-color: var(--accent); }
@@ -165,8 +146,6 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .tomorrow-card { grid-template-columns: auto minmax(0, 1fr) auto; display: grid; align-items: center; gap: 0.75rem; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .tomorrow-card strong { font-weight: 600; }
 .hf-card-title { margin: 0; font-size: 1rem; font-weight: 600; }
-.rc-chips { display: flex; gap: 0.5rem; margin-inline: -1.1rem; padding: 0.25rem 1.1rem 0.15rem; }
-.rc-chips .chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; }
 .cook-row { align-items: flex-start !important; padding-block: 0.75rem !important; }
 .cook-row .ios-label strong { font-weight: 600; }
 .cook-note { color: var(--text) !important; opacity: 0.75; font-style: italic; }
@@ -183,15 +162,7 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 
 /* Scelta pasti (meal prep e spesa) */
 .mp { display: grid; gap: 0.6rem; }
-.mp-tools { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; }
-.mp-tools .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; min-height: 38px; background: var(--surface); }
-.mp-slot + .mp-slot { box-shadow: inset 0 1px 0 var(--ios-sep); }
 .mp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.55rem 0.75rem 0.55rem 1rem; }
-.mp-title { display: grid; gap: 1px; min-width: 0; padding: 0.2rem 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
-.mp-title:disabled { cursor: default; }
-.mp-title strong { font-weight: 600; font-size: 0.98rem; }
-.mp-title small { font-size: 0.8rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-slot.off .mp-title strong { color: var(--text-2); }
 .mp-edit { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 0.8rem; font-weight: 600; color: var(--accent); }
 .mp-edit .up { transform: rotate(180deg); }
 :root[data-theme="dark"] .mp-edit { color: var(--text); }
@@ -202,7 +173,6 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
   font: 500 0.92rem var(--font); appearance: none; -webkit-appearance: none; text-overflow: ellipsis; }
 .mp-select svg { position: absolute; right: 0.6rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-2); }
 .mp-fixed { min-height: 44px; display: flex; align-items: center; padding: 0 0.75rem; font-size: 0.92rem; color: var(--text-2); }
-.mp-food .stepper-ios input { width: 3.2rem; }
 
 /* Spesa */
 .shop-progress { display: grid; gap: 0.35rem; padding: 0.85rem 1rem; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--shadow-card); font-size: 0.9rem; color: var(--text-2); }
@@ -216,7 +186,7 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .boxes { list-style: none; padding: 0; }
 .box-row { display: grid; gap: 2px; padding: 0.7rem 1rem; }
 .box-row + .box-row { box-shadow: inset 0 1px 0 var(--ios-sep); }
-.box-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.box-head { display: flex; align-items: center; gap: 0.5rem; }
 .box-head strong { font-weight: 600; font-size: 0.95rem; }
 .box-row small { font-size: 0.82rem; color: var(--text-2); line-height: 1.4; }
 .box-row.done { opacity: 0.55; }
@@ -244,8 +214,7 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 }
 :root[data-theme="dark"] .now.hero,
 :root[data-theme="dark"] .hf-band { background: #1f4033; }
-:root[data-theme="dark"] .now.hero h2,
-:root[data-theme="dark"] .now.hero .hero-detail { color: #eef1ec; }
+:root[data-theme="dark"] .now.hero h2 { color: #eef1ec; }
 :root[data-theme="dark"] :is(.hf-band, .athlete-band, .agenda-hero, .now.hero) .btn:not(.ghost) {
   background: #eef1ec; color: #1c3d32; border-color: transparent;
 }
@@ -258,7 +227,6 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .theme-picker-head small { font-weight: 400; color: var(--text-2); font-size: 0.8rem; }
 .theme-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .theme-seg .seg-btn { min-height: 40px; justify-content: center; }
-.theme-picker.side { padding: 0.5rem 0.25rem; }
 .theme-picker.side .theme-picker-head small { display: none; }
 .theme-picker.side .seg-btn { min-height: 34px; font-size: 0.8rem; padding: 0 0.25rem; }
 .menu-list .theme-seg .seg-btn, .theme-seg .seg-btn { min-height: 40px; padding: 0 0.25rem; gap: 0; justify-content: center; white-space: nowrap; font-size: 0.9rem; border-radius: 9px; }
@@ -313,12 +281,12 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .rc-title small { font-size: 0.8rem; font-weight: 500; color: var(--text-2); }
 .rc-programs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
 @media (min-width: 700px) { .rc-programs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.rc-program { width: 100%; display: grid; gap: 0.35rem; padding: 1rem 1.1rem; border: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 96px; }
+.rc-program { width: 100%; display: grid; gap: 0.35rem; padding: 1rem 1.1rem; border: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rc-program:active { transform: scale(0.99); }
 .rc-program-head { display: flex; align-items: center; gap: 0.5rem; }
 .rc-program-head strong { font-size: 1.05rem; }
 .rc-next { margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-.rc-program-ex { color: var(--text-2); font-size: 0.88rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rc-program-ex { color: var(--text-2); font-size: 0.88rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rc-program-meta { font-size: 0.78rem; color: var(--text-2); }
 .rc-log .ios-row { gap: 0.85rem; text-decoration: none; color: inherit; }
 .rc-log-date { flex: none; width: 2.4rem; display: grid; justify-items: center; line-height: 1.05; }
@@ -332,14 +300,11 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .training-home.rc .hf-cards > .rc-resume { padding: 0.9rem 1rem; }
 
 /* ------------------------------------------------ Pasto da spuntare (5/12) */
-.meal-check { display: grid; gap: 0.25rem; }
+.meal-check { display: grid; }
 .meal-check-group .ios-header { display: flex; align-items: baseline; gap: 0.5rem; }
 .meal-check-group .ios-header .qty, .meal-check-hint { margin-left: auto; font-size: 0.75rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-2); }
 .meal-other { width: 100%; gap: 0.6rem; border: 0; background: none; font: inherit; color: var(--accent); text-align: left; cursor: pointer; min-height: 48px; }
 .meal-other > span { flex: 1; font-weight: 500; }
-.meal-free { gap: 0.6rem; min-height: 52px; }
-.meal-free input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--text); padding: 0.6rem 0; outline: none; }
-.meal-free input::placeholder { color: var(--text-2); }
 .alt-row.single { grid-template-columns: minmax(0, 1fr) auto; }
 .meal-check { gap: 0.6rem; }
 :root[data-theme="dark"] .ios-tick:not(.on) { border-color: rgb(235 235 245 / 0.3); }
@@ -354,7 +319,6 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
 .mp-blocked .mp-fixed { display: grid; gap: 0.15rem; }
 .mp-blocked .mp-fixed small { color: var(--muted); font-weight: 400; }
 .mp-blocked .btn { min-height: 44px; white-space: nowrap; }
-.kcal-note { display: block; text-align: center; margin-top: 0.25rem; font-size: 0.8rem; }
 
 /* Revisione 5/12 sera: contrasto delle etichette piccole (almeno 4,5:1; i colori dello swipe ora stanno in ios.css) e aree di tocco da 48 px
    senza ingrandire le icone (l'area attiva si allarga con un ::after trasparente). */

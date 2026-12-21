@@ -39,4 +39,4 @@
 .book .book-filters { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -1rem; padding: 0.15rem 1rem; }
 .book .book-filters::-webkit-scrollbar { display: none; }
 .book .book-filters > * { flex: none; }
-.gym-sheet-form, .sheet .ios-form:has(.gym-eq) { grid-template-columns: minmax(0, 1fr); }
+.sheet .ios-form:has(.gym-eq) { grid-template-columns: minmax(0, 1fr); }

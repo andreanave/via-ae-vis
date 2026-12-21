@@ -12,16 +12,6 @@
 .timeline .done .what > span { text-decoration: line-through; text-decoration-color: var(--border); color: var(--text-2); }
 .timeline .tick { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border); display: grid; place-items: center; flex: none; }
 .timeline .done .tick { border-color: var(--success); color: var(--success); }
-.meal-group { border-top: 1px solid var(--border); }
-.meal-group > button { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 56px; padding: 0.4rem 0;
-  background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.meal-group .qty { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.95rem; white-space: nowrap; }
-.meal-alts { background: var(--surface-2); border-radius: var(--radius-md, 14px); padding: 0.25rem 0.9rem; margin-bottom: 0.9rem; }
-.meal-alts button { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 48px; justify-content: center;
-  padding: 0.5rem 0; border: 0; border-top: 1px solid var(--border); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.meal-alts button:first-child { border-top: 0; }
-.meal-alts button[aria-pressed="true"] { font-weight: 600; }
-.meal-alts .line { display: flex; justify-content: space-between; gap: 1rem; }
 .freq-warn { font-size: 0.82rem; color: var(--warning); }
 .sticky-actions { position: sticky; bottom: 0; display: flex; gap: 0.5rem; padding: 1rem 0 calc(1rem + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--bg) 75%, transparent); }
@@ -39,8 +29,6 @@
 .stat-grid .delta.good { color: var(--success); }
 .timeline > li { min-width: 0; overflow: hidden; }
 .timeline .row { min-width: 0; max-width: 100%; }
-.lift-row .name { flex: 1; min-width: 0; font-size: 0.95rem; }
-@media (max-width: 480px) { .lift-row .spark { display: none; } }
 
 /* Colonna unica che non si allarga oltre lo schermo per una riga lunga senza a capo. */
 .stack { grid-template-columns: minmax(0, 1fr); }
@@ -48,8 +36,6 @@
 .with-tabs .sticky-actions { bottom: calc(4.4rem + env(safe-area-inset-bottom)); padding-bottom: 0.75rem; }
 .chart-grid { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1000px) { .chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.period-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.period-bar .seg-btn { min-height: 44px; padding: 0 0.8rem; }
 
 /* Sostituzione di un alimento nel pasto */
 .substitute { display: grid; gap: 0.75rem; padding: 0.75rem 0.9rem; margin-bottom: 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-md, 14px); background: var(--surface); }
@@ -63,7 +49,6 @@
 .sub-list button[disabled] { cursor: default; opacity: 0.55; }
 .sub-list .swap-off { font-size: 0.8rem; color: var(--danger, #b4322f); }
 .sub-list .freq-warn { font-size: 0.8rem; color: var(--warning); }
-.meal-alts .sub-open { color: var(--accent); font-weight: 500; }
 .day-macros .recalc { grid-column: 1 / -1; font-size: 0.8rem; color: var(--text-2); }
 .diary-day h3 { margin: 1rem 0 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
 .sub-adjust { display: grid; gap: 0.35rem; padding: 0 0 0.75rem; }

@@ -28,9 +28,8 @@
 .menu-pop.tab-peek button[aria-current="page"] svg { color: var(--accent); }
 
 /* ------------------------------------------------ Menu con tutte le sezioni (cerchio in alto) */
-.menu-sections { display: grid; gap: 1rem; }
 .menu-section { display: grid; gap: 0.35rem; }
-.menu-section + .menu-section, .menu-sections + .menu-section { margin-top: 0.25rem; }
+.menu-section + .menu-section { margin-top: 0.25rem; }
 .menu-section h3 { margin: 0; padding: 0 0.25rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
 .menu-section .menu-list a[aria-current="page"] { color: var(--accent); font-weight: 600; }
 .menu-section .menu-list a[aria-current="page"] svg { color: var(--accent); }
@@ -87,12 +86,3 @@
 .rc-day .rc-ok { margin-right: 1px; }
 
 /* ------------------------------------------------ Ricerca in cima al menu */
-.menu-search { position: relative; display: block; margin-bottom: 1rem; }
-.menu-search svg { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
-.menu-search .input { width: 100%; min-height: 48px; padding-left: 2.6rem; border-radius: 12px; }
-.menu-results { display: grid; gap: 1rem; }
-.menu-note { margin: 0; padding: 0.25rem; font-size: 0.9rem; }
-.plan-hits a { display: flex; align-items: center; gap: 0.75rem; }
-.plan-hits a > span { flex: 1; min-width: 0; }
-.plan-hit-qty { white-space: nowrap; color: var(--accent); }
-.plan-hits a > svg { width: 16px; height: 16px; color: var(--text-2); flex: none; }

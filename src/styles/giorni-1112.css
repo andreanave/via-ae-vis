@@ -16,7 +16,6 @@
 .day-sheet-seg .seg-btn { min-height: 44px; padding: 0 1.25rem; }
 .day-sheet-seg .seg-btn[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
 .day-sheet-q { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--text-2); }
-.day-sheet-preview { display: grid; gap: 0.5rem; }
 .day-sheet-note { margin: 0; padding: 0.75rem 0.9rem; border-radius: 14px; background: var(--surface-2); white-space: pre-wrap; }
 .training-days .ios-row[aria-pressed] { min-height: 56px; }
 /* Nel pannello "oggi" non è pieno: pieno = giorno scelto. */

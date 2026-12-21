@@ -14,7 +14,7 @@ h1, h2, .hf-band h1 { letter-spacing: -0.025em; }
 .hf-band h1 { font-weight: 700; }
 
 /* ------------------------------------------------------------------ Elenchi raggruppati */
-.ios-group { list-style: none; margin: 0; padding: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); overflow: hidden; }
+.ios-group { list-style: none; margin: 0; padding: 0; overflow: hidden; }
 .ios-group > li { position: relative; }
 .ios-group > li + li::before { content: ""; position: absolute; top: 0; left: 1rem; right: 0; height: 1px; background: var(--ios-sep); transform: scaleY(0.6); }
 .ios-row {
@@ -57,8 +57,7 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 .ios-form > .ios-group { margin-bottom: 0.5rem; }
 .ios-form > .btn.block { margin-top: 0.75rem; }
 .ios-search {
-  display: flex; align-items: center; gap: 0.45rem; min-height: 40px; padding: 0 0.7rem; border-radius: 11px;
-  background: var(--ios-fill); color: var(--text-2);
+  display: flex; align-items: center; gap: 0.45rem; padding: 0 0.7rem; color: var(--text-2);
 }
 .ios-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 1rem; }
 .ios-back { display: inline-flex; align-items: center; gap: 0.1rem; min-height: 40px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 1rem; cursor: pointer; }
@@ -85,23 +84,21 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 
 /* ------------------------------------------------------------------ Menu a comparsa */
 .menu-pop {
-  position: fixed; z-index: 90; display: grid; padding: 6px; border-radius: 14px;
+  position: fixed; z-index: 90; display: grid;
   background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
-  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 10px 40px -8px rgb(0 0 0 / 0.3);
   animation: menu-in 200ms var(--spring) both;
 }
 @keyframes menu-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
 .menu-pop button {
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; padding: 0.4rem 0.75rem;
-  border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 1rem; text-align: left; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
 .menu-pop button:hover, .menu-pop button:focus-visible { background: var(--ios-fill); outline: none; }
 .menu-pop button:disabled { opacity: 0.35; cursor: default; background: none; }
 .menu-pop button.danger { color: var(--ios-red); }
 .menu-text { display: grid; gap: 0.05rem; }
 .menu-text small { font-size: 0.78rem; color: var(--text-2); }
-.menu-pop hr { height: 6px; margin: 4px -6px; border: 0; background: rgb(0 0 0 / 0.06); }
-:root[data-theme="dark"] .menu-pop hr { background: rgb(0 0 0 / 0.3); }
+.menu-pop hr { border: 0; }
 @media (prefers-reduced-motion: reduce) { .menu-pop { animation: none; } }
 .icon-btn.on-band { color: var(--on-accent); background: color-mix(in srgb, var(--on-accent) 14%, transparent); border-radius: 50%; }
 .icon-btn.on-band:hover { background: color-mix(in srgb, var(--on-accent) 22%, transparent); box-shadow: none; }
@@ -114,8 +111,7 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 .swipe-act.danger { background: #b3261e; }
 .swipe-act.neutral { background: #5d5d62; }
 .swipe-act.accent { background: var(--accent); color: var(--on-accent); }
-.swipe-front { position: relative; background: var(--surface); transition: transform 300ms var(--spring); touch-action: pan-y; }
-.swipe-front.dragging { transition: none; }
+.swipe-front { position: relative; background: var(--surface); touch-action: pan-y; }
 
 
 /* ------------------------------------------------------------------ Creatore di schede */
@@ -135,9 +131,9 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 .pe-day { aspect-ratio: 1; max-height: 46px; border: 0; border-radius: 50%; background: var(--ios-fill); color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 160ms, color 160ms, transform 120ms var(--spring); }
 .pe-day:active { transform: scale(0.92); }
 .pe-day[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-.pe-sessions { margin: 0.5rem -1.25rem 0; overflow-x: auto; scrollbar-width: none; }
+.pe-sessions { overflow-x: auto; scrollbar-width: none; }
 .pe-sessions::-webkit-scrollbar { display: none; }
-.pe-session-tabs { display: flex; gap: 0.5rem; padding: 0.25rem 1.25rem; width: max-content; }
+.pe-session-tabs { display: flex; gap: 0.5rem; width: max-content; }
 .pe-session-tab {
   display: inline-flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 0.9rem 0 0.4rem; border: 0; border-radius: 14px;
   background: var(--surface); box-shadow: var(--shadow-btn); color: var(--text); font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; white-space: nowrap;
@@ -165,7 +161,7 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 .pe-item.link-next > .swipe-row { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
 .pe-item.linked .pe-row::before, .pe-item.link-next .pe-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c-fat); }
 .pe-row { position: relative; display: flex; align-items: center; gap: 0.15rem; padding: 0.35rem 0.25rem 0.35rem 0.1rem; }
-.pe-grip { width: 36px; height: 48px; flex: none; display: grid; place-items: center; border: 0; background: none; color: rgb(60 60 67 / 0.35); cursor: grab; touch-action: none; border-radius: 10px; }
+.pe-grip { height: 48px; flex: none; display: grid; place-items: center; border: 0; background: none; color: rgb(60 60 67 / 0.35); cursor: grab; touch-action: none; border-radius: 10px; }
 .pe-grip:active { cursor: grabbing; color: var(--text); }
 :root[data-theme="dark"] .pe-grip { color: rgb(235 235 245 / 0.35); }
 .pe-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.7rem; min-height: 56px; padding: 0.35rem 0.25rem; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
@@ -206,11 +202,11 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
 .set-n { width: 22px; flex: none; color: var(--text-2); font-weight: 600; }
 .ios-cell { width: 3.5rem; flex: none; padding: 0.45rem 0.4rem; border-radius: 8px; background: var(--ios-fill); font-size: 0.92rem; }
 .ios-cell.grow { flex: 1; width: auto; }
-.picker { display: grid; gap: 0.75rem; padding-bottom: 5.5rem; }
+.picker { display: grid; gap: 0.75rem; }
 .picker .ios-group { max-height: none; }
 .picker-bar {
-  position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 -1.25rem -1.5rem; padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--ios-sep);
+  position: sticky; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 -1.25rem -1.5rem; padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--ios-sep);
 }
 @media (min-width: 900px) {
   .pe-sessions { margin-left: 0; margin-right: 0; }

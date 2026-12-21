@@ -53,7 +53,6 @@
 /* ------------------------------------------------------------------ Integratori: prodotto e codice sconto (10/12) */
 .supp-sheet .supp-head:has(> .alt-info) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 0.25rem; }
 .supp-sheet .supp-head > .alt-info { margin: -0.6rem -0.6rem 0 0; }
-.supp-sheet .supp-head:has(> .alt-info) > .supp-flip { grid-column: 1 / -1; justify-self: start; }
 /* "Cambia solo un alimento": riga senza spunta, nome a sinistra e grammi a destra. */
 .alt-row.part-row { grid-template-columns: minmax(0, 1fr) auto auto; }
 .supp-code {

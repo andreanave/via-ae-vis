@@ -35,16 +35,11 @@
 
 /* Catalogo esercizi */
 .ex-tools { display: grid; gap: 0.6rem; }
-.ex-chips-scroll { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding: 0.1rem 0; -webkit-overflow-scrolling: touch; }
-.ex-chips-scroll::-webkit-scrollbar { display: none; }
-.ex-chips-scroll .chip { flex: none; min-height: 40px; font-size: 0.88rem; white-space: nowrap; }
-.ex-chips-scroll .chip[aria-pressed="true"], .ex-form .ios-chips .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: none; }
-.ex-chips-scroll .chip[aria-pressed="true"] .muted { color: inherit; opacity: 0.75; }
-.ex-chips-scroll.sub .chip, .ios-chips.sub .chip { min-height: 36px; font-size: 0.84rem; }
-.ex-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ex-form .ios-chips .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: none; }
+.ios-chips.sub .chip { min-height: 36px; font-size: 0.84rem; }
+.ex-toolbar { justify-content: space-between; }
 .ex-toolbar .seg { width: auto; }
 .ex-toolbar .btn.on { color: var(--accent); }
-.ex-more { display: grid; gap: 0.5rem; }
 .ex-count { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.85rem; }
 .ex-section .ios-header .num { color: var(--text-2); font-weight: 400; }
 .ex-line .ios-label { white-space: normal; }

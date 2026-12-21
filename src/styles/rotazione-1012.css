@@ -1,5 +1,4 @@
 /* Ordine delle sedute con una seduta ripetuta (scheda di Toty, 10/12). */
-.pe-rotation { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .pe-rot { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 0.75rem; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.9rem; }
 .pe-rot small { color: var(--text-muted, var(--muted)); font-variant-numeric: tabular-nums; text-transform: capitalize; }

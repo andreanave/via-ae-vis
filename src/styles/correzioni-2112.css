@@ -35,7 +35,7 @@
 .wk-sessions { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
 .wk-sessions li { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.55rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
 .wk-sess-day { font-size: 0.8rem; color: var(--text-2); text-transform: capitalize; }
-.wk-sess-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-sess-name { font-weight: 600; text-overflow: ellipsis; }
 .wk-sessions svg { color: var(--accent); }
 .wk-summary { display: grid; gap: 1.25rem; }
 .wk-sum-group { display: grid; gap: 0.5rem; }

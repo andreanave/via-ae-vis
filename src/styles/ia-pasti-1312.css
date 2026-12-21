@@ -37,7 +37,7 @@
 .offplan-q .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .offplan-q .chip { min-height: 44px; }
 
-.offplan-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.5rem; }
+.offplan-item { display: grid; align-items: center; gap: 0.5rem; }
 .offplan-item .meal-food { min-width: 0; display: grid; gap: 2px; }
 .offplan-item .meal-food small { overflow-wrap: anywhere; }
 .offplan-num { display: inline-flex; align-items: center; gap: 0.25rem; }

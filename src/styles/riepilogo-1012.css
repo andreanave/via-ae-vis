@@ -31,14 +31,14 @@
 .recap-card header h2 { margin: 0; font-size: 1.45rem; letter-spacing: -0.01em; text-transform: uppercase; }
 .recap-card header p { margin: 0.15rem 0 0; text-transform: none; }
 .recap-card header p::first-letter { text-transform: uppercase; }
-.recap-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0.75rem; margin: 0; }
+.recap-stats { display: grid; margin: 0; }
 .recap-stats > div { display: flex; flex-direction: column-reverse; gap: 0.15rem; min-width: 0; }
 .recap-stats dt { display: flex; flex-direction: column; gap: 0.5rem; color: var(--text-2); font-size: 0.85rem; }
 .recap-stats dd { margin: 0; font-size: 1.6rem; font-weight: 700; font-family: var(--font-mono); letter-spacing: -0.03em; }
 .recap-stats dd small { font-size: 1rem; font-weight: 600; }
 /* L'icona sta sopra il numero (dt è sotto nel flusso ma l'icona va in testa). */
 .recap-stats > div { position: relative; padding-top: 2.75rem; }
-.recap-ic { position: absolute; top: 0; left: 0; width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center;
+.recap-ic { position: absolute; top: 0; width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center;
   background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
 .recap-stats > div:nth-child(2) .recap-ic { background: var(--warning-bg); color: var(--warning); }
 .recap-stats > div:nth-child(3) .recap-ic { background: var(--danger-bg); color: var(--danger); }

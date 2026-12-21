@@ -1,15 +1,14 @@
 /* Seduta 7/12 (spunti da Rep Count): swipe per segnare la serie, serie aggiunte, orari, timer ridotto con scorciatoie. */
 
 /* Swipe verso destra sulla riga della serie = Fatto. */
-.set-swipe { position: relative; overflow: hidden; border-radius: 12px; }
+.set-swipe { position: relative; overflow: hidden; }
 .set-swipe-under {
-  position: absolute; inset: 0; display: flex; align-items: center; gap: 0.5rem; padding-left: 1rem;
-  background: var(--accent); color: var(--on-accent); font: 600 0.95rem var(--font); transition: opacity 120ms;
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 0.5rem;
+  background: var(--accent); font: 600 0.95rem var(--font);
 }
-.set-swipe.is-done .set-swipe-under { background: #5d5d62; color: #fff; }
+.set-swipe.is-done .set-swipe-under { background: #5d5d62; }
 .set-swipe.armed .set-swipe-under svg { transform: scale(1.15); }
-.set-swipe-front { position: relative; background: var(--surface); transition: transform 280ms var(--spring); touch-action: pan-y; }
-.set-swipe-front.dragging { transition: none; }
+.set-swipe-front { position: relative; background: var(--surface); touch-action: pan-y; }
 .gym .set-swipe-front { background: var(--bg); }
 .gym-block .set-swipe-front, .gym-ex .set-swipe-front { background: inherit; }
 
@@ -56,11 +55,11 @@
 /* Registro di una seduta fatta (Nave 8/12): riepilogo su una pagina, numeri correggibili al tocco. */
 .wlog .hf-cards { gap: 0.6rem; }
 .wlog-card { display: grid; gap: 0.5rem; }
-.wlog-head { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; }
-.wlog-head div { display: grid; gap: 2px; min-width: 3.5rem; }
+.wlog-head { flex-wrap: wrap; margin: 0; }
+.wlog-head div { display: grid; gap: 2px; }
 .wlog-head dt { font-size: 0.75rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
 .wlog-head dd { margin: 0; font-weight: 600; }
-.wlog-time { font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 0; border-bottom: 1px dashed var(--border-strong); padding: 0; min-height: 36px; width: 6.5rem; }
+.wlog-time { font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 0; border-bottom: 1px dashed var(--border-strong); padding: 0; min-height: 36px; }
 .wlog-note, .wlog-exnote { margin: 0; font-size: 0.9rem; }
 .wlog-status { font-size: 0.75rem; min-height: 1em; }
 .wlog-ex { display: grid; gap: 0.25rem; padding-block: 0.75rem; }

@@ -63,7 +63,6 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 @media (hover: hover) and (pointer: fine) {
   :is(.athlete-filters, .chips, .ios-chips, .pv-chips, .method-chips):is(*, .athlete-list *, .excat *) { flex-wrap: wrap; overflow: visible; }
   /* vetro.css forza lo scorrimento con !important: qui serve altrettanto. */
-  .ex-chips-scroll, .ex-chips-scroll:not(.sub) { flex-wrap: wrap !important; overflow: visible !important; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
 }
 
 /* ------------------------------------------------ Console del coach da PC */
