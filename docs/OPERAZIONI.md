@@ -26,7 +26,7 @@ VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=<chiav
 | `deploy.yml` | push su `main` | test, build con `PAGES_BASE=/<nome repository>/`, GitHub Pages |
 | `database.yml` | cambia `supabase/migrations/**` | test, poi `supabase db push` |
 | `functions.yml` | cambia `supabase/functions/**` | pubblica le functions, crea le chiavi VAPID se mancano, collega il bot |
-| `seed.yml` | cambia `supabase/seed/**` | carica i dati di prova |
+| `seed.yml` | cambia `supabase/seed/**` o il workflow stesso | carica i dati di prova sul progetto scritto nel file (non segue `SUPABASE_PROJECT_REF`) |
 | `solo-documenti.yml` | PR verso `ai/review` | accetta solo documenti |
 
 Tutti tranne CI usano l'ambiente GitHub `produzione`, che accetta solo `main`. Si rilanciano a mano da **Actions › Run workflow**.

@@ -125,8 +125,10 @@ export OLD_DB_URL='<stringa del vecchio>' NEW_DB_URL='<stringa del nuovo>'
 
 ### Dove sta l'indirizzo del progetto (dalla PR 250)
 
-- Workflow `database.yml`, `functions.yml`, `seed.yml`: variabile GitHub `SUPABASE_PROJECT_REF`
+- Workflow `database.yml` e `functions.yml`: variabile GitHub `SUPABASE_PROJECT_REF`
   (Settings › Secrets and variables › Actions › Variables). Se manca, vale il progetto di origine.
+- `seed.yml` (dati di prova): indirizzo di origine **scritto fisso**, la variabile non lo sposta. Ogni modifica a quel file su `main`
+  lo fa partire: correggerlo solo quando si vogliono davvero ricaricare i dati di prova, oppure toglierlo.
 - Lavori programmati: tabella `public.service_config`, riga `project_url`, riscritta da `database.yml` a ogni giro.
 - App: `src/config/supabase.js`. CLI: `supabase/config.toml`.
 
@@ -218,7 +220,8 @@ Una sola PR. Punti con l'indirizzo del progetto (elenco aggiornato: `grep -rn "<
 
 - `src/config/supabase.js`: indirizzo e chiave `publishable`;
 - `supabase/config.toml`: `project_id`;
-- `.github/workflows/database.yml`, `functions.yml`, `seed.yml`: solo il valore di riserva accanto a `SUPABASE_PROJECT_REF`;
+- `.github/workflows/database.yml` e `functions.yml`: solo il valore di riserva accanto a `SUPABASE_PROJECT_REF`;
+- `.github/workflows/seed.yml`: eliminarlo in questa PR. Se lo si modifica, all'unione carica i dati di prova sul progetto scritto dentro;
 - `supabase/functions/google/index.ts`: valore di riserva;
 - **non** modificare le migrazioni già applicate: se ne aggiunge una nuova.
 
