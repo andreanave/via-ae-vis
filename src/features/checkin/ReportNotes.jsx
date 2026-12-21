@@ -84,8 +84,8 @@ const when = iso => new Date(iso).toLocaleString("it-IT", { day: "numeric", mont
 // Foglio di una casella del report (settimana × voce), come un commento di Excel o Word (Nave 20/12):
 // due strade chiare. «Nota per me»: appunto privato, triangolino giallo sulla casella.
 // «Post all'atleta»: va in chat come riquadro, con il suo filo di risposte che resta qui e sulla casella (numero verde).
-export function CellSheetBody({ weekEnd, fieldKey, value, note, onSaveNote, comments = [], athleteId, names = {}, readOnly, userId, athleteName = "", onChanged }) {
-  const f = FIELD_BY_KEY[fieldKey];
+export function CellSheetBody({ weekEnd, fieldKey, value, note, onSaveNote, comments = [], athleteId, names = {}, readOnly, userId, athleteName = "", onChanged, details = null, label }) {
+  const f = label ? { label } : FIELD_BY_KEY[fieldKey];
   const roots = comments.filter(c => !c.reply_to);
   const repliesOf = id => comments.filter(c => c.reply_to === id);
   const who = id => (id === athleteId ? names[id] || "Atleta" : id === userId ? "Tu" : names[id] || "Coach");
@@ -114,6 +114,7 @@ export function CellSheetBody({ weekEnd, fieldKey, value, note, onSaveNote, comm
         <span className="eyebrow">{f?.label || "Settimana"} · settimana fino al {formatDay(weekEnd)}</span>
         {value && <strong className="num">{value}</strong>}
       </div>
+      {details}
       <div className="seg rn-mode" role="tablist" aria-label="Cosa vuoi scrivere">
         <button type="button" role="tab" className="seg-btn" aria-selected={mode === "note"} aria-pressed={mode === "note"} onClick={() => setMode("note")}>
           <StickyNote size={16} strokeWidth={2} aria-hidden="true" />Nota per me{note ? <span className="rn-flag inline" aria-label="(scritta)" /> : null}
