@@ -10,7 +10,7 @@ const num = v => Number(String(v).replace(",", "."));
 export default function CookingLogSheet({ open, onClose, initial, onSave, onDelete, busy, error, foods = [] }) {
   const [f, setF] = useState(null);
   useEffect(() => {
-    if (open) setF({ food_name: "", raw_g: "", cooked_g: "", cooked_on: todayIso(), portions: 1, method: null, notes: "", ...initial,
+    if (open) setF({ food_name: "", cooked_on: todayIso(), portions: 1, method: null, notes: "", ...initial,
       raw_g: initial?.raw_g ? String(initial.raw_g).replace(".", ",") : "", cooked_g: initial?.cooked_g ? String(initial.cooked_g).replace(".", ",") : "" });
   }, [open, initial]);
   if (!f) return null;
