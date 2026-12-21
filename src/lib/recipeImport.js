@@ -3,6 +3,7 @@
 import { supabase } from "./supabase.js";
 import { searchFoods } from "./foodApi.js";
 import { matchFood } from "./foodMatch.js";
+import { extractPdfPages } from "./fiber/pdfLines.js";
 import { parseRecipeText, splitRecipes } from "../../supabase/functions/_shared/recipeText.js";
 
 export { parseRecipeText };
@@ -12,7 +13,6 @@ export { parseRecipeText };
  * Se non trova le intestazioni "Ingredienti", prova a leggere tutto il PDF come una sola ricetta.
  */
 export async function recipesFromPdf(file) {
-  const { extractPdfPages } = await import("./fiber/pdfLines.js");
   const { pages, totalPages } = await extractPdfPages(file, { maxPages: 200, notPdf: "Scegli un file PDF." });
   const words = pages.reduce((n, p) => n + p.lines.join(" ").length, 0);
   if (words < 40) throw new Error("Questo PDF non ha testo selezionabile (è una scansione o sono foto): per ora si leggono solo PDF con il testo.");
