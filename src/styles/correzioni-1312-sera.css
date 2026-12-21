@@ -43,3 +43,8 @@ html.inner-scroll.sheet-open .shell { overflow: hidden; }
 /* ------------------------------------------------ Scheda: RIR serie per serie */
 .rir-split { min-height: 0; padding-top: 0.45rem; padding-bottom: 0.55rem; font-size: 0.82rem; line-height: 1.45; }
 html.inner-scroll .shell > * { flex-shrink: 0; }
+
+/* RIR per serie nell'editor: etichetta staccata dalla casella, a capo quando le serie sono tante (21/12). */
+.rir-cells-list { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem 0.9rem; }
+.rir-cell { display: inline-flex; align-items: center; gap: 0.4rem; }
+.rir-cell small { color: var(--muted); }

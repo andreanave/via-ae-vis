@@ -32,7 +32,9 @@ export default function FieldInput({ field, value, onChange, id, invalid, descri
           aria-labelledby={`${id}-label`} aria-describedby={describedBy} aria-invalid={invalid || undefined}
           aria-valuetext={set ? `${value} su ${field.max}` : "non indicato"}
           onChange={e => onChange(Number(e.target.value))}
-          onClick={e => { if (!set) onChange(Number(e.target.value)); }} />
+          onClick={e => { if (!set) onChange(Number(e.target.value)); }}
+          // Sul telefono il tocco sul punto di mezzo (dove sta già il cursore) non genera né change né click.
+          onPointerUp={e => { if (!set && !readOnly) onChange(Number(e.currentTarget.value)); }} />
         <div className="scale-ends muted"><span>{field.min} · {field.lowLabel}</span><span>{field.max} · {field.highLabel}</span></div>
         {set && !readOnly && <button type="button" className="btn link scale-clear" onClick={() => onChange("")}>Togli la risposta</button>}
       </div>
