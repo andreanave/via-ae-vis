@@ -10,11 +10,10 @@
 .plan-when .seg-btn { min-height: 44px; }
 
 /* Prossimi giorni: la spunta sta nella riga della seduta, non sopra "OGGI". */
-.rc-day .rc-ok { position: static; display: inline-block; vertical-align: -1px; margin-right: 2px; }
-.rc-day-what { display: inline-flex; align-items: center; justify-content: center; gap: 1px; }
+.rc-day .rc-ok { position: static; display: inline-block; vertical-align: -1px; }
+.rc-day-what { align-items: center; justify-content: center; gap: 1px; }
 
 /* Meal prep: il pulsante in fondo alla lista, non più sopra le ultime righe. */
-.end-actions { position: static !important; background: none !important; padding: 1rem 0 0 !important; }
 
 /* Contenitori: "congela" e "mangiato" come etichette in riga, con l'icona accanto al testo. */
 .box-head .badge { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px;

@@ -1,14 +1,6 @@
 /* Prove su iPhone del 5/12 sera (Report, Andamento, seduta, allenamento, nutrizione). */
-.day-moment { display: block; padding: 1.1rem 0.25rem 0.1rem; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
-.day-fields > li:first-child .day-moment { padding-top: 0.25rem; }
-.day-fields > li:has(.day-moment)::before { display: none; }
-.day-missing { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 48px; padding: 0.6rem 0.85rem; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.day-missing .num { flex: none; font-weight: 700; color: var(--accent); }
-.day-missing > span:nth-child(2) { flex: 1; min-width: 0; font-size: 0.9rem; }
-.day-missing svg { flex: none; color: var(--accent); }
 
 /* Valori della settimana */
-.week-values .wv-nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .wv-item { display: grid; gap: 0.35rem; }
 .wv-card { display: grid; gap: 0.35rem; padding: 0.95rem 1rem 0.85rem; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
 .wv-head { display: flex; align-items: baseline; gap: 0.75rem; }
@@ -28,15 +20,7 @@
 .pv-range { display: flex; gap: 0.75rem; flex-wrap: wrap; width: 100%; }
 .pv-range label { display: grid; gap: 0.25rem; flex: 1; min-width: 140px; font-size: 0.8rem; color: var(--text-2); }
 .pv-range select { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.95rem; padding: 0 0.6rem; text-transform: capitalize; }
-.pv-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1rem; }
-@media (min-width: 700px) { .pv-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.pv-summary > div { display: grid; gap: 2px; }
-.pv-summary small { font-size: 0.75rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
-.pv-summary strong { font-size: 1.3rem; letter-spacing: -0.02em; }
-.pv-summary .muted { font-size: 0.78rem; }
-.period-bar { flex-wrap: wrap; }
 .hf-band .icon-btn.on-band:disabled { opacity: 0.35; }
-.pv-summary + * { margin-top: 0; }
 .week-values > .wv-item:first-of-type > .ios-header { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
 :root[data-theme="dark"] .week-values > .wv-item:first-of-type > .ios-header { color: #eef1ec; }
 
@@ -68,11 +52,10 @@ div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr);
 .rc-day { position: relative; display: grid; justify-items: center; gap: 1px; padding: 0.5rem 0.1rem 0.55rem; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
 .rc-day-dow { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; color: var(--text-2); }
 .rc-day-n { font-size: 1rem; font-weight: 700; }
-.rc-day-what { font-size: 0.8rem !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.68rem; font-weight: 600; color: var(--accent); padding: 0 2px; }
+.rc-day-what { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--accent); padding: 0 2px; }
 .rc-day.is-rest .rc-day-what, .rc-day.is-skipped .rc-day-what { color: var(--text-2); font-weight: 500; }
 .rc-day.is-rest { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
-.rc-days > .rc-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.rc-day .rc-ok { position: absolute; top: 4px; right: 4px; color: var(--accent); }
+.rc-day .rc-ok { top: 4px; right: 4px; color: var(--accent); }
 :root[data-theme="dark"] .rc-day-what { color: #a9c7b6; }
 
 /* Nutrizione: macro compatte e allineate, giorno di oggi, prossimo pasto */
@@ -94,11 +77,10 @@ div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr);
 .kc-col.fat svg, .kc-col.fat .kc-bar > span { color: var(--c-fat); background-color: var(--c-fat); }
 .kc-col svg { background: none !important; flex: none; }
 .kc-note { font-size: 0.75rem; }
-.plan-today-type { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.75rem 1rem; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.plan-today-type { display: flex; gap: 0.75rem; width: 100%; padding: 0.75rem 1rem; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .plan-today-type .ios-label { flex: 1; min-width: 0; display: grid; }
 .plan-today-type .ios-label small { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-2); }
 .plan-today-type .ios-label strong { font-size: 1.05rem; }
-.plan-today-why { display: none; }
 .plan-today-type:disabled { cursor: default; }
 .plan-meal.next { box-shadow: inset 0 0 0 1.5px var(--accent), var(--shadow-card); }
 .plan-next { background: var(--accent); color: var(--on-accent); }
@@ -130,10 +112,6 @@ input.supp-time { width: 6.75rem; min-height: 40px; border: 1px solid var(--bord
 
 /* Frutta e verdura di stagione */
 .produce { display: grid; gap: 0.5rem; }
-.produce-current { border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); gap: 0.6rem; }
-.produce-quick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.produce-quick .chip { min-height: 40px; font-size: 0.88rem; }
-.produce-quick .chip.more { border-style: dashed; color: var(--text-2); }
 .produce-sheet .seg { overflow-x: auto; }
 .produce-list .ios-row { width: 100%; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .produce-list .ios-row .ios-label { flex: 1; }

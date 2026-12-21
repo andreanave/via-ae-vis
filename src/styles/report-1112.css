@@ -3,8 +3,6 @@
 
 /* La lista delle voci sta dentro la card «Oggi»: niente seconda card annidata (vetro.css la ridisegnava). */
 .day-report .ios-group.day-fields { background: none; box-shadow: none; border: 0; border-radius: 0; margin: 0 -0.25rem; }
-.day-report .day-moment { padding: 1.25rem 0.25rem 0; font-size: 1.15rem; }
-.day-report .day-fields > li:first-child .day-moment { padding-top: 0.15rem; }
 .day-report .day-group { padding: 0.75rem 0.25rem 0.2rem; }
 .day-report .day-field { min-height: 56px; }
 .day-report .day-field-label { text-wrap: pretty; }
@@ -12,15 +10,6 @@
 .day-report .day-field-value { font-size: 1rem; }
 
 /* «Mancano 7 · inizia da …»: numero in un cerchio, testo su due righe che non si spezza male. */
-.day-missing.v2 { display: flex; align-items: center; gap: 0.8rem; min-height: 64px; padding: 0.65rem 0.9rem 0.65rem 0.7rem; border-radius: 18px;
-  background: var(--glass-fill); box-shadow: var(--glass-edge); color: var(--text); text-align: left; }
-.day-missing.v2 .day-missing-count { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--accent); color: var(--on-accent, #fff); font-size: 1.05rem; font-weight: 700; }
-:root[data-theme="dark"] .day-missing.v2 .day-missing-count { background: #2f5d4b; color: #f4f3ef; }
-.day-missing.v2 .day-missing-text { flex: 1; min-width: 0; display: grid; gap: 1px; font-size: 1rem; }
-.day-missing.v2 .day-missing-text small { font-size: 0.78rem; color: var(--text-2); }
-.day-missing.v2 .day-missing-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
-.day-missing.v2 svg { color: var(--text-2); }
 
 /* Foglio della voce: il valore grande al centro, unità accanto, − e + ai lati quando ci sono. */
 .day-field-sheet .qfield { border-top: 0; padding: 0; }

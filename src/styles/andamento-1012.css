@@ -11,7 +11,7 @@
 .pv-filter-label { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
 .pv-seg { display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
 .pv-seg::-webkit-scrollbar { display: none; }
-.pv-seg .seg-btn { flex: 1 0 auto; min-height: 44px; padding: 0 0.75rem; white-space: nowrap; }
+.pv-seg .seg-btn { min-height: 44px; white-space: nowrap; }
 .pv-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .pv-chip { min-height: 44px; padding: 0 0.95rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
   color: var(--text-2); font: 500 0.9rem var(--font); cursor: pointer; transition: background var(--ease), color var(--ease), border-color var(--ease); }

@@ -4,30 +4,23 @@
 
 .chat-v3 {
   --bubble-mine: #d8f0e1;
-  --bubble-mine-text: #10231b;
-  --bubble-other: #fff;
-  --bubble-other-text: var(--text);
-  --chat-wall: #efeae2;
   --chat-wall-dot: rgba(28, 61, 50, 0.07);
   --tick-read: #2f8fd6;
 }
 :root[data-theme="dark"] .chat-v3 {
-  --bubble-mine: #1f4a3b; --bubble-mine-text: #eef3ef; --bubble-other: #252826; --bubble-other-text: #eeede9;
-  --chat-wall: #0f1211; --chat-wall-dot: rgba(255, 255, 255, 0.04); --tick-read: #53bdeb;
+  --bubble-mine: #1f4a3b; --bubble-other-text: #eeede9; --chat-wall-dot: rgba(255, 255, 255, 0.04); --tick-read: #53bdeb;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .chat-v3 {
-    --bubble-mine: #1f4a3b; --bubble-mine-text: #eef3ef; --bubble-other: #252826; --bubble-other-text: #eeede9;
-    --chat-wall: #0f1211; --chat-wall-dot: rgba(255, 255, 255, 0.04); --tick-read: #53bdeb;
+    --bubble-mine: #1f4a3b; --bubble-other-text: #eeede9; --chat-wall-dot: rgba(255, 255, 255, 0.04); --tick-read: #53bdeb;
   }
 }
 
 /* Barra in alto: indietro, foto, nome e ruolo, ricerca. */
 .chat-v3 .chat-head.chat-head-v4 {
   display: grid; grid-template-columns: 40px 40px minmax(0, 1fr) 44px; align-items: center; gap: 0.5rem;
-  min-height: 60px; padding: 0.4rem 0.5rem; border-radius: 22px;
-  background: var(--glass); box-shadow: var(--glass-edge), var(--glass-line);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  min-height: 60px; padding: 0.4rem 0.5rem;
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 .chat-v3 .chat-head-v4 .chat-head-btn { width: 40px; height: 44px; border-radius: 14px; background: none; box-shadow: none; display: grid; place-items: center; color: var(--text); border: 0; cursor: pointer; }
 .chat-v3 .chat-head-v4 .chat-head-search { width: 44px; }
@@ -42,9 +35,7 @@
 
 /* Sfondo della conversazione con una trama leggera, come la carta di WhatsApp. */
 .chat-v3 .chat-log {
-  padding: 0.5rem 0.65rem 0.9rem; border-radius: 22px;
-  background-color: var(--chat-wall);
-  background-image: radial-gradient(var(--chat-wall-dot) 1.2px, transparent 1.3px), radial-gradient(var(--chat-wall-dot) 1.2px, transparent 1.3px);
+  padding: 0.5rem 0.65rem 0.9rem;
   background-size: 22px 22px; background-position: 0 0, 11px 11px;
 }
 .chat-embedded.chat-v3 .chat-log { border-radius: 16px; }
@@ -52,9 +43,8 @@
 /* Pillole dei giorni. */
 .chat-v3 .chat-day {
   position: sticky; top: 0.4rem; z-index: 2; justify-self: center; margin: 0.8rem 0 0.5rem; padding: 0.3rem 0.75rem; border-radius: 10px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text-2);
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06); font-size: 0.76rem; font-weight: 600; text-transform: none; letter-spacing: 0;
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text-2); font-size: 0.76rem; font-weight: 600; text-transform: none; letter-spacing: 0;
+  -webkit-backdrop-filter: blur(8px);
 }
 
 /* Bolle compatte con la coda sull'ultima del gruppo. */
@@ -140,8 +130,7 @@
 }
 :root[data-theme="dark"] .community .community-feed { background-color: #0f1211; background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1.2px, transparent 1.3px), radial-gradient(rgba(255, 255, 255, 0.04) 1.2px, transparent 1.3px); }
 .community .community-post {
-  margin: 0; padding: 0.85rem 0.9rem 0.7rem; border: 0; border-radius: 18px 18px 18px 6px; background: var(--surface);
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1); display: grid; gap: 0.55rem;
+  margin: 0; padding: 0.85rem 0.9rem 0.7rem; border: 0; background: var(--surface); display: grid; gap: 0.55rem;
   animation: msg-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 .community .community-post.pinned { box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1), inset 3px 0 0 var(--accent); }

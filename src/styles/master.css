@@ -36,7 +36,6 @@
 .master-confirm p { margin: 0 0 0.5rem; }
 .master-sub { margin-top: 1.5rem; }
 .master-danger { margin-top: 1rem; }
-.btn.danger { color: var(--danger); }
 .master-ended summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 
 @media (max-width: 640px) {

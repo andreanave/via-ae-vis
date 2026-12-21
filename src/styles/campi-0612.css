@@ -5,7 +5,7 @@
 input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select { font-family: var(--font); font-size: 16px; color: var(--text); }
 textarea:not(.input) { display: block; width: 100%; box-sizing: border-box; padding: 0.8rem 0.95rem; line-height: 1.5;
   border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); resize: vertical; }
-.input { background: var(--surface); border: 1px solid var(--border-strong); }
+.input { border: 1px solid var(--border-strong); }
 :root[data-theme="dark"] .input, :root[data-theme="dark"] textarea:not(.input) { background: rgb(255 255 255 / 0.06); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .input, :root:not([data-theme="light"]) textarea:not(.input) { background: rgb(255 255 255 / 0.06); } }
 input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 0.85; }
@@ -18,7 +18,6 @@ select { appearance: none; -webkit-appearance: none; min-height: 44px; padding: 
   background-color: var(--surface); line-height: 1.2; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 16px; }
-.sort-select select { border: 0; background-color: transparent; }
 
 /* ------------------------------------------------ Pannelli sopra la tastiera */
 @media (max-width: 899px) {
@@ -34,31 +33,20 @@ select { appearance: none; -webkit-appearance: none; min-height: 44px; padding: 
 .supp-split-label { font-size: 0.82rem; color: var(--text-2); font-weight: 500; }
 .supp-split.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
 .supp-split.seg .seg-btn { min-height: 40px; padding: 0 0.4rem; white-space: nowrap; font-size: 0.9rem; }
-.supp-sheet .supp-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 60px; }
+.supp-sheet .supp-row { display: grid; align-items: center; }
 .supp-sheet .supp-row .ios-label { display: grid; gap: 0.1rem; }
-.supp-sheet input.supp-time { width: 7.25rem; min-height: 44px; padding: 0 0.5rem; border-radius: 12px; font-family: var(--font-mono); font-size: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.supp-sheet input.supp-time { border-radius: 12px; font-family: var(--font-mono); font-size: 16px; background: var(--surface-2); border: 1px solid var(--border); }
 .supp-sheet span.supp-time { min-width: 3.4rem; font-family: var(--font-mono); font-weight: 600; color: var(--text); font-size: 0.95rem; }
 .supp-sheet .supp-row .btn.sm { min-height: 44px; }
 .supp-sheet .supp-done { width: 44px; height: 44px; }
 
 /* ------------------------------------------------ Check-in continuo */
 .flow-step { display: grid; gap: 0.4rem; font-size: 0.82rem; color: var(--text-2); font-weight: 500; }
-.flow-bar { display: block; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
-.flow-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.25s ease; }
 .day-field-sheet .btn.lg { min-height: 52px; }
 
 /* ------------------------------------------------ Ricette per un pasto */
-.recipe-ideas .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.recipe-meals { gap: 0.4rem; }
-.recipe-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
 .recipe { padding: 0; overflow: hidden; }
-.recipe-head { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 60px; padding: 0.75rem 1rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.recipe-head .ios-label { flex: 1; display: grid; gap: 0.15rem; }
-.recipe-head small { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-2); font-size: 0.82rem; }
-.recipe-chev { flex: none; color: var(--text-2); transition: transform 0.2s ease; }
-.recipe.open .recipe-chev { transform: rotate(180deg); }
 .recipe-steps { margin: 0; padding: 0 1rem 1rem 2.2rem; display: grid; gap: 0.45rem; line-height: 1.5; font-size: 0.95rem; }
-.recipe-base small { line-height: 1.45; }
 
 /* ------------------------------------------------ Allineamenti (Nave 6/12) */
 /* Scorciatoie della cucina in Nutrizione: griglia 2×2 invece di una striscia tagliata a destra. */
@@ -73,8 +61,7 @@ select { appearance: none; -webkit-appearance: none; min-height: 44px; padding: 
 .today-day-col small { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .today-day-col small svg { vertical-align: -2px; margin-right: 0.25rem; }
 /* Schede programma tutte della stessa altezza, descrizione su due righe al massimo. */
-.rc-program { min-height: 112px; align-content: start; }
-.rc-program-ex { min-height: calc(1.4em * 2); }
+.rc-program { align-content: start; }
 /* Righe con icona del menu e dei collegamenti: icona centrata sulla prima riga, testo allineato. */
 .menu-list a, .menu-list button { min-height: 56px; }
 .menu-list a > span, .menu-list button > span { display: grid; gap: 0.1rem; flex: 1; min-width: 0; }

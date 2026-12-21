@@ -32,7 +32,6 @@
 .post-context { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.75rem; border-radius: var(--radius); background: var(--surface-2); }
 .post-context > span { display: grid; gap: 0.15rem; }
 .post-sets { font-size: 0.9rem; }
-.post-body { margin: 0; }
 .post-replies { list-style: none; margin: 0; padding: 0 0 0 0.75rem; border-left: 1px solid var(--border); display: grid; gap: 0.45rem; font-size: 0.95rem; }
 .post-replies li.pending { opacity: 0.6; }
 .post-reply { display: flex; gap: 0.5rem; }
