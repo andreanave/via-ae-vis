@@ -12,7 +12,7 @@ const day = iso => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateS
 const kg = v => (v == null ? "—" : `${v.toLocaleString("it-IT", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} kg`);
 
 // Dati dell'atleta accanto alla chat, per il coach su PC (Nave 11/12).
-export default function AthleteAside({ linkId, professionalId, readOnly }) {
+export default function AthleteAside({ linkId, professionalId, readOnly, inCard = false }) {
   const [d, setD] = useState(null);
   useEffect(() => {
     let active = true;
@@ -36,7 +36,7 @@ export default function AthleteAside({ linkId, professionalId, readOnly }) {
   const w = d.weight;
   return (
     <aside className="athlete-aside" aria-label="Dati dell'atleta">
-      <Link to={`/atleti/${d.athleteId}`} className="aside-open">Apri la scheda dell'atleta<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></Link>
+      {!inCard && <Link to={`/atleti/${d.athleteId}`} className="aside-open">Apri la scheda dell'atleta<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></Link>}
       <ul className="aside-facts">
         {d.modules.includes("checkin") && (
           <li>

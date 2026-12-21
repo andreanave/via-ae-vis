@@ -5,6 +5,7 @@ import { todayIso } from "../../lib/format.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { groupWeekly, weekEnds } from "../../lib/groupVolume.js";
 import { loadSettings } from "../checkin/checkinApi.js";
+import { useDesk } from "../../ui/desk/useDesk.js";
 
 // Volume per gruppo muscolare (Nave 20/12), in cima alla sezione Allenamento della scheda atleta:
 // grafico a linee settimana per settimana, una linea per gruppo muscolare, con le serie allenanti totali
@@ -13,7 +14,7 @@ const PERIODS = [[4, "1 mese"], [13, "3 mesi"], [26, "6 mesi"], [52, "1 anno"]];
 const METRICS = { sets: { label: "Serie", unit: "serie" }, reps: { label: "Ripetizioni", unit: "rip." } };
 // Colori distinti, leggibili su fondo chiaro e scuro; lo stesso gruppo ha sempre lo stesso colore.
 const COLORS = ["#2F6FD6", "#E07A1F", "#2E9E6A", "#C2417A", "#8E5AC8", "#C9A227", "#0E9AA7", "#D64545", "#9C6B4E", "#5BA8E0", "#6B8E23", "#B5651D", "#7A7AB8", "#D97AA8", "#4F7F6F", "#A0A0A0"];
-const W = 560, H = 250, PAD = { l: 44, r: 14, t: 20, b: 28 };
+const PAD = { l: 44, r: 14, t: 20, b: 28 };
 const short = iso => { const d = new Date(`${iso}T12:00:00`); return `${d.getDate()}/${d.getMonth() + 1}`; };
 const fmt = v => Number(v).toLocaleString("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
 
@@ -57,6 +58,8 @@ export default function GroupVolume({ athleteId }) {
   const shown = groups.filter(g => !hidden.includes(g.group));
   const unit = METRICS[metric].unit;
 
+  // Più largo e basso su computer: le scritte restano della stessa misura e il grafico non occupa tutto lo schermo.
+  const [W, H] = { phone: [560, 250], tablet: [900, 260], desk: [1100, 260] }[useDesk()];
   const plotW = W - PAD.l - PAD.r, plotB = H - PAD.b;
   const n = res?.weeks.length || 1;
   const step = plotW / Math.max(1, n - 1);

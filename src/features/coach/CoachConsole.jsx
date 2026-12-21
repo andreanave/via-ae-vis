@@ -3,19 +3,21 @@ import { Link } from "react-router-dom";
 import { CalendarDays, UserPlus } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import InviteForm from "./InviteForm.jsx";
-import CoachToday from "./CoachToday.jsx";
+import AthletesDesk from "./AthletesDesk.jsx";
 import AthleteList, { useCoachAthletes } from "./AthleteList.jsx";
+import { useDesk } from "../../ui/desk/useDesk.js";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import GroupsSheet from "./GroupsSheet.jsx";
 import { loadGroups } from "./announcementsApi.js";
 
 // All'apertura: l'elenco degli atleti, con il numero di cose che aspettano il coach.
-// Su schermo largo è la colonna di sinistra della console (come nel design), la scheda si apre accanto.
+// Da 700px in su è una tabella con la giornata accanto (AthletesDesk), sul telefono l'elenco a schede.
 export default function CoachConsole() {
   const actor = useActor();
   const { athletes, error } = useCoachAthletes(actor.id);
   const [inviting, setInviting] = useState(false);
+  const phone = useDesk() === "phone";
   const canInvite = !actor.assisting && !inviting;
   // Gruppi di atleti (Nave 11/12): filtro dell'elenco, si creano e modificano da qui o dai Comunicati.
   const [groups, setGroups] = useState([]);
@@ -28,34 +30,26 @@ export default function CoachConsole() {
 
   const empty = athletes?.length === 0 && !error;
   return (
-    <section className="coach-split">
-      <aside className="coach-aside" aria-label="Elenco atleti">
-        <AthleteList athletes={athletes} onInvite={canInvite ? () => setInviting(true) : undefined} {...groupProps} />
-      </aside>
-      <div className="coach-main">
-        <div className="coach-phone-head">
-          <Band eyebrow={athletes ? `${athletes.length} ${athletes.length === 1 ? "atleta" : "atleti"}` : "Atleti"} title="I tuoi atleti"
-            actions={<>
-              {/* Agenda a un tocco anche da telefono, senza aprire il menu (revisione 5/12 sera). */}
-              <Link className="btn sm on-band" to="/agenda"><CalendarDays strokeWidth={1.5} aria-hidden="true" />Agenda</Link>
-              {canInvite && <button className="btn sm on-band" type="button" onClick={() => setInviting(true)}><UserPlus strokeWidth={1.5} aria-hidden="true" />Invita</button>}
-            </>} />
-        </div>
-        <Sheet open={inviting} onClose={() => setInviting(false)} title="Invita un atleta">
-          <InviteForm onDone={() => setInviting(false)} />
-        </Sheet>
-        <GroupsSheet open={editingGroups} onClose={() => setEditingGroups(false)} professionalId={actor.id} links={links} groups={groups}
-          onChanged={reloadGroups} readOnly={actor.assisting} />
-        {error && <div className="notice error">{error}</div>}
-        {athletes === null && <p className="muted coach-phone-only">Caricamento…</p>}
-        {empty && <p className="muted">Nessun atleta collegato. Invita il primo atleta per iniziare.</p>}
-        {athletes?.length > 0 && (
-          <>
-            <div className="coach-phone-only"><AthleteList athletes={athletes} {...groupProps} /></div>
-            <div className="coach-pick"><CoachToday professionalId={actor.id} athletes={athletes} /></div>
-          </>
-        )}
-      </div>
+    <section className="coach-home">
+      {phone ? (
+        <Band eyebrow={athletes ? `${athletes.length} ${athletes.length === 1 ? "atleta" : "atleti"}` : "Atleti"} title="I tuoi atleti"
+          actions={<>
+            {/* Agenda a un tocco anche da telefono, senza aprire il menu (revisione 5/12 sera). */}
+            <Link className="btn sm on-band" to="/agenda"><CalendarDays strokeWidth={1.5} aria-hidden="true" />Agenda</Link>
+            {canInvite && <button className="btn sm on-band" type="button" onClick={() => setInviting(true)}><UserPlus strokeWidth={1.5} aria-hidden="true" />Invita</button>}
+          </>} />
+      ) : (
+        <AthletesDesk athletes={athletes} error={error} onInvite={canInvite ? () => setInviting(true) : undefined} {...groupProps} />
+      )}
+      <Sheet open={inviting} onClose={() => setInviting(false)} title="Invita un atleta">
+        <InviteForm onDone={() => setInviting(false)} />
+      </Sheet>
+      <GroupsSheet open={editingGroups} onClose={() => setEditingGroups(false)} professionalId={actor.id} links={links} groups={groups}
+        onChanged={reloadGroups} readOnly={actor.assisting} />
+      {error && <div className="notice error">{error}</div>}
+      {phone && athletes === null && <p className="muted">Caricamento…</p>}
+      {empty && <p className="muted">Nessun atleta collegato. Invita il primo atleta per iniziare.</p>}
+      {phone && athletes?.length > 0 && <AthleteList athletes={athletes} {...groupProps} />}
     </section>
   );
 }

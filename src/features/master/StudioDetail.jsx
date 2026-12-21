@@ -1,19 +1,15 @@
-import { Suspense, lazy, useState } from "react";
+import { useState } from "react";
 import { ChevronRight, Eye, Trash2, UserPlus, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { useBrand } from "../../lib/brand.jsx";
 import { since, studioCommunity, studioPeople } from "../../lib/masterConsole.js";
 import { Confirm, Facts, Notice, nameMap, useAction } from "./parts.jsx";
+import PracticeBlock from "./PracticeBlock.jsx";
 import { addMember, deleteStudio, removeMember } from "./masterApi.js";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const LOGOS = [["logo_light_url", "Logo per il tema chiaro"], ["logo_dark_url", "Logo per il tema scuro"], ["icon_url", "Icona quadrata"]];
-
-// Regole e personalizzazioni dello studio: il pannello arriva con la personalizzazione per coach. Finché non c'è, la parte non si vede.
-const editors = import.meta.glob("../practice/PracticeEditor.jsx");
-const loadEditor = Object.values(editors)[0];
-const PracticeEditor = loadEditor ? lazy(loadEditor) : null;
 
 // Nome, marchio, colore e titolare.
 export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }) {
@@ -150,12 +146,7 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
         <p className="muted gx-tight">Chi entra lo decide il coach, atleta per atleta.</p>
         {owner && <button type="button" className="btn ghost sm gx-start" onClick={() => onAssist(owner, "/community")}><Eye size={16} strokeWidth={1.5} aria-hidden="true" />Leggi la bacheca come {owner.full_name || "il titolare"}</button>}
       </details>
-      {PracticeEditor && (
-        <details className="gx-more">
-          <summary>Regole e personalizzazione</summary>
-          <Suspense fallback={<p className="muted">Caricamento…</p>}><PracticeEditor studioId={studio.id} /></Suspense>
-        </details>
-      )}
+      <PracticeBlock studioId={studio.id} />
 
       {asking
         ? <Confirm yes="Elimina lo studio" danger busy={busy} onNo={() => setAsking(false)} onYes={async () => { if (await run(() => deleteStudio(studio.id))) onClose(); }}>Eliminare {studio.brand_name || studio.name}? Coach e atleti restano e tornano a vedere il marchio della piattaforma. Loghi e colore si perdono.</Confirm>

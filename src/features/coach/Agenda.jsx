@@ -13,6 +13,9 @@ import {
 } from "../../lib/agenda.js";
 import { useCoachAthletes } from "./AthleteList.jsx";
 import TaskList from "./TaskList.jsx";
+import AgendaGrid from "./AgendaGrid.jsx";
+import Band from "../../ui/Band.jsx";
+import { useDesk } from "../../ui/desk/useDesk.js";
 import Sheet from "../../ui/Sheet.jsx";
 
 const REMIND = [["", "Nessun promemoria"], ["15", "15 minuti prima"], ["60", "1 ora prima"], ["1440", "Il giorno prima"]];
@@ -43,7 +46,10 @@ export default function Agenda() {
   const today = todayIso();
   const [params, setParams] = useSearchParams();
   const day = params.get("giorno") || today;
-  const view = params.get("vista") || "giorno";
+  // Sul computer e sul tablet si parte dalla settimana, sul telefono dal giorno.
+  const phone = useDesk() === "phone";
+  const baseView = phone ? "giorno" : "settimana";
+  const view = params.get("vista") || baseView;
   const [rows, setRows] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [error, setError] = useState("");
@@ -69,7 +75,7 @@ export default function Agenda() {
     const next = { giorno: day, vista: view, ...patch };
     const p = {};
     if (next.giorno !== today) p.giorno = next.giorno;
-    if (next.vista !== "giorno") p.vista = next.vista;
+    if (next.vista !== baseView) p.vista = next.vista;
     setParams(p, { replace });
   };
 
@@ -117,7 +123,7 @@ export default function Agenda() {
     if (err) setError("Non riesco a posticipare."); load();
   };
 
-  const openNew = (d = day) => setForm({ title: "", athlete_id: "", day: d, time: "18:00", duration_min: 30, remind_min: "60", repeat: "", shared: false, notes: "" });
+  const openNew = (d = day, time = "18:00") => setForm({ title: "", athlete_id: "", day: d, time, duration_min: 30, remind_min: "60", repeat: "", shared: false, notes: "" });
   const openTask = (d = day) => setTaskForm({ title: "", athlete_id: "", due_on: d, kind: "task", repeat: "", next_check: false });
   const openEdit = o => {
     if (readOnly) return;
@@ -176,8 +182,30 @@ export default function Agenda() {
       : `${day === today ? "Oggi · " : ""}${dayTitle(day)}`;
   const upcoming = Array.from({ length: 7 }, (_, i) => shiftDay(today, i + 1));
 
+  const latePanel = overdue.length > 0 && (
+            <section id="ag-late" className="panel agenda-late" aria-labelledby="ag-late-t">
+              <h2 id="ag-late-t" className="panel-title"><AlarmClock size={18} strokeWidth={1.75} aria-hidden="true" />Attività scadute <span className="num">{overdue.length}</span></h2>
+              <ul className="lines">{overdue.map(t => {
+                const Icon = KIND_ICON[t.kind] || ListTodo;
+                return (
+                  <li key={t.id} className="task agenda-task">
+                    <span className={`kind-icon ${t.kind || "task"}`} aria-hidden="true"><Icon size={16} strokeWidth={1.75} /></span>
+                    <span className="task-text"><span>{t.title}</span>
+                      <small className="muted">{[t.athlete_id && (names[t.athlete_id] || "Atleta"), KIND_LABEL[t.kind] !== "Attività" && KIND_LABEL[t.kind]].filter(Boolean).join(" · ")}</small></span>
+                    <span className="num due late">{formatDay(t.due_on)}</span>
+                    {!readOnly && <>
+                      <button type="button" className="btn secondary sm" onClick={() => complete(t.id)}>Completa</button>
+                      <button type="button" className="btn ghost sm" onClick={() => setPostpone(t)}>Posticipa</button>
+                    </>}
+                  </li>
+                );
+              })}</ul>
+            </section>
+          );
+
   return (
     <div className="agenda">
+      {phone ? (<>
       <section className="agenda-hero" aria-label="Oggi">
         <div className="agenda-next">
           <Link to="/" className="hf-back"><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Atleti</Link>
@@ -215,30 +243,19 @@ export default function Agenda() {
         {!readOnly && <button type="button" className="btn" onClick={() => openNew()}><CalendarPlus strokeWidth={1.5} aria-hidden="true" /><span className="wide-only">Nuovo appuntamento</span><span className="narrow-only">Appuntamento</span></button>}
         {!readOnly && <button type="button" className="btn ghost" onClick={() => openTask()}><ListPlus strokeWidth={1.5} aria-hidden="true" /><span className="wide-only">Nuova attività</span><span className="narrow-only">Attività</span></button>}
       </div>
+      </>) : (
+        <Band eyebrow={dayTitle(today)} title="Agenda"
+          sub={next ? <>Prossimo: <button type="button" className="btn link inline" onClick={() => openEdit(next)}>{next.title}</button>, {localDay(next.start) === today ? "oggi" : dayTitle(localDay(next.start))} alle {timeOf(next.start)}{next.athlete_id && <> con <Link to={`/atleti/${next.athlete_id}`}>{names[next.athlete_id] || "Atleta"}</Link></>}</> : "Nessun appuntamento in arrivo."}
+          actions={!readOnly && <>
+            <button type="button" className="btn" onClick={() => openTask()}><ListPlus strokeWidth={1.75} aria-hidden="true" />Nuova attività</button>
+            <button type="button" className="btn primary" onClick={() => openNew()}><CalendarPlus strokeWidth={1.75} aria-hidden="true" />Nuovo appuntamento</button>
+          </>} />
+      )}
       {error && <div className="notice error" role="alert">{error}</div>}
 
       <div className="agenda-split">
         <section className="stack agenda-main">
-          {overdue.length > 0 && (
-            <section id="ag-late" className="panel agenda-late" aria-labelledby="ag-late-t">
-              <h2 id="ag-late-t" className="panel-title"><AlarmClock size={18} strokeWidth={1.75} aria-hidden="true" />Attività scadute <span className="num">{overdue.length}</span></h2>
-              <ul className="lines">{overdue.map(t => {
-                const Icon = KIND_ICON[t.kind] || ListTodo;
-                return (
-                  <li key={t.id} className="task agenda-task">
-                    <span className={`kind-icon ${t.kind || "task"}`} aria-hidden="true"><Icon size={16} strokeWidth={1.75} /></span>
-                    <span className="task-text"><span>{t.title}</span>
-                      <small className="muted">{[t.athlete_id && (names[t.athlete_id] || "Atleta"), KIND_LABEL[t.kind] !== "Attività" && KIND_LABEL[t.kind]].filter(Boolean).join(" · ")}</small></span>
-                    <span className="num due late">{formatDay(t.due_on)}</span>
-                    {!readOnly && <>
-                      <button type="button" className="btn secondary sm" onClick={() => complete(t.id)}>Completa</button>
-                      <button type="button" className="btn ghost sm" onClick={() => setPostpone(t)}>Posticipa</button>
-                    </>}
-                  </li>
-                );
-              })}</ul>
-            </section>
-          )}
+          {phone && latePanel}
 
           <section id="ag-cal" className="panel agenda-cal" aria-labelledby="ag-cal-t">
             <div className="cal-head">
@@ -254,9 +271,9 @@ export default function Agenda() {
             </div>
             {rows === null && <p className="muted">Caricamento…</p>}
 
-            {rows && view === "giorno" && <div className="cal-day"><DayItems d={day} /></div>}
+            {rows && phone && view === "giorno" && <div className="cal-day"><DayItems d={day} /></div>}
 
-            {rows && view === "settimana" && (
+            {rows && phone && view === "settimana" && (
               <div className="cal-week">
                 {Array.from({ length: 7 }, (_, i) => shiftDay(weekStart(day), i)).map(d => (
                   <div key={d} className={`cal-week-day${d === today ? " today" : ""}`}>
@@ -267,6 +284,18 @@ export default function Agenda() {
                   </div>
                 ))}
               </div>
+            )}
+
+            {rows && !phone && view !== "mese" && (
+              <AgendaGrid days={view === "giorno" ? [day] : Array.from({ length: 7 }, (_, i) => shiftDay(weekStart(day), i))}
+                on={on} today={today} names={names} readOnly={readOnly} onSlot={openNew} onAppt={openEdit}
+                onDay={d => set({ giorno: d, vista: "giorno" })}
+                renderTasks={(d, ts) => ts.map(t => (
+                  <label key={`${t.id}${t.planned ? d : ""}`} className={`ag-task${t.planned ? " planned" : ""}`} title={[t.title, names[t.athlete_id], t.planned && "prevista"].filter(Boolean).join(" · ")}>
+                    {!readOnly && !t.planned && <input type="checkbox" checked={false} onChange={() => complete(t.id)} aria-label={`Completa: ${t.title}`} />}
+                    <span>{t.title}</span>
+                  </label>
+                ))} />
             )}
 
             {rows && view === "mese" && (
@@ -292,7 +321,7 @@ export default function Agenda() {
             )}
           </section>
 
-          <section className="panel" aria-labelledby="ag-next">
+          {phone && <section className="panel" aria-labelledby="ag-next">
             <div className="section-head">
               <h2 id="ag-next" className="panel-title">Prossimi 7 giorni</h2>
               <button type="button" className="btn link" onClick={() => { set({ vista: "mese", giorno: today }); scrollTo("ag-cal"); }}>
@@ -314,7 +343,7 @@ export default function Agenda() {
                 </div>
               );
             })}
-          </section>
+          </section>}
 
           <button type="button" className="btn link" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} style={{ justifySelf: "start" }}>
             {showAll ? "Nascondi tutte le attività" : "Tutte le attività aperte, anche senza scadenza"}
@@ -323,6 +352,7 @@ export default function Agenda() {
         </section>
 
         <aside className="agenda-side" aria-labelledby="ag-follow">
+          {!phone && latePanel}
           <h2 id="ag-follow" className="panel-title">Atleti da seguire</h2>
           {athletes === null && <p className="muted">Caricamento…</p>}
           {athletes && follow.length === 0 && <p className="muted">Nessuno ha bisogno di te adesso.</p>}

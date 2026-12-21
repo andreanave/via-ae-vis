@@ -8,7 +8,7 @@ import { nextSort, sortRows } from "./sortRows.js";
 // frecce su/giù per spostarsi, Invio per aprire, Spazio per scegliere. Sul telefono diventa un elenco (renderCard).
 //
 // columns: [{ key, label, render(row), sort(row) → valore, first: "desc", align: "right", width, from: "desk" }]
-//   from "desk": colonna nascosta sul tablet. Nella cella si possono mettere pulsanti e link: non aprono la riga.
+//   title: spiegazione al passaggio del mouse. from "desk": colonna nascosta sul tablet. Nella cella si possono mettere pulsanti e link: non aprono la riga.
 // href(row) apre la pagina della riga (Ctrl+clic in una scheda nuova); onOpen(row) è l'alternativa per un pannello.
 export default function DataTable({
   columns, rows, rowKey = r => r.id, label, href, onOpen, activeKey,
@@ -62,7 +62,7 @@ export default function DataTable({
             {shown.map(c => {
               const on = sort?.key === c.key;
               return (
-                <th key={c.key} scope="col" className={c.align === "right" ? "right" : undefined} style={c.width ? { width: c.width } : undefined}
+                <th key={c.key} scope="col" title={c.title} className={c.align === "right" ? "right" : undefined} style={c.width ? { width: c.width } : undefined}
                   aria-sort={on ? (sort.dir === "desc" ? "descending" : "ascending") : undefined}>
                   {c.sort ? (
                     <button type="button" className={`dt-sort${on ? " on" : ""}`} onClick={() => setSort(nextSort(sort, c))}>

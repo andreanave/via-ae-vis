@@ -89,3 +89,22 @@ export const REPEAT_LABEL = { weekly: "ogni settimana", biweekly: "ogni due sett
 export const TASK_KINDS = [
   ["task", "Attività"], ["payment", "Pagamento da verificare"], ["nutrition", "Rinnovo dell'alimentazione"], ["note", "Appunto"],
 ];
+
+// Appuntamenti che si sovrappongono uno accanto all'altro nella griglia oraria: a ognuno la sua corsia e
+// quante corsie ha il suo gruppo. items: [{ start: ISO, duration_min }]. Ritorna [{ item, from, to, lane, lanes }] in minuti.
+export function agendaLanes(items) {
+  const mins = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+  const list = items.map(item => { const from = mins(item.start); return { item, from, to: Math.min(1440, from + Math.max(15, item.duration_min || 30)) }; })
+    .sort((a, b) => a.from - b.from || b.to - a.to);
+  let group = [], ends = [], groupEnd = -1;
+  const close = () => { group.forEach(x => { x.lanes = ends.length; }); group = []; ends = []; };
+  for (const x of list) {
+    if (x.from >= groupEnd) close();
+    let lane = ends.findIndex(end => end <= x.from);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = x.to; x.lane = lane;
+    group.push(x); groupEnd = Math.max(...ends);
+  }
+  close();
+  return list;
+}

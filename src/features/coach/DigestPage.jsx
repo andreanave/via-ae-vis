@@ -63,6 +63,7 @@ export default function DigestPage() {
     // Restano solo gli atleti ancora seguiti, così la preferenza non cresce.
     updatePrefs({ digestSeen: Object.fromEntries(Object.entries(next).filter(([id]) => (athletes || []).some(x => x.id === id))) });
   };
+  const markAll = () => updatePrefs({ digestSeen: { ...seen, ...Object.fromEntries(withItems.map(a => [a.id, today])) } });
   const setRule = patch => updatePrefs({ digestRules: { ...rules, ...patch } });
 
   return (
@@ -79,9 +80,11 @@ export default function DigestPage() {
           options={(athletes || []).map(a => ({ value: a.id, label: nameWithNickname(a.full_name, a.nickname) || "Atleta", count: data?.[a.id]?.length || 0 }))} />
         <button type="button" className="fm-btn" aria-pressed={showSeen} onClick={() => setShowSeen(v => !v)}>Mostra anche le viste</button>
         <button type="button" className="fm-btn" onClick={() => setEditRules(true)}><SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />Cosa conta</button>
+        {!actor.assisting && !showSeen && withItems.length > 1 && <button type="button" className="fm-btn" onClick={markAll}><Check size={16} strokeWidth={2} aria-hidden="true" />Segna tutto come visto</button>}
       </div>
       {data === undefined && <p className="muted">Caricamento…</p>}
       {data && withItems.length === 0 && <div className="notice">Nessuna variazione in questo periodo.</div>}
+      <div className="digest-cards">
       {withItems.map(a => (
         <section key={a.id} className="hf-card digest-card" aria-labelledby={`dg-${a.id}`}>
           <div className="digest-head-row">
@@ -101,6 +104,7 @@ export default function DigestPage() {
           </ul>
         </section>
       ))}
+      </div>
       {data && quiet.length > 0 && withItems.length > 0 && (
         <p className="muted hint">Senza variazioni: {quiet.map(a => nameWithNickname(a.full_name, a.nickname)).join(", ")}.</p>
       )}

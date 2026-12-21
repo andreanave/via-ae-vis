@@ -3,6 +3,7 @@ import { ArrowRightLeft, ChevronRight, Eye, FlaskConical, KeyRound, Link2Off, Lo
 import { MODULE_LABELS, appUrl, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
+import PracticeBlock from "./PracticeBlock.jsx";
 import SetupSteps from "./SetupSteps.jsx";
 import { Confirm, CopyButton, Facts, Notice, Pill, nameMap, useAction } from "./parts.jsx";
 import { createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, setModules, setRole, signOutPerson, suspendPerson } from "./masterApi.js";
@@ -118,6 +119,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
             { label: "Studi", value: studiosOf(person.id, data.members).map(m => { const s = data.studios.find(x => x.id === m.studio_id); return s && `${s.brand_name || s.name}${m.role === "owner" ? " (titolare)" : ""}`; }).filter(Boolean).join(", ") || "Nessuno" },
             ...coachFacts(person.id, data.links, data.x),
           ]} />
+          <PracticeBlock studioId={studiosOf(person.id, data.members)[0]?.studio_id || null} coachId={person.id} />
         </>
       )}
 

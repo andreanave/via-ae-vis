@@ -17,28 +17,14 @@ const when = iso => {
     : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 };
 
-// Elenco delle chat: una per ogni collegamento attivo atleta-professionista.
-export default function Conversations() {
-  const actor = useActor();
-  const [items, setItems] = useState(null);
-  const isProfessional = actor.role === "professional" || actor.isMaster;
-  // Coach: filtro «Da leggere» e ricerca per nome, per trovare subito chi aspetta risposta (revisione 5/12 sera).
-  const [filter, setFilter] = useState("all");
-  const [query, setQuery] = useState("");
-  // Community dello studio (7/12): una riga in cima, se il coach l'ha accesa (per i coach dello studio sempre).
-  const [community, setCommunity] = useState(null);
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const list = await myCommunities();
-      if (!list.length) return;
-      const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true })
-        .eq("recipient_id", actor.id).eq("kind", "community").is("read_at", null);
-      if (active) setCommunity({ ...list[0], unread: count || 0 });
-    })().catch(() => {});
-    return () => { active = false; };
-  }, [actor.id]);
+const isPro = actor => actor.role === "professional" || actor.isMaster;
 
+// Conversazioni attive, dalla più recente. live: l'elenco resta a vista accanto alla chat (computer),
+// quindi si aggiorna quando arriva o si legge un messaggio.
+export function useConversations(actor, live = false) {
+  const [items, setItems] = useState(null);
+  const [version, setVersion] = useState(0);
+  const isProfessional = isPro(actor);
   useEffect(() => {
     let active = true;
     (async () => {
@@ -62,11 +48,48 @@ export default function Conversations() {
       if (active) setItems(list);
     })().catch(() => active && setItems([]));
     return () => { active = false; };
-  }, [actor.id, isProfessional]);
+  }, [actor.id, isProfessional, version]);
+
+  useEffect(() => {
+    if (!live) return undefined;
+    let t;
+    const soon = () => { clearTimeout(t); t = setTimeout(() => setVersion(v => v + 1), 600); };
+    const channel = supabase.channel(`convos-${actor.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, soon).subscribe();
+    return () => { clearTimeout(t); supabase.removeChannel(channel); };
+  }, [actor.id, live]);
+  return items;
+}
+
+export const filterConversations = (items, { filter, query }) => {
+  const q = query.trim().toLowerCase();
+  return (items || []).filter(c => (filter !== "unread" || c.unread > 0) && (!q || (c.person?.full_name || "").toLowerCase().includes(q)));
+};
+
+// Elenco delle chat: una per ogni collegamento attivo atleta-professionista.
+export default function Conversations() {
+  const actor = useActor();
+  const items = useConversations(actor);
+  const isProfessional = isPro(actor);
+  // Coach: filtro «Da leggere» e ricerca per nome, per trovare subito chi aspetta risposta (revisione 5/12 sera).
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  // Community dello studio (7/12): una riga in cima, se il coach l'ha accesa (per i coach dello studio sempre).
+  const [community, setCommunity] = useState(null);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const list = await myCommunities();
+      if (!list.length) return;
+      const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true })
+        .eq("recipient_id", actor.id).eq("kind", "community").is("read_at", null);
+      if (active) setCommunity({ ...list[0], unread: count || 0 });
+    })().catch(() => {});
+    return () => { active = false; };
+  }, [actor.id]);
 
   const unreadCount = (items || []).filter(c => c.unread > 0).length;
-  const q = query.trim().toLowerCase();
-  const shown = (items || []).filter(c => (filter !== "unread" || c.unread > 0) && (!q || (c.person?.full_name || "").toLowerCase().includes(q)));
+  const shown = filterConversations(items, { filter, query });
 
   return (
     <section className="hf-page">
@@ -106,27 +129,33 @@ export default function Conversations() {
         <p className="muted">{filter === "unread" && !query ? "Nessun messaggio da leggere." : "Nessun atleta con questo nome."}</p>
       )}
       {shown.length > 0 && (
-        <ul className="lines">
-          {shown.map(c => (
-            <li key={c.id} className={`convo${c.unread ? " unread" : ""}`}>
-              <Link to={`/messaggi/${c.id}`}>
-                <Avatar id={c.person?.id} name={c.person?.full_name} />
-                <span className="convo-text">
-                  <span className="convo-name">{c.person?.full_name || "Senza nome"}</span>
-                  <span className="muted convo-last">
-                    {c.last ? `${c.last.sender_id === actor.id ? "Tu: " : ""}${c.last.body}` : keepTogether(c.modules.map(m => MODULE_LABELS[m]).join(" · "))}
-                  </span>
-                  {c.waiting > 0 && <span className="req-badge">{c.waiting === 1 ? "1 richiesta senza «Fatto»" : `${c.waiting} richieste senza «Fatto»`}</span>}
-                </span>
-                {c.last && <span className="muted num convo-time">{when(c.last.created_at)}</span>}
-                {c.unread > 0 && <span className="badge" aria-label={`${c.unread} da leggere`}>{c.unread}</span>}
-                <ChevronRight strokeWidth={1.5} color="var(--text-2)" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ConvoList items={shown} actorId={actor.id} />
       )}
       </div>
     </section>
+  );
+}
+
+export function ConvoList({ items, actorId, current }) {
+  return (
+    <ul className="lines convos">
+      {items.map(c => (
+        <li key={c.id} className={`convo${c.unread ? " unread" : ""}`}>
+          <Link to={`/messaggi/${c.id}`} aria-current={current === c.id ? "page" : undefined}>
+            <Avatar id={c.person?.id} name={c.person?.full_name} />
+            <span className="convo-text">
+              <span className="convo-name">{c.person?.full_name || "Senza nome"}</span>
+              <span className="muted convo-last">
+                {c.last ? `${c.last.sender_id === actorId ? "Tu: " : ""}${c.last.body}` : keepTogether(c.modules.map(m => MODULE_LABELS[m]).join(" · "))}
+              </span>
+              {c.waiting > 0 && <span className="req-badge">{c.waiting === 1 ? "1 richiesta senza «Fatto»" : `${c.waiting} richieste senza «Fatto»`}</span>}
+            </span>
+            {c.last && <span className="muted num convo-time">{when(c.last.created_at)}</span>}
+            {c.unread > 0 && <span className="badge" aria-label={`${c.unread} da leggere`}>{c.unread}</span>}
+            <ChevronRight strokeWidth={1.5} color="var(--text-2)" aria-hidden="true" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

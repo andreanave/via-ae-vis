@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Dumbbell, Eye, Send, UsersRound, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Dumbbell, Eye, Send, UsersRound, X, ListChecks } from "lucide-react";
 import FilterMenu from "../../ui/FilterMenu.jsx";
 import Avatar from "../../ui/Avatar.jsx";
 import { supabase } from "../../lib/supabase.js";
@@ -81,14 +81,19 @@ export default function WeekGridPage() {
             <button type="button" className="icon-btn" aria-label="Settimana dopo" disabled={monday >= mondayOf(today)} onClick={() => { setMonday(addDays(monday, 7)); setPicked([]); }}><ChevronRight size={18} /></button>
           </div>
           {groups.length > 0 && (
-            <FilterMenu label="Gruppo" icon={UsersRound} value={group} onChange={setGroup}
-              options={[{ value: "all", label: "Tutti i gruppi" }, ...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length }))]} />
+            <FilterMenu label="Gruppo" icon={UsersRound} anyLabel="Tutti i gruppi" value={group === "all" ? "" : group} onChange={v => setGroup(v || "all")}
+              options={[...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length }))]} />
           )}
           <FilterMenu label="Mostra" icon={Eye} value={show} onChange={setShow}
             options={[{ value: "both", label: "Sedute e check-in" }, { value: "training", label: "Solo sedute" }, { value: "checkin", label: "Solo check-in" }]} />
           <button type="button" className="fm-btn" aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>
             Solo chi è indietro <span className="num">{behind.length}</span>
           </button>
+          {!readOnly && behind.length > 0 && (
+            <button type="button" className="fm-btn" onClick={() => setPicked(behind.map(r => r.athlete.linkId))}>
+              <ListChecks size={16} strokeWidth={1.75} aria-hidden="true" />Scegli chi è indietro
+            </button>
+          )}
         </div>
 
         {!rows && <p className="muted">Caricamento…</p>}
@@ -140,12 +145,12 @@ export default function WeekGridPage() {
         )}
       </div>
 
-      {!readOnly && rows && (
-        <div className="sticky-actions wg-actions">
-          <button type="button" className="btn ghost" disabled={!behind.length}
-            onClick={() => setPicked(behind.map(r => r.athlete.linkId))}>Scegli chi è indietro · {behind.length}</button>
-          <button type="button" className="btn" disabled={!chosen.length} onClick={() => setNudging(true)}>
-            <Send size={16} strokeWidth={2} aria-hidden="true" />Sollecita · {chosen.length}
+      {/* La barra compare solo quando hai scelto qualcuno, così non copre le ultime righe. */}
+      {!readOnly && chosen.length > 0 && (
+        <div className="sticky-actions wg-actions" role="region" aria-label="Atleti scelti">
+          <button type="button" className="btn ghost" onClick={() => setPicked([])}>Annulla</button>
+          <button type="button" className="btn" onClick={() => setNudging(true)}>
+            <Send size={16} strokeWidth={2} aria-hidden="true" />{chosen.length === 1 ? "Sollecita 1 atleta" : `Sollecita ${chosen.length} atleti`}
           </button>
         </div>
       )}

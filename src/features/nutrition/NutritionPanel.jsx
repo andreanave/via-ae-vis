@@ -137,11 +137,15 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   }
 
   const open = plans?.find(p => p.id === openId);
+  // Su computer il piano sta a sinistra e intolleranze, integrazione e variazioni nella colonna accanto.
   return (
-    <div className="stack" style={{ gap: "1rem" }}>
+    <div className="np-layout">
+      <div className="stack np-side">
       <DietNotes athleteId={athleteId} actorId={actorId} readOnly={readOnly} onChange={setDiet} />
       {activeNow && <SupplementsEditor supplements={activeNow.content?.supplements || []} readOnly={readOnly || busy} onSave={saveSupplements} />}
       <MealDiary athleteId={athleteId} />
+      </div>
+      <div className="stack np-main">
       {!readOnly && (
         <div>
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={onFile} />
@@ -226,6 +230,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
             onEdit={readOnly ? null : open.status === "draft" ? edit(open) : open.status === "active" ? content => setPending({ planId: open.id, content }) : null} />
         </>
       )}
+      </div>
       <ChangeNoteSheet open={Boolean(noteFor)} onClose={() => setNoteFor(null)} refId={noteFor} what="dieta" readOnly={readOnly} />
     </div>
   );
