@@ -1,5 +1,5 @@
 import { onPageScroll, scrollToY, scrollY } from "../lib/scroller.js";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ErrorBoundary from "./ErrorBoundary.jsx";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
@@ -14,16 +14,18 @@ import { ATHLETE_SECTIONS, navKind, readActiveWorkout, sectionsFor, tabOf } from
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
 import AthleteSideNav from "./AthleteSideNav.jsx";
+import ProSidebar, { ProNavList } from "./ProSidebar.jsx";
+import { flatNav, isProRoot, proNavFor } from "./proNav.js";
+import CommandPalette, { openPalette } from "../ui/desk/CommandPalette.jsx";
+import { loadLinks } from "../features/coach/announcementsApi.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Bell, Menu, Search } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
-import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { setStudioAccent } from "../ui/theme.js";
-import ThemePicker from "../ui/ThemePicker.jsx";
 import { BADGE_EVENT, badgeCount, badgeEnabled } from "../lib/appBadge.js";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
@@ -53,13 +55,13 @@ const TABS = ATHLETE_SECTIONS.map(s => ({ to: s.tab, label: s.label, icon: s.ico
 const TAB_ROOTS = TABS.map(t => t.to);
 
 export default function AppShell() {
-  const { signOut, profile } = useAuth();
+  const { profile } = useAuth();
   const { viewAs, stop } = useAssist();
   const actor = useActor();
   const { brand } = useBrand();
   const unread = useUnreadCount(actor.id, !actor.assisting);
   // Sulla Chat solo i messaggi da leggere; tutte le notifiche hanno la loro campanella (Nave 19/12).
-  const unreadChat = useUnreadCount(actor.id, !actor.assisting && actor.role !== "professional" && !actor.isMaster, "/messaggi");
+  const unreadChat = useUnreadCount(actor.id, !actor.assisting, "/messaggi");
   const navigate = useNavigate();
   // Numero dei non letti sull'icona dell'app, come le app vere (Nave 12/12). Su iPhone serve l'app aggiunta
   // alla Home con le notifiche permesse; dove non c'è l'API non succede niente.
@@ -219,38 +221,12 @@ export default function AppShell() {
     } else if (navType !== "REPLACE") scrollToY(0);
     return onPageScroll(() => scrolls.current.set(key, scrollY()));
   }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Sezioni del professionista: barra laterale su computer, pannello a comparsa su telefono.
-  const proNav = [
-    { to: "/", label: "Atleti", icon: Users, end: true },
-    { to: "/agenda", label: "Agenda", icon: CalendarDays },
-    { to: "/riepilogo", label: "Riepilogo", icon: ListChecks },
-    { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange },
-    { to: "/messaggi", label: "Chat", icon: MessageCircle },
-    { to: "/comunicati", label: "Comunicati", icon: Megaphone },
-    { to: "/community", label: "Community", icon: UsersRound },
-    { to: "/esercizi", label: "Esercizi", icon: Dumbbell },
-    { to: "/catalogo", label: "Alimenti", icon: Apple },
-    { to: "/ricettario", label: "Ricette", icon: BookOpen },
-    { to: "/esporta", label: "Esporta", icon: FileSpreadsheet },
-    ...(profile?.is_master && !viewAs ? [{ to: "/gestione", label: "Gestione", icon: ShieldCheck }] : []),
-  ];
-  // Atleta su computer: le stesse sezioni della barra, con le loro schermate che si aprono al passaggio del
-  // mouse (Nave 12/12). Collegamenti, tema ed esci stanno nel profilo, in fondo alla colonna.
-  const navLinks = isProfessional ? (
-    <>
-      {proNav.map(({ to, label, icon: Icon, end }) => (
-        <NavLink key={to} to={to} end={end} className="side-link">
-          <Icon strokeWidth={1.6} aria-hidden="true" /><span>{label}</span>
-        </NavLink>
-      ))}
-    </>
-  ) : <AthleteSideNav sections={sections} unread={unread} />;
-  const utilities = isProfessional ? (
-    <NavLink className="side-link" to="/notifiche">
-      <Bell strokeWidth={1.6} aria-hidden="true" /><span>Notifiche</span>
-      {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
-    </NavLink>
-  ) : null;
+  // Coach e master: voci a gruppi (src/app/proNav.js), colonna su computer e tablet, barra in basso e menu su telefono.
+  const proNav = useMemo(() => proNavFor({ isMaster: Boolean(profile?.is_master), viewAs }), [profile?.is_master, viewAs]);
+  const proPages = useMemo(() => flatNav(proNav), [proNav]);
+  const proCounts = { chat: unreadChat, notifiche: unread };
+  const loadPeople = useCallback(() => loadLinks(actor.id), [actor.id]);
+  const proTabs = isProfessional && isProRoot(proNav, pathname) ? proPages.filter(i => i.tab) : [];
   const training = sections.some(x => x.tab === "/allenamento");
   const profileRow = <ProfileMenu variant="side" athlete={!isProfessional} training={training} />;
 
@@ -262,31 +238,38 @@ export default function AppShell() {
           <button className="btn secondary" type="button" onClick={exitAssist}>Esci dall'assistenza</button>
         </div>
       )}
-      <aside className="sidebar" aria-label="Menu">
-        <div className="sidebar-brand"><BrandMark brand={brand} /></div>
-        <nav aria-label="Sezioni" className="side-nav">{navLinks}</nav>
-        <div className="side-nav side-bottom">
-          {utilities}
-          {profileRow}
-        </div>
-      </aside>
+      {isProfessional ? <ProSidebar brand={brand} groups={proNav} counts={proCounts} /> : (
+        <aside className="sidebar" aria-label="Menu">
+          <div className="sidebar-brand"><BrandMark brand={brand} /></div>
+          {/* Atleta su computer: le stesse sezioni della barra, con le loro schermate che si aprono al passaggio del
+              mouse (Nave 12/12). Collegamenti, tema ed esci stanno nel profilo, in fondo alla colonna. */}
+          <nav aria-label="Sezioni" className="side-nav"><AthleteSideNav sections={sections} unread={unread} /></nav>
+          <div className="side-nav side-bottom">{profileRow}</div>
+        </aside>
+      )}
       {isProfessional && (
         <header className="mobile-bar">
           <button type="button" className="icon-btn" aria-label="Apri il menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu strokeWidth={1.5} /></button>
           <BrandMark brand={brand} />
+          <button type="button" className="icon-btn" aria-label="Cerca" onClick={openPalette}><Search strokeWidth={1.5} aria-hidden="true" /></button>
           <NavLink className="icon-btn" to="/notifiche" aria-label={unread ? `Notifiche, ${unread} da leggere` : "Notifiche"}>
             <Bell strokeWidth={1.5} aria-hidden="true" />
             {unread > 0 && <span className="badge icon-badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
           </NavLink>
         </header>
       )}
-      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
-        <nav aria-label="Sezioni" className="side-nav in-sheet">{navLinks}<hr />{utilities}{profileRow}</nav>
-      </Sheet>
+      {isProfessional && (
+        <>
+          <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
+            <nav aria-label="Sezioni" className="side-nav in-sheet"><ProNavList groups={proNav} counts={proCounts} /><hr />{profileRow}</nav>
+          </Sheet>
+          <CommandPalette pages={proPages} loadPeople={loadPeople} />
+        </>
+      )}
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
       <UnsavedGuardHost />
       {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused} />}
-      <main ref={mainRef} className={`content${showTabs ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
+      <main ref={mainRef} className={`content${showTabs || proTabs.length ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}
         {/* Campanella delle notifiche accanto al cerchio (Nave 19/12): prima stavano solo nel menu e chi era nuovo non le trovava. */}
@@ -315,6 +298,17 @@ export default function AppShell() {
               {to === "/alimentazione" && suppsDue > 0 && <i className="tab-badge num" aria-hidden="true">{suppsDue}</i>}
               {/* Messaggi e notifiche da leggere: prima il pallino stava sul cerchio, ora che il cerchio è solo profilo sta sulla Chat. */}
               {to === "/messaggi" && unreadChat > 0 && <i className="tab-badge num" aria-hidden="true">{unreadChat > 9 ? "9+" : unreadChat}</i>}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+      {proTabs.length > 0 && (
+        <nav aria-label="Navigazione principale" className="tabbar pro-tabbar">
+          {proTabs.map(({ to, label, icon: Icon, end, count }) => (
+            <NavLink key={to} to={to} end={end} onClick={e => { if (pathname === to) { e.preventDefault(); scrollToY(0, "smooth"); } }}>
+              <Icon strokeWidth={1.5} aria-hidden="true" />
+              <span>{label}{proCounts[count] > 0 ? `, ${proCounts[count]} da leggere` : ""}</span>
+              {proCounts[count] > 0 && <i className="tab-badge num" aria-hidden="true">{proCounts[count] > 9 ? "9+" : proCounts[count]}</i>}
             </NavLink>
           ))}
         </nav>

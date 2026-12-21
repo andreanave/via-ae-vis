@@ -18,7 +18,7 @@ export default function Band({ eyebrow, title, sub, back: asked, actions, flat, 
   return (
     <header className={`hf-band${flat ? " flat" : ""}`}>
       {back && (
-        <Link to={back.to} className="hf-back" onClick={goBack}>
+        <Link to={back.to} className={`hf-back${asked ? "" : " auto"}`} onClick={goBack}>
           <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />{back.label}
         </Link>
       )}
