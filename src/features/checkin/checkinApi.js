@@ -13,7 +13,7 @@ export const loadEntries = async (athleteId, fromDay, toDay) => {
   const [{ data, error }, { data: workouts, error: wError }] = await Promise.all([
     supabase.from("daily_entries").select("id, day, moment, values, status, updated_at")
       .eq("athlete_id", athleteId).gte("day", fromDay).lte("day", toDay),
-    supabase.from("workout_logs").select("performed_on, status")
+    supabase.from("workout_logs").select("performed_on, status, session_name, bonus")
       .eq("athlete_id", athleteId).eq("status", "done").gte("performed_on", fromDay).lte("performed_on", toDay),
   ]);
   if (error) throw error;

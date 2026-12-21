@@ -10,6 +10,29 @@ const cmp = (a, b) => {
   return x > y ? "up" : "down";
 };
 
+// Giudizio sulla serie intera (Nave 21/12: il diario deve colorarsi da solo di verde o rosso). Con carico e
+// ripetizioni si confronta il massimale stimato (Epley): più carico e una ripetizione in meno resta un miglioramento
+// se il lavoro è salito. Senza carico (corpo libero, elastici) contano le ripetizioni.
+const e1rm = (load, reps) => Number(load) * (1 + Number(reps) / 30);
+const filled = v => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+export function setVerdict(s, prev) {
+  if (!prev) return null;
+  if (filled(s.load) && filled(prev.load) && Number(s.load) > 0 && Number(prev.load) > 0 && filled(s.reps) && filled(prev.reps)) {
+    const a = e1rm(s.load, s.reps), b = e1rm(prev.load, prev.reps);
+    if (Math.abs(a - b) < 0.05) return null;
+    return a > b ? "up" : "down";
+  }
+  if ((s.resistance || prev.resistance) && (s.resistance || "") !== (prev.resistance || "")) return null;
+  return cmp(s.reps, prev.reps);
+}
+
+/** Conta serie migliorate e peggiorate di una seduta. */
+export function workoutVerdicts(trends, sets) {
+  let up = 0, down = 0;
+  for (const s of sets) { const v = trends.get(s.id)?.verdict; if (v === "up") up += 1; else if (v === "down") down += 1; }
+  return { up, down };
+}
+
 /** Mappa id della serie → { load, reps, prev } per tutte le serie fatte. */
 export function setTrends(workouts, sets) {
   // Gli allenamenti bonus (19/12) non entrano nei confronti con la scheda.
@@ -28,7 +51,7 @@ export function setTrends(workouts, sets) {
     if (!prevWorkout) continue;
     const prev = done.find(x => x.workout_id === prevWorkout && same(x) && x.set_index === s.set_index);
     if (!prev) continue;
-    out.set(s.id, { load: cmp(s.load, prev.load), reps: cmp(s.reps, prev.reps), prev });
+    out.set(s.id, { load: cmp(s.load, prev.load), reps: cmp(s.reps, prev.reps), verdict: setVerdict(s, prev), prev });
   }
   return out;
 }

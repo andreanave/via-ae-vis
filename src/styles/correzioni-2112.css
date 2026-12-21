@@ -1,0 +1,77 @@
+/* Correzioni di Nave del 21/12. */
+
+/* Riscaldamento come le serie normali, ma con valori calcolati e niente da scrivere. */
+.set-table .wu-block { display: grid; gap: 0.35rem; padding: 0.4rem 0 0.6rem; margin-bottom: 0.4rem; border-bottom: 1px dashed var(--border-strong); }
+.wu-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.5rem; margin: 0 0 0.15rem; font-size: 0.8rem; color: var(--text-2); }
+.wu-title strong { color: var(--text); font-size: 0.85rem; font-weight: 600; }
+.wu-set .set-n { color: var(--text-2); }
+.wu-set .wu-pct { text-align: left; }
+.wu-cell { display: grid; place-items: center; min-height: var(--tap-gym, 56px); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 5%, transparent); font-weight: 600; font-size: 1.05rem; color: var(--text); }
+.wu-set.done .wu-cell { background: transparent; color: var(--accent); }
+:root[data-theme="dark"] .wu-set.done .wu-cell { color: #cfe3d7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wu-set.done .wu-cell { color: #cfe3d7; } }
+.set-table .wu-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.set-table .wu-actions .btn { min-height: 48px; }
+
+/* Diario delle sedute visto dal coach: serie migliorate in verde e peggiorate in rosso, da sole. Il segno a mano
+   del coach (li.marked) resta sopra. I colori sono quelli di «Aumento» e «Riduzione» della sua legenda. */
+.snap-sets .trend, .history-legend .trend { padding: 0 0.3em; border-radius: 6px; font-weight: 600; }
+.snap-sets .trend.up { color: var(--success); background: var(--success-bg); }
+.snap-sets .trend.down { color: var(--danger); background: var(--danger-bg); }
+.history-legend .trend.up { background: color-mix(in srgb, var(--up, #7fbf7b) 35%, transparent); color: var(--text); }
+.history-legend .trend.down { background: color-mix(in srgb, var(--down, #e9a3a3) 35%, transparent); color: var(--text); }
+.snap-sets li.auto { background: color-mix(in srgb, var(--mark) 22%, transparent); border-radius: 10px; box-shadow: inset 4px 0 0 var(--mark); padding: 0.2rem 0 0.2rem 0.35rem; }
+.snap-sets li.auto .trend { background: transparent; }
+.hist-verdict { display: inline-flex; gap: 0.3rem; flex: none; font-size: 0.8rem; font-weight: 700; }
+.hist-verdict > span { display: inline-flex; align-items: center; gap: 0.1rem; padding: 0.15rem 0.4rem; border-radius: 999px; color: var(--text); }
+.hist-verdict .up { background: color-mix(in srgb, var(--up) 40%, transparent); }
+.hist-verdict .down { background: color-mix(in srgb, var(--down) 40%, transparent); }
+
+/* Check settimanale: voci divise per argomento e riepilogo prima dell'invio. */
+.wk-group { display: grid; gap: 0.75rem; padding: 1rem; border-radius: var(--radius, 16px); background: var(--surface); border: 1px solid var(--border); }
+.wk-group-title { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+.wk-group .wk-field + .wk-field { padding-top: 0.9rem; border-top: 1px solid var(--border); }
+.wk-field .btn.link { justify-self: start; min-height: 44px; }
+.wk-sessions { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+.wk-sessions li { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.55rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.wk-sess-day { font-size: 0.8rem; color: var(--text-2); text-transform: capitalize; }
+.wk-sess-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-sessions svg { color: var(--accent); }
+.wk-summary { display: grid; gap: 1.25rem; }
+.wk-sum-group { display: grid; gap: 0.5rem; }
+.wk-sum-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.wk-sum-head h2 { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+.wk-sum-head .btn { min-height: 44px; }
+.wk-sum-list { margin: 0; padding: 0; list-style: none; }
+.wk-sum-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 0.75rem; width: 100%; min-height: 52px; padding: 0.6rem 0.9rem; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.wk-sum-btn:disabled { cursor: default; grid-template-columns: minmax(0, 1fr) auto; color: var(--text); opacity: 1; }
+.wk-sum-row + .wk-sum-row { border-top: 1px solid var(--border); }
+.wk-sum-label { display: grid; gap: 0.1rem; font-size: 0.95rem; }
+.wk-sum-label small { font-size: 0.75rem; color: var(--text-2); }
+.wk-sum-value { font-weight: 600; text-align: right; }
+.wk-sum-row.empty .wk-sum-value { color: var(--text-2); font-weight: 400; }
+.wk-sum-row.long .wk-sum-btn { grid-template-columns: minmax(0, 1fr) 16px; }
+.wk-sum-row.long .wk-sum-value { grid-column: 1; grid-row: 2; text-align: left; font-weight: 400; color: var(--text-2); white-space: pre-wrap; }
+.wk-sum-row.long .ios-chev { grid-column: 2; grid-row: 1 / span 2; }
+.wk-sum-btn .wk-sessions { grid-column: 1 / -1; }
+.wk-sum-notes { margin: 0; padding: 0.8rem 0.9rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); white-space: pre-wrap; }
+
+/* Report: settimane da scorrere (frecce o trascinando i giorni), per vedere o completare i giorni passati. */
+.rw-nav { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto 48px; align-items: center; gap: 0.25rem; margin-top: 0.25rem; color: var(--on-accent); }
+.rw-nav .rw-arrow { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 999px; color: inherit; background: color-mix(in srgb, var(--on-accent) 10%, transparent); border: 0; }
+.rw-nav .rw-arrow:disabled { opacity: 0.3; }
+.rw-label { display: grid; justify-items: center; font-weight: 600; font-size: 0.95rem; line-height: 1.2; }
+.rw-label small { font-weight: 400; font-size: 0.8rem; opacity: 0.8; }
+.rw-nav .rw-today { min-height: 40px; color: inherit; border-color: color-mix(in srgb, var(--on-accent) 40%, transparent); }
+.rw-today-spacer { width: 0; }
+.report-home .hf-days { touch-action: pan-y; }
+.wk-sum-btn > .ios-chev { grid-column: 3; grid-row: 1; }
+.wk-sum-btn > .wk-sum-label { grid-row: 1; }
+.wk-sum-btn > .wk-sum-value { grid-row: 1; }
+.wk-sum-btn .wk-sessions { grid-row: 2; }
+.wk-sess-name { white-space: normal; overflow: visible; }
+/* .trend è anche il grafico dell'Andamento (display: grid): qui resta una parola in riga. */
+.snap-sets .trend, .history-legend .trend { display: inline; }
+/* Nel riquadro dell'argomento le voci non sono altri riquadri. */
+.wk-group .wk-field.qfield { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; gap: 0.35rem; }
+.wk-group .wk-field .btn.link { min-height: 40px; padding-block: 0; }

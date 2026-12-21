@@ -1,10 +1,11 @@
 import { scrollToY } from "../../lib/scroller.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { X } from "lucide-react";
+import { Check, ChevronRight, Pencil, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
-import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
+import { FIELD_BY_KEY, GROUP_LABELS } from "../../lib/checkinFields.js";
+import { shortValue } from "../../lib/dayReport.js";
 import { aggregateField, formatNumber, groupEntries, missingRequired, resolveWeeklyValue, weekDays, weekEndFor } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import FieldInput, { parseNumber } from "./FieldInput.jsx";
@@ -88,8 +89,10 @@ export default function WeeklyCheckin() {
     return [
       { title: "Numeri della settimana", keys: of(f => f.type === "number") },
       { title: "Come ti sei sentito", keys: of(f => f.type === "scale" || f.type === "bristol") },
-      { title: "Note e invio", keys: of(f => f.type === "text" || f.type === "choice"), final: true },
-    ].filter(x => x.keys.length || x.final);
+      { title: "Commenti e note", keys: of(f => f.type !== "number" && f.type !== "scale" && f.type !== "bristol"), notes: true },
+      // Riepilogo prima dell'invio (Nave 21/12): tutte le voci divise per argomento, ognuna si corregge con un tocco.
+      { title: "Riepilogo", keys: [], final: true },
+    ].filter(x => x.keys.length || x.final || x.notes);
   }, [config]);
   const goTo = i => { setStep(i); setError(""); scrollToY(0); };
   const next = () => {
@@ -172,32 +175,7 @@ export default function WeeklyCheckin() {
     return `Media di ${count} ${noun}`;
   }
 
-  return (
-    <div className="form-page" style={{ gap: "2.5rem" }}>
-    <form onSubmit={confirm} noValidate className="form-page hf-form" style={{ maxWidth: "none" }}>
-      <div className="wizard-head hf-band">
-        <div className="wizard-top">
-          <Link to="/" className="round-btn" aria-label="Chiudi, la bozza resta salvata"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
-          {!readOnly && <span className="num muted">{step + 1} / {steps.length}</span>}
-        </div>
-        {!readOnly && <div className="progress thin" aria-hidden="true"><span style={{ "--value": `${Math.round(((step + 1) / steps.length) * 100)}%` }} /></div>}
-        <div className="page-head">
-          <span className="eyebrow">
-            {formatDay(days[0])} – {formatDay(days[6])}
-            {confirmed ? " · Inviato" : saveState === "saving" ? " · Salvataggio…" : saveState === "saved" || weekly?.status === "draft" ? " · Bozza salvata" : ""}
-          </span>
-          <h1>{readOnly ? "Check-in settimanale" : steps[step]?.title}</h1>
-        </div>
-      </div>
-      {confirmed && <div className="notice" role="status">Resoconto inviato. Il tuo coach lo vede già.</div>}
-      {!confirmed && step === 0 && (
-        <p className="muted" style={{ margin: 0 }}>
-          I valori sono calcolati dai giorni che hai registrato. Controllali, correggili se serve e conferma. I campi con * sono obbligatori; quelli facoltativi puoi lasciarli vuoti e andare avanti.
-        </p>
-      )}
-      {error && <div className="notice error" role="alert">{error}</div>}
-
-      {config.weekly.filter(w => readOnly || steps[step]?.keys.includes(w.key)).map(w => {
+  const renderField = w => {
         const field = FIELD_BY_KEY[w.key];
         const r = resolved[w.key];
         const id = `w-${w.key}`;
@@ -207,7 +185,7 @@ export default function WeeklyCheckin() {
         const showInput = isText || editing[w.key] || r.aggregate.count === 0 || !["avg", "sum"].includes(field.agg);
         return (
           <div key={w.key} ref={el => { fieldRefs.current[w.key] = el; }}
-            className={`qfield field${isMissing ? " invalid" : ""}`}>
+            className={`qfield field wk-field${isMissing ? " invalid" : ""}`}>
             <div className="sum-head">
               <div>
                 <label id={`${id}-label`} htmlFor={id}>{field.label}{w.required ? " *" : <span className="opt-tag"> · facoltativo</span>}</label>
@@ -246,7 +224,10 @@ export default function WeeklyCheckin() {
               </button>
             )}
 
-            {r.aggregate.count > 0 && (
+            {/* Sedute fatte (Nave 21/12): quali, giorno per giorno, invece dei numeri accanto ai giorni. */}
+            {w.key === "workouts_done" && <SessionList sources={r.aggregate.sources} />}
+
+            {r.aggregate.count > 0 && w.key !== "workouts_done" && (
               <>
                 <button type="button" className="btn link" aria-expanded={Boolean(open[w.key])}
                   onClick={() => setOpen({ ...open, [w.key]: !open[w.key] })}>
@@ -261,7 +242,7 @@ export default function WeeklyCheckin() {
                           <span style={{ flex: 1 }}>{formatDay(d)}</span>
                           <span className="num">{s ? `${isText ? s.value : formatNumber(s.value, field)}${s.source === "health" ? " · Salute" : ""}${s.edited ? " · modificato" : ""}` : "—"}</span>
                           {!readOnly && d <= todayIso() && (
-                            <Link to={`/checkin/${config.morning.includes(w.key) || !config.evening.includes(w.key) && field.moments.includes("morning") ? "morning" : "evening"}?giorno=${d}`}>
+                            <Link to={`/report?giorno=${d}`}>
                               {s ? "Modifica" : "Completa"}
                             </Link>
                           )}
@@ -275,9 +256,57 @@ export default function WeeklyCheckin() {
             {isMissing && <span id={`${id}-err`} className="error">Questo campo è obbligatorio.</span>}
           </div>
         );
-      })}
+        };
 
-      {(readOnly || steps[step]?.final) && <div className="qfield field">
+  return (
+    <div className="form-page" style={{ gap: "2.5rem" }}>
+    <form onSubmit={confirm} noValidate className="form-page hf-form" style={{ maxWidth: "none" }}>
+      <div className="wizard-head hf-band">
+        <div className="wizard-top">
+          <Link to="/" className="round-btn" aria-label="Chiudi, la bozza resta salvata"><X size={20} strokeWidth={1.5} aria-hidden="true" /></Link>
+          {!readOnly && <span className="num muted">{step + 1} / {steps.length}</span>}
+        </div>
+        {!readOnly && <div className="progress thin" aria-hidden="true"><span style={{ "--value": `${Math.round(((step + 1) / steps.length) * 100)}%` }} /></div>}
+        <div className="page-head">
+          <span className="eyebrow">
+            {formatDay(days[0])} – {formatDay(days[6])}
+            {confirmed ? " · Inviato" : saveState === "saving" ? " · Salvataggio…" : saveState === "saved" || weekly?.status === "draft" ? " · Bozza salvata" : ""}
+          </span>
+          <h1>{readOnly ? "Check-in settimanale" : steps[step]?.title}</h1>
+        </div>
+      </div>
+      {confirmed && <div className="notice" role="status">Resoconto inviato. Il tuo coach lo vede già.</div>}
+      {!confirmed && step === 0 && (
+        <p className="muted" style={{ margin: 0 }}>
+          I valori sono calcolati dai giorni che hai registrato. Controllali, correggili se serve e conferma. I campi con * sono obbligatori; quelli facoltativi puoi lasciarli vuoti e andare avanti.
+        </p>
+      )}
+      {error && <div className="notice error" role="alert">{error}</div>}
+
+      {!readOnly && (() => {
+        // Voci divise per argomento (Sonno, Corpo, Allenamento…), ognuna nel suo riquadro.
+        const list = config.weekly.filter(w => steps[step]?.keys.includes(w.key));
+        const groups = [];
+        for (const w of list) {
+          const g = FIELD_BY_KEY[w.key]?.group || "custom";
+          let cur = groups.find(x => x.g === g);
+          if (!cur) groups.push(cur = { g, items: [] });
+          cur.items.push(w);
+        }
+        return groups.map(({ g, items }) => (
+          <section key={g} className="wk-group" aria-label={GROUP_LABELS[g] || "Altre voci"}>
+            {groups.length > 1 && <h2 className="wk-group-title">{GROUP_LABELS[g] || "Altre voci"}</h2>}
+            {items.map(w => renderField(w))}
+          </section>
+        ));
+      })()}
+
+      {(readOnly || steps[step]?.final) && (
+        <WeekSummary config={config} resolved={resolved} answers={answers} notes={notes} days={days}
+          onEdit={readOnly ? null : key => { const at = steps.findIndex(x => (key === "__notes" ? x.notes : x.keys.includes(key))); if (at >= 0) goTo(at); }} />
+      )}
+
+      {!readOnly && steps[step]?.notes && <div className="qfield field">
         <label htmlFor="w-notes">Note per il coach <span className="muted" style={{ fontWeight: 400 }}>· facoltative</span></label>
         <textarea id="w-notes" className="input" rows={4} readOnly={readOnly} style={{ width: "100%" }}
           value={notes} onChange={e => { setNotes(e.target.value); dirty(); }} />
@@ -293,6 +322,85 @@ export default function WeeklyCheckin() {
       )}
     </form>
     {weekEnd && <WeekComments weekEnd={weekEnd} athleteId={actor.id} />}
+    </div>
+  );
+}
+
+const dayShort = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric" });
+
+// Sedute della settimana per nome, giorno per giorno.
+function SessionList({ sources = [] }) {
+  const rows = sources.flatMap(s => (s.names?.length ? s.names : Array.from({ length: Number(s.value) || 0 }, () => "Seduta")).map((n, i) => ({ day: s.day, name: n, i })));
+  if (!rows.length) return null;
+  return (
+    <ul className="wk-sessions" aria-label="Sedute fatte">
+      {rows.map(r => (
+        <li key={`${r.day}-${r.i}`}><span className="wk-sess-day">{dayShort(r.day)}</span><span className="wk-sess-name">{r.name}</span><Check size={16} strokeWidth={2.5} aria-hidden="true" /></li>
+      ))}
+    </ul>
+  );
+}
+
+// Riepilogo del settimanale (Nave 21/12): voci divise per argomento, valore a destra, «Modifica» per tornare al passo.
+function WeekSummary({ config, resolved, answers, notes, onEdit }) {
+  const groups = [];
+  for (const w of config.weekly) {
+    const g = FIELD_BY_KEY[w.key]?.group || "custom";
+    let cur = groups.find(x => x.g === g);
+    if (!cur) groups.push(cur = { g, items: [] });
+    cur.items.push(w);
+  }
+  const valueOf = w => {
+    const field = FIELD_BY_KEY[w.key];
+    if (field.type === "text" || field.type === "choice" || field.agg === "none") {
+      const v = answers[w.key];
+      if (v === undefined || v === null || String(v).trim() === "") return null;
+      return field.type === "choice" ? field.options?.[v] || String(v) : String(v);
+    }
+    const r = resolved[w.key];
+    if (r?.value === null || r?.value === undefined) return null;
+    if (field.type === "bristol") return `media ${formatNumber(r.value, { ...field, step: 0.1 })}`;
+    return shortValue(field, { v: r.value }, formatNumber);
+  };
+  return (
+    <div className="wk-summary">
+      {groups.map(({ g, items }) => (
+        <section key={g} className="wk-sum-group" aria-labelledby={`wk-sum-${g}`}>
+          <div className="wk-sum-head">
+            <h2 id={`wk-sum-${g}`}>{GROUP_LABELS[g] || "Altre voci"}</h2>
+            {onEdit && (
+              <button type="button" className="btn ghost sm" onClick={() => onEdit(items[0].key)} aria-label={`Modifica ${GROUP_LABELS[g] || "altre voci"}`}>
+                <Pencil size={14} strokeWidth={2} aria-hidden="true" />Modifica
+              </button>
+            )}
+          </div>
+          <ul className="ios-group wk-sum-list">
+            {items.map(w => {
+              const field = FIELD_BY_KEY[w.key];
+              const v = valueOf(w);
+              const long = v && (field.type === "text" || v.length > 24);
+              const r = resolved[w.key];
+              return (
+                <li key={w.key} className={`wk-sum-row${long ? " long" : ""}${v ? "" : " empty"}`}>
+                  <button type="button" className="wk-sum-btn" disabled={!onEdit} onClick={() => onEdit?.(w.key)}>
+                    <span className="wk-sum-label">{field.label}{r?.origin === "override" && <small>corretto da te</small>}</span>
+                    <span className="wk-sum-value num">{v || (w.required ? "Manca" : "—")}</span>
+                    {w.key === "workouts_done" && r?.aggregate?.sources?.length > 0 && <SessionList sources={r.aggregate.sources} />}
+                    {onEdit && <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      <section className="wk-sum-group" aria-labelledby="wk-sum-notes">
+        <div className="wk-sum-head">
+          <h2 id="wk-sum-notes">Note per il coach</h2>
+          {onEdit && <button type="button" className="btn ghost sm" onClick={() => onEdit("__notes")}><Pencil size={14} strokeWidth={2} aria-hidden="true" />Modifica</button>}
+        </div>
+        <p className={`wk-sum-notes${notes?.trim() ? "" : " muted"}`}>{notes?.trim() || "Nessuna nota."}</p>
+      </section>
     </div>
   );
 }
