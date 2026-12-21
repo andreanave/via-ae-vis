@@ -85,3 +85,12 @@
 .shell.athlete .hf-head-link { min-width: 48px; min-height: 48px; text-align: right; }
 .shell.athlete .community-actions .btn { min-height: 44px; min-width: 48px; }
 .shell.athlete .month-report .mr-tile small { white-space: normal; overflow: visible; }
+
+/* Telefoni stretti (360 px): la fascia non si allarga oltre lo schermo per colpa di ricerca e pulsanti. */
+.shell.athlete .hf-band { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 380px) {
+  .shell.athlete .community-new-row { gap: 0.35rem; }
+  .shell.athlete .community-new-row .btn { padding-inline: 0.55rem; font-size: 0.88rem; }
+  .shell.athlete .dash-grid-row { grid-template-columns: 5rem repeat(7, minmax(0, 1fr)); }
+  .shell.athlete .dash-grid-head > span { white-space: nowrap; letter-spacing: 0; font-size: 0.6rem; }
+}
