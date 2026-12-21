@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { nextSort, sortRows } from "../src/ui/desk/sortRows.js";
+import { searchPalette } from "../src/ui/desk/paletteSearch.js";
+import { sizeFor } from "../src/ui/desk/useDesk.js";
+import { COACH_NAV, flatNav, isProRoot, proNavFor } from "../src/app/proNav.js";
+
+const cols = [{ key: "n", sort: r => r.n }, { key: "w", sort: r => r.w, first: "desc" }];
+const rows = [{ n: "Éric", w: 2 }, { n: "anna", w: null }, { n: "Bea", w: 9 }];
+
+describe("tabella della console", () => {
+  it("ordina con l'alfabeto italiano e lascia i vuoti in fondo in entrambi i versi", () => {
+    expect(sortRows(rows, cols, { key: "n", dir: "asc" }).map(r => r.n)).toEqual(["anna", "Bea", "Éric"]);
+    expect(sortRows(rows, cols, { key: "w", dir: "asc" }).map(r => r.w)).toEqual([2, 9, null]);
+    expect(sortRows(rows, cols, { key: "w", dir: "desc" }).map(r => r.w)).toEqual([9, 2, null]);
+  });
+  it("il primo clic usa il verso della colonna, il secondo inverte", () => {
+    const a = nextSort(null, cols[1]);
+    expect(a).toEqual({ key: "w", dir: "desc" });
+    expect(nextSort(a, cols[1]).dir).toBe("asc");
+  });
+});
+
+describe("ricerca rapida", () => {
+  const people = [{ id: "1", full_name: "Giulia Rossi", nickname: "Giuli", modules: ["training"] }, { id: "2", full_name: "Niccolò Rossi", modules: ["training", "nutrition"] }];
+  const pages = flatNav(COACH_NAV);
+  const to = q => searchPalette(q, { people, pages }).map(x => x.to);
+  it("trova per nome e cognome senza accenti", () => {
+    expect(to("rossi")).toEqual(["/atleti/1", "/atleti/2"]);
+    expect(to("niccolo ro")[0]).toBe("/atleti/2");
+  });
+  it("nome più sezione porta alla sezione, solo se il modulo è attivo", () => {
+    expect(to("giulia chat")).toEqual(["/atleti/1?sezione=chat"]);
+    expect(to("giulia dieta")).toEqual([]);
+    expect(to("niccolò dieta")).toEqual(["/atleti/2?sezione=nutrizione"]);
+  });
+  it("trova le pagine anche con parole vicine", () => {
+    expect(to("appunt")).toContain("/agenda");
+    expect(to("")).toEqual([]);
+  });
+});
+
+describe("menu della console", () => {
+  it("Gestione solo per il master che non sta guardando come un altro", () => {
+    const has = o => flatNav(proNavFor(o)).some(i => i.to === "/gestione");
+    expect(has({ isMaster: true })).toBe(true);
+    expect(has({ isMaster: true, viewAs: { id: "x" } })).toBe(false);
+    expect(has({})).toBe(false);
+  });
+  it("la barra in basso c'è solo nelle schermate principali", () => {
+    expect(isProRoot(COACH_NAV, "/agenda")).toBe(true);
+    expect(isProRoot(COACH_NAV, "/atleti/1")).toBe(false);
+    expect(isProRoot(COACH_NAV, "/messaggi/1")).toBe(false);
+  });
+  it("soglie telefono, tablet, computer", () => {
+    expect([390, 699, 700, 1199, 1200].map(sizeFor)).toEqual(["phone", "phone", "tablet", "tablet", "desk"]);
+  });
+});
