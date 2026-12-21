@@ -112,7 +112,7 @@ export const shortValue = (field, cell, format) => {
   if (isMulti(field)) { const n = notesOf(cell).length; return `${n} ${n === 1 ? "nota" : "note"}`; }
   if (field.type === "choice") return field.options?.[cell.v] || String(cell.v);
   if (field.type === "bristol") { const l = bristolList(cell.v); return l.length ? `${l.length} · tipo ${l.join(", ")}` : "Nessuna"; }
-  if (field.type === "scale") return `${cell.v} / ${field.max}`;
+  if (field.type === "scale") return `${String(cell.v).replace(".", ",")} / ${field.max}`;
   if (field.format === "duration") return formatDuration(cell.v);
   const text = format ? format(cell.v, field) : String(cell.v);
   return field.unit ? `${text} ${field.unit}` : text;

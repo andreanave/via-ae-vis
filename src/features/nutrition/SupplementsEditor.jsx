@@ -25,7 +25,7 @@ export default function SupplementsEditor({ supplements = [], readOnly, onSave }
       <div className="hf-head">
         <span className="hf-head-icon" aria-hidden="true"><Pill size={16} strokeWidth={2} /></span>
         <h2 id="supp-ed-title">Integrazione</h2>
-        {!readOnly && <button type="button" className="hf-head-link" onClick={start}>Modifica</button>}
+        {!readOnly && <button type="button" className="btn ghost sm" onClick={start}>Modifica</button>}
       </div>
       {supplements.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nessun integratore nel piano attivo.</p> : (
         <ul className="supp-list">

@@ -86,12 +86,22 @@ const catalogSource = f => (f.source === "label" || f.source === "manufacturer" 
 
 // Per ogni alimento stimato cerca la voce del catalogo; se l'abbinamento è incerto tiene la stima e propone le voci simili.
 // search(q) -> righe di search_foods. Nessun id arriva dal modello: gli id vengono solo dal catalogo.
+// Nomi comuni che nel catalogo si chiamano in un altro modo.
+const CATALOG_NAMES = [
+  [/^(?:pizza )?margherita$/i, "Pizza con pomodoro e mozzarella"],
+  [/^(?:coca|cola|coca[ -]?cola|pepsi)$/i, "Bevanda tipo cola"],
+];
+const catalogName = name => CATALOG_NAMES.find(([re]) => re.test(String(name || "").trim()))?.[1];
+
 export async function resolveItems(items, search) {
   const out = [];
   for (const it of items) {
     let ranked = [];
     try {
-      const [m] = await matchFood(it.catalog_query || it.name, search);
+      const query = it.catalog_query || it.name;
+      let [m] = await matchFood(query, search);
+      const other = catalogName(query);
+      if (other && !((m?.candidates?.[0]?.score || 0) >= 0.6)) [m] = await matchFood(other, search);
       ranked = (m?.candidates || []).filter(c => c.food.kcal !== null && c.food.kcal !== undefined)
         .sort((a, b) => (b.score - a.score > 0.05 ? 1 : a.score - b.score > 0.05 ? -1 : 0) || sourceRank(a.food.source) - sourceRank(b.food.source));
     } catch { ranked = []; }
