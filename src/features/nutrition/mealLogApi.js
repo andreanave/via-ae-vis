@@ -1,14 +1,27 @@
-import { dropQueued, enqueue, isNetworkError } from "../../lib/outbox.js";
+import { dropQueued, enqueue, isNetworkError, queuedMeals } from "../../lib/outbox.js";
 import { supabase } from "../../lib/supabase.js";
 import { saveRow } from "../../lib/saveRow.js";
 
 const COLUMNS = "id, athlete_id, day, kind, item_key, item_name, plan_id, status, choices, choice_names, note, created_at, updated_at";
 
 export const loadMealLogs = async (athleteId, fromDay, toDay = fromDay) => {
+  const queued = queuedMeals(athleteId, fromDay, toDay);
   const { data, error } = await supabase.from("meal_logs").select(COLUMNS)
     .eq("athlete_id", athleteId).gte("day", fromDay).lte("day", toDay).order("day");
-  if (error) throw error;
-  return data || [];
+  if (error && !(queued.length && isNetworkError(error))) throw error;
+  return withQueuedMeals(data || [], queued);
+};
+// Quello che aspetta la rete vale già adesso: senza, riaprendo il pasto la spunta tornava com'era prima (21/12).
+export const withQueuedMeals = (rows, queued) => {
+  const same = (a, b) => a.day === b.day && a.kind === b.kind && a.item_key === b.item_key;
+  const out = rows.filter(r => !queued.some(q => q.removed && same(q, r)));
+  for (const { removed, ...q } of queued) {
+    if (removed) continue;
+    const i = out.findIndex(r => same(q, r));
+    if (i >= 0) out[i] = { ...out[i], ...q, id: out[i].id, created_at: out[i].created_at };
+    else out.push(q);
+  }
+  return out;
 };
 
 // Registra (o aggiorna) un pasto o un integratore del giorno.

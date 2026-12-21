@@ -437,7 +437,7 @@ export default function ReportHome() {
                     <span className="ck-moment-icon" aria-hidden="true"><Icon size={20} strokeWidth={1.75} /></span>
                     <span className="ck-moment-title">
                       <strong>{MOMENT_TITLES[moment]}</strong>
-                      <small>{finished === moment ? "Fatto, grazie!" : mp.done ? "Tutto compilato" : mp.total ? `${mp.answered} di ${mp.total} voci` : "Solo voci facoltative"}{moment === "evening" && !mp.done ? " · anche prima di dormire" : ""}</small>
+                      <small>{finished === moment && mp.answered ? "Fatto, grazie!" : mp.done ? "Tutto compilato" : mp.total ? `${mp.answered} di ${mp.total} voci` : "Solo voci facoltative"}{moment === "evening" && !mp.done ? " · anche prima di dormire" : ""}</small>
                     </span>
                     <span className="ck-moment-ring num" style={{ "--p": `${mp.total ? (mp.answered / mp.total) * 100 : 100}%` }} aria-hidden="true">
                       {mp.done ? <Check size={16} strokeWidth={3} /> : mp.total - mp.answered}
