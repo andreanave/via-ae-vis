@@ -1,7 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/plus-jakarta-sans";
-import "@fontsource-variable/jetbrains-mono";
+import "./styles/fonts.css";
 import "./styles/base.css";
 import "./styles/giornata.css";
 import "./styles/chat.css";
