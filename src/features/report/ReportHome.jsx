@@ -344,7 +344,14 @@ export default function ReportHome() {
       <header className="hf-band">
         <Link to="/" className="hf-back" onClick={goBack}><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Oggi</Link>
         <span className="hf-date">{dateLabel}</span>
-        <SectionTitle>Report</SectionTitle>
+        {/* «Oggi» accanto al titolo, come nel Calendario di iPhone (Nave 21/12): la riga delle settimane resta
+            simmetrica, frecce ai lati e settimana al centro, e non cambia quando compare il pulsante. */}
+        <div className="rw-title-row">
+          <SectionTitle>Report</SectionTitle>
+          {cfg && viewEnd && viewEnd !== thisEnd && (
+            <button type="button" className="btn ghost sm rw-today" onClick={() => { setOpenKey(null); setFlow(null); setDay(today); }}>Torna a oggi</button>
+          )}
+        </div>
         {cfg && viewEnd && (
           <div className="rw-nav">
             <button type="button" className="icon-btn rw-arrow" aria-label="Settimana prima" onClick={() => goWeek(-1)}>
@@ -354,9 +361,6 @@ export default function ReportHome() {
               {viewEnd === thisEnd ? "Questa settimana" : viewEnd === addDays(thisEnd, -7) ? "Settimana scorsa" : "Settimana"}
               <small className="num">{rangeLabel(addDays(viewEnd, -6), viewEnd)}</small>
             </span>
-            {viewEnd !== thisEnd ? (
-              <button type="button" className="btn ghost sm rw-today" onClick={() => { setOpenKey(null); setFlow(null); setDay(today); }}>Oggi</button>
-            ) : <span className="rw-today-spacer" aria-hidden="true" />}
             <button type="button" className="icon-btn rw-arrow" aria-label="Settimana dopo" disabled={viewEnd >= thisEnd} onClick={() => goWeek(1)}>
               <ChevronRight size={22} strokeWidth={2} aria-hidden="true" />
             </button>

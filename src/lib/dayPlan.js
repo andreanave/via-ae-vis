@@ -176,6 +176,10 @@ export const counterpart = (todayType, meal) => todayType?.meals.find(m => m.nam
 // Un solo alimento di un'opzione composta cambiato dall'atleta ("Olive verdi" → "Mandorle"):
 // in choices["<gruppo>~<posizione>"] = { custom: { ...sostituto, optionKey, part } }. Vale finché resta quell'opzione.
 export const partKey = (groupKey, index) => `${groupKey}~${index}`;
+// «Non l'ho mangiato» (Nave 21/12): un alimento del piano tolto dal pasto è una sostituzione con 0 g
+// (skipped: true, per100 = quelli dell'originale). I conti esistenti tolgono così proprio i suoi valori.
+export const skippedLabel = sw => `Non mangiato: ${sw?.replaces?.name || sw?.name || "alimento"}`;
+export const swapComponent = sw => (sw?.skipped ? { name: skippedLabel(sw), qty: null, unit: "", swap: sw } : { name: sw.name, qty: sw.grams, unit: "g", swap: sw });
 const customAt = (choices, key) => (choices?.[key] && typeof choices[key] === "object" ? choices[key].custom : null);
 export function partSwaps(group, option, choices) {
   if (!option || option.custom || (option.components || []).length < 2) return [];
@@ -189,7 +193,7 @@ export function withParts(group, option, choices) {
     ...option, parts,
     components: option.components.map((c, i) => {
       const sw = parts.find(p => p.part === i);
-      return sw ? { name: sw.name, qty: sw.grams, unit: "g", swap: sw } : c;
+      return sw ? swapComponent(sw) : c;
     }),
   };
 }
@@ -198,7 +202,7 @@ export const mealSummary = (meal, choices = {}) => composedOf(choices)
   ? composedOf(choices).items.map(i => `${i.name} ${i.grams} g`).join(", ")
   : (meal?.groups || []).map(g => {
     const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
-    if (sw) return `${sw.name} ${sw.grams} g`;
+    if (sw) return sw.skipped ? skippedLabel(sw) : `${sw.name} ${sw.grams} g`;
     const text = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].text : null;
     if (text) return text;
     const option = withParts(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);

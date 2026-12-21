@@ -40,6 +40,7 @@ export function habitChoices(logs = []) {
 export function chosenComponents(group, picks = new Map(), habits = new Map(), avoid = null) {
   const value = picks.has(group.key) ? picks.get(group.key) : habits.get(group.key);
   const sw = customOf(value);
+  if (sw?.skipped) return { optionKey: "custom:skipped", label: "", components: [], custom: true };
   if (sw) return { optionKey: `custom:${sw.foodId}`, label: sw.name, components: [{ name: sw.name, qty: sw.grams, unit: "g" }], custom: true };
   const ok = o => !avoid || !(o.components || []).some(c => avoid(c.name));
   const option = group.options.find(o => o.key === value && (picks.has(group.key) || ok(o))) || group.options.find(ok);

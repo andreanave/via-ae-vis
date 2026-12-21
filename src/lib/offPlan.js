@@ -73,7 +73,15 @@ export function localParse(text) {
 }
 
 // ── Valori dal catalogo, altrimenti dall'IA ─────────────────────────────────────────────────────────
-const per100Of = f => ({ kcal: Number(f.kcal), carbs_g: Number(f.carbs_g) || 0, protein_g: Number(f.protein_g) || 0, fat_g: Number(f.fat_g) || 0 });
+// Gli altri valori dell'etichetta (zuccheri, saturi, fibre, sale) si tengono quando ci sono (Nave 21/12).
+export const EXTRA_VALUES = [["sugars_g", "zuccheri", "sugars"], ["sat_fat_g", "saturi", "satFat"], ["fiber_g", "fibre", "fiber"], ["salt_g", "sale", "salt"]];
+const num = v => {
+  if (v === null || v === undefined || String(v).trim() === "") return null;
+  const n = Number(String(v).trim().replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+};
+const extrasOf = f => Object.fromEntries(EXTRA_VALUES.map(([k]) => [k, num(f?.[k])]).filter(([, v]) => v !== null));
+const per100Of = f => ({ kcal: Number(f.kcal), carbs_g: Number(f.carbs_g) || 0, protein_g: Number(f.protein_g) || 0, fat_g: Number(f.fat_g) || 0, ...extrasOf(f) });
 const catalogSource = f => (f.source === "label" || f.source === "manufacturer" ? f.source : f.status === "verified" ? "verified" : "catalog");
 
 // Per ogni alimento stimato cerca la voce del catalogo; se l'abbinamento è incerto tiene la stima e propone le voci simili.
@@ -124,22 +132,49 @@ export const fromOff = (hit, grams = 100, prev = null) => {
     name: prev?.name || label, catalogName: label,
     grams: prev?.grams ?? grams, quantityLabel: prev?.quantityLabel || "", quantitySource: prev ? prev.quantitySource : "stated",
     confidence: "high", uncertainties: prev?.uncertainties || [], state: null,
-    foodId: null, versionId: null, per100: { kcal: Number(v.kcal), carbs_g: Number(v.carbs_g) || 0, protein_g: Number(v.protein_g) || 0, fat_g: Number(v.fat_g) || 0 },
+    foodId: null, versionId: null, per100: per100Of(v),
     source: "off", alternatives: [], corrected: Boolean(prev),
   };
 };
 
 // Valori di un alimento per i suoi grammi.
+// Zuccheri, saturi, fibre e sale con un decimale, solo se l'alimento li ha.
 export function itemMacros(i) {
   if (i.total) return { ...i.total };
   if (!i.per100) return null;
   const k = x => ((Number(i.per100[x]) || 0) * (Number(i.grams) || 0)) / 100;
-  return { kcal: Math.round(k("kcal")), carbs: Math.round(k("carbs_g")), protein: Math.round(k("protein_g")), fat: Math.round(k("fat_g")) };
+  const out = { kcal: Math.round(k("kcal")), carbs: Math.round(k("carbs_g")), protein: Math.round(k("protein_g")), fat: Math.round(k("fat_g")) };
+  for (const [key, , short] of EXTRA_VALUES) if (num(i.per100[key]) !== null) out[short] = Math.round(k(key) * 10) / 10;
+  return out;
 }
 export function totals(items) {
   const t = { kcal: 0, carbs: 0, protein: 0, fat: 0 };
-  for (const i of items) { const m = itemMacros(i); if (m) for (const k of Object.keys(t)) t[k] += m[k] || 0; }
+  for (const i of items) {
+    const m = itemMacros(i);
+    if (!m) continue;
+    for (const k of ["kcal", "carbs", "protein", "fat"]) t[k] += m[k] || 0;
+    for (const [, , short] of EXTRA_VALUES) if (typeof m[short] === "number") t[short] = Math.round(((t[short] || 0) + m[short]) * 10) / 10;
+  }
   return t;
+}
+
+// Valori scritti a mano dall'etichetta (Nave 21/12): per 100 g con i grammi mangiati, oppure già totali.
+// values: { kcal, protein_g, carbs_g, sugars_g, fat_g, sat_fat_g, fiber_g, salt_g } (null = non scritto).
+// Senza calorie si calcolano con 4/4/9. Restituisce l'alimento della lista o { error }.
+export function manualItem({ name, basis = "100", grams, values }) {
+  const v = Object.fromEntries(Object.entries(values || {}).map(([k, x]) => [k, num(x) === null ? null : Math.max(0, num(x))]));
+  if (![v.kcal, v.carbs_g, v.protein_g, v.fat_g].some(x => x > 0)) return { error: "Scrivi almeno le calorie, o carboidrati, proteine e grassi." };
+  const kcal = v.kcal || Math.round((v.carbs_g || 0) * 4 + (v.protein_g || 0) * 4 + (v.fat_g || 0) * 9);
+  const base = { key: `manuale-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: String(name || "").trim() || "Pasto fuori piano",
+    source: "manual", confidence: "high", quantitySource: "stated", quantityLabel: "", uncertainties: [], alternatives: [], foodId: null, versionId: null };
+  if (basis === "100") {
+    const g = num(grams);
+    if (!(g > 0)) return { error: "Scrivi quanti grammi hai mangiato: i valori dell'etichetta sono per 100 g." };
+    return { ...base, grams: Math.round(Math.min(g, 3000)), per100: { kcal, carbs_g: v.carbs_g || 0, protein_g: v.protein_g || 0, fat_g: v.fat_g || 0, ...extrasOf(v) } };
+  }
+  const total = { kcal, carbs: v.carbs_g || 0, protein: v.protein_g || 0, fat: v.fat_g || 0 };
+  for (const [key, , short] of EXTRA_VALUES) if (v[key] !== null && v[key] !== undefined) total[short] = v[key];
+  return { ...base, grams: Math.round(num(grams) || 0), total };
 }
 // Attendibilità del pasto: la più bassa fra quelle che pesano di più (stime IA e porzioni standard).
 export function overallConfidence(items, fromModel = null) {

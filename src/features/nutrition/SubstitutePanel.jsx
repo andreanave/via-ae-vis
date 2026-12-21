@@ -3,7 +3,8 @@ import { searchFoods } from "../../lib/foodApi.js";
 import { GENERIC, contentWords, scoreCandidate, searchQueries } from "../../lib/foodMatch.js";
 import { per100Of, reference, setReference, withCategory } from "../../lib/foodReference.js";
 import { linkAlternative, loadAlternatives } from "../../lib/foodAlternatives.js";
-import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, suggestionQueries } from "../../lib/substitution.js";
+import { CircleSlash } from "lucide-react";
+import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, portion, suggestionQueries } from "../../lib/substitution.js";
 import { ROLE_LABEL, anchorMacro, isGenericSource, judgeSwap, slotRole, sourceRank } from "../../lib/foodRules.js";
 import { sourceLabel } from "../../lib/foodSources.js";
 
@@ -106,6 +107,10 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
     if (athleteId && !o.linkId && !(suggestions || []).some(x => x.food.id === o.food.id)) linkAlternative(athleteId, component.name, o.food.id).catch(() => {});
     choose(o);
   };
+  const skip = () => onPick({
+    foodId: null, versionId: null, source: null, name: component.name, grams: 0, unit: "g", by: "non-mangiato", skipped: true,
+    per100: ref.per100, replaces: { name: component.name, grams, per100: ref.per100, refName: ref.food.name },
+  });
   const choose = o => onPick({
     foodId: o.food.id, versionId: o.food.version_id || null, source: o.food.source || null, name: foodLabel(o.food), grams: o.grams, unit: "g", by: o.by,
     per100: per100Of(o.food), replaces: { name: component.name, grams, per100: ref.per100, refName: ref.food.name },
@@ -135,6 +140,12 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
       {ref === null && <PickReference name={component.name} onPick={f => withCategory(f).then(r => { setReference(component.name, r); setRef(r); setSuggestions(null); setTick(t => t + 1); })} />}
       {ref && (
         <>
+          {/* Nave 21/12: «non ho mangiato le olive». Si toglie dal pasto e i valori scendono di quanto vale nel piano. */}
+          <button type="button" className="ios-row meal-other sub-skip" onClick={skip}>
+            <CircleSlash size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span className="meal-food"><span>Non l'ho mangiato</span>
+              <small className="muted num">Lo tolgo dal pasto: −{Math.round(portion(ref.per100, grams).kcal || 0)} kcal</small></span>
+          </button>
           <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
             Al posto di {component.name} {grams} g, gruppo {ROLE_LABEL[roleOf(ref)]}. La grammatura tiene uguali
             {" "}{MACRO_LABEL[anchorMacro(roleOf(ref))]} e gli altri valori restano entro la tolleranza; accanto vedi quanto cambiano.
