@@ -72,7 +72,10 @@ kbd { padding: 0.1rem 0.4rem; border-radius: 6px; background: color-mix(in srgb,
   .shell.pro .hf-cards.hf-cards { margin: 0; gap: var(--desk-gap); }
   .shell.pro .hf-flow.hf-flow > :not(.hf-band) { margin-left: 0; margin-right: 0; }
 
+  /* In scuro la fascia ha un accento tutto suo (assistente.css): qui non c'è fascia, vale quello della pagina. */
+  .shell.pro .content { --page-accent: var(--accent); --page-on-accent: var(--on-accent); }
   .shell.pro .hf-band.hf-band.hf-band.hf-band.hf-band {
+    --accent: var(--page-accent); --on-accent: var(--page-on-accent); --on-accent-soft: var(--text-2); --soft: var(--text);
     margin: 0; padding: 0 0 0.25rem; gap: 0.15rem; border-radius: 0; background: none; box-shadow: none; color: var(--text);
   }
   .shell.pro .hf-band.hf-band h1 { padding: 0; color: var(--text); font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.025em; font-weight: 650; }
@@ -80,7 +83,7 @@ kbd { padding: 0.1rem 0.4rem; border-radius: 6px; background: color-mix(in srgb,
   .shell.pro .hf-band .hf-actions { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; height: auto; }
   .shell.pro .hf-band .hf-date { color: var(--text-2); font-size: 0.8rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
   .shell.pro .hf-band .hf-date::first-letter { text-transform: uppercase; }
-  .shell.pro .hf-band .hf-sub { max-width: 78ch; margin: 0; color: var(--text-2); font-size: 0.9rem; }
+  .shell.pro .hf-band.hf-band .hf-sub.hf-sub { max-width: 110ch; margin: 0; color: var(--text-2); font-size: 0.9rem; }
   /* Le sezioni sono già nella colonna: «Atleti» in cima a ogni pagina serve solo sul telefono. */
   .shell.pro .hf-back.auto { display: none; }
   .shell.pro .hf-back.hf-back.hf-back.hf-back { justify-self: start; min-height: 32px; margin: 0 0 0.25rem; padding: 0 0.7rem 0 0.4rem; border-radius: 9px; background: none; box-shadow: none; color: var(--text-2); font-size: 0.86rem; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -91,10 +94,11 @@ kbd { padding: 0.1rem 0.4rem; border-radius: 6px; background: color-mix(in srgb,
   .shell.pro .hf-band a:focus-visible, .shell.pro .hf-band button:focus-visible { outline-color: var(--accent); }
 
   /* Pulsanti e campi a misura di mouse; col dito restano grandi (sotto). */
-  .shell.pro .hf-band .btn.btn.btn { min-height: 38px; padding: 0 0.95rem; border-radius: 10px; font-size: 0.9rem; font-weight: 600; color: var(--text); background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); }
-  .shell.pro .hf-band .btn.btn.btn:hover { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
+  .shell.pro .hf-band .btn.btn.btn:not(.link) { min-height: 38px; padding: 0 0.95rem; border-radius: 10px; font-size: 0.9rem; font-weight: 600; color: var(--text); background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); }
+  .shell.pro .hf-band .btn.btn.btn:not(.link):hover { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
   .shell.pro .hf-band .btn.btn.btn.primary { color: var(--on-accent); background: var(--accent); box-shadow: none; }
   .shell.pro .hf-band .btn.btn.btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+  .shell.pro .hf-band .btn.btn.btn.link { color: var(--text); background: none; }
   .shell.pro .hf-band .btn svg { width: 17px; height: 17px; }
   .shell.pro .hf-band .icon-btn.on-band.on-band { color: var(--text); background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); width: 38px; height: 38px; border-radius: 10px; }
 
@@ -106,7 +110,7 @@ kbd { padding: 0.1rem 0.4rem; border-radius: 6px; background: color-mix(in srgb,
 }
 @media (min-width: 1200px) { .shell.pro .content.content { padding: 1.5rem 2rem 3rem; } }
 @media (min-width: 700px) and (pointer: coarse) {
-  .shell.pro .hf-band .btn.btn.btn, .shell.pro .hf-band .icon-btn.on-band.on-band { min-height: 44px; }
+  .shell.pro .hf-band .btn.btn.btn:not(.link), .shell.pro .hf-band .icon-btn.on-band.on-band { min-height: 44px; }
   .shell.pro .hf-band .icon-btn.on-band.on-band { width: 44px; height: 44px; }
 }
 
@@ -176,6 +180,7 @@ kbd { padding: 0.1rem 0.4rem; border-radius: 6px; background: color-mix(in srgb,
 .palette-layer { position: fixed; inset: 0; z-index: 200; display: grid; justify-items: center; align-items: start; padding: max(12vh, 3rem) 1rem 1rem; background: rgb(0 0 0 / 0.28); }
 .palette { width: min(600px, 100%); max-height: 70dvh; display: flex; flex-direction: column; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line), 0 24px 60px -20px rgb(0 0 0 / 0.45); overflow: hidden; }
 .palette-field { display: flex; align-items: center; gap: 0.7rem; padding: 0 0.75rem 0 1.1rem; min-height: 56px; border-bottom: 1px solid var(--desk-line); color: var(--text-2); }
+.palette-field input:focus-visible { outline: 0; box-shadow: none; }
 .palette-field input { flex: 1; min-width: 0; height: 56px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 1.05rem; }
 .palette-esc { min-height: 32px; padding: 0 0.6rem; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-2); font: 500 0.8rem var(--font); cursor: pointer; }
 .palette-list { flex: 1; margin: 0; padding: 0.4rem; list-style: none; overflow-y: auto; }
@@ -267,7 +272,7 @@ a.today-row:hover .today-text { text-decoration: underline; text-underline-offse
   .ag-task { display: flex; align-items: flex-start; gap: 0.4rem; min-height: 26px; padding: 0.25rem 0.4rem; border-radius: 6px; background: color-mix(in srgb, var(--text) 5%, transparent); font-size: 0.78rem; line-height: 1.3; cursor: pointer; }
   .ag-task.planned { opacity: 0.65; cursor: default; }
   .ag-task input { flex: none; width: 14px; height: 14px; margin: 0.1rem 0 0; accent-color: var(--accent); }
-  .ag-task span { min-width: 0; overflow-wrap: anywhere; }
+  .ag-task span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; hyphens: auto; }
   .ag-hours { position: relative; }
   .ag-hours span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 0.72rem; color: var(--text-2); }
   .ag-day { position: relative; min-width: 0; border-left: 1px solid var(--desk-line); background-image: linear-gradient(to bottom, var(--desk-line) 1px, transparent 1px); background-size: 100% var(--ag-hour); }
@@ -336,7 +341,7 @@ a.today-row:hover .today-text { text-decoration: underline; text-underline-offse
   .shell.pro .np-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 1.75rem; }
   .shell.pro .np-side { grid-column: 2; grid-row: 1; }
   .shell.pro .np-main { grid-column: 1; grid-row: 1; }
-  .shell.pro .coach-chat.single { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; max-width: none; align-items: start; }
+  .shell.pro .coach-chat.single { display: grid; grid-template-columns: minmax(0, 1fr) 320px !important; gap: 1.5rem; max-width: none; align-items: start; }
   .shell.pro .coach-chat-side { grid-column: 2; grid-row: 1; display: grid; gap: var(--desk-gap); }
   .shell.pro .coach-chat.single > .chat { grid-column: 1; grid-row: 1; }
   .shell.pro .coach-chat-side .athlete-aside { position: static; max-height: none; }
@@ -348,7 +353,7 @@ a.today-row:hover .today-text { text-decoration: underline; text-underline-offse
 .book-tools { display: grid; gap: 0.75rem; min-width: 0; }
 @media (min-width: 700px) {
   .shell.pro .ex-tools, .shell.pro .book-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; padding: 0; }
-  .shell.pro .ex-tools > .ios-search, .shell.pro .book-tools > .book-search { flex: 0 1 280px; min-height: 38px; margin: 0; }
+  .shell.pro .ex-tools > .ios-search, .shell.pro .book-tools > .book-search { flex: 0 1 320px; min-height: 38px; margin: 0; }
   .shell.pro .ex-tools > .ex-toolbar, .shell.pro .book-tools > .book-filters { flex: 1 1 auto; margin: 0; padding: 0; width: auto; }
   .shell.pro .ex-tools > :not(.ios-search, .ex-toolbar) { flex: 1 0 100%; margin: 0; }
   .shell.pro .food-box { padding: 1rem 1.15rem; min-height: 280px; align-content: start; }
@@ -356,4 +361,56 @@ a.today-row:hover .today-text { text-decoration: underline; text-underline-offse
 @media (min-width: 1000px) {
   .shell.pro .export-page .hf-cards { max-width: 1040px; }
   .shell.pro .export-page .ios-group:not(.export-pick) { display: grid; grid-template-columns: 1fr 1fr; }
+}
+
+/* ================================================= Rifiniture */
+.coach-chat-side { display: grid; gap: 0.75rem; min-width: 0; }
+.hf-head-link:is(button) { border: 0; background: none; cursor: pointer; font-family: inherit; }
+.shell.pro .status-pill { white-space: nowrap; }
+@media (min-width: 700px) {
+  /* Un solo tipo di pulsante: stessa altezza e stessi angoli, senza sfumature. */
+  .shell.pro .content .btn:not(.link, .icon-btn) { min-height: 40px; border-radius: 10px; font-size: 0.9rem; }
+  .shell.pro .content .btn.sm:not(.link) { min-height: 34px; padding-inline: 0.75rem; font-size: 0.85rem; }
+  .shell.pro .content .btn:not(.link, .ghost, .secondary, .danger, .on-band, .danger-text) { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  .shell.pro .content .btn:is(.ghost, .secondary):not(.link, .on-band) { background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); color: var(--text); }
+  .shell.pro .content .btn:is(.ghost, .secondary):not(.link, .on-band):hover:not(:disabled) { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
+  .shell.pro .content textarea.input, .shell.pro .content .input:not(.ios-search-input) { border-radius: 10px; }
+  /* Motivi accanto agli atleti da seguire: colore solo sull'icona, così si legge prima il nome. */
+  .shell.pro .follow-reasons .reason { background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); }
+  .shell.pro .follow-list > li { padding: 0.6rem 0; }
+  .messenger .athlete-aside { align-content: start; }
+  .messenger .chat-head-v4.chat-head-v4 { display: flex; gap: 0.75rem; }
+  .messenger .chat-head-v4 .chat-head-name.chat-head-name { flex: 1; }
+  .messenger .convo-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shell.pro .pe.pe-embedded { max-width: none; width: 100%; }
+}
+@media (min-width: 700px) and (pointer: coarse) {
+  .shell.pro .content .btn:not(.link, .icon-btn) { min-height: 46px; }
+  .shell.pro .content .btn.sm:not(.link) { min-height: 42px; }
+}
+@media (min-width: 700px) and (max-width: 1199px) {
+  .shell.pro .subnav.ad-nav.ad-nav button { padding: 0 0.65rem; }
+  .shell.pro .subnav.ad-nav.ad-nav button > svg { display: none; }
+  /* Sul tablet prima il piano, poi integrazione e variazioni. */
+  .shell.pro .np-main { order: -1; }
+}
+/* Telefono: strumenti su una riga sola che scorre, mai su più righe. */
+@media (max-width: 699px) {
+  /* Il titolo resta sempre sul verde pieno: la sfumatura comincia sotto. */
+  .shell.pro .hf-band:not(.flat, :has(.convo-tools)) { padding-bottom: 4.25rem; }
+  .shell.pro :is(.tools-row, .week-grid-tools.v2, .digest-tools) { display: flex; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding: 2px 1rem; }
+  .shell.pro :is(.tools-row, .week-grid-tools.v2, .digest-tools) > * { flex: none; width: auto; }
+  .shell.pro .convo-tools .input { background: var(--surface); color: var(--text); border-color: transparent; }
+  .shell.pro .convo-tools .input::placeholder { color: var(--text-2); }
+}
+/* Scheda dal computer: l'esercizio si modifica nella colonna accanto; le impostazioni della scheda tornano chiudendola (o restano, se lo schermo è largo). */
+@media (min-width: 1200px) {
+  .shell.pro .pe-layout.docked { grid-template-columns: minmax(300px, 1fr) minmax(400px, 460px); }
+  .shell.pro .pe-layout.docked > .pe-side { display: none; }
+  .shell.pro .pe-layout > .split-detail { min-width: 0; }
+  .shell.pro .pe-item.on .pe-row { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
+}
+@media (min-width: 1560px) {
+  .shell.pro .pe-layout.docked { grid-template-columns: 300px minmax(300px, 1fr) minmax(420px, 480px); }
+  .shell.pro .pe-layout.docked > .pe-side { display: grid; }
 }

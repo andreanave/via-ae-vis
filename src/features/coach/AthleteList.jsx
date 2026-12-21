@@ -180,7 +180,7 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
                 {/* Stato a pillola; le novità sono già nei contatori a destra. */}
                 {a.inSetup && <span className="status-pill setup">In avvio</span>}
                 {a.pauseState && <span className="status-pill paused">{a.pauseState === "archived" ? "Archiviato" : "In pausa"}</span>}
-                {(a.attention?.waitingHours ?? -1) >= WAIT_HOURS && <span className="status-pill wait">{waitLabel(a.attention.waitingHours)}</span>}
+                {(a.attention?.waitingHours ?? -1) >= WAIT_HOURS && <span className="status-pill wait">{waitLabel(a.attention.waitingHours).replace("Aspetta risposta", "Aspetta")}</span>}
               </span>
               {a.attention?.origins?.length > 0 && (
                 <span className="origin-badges">

@@ -181,7 +181,7 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode,
 
 // Pannello "Modifica esercizio" del creatore di schede: righe raggruppate come nelle Impostazioni di iPhone.
 // Le modifiche valgono subito sulla bozza; "Fatto" chiude.
-export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace, hiddenApproaches = [], defaultMode = "range" }) {
+export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace, hiddenApproaches = [], defaultMode = "range", dock = false }) {
   const [modes, setModes] = useState({}); // modo scelto per riga, finché il numero non è scritto
   const [otherApproach, setOtherApproach] = useState(false);
   if (!ex) return null;
@@ -196,7 +196,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
   const rm = rmMethod(ex);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Modifica esercizio" wide>
+    <Sheet open={open} onClose={onClose} title="Modifica esercizio" wide dock={dock}>
       <div className="ios-form">
         <ul className="ios-group">
           <li>

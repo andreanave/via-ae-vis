@@ -107,6 +107,13 @@ export default function AthleteCard() {
 
 
 
+  // La sezione aperta resta in vista nella barra, anche quando sul telefono le linguette escono dallo schermo.
+  const nav = useRef(null);
+  useEffect(() => {
+    const on = nav.current?.querySelector('[aria-current="page"]');
+    if (on) nav.current.scrollTo?.({ left: on.offsetLeft - (nav.current.clientWidth - on.offsetWidth) / 2 });
+  }, [askedSection, link]);
+
   // Scorciatoie da tastiera sul computer (Nave 21/12): 1-6 per le sezioni, J e K per l'atleta dopo e prima.
   const goSection = useRef(() => {});
   useEffect(() => {
@@ -209,7 +216,7 @@ export default function AthleteCard() {
       )}
 
       {/* Barra delle sezioni ferma in alto mentre si scorre (Nave 19/12: strumenti per muoversi nella dashboard). */}
-      <nav aria-label="Sezioni della scheda" className="subnav ad-nav">
+      <nav ref={nav} aria-label="Sezioni della scheda" className="subnav ad-nav">
         {sections.map((x, i) => {
           const Icon = x.icon;
           const n = x.count ? counts[x.count] : 0;

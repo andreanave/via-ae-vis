@@ -6,6 +6,7 @@ import { COACH_NAV, flatNav, isProRoot, proNavFor } from "../src/app/proNav.js";
 
 const cols = [{ key: "n", sort: r => r.n }, { key: "w", sort: r => r.w, first: "desc" }];
 const rows = [{ n: "Éric", w: 2 }, { n: "anna", w: null }, { n: "Bea", w: 9 }];
+import { agendaLanes } from "../src/lib/agenda.js";
 
 describe("tabella della console", () => {
   it("ordina con l'alfabeto italiano e lascia i vuoti in fondo in entrambi i versi", () => {
@@ -53,5 +54,18 @@ describe("menu della console", () => {
   });
   it("soglie telefono, tablet, computer", () => {
     expect([390, 699, 700, 1199, 1200].map(sizeFor)).toEqual(["phone", "phone", "tablet", "tablet", "desk"]);
+  });
+});
+
+describe("agenda a ore", () => {
+  const at = (h, m = 0, duration_min = 60) => ({ start: new Date(2026, 11, 22, h, m).toISOString(), duration_min });
+  it("affianca solo gli appuntamenti che si sovrappongono", () => {
+    const r = agendaLanes([at(11, 30), at(10), at(10, 30), at(15)]);
+    expect(r.map(x => [x.from, x.lane, x.lanes])).toEqual([[600, 0, 2], [630, 1, 2], [690, 0, 1], [900, 0, 1]]);
+  });
+  it("riusa la colonna che si libera e dà almeno 15 minuti a ogni voce", () => {
+    const r = agendaLanes([at(9, 0, 120), at(9, 0, 30), at(9, 30, 30), at(23, 50, 5)]);
+    expect(r.map(x => [x.lane, x.lanes])).toEqual([[0, 2], [1, 2], [1, 2], [0, 1]]);
+    expect(r[3].to).toBe(1440);
   });
 });
