@@ -9,12 +9,13 @@ import { loadComments, namesOf } from "./reportPosts.js";
 import { useCallName } from "../messages/SavedReplies.jsx";
 import WeekCompare from "./WeekCompare.jsx";
 import Sheet from "../../ui/Sheet.jsx";
-import { ArrowLeftRight, MessageSquarePlus, Settings2, StickyNote } from "lucide-react";
+import { ArrowLeftRight, MessageSquarePlus, MessageSquareText, Settings2, StickyNote } from "lucide-react";
 import { CellSheetBody, NoteField, useReportNotes } from "./ReportNotes.jsx";
 import { notesOf } from "../../lib/dayReport.js";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { REPORT_SPANS, reportSpan } from "../coach/CoachViewSettings.jsx";
 import "../../styles/comunicati-1112.css";
+import "../../styles/note-report-2112.css";
 
 
 // Resoconto per il professionista: settimana corrente (anche se non ancora confermata) e confronto
@@ -70,7 +71,11 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
       if (!active) return;
       setConfig(cfg); setEntries(rows); setWeeklies(w);
       const openWeek = initialWeek && initialWeek >= firstDay && initialWeek <= currentEnd && weekEndFor(initialWeek, cfg.weekday) === initialWeek;
-      setSelected(openWeek ? initialWeek : currentEnd);
+      // Senza settimana indicata (Nave 21/12): se la settimana in corso non è ancora inviata e la scorsa sì,
+      // si apre la scorsa, quella appena inviata con le sue note. Prima si apriva «Questa», quasi vuota.
+      const prevEnd = addDays(currentEnd, -7);
+      const sent = end => w.some(x => x.week_end === end && x.status === "confirmed");
+      setSelected(openWeek ? initialWeek : !sent(currentEnd) && sent(prevEnd) ? prevEnd : currentEnd);
       if (openWeek && initialKey && FIELD_BY_KEY[initialKey] && professionalId) setCell({ end: initialWeek, key: initialKey });
     })();
     return () => { active = false; };
@@ -113,6 +118,25 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   const numericKeys = allNumeric.filter(k => !(hidden.keys || []).includes(k));
   const textKeys = config.weekly.map(w => w.key).filter(k => ["text", "choice"].includes(FIELD_BY_KEY[k].type));
   const sel = weeklyOf(selected);
+
+  // Note scritte dall'atleta per settimana e voce (Nave 21/12: «vedo solo i valori, perdo delle informazioni»):
+  // quelle dei giorni (sonno, com'è andata, disturbi…) e quella del settimanale. key "" = note per il coach.
+  const writtenOf = (end, key) => {
+    const w = weeklyOf(end);
+    if (key === "") return { days: [], weekly: String(w?.notes || "").trim() };
+    const days = weekDays(end).map(d => ({ d, notes: notesOf(dailyValue(byDay[d], key)).map(n => String(n.text || "").trim()).filter(Boolean) }))
+      .filter(x => x.notes.length);
+    const a = w?.answers?.[key];
+    return { days, weekly: typeof a === "string" ? a.trim() : "" };
+  };
+  const writtenCount = (end, key) => { const x = writtenOf(end, key); return x.days.reduce((n, d) => n + d.notes.length, 0) + (x.weekly ? 1 : 0); };
+  const showWritten = showPart("answers") || showPart("diary");
+  const fieldOrder = Object.keys(FIELD_BY_KEY);
+  const writtenKeys = !showWritten ? [] : [
+    ...fieldOrder.filter(k => FIELD_BY_KEY[k].type === "text" && weekEnds.some(end => writtenCount(end, k) > 0)),
+    ...(weekEnds.some(end => writtenCount(end, "") > 0) ? [""] : []),
+  ];
+  const writtenLabel = key => (key === "" ? "Note per il coach" : FIELD_BY_KEY[key].label);
   const replyItems = [
     ...numericKeys.map(key => {
       const f = FIELD_BY_KEY[key], v = valueOf(selected, key).value;
@@ -234,6 +258,31 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
                 </tr>
               );
             })}
+            {writtenKeys.length > 0 && (
+              <tr className="rn-sep"><th scope="rowgroup" colSpan={weekEnds.length + 1}>Note scritte dall'atleta</th></tr>
+            )}
+            {writtenKeys.map(key => (
+              <tr key={`t-${key}`} className="rn-text-row">
+                <th scope="row">{writtenLabel(key)}</th>
+                {weekEnds.map(end => {
+                  const n = writtenCount(end, key);
+                  const hasNote = professionalId && Boolean(report.get(end, key));
+                  const nComments = professionalId ? commentsOf(end, key).length : 0;
+                  return (
+                    <td key={end} className={`n${selected === end ? " sel" : ""} rn-td`}>
+                      {n > 0 || hasNote || nComments ? (
+                        <button type="button" className="rn-cell-btn rn-text-btn" onClick={() => { setSelected(end); setCell({ end, key, text: true }); }}
+                          aria-label={`${writtenLabel(key)}, settimana al ${formatDay(end)}: ${n === 1 ? "una nota" : `${n} note`}${hasNote ? ", con appunto" : ""}${nComments ? `, ${nComments} commenti` : ""}`}>
+                          <span className="rn-cell-val">{n > 0 ? <><MessageSquareText size={14} strokeWidth={2} aria-hidden="true" />{n}</> : <span className="muted">—</span>}</span>
+                          {nComments > 0 && <span className="rn-bubble num" aria-hidden="true">{nComments}</span>}
+                          {hasNote && <span className="rn-flag" aria-hidden="true" />}
+                        </button>
+                      ) : <span className="muted rn-empty">—</span>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
           </tbody>
         </table>
         <p className="muted hint">/n = numero di rilevazioni usate · * = valore corretto dall'atleta · ✓ = confermato{professionalId ? <> · <span className="rn-flag inline" aria-hidden="true" /> nota per te · <span className="rn-bubble inline num" aria-hidden="true">1</span> post con l'atleta · tocca una casella per scrivere</> : null}</p>
@@ -244,9 +293,11 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
       <Sheet open={comparing} onClose={() => setComparing(false)} title="Confronta due settimane" wide>
         {comparing && <WeekCompare athleteId={athleteId} config={config} />}
       </Sheet>
-      <Sheet open={Boolean(cell)} onClose={() => setCell(null)} title={cell ? FIELD_BY_KEY[cell.key]?.label || "Voce" : ""}>
-        {cell && (
-          <CellSheetBody weekEnd={cell.end} fieldKey={cell.key} value={cellValue(cell.end, cell.key)} note={report.get(cell.end, cell.key)}
+      <Sheet open={Boolean(cell)} onClose={() => setCell(null)} title={cell ? (cell.text ? writtenLabel(cell.key) : FIELD_BY_KEY[cell.key]?.label || "Voce") : ""}>
+        {cell?.text && !professionalId && <WrittenNotes data={writtenOf(cell.end, cell.key)} />}
+        {cell && professionalId && (
+          <CellSheetBody weekEnd={cell.end} fieldKey={cell.key} value={cell.text ? "" : cellValue(cell.end, cell.key)} note={report.get(cell.end, cell.key)}
+            details={cell.text ? <WrittenNotes data={writtenOf(cell.end, cell.key)} /> : null} label={cell.text ? writtenLabel(cell.key) : undefined}
             onSaveNote={t => report.save(cell.end, cell.key, t)} comments={commentsOf(cell.end, cell.key)} athleteId={athleteId} names={commentNames}
             readOnly={readOnly} userId={professionalId} athleteName={athleteName} onChanged={() => setCommentsVersion(v => v + 1)} />
         )}
@@ -285,36 +336,6 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
             {sel?.notes && <p><strong>Note dell'atleta:</strong> {sel.notes}</p>}
           </>
         )}
-
-        {/* Valori giorno per giorno: ogni numero registrato nella settimana resta raggiungibile. */}
-        {showPart("values") && (() => {
-          const days = weekDays(selected);
-          const keys = [...new Set(days.flatMap(d => ["morning", "evening"].flatMap(m => Object.keys(byDay[d]?.[m]?.values || {}))))]
-            .filter(k => FIELD_BY_KEY[k] && ["number", "scale"].includes(FIELD_BY_KEY[k].type))
-            .sort((a, b) => Object.keys(FIELD_BY_KEY).indexOf(a) - Object.keys(FIELD_BY_KEY).indexOf(b));
-          if (!keys.length) return null;
-          return (
-            <details className="day-values" open>
-              <summary><span className="eyebrow">Valori giorno per giorno</span></summary>
-              <div className="table-scroll">
-                <table className="data-table report-table day-values-table">
-                  <thead><tr><th>Voce</th>{days.map(d => <th key={d} className="n">{formatDay(d).split(" ").slice(0, 2).join(" ")}</th>)}</tr></thead>
-                  <tbody>
-                    {keys.map(k => (
-                      <tr key={k}>
-                        <th scope="row">{FIELD_BY_KEY[k].label}</th>
-                        {days.map(d => {
-                          const c = dailyValue(byDay[d], k);
-                          return <td key={d} className="n">{c && c.v !== null && c.v !== undefined && c.v !== "" ? formatNumber(c.v, FIELD_BY_KEY[k]) : <span className="muted">—</span>}</td>;
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          );
-        })()}
 
         {/* Giorno per giorno (Nave 19/12): evacuazioni con i tipi di Bristol e tutte le note scritte nei giorni,
             anche di voci non più chieste (nessuna informazione persa). */}
@@ -356,6 +377,36 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
             </div>
           );
         })()}
+        {/* Valori giorno per giorno: ogni numero registrato nella settimana resta raggiungibile. */}
+        {showPart("values") && (() => {
+          const days = weekDays(selected);
+          const keys = [...new Set(days.flatMap(d => ["morning", "evening"].flatMap(m => Object.keys(byDay[d]?.[m]?.values || {}))))]
+            .filter(k => FIELD_BY_KEY[k] && ["number", "scale"].includes(FIELD_BY_KEY[k].type))
+            .sort((a, b) => Object.keys(FIELD_BY_KEY).indexOf(a) - Object.keys(FIELD_BY_KEY).indexOf(b));
+          if (!keys.length) return null;
+          return (
+            <details className="day-values" open>
+              <summary><span className="eyebrow">Valori giorno per giorno</span></summary>
+              <div className="table-scroll">
+                <table className="data-table report-table day-values-table">
+                  <thead><tr><th>Voce</th>{days.map(d => <th key={d} className="n">{formatDay(d).split(" ").slice(0, 2).join(" ")}</th>)}</tr></thead>
+                  <tbody>
+                    {keys.map(k => (
+                      <tr key={k}>
+                        <th scope="row">{FIELD_BY_KEY[k].label}</th>
+                        {days.map(d => {
+                          const c = dailyValue(byDay[d], k);
+                          return <td key={d} className="n">{c && c.v !== null && c.v !== undefined && c.v !== "" ? formatNumber(c.v, FIELD_BY_KEY[k]) : <span className="muted">—</span>}</td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          );
+        })()}
+
         {/* Commento come post su un dato (Nave 13/12: non più in chat, dove si perde): resta qui sotto con il suo filo. */}
         {canReply && showPart("comments") && (
           <>
@@ -376,6 +427,27 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
       {showPart("comments") && (
         <WeekComments weekEnd={selected} athleteId={athleteId} fieldKeys={config.weekly.map(w => w.key)} pick={pick}
           version={commentsVersion} onPosted={() => setCommentsVersion(v => v + 1)} />
+      )}
+    </div>
+  );
+}
+
+// Note scritte dall'atleta in una settimana su una voce: giorno per giorno e nel settimanale.
+function WrittenNotes({ data }) {
+  if (!data.days.length && !data.weekly) return <p className="muted rn-written-empty">Nessuna nota scritta in questa settimana.</p>;
+  return (
+    <div className="rn-written">
+      {data.days.map(({ d, notes }) => (
+        <section key={d}>
+          <h4>{formatDay(d)}</h4>
+          {notes.map((t, i) => <p key={i} className="pre">{t}</p>)}
+        </section>
+      ))}
+      {data.weekly && (
+        <section>
+          <h4>Nel settimanale</h4>
+          <p className="pre">{data.weekly}</p>
+        </section>
       )}
     </div>
   );

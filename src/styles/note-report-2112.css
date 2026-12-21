@@ -1,0 +1,16 @@
+/* Note scritte dall'atleta nel report del coach (Nave 21/12). */
+.report-table .rn-sep th {
+  text-align: left; padding: 0.9rem 0.7rem 0.35rem; font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); background: transparent;
+}
+.report-table .rn-text-row td { color: var(--text); }
+.rn-text-btn .rn-cell-val { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--accent); font-weight: 600; }
+.rn-written { display: grid; gap: 0.6rem; margin: 0 0 1rem; }
+.rn-written section {
+  border: 1px solid var(--border); border-radius: 14px; padding: 0.65rem 0.85rem; background: var(--surface);
+}
+.rn-written h4 { margin: 0 0 0.3rem; font-size: 0.82rem; color: var(--text-2); text-transform: capitalize; font-weight: 600; }
+.rn-written p { margin: 0; font-size: 0.95rem; line-height: 1.45; }
+.rn-written p + p { margin-top: 0.35rem; }
+.rn-written-empty { margin: 0 0 1rem; }
+.rn-td .rn-empty { display: block; padding: 0.55rem 0.8rem; text-align: right; }
