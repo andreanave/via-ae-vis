@@ -1,0 +1,82 @@
+# Decisioni, trappole e cosa manca
+
+## Prodotto: scelte da rispettare
+
+- La scheda di allenamento si scrive nell'app; il piano alimentare nasce fuori (Fiber) e si importa dal PDF.
+- **Nessun automatismo scavalca il coach**: l'app mostra e propone, decide il coach.
+- L'atleta non va appesantito: niente pagine, contatori o moduli in più se non servono davvero.
+- Lo storico degli atleti non si cancella mai.
+- I dati stimati si dichiarano tali; se un dato manca si chiede, non si inventa.
+- Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
+- I dati importati dal telefono non sovrascrivono quelli scritti a mano.
+- Una seduta non fatta è persa: nessun recupero forzato. L'atleta può scegliere di recuperarla o far slittare tutto.
+- Il timer non deve mai fermare la musica: sessione audio sempre `transient`, mai `playback`.
+- Il report settimanale è dove il coach lavora davvero: deve sostituire Excel, Word e appunti.
+- Il coach non vede il riscaldamento nelle statistiche.
+- Stile: palette invariata, aspetto da app Apple, niente effetto «fatto con l'IA», testi che non vanno a capo a caso,
+  pulsante principale fermo in basso, sezioni dei menu chiuse all'apertura.
+- «Vis Æ Vis» oggi è sia il marchio di uno studio sia il nome provvisorio della piattaforma. Ogni studio ha marchio proprio.
+
+## Idee già valutate e scartate
+
+Calcolatore dischi, modelli di scheda condivisi, segnalazione strutturata di dolore o ferie, prenotazione delle call, coach sostituto,
+obiettivi settimanali, scarico automatico, cambio esercizio deciso dall'atleta, avviso «esercizio fermo», confronto tra due schede,
+stampabili, spesa condivisa, scorte integratori, «Vedi come» per il coach. Non riproporle senza un motivo nuovo.
+
+Servizi esclusi: Garmin diretto, Spotify, Apple Wallet, glucometri; FatSecret gratuito (solo USA, cache 24 ore);
+Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostri; React Native, Firebase, Neon (riscrittura senza vantaggi).
+
+## Licenze dei contenuti
+
+- **CREA**: riproducibile citando la fonte. **Ciqual**: Licence Ouverte. **Open Food Facts**: ODbL, attribuzione.
+- **BDA IEO**: niente importazione in blocco senza autorizzazione.
+- Ricettari in PDF e opuscoli: protetti. Si prende lo spunto, testi e dosi si riscrivono.
+
+## Trappole tecniche
+
+**CSS**
+- I fogli in `src/styles/` sono a strati e vince l'ultimo importato. Un CSS importato solo da una schermata caricata a richiesta
+  finisce in un file che arriva dopo e cambia la cascata: controllare i `.css` separati nella build.
+- Classi generiche (`.rest`, `.check`, `.trend`, `.done`, `.moment-card`) esistono già a livello globale: usare un prefisso.
+- Prima di unire o togliere regole confrontare gli stili calcolati e gli screenshot prima e dopo, chiaro e scuro.
+- Griglie: `minmax(0, 1fr)`, altrimenti un contenuto largo allarga tutta la pagina.
+
+**iPhone**
+- App installata su iOS 26: altezza `min(100lvh, …)` su `html`; non allungare oltre la struttura; non correggere la barra in basso
+  con `visualViewport.offsetTop`. La striscia sotto la Dynamic Island è un elemento fisso (`statusTint.js`).
+- A schermo bloccato la pagina si ferma: gli avvisi garantiti sono le push dal server.
+
+**Database**
+- `upsert` di PostgREST azzera le colonne non inviate e fallisce dove l'aggiornamento è permesso solo su alcune colonne: usare `saveRow.js`.
+- Le nuove tabelle non sono visibili senza `grant` esplicito ad `authenticated`.
+- I lavori pg_cron che chiamano le functions leggono l'indirizzo del progetto da `service_config` (dalla PR 250): vedi [MIGRAZIONE.md](MIGRAZIONE.md).
+- Regole RLS veloci: `(select auth.uid())`, `my_athletes()` e `my_links()`, non una ricerca ripetuta per ogni riga.
+
+**Test**
+- PGlite: `set session authorization` non si annulla; i test con tutte le migrazioni vogliono tempi lunghi.
+- Nei finti server Playwright `athlete_id=eq.` contiene anche `id=eq.`; `.single()` vuole un oggetto, non una lista.
+- Il seed è rieseguibile: ogni blocco deve poter girare due volte.
+
+## IA
+
+Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 11-14. Il fornitore si cambia in
+`supabase/functions/_shared/aiProviders.js`. Accesso per singola persona nella tabella `ai_access`, limiti in `ai_config`, consumi in `ai_usage`.
+Al fornitore vanno solo testo e foto del piatto, etichette e ricette (regola 5 di CLAUDE.md). Ragionamento del modello spento,
+altrimenti consuma tutti i token della risposta. Prima di usarla con atleti veri: fornitore a pagamento e accordo sui dati.
+
+## Traguardo e cosa manca
+
+Obiettivo approvato il 21/12/2026: App Store e Play Store a metà gennaio 2027 con circa 20 atleti veri.
+
+**Per gli store**: Capacitor; notifiche native (APNs e Firebase) come nuovo canale di `avvisi`; «Elimina account» dentro l'app;
+pagina privacy; link di invito e recupero password che aprono l'app; account di prova per i revisori; build iPhone su runner macOS.
+Google, account personale nuovo: test chiuso con 12 persone per 14 giorni. Apple: distribuzione «non in elenco».
+
+**Prima degli atleti veri**: Supabase Pro (niente pausa, backup giornalieri), SMTP vero (Brevo) con dominio verificato,
+informativa e consenso esplicito per i dati di salute, accordi con i fornitori, accessi rafforzati (dettagli nel pacchetto riservato),
+avviso degli errori, copia dei file dello storage, repository privata (leggere prima MIGRAZIONE.md, sezione B).
+
+**Più avanti**: video degli esercizi e foto su Cloudflare R2, riepilogo di fine anno, Apple Watch, Apple Salute e Health Connect.
+
+**In lavorazione il 21/12/2026**, in fili separati: schermate atleta, console coach per computer, gestionale del master,
+ottimizzazione del database, personalizzazione per coach, estensione dell'IA. Lo stato vero è nelle PR.

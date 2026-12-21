@@ -1,0 +1,142 @@
+# Comandi, configurazione e lavori ricorrenti
+
+## Sviluppo
+
+Serve Node 22.
+
+```bash
+npm ci
+npm run dev                                  # app in locale (usa il Supabase online: solo account di prova)
+npm test                                     # tutti i test
+npx vitest run tests/rls.test.js             # un solo file
+npm run build && npm run preview             # versione di produzione su http://localhost:4173
+```
+
+Per usare un altro progetto Supabase senza toccare il codice:
+
+```bash
+VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=<chiave publishable> npm run dev
+```
+
+## Cosa parte da solo
+
+| Workflow | Quando | Fa |
+|---|---|---|
+| `ci.yml` | PR verso `main` o `ai/review` | test e build, senza segreti |
+| `deploy.yml` | push su `main` | test, build con `PAGES_BASE=/<nome repository>/`, GitHub Pages |
+| `database.yml` | cambia `supabase/migrations/**` | test, poi `supabase db push` |
+| `functions.yml` | cambia `supabase/functions/**` | pubblica le functions, crea le chiavi VAPID se mancano, collega il bot |
+| `seed.yml` | cambia `supabase/seed/**` | carica i dati di prova |
+| `solo-documenti.yml` | PR verso `ai/review` | accetta solo documenti |
+
+Tutti tranne CI usano l'ambiente GitHub `produzione`, che accetta solo `main`. Si rilanciano a mano da **Actions › Run workflow**.
+
+## Servizi e segreti
+
+Qui ci sono solo i nomi. I valori non vanno mai scritti in repository, chat o documenti.
+
+**GitHub › Settings › Environments › `produzione`**
+
+| Nome | A cosa serve | Come si rifà |
+|---|---|---|
+| `SUPABASE_ACCESS_TOKEN` | La CLI pubblica database, functions e seed | Supabase › Account › Access Tokens. È personale e **può scadere** |
+| `SUPABASE_DB_PASSWORD` | Migrazioni | Supabase › Database › Settings › Reset password |
+| `TELEGRAM_BOT_TOKEN` | Bot | @BotFather › `/token` o `/revoke` |
+
+Variabile GitHub (non segreta) `SUPABASE_PROJECT_REF`: progetto su cui lavorano le Action, dalla PR 250. Se manca, quello di origine.
+
+**Supabase › Edge Functions › Secrets**
+
+| Nome | A cosa serve | Come si rifà |
+|---|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web Push | Le crea `functions.yml`. Rifarle **spegne le notifiche di tutti** finché ognuno non le riattiva |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Bot | Li imposta `functions.yml`, il secondo cambia a ogni giro |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Calendar | Google Cloud › Credenziali. App OAuth **pubblicata**: in modalità test i permessi durano 7 giorni |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | IA | Cloudflare › API Tokens, solo permesso Workers AI |
+| `AI_MEAL_MODEL` | Modello IA | testo, predefinito `@cf/google/gemma-4-26b-a4b-it` |
+| `AI_MEAL_ENABLED` | Interruttore generale dell'IA | `false`, `mock` (risposte finte) o `true` |
+| `APP_URL` | Indirizzo dell'app nei link di Telegram, push e Google | da impostare quando l'indirizzo cambia, con `/` finale |
+| `YOUTUBE_API_KEY` | Facoltativo, ricette da YouTube | Google Cloud › YouTube Data API v3 |
+
+`SUPABASE_URL` e le chiavi di servizio le mette Supabase. La chiave `publishable` in `src/config/supabase.js` è pubblica
+per natura: protegge la RLS. Il gettone `x-avvisi` sta nella tabella `service_tokens` e nasce con le migrazioni.
+
+**Impostazioni fatte a mano nei pannelli (non stanno nel codice)**
+
+- Supabase › Authentication › URL Configuration: Site URL = indirizzo dell'app; Redirect URLs = `<indirizzo app>**`.
+- Supabase › Authentication › Email: conferma e-mail, modelli e SMTP. Oggi c'è l'SMTP di prova, circa 2 e-mail l'ora.
+- Google Cloud › client OAuth: redirect `https://<ref>.supabase.co/functions/v1/google`; permesso `calendar.app.created`.
+- GitHub: Pages con sorgente «GitHub Actions»; ruleset su `main` e `ai/review`; ambiente `produzione` limitato a `main`.
+- Telegram: bot amministratore nei gruppi coach-atleta, collegati con `/collega CODICE`.
+
+## Pubblicare
+
+1. PR in bozza, CI verde, OK del proprietario.
+2. Unire. Se ci sono più PR: prima quelle con migrazioni dal numero più basso.
+3. Controllare le Action: Pages, e se toccati database, functions, seed.
+4. Aprire l'app: menu del cerchio, data della versione. Sul telefono: «Cerca aggiornamenti», oppure uscire e rientrare.
+
+Tornare indietro: `git revert` della PR per il codice. Una migrazione applicata non si toglie: si scrive quella che corregge.
+
+## Nuova migrazione
+
+```bash
+git fetch origin
+git ls-tree --name-only origin/main supabase/migrations/ | tail -3
+gh api 'repos/<owner>/<repo>/pulls?state=open&per_page=100' --jq '.[] | "\(.number) \(.head.ref)"'
+```
+
+Nome `AAAAMMGGHHMMSS_descrizione.sql`, più alto di **tutte** quelle su `main` e nelle PR aperte: `db push` rifiuta i numeri
+fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, l'app riceve «permission denied».
+
+## Utenti
+
+- Nuovo atleta o professionista: invito dall'app, non dal pannello Supabase.
+- Ruoli, disattivazioni, studi: Gestione del master.
+- Account di prova e dati finti: `supabase/seed/demo.sql`, solo impronte delle password. Gli account usati davvero dal
+  proprietario non ricevono dati finti.
+- Provando sull'app online: guardare prima cosa c'è già in quella giornata e annullare solo ciò che si è creato.
+
+## Letture utili sul database
+
+```sql
+select max(version), count(*) from supabase_migrations.schema_migrations;
+select jobname, schedule, active, command from cron.job;
+select id, public, file_size_limit from storage.buckets;
+select tablename from pg_tables where schemaname = 'public' and not rowsecurity;  -- deve essere vuoto
+select tablename from pg_publication_tables where pubname = 'supabase_realtime';
+```
+
+Per gli avvisi di sicurezza e prestazioni: Supabase › Advisors.
+
+## Copie di sicurezza
+
+Il piano gratuito non ha backup automatici e i file dello storage non stanno in nessun backup del database, nemmeno con Pro.
+Le copie contengono dati di salute: cartella cifrata, mai su GitHub.
+
+```bash
+# codice, con tutti i branch
+git clone --mirror https://github.com/<owner>/via-ae-vis.git && git -C via-ae-vis.git bundle create ../via-ae-vis.bundle --all
+
+# database (serve Docker); OLD_DB_URL = stringa «Session pooler» del pannello Connect
+supabase db dump --db-url "$OLD_DB_URL" -f roles.sql --role-only
+supabase db dump --db-url "$OLD_DB_URL" -f schema.sql
+supabase db dump --db-url "$OLD_DB_URL" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes
+
+# file dello storage
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY=<chiave segreta> node scripts/copia-storage.mjs scarica ./copia-storage
+```
+
+## Guasti già visti
+
+| Sintomo | Causa e rimedio |
+|---|---|
+| Action «Invalid access token» | `SUPABASE_ACCESS_TOKEN` scaduto: rifarlo, poi rilanciare database, functions e seed |
+| `db push` rifiuta la migrazione | numero fuori ordine: rinumerarla in una nuova PR |
+| Errore 502 di Supabase in una Action | temporaneo: rilanciare |
+| `setup-cli` in errore di limite | la versione deve restare fissa, non `latest` |
+| Telefono con la versione vecchia | menu del cerchio › «Cerca aggiornamenti», o chiudere e riaprire |
+| Inviti che non arrivano | limite dell'SMTP di prova: aspettare o configurare un SMTP vero |
+| Progetto Supabase fermo | piano gratuito: pausa dopo 7 giorni senza uso, si riattiva dal pannello |
+| Notifiche assenti su iPhone | l'app va aggiunta alla schermata Home, iOS 16.4 o successivo |
+| L'IA risponde sempre con errore | quota giornaliera finita (si azzera a mezzanotte UTC) o `AI_MEAL_ENABLED` spento |

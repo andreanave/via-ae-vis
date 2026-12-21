@@ -7,7 +7,11 @@ Istruzioni per Claude (e per chiunque sviluppi) su questa repository. Rispondere
 Via ae Vis (nome provvisorio "RF Coaching"): app con cui un coach segue i propri atleti.
 Atleta sul telefono (PWA), coach soprattutto da PC. Allenamento scritto nell'app e registrato anche offline,
 piano alimentare importato dal PDF Fiber del nutrizionista, check-in settimanali, chat e notifiche.
-Il piano di sviluppo a fasi è nel documento "Piano di sviluppo Via ae Vis" (fasi 0-6).
+Il piano di sviluppo a fasi è nel documento "Piano di sviluppo Via ae Vis" (fasi 0-6), concluso.
+
+**Se non hai la memoria delle sessioni precedenti, leggi prima `docs/README.md`**: come ripartire, architettura, comandi,
+configurazione, decisioni già prese e procedure per spostare il progetto. Chi cambia una configurazione, un segreto,
+un servizio esterno o una decisione aggiorna quei documenti nella stessa pull request.
 
 ## Stack e comandi
 
