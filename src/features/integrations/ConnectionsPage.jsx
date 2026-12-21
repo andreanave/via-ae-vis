@@ -388,7 +388,7 @@ export default function ConnectionsPage() {
 
   return (
     <section className="hf-page hf-flow conn-page">
-      <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni · in prova" title="Collegamenti"
+      <Band back={{ to: "/", label: "Indietro", fromAnywhere: true }} eyebrow="Impostazioni" title="Collegamenti"
         sub={HEALTH_ENABLED ? "Notifiche sul telefono e su Telegram, appuntamenti nel tuo calendario, dati dalle app salute." : "Notifiche sul telefono e su Telegram, appuntamenti nel tuo calendario."} />
       {error && <div className="notice error" role="alert">{error}</div>}
       {!conns ? <p className="muted">Caricamento…</p> : (
@@ -409,7 +409,7 @@ export default function ConnectionsPage() {
                 <button type="button" className="btn ghost" disabled={busy === "telegram"} onClick={() => unlink("telegram")}>Scollega Telegram</button>
               </>
             ) : bot === undefined ? <p className="muted">Controllo il bot…</p> : !bot.configured ? (
-              <div className="notice warning">Il bot non è ancora attivo: manca il token di @BotFather nella configurazione.</div>
+              <div className="notice warning">{actor.isMaster ? "Il bot non è ancora attivo: manca il token di @BotFather nella configurazione." : "Gli avvisi su Telegram non sono ancora disponibili. Intanto le novità arrivano qui nell'app."}</div>
             ) : (
               <>
                 <button type="button" className="btn lg block" disabled={busy === "telegram"} onClick={linkTelegram}>
@@ -556,7 +556,7 @@ function AssistConnections({ id }) {
   }, [id]);
   return (
     <section className="hf-page hf-flow">
-      <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni" title="Collegamenti" />
+      <Band back={{ to: "/", label: "Indietro", fromAnywhere: true }} eyebrow="Impostazioni" title="Collegamenti" />
       <div className="notice">Stai vedendo lo stato dei suoi collegamenti. I codici restano personali: per collegare o scollegare serve il suo telefono.</div>
       {conn === undefined ? <p className="muted">Caricamento…</p> : <ConnectionStatus connection={conn} />}
     </section>

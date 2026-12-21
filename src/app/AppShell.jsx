@@ -17,7 +17,7 @@ import AthleteSideNav from "./AthleteSideNav.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
+import { Apple, Bell, BookOpen, CalendarDays, ClipboardList, FileSpreadsheet, ListChecks, House, Megaphone, CalendarRange, CookingPot, Dumbbell, Link2, LogOut, Menu, MessageCircle, RefreshCw, ShieldCheck, Users, UsersRound, UtensilsCrossed } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { initials } from "../lib/format.js";
 import { supabase } from "../lib/supabase.js";
@@ -30,6 +30,7 @@ import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
 import { backIsParent, historyIdx, parentOf, previousPath, recordHistory } from "../lib/backNav.js";
 import { useCatalogSync } from "../lib/useCatalogSync.js";
 import { flushOutbox } from "../lib/outbox.js";
+import { usePullRefresh } from "../ui/usePullRefresh.js";
 import WhatsNew from "../features/athlete/WhatsNew.jsx";
 import { UnsavedGuardHost } from "../lib/unsavedGuard.jsx";
 
@@ -51,6 +52,8 @@ function useAthleteModules(athleteId, enabled) {
 // (ATHLETE_SECTIONS), così barra, menu e pressione lunga non possono divergere (revisione ChatGPT 12/12).
 const TABS = ATHLETE_SECTIONS.map(s => ({ to: s.tab, label: s.label, icon: s.icon, module: s.module, end: s.tab === "/" }));
 const TAB_ROOTS = TABS.map(t => t.to);
+// Schermate di sola lettura che si aggiornano tirando giù.
+const REFRESHABLE = [...TAB_ROOTS, "/dashboard", "/andamento", "/settimana", "/allenamento/storico", "/community", "/notifiche"];
 
 export default function AppShell() {
   const { signOut, profile } = useAuth();
@@ -111,9 +114,19 @@ export default function AppShell() {
     // Dal bordo sinistro: la schermata di sopra (Nave 12/12), come il pulsante Indietro in alto.
     onEdgeBack: () => {
       if (TAB_ROOTS.includes(pathname)) { window.dispatchEvent(new Event("app:open-sections")); return; }
+      // Se la schermata ha il suo «Indietro», il gesto fa esattamente la stessa cosa del pulsante.
+      const button = mainRef.current?.querySelector(".hf-back");
+      if (button) { button.click(); return; }
       const up = parentOf(pathname);
       if (backIsParent(previousPath(), up)) navigate(-1); else navigate(up, { replace: true });
     },
+  });
+  // Nell'app installata sull'iPhone non c'è il pulsante «ricarica»: si tira giù la pagina, come nelle altre app.
+  // Solo dove non si sta scrivendo niente: ricaricare rimonta la schermata.
+  const [refreshed, setRefreshed] = useState(0);
+  const pull = usePullRefresh(!isProfessional && REFRESHABLE.includes(pathname), async () => {
+    if (!actor.assisting) await flushOutbox(supabase).catch(() => {});
+    setRefreshed(n => n + 1);
   });
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
@@ -245,12 +258,13 @@ export default function AppShell() {
       ))}
     </>
   ) : <AthleteSideNav sections={sections} unread={unread} />;
-  const utilities = isProfessional ? (
+  // Anche per l'atleta su computer: lì la campanella in alto non c'è.
+  const utilities = (
     <NavLink className="side-link" to="/notifiche">
       <Bell strokeWidth={1.6} aria-hidden="true" /><span>Notifiche</span>
       {unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}
     </NavLink>
-  ) : null;
+  );
   const training = sections.some(x => x.tab === "/allenamento");
   const profileRow = <ProfileMenu variant="side" athlete={!isProfessional} training={training} />;
 
@@ -299,8 +313,13 @@ export default function AppShell() {
             <ProfileMenu athlete training={training} />
           </div>
         )}
+        {pull && (
+          <div className={`pull-refresh${pull === "ready" ? " ready" : ""}${pull === "busy" ? " busy" : ""}`} role="status">
+            <RefreshCw size={18} strokeWidth={2} aria-hidden="true" /><span className="sr-only">{pull === "busy" ? "Aggiorno…" : ""}</span>
+          </div>
+        )}
         <SectionNavContext.Provider value={isProfessional ? null : sectionNav}>
-          <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}>
+          <div className="route" key={`${pathname.split("/").slice(0, 2).join("/")}:${refreshed}`} data-nav={navAnim || undefined}>
             <ErrorBoundary resetKey={pathname}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
           </div>
         </SectionNavContext.Provider>

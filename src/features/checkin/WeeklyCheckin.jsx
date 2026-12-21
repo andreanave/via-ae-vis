@@ -213,6 +213,7 @@ export default function WeeklyCheckin() {
                 onChange={v => { setOverrides({ ...overrides, [w.key]: String(v) }); setEditing({ ...editing, [w.key]: true }); dirty(); }} />
             ) : null}
 
+            <div className="wk-field-actions">
             {!readOnly && !isText && r.aggregate.count > 0 && ["avg", "sum"].includes(field.agg) && (
               <button type="button" className="btn link"
                 onClick={() => {
@@ -224,15 +225,19 @@ export default function WeeklyCheckin() {
               </button>
             )}
 
+            {r.aggregate.count > 0 && w.key !== "workouts_done" && (
+              <button type="button" className="btn link" aria-expanded={Boolean(open[w.key])}
+                onClick={() => setOpen({ ...open, [w.key]: !open[w.key] })}>
+                {open[w.key] ? "Nascondi i giorni" : "Vedi i giorni"}
+              </button>
+            )}
+            </div>
+
             {/* Sedute fatte (Nave 21/12): quali, giorno per giorno, invece dei numeri accanto ai giorni. */}
             {w.key === "workouts_done" && <SessionList sources={r.aggregate.sources} />}
 
             {r.aggregate.count > 0 && w.key !== "workouts_done" && (
               <>
-                <button type="button" className="btn link" aria-expanded={Boolean(open[w.key])}
-                  onClick={() => setOpen({ ...open, [w.key]: !open[w.key] })}>
-                  {open[w.key] ? "Nascondi i giorni" : "Vedi i giorni"}
-                </button>
                 {open[w.key] && (
                   <ul className="lines days">
                     {days.map(d => {
@@ -278,7 +283,7 @@ export default function WeeklyCheckin() {
       {confirmed && <div className="notice" role="status">Resoconto inviato. Il tuo coach lo vede già.</div>}
       {!confirmed && step === 0 && (
         <p className="muted" style={{ margin: 0 }}>
-          I valori sono calcolati dai giorni che hai registrato. Controllali, correggili se serve e conferma. I campi con * sono obbligatori; quelli facoltativi puoi lasciarli vuoti e andare avanti.
+          Sono le medie dei giorni che hai registrato: controllale e vai avanti. Le voci con * sono obbligatorie.
         </p>
       )}
       {error && <div className="notice error" role="alert">{error}</div>}

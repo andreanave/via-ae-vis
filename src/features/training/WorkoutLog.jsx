@@ -10,6 +10,7 @@ import { durationMin } from "./WorkoutHistory.jsx";
 import { deleteWorkout } from "./trainingApi.js";
 import SyncNotice from "./SyncNotice.jsx";
 import Band from "../../ui/Band.jsx";
+import { backIsParent, previousPath } from "../../lib/backNav.js";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 const hhmm = iso => { if (!iso) return ""; const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -118,7 +119,7 @@ export default function WorkoutLog() {
 
   return (
     <section className="hf-page wlog">
-      <Band back={{ to: "/allenamento", label: "Allenamento" }} eyebrow={formatDay(w.performed_on)} title={w.session_name || "Seduta"}
+      <Band back={backIsParent(previousPath(), "/allenamento/storico") ? { to: "/allenamento/storico", label: "Le mie sedute" } : { to: "/allenamento", label: "Allenamento" }} eyebrow={formatDay(w.performed_on)} title={w.session_name || "Seduta"}
         sub={w.status === "skipped" ? "Seduta saltata." : readOnly ? undefined : "Tocca un numero per correggerlo."} />
       <div className="hf-cards">
         {data.pending > 0 && <SyncNotice pending={data.pending} offline={data.offline} failed={data.syncFailed} onSync={() => data.sync()} />}
@@ -132,7 +133,7 @@ export default function WorkoutLog() {
                 onChange={e => e.target.value && writeWorkout({ finished_at: withTime(w.finished_at, w.performed_on, e.target.value) })} />}</dd></div>
             <div><dt>Durata</dt><dd className="num">{mins ? `${mins} min` : "—"}</dd></div>
             <div><dt>Serie</dt><dd className="num">{work.length}</dd></div>
-            {volume > 0 && <div><dt>Volume</dt><dd className="num">{Math.round(volume).toLocaleString("it-IT")} kg</dd></div>}
+            {volume > 0 && <div><dt>Volume</dt><dd className="num">{Math.round(volume).toLocaleString("it-IT", { useGrouping: "always" })} kg</dd></div>}
           </dl>
           {w.notes && <p className="wlog-note">{w.notes}</p>}
           <span className="wlog-status muted" role="status">{readOnly ? "" : status}</span>

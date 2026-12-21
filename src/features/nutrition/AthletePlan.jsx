@@ -290,7 +290,7 @@ export default function AthletePlan() {
   const mealLink = meal => `/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`;
   return (
     <section className="hf-page plan-page">
-      <Band eyebrow={`Nutrizione · ${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano">
+      <Band eyebrow={`${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano">
         <PlanSearch content={content} onSupplements={supplements.length ? () => setPanel("supps") : null}
           aside={<Menu label="Altro del piano" buttonClass="icon-btn on-band" items={[
           ...(supplements.length ? [{ label: "Integrazione", icon: Pill, onSelect: () => setPanel("supps") }] : []),

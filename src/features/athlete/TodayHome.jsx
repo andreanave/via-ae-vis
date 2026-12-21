@@ -46,6 +46,13 @@ export const videoReminders = ({ training, sent, today, planned }) => {
   return [...todayPlan, ...done].filter(({ w, ex }) => !sent.some(c => c.exercise === ex.name && c.day === w.performed_on));
 };
 
+// La seduta più recente dell'elenco (già ordinato) e, a parte, quelle prima.
+export const splitVideos = list => {
+  const first = list[0]?.w;
+  const same = v => v.w.id === first?.id;
+  return { recent: list.filter(same), older: list.filter(v => !same(v)) };
+};
+
 function useVideoReminders(athleteId, training, planned) {
   const [sent, setSent] = useState(null);
   const [link, setLink] = useState(null);
@@ -131,6 +138,9 @@ export default function TodayHome() {
   };
   // Video già segnalati oggi: restano spuntati nella lista (Nave 19/12: «sembra sparisca e basta»).
   const [videosDone, setVideosDone] = useState([]);
+  // In vista i video dell'ultima seduta (o di quella di oggi); gli arretrati si aprono con un tocco, senza allungare la lista.
+  const [allVideos, setAllVideos] = useState(false);
+  const { recent: recentVideos, older: olderVideos } = splitVideos(videos.list);
   const doneCount = todo.filter(x => x.done).length + tonight.tasks.filter(x => x.done).length + sups.filter(x => x.done).length + videosDone.length;
   const todoTotal = todo.length + tonight.tasks.length + sups.length + videosDone.length;
   const rest = t?.kind === "rest" || (!t && dayType?.training === false);
@@ -155,7 +165,9 @@ export default function TodayHome() {
     <section className="hf-page today-home">
       <header className="hf-band">
         <span className="hf-date">{dateLabel}</span>
-        <SectionTitle>{greeting()}{callName(actor.fullName, actor.nickname) ? `, ${callName(actor.fullName, actor.nickname)}` : ""}</SectionTitle>
+        <div className="hf-title-row">
+          <SectionTitle>{greeting()}{callName(actor.fullName, actor.nickname) ? `, ${callName(actor.fullName, actor.nickname)}` : ""}</SectionTitle>
+        </div>
       </header>
 
       <div className="hf-cards">
@@ -253,7 +265,7 @@ export default function TodayHome() {
                   </div>
                 </li>
               ))}
-              {videos.list.map(v => (
+              {(allVideos ? videos.list : recentVideos).map(v => (
                 <li key={`${v.w.id}:${v.ex.id}`} className="todo-li">
                   <div className="hf-row">
                     <button type="button" className="today-check" disabled={readOnly || !videos.link}
@@ -267,6 +279,12 @@ export default function TodayHome() {
                 </li>
               ))}
             </ul>
+            {olderVideos.length > 0 && (
+              <button type="button" className="btn link today-older" aria-expanded={allVideos} onClick={() => setAllVideos(x => !x)}>
+                {allVideos ? "Nascondi i video delle sedute passate"
+                  : olderVideos.length === 1 ? "Un altro video di una seduta passata" : `Altri ${olderVideos.length} video delle sedute passate`}
+              </button>
+            )}
             {videos.list.length > 0 && <small className="muted today-hint">Spunta il cerchio quando hai caricato il video, anche per sedute passate.</small>}
           </section>
         )}

@@ -226,10 +226,10 @@ function Feed({ community, focusPost }) {
   return (
     <div className="posts community-feed">
       {canPost && !readOnly && (
-        <form className="hf-card community-new" onSubmit={publish}>
+        <form className={`hf-card community-new${draft || kind !== "post" || photo ? " open" : ""}`} onSubmit={publish}>
           <label htmlFor="community-new" className="sr-only">Nuovo post nella community</label>
-          <textarea id="community-new" className="input" rows={3} value={draft} onChange={e => setDraft(e.target.value)}
-            placeholder={isPoll ? "La domanda del sondaggio, per esempio: che orario preferite domenica?" : kind === "result" ? "Il risultato da festeggiare: un record, un obiettivo raggiunto, un prima e dopo" : isStaff ? "Scrivi a tutti gli iscritti dello studio" : "Condividi un allenamento, un pasto, un traguardo"} />
+          <textarea id="community-new" className="input" rows={draft || kind !== "post" || photo ? 3 : 1} value={draft} onChange={e => setDraft(e.target.value)}
+            placeholder={isPoll ? "La domanda del sondaggio, per esempio: che orario preferite domenica?" : kind === "result" ? "Il risultato da festeggiare: un record, un obiettivo raggiunto, un prima e dopo" : isStaff ? "Scrivi a tutti gli iscritti dello studio" : "Condividi qualcosa con lo studio"} />
           {isPoll && (
             <div className="poll-compose">
               {options.map((o, i) => (
@@ -345,6 +345,8 @@ function Poll({ post: p, votes, results, actorId, canWrite, isStaff, nameOf, onV
 
 function Post({ post: p, votes = [], results = [], onVote, onClosePoll, actorId, nameOf, fullOf, isStaffOf, comments, cheers, canWrite, canModerate, isStaff, onCheer, onComment, onRemove, onRemoveComment, onPin, open }) {
   const [showAll, setShowAll] = useState(open);
+  // Il campo del commento si apre toccando «Commenta»: un campo aperto sotto ogni post riempiva lo schermo (22/12).
+  const [writing, setWriting] = useState(false);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -354,7 +356,7 @@ function Post({ post: p, votes = [], results = [], onVote, onClosePoll, actorId,
     e.preventDefault();
     if (!reply.trim() || sending) return;
     setSending(true);
-    if (await onComment(p, reply.trim())) setReply("");
+    if (await onComment(p, reply.trim())) { setReply(""); setWriting(false); }
     setSending(false);
   };
   return (
@@ -381,8 +383,10 @@ function Post({ post: p, votes = [], results = [], onVote, onClosePoll, actorId,
           onClick={() => onCheer(p, !mine)} aria-label={`Forza${cheers.length ? `, ${cheers.length}` : ""}`}>
           <span aria-hidden="true">💪</span>{cheers.length > 0 && <span className="num">{cheers.length}</span>}
         </button>
-        <span className="muted community-count"><MessageCircle size={16} strokeWidth={1.5} aria-hidden="true" />
-          <span className="num">{comments.length}</span></span>
+        <button type="button" className="btn ghost sm community-count" disabled={!canWrite} aria-expanded={writing}
+          aria-label={`Commenta${comments.length ? `, ${comments.length} ${comments.length === 1 ? "commento" : "commenti"}` : ""}`} onClick={() => setWriting(w => !w)}>
+          <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />{comments.length > 0 ? <span className="num">{comments.length}</span> : "Commenta"}
+        </button>
         <span className="community-spacer" />
         {isStaff && (
           <button type="button" className="btn ghost sm" onClick={() => onPin(p, !p.pinned)}>
@@ -421,9 +425,9 @@ function Post({ post: p, votes = [], results = [], onVote, onClosePoll, actorId,
           ))}
         </ul>
       )}
-      {canWrite && (
+      {canWrite && writing && (
         <form className="post-reply" onSubmit={submit}>
-          <input className="input" aria-label="Scrivi un commento" placeholder="Commenta…" value={reply} onChange={e => setReply(e.target.value)} />
+          <input className="input" autoFocus aria-label="Scrivi un commento" placeholder="Commenta…" value={reply} onChange={e => setReply(e.target.value)} />
           <button type="submit" className="btn ghost" aria-label="Invia il commento" disabled={!reply.trim() || sending}>
             <Send size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>

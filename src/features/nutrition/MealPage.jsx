@@ -518,7 +518,7 @@ export default function MealPage() {
 
       {!actor.assisting && !readOnly && !note && (
         <button type="button" className="btn secondary meal-note-btn" onClick={() => { setDraftNote(""); setNoteOpen(true); }}>
-          <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />Ho mangiato qualcosa di diverso
+          <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />Scrivi una nota al coach
         </button>
       )}
 

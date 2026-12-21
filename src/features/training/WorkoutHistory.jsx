@@ -5,6 +5,7 @@ import { legendOf, loadMarks, saveMark, setTarget as markSet, swatch, workoutTar
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { MarkSheet, LegendSheet } from "./MarkSheet.jsx";
 import Sheet from "../../ui/Sheet.jsx";
+import { keepTogether } from "../../ui/text.js";
 import { formatDay } from "../../lib/format.js";
 import { deleteWorkout, loadWorkouts } from "./trainingApi.js";
 import { setTrends, workoutVerdicts } from "../../lib/workoutTrend.js";
@@ -117,7 +118,15 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
                     </span>
                     <span className="history-main">
                       <span className="history-name">{w.session_name || "Seduta"}</span>
-                      <span className="muted">{STATUS[w.status]}{mins ? ` · ${mins} min` : ""}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).length ? " · con note" : ""}{w.bonus ? " · bonus" : ""}{setMarks ? ` · ${setMarks} ${setMarks === 1 ? "segno" : "segni"}` : ""}</span>
+                      <span className="muted">{keepTogether([
+                        // «Completata» è la norma e non si scrive: si leggono subito durata e serie.
+                        w.status !== "done" && STATUS[w.status],
+                        w.status !== "skipped" && mins && `${mins} min`,
+                        w.status !== "skipped" && `${done} serie`,
+                        (w.notes || Object.keys(w.exercise_notes || {}).length > 0) && "con note",
+                        w.bonus && "bonus",
+                        setMarks > 0 && `${setMarks} ${setMarks === 1 ? "segno" : "segni"}`,
+                      ].filter(Boolean).join(" · "))}</span>
                     </span>
                     {(vv.up > 0 || vv.down > 0) && (
                       <span className="hist-verdict num" style={{ "--up": autoColors(legend).up, "--down": autoColors(legend).down }}

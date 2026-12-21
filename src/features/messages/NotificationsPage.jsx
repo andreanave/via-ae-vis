@@ -35,10 +35,10 @@ export default function NotificationsPage() {
 
   return (
     <section className="hf-page hf-flow">
-      <Band eyebrow={unread ? `${unread} da leggere` : "Tutto letto"} title="Notifiche"
+      <Band back={actor.role === "athlete" ? { to: "/", label: "Indietro", fromAnywhere: true } : undefined} eyebrow={unread ? `${unread} da leggere` : "Tutto letto"} title="Notifiche"
         actions={unread > 0 && !actor.assisting && <button type="button" className="btn sm on-band" onClick={readAll}>Segna come lette</button>} />
       {items === null && <p className="muted">Caricamento…</p>}
-      {items?.length === 0 && <div className="notice">Nessuna notifica.</div>}
+      {items?.length === 0 && <div className="hf-card empty-note"><strong>Nessuna notifica</strong><p className="muted">Qui arrivano i messaggi e i cambi di scheda e dieta del coach.</p></div>}
       {items?.length > 0 && (
         <ul className="lines">
           {items.map(n => (
