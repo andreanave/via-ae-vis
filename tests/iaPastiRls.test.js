@@ -30,7 +30,10 @@ beforeAll(async () => {
   for (const [key, id] of Object.entries(ids)) await db.query("insert into auth.users (id, email) values ($1, $2)", [id, `${key}@test.local`]);
   await db.exec(`update profiles set role = 'professional' where id = '${ids.coach}';
     update profiles set is_master = true where id = '${ids.master}';
-    insert into care_links (athlete_id, professional_id, modules) values ('${ids.athlete}', '${ids.coach}', array['nutrition']);`);
+    insert into care_links (athlete_id, professional_id, modules) values ('${ids.athlete}', '${ids.coach}', array['nutrition', 'checkin']);
+    -- Dal 21/12 ognuno nasce con l'IA accesa: questi test partono da spenta e con i limiti di prima.
+    delete from ai_access;
+    update ai_config set enabled = false, per_athlete_daily = 5, tools_daily = 20, global_daily = 150;`);
 });
 
 describe("ia dei pasti: permessi", () => {
@@ -171,6 +174,61 @@ describe("ia per etichette e ricette (13/12)", () => {
   });
 
   it("tipi sconosciuti rifiutati", async () => {
-    expect((await begin("coach", "video", "req-video-01")).reason).toBe("bad_kind");
+    expect((await begin("coach", "poster", "req-video-01")).reason).toBe("bad_kind");
+  });
+});
+
+describe("ia per tutti (21/12)", () => {
+  const read = (who, kind, req, subject) => service("select ai_meal_begin($1, $2, $3, $4) as r", [ids[who], kind, req, subject ? ids[subject] : null]).then(r => r[0].r);
+  const done = id => service("select ai_meal_finish($1, 'ok', 'mock', 10, 10, 10, 95)", [id]);
+  const NEW = "00000000-0000-0000-0000-0000000000e1";
+
+  it("chi si registra entra con l'IA accesa secondo il ruolo, e il cambio di ruolo aggiunge gli strumenti da coach", async () => {
+    await db.query("insert into auth.users (id, email) values ($1, 'nuovo@test.local')", [NEW]);
+    const row = async () => (await db.query("select * from ai_access where athlete_id = $1", [NEW])).rows[0];
+    expect(await row()).toMatchObject({ meal_text: true, meal_photo: true, voice: true, ask: false, program: false, summary: false });
+    await db.query("update profiles set role = 'professional' where id = $1", [NEW]);
+    expect(await row()).toMatchObject({ ask: true, program: true, summary: true });
+  });
+
+  it("il consenso lo scrive solo l'atleta, lo vede chi lo segue e nessun altro", async () => {
+    await expect(rows("coach", `insert into ai_consents (athlete_id, granted) values ('${ids.athlete}', true)`)).rejects.toThrow();
+    await rows("athlete", `insert into ai_consents (athlete_id, granted) values ('${ids.athlete}', false)`);
+    expect(await rows("coach", "select granted from ai_consents")).toEqual([{ granted: false }]);
+    expect(await rows("master", "select granted from ai_consents")).toHaveLength(1);
+    expect(await rows("other", "select granted from ai_consents")).toHaveLength(0);
+    await rows("coach", "update ai_consents set granted = true");
+    await rows("other", "update ai_consents set granted = true");
+    expect(await rows("athlete", "select granted from ai_consents")).toEqual([{ granted: false }]);
+  });
+
+  it("vocali e riassunto: servono consenso e legame con l'atleta", async () => {
+    await rows("master", `update ai_access set voice = true, summary = true, ask = true, program = true where athlete_id = '${ids.coach}'`);
+    expect((await read("coach", "summary", "req-sum-0001")).reason).toBe("disabled");
+    expect((await read("coach", "summary", "req-sum-0002", "other")).reason).toBe("disabled");
+    expect((await read("coach", "summary", "req-sum-0003", "athlete")).reason).toBe("no_consent");
+    await rows("athlete", "update ai_consents set granted = true");
+    const ok = await read("coach", "summary", "req-sum-0004", "athlete");
+    expect(ok.ok).toBe(true);
+    await done(ok.id);
+    const voice = await read("coach", "voice", "req-voice-01", "athlete");
+    expect(voice.ok).toBe(true);
+    await done(voice.id);
+    expect((await db.query("select audio_s from ai_usage where id = $1", [voice.id])).rows[0].audio_s).toBe(95);
+    await rows("athlete", "update ai_consents set granted = false");
+    expect((await read("coach", "voice", "req-voice-02", "athlete")).reason).toBe("no_consent");
+  });
+
+  it("le domande ai dati hanno la loro quota e non dipendono dalle foto", async () => {
+    await rows("master", "update ai_config set photo_enabled = false, tools_daily = 1");
+    expect((await read("coach", "program", "req-prog-001")).reason).toBe("photo_disabled");
+    const q = await read("coach", "query", "req-query-01");
+    expect(q).toMatchObject({ ok: true, used: 1 });
+    await done(q.id);
+    expect((await read("coach", "query", "req-query-02")).reason).toBe("quota");
+    await rows("master", "update ai_config set photo_enabled = true, tools_daily = 60");
+    const [s] = await rows("coach", "select * from ai_tools_status()");
+    expect(s).toMatchObject({ ask_ok: true, voice_ok: true, summary_ok: true, program_ok: true });
+    await expect(rows("coach", `select ai_meal_begin('${ids.coach}', 'query', 'req-query-03', null)`)).rejects.toThrow(/permission denied/);
   });
 });

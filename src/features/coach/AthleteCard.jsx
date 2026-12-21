@@ -27,7 +27,7 @@ import ExportPanel from "../export/ExportPanel.jsx";
 import CoachViewSettings from "./CoachViewSettings.jsx";
 import { confirmLeave } from "../../lib/unsavedGuard.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
-import { SoonAiButton } from "../../ui/SoonAi.jsx";
+import WeekSummary from "../checkin/WeekSummary.jsx";
 import AthleteDashboard from "./AthleteDashboard.jsx";
 import AthleteSwitcher from "./AthleteSwitcher.jsx";
 import CoachNotesTab from "./CoachNotesTab.jsx";
@@ -221,7 +221,7 @@ export default function AthleteCard() {
                   <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />Cosa chiedere
                 </button>
               </div>
-              <div className="soon-ai-line"><SoonAiButton className="btn ghost sm">Riassunto della settimana</SoonAiButton></div>
+              <WeekSummary athlete={athlete} readOnly={readOnly} />
               <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} initialWeek={params.get("settimana") || undefined} initialKey={params.get("voce") || undefined} />
             </section>
           )}

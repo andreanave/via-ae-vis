@@ -20,6 +20,7 @@ import { useTonight } from "./useTonight.js";
 import ChangeDaySheet from "./ChangeDaySheet.jsx";
 import TodayTimesSheet from "./TodayTimesSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
+import { AiConsentCard } from "./AiConsent.jsx";
 import CoachPinned from "./CoachPinned.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
@@ -160,6 +161,7 @@ export default function TodayHome() {
 
       <div className="hf-cards">
         <CoachPinned athleteId={actor.id} />
+        <AiConsentCard />
         <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />
 
         <section className="hf-card today-day" aria-labelledby="td-day">

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, Dumbbell, FilePlus2, GripVertical, History, Link2, Link2Off, ListChecks,
-  MessageSquareText, NotebookPen, Pencil, Plus, Repeat, SlidersHorizontal, Trash2, TriangleAlert, X, Zap,
+  MessageSquareText, NotebookPen, Pencil, Plus, Repeat, SlidersHorizontal, Sparkles, Trash2, TriangleAlert, X, Zap,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
@@ -18,6 +18,8 @@ import ExercisePicker from "./ExercisePicker.jsx";
 import ExerciseSheet from "./ExerciseSheet.jsx";
 import GymSheet from "./GymSheet.jsx";
 import ProgramVersions from "./ProgramVersions.jsx";
+import ProgramImportSheet from "./ProgramImportSheet.jsx";
+import { aiToolsStatus } from "../../lib/aiRead.js";
 import MethodsSheet from "./MethodsSheet.jsx";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import ReplyAboutSheet from "../messages/ReplyAboutSheet.jsx";
@@ -168,6 +170,14 @@ export default function ProgramEditor({ embedded = false }) {
     p.professional_id = actor.id;
     setOriginal(null); setDraft(p); setState("dirty"); setTab("program"); setMessage(""); setSi(0);
   };
+  // Scheda letta da foto, PDF o testo (Nave 21/12): sempre una bozza nuova.
+  const [canImport, setCanImport] = useState(false);
+  useEffect(() => { if (!readOnly) aiToolsStatus().then(s => setCanImport(Boolean(s.program_ok))); }, [readOnly]);
+  const useImported = ({ name, sessions }) => {
+    startNew(null);
+    setDraft(d => ({ ...d, name, sessions }));
+    setSheet(null);
+  };
   const discard = () => { if (original) { setDraft(structuredClone(original)); setState("idle"); } };
 
   const addPicked = (items, asSuperset) => updateExercises(list => {
@@ -231,6 +241,7 @@ export default function ProgramEditor({ embedded = false }) {
   const programMenu = [
     programs?.length > 0 && { label: "Tutte le schede", hint: `${programs.length} per questo atleta`, icon: ListChecks, onSelect: () => setSheet("programs") },
     !readOnly && { label: "Nuova scheda", icon: FilePlus2, onSelect: () => startNew(null) },
+    !readOnly && canImport && { label: "Compila da foto o testo", hint: "Una scheda che hai già, letta con l'IA", icon: Sparkles, onSelect: () => setSheet("import") },
     !readOnly && original && { label: "Duplica scheda", hint: "Per il blocco successivo", icon: Copy, onSelect: () => startNew(original) },
     original && { label: "Storico modifiche", hint: "Cosa è cambiato e quando", icon: History, onSelect: () => setSheet("versions") },
     { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate("/esercizi") },
@@ -283,6 +294,7 @@ export default function ProgramEditor({ embedded = false }) {
         <div className="pe-empty">
           <p>Nessuna scheda per {athlete?.full_name || "questo atleta"}.</p>
           {!readOnly && <button type="button" className="btn" onClick={() => startNew(null)}><Plus size={18} strokeWidth={2} aria-hidden="true" />Crea la prima scheda</button>}
+          {!readOnly && canImport && <button type="button" className="btn secondary" onClick={() => setSheet("import")}><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" />Compila da foto o testo</button>}
         </div>
       )}
 
@@ -457,6 +469,7 @@ export default function ProgramEditor({ embedded = false }) {
         onClose={() => setEditing(null)} onReplace={() => setPicker("replace")}
         onDuplicate={() => { duplicateEx(editing); setEditing(null); }} onDelete={() => deleteEx(editing)}
         hiddenApproaches={prefs.hiddenApproaches || []} defaultMode={prefs.defaultRepMode || "range"} />
+      <ProgramImportSheet open={sheet === "import"} onClose={() => setSheet(null)} catalog={catalog} athleteName={athlete?.full_name} bodyweightOf={bodyweightOf} onUse={useImported} />
       <MethodsSheet open={sheet === "methods"} onClose={() => setSheet(null)} prefs={prefs} update={updatePrefs} />
 
       <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title="Note per l'atleta">

@@ -1,4 +1,4 @@
-import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog } from "lucide-react";
+import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog, Sparkles } from "lucide-react";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 
 // Tutte le schermate dell'atleta, raggruppate sotto la scheda della barra a cui appartengono (Nave 10/12:
@@ -43,6 +43,7 @@ export const SETTINGS_PAGES = [
   { to: "/allenamento/giorni", label: "Giorni di allenamento", hint: "Correggi i giorni della settimana", icon: CalendarCog, module: "training" },
   // Nave 11/12: GDPR prima degli atleti veri, ed export in Excel di sedute, check-in e piani.
   { to: "/esporta", label: "Esporta i tuoi dati", hint: "Sedute, check-in e piani in Excel", icon: Download },
+  { to: "/ia", label: "Intelligenza artificiale", hint: "Scegli se può leggere vocali e check-in", icon: Sparkles },
 ];
 
 export const sectionsFor = modules => ATHLETE_SECTIONS.filter(s => !s.module || !modules || modules.has(s.module));
