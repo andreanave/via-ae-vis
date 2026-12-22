@@ -20,6 +20,11 @@ describe("riepilogo variazioni", () => {
       "Pranzo: Saltato", "Seduta saltata: Upper 1", "Giorno spostato: riposo", "Peso −1,2 kg (da 80 a 78,8)",
     ]);
   });
+  it("il pasto extra non ripete il nome (giro di prove 21/12)", () => {
+    const choices = { "@composto": { items: [{ name: "Birra", grams: 400, per100: { kcal: 43 } }], offPlan: { mode: "extra", via: "manual" } } };
+    const [x] = athleteDigest({ since: "2026-12-03", meals: [{ kind: "meal", day: "2026-12-04", item_key: "extra:1", item_name: "Pasto extra", status: "done", choices }] });
+    expect(x.text).toMatch(/^Pasto extra: Birra 400 g/);
+  });
   it("mezzo chilo in più non è una variazione", () => {
     expect(athleteDigest({ since: "2026-12-03", entries: [{ day: "2026-12-01", values: { weight: { v: 80 } } }, { day: "2026-12-05", values: { weight: { v: 80.5 } } }] })).toEqual([]);
   });

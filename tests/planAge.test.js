@@ -18,7 +18,7 @@ describe("età di dieta e scheda", () => {
   it("settimane intere, giorni sotto la settimana", () => {
     expect(ageOf("2026-10-30", "2026-12-11")).toMatchObject({ days: 42, weeks: 6, short: "6 sett.", long: "da 6 settimane" });
     expect(ageOf("2026-12-03", "2026-12-11")).toMatchObject({ weeks: 1, long: "da 1 settimana" });
-    expect(ageOf("2026-12-08", "2026-12-11")).toMatchObject({ days: 3, short: "3 g", long: "da 3 giorni" });
+    expect(ageOf("2026-12-08", "2026-12-11")).toMatchObject({ days: 3, short: "3 giorni", long: "da 3 giorni" });
     expect(ageOf("2026-12-11", "2026-12-11").long).toBe("da oggi");
     expect(ageOf(null)).toBeNull();
   });

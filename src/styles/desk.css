@@ -414,3 +414,6 @@ a.today-row:hover .today-text { text-decoration: underline; text-underline-offse
   .shell.pro .pe-layout.docked { grid-template-columns: 300px minmax(300px, 1fr) minmax(420px, 480px); }
   .shell.pro .pe-layout.docked > .pe-side { display: grid; }
 }
+/* «Richiesta con Fatto»: icona, testo e Togli su una riga sola, non nella griglia dell'invio programmato. */
+.shell.pro .chat-v3 .schedule-row.request-row { display: flex; }
+.shell.pro .chat-v3 .request-row .btn { flex: none; width: auto; }

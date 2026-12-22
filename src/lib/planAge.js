@@ -57,7 +57,8 @@ export function ageOf(since, today = todayIso()) {
   if (!since) return null;
   const days = Math.max(0, daysBetween(since, today));
   const weeks = Math.floor(days / 7);
-  const short = days < 7 ? `${days} g` : `${weeks} sett.`;
+  // «0 g» si leggeva come grammi (giro di prove 21/12).
+  const short = days === 0 ? "da oggi" : days < 7 ? `${days} ${days === 1 ? "giorno" : "giorni"}` : `${weeks} sett.`;
   const long = days === 0 ? "da oggi" : days < 7 ? `da ${days} ${days === 1 ? "giorno" : "giorni"}` : `da ${weeks} ${weeks === 1 ? "settimana" : "settimane"}`;
   return { days, weeks, since, short, long, sinceLabel: formatDay(since) };
 }
