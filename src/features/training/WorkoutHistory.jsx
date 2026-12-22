@@ -123,7 +123,7 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
                         w.status !== "done" && STATUS[w.status],
                         w.status !== "skipped" && mins && `${mins} min`,
                         w.status !== "skipped" && `${done} serie`,
-                        (w.notes || Object.keys(w.exercise_notes || {}).length > 0) && "con note",
+                        (w.notes || Object.keys(w.exercise_notes || {}).some(k => !k.startsWith("_"))) && "con note",
                         w.bonus && "bonus",
                         setMarks > 0 && `${setMarks} ${setMarks === 1 ? "segno" : "segni"}`,
                       ].filter(Boolean).join(" · "))}</span>

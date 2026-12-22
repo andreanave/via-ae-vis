@@ -132,6 +132,8 @@ export default function WeeklyCheckin() {
 
   const confirm = async event => {
     event.preventDefault();
+    // «Vai» sulla tastiera a metà dei passi va avanti, non invia: si invia solo dal riepilogo.
+    if (!steps[step]?.final) { next(); return; }
     const miss = missingRequired(config.weekly, resolved, answers);
     setMissing(miss);
     if (miss.length) {
@@ -320,9 +322,10 @@ export default function WeeklyCheckin() {
       {!readOnly && (
         <div className="wizard-foot">
           {step > 0 && <button className="btn secondary lg" type="button" onClick={() => goTo(step - 1)}>Indietro</button>}
+          {/* Le chiavi diverse servono: con lo stesso bottone riusato, il tocco su «Continua» diventava anche l'invio. */}
           {steps[step]?.final
-            ? <button className="btn lg" type="submit">Conferma e invia</button>
-            : <button className="btn lg" type="button" onClick={next}>Continua</button>}
+            ? <button key="invia" className="btn lg" type="submit">Conferma e invia</button>
+            : <button key="avanti" className="btn lg" type="button" onClick={next}>Continua</button>}
         </div>
       )}
     </form>

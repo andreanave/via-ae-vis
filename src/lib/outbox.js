@@ -22,6 +22,14 @@ const notify = storage => { const n = read(storage).length; listeners.forEach(f 
 export const onOutboxChange = f => { listeners.add(f); return () => listeners.delete(f); };
 export const queuedMessages = (linkId, storage = globalThis.localStorage) =>
   read(storage).filter(o => o.kind === "message" && o.args?.row?.care_link_id === linkId).map(o => ({ ...o.args.row, created_at: o.args.row.created_at || o.at }));
+// Pasti e integratori in attesa, con la forma delle righe di meal_logs (removed: tolti senza rete).
+export const queuedMeals = (athleteId, fromDay, toDay = fromDay, storage = globalThis.localStorage) =>
+  read(storage).filter(o => (o.kind === "meal" || o.kind === "mealDelete") && o.args?.athleteId === athleteId && o.args.day >= fromDay && o.args.day <= toDay)
+    .map(({ kind, args: a }) => {
+      const key = { athlete_id: a.athleteId, day: a.day, kind: a.kind, item_key: a.key };
+      return kind === "mealDelete" ? { ...key, removed: true }
+        : { id: null, queued: true, ...key, item_name: a.name, plan_id: a.planId, status: a.status, choices: a.choices, choice_names: a.choiceNames, note: a.note, updated_at: a.updatedAt, created_at: a.updatedAt };
+    });
 export const pendingCount = (storage = globalThis.localStorage) => read(storage).length;
 
 export function enqueue(op, storage = globalThis.localStorage) {

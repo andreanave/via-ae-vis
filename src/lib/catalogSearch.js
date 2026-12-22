@@ -11,7 +11,10 @@ export const queryWords = q => foodNorm(q).split(" ").filter(Boolean);
 
 const byName = (a, b) => a.name.length - b.name.length || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
-// Porting fedele di search_foods: tutte le parole devono comparire; prima chi comincia con la frase,
+// «mela» deve dare prima la mela, poi melanzane e melagrane.
+const wholeStart = (t, phrase) => t.startsWith(phrase) && !/[a-z0-9]/.test(t[phrase.length] || "");
+
+// Come search_foods, con in più la parola intera davanti a tutto (Nave to-do 21/12): tutte le parole devono comparire; prima chi comincia con la frase,
 // poi le voci verificate, poi CREA prima di Ciqual, poi i nomi più corti.
 export function searchExact(foods, q, maxRows = 20) {
   const words = queryWords(q);
@@ -24,7 +27,8 @@ export function searchExact(foods, q, maxRows = 20) {
     if (words.every(w => t.includes(w))) hits.push(f);
   }
   hits.sort((a, b) =>
-    (b.search_text.startsWith(phrase) - a.search_text.startsWith(phrase))
+    (wholeStart(b.search_text, phrase) - wholeStart(a.search_text, phrase))
+    || (b.search_text.startsWith(phrase) - a.search_text.startsWith(phrase))
     || ((b.status === "verified") - (a.status === "verified"))
     || ((a.source === "ciqual") - (b.source === "ciqual"))
     || byName(a, b));
@@ -59,7 +63,8 @@ export function searchSmart(foods, q, { maxRows = 30, prefer = new Map() } = {})
     }
     if (!ok) continue;
     const name = foodNorm(f.name);
-    if (name.startsWith(phrase)) s += 40;
+    if (wholeStart(name, phrase)) s += 40;
+    else if (name.startsWith(phrase)) s += words.length === 1 ? 22 : 40;
     else if (t.startsWith(phrase)) s += 25;
     if (wordStart(name, words[0]) || wordStart(name, stems[0])) s += 15;
     if (f.status === "verified") s += 8;

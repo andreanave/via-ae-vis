@@ -692,7 +692,7 @@ export default function MealPage() {
       )}
 
       {onlyLook && !actor.assisting && (
-        <OffPlanSheet open={ahead} onClose={() => setAhead(false)} mealName={meal.name} allowReplace
+        <OffPlanSheet future open={ahead} onClose={() => setAhead(false)} mealName={meal.name} allowReplace
           subtitle={`Domani · ${meal.name}`}
           planned={meal.printed ? { kcal: Number(meal.printed.kcal) || 0, carbs: Number(meal.printed.carbs) || 0, protein: Number(meal.printed.protein) || 0, fat: Number(meal.printed.fat) || 0 } : null}
           defaultMode="replace" initial={data.times?.[aheadKey(tomorrowIso(), meal.key)] || null}
