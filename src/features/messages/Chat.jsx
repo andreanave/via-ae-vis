@@ -9,7 +9,6 @@ import { enqueue, isNetworkError, queuedMessages } from "../../lib/outbox.js";
 import Menu from "../../ui/Menu.jsx";
 import { callName, initials } from "../../lib/format.js";
 import Avatar from "../../ui/Avatar.jsx";
-import { aiToolsStatus } from "../../lib/aiRead.js";
 import SavedReplies, { mergeReply } from "./SavedReplies.jsx";
 import RecurringMessages, { RecurringIcon } from "./RecurringMessages.jsx";
 import { VoicePlayer, useVoiceRecorder } from "./Voice.jsx";
@@ -90,8 +89,6 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const [openPost, setOpenPost] = useState(null);
   const actor = useActor();
   const [link, setLink] = useState(undefined);
-  const [voiceAi, setVoiceAi] = useState(false); // trascrizione dei vocali attiva per chi guarda
-  useEffect(() => { aiToolsStatus().then(s => setVoiceAi(Boolean(s.voice_ok))); }, []);
   const [messages, setMessages] = useState([]);
   // Commenti del report arrivati in chat: settimana e atleta per aprire il filo giusto (Nave 19/12).
   const [reportRefs, setReportRefs] = useState({});
@@ -451,7 +448,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       onClick={() => toggleSel(m)} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleSel(m); } }}>
       {m.pinned_at && <Pin className="msg-pin" size={12} strokeWidth={2} aria-label="Fissato" />}
       {quote(m)}
-      <VoicePlayer path={m.audio_path} localUrl={m.localUrl} seconds={m.audio_seconds} mine={m.sender_id === actor.id} subject={!actor.assisting && voiceAi ? link.athlete_id : null} />
+      <VoicePlayer path={m.audio_path} localUrl={m.localUrl} seconds={m.audio_seconds} mine={m.sender_id === actor.id} />
       {meta(m)}
     </div>
   ) : (

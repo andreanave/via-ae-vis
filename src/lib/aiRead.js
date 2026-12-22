@@ -5,7 +5,7 @@ import { preparePhoto } from "./mealPhoto.js";
 import { requestId } from "./offPlan.js";
 import { fileToWav } from "./audioWav.js";
 
-const OFF = { label_ok: false, recipe_ok: false, program_ok: false, ask_ok: false, voice_ok: false, summary_ok: false, used: 0, daily_limit: 0 };
+const OFF = { label_ok: false, recipe_ok: false, program_ok: false, ask_ok: false, summary_ok: false, used: 0, daily_limit: 0 };
 export async function aiToolsStatus() {
   try {
     const { data, error } = await supabase.rpc("ai_tools_status");
@@ -61,19 +61,4 @@ export async function readVideoWithAi(file, { text = "" } = {}) {
   catch (e) { return { error: true, reason: "bad_audio", message: e.message }; }
   const res = await callAi({ task: "recipe", audio: audio.parts[0], text });
   return res?.error ? res : { ...res, cut: audio.cut };
-}
-
-// Vocale della chat → testo. I vocali lunghi partono a pezzi. subject = atleta della conversazione (serve il suo consenso).
-export async function transcribeVoice(blob, subject) {
-  let audio;
-  try { audio = await fileToWav(blob, { maxSeconds: 300, partSeconds: 170 }); }
-  catch (e) { return { error: true, reason: "bad_audio", message: e.message }; }
-  const texts = [];
-  for (const part of audio.parts) {
-    const res = await callAi({ task: "voice", audio: part, subject });
-    // Un pezzo di silenzio in fondo non butta via il resto.
-    if (res?.error && !(res.reason === "no_speech" && audio.parts.length > 1)) return res;
-    if (res?.voice?.text) texts.push(res.voice.text);
-  }
-  return texts.length ? { text: texts.join(" ") } : { error: true, reason: "no_speech" };
 }

@@ -73,6 +73,7 @@
   /* Le azioni con l'icona stanno accanto alla campanella; quelle scritte («Segna come lette») vanno sotto il titolo:
      prima finivano sopra il titolo e la freccia del menu (Nave 19/12). */
   .content.athlete-content:has(> .home-profile.with-bell) .hf-band .hf-actions { right: calc(1.25rem + 88px + 1rem); }
+  .content.athlete-content:has(> .home-profile.with-bell .bell-btn + .bell-btn) .hf-band .hf-actions { right: calc(1.25rem + 132px + 1.5rem); }
   .content.athlete-content:has(> .home-profile) .hf-band .hf-actions:has(> .btn:not(.icon-btn)) { position: static; height: auto; margin: 0.75rem 0 0; }
 }
 @media (min-width: 900px) { .home-profile .bell-btn { display: none; } }
@@ -290,3 +291,7 @@ ol.gym-steps { justify-content: flex-start; padding: 2px 2px 0.35rem; margin-inl
   html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
   html.inner-scroll:has(.shell) { height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
 }
+/* Ingresso di «Chiedi» in cima a Oggi (Nave 22/12): sembra il campo in cui si scriverà la domanda. */
+.ask-entry { display: flex; align-items: center; gap: 0.65rem; min-height: 52px; padding: 0 1.1rem; border-radius: 26px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); text-decoration: none; }
+.ask-entry svg { flex: none; color: var(--accent); }
+.ask-entry span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

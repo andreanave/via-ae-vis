@@ -6,6 +6,7 @@
 // Nessun dato di chi usa l'app arriva al modello: solo immagini, testo o audio della cosa da leggere.
 import { extractJson } from "./mealAi.js";
 import { mockQuery } from "./askQuery.js";
+import { mockAsk } from "./askMe.js";
 
 export const READ_LIMITS = { labelImages: 1, recipeImages: 4, caption: 2000, recipeText: 6000, transcript: 6000, audioSeconds: 180, programImages: 4, programText: 12000, sessions: 10, summary: 8000, exercises: 20, ingredients: 40, steps: 30, step: 300, name: 80, title: 120 };
 const NUTRIENT_KEYS = ["kcal", "kj", "protein_g", "carbs_g", "sugars_g", "fat_g", "sat_fat_g", "fiber_g", "salt_g"];
@@ -188,7 +189,7 @@ Ricevi i valori della settimana, quelli della settimana prima e le note scritte 
 Regole:
 - Usa SOLO quello che c'è scritto. Copia i numeri come sono, non calcolarne altri. Se un dato manca non parlarne.
 - Niente diagnosi, consigli medici, modifiche a dieta o allenamento: decide il trainer.
-- main: da 2 a 4 frasi brevi sulle cose importanti e su cosa è cambiato rispetto alla settimana prima.
+- main: da 2 a 5 voci sulle cose importanti e su cosa è cambiato rispetto alla settimana prima. Ogni voce è una sola frase breve (massimo 20 parole) su un solo argomento: mai un paragrafo.
 - notes: fino a 4 cose riferite dall'atleta nelle note (dolori, imprevisti, richieste), con il giorno se c'è. Vuoto se non ci sono note.
 - ask: fino a 2 domande utili da fare all'atleta. Vuoto se non servono.
 - Scrivi "l'atleta", mai nomi.
@@ -199,23 +200,26 @@ export const buildSummaryMessages = text => [{ role: "system", content: SUMMARY_
 
 // Ogni frase con un numero che non sta nei dati ricevuti si butta: meglio una frase in meno che un numero inventato.
 const numbersOf = t => (String(t).replace(/(\d)[.](?=\d{3}(?!\d))/g, "$1").match(/\d+(?:[.,]\d+)?/g) || []).map(n => String(Number(n.replace(",", "."))));
+// Il modello a volte scrive un paragrafo solo: si divide in frasi e una frase troppo lunga si chiude su una parola intera (22/12).
+const sentences = v => str(v, 2000).split(/(?<=[.!?;])\s+(?=\p{Lu})/u).map(s => s.trim()).filter(Boolean)
+  .map(s => (s.length <= 320 ? s : `${s.slice(0, 319).replace(/[\s,;:]+\S*$/, "")}…`));
 export function validateSummary(raw, source) {
   const data = extractJson(raw);
   if (!data || typeof data !== "object" || Array.isArray(data)) return { error: "malformed" };
   const known = new Set(numbersOf(source));
   let dropped = 0;
-  const list = (v, max) => (Array.isArray(v) ? v : []).map(x => str(x, 300)).filter(x => {
+  const list = (v, max) => (Array.isArray(v) ? v : [v]).flatMap(sentences).filter(x => {
     if (x.length < 4) return false;
     const ok = numbersOf(x).every(n => known.has(n));
     if (!ok) dropped += 1;
     return ok;
   }).slice(0, max);
-  const out = { main: list(data.main, 4), notes: list(data.notes, 4), ask: list(data.ask, 2) };
+  const out = { main: list(data.main, 6), notes: list(data.notes, 4), ask: list(data.ask, 2) };
   if (!out.main.length && !out.notes.length) return { error: "malformed" };
   return { readable: true, ...out, dropped };
 }
 
-// Audio del video o del vocale: WAV mono 16 bit a 16 kHz fatto dal telefono (src/lib/audioWav.js). Qui se ne controllano intestazione e durata.
+// Audio del video: WAV mono 16 bit a 16 kHz fatto dal telefono (src/lib/audioWav.js). Qui se ne controllano intestazione e durata.
 export function checkWav(b64, decode = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))) {
   if (typeof b64 !== "string" || b64.length < 64 || b64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return { ok: false, reason: "bad_type" };
   let h;
@@ -231,6 +235,7 @@ export function checkWav(b64, decode = s => Uint8Array.from(atob(s), c => c.char
 // Risposte simulate (AI_MEAL_ENABLED=mock): stesse forme del modello vero.
 export function mockRead(task) {
   if (task === "query") return mockQuery();
+  if (task === "ask") return mockAsk();
   if (task === "summary") return { main: ["Settimana regolare, con le sedute previste fatte."], notes: ["Ha scritto di aver dormito male una notte."], ask: ["Come va il recupero?"] };
   if (task === "label") {
     return { readable: true, basis: "g", per100: { kcal: 452, kj: 1893, protein_g: 21, carbs_g: 52, sugars_g: 14, fat_g: 15, sat_fat_g: 3.9, fiber_g: 6.2, salt_g: 0.45 }, portion_g: 32, unreadable: [] };

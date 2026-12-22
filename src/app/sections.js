@@ -8,6 +8,7 @@ export const ATHLETE_SECTIONS = [
   { tab: "/", label: "Oggi", icon: House, pages: [
     { to: "/", label: "Oggi", icon: House },
     { to: "/report", label: "Report", hint: "Check-in di mattina, sera e settimana", icon: ClipboardList },
+    { to: "/chiedi", label: "Chiedi", hint: "Dieta, alimenti, allenamenti e dati a parole", icon: Sparkles },
   ] },
   { tab: "/dashboard", label: "Dashboard", icon: DashboardIcon, pages: [
     { to: "/dashboard", label: "Dashboard", icon: DashboardIcon },
@@ -44,7 +45,7 @@ export const SETTINGS_PAGES = [
   // Nave 11/12: GDPR prima degli atleti veri, ed export in Excel di sedute, check-in e piani.
   { to: "/esporta", label: "Esporta i tuoi dati", hint: "Sedute, check-in e piani in Excel", icon: Download },
   { to: "/accesso", label: "E-mail e password", hint: "Con cosa entri e cambio della password", icon: KeyRound },
-  { to: "/ia", label: "Intelligenza artificiale", hint: "Scegli se può leggere vocali e check-in", icon: Sparkles },
+  { to: "/ia", label: "Intelligenza artificiale", hint: "Scegli se il coach può farsi riassumere la settimana", icon: Sparkles },
 ];
 
 export const sectionsFor = modules => ATHLETE_SECTIONS.filter(s => !s.module || !modules || modules.has(s.module));
@@ -55,7 +56,7 @@ export function tabOf(p) {
   if (["/alimentazione", "/cucina", "/catalogo"].some(x => p.startsWith(x))) return "/alimentazione";
   if (["/messaggi", "/community", "/notifiche"].some(x => p.startsWith(x))) return "/messaggi";
   if (["/dashboard", "/andamento"].some(x => p.startsWith(x)) || p === "/settimana") return "/dashboard";
-  if (p === "/" || ["/report", "/orari", "/checkin", "/settimanale"].some(x => p.startsWith(x))) return "/";
+  if (p === "/" || ["/report", "/chiedi", "/orari", "/checkin", "/settimanale"].some(x => p.startsWith(x))) return "/";
   return null;
 }
 

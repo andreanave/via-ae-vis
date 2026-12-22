@@ -43,6 +43,23 @@ export function aliasNames(question, athletes, groups = []) {
   return { text, map, ambiguous };
 }
 
+// La domanda contiene solo nomi («[A1] e [A4]», «solo [G2]»): si rifà la ricerca di prima per loro. Altrimenti null.
+export function onlyNames(text) {
+  const codes = [...String(text).matchAll(/\[([AG]\d+)\]/g)].map(m => m[1]);
+  const rest = String(text).replace(/\[[AG]\d+\]/g, " ").replace(/(?<!\p{L})(e|ed|solo|per|di|con|anche|invece|poi)(?!\p{L})/giu, " ").replace(/[\s,;.:?!&+/]+/g, "");
+  if (!codes.length || rest) return null;
+  const athletes = [...new Set(codes.filter(c => c[0] === "A"))], group = codes.find(c => c[0] === "G") || null;
+  return { athletes: athletes.length ? athletes : "all", group: athletes.length ? null : group, filter: null, limit: null };
+}
+
+// Nel tempo, una colonna per atleta oltre 6 non si legge. Due soli periodi diventano un confronto con una riga per
+// atleta, altrimenti si mostra il valore del periodo (22/12: prima la domanda veniva rifiutata).
+export function readable(query, athletes) {
+  if (query.by === "athlete" || athletes <= 6) return query;
+  const span = buckets(query);
+  return span.length === 2 ? { ...query, ...span[1], compare: span[0], by: "athlete" } : { ...query, by: "athlete" };
+}
+
 const PAGE = 1000;
 // Tutte le righe, oltre il limite di 1000 di Supabase. build() deve restituire una query con un ordine stabile.
 async function allRows(build) {

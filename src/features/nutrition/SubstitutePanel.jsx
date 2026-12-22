@@ -1,28 +1,15 @@
 import { useEffect, useState } from "react";
 import { searchFoods } from "../../lib/foodApi.js";
-import { GENERIC, contentWords, scoreCandidate, searchQueries } from "../../lib/foodMatch.js";
+import { GENERIC, contentWords, searchQueries } from "../../lib/foodMatch.js";
 import { per100Of, reference, setReference, withCategory } from "../../lib/foodReference.js";
 import { linkAlternative, loadAlternatives } from "../../lib/foodAlternatives.js";
 import { usePractice } from "../../lib/practice.js";
 import { useActor } from "../../lib/assist.jsx";
 import { CircleSlash } from "lucide-react";
-import { MACRO_LABEL, equivalentGrams, macroDelta, macroDistance, portion, suggestionQueries } from "../../lib/substitution.js";
-import { ROLE_LABEL, anchorMacro, isGenericSource, judgeSwap, slotRole, sourceRank } from "../../lib/foodRules.js";
+import { MACRO_LABEL, portion } from "../../lib/substitution.js";
+import { foodLabel, suggestSwaps, swapOption, swapRole } from "../../lib/swapOptions.js";
+import { ROLE_LABEL, anchorMacro, isGenericSource, sourceRank } from "../../lib/foodRules.js";
 import { sourceLabel } from "../../lib/foodSources.js";
-
-const foodLabel = f => [f.name, f.brand].filter(Boolean).join(" · ");
-
-// Primo risultato sensato (crudo, nome vicino) per una parola dei suggerimenti.
-const sugCache = new Map();
-function bestFor(q) {
-  if (!sugCache.has(q)) {
-    sugCache.set(q, searchFoods(q, 8).then(rows => {
-      const ranked = (rows || []).filter(r => r.kcal !== null).map(r => ({ r, s: scoreCandidate(q, r) })).sort((a, b) => b.s - a.s);
-      return ranked[0]?.s >= 0.5 ? ranked[0].r : null;
-    }).catch(() => null));
-  }
-  return sugCache.get(q);
-}
 
 // Differenza di calorie e degli altri macronutrienti (solo se almeno 1 g).
 const deltaText = o => [
@@ -57,14 +44,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
       if (!active) return;
       setRef(r);
       if (!r) { setSuggestions([]); return; }
-      const role = roleOf(r);
-      const rows = await Promise.all(suggestionQueries(r.per100, r.category, component.name, mealName, role).map(bestFor));
-      const seen = new Set([r.food.id]);
-      // Stesso ruolo nel pasto, sensato in quel pasto, macro entro tolleranza: il resto non si propone.
-      const list = rows.filter(f => f && !seen.has(f.id) && seen.add(f.id))
-        .map(f => option(r, f)).filter(o => o.food && o.judge.ok)
-        .sort((a, b) => (a.judge.level === b.judge.level ? 0 : a.judge.level === "ok" ? -1 : 1)
-          || macroDistance(r.per100, per100Of(a.food)) - macroDistance(r.per100, per100Of(b.food)));
+      const list = await suggestSwaps(r, { grams, groupTitle, name: component.name, mealName });
       if (active) setSuggestions(list);
     });
     return () => { active = false; };
@@ -94,19 +74,9 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
     return () => { active = false; clearTimeout(t); };
   }, [q, ref]);
 
-  // Ruolo del gruppo del piano: decide il macro da tenere uguale e quali alimenti possono entrare.
-  const roleOf = r => slotRole({ groupTitle, name: component.name, per100: r.per100 });
+  const roleOf = r => swapRole(r, { groupTitle, name: component.name });
 
-  function option(r, f) {
-    const role = roleOf(r);
-    const anchor = anchorMacro(role);
-    const eq = equivalentGrams(r.per100, grams, per100Of(f), anchor);
-    if (!eq) return { food: null };
-    const delta = macroDelta(r.per100, grams, per100Of(f), eq.grams);
-    const judge = judgeSwap({ original: r.per100, grams, replacement: per100Of(f), newGrams: eq.grams, anchor,
-      ctx: { role, mealName, originalName: component.name, candidateName: [f.name, f.brand].filter(Boolean).join(" "), candidateLiquid: f.basis === "ml" } });
-    return { food: f, grams: eq.grams, by: eq.by, delta, judge, role };
-  }
+  const option = (r, f) => swapOption(r, f, { grams, groupTitle, name: component.name, mealName });
 
   // Un alimento cercato o scansionato scelto come sostituto resta legato a quello del piano, anche per il nutrizionista.
   const pick = o => {

@@ -65,8 +65,10 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 
 Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 11-14. Il fornitore si cambia in
 `supabase/functions/_shared/aiProviders.js`. Come cambiare fornitore: [ia-fornitori.md](ia-fornitori.md). Dal 22/12 l'IA è accesa per tutti in base al ruolo
-(`ai_access`, una riga a persona), limiti in `ai_config`, consumi in `ai_usage`. Vocali e riassunto della settimana solo con il
+(`ai_access`, una riga a persona), limiti in `ai_config`, consumi in `ai_usage`. Riassunto della settimana solo con il
 consenso dell'atleta (`ai_consents`). «Chiedi ai dati» manda solo la domanda con sigle al posto dei nomi: i numeri li calcola l'app.
+Dal 22/12 anche l'atleta ha «Chiedi» (`/chiedi`): l'IA capisce la domanda (`_shared/askMe.js`), l'app risponde con piano, catalogo e
+registro (`src/lib/askMe.js`); consigli e pareri vanno al coach. La trascrizione dei vocali è stata tolta (Nave: non serve in chat).
 Cosa può uscire dall'app è scritto nella regola 5 di CLAUDE.md. Ragionamento del modello spento,
 altrimenti consuma tutti i token della risposta. Prima di usarla con atleti veri: fornitore a pagamento e accordo sui dati.
 
