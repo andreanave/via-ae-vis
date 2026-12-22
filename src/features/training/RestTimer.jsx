@@ -15,8 +15,8 @@ export const writeRest = value => { try { value ? localStorage.setItem(KEY, JSON
 // Timer del recupero sempre in sovrapposizione sulla seduta: grande in alto, oppure ridotto a pillola.
 // Conta verso un orario di fine salvato, quindi sopravvive a blocco schermo e ricarica.
 // Senza recupero prescritto (endsAt assente) conta in avanti da quando la serie è stata confermata.
-// next: la serie che viene dopo, con i valori indicativi.
-export default function RestTimer({ rest, onChange, next }) {
+// next: la serie che viene dopo, con i valori indicativi; nextParts: lo stesso testo diviso in nome e valori, per la scheda.
+export default function RestTimer({ rest, onChange, next, nextParts = [next] }) {
   const [now, setNow] = useState(Date.now());
   const [mini, setMini] = useState(() => localStorage.getItem(MIN_KEY) === "1");
   const [settings, setSettings] = useState(false);
@@ -123,7 +123,7 @@ export default function RestTimer({ rest, onChange, next }) {
           </div>
         )}
         <div className="rt-side">
-          {next && <p className="rt-next"><span>{over ? "Tocca a te" : "Dopo"}</span>{next}</p>}
+          {next && <p className="rt-next"><span>{over ? "Tocca a te" : "Dopo"}</span><b>{nextParts[0]}</b>{nextParts[1] && <em className="num">{nextParts[1]}</em>}</p>}
           <div className="rt-actions">
             {countdown && !over && <button type="button" className="rt-btn num" onClick={() => shift(-15)} aria-label="Togli 15 secondi">−15 s</button>}
             {countdown && !canAgain && <button type="button" className="rt-btn num" onClick={() => shift(15)} aria-label="Aggiungi 15 secondi">+15 s</button>}

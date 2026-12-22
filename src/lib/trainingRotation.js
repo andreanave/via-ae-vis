@@ -171,19 +171,24 @@ export const previousSets = ({ exercise, workouts, sets, excludeWorkoutId }) => 
 
 // Ultima nota scritta sull'esercizio in una seduta completata (Nave 11/12): la stessa riga della scheda,
 // oppure un esercizio con lo stesso nome (la nota è legata alla riga, il nome si ricava dalle serie di quella seduta).
-// Cerca all'indietro anche oltre l'ultima seduta, così una nota di due settimane fa non si perde.
-export const previousNote = ({ exercise, workouts, sets, excludeWorkoutId }) => {
+// Si riporta solo nei due allenamenti successivi con quell'esercizio (Nave 22/12), poi sparisce: quella che deve restare
+// si tiene fissa. exercise_notes._drop = { esercizio: true } la ferma prima, da quella seduta in poi.
+export const NOTE_CARRY = 2;
+export const previousNote = ({ exercise, workouts, sets, excludeWorkoutId, dropped = false }) => {
+  if (dropped) return null;
   const done = doneLogs(workouts).filter(w => w.id !== excludeWorkoutId).reverse();
   const name = (exercise.name || "").trim().toLowerCase();
+  let seen = 0; // allenamenti con questo esercizio fatti dopo la nota
   for (const w of done) {
+    if (seen >= NOTE_CARRY) return null;
+    const mine = sets.filter(s => s.workout_id === w.id && (s.session_exercise_id === exercise.id
+      || (name && (s.exercise_name || "").trim().toLowerCase() === name)));
+    const keys = [exercise.id, ...mine.map(s => s.session_exercise_id).filter(Boolean)];
     const notes = w.exercise_notes || {};
-    for (const [key, raw] of Object.entries(notes)) {
-      const text = String(raw || "").trim();
-      if (!text) continue;
-      const same = key === exercise.id || (name && sets.some(s => s.workout_id === w.id && s.session_exercise_id === key
-        && (s.exercise_name || "").trim().toLowerCase() === name));
-      if (same) return { text, day: w.performed_on, workoutId: w.id };
-    }
+    const text = keys.map(k => (typeof notes[k] === "string" ? notes[k].trim() : "")).find(Boolean);
+    if (text) return { text, day: w.performed_on, workoutId: w.id, left: NOTE_CARRY - seen };
+    if (keys.some(k => notes._drop?.[k])) return null;
+    if (mine.some(s => s.done_at !== null)) seen += 1;
   }
   return null;
 };

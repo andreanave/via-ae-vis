@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
-import { formatDay } from "../../lib/format.js";
+import { formatDay, todayIso } from "../../lib/format.js";
+import { moveWorkout } from "../../lib/lateWorkout.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
 import { useTrainingData } from "./useTrainingData.js";
 import { durationMin } from "./WorkoutHistory.jsx";
@@ -112,6 +113,15 @@ export default function WorkoutLog() {
     scheduleSync();
   };
 
+  // Seduta segnata nel giorno sbagliato (Nave 22/12): si sposta con le sue serie, agli stessi orari.
+  const changeDay = day => {
+    if (readOnly || !day || day > todayIso() || day === w.performed_on) return;
+    ensureQueued();
+    const moved = moveWorkout(outbox.get(workoutId).workout, Object.values(outbox.get(workoutId).sets), day);
+    for (const s of moved.sets) outbox.putSet(workoutId, s);
+    writeWorkout(moved.workout);
+  };
+
   const mins = durationMin(w);
   const work = groups.flatMap(g => g.sets).filter(s => s.done_at && s.kind !== "warmup");
   const volume = work.reduce((n, s) => n + (Number(s.load) || 0) * (Number(s.reps) || 0), 0);
@@ -120,11 +130,14 @@ export default function WorkoutLog() {
   return (
     <section className="hf-page wlog">
       <Band back={backIsParent(previousPath(), "/allenamento/storico") ? { to: "/allenamento/storico", label: "Le mie sedute" } : { to: "/allenamento", label: "Allenamento" }} eyebrow={formatDay(w.performed_on)} title={w.session_name || "Seduta"}
-        sub={w.status === "skipped" ? "Seduta saltata." : readOnly ? undefined : "Tocca un numero per correggerlo."} />
+        sub={w.status === "skipped" ? "Seduta saltata." : readOnly ? undefined : "Tocca un numero, il giorno o un orario per correggerlo."} />
       <div className="hf-cards">
         {data.pending > 0 && <SyncNotice pending={data.pending} offline={data.offline} failed={data.syncFailed} onSync={() => data.sync()} />}
         <div className="hf-card wlog-card">
           <dl className="wlog-head">
+            <div><dt>Giorno</dt><dd>{readOnly ? <span className="num">{formatDay(w.performed_on)}</span>
+              : <input type="date" className="wlog-time num" aria-label="Giorno della seduta" max={todayIso()} value={w.performed_on}
+                onChange={e => changeDay(e.target.value)} />}</dd></div>
             <div><dt>Inizio</dt><dd>{readOnly ? <span className="num">{hhmm(w.started_at) || "—"}</span>
               : <input type="time" className="wlog-time num" aria-label="Ora di inizio" value={hhmm(w.started_at)}
                 onChange={e => e.target.value && writeWorkout({ started_at: withTime(w.started_at, w.performed_on, e.target.value) })} />}</dd></div>
