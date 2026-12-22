@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, ClipboardPaste, FileText, ImageIcon, Link2, Video } from "lucide-react";
 import { SoonAiRow } from "../../ui/SoonAi.jsx";
-import { aiReadReason, aiToolsStatus, readWithAi } from "../../lib/aiRead.js";
+import { aiReadReason, aiToolsStatus, readVideoWithAi, readWithAi } from "../../lib/aiRead.js";
 import { matchIngredients, parseRecipeText, readLink, recipesFromPdf, SOURCE_LABELS, splitInput } from "../../lib/recipeImport.js";
 
 const shownBook = (book, q) => {
@@ -21,6 +21,7 @@ export default function RecipeImport({ initialText = "", onDraft }) {
   const [bookQ, setBookQ] = useState("");
   const fileInput = useRef(null);
   const shotInput = useRef(null);
+  const videoInput = useRef(null);
   const [ai, setAi] = useState(null);
   useEffect(() => { aiToolsStatus().then(setAi); }, []);
   const link = useRef(null); // ultimo link letto: resta come fonte quando poi si incolla la didascalia
@@ -49,6 +50,14 @@ export default function RecipeImport({ initialText = "", onDraft }) {
         return;
       }
       const draft = parseRecipeText(rest || text, { title: link.current?.title || "" });
+      if (!draft.ingredients.length && ai?.recipe_ok && (rest || text).trim().length >= 40) {
+        // Le regole fisse non trovano le dosi (testo discorsivo o in un'altra lingua): ci prova l'IA (Nave 21/12).
+        const res = await readWithAi("recipe", [], { text: rest || text });
+        if (res?.recipe?.readable && res.recipe.ingredients.length) {
+          await finishAi(res.recipe, url || link.current?.url || "", "ia");
+          return;
+        }
+      }
       if (!draft.ingredients.length) {
         // Succede quando la ricetta è nelle foto del carosello: si tengono nome e link, il resto si scrive a mano.
         setNote("Nel testo non trovo ingredienti con le dosi: forse sono nelle foto del post. Ho tenuto il link, aggiungi ingredienti e passaggi a mano guardando il post.");
@@ -92,12 +101,35 @@ export default function RecipeImport({ initialText = "", onDraft }) {
       if (res?.error) { setError(res.message || aiReadReason(res.reason)); return; }
       const r = res.recipe;
       if (!r?.readable || !r.ingredients.length) { setError("Negli screenshot non trovo una ricetta con gli ingredienti. Prova con le immagini dove si leggono le dosi."); return; }
-      await finish({ ...r, title: r.title || link.current?.title || "" }, url || link.current?.url || "", { source: "screenshot" });
-      if (r.ingredients.some(i => i.estimated)) setNote("Alcune dosi erano a pezzi o cucchiai: ho messo grammi tipici, controllali.");
+      await finishAi(r, url || link.current?.url || "", "screenshot");
     } finally {
       setBusy(false);
       if (shotInput.current) shotInput.current.value = "";
     }
+  };
+
+  // Video della ricetta (Nave 21/12): dal telefono parte solo l'audio, al massimo 3 minuti.
+  const readVideo = async file => {
+    if (!file) return;
+    setBusy(true); setError(""); setNote("Ascolto il video: ci vuole fino a un minuto.");
+    try {
+      const { url, text: rest } = splitInput(text);
+      const res = await readVideoWithAi(file, { text: rest });
+      if (res?.error) { setNote(""); setError(res.reason === "no_speech" ? "Nel video non sento parole: se le dosi sono scritte, usa gli screenshot." : res.message || aiReadReason(res.reason)); return; }
+      const r = res.recipe;
+      if (!r?.readable || !r.ingredients.length) { setNote(""); setError("Nel video non sento ingredienti. Se sono scritti sullo schermo, usa gli screenshot."); return; }
+      await finishAi(r, url || link.current?.url || "", "video", res.cut);
+    } finally {
+      setBusy(false);
+      if (videoInput.current) videoInput.current.value = "";
+    }
+  };
+
+  const finishAi = async (r, url, source, cut = false) => {
+    await finish({ ...r, title: r.title || link.current?.title || "" }, url, { source });
+    const notes = [r.ingredients.some(i => i.estimated) && "Alcune dosi erano a pezzi o cucchiai: ho messo grammi tipici, controllali.",
+      cut && "Il video era lungo: ho ascoltato i primi 3 minuti."].filter(Boolean);
+    if (notes.length) setNote(notes.join(" "));
   };
 
   const finish = async (draft, url, res) => {
@@ -123,6 +155,7 @@ export default function RecipeImport({ initialText = "", onDraft }) {
       </div>
       <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden onChange={e => readPdf(e.target.files?.[0])} />
       <input ref={shotInput} type="file" accept="image/*" multiple hidden onChange={e => readShots([...(e.target.files || [])].slice(0, 4))} />
+      <input ref={videoInput} type="file" accept="video/*,audio/*" hidden onChange={e => readVideo(e.target.files?.[0])} />
       <div className="ios-group import-more">
         <button type="button" className="ios-row" disabled={busy} onClick={() => fileInput.current?.click()}>
           <FileText size={18} strokeWidth={2} aria-hidden="true" />
@@ -136,7 +169,13 @@ export default function RecipeImport({ initialText = "", onDraft }) {
             <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="ios-chevron" />
           </button>
         ) : <SoonAiRow icon={ImageIcon} title="Da uno screenshot" hint="Ricetta scritta nelle foto del post" />}
-        <SoonAiRow icon={Video} title="Da un video" hint="Per le ricette solo parlate: trascrizione e dosi" />
+        {ai?.recipe_ok ? (
+          <button type="button" className="ios-row" disabled={busy} onClick={() => videoInput.current?.click()}>
+            <Video size={18} strokeWidth={2} aria-hidden="true" />
+            <span className="ios-label">Da un video<small className="muted">Per le ricette raccontate a voce, primi 3 minuti · letto con l'IA</small></span>
+            <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="ios-chevron" />
+          </button>
+        ) : <SoonAiRow icon={Video} title="Da un video" hint="Per le ricette solo parlate: trascrizione e dosi" />}
       </div>
       {book && (
         <div className="stack book-pick">
@@ -153,7 +192,7 @@ export default function RecipeImport({ initialText = "", onDraft }) {
         </div>
       )}
       <p className="muted hint" style={{ margin: 0 }}>{ai?.recipe_ok
-        ? "Link, testo e PDF li leggo con regole fisse; gli screenshot con l'IA. Controlla sempre la bozza prima di salvarla."
+        ? "Link e PDF li leggo con regole fisse; screenshot, video e testi più liberi con l'IA. Controlla sempre la bozza prima di salvarla."
         : "Leggo ingredienti, dosi e passaggi con regole fisse, senza intelligenza artificiale: controlla la bozza prima di salvarla."}</p>
     </div>
   );

@@ -4,20 +4,16 @@
 //
 // Segreti (Supabase › Edge Functions › Secrets, mai nel browser né nella repository):
 //   AI_MEAL_ENABLED        false (spenta) | mock (risposte simulate, per il collaudo) | true (Cloudflare)
-//   CLOUDFLARE_ACCOUNT_ID  CLOUDFLARE_AI_TOKEN  AI_MEAL_MODEL (predefinito @cf/google/gemma-4-26b-a4b-it)
+//   Fornitore, chiavi e modello: vedi aiFromEnv in _shared/aiProviders.js (oggi Cloudflare).
 //
 // Privacy: al fornitore vanno solo il testo del pasto e le foto, mai nome, e-mail, id, peso o piano.
 // Nei log niente testo, foto, risposte del modello o chiavi: solo esiti e codici. Le foto non si salvano.
 // Permessi e limiti li decide il database (ai_meal_begin): il modello non tocca mai il database.
 import { rpc } from "../_shared/rpc.ts";
 import { LIMITS, buildMessages, checkImage, mockEstimate, validateEstimate } from "../_shared/mealAi.js";
-import { cloudflareProvider, mockProvider } from "../_shared/aiProviders.js";
+import { aiFromEnv } from "../_shared/aiProviders.js";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
-const MODE = (Deno.env.get("AI_MEAL_ENABLED") || "false").trim().toLowerCase();
-const ACCOUNT = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
-const TOKEN = Deno.env.get("CLOUDFLARE_AI_TOKEN") || "";
-const MODEL = Deno.env.get("AI_MEAL_MODEL") || "@cf/google/gemma-4-26b-a4b-it";
 const MAX_IMAGES = 3;
 
 const cors = {
@@ -39,11 +35,7 @@ async function userId(req: Request): Promise<string | null> {
   return typeof u?.id === "string" ? u.id : null;
 }
 
-function provider() {
-  if (MODE === "mock") return mockProvider(mockEstimate);
-  if (MODE === "true" && ACCOUNT && TOKEN) return cloudflareProvider({ accountId: ACCOUNT, token: TOKEN, model: MODEL });
-  return null;
-}
+const provider = () => aiFromEnv((k: string) => Deno.env.get(k), mockEstimate);
 
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });

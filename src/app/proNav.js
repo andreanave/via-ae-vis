@@ -9,6 +9,7 @@ export const COACH_NAV = [
     { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange, tab: true, words: "griglia solleciti indietro" },
     { to: "/riepilogo", label: "Riepilogo", icon: ListChecks, words: "variazioni fuori piano" },
     { to: "/quote", label: "Quote", icon: ReceiptEuro, words: "pagamenti scadenze soldi abbonamenti" },
+    { to: "/chiedi", label: "Chiedi ai dati", icon: Sparkles, words: "ia cerca confronta domanda" },
   ] },
   { label: "Messaggi", items: [
     { to: "/messaggi", label: "Chat", icon: MessageCircle, count: "chat", tab: true, words: "messaggi conversazioni" },

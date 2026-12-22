@@ -49,6 +49,8 @@ const RawCookedPage = lazy(() => import("../features/kitchen/RawCookedPage.jsx")
 const RecipeBookPage = lazy(() => import("../features/kitchen/RecipeBookPage.jsx"));
 const ConnectionsPage = lazy(() => import("../features/integrations/ConnectionsPage.jsx"));
 const CommunityPage = lazy(() => import("../features/community/CommunityPage.jsx"));
+const AskPage = lazy(() => import("../features/coach/AskPage.jsx"));
+const AiConsentPage = lazy(() => import("../features/athlete/AiConsent.jsx"));
 const ExportPage = lazy(() => import("../features/export/ExportPage.jsx"));
 
 function Home() {
@@ -102,6 +104,7 @@ function Routed() {
         <Route path="/avvio/questionario" element={<IntakePage />} />
         <Route path="/collegamenti" element={<ConnectionsPage />} />
         <Route path="/esporta" element={<ExportPage />} />
+        {!isProfessional && <Route path="/ia" element={<AiConsentPage />} />}
         <Route path="/andamento" element={<ProgressPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/settimana" element={<WeekValuesPage />} />
@@ -118,6 +121,7 @@ function Routed() {
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
         {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
+        {isProfessional && <Route path="/chiedi" element={<AskPage />} />}
         {isProfessional && <Route path="/comunicati" element={<AnnouncementsPage />} />}
         {isProfessional && <Route path="/settimana-atleti" element={<WeekGridPage />} />}
         {/* «Rivedi check-in» tolta (Nave 13/12): le notifiche sugli atleti sono già nella prima pagina. */}

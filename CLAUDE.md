@@ -50,7 +50,11 @@ npm run build
    al fornitore IA solo il testo e la foto del piatto, mai nome, e-mail, id, peso, anamnesi o piano, e solo
    per gli atleti abilitati in `ai_access`. Dal 13/12 (OK di Nave) anche `supabase/functions/ai-read`: foto della
    tabella nutrizionale di un prodotto e screenshot/didascalia di una ricetta, per chi è abilitato in `ai_access`.
-   Nessun altro dato (vocali, check-in, riassunti, PDF della dieta) e nessuna altra funzione senza l'OK di Nave.
+   Dal 21/12 (Nave: IA per tutti e anche in altre funzioni) `ai-read` legge anche: ricette da testo e dall'audio di un video;
+   schede di allenamento (senza nome e dati personali); domande del coach in «Chiedi ai dati», dove escono solo la domanda
+   e sigle al posto dei nomi, mai i dati; vocali della chat e riassunto della settimana, solo con il consenso dell'atleta
+   (`ai_consents`, controllato dal database) e senza nome. Nessun altro dato (PDF della dieta, anamnesi, foto del corpo) e
+   nessuna altra funzione senza l'OK di Nave. Il fornitore si cambia dai segreti: `docs/ia-fornitori.md`.
 6. Mobile first: tap di almeno 48px (56px nelle schermate da palestra), tema chiaro e scuro.
    Il test finale su Safari di un iPhone vero è manuale e nessuno strumento lo sostituisce.
 7. Niente nuove dipendenze senza un motivo chiaro; preferire ciò che c'è già.

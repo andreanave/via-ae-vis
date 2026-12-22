@@ -1,0 +1,47 @@
+/* Chiedi ai dati, riassunto della settimana, consenso all'IA e scheda da foto (Nave 21/12). Solo token esistenti. */
+.ask-turns { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
+.ask-turns li { display: grid; gap: 0.5rem; min-width: 0; }
+.ask-q { justify-self: end; max-width: 85%; margin: 0; padding: 0.65rem 0.95rem; border-radius: 18px 18px 6px 18px; background: var(--accent); color: var(--on-accent, #fff); overflow-wrap: anywhere; }
+.ask-a { min-width: 0; }
+.ask-a > p { margin: 0; }
+.ask-how { font-size: 0.82rem; line-height: 1.4; color: var(--text-2); }
+.ask-a > .ask-how { margin-bottom: 0.6rem; }
+.ask-a .btn { min-height: 48px; }
+.ask-table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+.ask-table th, .ask-table td { padding: 0.6rem 0.5rem; text-align: right; vertical-align: top; border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.08)); }
+.ask-table th:first-child { text-align: left; padding-left: 0; }
+.ask-table thead th { font-size: 0.78rem; font-weight: 500; color: var(--text-2); }
+.ask-table thead th[scope=colgroup] { text-align: right; font-weight: 600; color: var(--text); }
+.ask-table thead tr:not(:last-child) > * { border-bottom: 0; padding-bottom: 0; }
+.ask-table tr > :first-child { min-width: 6rem; overflow-wrap: normal; word-break: normal; }
+.ask-table thead th { white-space: nowrap; overflow-wrap: normal; }
+/* Sul telefono la tabella scorre di lato: il nome resta fermo. */
+@media (max-width: 700px) { .ask-table tr > :first-child { position: sticky; left: 0; background: var(--surface); } }
+.ask-table tbody th { font-weight: 600; }
+.ask-table tbody th a { color: inherit; text-decoration: none; display: inline-block; min-height: 28px; }
+.ask-table tbody th a:hover { text-decoration: underline; }
+.ask-table tbody tr:last-child > * { border-bottom: 0; }
+.ask-table td { white-space: nowrap; }
+.ask-bar { display: block; height: 4px; margin-top: 0.35rem; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+.ask-bar span { display: block; height: 100%; margin-left: auto; border-radius: inherit; background: var(--accent); }
+.ask-form { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem); display: flex; gap: 0.5rem; z-index: 2; }
+.ask-form .input { flex: 1; min-width: 0; min-height: 52px; border-radius: 26px; padding-inline: 1.1rem; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1); }
+/* Pieno in entrambi i temi: sotto scorrono le tabelle. */
+:root .ask-page .ask-form .input, :root[data-theme="dark"] .ask-page .ask-form .input { background: var(--bg); }
+.ask-send { width: 52px; min-height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+/* Sta sopra le risposte che scorrono: anche da spento resta pieno, senza far vedere i numeri sotto. */
+.ask-send:disabled { opacity: 1; background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.ask-examples .ios-row { width: 100%; min-height: 52px; text-align: left; }
+.week-ai { margin: 0 0 1rem; padding: 0.9rem 1rem; border-radius: 14px; border: 1px solid var(--line, rgba(0, 0, 0, 0.08)); background: var(--surface); }
+.week-ai-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.week-ai-head .btn { min-height: 44px; }
+.week-ai h4 { margin: 0.9rem 0 0.25rem; font-size: 0.82rem; font-weight: 600; color: var(--text-2); }
+.week-ai ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; line-height: 1.45; }
+.week-ai p { margin: 0.5rem 0 0; }
+.voice-text { display: block; max-width: 32rem; margin-top: 0.35rem; font-size: 0.92rem; line-height: 1.45; white-space: pre-wrap; }
+.voice-ai { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 0.8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.voice-ai:disabled { opacity: 0.6; text-decoration: none; cursor: default; }
+.ai-consent-btns { display: flex; gap: 0.5rem; margin-top: 0.8rem; flex-wrap: wrap; }
+.ai-consent-btns .btn { flex: 1; min-height: 48px; justify-content: center; }
+.ai-import .ios-row > svg { flex: none; }
+.ai-import section + section { margin-top: 1rem; }

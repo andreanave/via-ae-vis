@@ -1,21 +1,33 @@
-// Letture con l'IA oltre ai pasti (Nave 13/12). POST con l'accesso di chi usa l'app:
-//   { request_id, task: "label" | "recipe", images: [dataURL jpeg/png/webp], text? (solo ricetta: didascalia) }
-// Risponde { label } oppure { recipe } (più used e limit), oppure { error, reason } con lo stato HTTP adatto.
+// Letture con l'IA oltre ai pasti (Nave 13/12, estese il 22/12). POST con l'accesso di chi usa l'app:
+//   { request_id, task, images?: [dataURL jpeg/png/webp], text?, audio?, subject?, today?, previous? }
+//   label   = 1 foto della tabella nutrizionale
+//   recipe  = fino a 4 screenshot, oppure il testo del post, oppure audio (WAV base64) di un video; text = didascalia
+//   program = scheda di allenamento: fino a 4 immagini oppure testo (anche estratto da un PDF nel telefono)
+//   query   = domanda del coach con i nomi già sostituiti da sigle: torna una richiesta strutturata, i dati li cerca l'app
+//   voice   = audio (WAV base64) di un vocale della chat: torna il testo. Serve il consenso di subject
+//   summary = settimana di un atleta senza nome: torna il riassunto. Serve il consenso di subject
+// Risponde { [task]: risultato } (più used e limit), oppure { error, reason } con lo stato HTTP adatto.
 //
-// Stessi segreti di estimate-meal (AI_MEAL_ENABLED, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN, AI_MEAL_MODEL):
-// un solo interruttore generale per tutta l'IA. Chi può usarla e quante letture restano lo decide il database
-// (ai_meal_begin con kind label/recipe). Al fornitore vanno solo le immagini e la didascalia, mai chi le manda.
-// Nei log solo esiti e codici. Le immagini non si salvano.
+// Interruttore, fornitore e chiavi: aiFromEnv in _shared/aiProviders.js, uguali per tutta l'IA. Chi può usarla e quante
+// letture restano lo decide il database (ai_meal_begin). Al fornitore va solo il contenuto da leggere, mai chi lo manda.
+// Nei log solo esiti e codici. Immagini, testi e audio non si salvano.
 import { rpc } from "../_shared/rpc.ts";
 import { checkImage } from "../_shared/mealAi.js";
-import { READ_LIMITS, buildReadMessages, mockRead, validateLabel, validateRecipe } from "../_shared/readAi.js";
-import { cloudflareProvider, mockProvider } from "../_shared/aiProviders.js";
+import { QUERY_LIMITS, buildQueryMessages, validateQuery } from "../_shared/askQuery.js";
+import { READ_LIMITS, buildReadMessages, buildSummaryMessages, checkWav, mockRead, validateLabel, validateProgram, validateRecipe, validateSummary } from "../_shared/readAi.js";
+import { aiFromEnv } from "../_shared/aiProviders.js";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
-const MODE = (Deno.env.get("AI_MEAL_ENABLED") || "false").trim().toLowerCase();
-const ACCOUNT = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
-const TOKEN = Deno.env.get("CLOUDFLARE_AI_TOKEN") || "";
-const MODEL = Deno.env.get("AI_MEAL_MODEL") || "@cf/google/gemma-4-26b-a4b-it";
+const TASKS = {
+  label: { images: READ_LIMITS.labelImages, text: 0, maxTokens: 700, timeoutMs: 45000, validate: validateLabel },
+  recipe: { images: READ_LIMITS.recipeImages, text: READ_LIMITS.recipeText, maxTokens: 2000, timeoutMs: 60000, validate: validateRecipe },
+  // Una scheda di 4-5 sedute è una risposta lunga: più token e più tempo.
+  program: { images: READ_LIMITS.programImages, text: READ_LIMITS.programText, maxTokens: 6000, timeoutMs: 125000, validate: validateProgram },
+  query: { images: 0, text: QUERY_LIMITS.question, maxTokens: 500, timeoutMs: 30000, validate: null },
+  voice: { images: 0, text: 0, maxTokens: 0, timeoutMs: 60000, validate: null },
+  summary: { images: 0, text: READ_LIMITS.summary, maxTokens: 900, timeoutMs: 60000, validate: null },
+};
+type Task = keyof typeof TASKS;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -36,11 +48,7 @@ async function userId(req: Request): Promise<string | null> {
   return typeof u?.id === "string" ? u.id : null;
 }
 
-function provider() {
-  if (MODE === "mock") return mockProvider(({ task }: { task: string }) => mockRead(task));
-  if (MODE === "true" && ACCOUNT && TOKEN) return cloudflareProvider({ accountId: ACCOUNT, token: TOKEN, model: MODEL });
-  return null;
-}
+const provider = () => aiFromEnv((k: string) => Deno.env.get(k), ({ task }: { task: string }) => mockRead(task));
 
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -49,23 +57,35 @@ Deno.serve(async req => {
   if (!ai) return fail(503, "not_configured");
   const uid = await userId(req);
   if (!uid) return fail(401, "auth");
-  if (Number(req.headers.get("content-length") || 0) > 8_000_000) return fail(413, "too_big");
+  if (Number(req.headers.get("content-length") || 0) > 9_000_000) return fail(413, "too_big");
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return fail(400, "bad_request"); }
-  const task = body.task === "label" || body.task === "recipe" ? body.task : "";
+  const task = (typeof body.task === "string" && Object.hasOwn(TASKS, body.task) ? body.task : "") as Task | "";
   const requestId = typeof body.request_id === "string" ? body.request_id.slice(0, 80) : "";
-  const max = task === "label" ? READ_LIMITS.labelImages : READ_LIMITS.recipeImages;
-  const images = (Array.isArray(body.images) ? body.images : []).filter(x => typeof x === "string").slice(0, max) as string[];
-  const text = task === "recipe" && typeof body.text === "string" ? body.text.trim().slice(0, READ_LIMITS.caption) : "";
-  if (!task || requestId.length < 8 || !images.length) return fail(400, "bad_request");
+  if (!task || requestId.length < 8) return fail(400, "bad_request");
+  const conf = TASKS[task];
+  const images = (Array.isArray(body.images) ? body.images : []).filter(x => typeof x === "string").slice(0, conf.images) as string[];
+  const text = typeof body.text === "string" ? body.text.trim().slice(0, conf.text) : "";
+  const audio = (task === "recipe" || task === "voice") && typeof body.audio === "string" ? body.audio : "";
+  if (!images.length && !audio && text.length < (task === "query" ? 3 : 20)) return fail(400, "bad_request");
+  const subject = typeof body.subject === "string" && /^[0-9a-f-]{36}$/i.test(body.subject) ? body.subject : null;
+  const today = typeof body.today === "string" && /^20\d\d-\d\d-\d\d$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
+  if (Number.isNaN(Date.parse(today))) return fail(400, "bad_request");
+  let seconds = 0;
+  if (audio) {
+    if (!ai.transcribe) return fail(503, "not_configured");
+    const c = checkWav(audio);
+    if (!c.ok) return fail(c.reason === "too_big" ? 413 : 415, c.reason === "too_big" ? "too_long" : "bad_audio");
+    seconds = c.seconds ?? 0;
+  }
   for (const img of images) {
     const c = checkImage(img);
     if (!c.ok) return fail(c.reason === "too_big" ? 413 : 415, c.reason);
   }
 
   let slot: { ok: boolean; id?: string; reason?: string; used?: number; limit?: number };
-  try { slot = await rpc("ai_meal_begin", { p_athlete: uid, p_kind: task, p_request: requestId }); }
+  try { slot = await rpc("ai_meal_begin", { p_athlete: uid, p_kind: audio && task === "recipe" ? "video" : task, p_request: requestId, p_subject: subject }); }
   catch (e) { console.error("ai-read begin", (e as Error).message); return fail(500, "server"); }
   if (!slot?.ok) {
     const status = slot?.reason === "quota" || slot?.reason === "global_quota" ? 429 : slot?.reason === "duplicate" || slot?.reason === "busy" ? 409 : 403;
@@ -73,17 +93,33 @@ Deno.serve(async req => {
   }
 
   const started = Date.now();
-  let status = "error", tokensIn = 0, tokensOut = 0;
+  let status = "error", tokensIn = 0, tokensOut = 0, heard = 0;
   try {
-    const out = await ai.complete({ messages: buildReadMessages(task, { images, text }), maxTokens: task === "label" ? 700 : 2000, request: { task } });
+    let transcript = "";
+    if (audio) {
+      transcript = (await ai.transcribe!({ wavBase64: audio, timeoutMs: 60000 })).text;
+      heard = seconds;
+      // Solo musica o quasi: inutile chiedere al modello di trovarci una ricetta.
+      if (task === "voice") {
+        if (!transcript) { status = "unreadable"; return fail(422, "no_speech"); }
+        status = "ok";
+        return json({ voice: { text: transcript.slice(0, 6000) }, used: slot.used, limit: slot.limit, provider: ai.name, simulated: ai.name === "mock" });
+      }
+      if (transcript.length < 20 && text.length < 20) { status = "unreadable"; return fail(422, "no_speech"); }
+    }
+    // La richiesta precedente ripassa dai controlli: dentro il prompt entrano solo i campi conosciuti.
+    const before = task === "query" && body.previous ? validateQuery(body.previous, today) : null;
+    const messages = task === "query" ? buildQueryMessages({ question: text, today, previous: before && !("error" in before) && before.action === "data" ? before : null })
+      : task === "summary" ? buildSummaryMessages(text) : buildReadMessages(task, { images, text, transcript });
+    const out = await ai.complete({ messages, maxTokens: conf.maxTokens, timeoutMs: conf.timeoutMs, request: { task } });
     tokensIn = out.tokensIn ?? 0; tokensOut = out.tokensOut ?? 0;
-    const read = task === "label" ? validateLabel(out.text) : validateRecipe(out.text);
+    const read = (task === "query" ? validateQuery(out.text, today) : task === "summary" ? validateSummary(out.text, text) : conf.validate!(out.text)) as Record<string, unknown>;
     if ("error" in read) {
       status = "invalid";
       console.error("ai-read invalid", task, read.error, out.finish ?? "-", String(out.text ?? "").length);
       return fail(502, read.error === "implausible" ? "implausible" : "malformed");
     }
-    status = read.readable ? "ok" : "unreadable";
+    status = read.readable === false ? "unreadable" : "ok";
     return json({ [task]: read, used: slot.used, limit: slot.limit, provider: ai.name, simulated: ai.name === "mock" });
   } catch (e) {
     const code = (e as { status?: number }).status;
@@ -91,7 +127,7 @@ Deno.serve(async req => {
     status = "error";
     return fail(code === 429 ? 429 : 502, code === 429 ? "provider_quota" : "provider");
   } finally {
-    await rpc("ai_meal_finish", { p_id: slot.id, p_status: status, p_provider: `${ai.name}:${ai.model}`.slice(0, 40), p_tokens_in: tokensIn, p_tokens_out: tokensOut, p_ms: Date.now() - started })
+    await rpc("ai_meal_finish", { p_id: slot.id, p_status: status, p_provider: `${ai.name}:${ai.model}`.slice(0, 40), p_tokens_in: tokensIn, p_tokens_out: tokensOut, p_ms: Date.now() - started, p_audio_s: heard })
       .catch(e => console.error("ai-read finish", (e as Error).message));
   }
 });
