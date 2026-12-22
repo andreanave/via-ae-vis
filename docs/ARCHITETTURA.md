@@ -53,6 +53,8 @@ Telefono / PC ── GitHub Pages (file statici)
   Un pasto passato è dato per fatto se l'atleta non dice altro.
 - **Catalogo**: `foods` + `food_versions` (valori immutabili per 100 g). I pasti registrati tengono i valori usati quel giorno.
 - **Preferenze**: `profiles.day_times` (orari, integratori, varianti di giornata) e `coach_prefs` (colonne, grafici, legende).
+- **Regole di studio e coach**: `practice_settings`, lette con `practice_for()`; pagina «Il mio metodo» (`/metodo`).
+- **Gestione**: `master_log` (registro), `platform_notices` (avvisi), `athlete_fees` (quote), `profiles.suspended_at` e `is_demo`.
 - **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`.
 
 ## Calcoli da conoscere
@@ -78,7 +80,7 @@ riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`lo
 | `calendario` | Feed `.ics` | link segreto |
 | `salute` | Dati salute dal telefono | chiave dell'atleta |
 | `ricetta-link` | Ricetta da una pagina web, senza IA | accesso utente |
-| `estimate-meal`, `ai-read` | Stima del pasto; etichette e ricette da foto | accesso utente, permessi e limiti nel database |
+| `estimate-meal`, `ai-read` | Stima del pasto; etichette, ricette, schede, domande del coach, vocali, riassunto | accesso utente, permessi e limiti nel database |
 
 Tutte hanno `verify_jwt = false` in `supabase/config.toml` perché controllano da sé chi chiama. Una function nuova va aggiunta
 a `config.toml` e all'elenco in `functions.yml`.

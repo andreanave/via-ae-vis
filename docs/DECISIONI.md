@@ -17,6 +17,10 @@
   pulsante principale fermo in basso, sezioni dei menu chiuse all'apertura.
 - «Vis Æ Vis» oggi è sia il marchio di uno studio sia il nome provvisorio della piattaforma. Ogni studio ha marchio proprio.
 
+- L'app di Vis Æ Vis è la base comune (`PRACTICE_BASE` in `src/lib/practice.js`); studio e coach salvano solo le differenze.
+- Le quote degli atleti si segnano a mano, senza pagamenti nell'app; gli atleti non le vedono.
+- Il master gestisce la piattaforma e non allena: ha un menu suo (`/gestione`) e apre le schermate altrui con «Vedi come».
+
 ## Idee già valutate e scartate
 
 Calcolatore dischi, modelli di scheda condivisi, segnalazione strutturata di dolore o ferie, prenotazione delle call, coach sostituto,
@@ -60,8 +64,10 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 ## IA
 
 Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 11-14. Il fornitore si cambia in
-`supabase/functions/_shared/aiProviders.js`. Accesso per singola persona nella tabella `ai_access`, limiti in `ai_config`, consumi in `ai_usage`.
-Al fornitore vanno solo testo e foto del piatto, etichette e ricette (regola 5 di CLAUDE.md). Ragionamento del modello spento,
+`supabase/functions/_shared/aiProviders.js`. Come cambiare fornitore: [ia-fornitori.md](ia-fornitori.md). Dal 22/12 l'IA è accesa per tutti in base al ruolo
+(`ai_access`, una riga a persona), limiti in `ai_config`, consumi in `ai_usage`. Vocali e riassunto della settimana solo con il
+consenso dell'atleta (`ai_consents`). «Chiedi ai dati» manda solo la domanda con sigle al posto dei nomi: i numeri li calcola l'app.
+Cosa può uscire dall'app è scritto nella regola 5 di CLAUDE.md. Ragionamento del modello spento,
 altrimenti consuma tutti i token della risposta. Prima di usarla con atleti veri: fornitore a pagamento e accordo sui dati.
 
 ## Traguardo e cosa manca
@@ -78,5 +84,5 @@ avviso degli errori, copia dei file dello storage, repository privata (leggere p
 
 **Più avanti**: video degli esercizi e foto su Cloudflare R2, riepilogo di fine anno, Apple Watch, Apple Salute e Health Connect.
 
-**In lavorazione il 21/12/2026**, in fili separati: schermate atleta, console coach per computer, gestionale del master,
-ottimizzazione del database, personalizzazione per coach, estensione dell'IA. Lo stato vero è nelle PR.
+**Uniti il 22/12/2026**: schermate atleta, console del coach per computer, gestionale del master, database più veloce,
+regole e colori per ogni coach, IA estesa. Le prove ancora da fare a mano sono nel to-do del proprietario.
