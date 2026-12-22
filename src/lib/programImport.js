@@ -1,7 +1,8 @@
 // Scheda letta con l'IA (Nave 21/12) → sedute dell'editor. L'IA trascrive, qui si abbinano gli esercizi alla libreria del
 // coach e si rimettono i campi nella forma dell'editor. Diventa sempre una bozza nuova, mai una modifica a quella attiva.
 import { similarity } from "./exerciseCatalog.js";
-import { APPROACHES, applyRows, relabel } from "./programEdit.js";
+import { applyRows, relabel } from "./programEdit.js";
+import { APPROACHES, approachNames } from "./trainingMethods.js";
 import { newId } from "./trainingOutbox.js";
 
 // Prima che il testo esca dall'app: via nome dell'atleta, contatti e righe con dati personali o di salute.
@@ -22,7 +23,7 @@ export function matchExercise(name, catalog) {
   return scored[0].ex;
 }
 
-const approachOf = text => APPROACHES.find(a => a.toLowerCase() === String(text || "").toLowerCase()) || String(text || "");
+const approachOf = text => [...APPROACHES, ...approachNames()].find(a => a.toLowerCase() === String(text || "").toLowerCase()) || String(text || "");
 
 /** program (validateProgram) → { name, sessions, matched, total }. blank() è l'esercizio vuoto dell'editor. */
 export function toSessions(program, catalog, blank, bodyweightOf = () => ({})) {
