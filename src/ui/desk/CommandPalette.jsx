@@ -11,7 +11,7 @@ export const openPalette = () => window.dispatchEvent(new Event("app:palette"));
 
 // Ricerca rapida della console: Ctrl+K (o ⌘K) da qualsiasi schermata. Trova atleti, sezioni di un atleta e pagine.
 // loadPeople() → [{ id, full_name, nickname, avatar_path, modules }], letta la prima volta che si apre.
-export default function CommandPalette({ pages, loadPeople }) {
+export default function CommandPalette({ pages, loadPeople, placeholder = "Cerca un atleta o una pagina", hint = "Scrivi anche la sezione, per esempio «giulia chat»." }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [people, setPeople] = useState([]);
@@ -59,7 +59,7 @@ export default function CommandPalette({ pages, loadPeople }) {
       <div className="palette" role="dialog" aria-modal="true" aria-label="Ricerca rapida" onKeyDown={onKeyDown}>
         <label className="palette-field">
           <Search size={19} strokeWidth={1.75} aria-hidden="true" />
-          <input ref={input} value={q} onChange={e => { setQ(e.target.value); setAt(0); }} placeholder="Cerca un atleta o una pagina"
+          <input ref={input} value={q} onChange={e => { setQ(e.target.value); setAt(0); }} placeholder={placeholder}
             role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={items[at] ? `pl-${at}` : undefined} autoComplete="off" spellCheck="false" />
           <button type="button" className="palette-esc" onClick={close}>Chiudi</button>
         </label>
@@ -77,7 +77,7 @@ export default function CommandPalette({ pages, loadPeople }) {
           })}
           {q.trim() && !items.length && <li className="palette-none">Nessun risultato per «{q.trim()}».</li>}
         </ul>
-        <p className="palette-hint">Scrivi anche la sezione, per esempio «giulia chat».</p>
+        <p className="palette-hint">{hint}</p>
       </div>
     </div>,
     document.body,

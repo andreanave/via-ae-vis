@@ -225,7 +225,9 @@ export default function AppShell() {
   const proNav = useMemo(() => proNavFor({ isMaster: Boolean(profile?.is_master), viewAs }), [profile?.is_master, viewAs]);
   const proPages = useMemo(() => flatNav(proNav), [proNav]);
   const proCounts = { chat: unreadChat, notifiche: unread };
-  const loadPeople = useCallback(() => loadLinks(actor.id), [actor.id]);
+  const loadPeople = useCallback(() => (actor.isMaster
+    ? supabase.rpc("master_people").then(({ data }) => (data || []).map(p => ({ ...p, to: `/gestione/persone/${p.id}` })))
+    : loadLinks(actor.id)), [actor.id, actor.isMaster]);
   const proTabs = isProfessional && isProRoot(proNav, pathname) ? proPages.filter(i => i.tab) : [];
   const training = sections.some(x => x.tab === "/allenamento");
   const profileRow = <ProfileMenu variant="side" athlete={!isProfessional} training={training} />;
@@ -263,7 +265,8 @@ export default function AppShell() {
           <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
             <nav aria-label="Sezioni" className="side-nav in-sheet"><ProNavList groups={proNav} counts={proCounts} /><hr />{profileRow}</nav>
           </Sheet>
-          <CommandPalette pages={proPages} loadPeople={loadPeople} />
+          <CommandPalette pages={proPages} loadPeople={loadPeople}
+            {...(actor.isMaster ? { placeholder: "Cerca una persona o una pagina", hint: "Apre la scheda della persona. Le frecce scelgono, Invio apre." } : {})} />
         </>
       )}
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}

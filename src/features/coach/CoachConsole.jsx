@@ -48,14 +48,7 @@ export default function CoachConsole() {
         onChanged={reloadGroups} readOnly={actor.assisting} />
       {error && <div className="notice error">{error}</div>}
       {phone && athletes === null && <p className="muted">Caricamento…</p>}
-      {empty && !actor.isMaster && <p className="muted">Nessun atleta collegato. Invita il primo atleta per iniziare.</p>}
-      {empty && actor.isMaster && (
-        <div className="card">
-          <p style={{ marginTop: 0 }}>Come master non segui atleti in prima persona.</p>
-          <p className="muted">Per vedere l'app come un coach o un atleta degli studi apri Gestione e scegli «Vedi come».</p>
-          <Link className="btn" to="/gestione">Apri Gestione</Link>
-        </div>
-      )}
+      {empty && <p className="muted">Nessun atleta collegato. Invita il primo atleta per iniziare.</p>}
       {phone && athletes?.length > 0 && <AthleteList athletes={athletes} {...groupProps} />}
     </section>
   );

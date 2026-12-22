@@ -1,102 +1,98 @@
-import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { BookOpen, LayoutDashboard, Link2, Building2, Sparkles, UserPlus, Users } from "lucide-react";
-import { SectionNavContext } from "../../app/sectionNav.jsx";
-import { tabOf } from "../../app/sections.js";
+import { useCallback, useMemo } from "react";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Building2, Plus, RefreshCw, UserPlus } from "lucide-react";
 import { useAssist } from "../../lib/assist.jsx";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import Band from "../../ui/Band.jsx";
-import Sheet from "../../ui/Sheet.jsx";
-import InviteForm from "../coach/InviteForm.jsx";
-import ContentPanel from "./ContentPanel.jsx";
-import StudioManager from "./StudioManager.jsx";
-import MasterOverview from "./MasterOverview.jsx";
-import PeoplePanel from "./PeoplePanel.jsx";
-import PersonSheet from "./PersonSheet.jsx";
-import ConnectionsPanel from "./ConnectionsPanel.jsx";
-import AiPanel from "./AiPanel.jsx";
-import { useMasterData } from "./masterApi.js";
 import { personFlags } from "../../lib/masterConsole.js";
+import Band from "../../ui/Band.jsx";
+import OverviewPage from "./OverviewPage.jsx";
+import PeoplePage from "./PeoplePage.jsx";
+import InvitesPage from "./InvitesPage.jsx";
+import FeesSection from "./FeesSection.jsx";
+import StudiosPage from "./StudiosPage.jsx";
+import ContentPanel from "./ContentPanel.jsx";
+import AiPanel from "./AiPanel.jsx";
+import NoticesPage from "./NoticesPage.jsx";
+import SystemPage from "./SystemPage.jsx";
+import LogPage from "./LogPage.jsx";
+import { logViewAs, useMasterData } from "./masterApi.js";
 
-const SECTIONS = [
-  ["panoramica", "Panoramica", LayoutDashboard],
-  ["persone", "Persone", Users],
-  ["studi", "Studi", Building2],
-  ["contenuti", "Contenuti", BookOpen],
-  ["collegamenti", "Collegamenti", Link2],
-  ["ia", "IA", Sparkles],
-];
-const OLD = { catalogo: "contenuti" }; // vecchi link a ?sez=catalogo
+// Ogni sezione ha il suo indirizzo (/gestione/persone/…), così il menu, «Indietro» e i link funzionano da soli.
+const SECTIONS = {
+  "": ["Panoramica", "Come va la piattaforma e cosa c'è da sistemare."],
+  persone: ["Persone", "Atleti e coach: con chi lavorano, quando usano l'app e le azioni sull'account."],
+  inviti: ["Inviti e avvio", "Chi è stato invitato e a che punto è l'avvio di ogni atleta."],
+  quote: ["Quote", "Scadenze segnate a mano da te o dai coach. L'app non incassa e gli atleti non le vedono."],
+  studi: ["Studi", "Nome, logo, colori e coach di ogni studio. Chi non ha uno studio vede il marchio della piattaforma."],
+  contenuti: ["Contenuti", "Alimenti da verificare e, per ogni coach, esercizi, ricette e palestre."],
+  ia: ["IA", "Chi può usarla, i limiti e i consumi."],
+  avvisi: ["Avvisi", "Una comunicazione della piattaforma, per esempio una novità o una manutenzione."],
+  sistema: ["Stato del sistema", "Notifiche, collegamenti, spazio usato e lavori automatici."],
+  registro: ["Registro", "Tutte le operazioni fatte da qui, con data e ora."],
+};
+const OLD = { catalogo: "contenuti", collegamenti: "sistema", panoramica: "" }; // vecchi link con ?sez=
 
-// Console del master: il gestore della piattaforma. Studi, coach, atleti, rapporti, collegamenti e catalogo.
-// Niente coaching quotidiano: per aiutare qualcuno si apre l'app come la vede lui ("Vedi come", sola lettura).
+// Gestione della piattaforma, per il super amministratore: persone, inviti, quote, studi, contenuti e sistema.
+// Niente coaching: per aiutare qualcuno si apre l'app come la vede lui («Vedi come», sola lettura).
 export default function MasterConsole() {
   const { user } = useAuth();
   const { start } = useAssist();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const asked = OLD[params.get("sez")] || params.get("sez");
-  const section = SECTIONS.some(([k]) => k === asked) ? asked : "panoramica";
-  const [filter, setFilter] = useState("all");
-  const [personId, setPersonId] = useState(null);
-  const [inviting, setInviting] = useState(false);
+  const [params] = useSearchParams();
+  const [section = "", item = null] = (useParams()["*"] || "").split("/").filter(Boolean);
   const { data, error, reload } = useMasterData();
+  const flags = useMemo(() => (data ? personFlags({ links: data.links, programs: data.x.programs, plans: data.x.plans }) : {}), [data]);
 
-  const go = (sez, opts = {}) => {
-    if (opts.filter) setFilter(opts.filter);
-    setParams(sez === "panoramica" ? {} : { sez }, { replace: true });
-  };
+  const go = useCallback((sez = "", { filter, item: id } = {}) =>
+    navigate(`/gestione${sez ? `/${sez}` : ""}${id ? `/${id}` : ""}${filter && filter !== "all" ? `?filtro=${filter}` : ""}`), [navigate]);
+  const openPerson = useCallback(id => navigate(`/gestione/persone/${id}`), [navigate]);
   const assist = (person, to = "/") => {
-    start({ id: person.id, full_name: person.full_name, role: person.role });
+    // La riga nel registro si scrive prima: dentro «Vedi come» tutte le scritture sono bloccate.
+    logViewAs(person.id).catch(() => {});
+    start({ id: person.id, full_name: person.full_name, nickname: person.nickname, role: person.role });
     navigate(to);
   };
-  const person = data?.people.find(p => p.id === personId) || null;
-  const accounts = data ? data.people.filter(p => p.id !== user.id).length : null;
-  const flags = data ? personFlags({ links: data.links, programs: data.x.programs, plans: data.x.plans }) : {};
-  // Il titolo grande è un menu con le sezioni (come i titoli delle schede dell'atleta): su telefono
-  // sostituisce le linguette, che non ci stanno. Su computer restano le linguette.
-  const titleNav = {
-    sections: [{ tab: tabOf("/gestione"), label: "Gestione", pages: SECTIONS.map(([k, text, icon]) => ({ to: k === "panoramica" ? "/gestione" : `/gestione?sez=${k}`, label: text, icon })) }],
-  };
-  const label = SECTIONS.find(([k]) => k === section)[1];
+
+  const old = params.get("sez");
+  if (old !== null) return <Navigate to={`/gestione/${OLD[old] ?? old}`.replace(/\/$/, "")} replace />;
+  if (!SECTIONS[section]) return <Navigate to="/gestione" replace />;
+  const [title, sub] = SECTIONS[section];
+  const invite = kind => go("inviti", { item: kind });
+
+  const actions = {
+    "": <InviteButtons onInvite={invite} />,
+    persone: <InviteButtons onInvite={invite} />,
+    inviti: <InviteButtons onInvite={invite} />,
+    quote: <button type="button" className="btn sm on-band primary" onClick={() => go("quote", { item: "nuova" })}><Plus size={18} strokeWidth={1.75} aria-hidden="true" />Nuova quota</button>,
+    studi: <button type="button" className="btn sm on-band primary" onClick={() => go("studi", { item: "nuovo" })}><Building2 size={18} strokeWidth={1.5} aria-hidden="true" />Nuovo studio</button>,
+    sistema: <button type="button" className="btn sm on-band" onClick={reload}><RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />Aggiorna</button>,
+  }[section];
+  const props = { data, flags, selfId: user.id, item, onGo: go, onOpen: openPerson, onAssist: assist, onChanged: reload };
 
   return (
-    <section className="hf-page hf-flow wide master">
-      <SectionNavContext.Provider value={titleNav}>
-      <Band eyebrow="Gestione della piattaforma" title={label}
-        sub={accounts !== null ? `${accounts} account · ${data.studios.length} ${data.studios.length === 1 ? "studio" : "studi"}` : undefined}
-        actions={(
-          <button className="btn sm on-band" type="button" onClick={() => setInviting(true)}>
-            <UserPlus size={18} strokeWidth={1.5} aria-hidden="true" />Invita un coach
-          </button>
-        )}>
-        <div className="seg master-tabs" role="tablist" aria-label="Sezioni della gestione">
-          {SECTIONS.map(([key, text]) => (
-            <button key={key} type="button" role="tab" className="seg-btn" aria-selected={section === key} onClick={() => go(key)}>{text}</button>
-          ))}
-        </div>
-      </Band>
-      </SectionNavContext.Provider>
-
-      <div className="hf-cards master-body">
-      {error && <div className="notice warning" role="status">{error}</div>}
-      {!data && <p className="muted">Caricamento…</p>}
-
-      {data && section === "panoramica" && <MasterOverview data={data} flags={flags} selfId={user.id} onGo={go} />}
-      {data && section === "persone" && (
-        <PeoplePanel data={data} flags={flags} selfId={user.id} filter={filter} onFilter={setFilter} onOpen={setPersonId} onChanged={reload} />
-      )}
-      {data && section === "studi" && <StudioManager data={data} onChanged={reload} onOpen={setPersonId} onAssist={assist} />}
-      {data && section === "collegamenti" && <ConnectionsPanel data={data} selfId={user.id} onOpen={setPersonId} onRefresh={reload} />}
-      {data && section === "contenuti" && <ContentPanel data={data} onOpen={setPersonId} />}
-      {data && section === "ia" && <AiPanel data={data} />}
+    <section className={`hf-page hf-flow wide master gx gx-${section || "panoramica"}`}>
+      <Band title={title} sub={sub} actions={actions} />
+      <div className="hf-cards gx-body">
+        {error && <div className="notice warning" role="status">{error}</div>}
+        {!data && <p className="muted">Caricamento…</p>}
+        {data && section === "" && <OverviewPage {...props} />}
+        {data && section === "persone" && <PeoplePage {...props} />}
+        {data && section === "inviti" && <InvitesPage {...props} />}
+        {data && section === "quote" && <FeesSection {...props} />}
+        {data && section === "studi" && <StudiosPage {...props} />}
+        {data && section === "contenuti" && <ContentPanel {...props} />}
+        {data && section === "ia" && <AiPanel data={data} />}
+        {data && section === "avvisi" && <NoticesPage {...props} />}
+        {data && section === "sistema" && <SystemPage {...props} />}
+        {data && section === "registro" && <LogPage {...props} />}
       </div>
-
-      <PersonSheet person={person} data={data} onClose={() => setPersonId(null)} onAssist={assist} onChanged={reload} onOpen={setPersonId} />
-
-      <Sheet open={inviting} onClose={() => setInviting(false)} title="Invita un coach">
-        <InviteForm kind="professional" onDone={() => { setInviting(false); reload(); }} />
-      </Sheet>
     </section>
   );
 }
+
+const InviteButtons = ({ onInvite }) => (
+  <>
+    <button type="button" className="btn sm on-band" onClick={() => onInvite("coach")}><UserPlus size={18} strokeWidth={1.5} aria-hidden="true" />Invita un coach</button>
+    <button type="button" className="btn sm on-band primary" onClick={() => onInvite("atleta")}><UserPlus size={18} strokeWidth={1.5} aria-hidden="true" />Invita un atleta</button>
+  </>
+);

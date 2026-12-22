@@ -15,6 +15,12 @@ const MESSAGES = {
   not_professional: "La persona scelta non è un professionista.",
   not_athlete: "La persona scelta non è un atleta.",
   no_modules: "Scegli almeno un modulo.",
+  invalid_email: "Controlla l'indirizzo e-mail.",
+  already_linked: "Questa persona è già seguita da questo coach.",
+  already_professional: "Questa e-mail è già di un coach.",
+  master_locked: "L'account del super amministratore non si può sospendere.",
+  person_not_found: "Questa persona non esiste più.",
+  not_demo: "Questo non è un atleta di prova: non si può eliminare da qui.",
   link_not_found: "Questo rapporto non esiste più.",
 };
 

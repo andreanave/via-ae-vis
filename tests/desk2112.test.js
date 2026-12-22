@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { nextSort, sortRows } from "../src/ui/desk/sortRows.js";
 import { searchPalette } from "../src/ui/desk/paletteSearch.js";
 import { sizeFor } from "../src/ui/desk/useDesk.js";
-import { COACH_NAV, flatNav, isProRoot, proNavFor } from "../src/app/proNav.js";
+import { COACH_NAV, MASTER_NAV, flatNav, isProRoot, proNavFor } from "../src/app/proNav.js";
 
 const cols = [{ key: "n", sort: r => r.n }, { key: "w", sort: r => r.w, first: "desc" }];
 const rows = [{ n: "Éric", w: 2 }, { n: "anna", w: null }, { n: "Bea", w: 9 }];
@@ -67,5 +67,18 @@ describe("agenda a ore", () => {
     const r = agendaLanes([at(9, 0, 120), at(9, 0, 30), at(9, 30, 30), at(23, 50, 5)]);
     expect(r.map(x => [x.lane, x.lanes])).toEqual([[0, 2], [1, 2], [1, 2], [0, 1]]);
     expect(r[3].to).toBe(1440);
+  });
+});
+
+describe("menu del super amministratore", () => {
+  it("ha solo la Gestione; con «Vedi come» torna il menu del coach", () => {
+    expect(proNavFor({ isMaster: true })).toBe(MASTER_NAV);
+    expect(flatNav(MASTER_NAV).every(i => i.to.startsWith("/gestione"))).toBe(true);
+    expect(proNavFor({ isMaster: true, viewAs: { id: "1" } })).toBe(COACH_NAV);
+  });
+  it("la ricerca apre la scheda di gestione della persona, senza le sezioni del coach", () => {
+    const people = [{ id: "1", full_name: "Giulia Rossi", to: "/gestione/persone/1" }];
+    expect(searchPalette("giulia", { people, pages: [] }).map(x => x.to)).toEqual(["/gestione/persone/1"]);
+    expect(searchPalette("giulia chat", { people, pages: [] })).toEqual([]);
   });
 });

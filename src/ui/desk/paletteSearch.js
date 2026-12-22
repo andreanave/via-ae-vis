@@ -22,6 +22,11 @@ export function searchPalette(query, { people = [], pages = [] }, limit = 12) {
     const mine = words.filter(w => startsWord(name, w));
     if (!mine.length) continue;
     const rest = words.filter(w => !mine.includes(w));
+    // Il master apre la scheda di gestione della persona (p.to), senza le sezioni del coach.
+    if (p.to) {
+      if (!rest.length) out.push({ type: "person", id: p.id, person: p, label: name.trim(), to: p.to, score: startsWord((p.full_name || "").split(" ")[0], mine[0]) ? 0 : 1 });
+      continue;
+    }
     const parts = ATHLETE_PARTS.filter(x => !x.module || !p.modules || p.modules.includes(x.module));
     if (!rest.length) {
       // Una persona sola tra i risultati: sotto il nome compaiono anche le sue sezioni.
@@ -29,7 +34,7 @@ export function searchPalette(query, { people = [], pages = [] }, limit = 12) {
     } else for (const x of parts) if (rest.every(w => startsWord(x.words, w))) out.push({ type: "part", id: `${p.id}.${x.key}`, person: p, label: x.label, to: partUrl(p.id, x.key), score: 0 });
   }
   const people1 = out.filter(x => x.type === "person");
-  if (people1.length === 1) {
+  if (people1.length === 1 && !people1[0].person.to) {
     const p = people1[0].person;
     for (const x of ATHLETE_PARTS.filter(q => q.key && (!q.module || !p.modules || p.modules.includes(q.module)))) out.push({ type: "part", id: `${p.id}.${x.key}`, person: p, label: x.label, to: partUrl(p.id, x.key), score: 2 });
   }

@@ -38,8 +38,15 @@ export const PEOPLE_FILTERS = [
   ["never", "Mai entrati"],
   ["setup", "Avvio da finire"],
   ["noplan", "Senza scheda o dieta"],
+  ["quiet", "Fermi da una settimana"],
   ["paused", "In pausa"],
+  ["suspended", "Sospesi"],
 ];
+
+// Ultimo uso dell'app: viene dalla sessione aperta, non dall'ultimo accesso con password (che resta fermo per settimane).
+export const seenAt = p => p?.last_seen || p?.last_sign_in_at || null;
+// Atleta entrato almeno una volta ma che non apre l'app da più di sette giorni.
+export const isQuiet = (p, now = Date.now()) => p.role === "athlete" && !p.suspended_at && !p.is_demo && Boolean(seenAt(p)) && daysAgo(seenAt(p), now) > 7;
 
 export function filterPeople(people = [], { query = "", filter = "all", links = [], selfId = null, flags = {} } = {}) {
   const q = query.trim().toLowerCase();
@@ -49,7 +56,9 @@ export function filterPeople(people = [], { query = "", filter = "all", links = 
     if (q && !`${p.full_name || ""} ${p.nickname || ""} ${p.email || ""}`.toLowerCase().includes(q)) return false;
     if (filter === "athlete" || filter === "professional") return p.role === filter;
     if (filter === "unlinked") return p.role === "athlete" && !linked.has(p.id);
-    if (filter === "never") return !p.last_sign_in_at;
+    if (filter === "never") return !p.last_sign_in_at && !p.last_seen;
+    if (filter === "suspended") return Boolean(p.suspended_at);
+    if (filter === "quiet") return isQuiet(p);
     if (["setup", "noplan", "paused"].includes(filter)) return Boolean(flags[p.id]?.has(filter));
     return true;
   });
@@ -80,25 +89,33 @@ export function connectionRows(c, now = Date.now(), { health = false } = {}) {
 }
 
 // Cose da sistemare, dalla più urgente. Ogni voce dice cosa e dove intervenire.
-export function attentionItems({ people = [], links = [], invites = [], members = [], system = null, flags = {}, now = Date.now() }) {
+export function attentionItems({ people: everyone = [], links = [], invites = [], members = [], system = null, flags = {}, fees = [], usage = null, now = Date.now() }) {
   const items = [];
+  // Chi è sospeso e gli atleti di prova non sono cose da sistemare.
+  const people = everyone.filter(p => !p.suspended_at && !p.is_demo);
   const linked = new Set(links.filter(l => l.status === "active").map(l => l.athlete_id));
   const inStudio = new Set(members.map(m => m.profile_id));
   if (system) {
     const cron = system.cron;
-    if (!cron || cron.active === false) items.push({ level: "high", section: "collegamenti", text: "L'invio automatico degli avvisi non è attivo" });
-    else if (cron.last_status && cron.last_status !== "succeeded") items.push({ level: "high", section: "collegamenti", text: "L'ultimo invio automatico degli avvisi non è riuscito" });
+    if (!cron || cron.active === false) items.push({ level: "high", section: "sistema", text: "L'invio automatico degli avvisi non è attivo" });
+    else if (cron.last_status && cron.last_status !== "succeeded") items.push({ level: "high", section: "sistema", text: "L'ultimo invio automatico degli avvisi non è riuscito" });
     const late = (system.alerts_late || 0) + (system.supplements_late || 0) + (system.rest_late || 0);
-    if (late) items.push({ level: "high", section: "collegamenti", text: `${late} ${late === 1 ? "avviso in ritardo" : "avvisi in ritardo"} nella coda` });
+    if (late) items.push({ level: "high", section: "sistema", text: `${late} ${late === 1 ? "avviso in ritardo" : "avvisi in ritardo"} nella coda` });
   }
+  if (usage) {
+    const space = usageRows(usage).filter(r => r.share >= 0.7);
+    for (const r of space) items.push({ level: r.share >= 0.9 ? "high" : "mid", section: "sistema", text: `${r.label}: usato il ${Math.round(r.share * 100)}% del piano gratuito` });
+  }
+  const lateFees = fees.filter(f => feeState(f, now) === "late").length;
+  if (lateFees) items.push({ level: "mid", section: "quote", text: lateFees === 1 ? "Una quota è scaduta" : `${lateFees} quote scadute` });
   const unlinked = people.filter(p => p.role === "athlete" && !p.is_master && !linked.has(p.id));
   if (unlinked.length) items.push({ level: "mid", section: "persone", filter: "unlinked",
     text: unlinked.length === 1 ? `${unlinked[0].full_name || "Un atleta"} non ha un coach` : `${unlinked.length} atleti senza coach` });
   const expired = invites.filter(i => !i.accepted_at && new Date(i.expires_at).getTime() <= now);
-  if (expired.length) items.push({ level: "mid", section: "persone", text: `${expired.length} ${expired.length === 1 ? "invito scaduto" : "inviti scaduti"} da rinnovare o togliere` });
+  if (expired.length) items.push({ level: "mid", section: "inviti", text: `${expired.length} ${expired.length === 1 ? "invito scaduto" : "inviti scaduti"} da rinnovare o togliere` });
   const count = f => people.filter(p => flags[p.id]?.has(f));
   const setup = count("setup");
-  if (setup.length) items.push({ level: "mid", section: "persone", filter: "setup",
+  if (setup.length) items.push({ level: "mid", section: "inviti", filter: "setup",
     text: setup.length === 1 ? `L'avvio di ${setup[0].full_name || "un atleta"} non è finito` : `${setup.length} avvii di atleti non finiti` });
   const noplan = count("noplan");
   if (noplan.length) items.push({ level: "mid", section: "persone", filter: "noplan",
@@ -109,8 +126,11 @@ export function attentionItems({ people = [], links = [], invites = [], members 
   const coachesOut = people.filter(p => p.role === "professional" && !p.is_master && !inStudio.has(p.id));
   if (coachesOut.length) items.push({ level: "low", section: "studi",
     text: coachesOut.length === 1 ? `${coachesOut[0].full_name || "Un coach"} non è in nessuno studio` : `${coachesOut.length} coach fuori da ogni studio` });
-  const never = people.filter(p => !p.last_sign_in_at);
+  const never = people.filter(p => !seenAt(p));
   if (never.length) items.push({ level: "low", section: "persone", filter: "never", text: `${never.length} ${never.length === 1 ? "account mai entrato" : "account mai entrati"}` });
+  const quiet = people.filter(p => isQuiet(p, now) && !flags[p.id]?.has("paused"));
+  if (quiet.length) items.push({ level: "low", section: "persone", filter: "quiet",
+    text: quiet.length === 1 ? `${quiet[0].full_name || "Un atleta"} non apre l'app da più di una settimana` : `${quiet.length} atleti non aprono l'app da più di una settimana` });
   return items;
 }
 
@@ -230,4 +250,169 @@ export function exerciseStats(exercises = [], coachId) {
   for (const e of mine) (by[normName(e.name)] ||= []).push(e);
   const dups = Object.values(by).filter(g => g.length > 1).map(g => g[0].name).sort((a, b) => a.localeCompare(b, "it"));
   return { total: mine.length, noGroup: mine.filter(e => !e.muscle_group).length, dups };
+}
+
+// ---------------------------------------------------------------- Gestionale 22/12
+// Avvio di un atleta, passo per passo, dal link mandato alla prima attività.
+export const SETUP_STEPS = [
+  ["account", "Account"], ["intake", "Questionario"], ["go", "Via del coach"], ["plan", "Piano attivo"], ["first", "Primo uso"],
+];
+export function setupProgress(link, person, x = {}) {
+  const intake = (x.intakes || []).find(i => i.athlete_id === link.athlete_id && i.professional_id === link.professional_id);
+  const mods = link.modules || [];
+  const needs = [mods.includes("training") && "programs", mods.includes("nutrition") && "plans"].filter(Boolean);
+  const done = {
+    account: Boolean(seenAt(person)),
+    // Il coach può dare il via anche senza questionario: in quel caso il passo non resta aperto.
+    intake: intake?.status === "done" || Boolean(link.setup_done_at),
+    go: Boolean(link.setup_done_at),
+    plan: needs.every(k => activeOf(x[k], link.athlete_id)),
+    first: Boolean(person?.last_checkin || person?.last_workout || person?.last_meal),
+  };
+  const next = SETUP_STEPS.find(([k]) => !done[k])?.[0] || null;
+  const waiting = { account: "Deve entrare nell'app", intake: intake ? "Deve compilare il questionario" : "Il coach deve mandare il questionario",
+    go: "Il coach deve dare il via", plan: needs.length > 1 ? "Mancano la scheda o la dieta" : needs[0] === "plans" ? "Manca la dieta" : "Manca la scheda",
+    first: "Deve registrare la prima attività" }[next] || "Avvio finito";
+  return { done, next, waiting, count: SETUP_STEPS.filter(([k]) => done[k]).length };
+}
+
+// Quote segnate a mano.
+export const FEE_REPEAT = [[1, "Ogni mese"], [2, "Ogni 2 mesi"], [3, "Ogni 3 mesi"], [6, "Ogni 6 mesi"], [12, "Ogni anno"], [0, "Una volta sola"]];
+export const euro = cents => (cents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0 });
+// "80", "80,50", "1.200" o "80.50" in centesimi; null se non è un importo.
+export function parseEuro(text) {
+  let t = String(text ?? "").replace(/[€\s]/g, "");
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t)) t = t.replace(/\./g, "");
+  t = t.replace(",", ".");
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(t)) return null;
+  return Math.round(Number(t) * 100);
+}
+const dayDiff = (day, now) => {
+  const t = new Date(now);
+  return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / DAY);
+};
+export function feeState(fee, now = Date.now()) {
+  if (fee.paid_on) return "paid";
+  const d = dayDiff(fee.due_on, now);
+  return d < 0 ? "late" : d <= 7 ? "soon" : "open";
+}
+export function feeWhen(fee, now = Date.now()) {
+  if (fee.paid_on) return `Pagata il ${fmtDay(`${fee.paid_on}T12:00:00`)}`;
+  const d = dayDiff(fee.due_on, now);
+  if (d === 0) return "Scade oggi";
+  if (d === 1) return "Scade domani";
+  if (d > 1) return `Scade tra ${d} giorni`;
+  return d === -1 ? "Scaduta ieri" : `Scaduta da ${-d} giorni`;
+}
+export function feeTotals(fees = [], now = Date.now()) {
+  const t = new Date(now);
+  const month = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`;
+  const sum = list => list.reduce((a, f) => a + f.amount_cents, 0);
+  return {
+    late: sum(fees.filter(f => feeState(f, now) === "late")),
+    lateCount: fees.filter(f => feeState(f, now) === "late").length,
+    dueThisMonth: sum(fees.filter(f => !f.paid_on && f.due_on.startsWith(month) && feeState(f, now) !== "late")),
+    paidThisMonth: sum(fees.filter(f => f.paid_on?.startsWith(month))),
+  };
+}
+
+// Spazio usato rispetto al piano gratuito di Supabase (500 MB di database, 1 GB di file).
+export const FREE_DB = 500 * 1024 * 1024;
+export const FREE_FILES = 1024 * 1024 * 1024;
+export const sizeText = b => (b >= 1073741824 ? `${(b / 1073741824).toLocaleString("it-IT", { maximumFractionDigits: 1 })} GB`
+  : b >= 1048576 ? `${Math.round(b / 1048576).toLocaleString("it-IT")} MB` : `${Math.max(b ? 1 : 0, Math.round(b / 1024))} KB`);
+export function usageRows(u) {
+  if (!u) return [];
+  const files = (u.files || []).reduce((a, f) => a + Number(f.bytes || 0), 0);
+  return [
+    { key: "db", label: "Database", used: Number(u.db_bytes || 0), max: FREE_DB, share: Number(u.db_bytes || 0) / FREE_DB },
+    { key: "files", label: "File", used: files, max: FREE_FILES, share: files / FREE_FILES },
+  ];
+}
+export const BUCKET_LABEL = { "nutrition-pdfs": "PDF delle diete", "food-labels": "Foto delle etichette", avatars: "Foto profilo", community: "Foto della community",
+  "brand-assets": "Loghi degli studi", "chat-audio": "Vocali della chat" };
+export const JOB_LABEL = { "avvisi-invia": "Invio degli avvisi", "google-sync": "Google Calendar", promemoria: "Promemoria di mattina e sera",
+  "messaggi-ricorrenti": "Messaggi ricorrenti", "quote-promemoria": "Avviso delle quote", "pulizia-registro": "Pulizia del registro tecnico" };
+export function scheduleText(s = "") {
+  let m = s.match(/^(\d+) seconds?$/);
+  if (m) return `ogni ${m[1]} secondi`;
+  m = s.match(/^\*\/(\d+) \* \* \* \*$/);
+  if (m) return `ogni ${m[1]} minuti`;
+  m = s.match(/^(\d+) (\d+) \* \* \*$/);
+  // pg_cron ragiona in UTC: qui si legge l'ora italiana.
+  if (m) return `ogni giorno alle ${new Date(new Date().setUTCHours(Number(m[2]), Number(m[1]), 0, 0)).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}`;
+  return s;
+}
+
+// Registro: una riga in parole per ogni operazione del master.
+const MOD = { training: "allenamento", nutrition: "alimentazione", checkin: "check-in" };
+const mods = list => (list || []).map(m => MOD[m] || m).join(", ");
+const AUDIENCE = { all: "tutti", athlete: "gli atleti", professional: "i coach" };
+export const audienceText = a => AUDIENCE[a] || a;
+export function logText({ action, target_name: who = "", detail: d = {} }) {
+  const n = who || "Una persona";
+  switch (action) {
+    case "view_as": return `Hai aperto l'app come ${n}`;
+    case "role": return `${n} ora è ${d.to === "professional" ? "coach" : "atleta"}`;
+    case "rename": return d.from ? `${d.from} ora si chiama ${n}` : `Nome impostato: ${n}`;
+    case "link": return `${n} collegato a ${d.coach || "un coach"}${d.modules ? ` (${mods(d.modules)})` : ""}`;
+    case "unlink": return `Rapporto chiuso tra ${n} e ${d.coach || "un coach"}`;
+    case "modules": return `Moduli di ${n} con ${d.coach || "il coach"}: ${mods(d.modules)}`;
+    case "invite": return `Invito ${d.kind === "professional" ? "da coach" : "da atleta"} per ${n}`;
+    case "invite_renew": return `Invito rinnovato per ${n}`;
+    case "invite_remove": return `Invito tolto a ${n}`;
+    case "studio_new": return `Studio creato: ${n}`;
+    case "studio_edit": return `Studio modificato: ${n}`;
+    case "studio_remove": return `Studio eliminato: ${n}`;
+    case "member_add": return `${n} aggiunto allo studio ${d.studio || ""}${d.role === "owner" ? " come titolare" : ""}`.trim();
+    case "member_remove": return `${n} tolto dallo studio ${d.studio || ""}`.trim();
+    case "suspend": return `Account sospeso: ${n}${d.reason ? `. Motivo: ${d.reason}` : ""}`;
+    case "unsuspend": return `Account riattivato: ${n}`;
+    case "sign_out": return `${n}: uscita da tutti i dispositivi`;
+    case "notice": return `Avviso a ${audienceText(d.audience)}: ${n} (${d.recipients ?? 0} ${d.recipients === 1 ? "persona" : "persone"})`;
+    default: return `${action} ${who}`.trim();
+  }
+}
+export const LOG_GROUPS = [
+  ["all", "Tutto", null],
+  ["people", "Persone", ["role", "rename", "link", "unlink", "modules", "suspend", "unsuspend", "sign_out"]],
+  ["invites", "Inviti", ["invite", "invite_renew", "invite_remove"]],
+  ["studios", "Studi", ["studio_new", "studio_edit", "studio_remove", "member_add", "member_remove"]],
+  ["views", "Vedi come", ["view_as"]],
+  ["notices", "Avvisi", ["notice"]],
+];
+
+// Elenco incollato (da Excel, note o e-mail) per invitare più atleti insieme: una persona per riga,
+// con nome ed e-mail in qualunque ordine, separati da virgola, punto e virgola, tabulazione o spazi.
+export function parseInviteList(text = "") {
+  const seen = new Set();
+  return text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+    const email = (line.match(/[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+/) || [""])[0].toLowerCase();
+    const name = line.replace(/<?[^\s@<>,;"]+@[^\s@<>,;"]+>?/, " ").replace(/[,;\t"<>]+/g, " ").replace(/\s+/g, " ").trim();
+    const error = !email ? "Manca l'e-mail" : seen.has(email) ? "E-mail ripetuta" : "";
+    if (email) seen.add(email);
+    return { name, email, error };
+  });
+}
+
+// Una riga per coach: atleti seguiti, quanti hanno usato l'app in 7 giorni, avvii non finiti, quote scadute.
+export function coachRows({ people = [], links = [], fees = [], flags = {}, now = Date.now() }) {
+  const byId = Object.fromEntries(people.map(p => [p.id, p]));
+  return people.filter(p => p.role === "professional" && !p.is_master).map(person => {
+    const mine = links.filter(l => l.professional_id === person.id && l.status === "active" && !byId[l.athlete_id]?.is_demo);
+    const ids = new Set(mine.map(l => l.id));
+    return {
+      person, athletes: mine.length,
+      active: mine.filter(l => { const d = daysAgo(seenAt(byId[l.athlete_id]), now); return d !== null && d < 7; }).length,
+      setup: mine.filter(l => !l.setup_done_at && !l.pause_state).length,
+      lateFees: fees.filter(f => ids.has(f.care_link_id) && feeState(f, now) === "late").length,
+    };
+  });
+}
+
+// Atleti di uno studio: quelli seguiti dai suoi coach o con lo studio scritto nel rapporto.
+export function studioPeople(id, { members, links }) {
+  const coaches = members.filter(m => m.studio_id === id);
+  const ids = new Set(coaches.map(m => m.profile_id));
+  return { coaches, athletes: [...new Set(links.filter(l => l.status === "active" && (ids.has(l.professional_id) || l.studio_id === id)).map(l => l.athlete_id))] };
 }
