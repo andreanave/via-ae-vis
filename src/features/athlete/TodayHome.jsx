@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, NotebookPen, Pill, RotateCcw, Send, Toilet, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, NotebookPen, Pill, RotateCcw, Send, Sparkles, Toilet, UtensilsCrossed } from "lucide-react";
 import { setSupplementTaken } from "../nutrition/mealLogApi.js";
 import { clearDay, clearShift } from "../../lib/dayOverrides.js";
 import { isShifted } from "../../lib/dayShift.js";
@@ -172,6 +172,7 @@ export default function TodayHome() {
       </header>
 
       <div className="hf-cards">
+        <Link to="/chiedi" className="ask-entry"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chiedi di dieta, allenamento, dati…</span></Link>
         <CoachPinned athleteId={actor.id} />
         <AiConsentCard />
         <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />

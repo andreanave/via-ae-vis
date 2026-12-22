@@ -30,7 +30,7 @@ togliere `AI_PROVIDER`. Un servizio con un formato diverso richiede un nuovo ada
 ## Prima di cambiare
 
 1. Condizioni del servizio: niente addestramento sui dati, accordo sul trattamento (DPA), server o garanzie per l'UE.
-   Vocali e riassunti contengono dati di salute.
+   I riassunti contengono dati di salute.
 2. Il testo del consenso (`src/features/athlete/AiConsent.jsx`) dice che i dati non vengono conservati né usati per
    l'addestramento: se col nuovo fornitore non è vero, va cambiato e il consenso richiesto di nuovo.
 3. Limiti in Gestione › IA: con un servizio a pagamento sono il tetto di spesa.

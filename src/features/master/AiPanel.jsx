@@ -5,7 +5,7 @@ import { FREE_NEURONS, KIND_LABEL, USD_PER_1000_NEURONS, freeLeft, usageByDay } 
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const dayText = d => new Date(`${d}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
-const TOOLS = [["meal_text", "Pasti a parole"], ["meal_photo", "Pasti da foto"], ["label", "Etichette"], ["recipe", "Ricette"], ["program", "Schede"], ["ask", "Domande"], ["voice", "Vocali"], ["summary", "Riassunti"]];
+const TOOLS = [["meal_text", "Pasti a parole"], ["meal_photo", "Pasti da foto"], ["label", "Etichette"], ["recipe", "Ricette"], ["program", "Schede"], ["ask", "Domande"], ["summary", "Riassunti"]];
 const LIMITS = [["per_athlete_daily", "Pasti al giorno per persona", 50], ["tools_daily", "Altre letture e domande al giorno per persona", 200], ["global_daily", "Letture al giorno in tutto", 5000]];
 
 // IA (Nave 13/12): interruttore generale, limiti, consumi degli ultimi 14 giorni e chi può usarla.
@@ -49,7 +49,7 @@ export default function AiPanel({ data }) {
   const add = async () => {
     if (!adding) return;
     const pro = (data?.people || []).find(p => p.id === adding)?.role === "professional";
-    const { error: e } = await supabase.from("ai_access").insert({ athlete_id: adding, meal_text: true, meal_photo: true, label: true, recipe: true, voice: true, program: pro, ask: pro, summary: pro });
+    const { error: e } = await supabase.from("ai_access").insert({ athlete_id: adding, meal_text: true, meal_photo: true, label: true, recipe: true, voice: false, program: pro, ask: true, summary: pro });
     setAdding("");
     if (e) setError("Non sono riuscito ad aggiungere la persona."); else load();
   };
@@ -170,7 +170,7 @@ export default function AiPanel({ data }) {
           </select>
           <button type="button" className="btn secondary" onClick={add} disabled={!adding}>Aggiungi</button>
         </div>
-        <p className="muted hint" style={{ margin: 0 }}>Chi si registra entra già attivo. Vocali e riassunti partono solo se l'atleta ha dato il consenso nella sua app. Prima degli atleti veri serve anche l'informativa.</p>
+        <p className="muted hint" style={{ margin: 0 }}>Chi si registra entra già attivo. I riassunti della settimana partono solo se l'atleta ha dato il consenso nella sua app. Prima degli atleti veri serve anche l'informativa.</p>
       </section>
     </div>
   );

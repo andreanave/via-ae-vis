@@ -186,9 +186,9 @@ describe("ia per tutti (21/12)", () => {
   it("chi si registra entra con l'IA accesa secondo il ruolo, e il cambio di ruolo aggiunge gli strumenti da coach", async () => {
     await db.query("insert into auth.users (id, email) values ($1, 'nuovo@test.local')", [NEW]);
     const row = async () => (await db.query("select * from ai_access where athlete_id = $1", [NEW])).rows[0];
-    expect(await row()).toMatchObject({ meal_text: true, meal_photo: true, voice: true, ask: false, program: false, summary: false });
+    expect(await row()).toMatchObject({ meal_text: true, meal_photo: true, voice: false, ask: true, program: false, summary: false });
     await db.query("update profiles set role = 'professional' where id = $1", [NEW]);
-    expect(await row()).toMatchObject({ ask: true, program: true, summary: true });
+    expect(await row()).toMatchObject({ ask: true, voice: false, program: true, summary: true });
   });
 
   it("il consenso lo scrive solo l'atleta, lo vede chi lo segue e nessun altro", async () => {

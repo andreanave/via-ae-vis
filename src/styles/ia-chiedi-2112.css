@@ -5,7 +5,6 @@
 .ask-a { min-width: 0; }
 .ask-a > p { margin: 0; }
 .ask-how { font-size: 0.82rem; line-height: 1.4; color: var(--text-2); }
-.ask-a > .ask-how { margin-bottom: 0.6rem; }
 .ask-a .btn { min-height: 48px; }
 .ask-table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
 .ask-table th, .ask-table td { padding: 0.6rem 0.5rem; text-align: right; vertical-align: top; border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.08)); }
@@ -38,10 +37,23 @@
 .week-ai h4 { margin: 0.9rem 0 0.25rem; font-size: 0.82rem; font-weight: 600; color: var(--text-2); }
 .week-ai ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; line-height: 1.45; }
 .week-ai p { margin: 0.5rem 0 0; }
-.voice-text { display: block; max-width: 32rem; margin-top: 0.35rem; font-size: 0.92rem; line-height: 1.45; white-space: pre-wrap; }
-.voice-ai { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 0.8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.voice-ai:disabled { opacity: 0.6; text-decoration: none; cursor: default; }
 .ai-consent-btns { display: flex; gap: 0.5rem; margin-top: 0.8rem; flex-wrap: wrap; }
 .ai-consent-btns .btn { flex: 1; min-height: 48px; justify-content: center; }
 .ai-import .ios-row > svg { flex: none; }
 .ai-import section + section { margin-top: 1rem; }
+/* Chiedi dell'atleta (Nave 22/12): righe con valore a destra e ingresso da Oggi. */
+.ask-a.hf-card { gap: 0.6rem; }
+/* Sopra la barra delle schede dell'atleta; con la tastiera aperta la barra non c'è. */
+:root:not(.kb-open) .shell.athlete .with-tabs .ask-form { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+@media (min-width: 900px) { :root:not(.kb-open) .shell.athlete .with-tabs .ask-form { bottom: 0.75rem; } }
+.ask-rows { list-style: none; margin: 0; padding: 0; }
+.ask-rows li + li { border-top: 1px solid var(--line, rgba(0, 0, 0, 0.08)); }
+.ask-rows li > * { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 48px; padding: 0.55rem 0; color: inherit; text-decoration: none; }
+.ask-rows svg { flex: none; color: var(--text-2); }
+.ask-row-text { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; line-height: 1.35; }
+.ask-row-text small { font-size: 0.84rem; line-height: 1.4; }
+.ask-row-value { flex: none; max-width: 62%; text-align: right; }
+.ask-rows .head .ask-row-text, .ask-rows .total .ask-row-text { font-weight: 600; }
+.ask-rows .total .ask-row-value { font-size: 0.88rem; }
+.ask-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.2rem; }
+.ask-links .btn { min-height: 48px; }

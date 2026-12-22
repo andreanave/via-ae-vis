@@ -21,7 +21,7 @@ import { loadLinks } from "../features/coach/announcementsApi.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
 import { useBrand } from "../lib/brand.jsx";
-import { Bell, Menu, RefreshCw, Search } from "lucide-react";
+import { Bell, Menu, RefreshCw, Search, Sparkles } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
@@ -260,6 +260,7 @@ export default function AppShell() {
               mouse (Nave 12/12). Collegamenti, tema ed esci stanno nel profilo, in fondo alla colonna. */}
           <nav aria-label="Sezioni" className="side-nav"><AthleteSideNav sections={sections} unread={unread} /></nav>
           <div className="side-nav side-bottom">
+            <NavLink className="side-link" to="/chiedi"><Sparkles strokeWidth={1.6} aria-hidden="true" /><span>Chiedi</span></NavLink>
             {/* Su computer la campanella in alto non c'è: le notifiche stanno qui. */}
             <NavLink className="side-link" to="/notifiche">
               <Bell strokeWidth={1.6} aria-hidden="true" /><span>Notifiche</span>
@@ -298,6 +299,8 @@ export default function AppShell() {
         {/* Campanella delle notifiche accanto al cerchio (Nave 19/12): prima stavano solo nel menu e chi era nuovo non le trovava. */}
         {!isProfessional && !focused && (
           <div className={`home-profile with-bell${TAB_ROOTS.includes(pathname) ? "" : " sub"}`}>
+            {/* Chiedi (Nave 22/12): «un pulsante per chiedere all'IA», a portata dalle schermate principali; in Oggi c'è il campo in cima. */}
+            {TAB_ROOTS.includes(pathname) && pathname !== "/" && <NavLink className="icon-btn bell-btn" to="/chiedi" aria-label="Chiedi all'IA"><Sparkles strokeWidth={1.6} aria-hidden="true" /></NavLink>}
             <NavLink className="icon-btn bell-btn" to="/notifiche" aria-label={unread ? `Notifiche, ${unread} da leggere` : "Notifiche"}>
               <Bell strokeWidth={1.6} aria-hidden="true" />
               {unread > 0 && <span className="badge icon-badge" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}

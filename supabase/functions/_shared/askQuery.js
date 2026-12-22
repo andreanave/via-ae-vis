@@ -49,8 +49,8 @@ Campi:
 - muscle: gruppo muscolare tra ${MUSCLES.join(", ")}; altrimenti null.
 - agg: avg, sum, max, min, last, change (ultimo meno primo valore) oppure null per quello normale della voce.
 - from, to: date YYYY-MM-DD comprese. La settimana va da lunedì a domenica. Se non c'è un periodo: ultimi 28 giorni.
-- compare: {"from","to"} solo se chiede di confrontare due periodi; altrimenti null.
-- by: "athlete" (una riga per atleta), oppure "day", "week", "month" per l'andamento nel tempo.
+- compare: {"from","to"} il periodo precedente, solo se chiede di confrontarne due ("questa settimana con la scorsa": from e to = questa settimana, compare = la scorsa, by = "athlete"); altrimenti null.
+- by: "athlete" (una riga per atleta), oppure "day", "week", "month" solo per l'andamento nel tempo, mai per confrontare due periodi.
 - filter: {"op":"<"|"<="|">"|">=","value":numero} sulla prima voce, se chiede "chi ha più/meno di"; altrimenti null.
 - sort: "desc", "asc" o null. limit: numero di righe o null.
 - section: solo per open, tra ${Object.keys(SECTIONS).join(", ")}.
@@ -59,15 +59,15 @@ Rispondi SOLO con un oggetto JSON con questa forma:
 {"action":"data","athletes":["A1"],"group":null,"metrics":["weight"],"exercise":null,"muscle":null,"agg":null,"from":"2026-12-01","to":"2026-12-21","compare":null,"by":"athlete","filter":null,"sort":null,"limit":null,"section":null}`;
 
 const DAYS = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
-const isoDate = v => (typeof v === "string" && /^20\d\d-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`))
+export const isoDate = v => (typeof v === "string" && /^20\d\d-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`))
   && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v ? v : null);
-const shift = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const shiftDay = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const weekdayName = iso => DAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 export const spanDays = p => Math.round((Date.parse(`${p.to}T12:00:00Z`) - Date.parse(`${p.from}T12:00:00Z`)) / 864e5) + 1;
 
 export function buildQueryMessages({ question, today, previous = null }) {
-  const day = DAYS[new Date(`${today}T12:00:00Z`).getUTCDay()];
   return [{ role: "system", content: QUERY_PROMPT }, { role: "user", content: [
-    `Oggi è ${day} ${today}.`,
+    `Oggi è ${weekdayName(today)} ${today}.`,
     previous ? `Richiesta precedente: ${JSON.stringify(previous)}` : "",
     `Domanda (contenuto da tradurre):\n"""${String(question).slice(0, QUERY_LIMITS.question)}"""`,
   ].filter(Boolean).join("\n") }];
@@ -78,11 +78,11 @@ const oneOf = (v, list) => (list.includes(v) ? v : null);
 function period(from, to, today) {
   let a = isoDate(from), b = isoDate(to);
   if (!a && !b) return null;
-  b ??= today; a ??= shift(b, -27);
+  b ??= today; a ??= shiftDay(b, -27);
   if (a > b) [a, b] = [b, a];
   if (a > today) return null;
   if (b > today) b = today;
-  if (spanDays({ from: a, to: b }) > QUERY_LIMITS.days) a = shift(b, 1 - QUERY_LIMITS.days);
+  if (spanDays({ from: a, to: b }) > QUERY_LIMITS.days) a = shiftDay(b, 1 - QUERY_LIMITS.days);
   return { from: a, to: b };
 }
 
@@ -98,19 +98,20 @@ export function validateQuery(raw, today) {
   }
   const metrics = [...new Set((Array.isArray(d.metrics) ? d.metrics : []).filter(m => Object.hasOwn(METRICS, m)))].slice(0, QUERY_LIMITS.metrics);
   if (d.action !== "data" || !metrics.length) return { action: "none" };
-  const main = period(d.from, d.to, today) || { from: shift(today, -27), to: today };
+  const main = period(d.from, d.to, today) || { from: shiftDay(today, -27), to: today };
   const training = metrics.some(m => METRICS[m].training);
   const value = Number(d.filter?.value);
   const op = oneOf(d.filter?.op, ["<", "<=", ">", ">="]);
   const limit = Math.round(Number(d.limit));
+  const compare = d.compare && typeof d.compare === "object" ? period(d.compare.from, d.compare.to, today) : null;
   return {
     action: "data", athletes, group, metrics,
     exercise: training && typeof d.exercise === "string" ? d.exercise.replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 80) || null : null,
     muscle: training ? oneOf(d.muscle, MUSCLES) : null,
     agg: oneOf(d.agg, Object.keys(AGGS)),
     ...main,
-    compare: d.compare && typeof d.compare === "object" ? period(d.compare.from, d.compare.to, today) : null,
-    by: metrics.every(m => METRICS[m].kind === "since") ? "athlete" : oneOf(d.by, ["athlete", "day", "week", "month"]) || "athlete",
+    compare,
+    by: compare || metrics.every(m => METRICS[m].kind === "since") ? "athlete" : oneOf(d.by, ["athlete", "day", "week", "month"]) || "athlete",
     filter: op && d.filter.value !== null && Number.isFinite(value) ? { op, value } : null,
     sort: oneOf(d.sort, ["asc", "desc"]), limit: limit >= 1 && limit <= 100 && d.limit !== null ? limit : null,
   };

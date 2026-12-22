@@ -80,7 +80,7 @@ riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`lo
 | `calendario` | Feed `.ics` | link segreto |
 | `salute` | Dati salute dal telefono | chiave dell'atleta |
 | `ricetta-link` | Ricetta da una pagina web, senza IA | accesso utente |
-| `estimate-meal`, `ai-read` | Stima del pasto; etichette, ricette, schede, domande del coach, vocali, riassunto | accesso utente, permessi e limiti nel database |
+| `estimate-meal`, `ai-read` | Stima del pasto; etichette, ricette, schede, domande di coach e atleti, riassunto | accesso utente, permessi e limiti nel database |
 
 Tutte hanno `verify_jwt = false` in `supabase/config.toml` perché controllano da sé chi chiama. Una function nuova va aggiunta
 a `config.toml` e all'elenco in `functions.yml`.
