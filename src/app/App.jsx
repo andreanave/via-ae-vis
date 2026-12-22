@@ -52,6 +52,7 @@ const RecipeBookPage = lazy(() => import("../features/kitchen/RecipeBookPage.jsx
 const ConnectionsPage = lazy(() => import("../features/integrations/ConnectionsPage.jsx"));
 const CommunityPage = lazy(() => import("../features/community/CommunityPage.jsx"));
 const AskPage = lazy(() => import("../features/coach/AskPage.jsx"));
+const AskMePage = lazy(() => import("../features/athlete/AskMePage.jsx"));
 const AiConsentPage = lazy(() => import("../features/athlete/AiConsent.jsx"));
 const AccessPage = lazy(() => import("../features/auth/AccessPage.jsx"));
 const ExportPage = lazy(() => import("../features/export/ExportPage.jsx"));
@@ -126,7 +127,7 @@ function Routed() {
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
         {isProfessional && <Route path="/metodo" element={<PracticePage />} />}
         {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
-        {isProfessional && <Route path="/chiedi" element={<AskPage />} />}
+        <Route path="/chiedi" element={isProfessional ? <AskPage /> : <AskMePage />} />
         {isProfessional && <Route path="/comunicati" element={<AnnouncementsPage />} />}
         {isProfessional && <Route path="/settimana-atleti" element={<WeekGridPage />} />}
         {/* «Rivedi check-in» tolta (Nave 13/12): le notifiche sugli atleti sono già nella prima pagina. */}

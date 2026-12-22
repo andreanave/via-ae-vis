@@ -4,7 +4,7 @@
 //   recipe  = fino a 4 screenshot, oppure il testo del post, oppure audio (WAV base64) di un video; text = didascalia
 //   program = scheda di allenamento: fino a 4 immagini oppure testo (anche estratto da un PDF nel telefono)
 //   query   = domanda del coach con i nomi già sostituiti da sigle: torna una richiesta strutturata, i dati li cerca l'app
-//   voice   = audio (WAV base64) di un vocale della chat: torna il testo. Serve il consenso di subject
+//   ask     = domanda dell'atleta sulle sue cose: torna cosa cercare, la risposta la prepara l'app
 //   summary = settimana di un atleta senza nome: torna il riassunto. Serve il consenso di subject
 // Risponde { [task]: risultato } (più used e limit), oppure { error, reason } con lo stato HTTP adatto.
 //
@@ -14,6 +14,7 @@
 import { rpc } from "../_shared/rpc.ts";
 import { checkImage } from "../_shared/mealAi.js";
 import { QUERY_LIMITS, buildQueryMessages, validateQuery } from "../_shared/askQuery.js";
+import { buildAskMessages, validateAsk } from "../_shared/askMe.js";
 import { READ_LIMITS, buildReadMessages, buildSummaryMessages, checkWav, mockRead, validateLabel, validateProgram, validateRecipe, validateSummary } from "../_shared/readAi.js";
 import { aiFromEnv } from "../_shared/aiProviders.js";
 
@@ -24,7 +25,7 @@ const TASKS = {
   // Una scheda di 4-5 sedute è una risposta lunga: più token e più tempo.
   program: { images: READ_LIMITS.programImages, text: READ_LIMITS.programText, maxTokens: 6000, timeoutMs: 125000, validate: validateProgram },
   query: { images: 0, text: QUERY_LIMITS.question, maxTokens: 500, timeoutMs: 30000, validate: null },
-  voice: { images: 0, text: 0, maxTokens: 0, timeoutMs: 60000, validate: null },
+  ask: { images: 0, text: QUERY_LIMITS.question, maxTokens: 400, timeoutMs: 30000, validate: null },
   summary: { images: 0, text: READ_LIMITS.summary, maxTokens: 900, timeoutMs: 60000, validate: null },
 };
 type Task = keyof typeof TASKS;
@@ -67,8 +68,8 @@ Deno.serve(async req => {
   const conf = TASKS[task];
   const images = (Array.isArray(body.images) ? body.images : []).filter(x => typeof x === "string").slice(0, conf.images) as string[];
   const text = typeof body.text === "string" ? body.text.trim().slice(0, conf.text) : "";
-  const audio = (task === "recipe" || task === "voice") && typeof body.audio === "string" ? body.audio : "";
-  if (!images.length && !audio && text.length < (task === "query" ? 3 : 20)) return fail(400, "bad_request");
+  const audio = task === "recipe" && typeof body.audio === "string" ? body.audio : "";
+  if (!images.length && !audio && text.length < (task === "query" || task === "ask" ? 3 : 20)) return fail(400, "bad_request");
   const subject = typeof body.subject === "string" && /^[0-9a-f-]{36}$/i.test(body.subject) ? body.subject : null;
   const today = typeof body.today === "string" && /^20\d\d-\d\d-\d\d$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   if (Number.isNaN(Date.parse(today))) return fail(400, "bad_request");
@@ -85,7 +86,7 @@ Deno.serve(async req => {
   }
 
   let slot: { ok: boolean; id?: string; reason?: string; used?: number; limit?: number };
-  try { slot = await rpc("ai_meal_begin", { p_athlete: uid, p_kind: audio && task === "recipe" ? "video" : task, p_request: requestId, p_subject: subject }); }
+  try { slot = await rpc("ai_meal_begin", { p_athlete: uid, p_kind: audio ? "video" : task === "ask" ? "query" : task, p_request: requestId, p_subject: subject }); }
   catch (e) { console.error("ai-read begin", (e as Error).message); return fail(500, "server"); }
   if (!slot?.ok) {
     const status = slot?.reason === "quota" || slot?.reason === "global_quota" ? 429 : slot?.reason === "duplicate" || slot?.reason === "busy" ? 409 : 403;
@@ -100,20 +101,17 @@ Deno.serve(async req => {
       transcript = (await ai.transcribe!({ wavBase64: audio, timeoutMs: 60000 })).text;
       heard = seconds;
       // Solo musica o quasi: inutile chiedere al modello di trovarci una ricetta.
-      if (task === "voice") {
-        if (!transcript) { status = "unreadable"; return fail(422, "no_speech"); }
-        status = "ok";
-        return json({ voice: { text: transcript.slice(0, 6000) }, used: slot.used, limit: slot.limit, provider: ai.name, simulated: ai.name === "mock" });
-      }
       if (transcript.length < 20 && text.length < 20) { status = "unreadable"; return fail(422, "no_speech"); }
     }
     // La richiesta precedente ripassa dai controlli: dentro il prompt entrano solo i campi conosciuti.
     const before = task === "query" && body.previous ? validateQuery(body.previous, today) : null;
-    const messages = task === "query" ? buildQueryMessages({ question: text, today, previous: before && !("error" in before) && before.action === "data" ? before : null })
+    const beforeAsk = task === "ask" && body.previous ? validateAsk(body.previous, today) : null;
+    const messages = task === "ask" ? buildAskMessages({ question: text, today, previous: beforeAsk && !("error" in beforeAsk) ? beforeAsk : null })
+      : task === "query" ? buildQueryMessages({ question: text, today, previous: before && !("error" in before) && before.action === "data" ? before : null })
       : task === "summary" ? buildSummaryMessages(text) : buildReadMessages(task, { images, text, transcript });
     const out = await ai.complete({ messages, maxTokens: conf.maxTokens, timeoutMs: conf.timeoutMs, request: { task } });
     tokensIn = out.tokensIn ?? 0; tokensOut = out.tokensOut ?? 0;
-    const read = (task === "query" ? validateQuery(out.text, today) : task === "summary" ? validateSummary(out.text, text) : conf.validate!(out.text)) as Record<string, unknown>;
+    const read = (task === "query" ? validateQuery(out.text, today) : task === "ask" ? validateAsk(out.text, today) : task === "summary" ? validateSummary(out.text, text) : conf.validate!(out.text)) as Record<string, unknown>;
     if ("error" in read) {
       status = "invalid";
       console.error("ai-read invalid", task, read.error, out.finish ?? "-", String(out.text ?? "").length);

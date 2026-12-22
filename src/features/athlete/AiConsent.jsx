@@ -5,7 +5,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { loadConsent, saveConsent } from "../../lib/aiConsent.js";
 import "../../styles/ia-chiedi-2112.css";
 
-const TEXT = "Il tuo coach può farsi riassumere la settimana e voi due potete trascrivere i vocali della chat. Per farlo, note, valori dei check-in e vocali passano da un servizio di IA esterno, senza il tuo nome. Non vengono conservati né usati per addestrarlo.";
+const TEXT = "Il tuo coach può farsi riassumere la tua settimana. Per farlo, note e valori dei check-in passano da un servizio di IA esterno, senza il tuo nome. Non vengono conservati né usati per addestrarlo.";
 
 function useConsent() {
   const actor = useActor();
@@ -51,13 +51,13 @@ export default function AiConsentPage() {
           <div className="ios-group">
             <label className="ios-row">
               <Sparkles size={18} strokeWidth={1.75} aria-hidden="true" />
-              <span className="ios-label">Vocali e check-in<small>Trascrizione e riassunto per il coach</small></span>
+              <span className="ios-label">Riassunto della settimana<small>Lo legge il tuo coach</small></span>
               <input type="checkbox" role="switch" className="ios-switch" disabled={readOnly || consent === undefined} checked={Boolean(consent?.granted)} onChange={e => save(e.target.checked)} />
             </label>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
           <p className="muted hint">{TEXT}</p>
-          <p className="muted hint">Le stime dei pasti, le etichette e le ricette partono solo quando le chiedi tu e mandano solo la foto o il testo che scegli.</p>
+          <p className="muted hint">Le stime dei pasti, le etichette, le ricette e «Chiedi» partono solo quando li usi tu e mandano solo la foto o il testo che scegli: le risposte sui tuoi dati le prepara l'app.</p>
         </section>
       </div>
     </section>
