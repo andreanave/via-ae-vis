@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { ArrowRightLeft, ChevronRight, Eye, FlaskConical, KeyRound, Link2Off, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, Trash2, UserCog } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, Eye, FlaskConical, KeyRound, Link2Off, Mail, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, Trash2, UserCog } from "lucide-react";
 import { MODULE_LABELS, appUrl, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
 import SetupSteps from "./SetupSteps.jsx";
 import { Confirm, CopyButton, Facts, Notice, Pill, nameMap, useAction } from "./parts.jsx";
-import { createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
+import { createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
 
 const MODULES = Object.keys(MODULE_LABELS);
 const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
@@ -33,6 +33,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
 
   const menu = [
     !person.is_demo && { label: "Aiuta con la password", icon: KeyRound, onSelect: () => openForm("password") },
+    !person.is_demo && { label: "Cambia e-mail", icon: Mail, onSelect: () => openForm("email") },
     { label: "Esci da tutti i dispositivi", icon: LogOut, onSelect: () => ask({ yes: "Fai uscire", text: `${call} dovrà rientrare con e-mail e password su ogni telefono e computer.`, fn: () => signOutPerson(person.id), ok: "Uscita fatta da tutti i dispositivi." }) },
     !person.is_demo && { label: `Rendi ${ROLE_LABEL[other].toLowerCase()}`, icon: UserCog, onSelect: () => ask({
       yes: `Rendi ${ROLE_LABEL[other].toLowerCase()}`,
@@ -59,6 +60,8 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       )}
       {confirm && <Confirm yes={confirm.yes} busy={busy} danger={confirm.danger} onYes={() => act(confirm.fn, confirm.ok)} onNo={() => setConfirm(null)}>{confirm.text}</Confirm>}
       {form === "suspend" && <SuspendForm call={call} busy={busy} onCancel={() => setForm(null)} onSave={reason => act(() => suspendPerson(person.id, true, reason), "Account sospeso.")} />}
+      {form === "email" && <EmailForm key={person.id} call={call} email={person.email} busy={busy} onCancel={() => setForm(null)}
+        onSave={mail => act(() => setEmail(person.id, mail), `Ora ${call} entra con ${mail}.`)} />}
       {form === "password" && (
         <PasswordHelp key={person.id} call={call} email={person.email} busy={busy} onClose={() => { setNotice(null); setForm(null); }}
           onCreate={() => run(() => tempPassword(person.id))} />
@@ -248,6 +251,22 @@ function PasswordHelp({ call, email, busy, onCreate, onClose }) {
       <p>Se l'e-mail non arriva, crea una password provvisoria e dagliela tu.</p>
       <div className="actions"><button type="button" className="btn secondary sm" onClick={() => setSure(true)}>Crea una password provvisoria</button><button type="button" className="btn ghost sm" onClick={onClose}>Chiudi</button></div>
     </div>
+  );
+}
+
+function EmailForm({ call, email, busy, onSave, onCancel }) {
+  const [mail, setMail] = useState("");
+  const next = mail.trim().toLowerCase();
+  const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next) && next !== (email || "").toLowerCase();
+  return (
+    <form className="gx-box" noValidate onSubmit={e => { e.preventDefault(); if (ok) onSave(next); }}>
+      <p>{call} entra con {email}. Dal cambio in poi entra con il nuovo indirizzo e lì riceve il link per la password. La password e i dati restano gli stessi.</p>
+      <label className="field"><span>Nuova e-mail</span>
+        <input className="input" type="email" inputMode="email" autoComplete="off" value={mail} onChange={e => setMail(e.target.value)} autoFocus />
+      </label>
+      <p className="muted">Controllala bene: chi legge quella casella può entrare nell'account.</p>
+      <div className="actions"><button className="btn sm" disabled={busy || !ok}>{busy ? "Attendi…" : "Cambia e-mail"}</button><button type="button" className="btn ghost sm" onClick={onCancel}>Annulla</button></div>
+    </form>
   );
 }
 

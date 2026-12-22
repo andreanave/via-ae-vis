@@ -3,6 +3,13 @@
 -- Si può rieseguire: gli identificativi sono fissi e ogni inserimento salta le righe già presenti.
 -- Le date sono relative al giorno in cui gira lo script.
 
+-- Account di prova spostati su altri indirizzi dalla Gestione («Cambia e-mail», 22/12). I blocchi sotto li cercano con
+-- l'indirizzo di partenza: qui lo riprendono per la durata dello script e in fondo ($indirizzi$) torna quello vero.
+-- L'API esegue il file in un'unica transazione: nessuno vede il passaggio e, se qualcosa fallisce, non cambia nulla.
+create temp table seed_moved as
+  select id, email::text as email from auth.users where raw_app_meta_data ? 'seed_email';
+update auth.users u set email = u.raw_app_meta_data->>'seed_email' from seed_moved m where m.id = u.id;
+
 -- Account rinominati il 7/12 (richiesta di Nave): atleta@test.it diventa nave@test.it, comune@test.it diventa
 -- vals@test.it. Gira prima di tutto il resto, così i blocchi sotto trovano gli account con l'indirizzo nuovo
 -- invece di crearne dei doppioni. Stesso id: dieta, scheda, Report e chat restano dove sono.
@@ -1106,3 +1113,7 @@ begin
     where e.owner_id = coach and e.name = x.cat order by e.created_at limit 1) ex on true;
 end;
 $guescheda$;
+
+-- $indirizzi$: gli account spostati riprendono il loro indirizzo. Deve restare l'ultima istruzione del file.
+update auth.users u set email = m.email from seed_moved m where m.id = u.id;
+drop table seed_moved;

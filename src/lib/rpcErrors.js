@@ -16,6 +16,7 @@ const MESSAGES = {
   not_athlete: "La persona scelta non è un atleta.",
   no_modules: "Scegli almeno un modulo.",
   invalid_email: "Controlla l'indirizzo e-mail.",
+  email_taken: "Questa e-mail è già di un altro account.",
   already_linked: "Questa persona è già seguita da questo coach.",
   already_professional: "Questa e-mail è già di un coach.",
   master_locked: "L'account del super amministratore non si può sospendere.",

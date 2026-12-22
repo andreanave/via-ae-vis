@@ -289,6 +289,16 @@ describe("seed dei dati di prova", () => {
     expect(r).toEqual({ full_name: "Andrea N.", nickname: "Andre", pw: "cambiata" });
   });
 
+  it("account spostati su un altro indirizzo: il seed li ritrova, non crea doppioni e lascia l'indirizzo nuovo", async () => {
+    const before = await count("select count(*) n from auth.users");
+    await db.exec(`update auth.users set raw_app_meta_data = raw_app_meta_data || jsonb_build_object('seed_email', email), email = 'x+' || split_part(email, '@', 1) || '@example.com'
+      where email in ('rugge@test.it', 'vals@test.it')`);
+    await db.exec(SEED);
+    expect(await count("select count(*) n from auth.users")).toBe(before);
+    expect(await count("select count(*) n from auth.users where email in ('x+rugge@example.com', 'x+vals@example.com')")).toBe(2);
+    await db.exec(`update auth.users set email = raw_app_meta_data->>'seed_email', raw_app_meta_data = raw_app_meta_data - 'seed_email' where raw_app_meta_data ? 'seed_email'`);
+  });
+
   it("rieseguito non crea doppioni", async () => {
     const before = await totals();
     await db.exec(SEED);

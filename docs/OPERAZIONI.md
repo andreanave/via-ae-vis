@@ -93,7 +93,8 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
 
 - Nuovo atleta o professionista: invito dall'app, non dal pannello Supabase.
 - Ruoli, disattivazioni, studi: Gestione del master.
-- Account di prova e dati finti: `supabase/seed/demo.sql`, senza password (nemmeno cifrate): si danno da Gestione › Persone › Aiuta con la password. Gli account usati davvero dal
+- Account di prova e dati finti: `supabase/seed/demo.sql`, senza password (nemmeno cifrate): si danno da Gestione › Persone › Aiuta con la password.
+  L'e-mail di accesso si cambia da lì con «Cambia e-mail»; il seed ritrova gli account spostati da `seed_email` nei metadati. Gli account usati davvero dal
   proprietario non ricevono dati finti.
 - Provando sull'app online: guardare prima cosa c'è già in quella giornata e annullare solo ciò che si è creato.
 
