@@ -1,9 +1,10 @@
 // Nave 22/12: allenamenti registrati dopo, note per due allenamenti, avviso su cosa manca a fine seduta.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { closingTime, isLate, keepSets, lateDoneAt, missedYesterday, missingItems, moveWorkout, pastDays, shiftDays } from "../src/lib/lateWorkout.js";
 import { previousNote } from "../src/lib/trainingRotation.js";
 import { restShort } from "../src/lib/programEdit.js";
 import { createOutbox } from "../src/lib/trainingOutbox.js";
+import { read as readNotes, write as writeNotes } from "../src/features/training/usePinnedNotes.js";
 import { inOrder } from "../src/lib/inOrder.js";
 
 const sessions = ["Upper 1", "Lower 1", "Upper 2", "Lower 2"].map((name, position) => ({ id: `s${position + 1}`, name, position }));
@@ -103,4 +104,16 @@ it("nota fissa: gli invii dello stesso esercizio non si sorpassano, nemmeno dopo
   const job = (n, ms, fail) => async () => { await new Promise(r => setTimeout(r, ms)); seen.push(n); if (fail) throw new Error("rete"); };
   await Promise.allSettled([inOrder("k", job(1, 20)), inOrder("k", job(2, 5, true)), inOrder("k", job(3, 0))]);
   expect(seen).toEqual([1, 2, 3]);
+});
+
+it("nota fissa con lo spazio del telefono pieno: resta l'ultima, pronta da inviare", () => {
+  const old = JSON.stringify({ k: { text: "vecchia" } });
+  let full = true, saved = old;
+  vi.stubGlobal("localStorage", { getItem: () => saved, setItem: (_k, v) => { if (full) throw new Error("quota"); saved = v; } });
+  writeNotes("a", { k: { text: "nuova", pending: true } });
+  expect(readNotes("a").k.text).toBe("nuova");
+  full = false;
+  writeNotes("a", readNotes("a"));
+  expect(JSON.parse(saved).k.text).toBe("nuova");
+  vi.unstubAllGlobals();
 });

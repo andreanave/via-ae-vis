@@ -5,8 +5,15 @@ import { inOrder } from "../../lib/inOrder.js";
 import { machineKey } from "./MachineSettings.jsx";
 
 const LOCAL = athleteId => `app.pinned-notes.${athleteId}`;
-const read = athleteId => { try { return JSON.parse(localStorage.getItem(LOCAL(athleteId))) || {}; } catch { return {}; } };
-const write = (athleteId, v) => { try { localStorage.setItem(LOCAL(athleteId), JSON.stringify(v)); } catch { /* solo in memoria */ } };
+// Se il telefono non riesce a scrivere (spazio pieno), le note restano in memoria e si inviano lo stesso.
+const unsaved = new Map();
+export const read = athleteId => {
+  if (unsaved.has(athleteId)) return unsaved.get(athleteId);
+  try { return JSON.parse(localStorage.getItem(LOCAL(athleteId))) || {}; } catch { return {}; }
+};
+export const write = (athleteId, v) => {
+  try { localStorage.setItem(LOCAL(athleteId), JSON.stringify(v)); unsaved.delete(athleteId); } catch { unsaved.set(athleteId, v); }
+};
 
 // Note fisse degli esercizi (Nave 22/12): restano finché l'atleta non le toglie. Copia sul telefono per la palestra
 // senza rete; quelle non ancora inviate ({ pending }) partono alla prossima apertura.
