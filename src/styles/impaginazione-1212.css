@@ -88,8 +88,8 @@ input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .set-swipe.is-done.armed .set-swipe-under { background: #5d5d62; color: #fff; }
 .set-swipe-front, .gym .set-swipe-front, .gym-block .set-swipe-front, .gym-ex .set-swipe-front { background: var(--bg); border-radius: inherit; }
 .set-swipe-front.dragging { box-shadow: 0 6px 18px rgb(0 0 0 / 0.14); }
-:root[data-theme="dark"] .set-swipe-under { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); color: #cfe3d7; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .set-swipe-under { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); color: #cfe3d7; } }
+:root[data-theme="dark"] .set-swipe-under { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); color: var(--brand-soft, #cfe3d7); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .set-swipe-under { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); color: var(--brand-soft, #cfe3d7); } }
 
 /* ------------------------------------------------ Allenamento: righe e striscia dei giorni */
 /* Guida alle metodiche e I miei giorni: icona e testo sulla stessa colonna. */

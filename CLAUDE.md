@@ -7,7 +7,11 @@ Istruzioni per Claude (e per chiunque sviluppi) su questa repository. Rispondere
 Via ae Vis (nome provvisorio "RF Coaching"): app con cui un coach segue i propri atleti.
 Atleta sul telefono (PWA), coach soprattutto da PC. Allenamento scritto nell'app e registrato anche offline,
 piano alimentare importato dal PDF Fiber del nutrizionista, check-in settimanali, chat e notifiche.
-Il piano di sviluppo a fasi è nel documento "Piano di sviluppo Via ae Vis" (fasi 0-6).
+Il piano di sviluppo a fasi è nel documento "Piano di sviluppo Via ae Vis" (fasi 0-6), concluso.
+
+**Se non hai la memoria delle sessioni precedenti, leggi prima `docs/README.md`**: come ripartire, architettura, comandi,
+configurazione, decisioni già prese e procedure per spostare il progetto. Chi cambia una configurazione, un segreto,
+un servizio esterno o una decisione aggiorna quei documenti nella stessa pull request.
 
 ## Stack e comandi
 
@@ -50,7 +54,11 @@ npm run build
    al fornitore IA solo il testo e la foto del piatto, mai nome, e-mail, id, peso, anamnesi o piano, e solo
    per gli atleti abilitati in `ai_access`. Dal 13/12 (OK di Nave) anche `supabase/functions/ai-read`: foto della
    tabella nutrizionale di un prodotto e screenshot/didascalia di una ricetta, per chi è abilitato in `ai_access`.
-   Nessun altro dato (vocali, check-in, riassunti, PDF della dieta) e nessuna altra funzione senza l'OK di Nave.
+   Dal 21/12 (Nave: IA per tutti e anche in altre funzioni) `ai-read` legge anche: ricette da testo e dall'audio di un video;
+   schede di allenamento (senza nome e dati personali); domande del coach in «Chiedi ai dati», dove escono solo la domanda
+   e sigle al posto dei nomi, mai i dati; vocali della chat e riassunto della settimana, solo con il consenso dell'atleta
+   (`ai_consents`, controllato dal database) e senza nome. Nessun altro dato (PDF della dieta, anamnesi, foto del corpo) e
+   nessuna altra funzione senza l'OK di Nave. Il fornitore si cambia dai segreti: `docs/ia-fornitori.md`.
 6. Mobile first: tap di almeno 48px (56px nelle schermate da palestra), tema chiaro e scuro.
    Il test finale su Safari di un iPhone vero è manuale e nessuno strumento lo sostituisce.
 7. Niente nuove dipendenze senza un motivo chiaro; preferire ciò che c'è già.

@@ -51,18 +51,18 @@ export function useCoachAthletes(professionalId) {
   return { athletes, error };
 }
 
-const ORIGIN_ICONS = { video: Video, chat: MessageCircle, note: NotebookPen, report: ChartColumn };
+export const ORIGIN_ICONS = { video: Video, chat: MessageCircle, note: NotebookPen, report: ChartColumn };
 
-const reason = a => a.attention?.reason || (a.pending > 0
+export const reason = a => a.attention?.reason || (a.pending > 0
   ? `${a.pending} ${a.pending === 1 ? "cosa da fare" : "cose da fare"}`
   : a.modules.map(m => MODULE_LABELS[m]).join(" · "));
 
-const surname = a => { const parts = (a.full_name || "").trim().split(/\s+/); return (parts.length > 1 ? parts.slice(1).join(" ") : parts[0] || "").toLowerCase(); };
+export const surname = a => { const parts = (a.full_name || "").trim().split(/\s+/); return (parts.length > 1 ? parts.slice(1).join(" ") : parts[0] || "").toLowerCase(); };
 const oldestDays = a => Math.max(a.age?.diet?.days ?? -1, a.age?.program?.days ?? -1);
 const byName = (a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it");
 const waitKey = a => a.attention?.waitingHours ?? -1;
 const checkinKey = a => (!a.modules.includes("checkin") ? -2 : a.attention?.lastCheckinDaysAgo ?? 9999);
-const WAIT_HOURS = 24;
+export const WAIT_HOURS = 24;
 // Ordinamenti (Nave 13/12: «Da guardare prima» non era chiaro, tolto; si parte da «Più notifiche»).
 const SORTS = {
   count: { label: "Più notifiche", fn: (a, b) => (b.attention?.count || 0) - (a.attention?.count || 0) || Number(b.attention?.urgent || 0) - Number(a.attention?.urgent || 0) || byName(a, b) },
@@ -97,11 +97,10 @@ const MODULES = {
 const readPref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const writePref = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
 
-// Elenco degli atleti del coach (design: colonna con ricerca, contatore e badge), con filtri e ordinamento
-// pensati per quando gli atleti sono tanti. Le scelte restano su questo dispositivo.
-export default function AthleteList({ athletes, current, onInvite, groups = [], onGroups, professionalId }) {
+// Filtri, ordine e ricerca dell'elenco atleti: gli stessi per la tabella da computer e per l'elenco del telefono.
+// Le scelte restano su questo dispositivo.
+export function useAthleteFilters({ athletes, groups = [], onGroups }) {
   const [query, setQuery] = useState("");
-  const [prefs] = useCoachPrefs(professionalId);
   const [filter, setFilter] = useState(() => { const f = readPref("app.coach.filter", "all"); return FILTERS[f] ? f : "all"; });
   const [sort, setSort] = useState(() => { const k = readPref("app.coach.sort", "count"); return SORTS[k] ? k : "count"; });
   const [module, setModule] = useState(() => { const m = readPref("app.coach.module", "all"); return MODULES[m] ? m : "all"; });
@@ -114,11 +113,38 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
   const counts = Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, byModule.filter(a => f.test(a) && (k === "archived" || a.pauseState !== "archived")).length]));
   const list = byModule.filter(a => (FILTERS[filter] || FILTERS.all).test(a) && (filter === "archived" || a.pauseState !== "archived") && (!q || `${a.full_name || ""} ${a.nickname || ""}`.toLowerCase().includes(q)));
   const visible = [...list].sort((SORTS[sort] || SORTS.count).fn);
-  const ageText = a => ageLine(a.age && { diet: prefs.planAgeDiet ? a.age.diet : null, program: prefs.planAgeProgram ? a.age.program : null });
   const pickFilter = k => { setFilter(k); writePref("app.coach.filter", k); };
   const pickSort = k => { setSort(k); writePref("app.coach.sort", k); };
   const pickModule = k => { setModule(k); writePref("app.coach.module", k); };
   const pickGroup = k => { if (k === "manage") { onGroups?.(); return; } setGroup(k); writePref("app.coach.group", k); };
+  const tabs = Object.entries(FILTERS).filter(([k, f]) => !f.onlyIfAny || k === filter || counts[k] > 0).map(([key, f]) => ({ key, label: f.label, count: counts[key] }));
+  const narrowed = filter !== "all" || module !== "all" || Boolean(inGroup);
+  const reset = () => { pickFilter("all"); pickModule("all"); pickGroup("all"); };
+  return { query, setQuery, q, filter, pickFilter, sort, pickSort, module, pickModule, group: inGroup ? group : "all", pickGroup, tabs, visible, narrowed, reset };
+}
+
+// I menu «Segui» e «Gruppo». La scelta vuota porta il nome del menu, così si capisce cosa filtra.
+export function AthleteFilterMenus({ f, athletes, groups, onGroups }) {
+  return (
+    <>
+      <FilterMenu label="Cosa segui" icon={Layers} value={f.module === "all" ? "" : f.module} anyLabel="Tutto" onChange={v => f.pickModule(v || "all")}
+        options={Object.entries(MODULES).filter(([k]) => k !== "all").map(([k, x]) => ({ value: k, label: x.label, count: (athletes || []).filter(x.test).length }))} />
+      {(groups.length > 0 || onGroups) && (
+        <FilterMenu label="Gruppo" icon={UsersRound} value={f.group === "all" ? "" : f.group} anyLabel="Tutti i gruppi" onChange={v => f.pickGroup(v || "all")}
+          options={[...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length })),
+            ...(onGroups ? [...(groups.length ? ["-"] : []), { value: "manage", label: groups.length ? "Modifica i gruppi…" : "Crea un gruppo…" }] : [])]} />
+      )}
+    </>
+  );
+}
+
+// Elenco degli atleti del coach per il telefono (design: colonna con ricerca, contatore e badge).
+// Su tablet e computer c'è la tabella: AthletesDesk.jsx.
+export default function AthleteList({ athletes, current, onInvite, groups = [], onGroups, professionalId }) {
+  const [prefs] = useCoachPrefs(professionalId);
+  const f = useAthleteFilters({ athletes, groups, onGroups });
+  const { query, setQuery, q, filter, visible } = f;
+  const ageText = a => ageLine(a.age && { diet: prefs.planAgeDiet ? a.age.diet : null, program: prefs.planAgeProgram ? a.age.program : null });
   return (
     <div className="athlete-list">
       <label className="search-pill">
@@ -126,23 +152,17 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
         <input type="search" placeholder="Cerca per nome o cognome" aria-label="Cerca un atleta" value={query} onChange={e => setQuery(e.target.value)} />
       </label>
       <div className="seg-scroll athlete-filters" role="group" aria-label="Filtra gli atleti">
-        {Object.entries(FILTERS).filter(([k, f]) => !f.onlyIfAny || k === filter || counts[k] > 0).map(([k, f]) => (
-          <button key={k} type="button" className="seg-chip" aria-pressed={filter === k} onClick={() => pickFilter(k)}>
-            {f.label}<span className="num">{counts[k]}</span>
+        {f.tabs.map(t => (
+          <button key={t.key} type="button" className="seg-chip" aria-pressed={filter === t.key} onClick={() => f.pickFilter(t.key)}>
+            {t.label}<span className="num">{t.count}</span>
           </button>
         ))}
       </div>
       {/* Ordina, Segui e Gruppo come menu a pillola sulla stessa riga (Nave 13/12: «più ordinati»). */}
       <div className="athlete-list-head tools-row">
-        <FilterMenu label="Ordina" icon={ArrowDownUp} value={sort} onChange={pickSort}
+        <FilterMenu label="Ordina" icon={ArrowDownUp} value={f.sort} onChange={f.pickSort}
           options={Object.entries(SORTS).map(([k, x]) => ({ value: k, label: x.label }))} />
-        <FilterMenu label="Segui" icon={Layers} value={module} onChange={pickModule}
-          options={Object.entries(MODULES).map(([k, x]) => ({ value: k, label: x.label, count: (athletes || []).filter(x.test).length }))} />
-        {(groups.length > 0 || onGroups) && (
-          <FilterMenu label="Gruppo" icon={UsersRound} value={inGroup ? group : "all"} onChange={pickGroup}
-            options={[{ value: "all", label: "Tutti i gruppi" }, ...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length })),
-              ...(onGroups ? ["-", { value: "manage", label: groups.length ? "Modifica i gruppi…" : "Crea un gruppo…" }] : [])]} />
-        )}
+        <AthleteFilterMenus f={f} athletes={athletes} groups={groups} onGroups={onGroups} />
         {onInvite && <button type="button" className="btn link" onClick={onInvite}>Invita</button>}
       </div>
       {athletes === null && <p className="muted">Caricamento…</p>}
@@ -157,11 +177,10 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
                 {ageText(a) && (
                   <span className="plan-age-line" title="Da quanto è attivo lo stesso piano alimentare e da quanto la scheda non cambia esercizi">{ageText(a)}</span>
                 )}
-                {/* Stile HubFit: stato a pillola, "Da rivedere" se c'è qualcosa di nuovo. */}
+                {/* Stato a pillola; le novità sono già nei contatori a destra. */}
                 {a.inSetup && <span className="status-pill setup">In avvio</span>}
                 {a.pauseState && <span className="status-pill paused">{a.pauseState === "archived" ? "Archiviato" : "In pausa"}</span>}
-                {(a.attention?.waitingHours ?? -1) >= WAIT_HOURS && <span className="status-pill wait">{waitLabel(a.attention.waitingHours)}</span>}
-                {a.attention && (a.attention.count > 0 || a.attention.origins?.length > 0) && <span className="status-pill todo">Da rivedere</span>}
+                {(a.attention?.waitingHours ?? -1) >= WAIT_HOURS && <span className="status-pill wait">{waitLabel(a.attention.waitingHours).replace("Aspetta risposta", "Aspetta")}</span>}
               </span>
               {a.attention?.origins?.length > 0 && (
                 <span className="origin-badges">
@@ -181,7 +200,7 @@ export default function AthleteList({ athletes, current, onInvite, groups = [], 
       </ul>
       {athletes && visible.length === 0 && (
         <p className="muted hint">{q ? "Nessun atleta con questo nome." : "Nessun atleta in questo filtro."}
-          {(filter !== "all" || module !== "all" || inGroup) && <> <button type="button" className="btn link" onClick={() => { pickFilter("all"); pickModule("all"); pickGroup("all"); }}>Mostra tutti</button></>}
+          {f.narrowed && <> <button type="button" className="btn link" onClick={f.reset}>Mostra tutti</button></>}
         </p>
       )}
     </div>

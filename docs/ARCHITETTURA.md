@@ -1,0 +1,93 @@
+# Architettura e regole dei dati
+
+## In breve
+
+React 19 + Vite 7, PWA statica pubblicata su GitHub Pages. Tutto il resto è Supabase: accesso, Postgres 17 con
+Row Level Security (RLS), file privati, tempo reale, edge functions e lavori programmati. Non c'è un nostro server.
+
+```text
+Telefono / PC ── GitHub Pages (file statici)
+      │
+      ├── Supabase Auth, PostgREST (RLS), Storage, Realtime
+      └── Edge functions ── Telegram, Google Calendar, Web Push, Cloudflare AI, siti di ricette
+                 ▲
+        pg_cron + pg_net (ogni 10 secondi, solo se c'è qualcosa da fare)
+```
+
+## Cartelle
+
+| Percorso | Contenuto |
+|---|---|
+| `src/app/` | Rotte e struttura (`AppShell`), navigazione, barre |
+| `src/features/` | Schermate per area: `athlete`, `coach`, `master`, `training`, `nutrition`, `kitchen`, `checkin`, `report`, `messages`, `community`, `integrations`, `onboarding`… |
+| `src/lib/` | Regole e calcoli, separati dalla grafica e coperti da test |
+| `src/lib/fiber/` | Lettura del PDF Fiber (pdf.js, nel browser del coach) |
+| `src/ui/`, `src/styles/` | Componenti comuni e CSS |
+| `src/config/` | Marchio e indirizzo di Supabase |
+| `supabase/migrations/` | Tutta la struttura del database, in ordine |
+| `supabase/functions/` | Edge functions Deno; codice comune in `_shared/` |
+| `supabase/seed/demo.sql` | Dati e account di prova, rieseguibile |
+| `tests/` | Vitest; i file `*Rls.test.js` provano i permessi su PGlite con tutte le migrazioni |
+| `scripts/` | Caricamento cataloghi alimentari, chiavi VAPID, copia dei file dello storage |
+
+## Persone e permessi
+
+- `profiles`: ruolo `athlete` o `professional`; `is_master` è l'amministratore unico.
+- `studios`, `studio_members`: studio con marchio proprio. `care_links`: legame atleta-professionista con i moduli
+  `training`, `nutrition`, `checkin`; da qui passano quasi tutte le regole RLS.
+- `invites`: 7 giorni, link `?invito=TOKEN`. Mai dopo il `#`: Gmail e i reindirizzamenti lo perdono.
+  Ci si registra **solo con un invito**: lo impone un trigger su `auth.users`, anche per gli utenti creati dal pannello Supabase.
+- «Vedi come» del master è in sola lettura: `guardClient` in `src/lib/supabase.js` lascia passare solo le funzioni in `READ_RPCS`.
+  Una nuova RPC di lettura va aggiunta lì.
+
+## Dati principali
+
+- **Check-in**: `daily_entries` (celle `{v, status, log}`), `weekly_checkins`, modelli in `checkin_settings`. Voci del coach con chiave `c_…`.
+  Le medie contano solo i giorni con il dato; lo zero scritto è valido.
+- **Allenamento**: `programs` (`rotation` = ordine delle sedute, che possono ripetersi) → `program_sessions` → `session_exercises`;
+  storico in `workout_logs` e `set_logs`; versioni in `program_versions`. Negli unilaterali `reps` è l'arto debole, `reps_strong` il forte.
+  Il riscaldamento (`workout_logs.warmups`) non entra nelle statistiche.
+- **Alimentazione**: `nutrition_plans.content` è un JSON unico; una sola versione attiva per atleta, le vecchie in archivio.
+  Diario in `meal_logs`: stato `done`, `skipped`, `open`; in `choices` sostituzioni, `@composto` (pasto composto),
+  `@giorno` (giornata scambiata); le righe `extra:` sono pasti in più.
+  Un pasto passato è dato per fatto se l'atleta non dice altro.
+- **Catalogo**: `foods` + `food_versions` (valori immutabili per 100 g). I pasti registrati tengono i valori usati quel giorno.
+- **Preferenze**: `profiles.day_times` (orari, integratori, varianti di giornata) e `coach_prefs` (colonne, grafici, legende).
+- **Regole di studio e coach**: `practice_settings`, lette con `practice_for()`; pagina «Il mio metodo» (`/metodo`).
+- **Gestione**: `master_log` (registro), `platform_notices` (avvisi), `athlete_fees` (quote), `profiles.suspended_at` e `is_demo`.
+- **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`.
+
+## Calcoli da conoscere
+
+- Sostituzioni: `src/lib/foodRules.js`. Conta il ruolo dell'alimento nel gruppo del piano, il momento del pasto e la tolleranza
+  (±5 g carboidrati, ±3 proteine, ±3 grassi, ±40 kcal, oppure 15%). Le alternative del nutrizionista non si bloccano mai.
+- Fonti dei valori, in ordine: etichetta, produttore, CREA, BDA IEO, istituzionali, Ciqual, Open Food Facts, a mano.
+- Ricalcolo del pasto: `mealRecalc.js`. Giornata: `dayPlan.js`. Prossima seduta: `trainingRotation.js`. Andamento e pareggi: `workoutTrend.js`.
+
+## Offline
+
+Le serie passano da `trainingOutbox.js`, check-in, pasti e messaggi da `outbox.js`: code sul telefono, identificativo unico,
+riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`localCatalog.js`). Il service worker è di Workbox;
+`public/sw-notifiche.js` gestisce le notifiche.
+
+## Edge functions
+
+| Nome | Fa | Come si protegge |
+|---|---|---|
+| `avvisi` | Web Push e Telegram | gettone `x-avvisi` da pg_cron |
+| `telegram` | Webhook del bot, gruppi coach-atleta | segreto del webhook |
+| `google` | Calendario Google nei due sensi | codice OAuth, gettone per la sincronizzazione |
+| `calendario` | Feed `.ics` | link segreto |
+| `salute` | Dati salute dal telefono | chiave dell'atleta |
+| `ricetta-link` | Ricetta da una pagina web, senza IA | accesso utente |
+| `estimate-meal`, `ai-read` | Stima del pasto; etichette, ricette, schede, domande del coach, vocali, riassunto | accesso utente, permessi e limiti nel database |
+
+Tutte hanno `verify_jwt = false` in `supabase/config.toml` perché controllano da sé chi chiama. Una function nuova va aggiunta
+a `config.toml` e all'elenco in `functions.yml`.
+
+## Grafica
+
+Carta calda `#F8F7F4`, testo `#141413`, accento verde `#1C3D32` (scuro `#A9C7B6`): palette approvata, non si cambia.
+Testi in Plus Jakarta Sans. Stile vicino alle app Apple: fogli dal basso, menu, trascinamenti, poche azioni in vista.
+Atleta pensato per il telefono, coach soprattutto per il computer. L'ordine degli `import` dei CSS conta: vedi le trappole in
+[DECISIONI.md](DECISIONI.md).

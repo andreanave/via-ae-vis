@@ -3,6 +3,7 @@ import { FileUp, MessageSquareText } from "lucide-react";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { formatDay } from "../../lib/format.js";
+import { useDesk } from "../../ui/desk/useDesk.js";
 import DietNotes from "./DietNotes.jsx";
 import MealDiary from "./MealDiary.jsx";
 import PlanSuggestions from "./PlanSuggestions.jsx";
@@ -77,6 +78,14 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
     try { await savePlanContent(plan.id, content); } catch { setError("Modifica non salvata. Controlla la connessione e riprova."); reload(); }
   };
   const activeNow = plans?.find(p => p.status === "active") || null;
+  // Sul computer c'è posto: il piano attivo si apre da solo.
+  const desk = useDesk() === "desk";
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!desk || opened.current || !activeNow) return;
+    opened.current = true;
+    setOpenId(activeNow.id);
+  }, [desk, activeNow]);
   const applyQuick = (plan, content, editNote) => run(async () => {
     const saved = await quickVersion({ plan, content, actorId, existing: plans || [], editNote, validFrom: todayIso() });
     setPending(null);
@@ -137,11 +146,15 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   }
 
   const open = plans?.find(p => p.id === openId);
+  // Su computer il piano sta a sinistra e intolleranze, integrazione e variazioni nella colonna accanto.
   return (
-    <div className="stack" style={{ gap: "1rem" }}>
+    <div className="np-layout">
+      <div className="stack np-side">
       <DietNotes athleteId={athleteId} actorId={actorId} readOnly={readOnly} onChange={setDiet} />
       {activeNow && <SupplementsEditor supplements={activeNow.content?.supplements || []} readOnly={readOnly || busy} onSave={saveSupplements} />}
       <MealDiary athleteId={athleteId} />
+      </div>
+      <div className="stack np-main">
       {!readOnly && (
         <div>
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={onFile} />
@@ -226,6 +239,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
             onEdit={readOnly ? null : open.status === "draft" ? edit(open) : open.status === "active" ? content => setPending({ planId: open.id, content }) : null} />
         </>
       )}
+      </div>
       <ChangeNoteSheet open={Boolean(noteFor)} onClose={() => setNoteFor(null)} refId={noteFor} what="dieta" readOnly={readOnly} />
     </div>
   );

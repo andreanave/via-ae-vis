@@ -13,12 +13,13 @@ export default function Band({ eyebrow, title, sub, back: asked, actions, flat, 
   const actor = useActor();
   const { pathname } = useLocation();
   const pro = actor.role === "professional" || actor.isMaster;
-  const back = asked || (pro && pathname !== "/" ? { to: "/", label: "Atleti" } : null);
-  const goBack = useBack(back?.to || "/");
+  const home = actor.isMaster ? { to: "/gestione", label: "Gestione" } : { to: "/", label: "Atleti" };
+  const back = asked || (pro && pathname !== home.to ? home : null);
+  const goBack = useBack(back?.to || "/", Boolean(back?.fromAnywhere));
   return (
     <header className={`hf-band${flat ? " flat" : ""}`}>
       {back && (
-        <Link to={back.to} className="hf-back" onClick={goBack}>
+        <Link to={back.to} className={`hf-back${asked ? "" : " auto"}`} onClick={goBack}>
           <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />{back.label}
         </Link>
       )}

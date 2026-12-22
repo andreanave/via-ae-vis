@@ -14,7 +14,7 @@ export default function ExportPage() {
   if (isProfessional) return <CoachExport actor={actor} />;
   return (
     <section className="hf-page export-page">
-      <Band back={{ to: "/", label: "Indietro" }} eyebrow="Impostazioni" title="Esporta i tuoi dati" />
+      <Band back={{ to: "/", label: "Indietro", fromAnywhere: true }} eyebrow="Impostazioni" title="Esporta i tuoi dati" />
       <div className="hf-cards">
         <ExportPanel mode="self" athleteIds={[actor.id]} label={actor.nickname || actor.fullName || "i-miei-dati"} me={actor.id} />
       </div>

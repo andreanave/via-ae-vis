@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowDown, ArrowUp, Archive, BookOpen, Check, ChevronRight, Copy, Dumbbell, FilePlus2, GripVertical, History, Link2, Link2Off, ListChecks,
-  MessageSquareText, NotebookPen, Pencil, Plus, Repeat, SlidersHorizontal, Trash2, TriangleAlert, X, Zap,
+  MessageSquareText, NotebookPen, Pencil, Plus, Repeat, SlidersHorizontal, Sparkles, Trash2, TriangleAlert, X, Zap,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
@@ -18,18 +18,20 @@ import ExercisePicker from "./ExercisePicker.jsx";
 import ExerciseSheet from "./ExerciseSheet.jsx";
 import GymSheet from "./GymSheet.jsx";
 import ProgramVersions from "./ProgramVersions.jsx";
-import MethodsSheet from "./MethodsSheet.jsx";
+import ProgramImportSheet from "./ProgramImportSheet.jsx";
+import { aiToolsStatus } from "../../lib/aiRead.js";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import ReplyAboutSheet from "../messages/ReplyAboutSheet.jsx";
 import { loadAthleteGym, loadGymMarks, loadGyms, setAthleteGym } from "./gymApi.js";
 import { gymStatus } from "../../lib/gyms.js";
 import Band from "../../ui/Band.jsx";
+import { useDesk } from "../../ui/desk/useDesk.js";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import SwipeRow from "../../ui/SwipeRow.jsx";
 import useReorder from "../../ui/useReorder.js";
 import { keepTogether } from "../../ui/text.js";
-import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
+import { confirmLeave, useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 
 const STATUS = { draft: "Bozza", active: "Attiva", archived: "Archiviata" };
@@ -109,7 +111,8 @@ export default function ProgramEditor({ embedded = false }) {
 
   useUnsavedGuard(!readOnly && state === "dirty", "la scheda");
   // Nota sul cambio di scheda solo se il coach usa i cambi di scheda (Nave 13/12: Rugge non li usa).
-  const [prefs, updatePrefs] = useCoachPrefs(actor.id);
+  const [prefs] = useCoachPrefs(actor.id);
+  const dock = useDesk() === "desk";
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
   const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
   const sIndex = draft ? Math.min(si, draft.sessions.length - 1) : 0;
@@ -167,6 +170,14 @@ export default function ProgramEditor({ embedded = false }) {
     const p = source ? cloneProgram(source) : newProgram(athleteId, actor.id);
     p.professional_id = actor.id;
     setOriginal(null); setDraft(p); setState("dirty"); setTab("program"); setMessage(""); setSi(0);
+  };
+  // Scheda letta da foto, PDF o testo (Nave 21/12): sempre una bozza nuova.
+  const [canImport, setCanImport] = useState(false);
+  useEffect(() => { if (!readOnly) aiToolsStatus().then(s => setCanImport(Boolean(s.program_ok))); }, [readOnly]);
+  const useImported = ({ name, sessions }) => {
+    startNew(null);
+    setDraft(d => ({ ...d, name, sessions }));
+    setSheet(null);
   };
   const discard = () => { if (original) { setDraft(structuredClone(original)); setState("idle"); } };
 
@@ -231,10 +242,11 @@ export default function ProgramEditor({ embedded = false }) {
   const programMenu = [
     programs?.length > 0 && { label: "Tutte le schede", hint: `${programs.length} per questo atleta`, icon: ListChecks, onSelect: () => setSheet("programs") },
     !readOnly && { label: "Nuova scheda", icon: FilePlus2, onSelect: () => startNew(null) },
+    !readOnly && canImport && { label: "Compila da foto o testo", hint: "Una scheda che hai già, letta con l'IA", icon: Sparkles, onSelect: () => setSheet("import") },
     !readOnly && original && { label: "Duplica scheda", hint: "Per il blocco successivo", icon: Copy, onSelect: () => startNew(original) },
     original && { label: "Storico modifiche", hint: "Cosa è cambiato e quando", icon: History, onSelect: () => setSheet("versions") },
     { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate("/esercizi") },
-    !readOnly && { label: "Metodiche che uso", hint: "Spegni quelle che non usi", icon: SlidersHorizontal, onSelect: () => setSheet("methods") },
+    !readOnly && { label: "Metodiche che uso", hint: "Spegnile, riscrivile o aggiungi le tue", icon: SlidersHorizontal, onSelect: async () => { if (await confirmLeave()) navigate("/metodo?sez=allenamento"); } },
     !readOnly && draft && "-",
     !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
     !readOnly && prefs.planChangesProgram && draft && draft.status === "active" && { label: "Nota per l'atleta sul cambio", hint: "La legge in cima all'allenamento", icon: MessageSquareText, onSelect: () => setSheet("change-note") },
@@ -249,6 +261,13 @@ export default function ProgramEditor({ embedded = false }) {
     return { slots, days: slots.length === week.length ? week : [], repeats: slots.length > draft.sessions.length };
   }, [draft]);
 
+  // Sul computer l'esercizio si modifica nella colonna accanto: si passa al successivo con un clic, senza chiudere.
+  const exerciseSheet = (
+    <ExerciseSheet key={editing || "none"} dock={dock} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
+      onChange={patch => updateExercises(list => list.map((e, k) => (k === editIndex ? { ...e, ...patch } : e)))}
+      onClose={() => setEditing(null)} onReplace={() => setPicker("replace")}
+      onDuplicate={() => { duplicateEx(editing); setEditing(null); }} onDelete={() => deleteEx(editing)} />
+  );
   const statusPill = draft && <span className={`status-chip ${draft.status || "draft"}`}>{STATUS[draft.status] || "Bozza"}</span>;
   const head = embedded ? (
     <div className="pe-head">
@@ -283,6 +302,7 @@ export default function ProgramEditor({ embedded = false }) {
         <div className="pe-empty">
           <p>Nessuna scheda per {athlete?.full_name || "questo atleta"}.</p>
           {!readOnly && <button type="button" className="btn" onClick={() => startNew(null)}><Plus size={18} strokeWidth={2} aria-hidden="true" />Crea la prima scheda</button>}
+          {!readOnly && canImport && <button type="button" className="btn secondary" onClick={() => setSheet("import")}><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" />Compila da foto o testo</button>}
         </div>
       )}
 
@@ -292,7 +312,7 @@ export default function ProgramEditor({ embedded = false }) {
           <p className="sr-only" aria-live="polite">{moved}</p>
 
           {/* Su computer due colonne (Nave 13/12: «troppo vuota»): impostazioni della scheda a sinistra, sedute ed esercizi a destra. */}
-          <div className="pe-layout">
+          <div className={`pe-layout${dock && editingEx && picker === null ? " docked" : ""}`}>
           <div className="pe-side">
           <ul className="ios-group">
             <li className="ios-row">
@@ -395,7 +415,7 @@ export default function ProgramEditor({ embedded = false }) {
 
               <ol className={`pe-list${reorder.dragging ? " sorting" : ""}`}>
                 {exList.map((ex, i) => (
-                  <li key={ex.id} {...reorder.itemProps(i)} className={`pe-item${links[i] ? " linked" : ""}${links[i + 1] ? " link-next" : ""}`}>
+                  <li key={ex.id} {...reorder.itemProps(i)} className={`pe-item${dock && ex.id === editing ? " on" : ""}${links[i] ? " linked" : ""}${links[i + 1] ? " link-next" : ""}`}>
                     <SwipeRow disabled={readOnly || reorder.dragging} actions={[
                       { label: "Duplica", icon: Copy, tone: "neutral", onSelect: () => duplicateEx(ex.id) },
                       { label: "Elimina", icon: Trash2, tone: "danger", onSelect: () => deleteEx(ex.id) },
@@ -431,6 +451,7 @@ export default function ProgramEditor({ embedded = false }) {
             </div>
           )}
           </div>
+          {dock && exerciseSheet}
           </div>
 
           {!readOnly && (state === "dirty" || state === "saving" || state === "error" || !original) && (
@@ -452,12 +473,8 @@ export default function ProgramEditor({ embedded = false }) {
       <ExercisePicker open={picker !== null} catalog={catalog} gym={gym && { name: gym.name, marks }} multi={picker === "add"} title={picker === "replace" ? "Cambia esercizio" : "Aggiungi esercizi"}
         onClose={() => setPicker(null)} onPick={(items, ss) => (picker === "replace" ? replaceWith(items) : addPicked(items, ss))} />
 
-      <ExerciseSheet key={editing || "none"} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
-        onChange={patch => updateExercises(list => list.map((e, k) => (k === editIndex ? { ...e, ...patch } : e)))}
-        onClose={() => setEditing(null)} onReplace={() => setPicker("replace")}
-        onDuplicate={() => { duplicateEx(editing); setEditing(null); }} onDelete={() => deleteEx(editing)}
-        hiddenApproaches={prefs.hiddenApproaches || []} defaultMode={prefs.defaultRepMode || "range"} />
-      <MethodsSheet open={sheet === "methods"} onClose={() => setSheet(null)} prefs={prefs} update={updatePrefs} />
+      {!dock && exerciseSheet}
+      <ProgramImportSheet open={sheet === "import"} onClose={() => setSheet(null)} catalog={catalog} athleteName={athlete?.full_name} bodyweightOf={bodyweightOf} onUse={useImported} />
 
       <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title="Note per l'atleta">
         <div className="ios-form">

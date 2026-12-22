@@ -5,8 +5,8 @@ import { FREE_NEURONS, KIND_LABEL, USD_PER_1000_NEURONS, freeLeft, usageByDay } 
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const dayText = d => new Date(`${d}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
-const TOOLS = [["meal_text", "Pasti a parole"], ["meal_photo", "Pasti da foto"], ["label", "Etichette"], ["recipe", "Ricette"]];
-const LIMITS = [["per_athlete_daily", "Pasti al giorno per persona", 50], ["tools_daily", "Etichette e ricette al giorno per persona", 200], ["global_daily", "Letture al giorno in tutto", 5000]];
+const TOOLS = [["meal_text", "Pasti a parole"], ["meal_photo", "Pasti da foto"], ["label", "Etichette"], ["recipe", "Ricette"], ["program", "Schede"], ["ask", "Domande"], ["voice", "Vocali"], ["summary", "Riassunti"]];
+const LIMITS = [["per_athlete_daily", "Pasti al giorno per persona", 50], ["tools_daily", "Altre letture e domande al giorno per persona", 200], ["global_daily", "Letture al giorno in tutto", 5000]];
 
 // IA (Nave 13/12): interruttore generale, limiti, consumi degli ultimi 14 giorni e chi può usarla.
 // Solo conteggi ed esiti: nessun testo, foto o risposta del modello viene salvato.
@@ -48,7 +48,8 @@ export default function AiPanel({ data }) {
   };
   const add = async () => {
     if (!adding) return;
-    const { error: e } = await supabase.from("ai_access").insert({ athlete_id: adding, meal_text: true, meal_photo: true, label: true, recipe: true });
+    const pro = (data?.people || []).find(p => p.id === adding)?.role === "professional";
+    const { error: e } = await supabase.from("ai_access").insert({ athlete_id: adding, meal_text: true, meal_photo: true, label: true, recipe: true, voice: true, program: pro, ask: pro, summary: pro });
     setAdding("");
     if (e) setError("Non sono riuscito ad aggiungere la persona."); else load();
   };
@@ -60,36 +61,41 @@ export default function AiPanel({ data }) {
 
   const listed = new Set(access.map(r => r.user_id));
   const others = (data?.people || []).filter(p => !listed.has(p.id)).sort((a, b) => (a.full_name || "").localeCompare(b.full_name || ""));
+  // Fornitore dell'ultima lettura. I neuroni sono l'unità di Cloudflare: con un altro fornitore contano i token.
+  const used = days.find(d => d.provider)?.provider || "";
+  const cloudflare = !used || /^(cloudflare|mock)/.test(used);
   const over = Math.max(0, (todayRow?.neurons || 0) - FREE_NEURONS);
 
   return (
-    <div className="stack ai-panel">
+    <div className="gx-ai ai-panel">
       {error && <div className="notice error" role="alert">{error}</div>}
 
-      <section className="stack" aria-labelledby="ai-today">
+      <section className="gx-panel stack" aria-labelledby="ai-today">
         <div className="section-head">
-          <h2 id="ai-today" className="eyebrow">Oggi</h2>
+          <h2 id="ai-today" className="gx-h">Oggi</h2>
           <button type="button" className="btn ghost sm" onClick={load} disabled={busy}>
             <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />{busy ? "Aggiorno…" : "Aggiorna"}
           </button>
         </div>
         <div className="ai-stats">
           <div className="ai-stat"><strong className="num">{todayRow?.total || 0}</strong><span className="muted">letture{config ? ` su ${config.global_daily}` : ""}</span></div>
-          <div className="ai-stat"><strong className="num">{(free.used || 0).toLocaleString("it-IT")}</strong><span className="muted">neuroni su {FREE_NEURONS.toLocaleString("it-IT")}</span></div>
-          <div className="ai-stat"><strong className="num">≈ {free.left}</strong><span className="muted">ancora gratis (≈ {free.avg} neuroni l'una)</span></div>
+          {!cloudflare && <div className="ai-stat"><strong className="num">{((todayRow?.tokensIn || 0) + (todayRow?.tokensOut || 0)).toLocaleString("it-IT")}</strong><span className="muted">token oggi</span></div>}
+          {cloudflare && <><div className="ai-stat"><strong className="num">{(free.used || 0).toLocaleString("it-IT")}</strong><span className="muted">neuroni su {FREE_NEURONS.toLocaleString("it-IT")}</span></div>
+          <div className="ai-stat"><strong className="num">≈ {free.left}</strong><span className="muted">ancora gratis (≈ {free.avg} neuroni l'una)</span></div></>}
         </div>
-        <div className="ai-meter" role="meter" aria-label="Quota gratuita usata oggi" aria-valuemin={0} aria-valuemax={FREE_NEURONS} aria-valuenow={free.used}>
+        {cloudflare && <div className="ai-meter" role="meter" aria-label="Quota gratuita usata oggi" aria-valuemin={0} aria-valuemax={FREE_NEURONS} aria-valuenow={free.used}>
           <span style={{ width: `${Math.min(100, (free.used / FREE_NEURONS) * 100)}%` }} />
-        </div>
-        <p className="muted hint" style={{ margin: 0 }}>
+        </div>}
+        {used && <p className="muted hint" style={{ margin: 0 }}>Fornitore in uso: {used.replace(":", " · ")}</p>}
+        {cloudflare && <p className="muted hint" style={{ margin: 0 }}>
           Stima dai token: Cloudflare azzera la quota gratuita all'1:00 di notte.
           {over > 0 ? ` Oggi oltre la quota: circa ${((over / 1000) * USD_PER_1000_NEURONS).toFixed(3)} $ se il piano fosse a pagamento.` : " Sul piano gratuito, oltre la quota le letture si fermano e l'app propone di scrivere a mano."}
-        </p>
+        </p>}
       </section>
 
       {config && (
-        <section className="stack" aria-labelledby="ai-settings">
-          <h2 id="ai-settings" className="eyebrow">Impostazioni</h2>
+        <section className="gx-panel stack" aria-labelledby="ai-settings">
+          <h2 id="ai-settings" className="gx-h">Impostazioni</h2>
           <div className="ios-group">
             <label className="ios-row">
               <span className="ios-label">IA accesa<small className="muted">Interruttore generale per tutti</small></span>
@@ -111,8 +117,8 @@ export default function AiPanel({ data }) {
         </section>
       )}
 
-      <section className="stack" aria-labelledby="ai-days">
-        <h2 id="ai-days" className="eyebrow">Ultimi 14 giorni</h2>
+      <section className="gx-panel stack" aria-labelledby="ai-days">
+        <h2 id="ai-days" className="gx-h">Ultimi 14 giorni</h2>
         {days.length === 0 ? <p className="muted">Nessuna lettura con l'IA negli ultimi 14 giorni.</p> : (
           <div className="table-scroll">
             <table className="conn-table ai-table">
@@ -134,8 +140,8 @@ export default function AiPanel({ data }) {
         )}
       </section>
 
-      <section className="stack" aria-labelledby="ai-people">
-        <h2 id="ai-people" className="eyebrow">Chi può usarla</h2>
+      <section className="gx-panel stack" aria-labelledby="ai-people">
+        <h2 id="ai-people" className="gx-h">Chi può usarla</h2>
         {access.length === 0 ? <p className="muted">Nessuno: aggiungi una persona qui sotto.</p> : (
           <div className="table-scroll">
             <table className="conn-table ai-table">
@@ -164,7 +170,7 @@ export default function AiPanel({ data }) {
           </select>
           <button type="button" className="btn secondary" onClick={add} disabled={!adding}>Aggiungi</button>
         </div>
-        <p className="muted hint" style={{ margin: 0 }}>Prima degli atleti veri: consenso e informativa (al fornitore vanno solo foto e testo del pasto, dell'etichetta o della ricetta).</p>
+        <p className="muted hint" style={{ margin: 0 }}>Chi si registra entra già attivo. Vocali e riassunti partono solo se l'atleta ha dato il consenso nella sua app. Prima degli atleti veri serve anche l'informativa.</p>
       </section>
     </div>
   );

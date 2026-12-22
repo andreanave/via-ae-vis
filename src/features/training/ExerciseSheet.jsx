@@ -4,7 +4,9 @@ import { rirForSet, rirParts } from "../../lib/trainingRotation.js";
 import { ChevronDown, ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
-import { APPROACHES, REST_PRESETS, applyRows, exerciseRows, restLabel } from "../../lib/programEdit.js";
+import { APPROACHES, approachNames } from "../../lib/trainingMethods.js";
+import { usePractice } from "../../lib/practice.js";
+import { applyRows, exerciseRows, restLabel } from "../../lib/programEdit.js";
 
 const RANGE = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/;
 // Ripetizioni come minimo e massimo; restano salvate come "6-8" (o "10" se uguali).
@@ -47,11 +49,13 @@ export const joinRir = cells => {
 };
 const numIn = t => (String(t || "").match(/\d+/) || [""])[0];
 
-function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode, hiddenApproaches = [], defaultMode = "range" }) {
+function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode }) {
+  const { training } = usePractice();
+  const approaches = approachNames();
   const reps = String(row.reps || "");
   // Nave 14/12: scegliere l'approccio cambiava i campi della riga (Isometrica → secondi, Serie target → RM) e la riga
   // sembrava svuotarsi. Ora l'approccio non tocca mai la riga: il modo si cambia solo dal menu «Ripetizioni».
-  const mode = askedMode || repMode(reps) || defaultMode;
+  const mode = askedMode || repMode(reps) || training.repMode;
   // Minimo e massimo si scrivono uno alla volta (Nave 14/12): finché si scrive non si corregge niente, altrimenti
   // il primo «1» di «12» nel massimo diventava più piccolo del minimo e lo sovrascriveva. Si sistemano solo all'uscita.
   const [edit, setEdit] = useState(null);
@@ -90,7 +94,7 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode,
           <label className="ios-label" htmlFor={`${id}-appr`}>Approccio della riga</label>
           <select id={`${id}-appr`} className="ios-select" disabled={readOnly} value={row.approach || ""} onChange={e => onChange({ approach: e.target.value })}>
             <option value="">Come la prima riga</option>
-            {APPROACHES.filter(a => a === row.approach || !hiddenApproaches.includes(a)).map(a => <option key={a} value={a}>{a}</option>)}
+            {[...approaches, ...(row.approach && !approaches.includes(row.approach) ? [row.approach] : [])].map(a => <option key={a} value={a}>{a}</option>)}
           </select>
           <ChevronDown size={16} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
         </li>
@@ -181,11 +185,15 @@ function RowFields({ row, k, multi, readOnly, onChange, mode: askedMode, onMode,
 
 // Pannello "Modifica esercizio" del creatore di schede: righe raggruppate come nelle Impostazioni di iPhone.
 // Le modifiche valgono subito sulla bozza; "Fatto" chiude.
-export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace, hiddenApproaches = [], defaultMode = "range" }) {
+export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, onChange, onClose, onDuplicate, onDelete, onReplace, dock = false }) {
+  const { training } = usePractice();
   const [modes, setModes] = useState({}); // modo scelto per riga, finché il numero non è scritto
   const [otherApproach, setOtherApproach] = useState(false);
   if (!ex) return null;
   const set = patch => onChange(patch);
+  // Le metodiche del coach; quella già scelta resta nel menu anche se poi l'ha spenta.
+  const active = approachNames();
+  const approaches = APPROACHES.includes(ex.load) && !active.includes(ex.load) ? [...active, ex.load] : active;
 
   // Più righe di serie per lo stesso esercizio (6/12), ciascuna con serie, ripetizioni, RIR e TUT propri.
   const rows = exerciseRows(ex);
@@ -196,7 +204,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
   const rm = rmMethod(ex);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Modifica esercizio" wide>
+    <Sheet open={open} onClose={onClose} title="Modifica esercizio" wide dock={dock}>
       <div className="ios-form">
         <ul className="ios-group">
           <li>
@@ -238,10 +246,10 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
           <li className="ios-row">
             <label className="ios-label" htmlFor="ex-approach">Approccio</label>
             <select id="ex-approach" className="ios-select" disabled={readOnly}
-              value={APPROACHES.includes(ex.load) ? ex.load : ex.load || otherApproach ? "__altro" : ""}
+              value={approaches.includes(ex.load) ? ex.load : ex.load || otherApproach ? "__altro" : ""}
               onChange={e => {
                 const v = e.target.value; setOtherApproach(v === "__altro");
-                const patch = { load: v === "__altro" ? (APPROACHES.includes(ex.load) ? "" : ex.load || "") : v };
+                const patch = { load: v === "__altro" ? (approaches.includes(ex.load) ? "" : ex.load || "") : v };
                 // Serie target porta con sé le ripetizioni in RM (Nave 19/12): il numero già scritto resta, diventa «N RM».
                 if (v === "Serie target") {
                   const next = rows.map(r => (repMode(r.reps) === "rm" ? r : { ...r, reps: numIn(r.reps) ? `${numIn(r.reps)} RM` : "" }));
@@ -252,23 +260,23 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
               }}>
               <option value="">Nessuno</option>
               {/* Metodiche spente dal coach (Nave 19/12): non compaiono, tranne quella già scelta. */}
-              {APPROACHES.filter(a => a === ex.load || !hiddenApproaches.includes(a)).map(a => <option key={a} value={a}>{a}</option>)}
+              {approaches.map(a => <option key={a} value={a}>{a}</option>)}
               <option value="__altro">Altro…</option>
             </select>
             <ChevronDown size={16} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
           </li>
-          {(otherApproach || (ex.load && !APPROACHES.includes(ex.load))) && (
+          {(otherApproach || (ex.load && !approaches.includes(ex.load))) && (
             <li className="ios-row">
               <label className="ios-label" htmlFor="ex-load">Altro</label>
               <input id="ex-load" className="ios-input" placeholder="Scrivi un approccio" readOnly={readOnly}
-                value={APPROACHES.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
+                value={approaches.includes(ex.load) ? "" : ex.load || ""} onChange={e => set({ load: e.target.value })} />
             </li>
           )}
         </ul>
         {rm && (
           <p className="ios-foot">
             Serie target: stesso carico in tutte le serie, ognuna a cedimento; l'atleta non riceve avvisi sulle ripetizioni
-            e l'app propone di salire quando nella prima serie fa {rm.rm ? rm.rm + 5 : "RM + 5"} ripetizioni. Scrivi per esempio «Serie target: 3 @ 15 RM».
+            e l'app propone di salire quando nella prima serie fa {rm.rm ? rm.rm + training.rmBonus : `RM + ${training.rmBonus}`} ripetizioni. Scrivi per esempio «Serie target: 3 @ 15 RM».
           </p>
         )}
 
@@ -287,7 +295,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             )}
             <ul className="ios-group">
               <RowFields row={row} k={k} multi={multi} readOnly={readOnly} onChange={patch => editRow(k, patch)}
-                mode={modes[k]} onMode={v => setModes(x => ({ ...x, [k]: v }))} hiddenApproaches={hiddenApproaches} defaultMode={defaultMode} />
+                mode={modes[k]} onMode={v => setModes(x => ({ ...x, [k]: v }))} />
             </ul>
           </div>
         ))}
@@ -300,7 +308,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
         <h3 className="ios-header">Recupero{ex.rest_seconds !== "" && ex.rest_seconds != null ? ` · ${restLabel(ex.rest_seconds)}` : ""}</h3>
         {/* Una riga sola in minuti:secondi (Nave 10/12); il valore esatto resta nel campo Secondi. */}
         <div className="seg ex-rest-seg" role="group" aria-label="Recupero">
-          {REST_PRESETS.map(s => (
+          {training.restPresets.map(s => (
             <button key={s} type="button" className="seg-btn num" aria-pressed={Number(ex.rest_seconds) === s} aria-selected={Number(ex.rest_seconds) === s}
               aria-label={restLabel(s)} disabled={readOnly} onClick={() => set({ rest_seconds: s })}>{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`}</button>
           ))}

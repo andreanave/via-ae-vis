@@ -1,0 +1,55 @@
+import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarRange, Dumbbell, FileSpreadsheet, History, LayoutDashboard, Library, ListChecks, Megaphone, MessageCircle, ReceiptEuro, SlidersHorizontal, Sparkles, UserPlus, Users, UsersRound } from "lucide-react";
+
+// Voci della console, divise per lavoro da fare. count: quale contatore mostrare ("chat" | "notifiche").
+// tab: nel telefono la voce sta anche nella barra in basso.
+export const COACH_NAV = [
+  { label: "Lavoro", items: [
+    { to: "/", label: "Atleti", icon: Users, end: true, tab: true, words: "home elenco oggi" },
+    { to: "/agenda", label: "Agenda", icon: CalendarDays, tab: true, words: "appuntamenti attività promemoria calendario" },
+    { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange, tab: true, words: "griglia solleciti indietro" },
+    { to: "/riepilogo", label: "Riepilogo", icon: ListChecks, words: "variazioni fuori piano" },
+    { to: "/quote", label: "Quote", icon: ReceiptEuro, words: "pagamenti scadenze soldi abbonamenti" },
+    { to: "/chiedi", label: "Chiedi ai dati", icon: Sparkles, words: "ia cerca confronta domanda" },
+  ] },
+  { label: "Messaggi", items: [
+    { to: "/messaggi", label: "Chat", icon: MessageCircle, count: "chat", tab: true, words: "messaggi conversazioni" },
+    { to: "/comunicati", label: "Comunicati", icon: Megaphone, words: "avviso a tutti gruppi" },
+    { to: "/community", label: "Community", icon: UsersRound, words: "bacheca sondaggi risultati" },
+  ] },
+  { label: "Archivio", items: [
+    { to: "/esercizi", label: "Esercizi", icon: Dumbbell, words: "catalogo palestra video" },
+    { to: "/catalogo", label: "Alimenti", icon: Apple, words: "catalogo cibo macro" },
+    { to: "/ricettario", label: "Ricette", icon: BookOpen, words: "ricettario" },
+    { to: "/esporta", label: "Esporta", icon: FileSpreadsheet, words: "excel dati" },
+  ] },
+  { label: "Studio", items: [
+    { to: "/metodo", label: "Il mio metodo", icon: SlidersHorizontal, words: "colori aspetto allenamento alimentazione impostazioni" },
+  ] },
+];
+
+// Super amministratore: gestisce la piattaforma e non segue atleti (Nave 5/12), quindi ha solo il suo menu.
+// Le schermate del coach le apre con «Vedi come».
+export const MASTER_NAV = [
+  { label: "Gestione", items: [
+    { to: "/gestione", label: "Panoramica", icon: LayoutDashboard, end: true, tab: true, words: "home inizio da sistemare numeri" },
+    { to: "/gestione/persone", label: "Persone", icon: Users, tab: true, words: "atleti coach account ruoli sospendi" },
+    { to: "/gestione/inviti", label: "Inviti", icon: UserPlus, tab: true, words: "invita avvio questionario nuovo" },
+    { to: "/gestione/quote", label: "Quote", icon: ReceiptEuro, tab: true, words: "pagamenti scadenze soldi abbonamenti" },
+    { to: "/gestione/studi", label: "Studi", icon: Building2, words: "palestre marchi loghi colori" },
+  ] },
+  { label: "Piattaforma", items: [
+    { to: "/gestione/contenuti", label: "Contenuti", icon: Library, words: "alimenti esercizi ricette palestre catalogo" },
+    { to: "/gestione/ia", label: "IA", icon: Sparkles, words: "intelligenza artificiale limiti consumi" },
+    { to: "/gestione/avvisi", label: "Avvisi", icon: BellRing, words: "comunicazione a tutti manutenzione" },
+  ] },
+  { label: "Sistema", items: [
+    { to: "/gestione/sistema", label: "Stato", icon: Activity, words: "collegamenti telegram push spazio lavori programmati" },
+    { to: "/gestione/registro", label: "Registro", icon: History, words: "storico operazioni" },
+  ] },
+];
+
+export const proNavFor = ({ isMaster = false, viewAs = null } = {}) => (isMaster && !viewAs ? MASTER_NAV : COACH_NAV);
+
+export const flatNav = groups => groups.flatMap(g => g.items);
+// Schermate principali: solo qui, sul telefono, c'è la barra in basso (nella scheda di un atleta e nelle chat no).
+export const isProRoot = (groups, pathname) => pathname === "/notifiche" || flatNav(groups).some(i => i.to === pathname);

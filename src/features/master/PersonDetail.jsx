@@ -1,0 +1,257 @@
+import { useState } from "react";
+import { ArrowRightLeft, ChevronRight, Eye, FlaskConical, KeyRound, Link2Off, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, Trash2, UserCog } from "lucide-react";
+import { MODULE_LABELS, appUrl, formatDay } from "../../lib/format.js";
+import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
+import Menu from "../../ui/Menu.jsx";
+import PracticeBlock from "./PracticeBlock.jsx";
+import SetupSteps from "./SetupSteps.jsx";
+import { Confirm, CopyButton, Facts, Notice, Pill, nameMap, useAction } from "./parts.jsx";
+import { createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, setModules, setRole, signOutPerson, suspendPerson } from "./masterApi.js";
+
+const MODULES = Object.keys(MODULE_LABELS);
+const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
+const day = iso => (iso ? formatDay(String(iso).slice(0, 10)) : "");
+export const passwordHelp = () => `Per scegliere una nuova password apri ${appUrl()}, tocca «Ho dimenticato la password» e scrivi la tua e-mail: ti arriva un link per impostarla. Se non lo vedi, guarda nello spam.`;
+
+// Scheda di una persona nella Gestione: prima quello che serve per aiutarla, poi con chi lavora, infine l'account.
+export default function PersonDetail({ person, data, selfId, onOpen, onAssist, onChanged, onGo, onClose }) {
+  const { busy, notice, setNotice, run } = useAction(onChanged);
+  const [confirm, setConfirm] = useState(null); // { text, yes, danger, fn, ok }
+  const [form, setForm] = useState(null); // "suspend" | "password" | "add" | { move: linkId }
+  const names = nameMap(data.people);
+  const l = linksOf(person.id, data.links);
+  const isAthlete = person.role === "athlete";
+  const self = person.id === selfId;
+  const call = person.nickname || person.full_name || "questa persona";
+
+  const act = async (fn, ok) => { setConfirm(null); const out = await run(fn, ok); if (out !== undefined) setForm(null); return out; };
+  const ask = c => { setNotice(null); setForm(null); setConfirm(c); };
+  const openForm = f => { setNotice(null); setConfirm(null); setForm(f); };
+  const other = isAthlete ? "professional" : "athlete";
+  const connections = connectionRows(data.connections[person.id]);
+  const demo = l.asCoach.map(x => data.people.find(p => p.id === x.athlete_id)).find(p => p?.is_demo);
+
+  const menu = [
+    { label: "Aiuta con la password", icon: KeyRound, onSelect: () => openForm("password") },
+    { label: "Esci da tutti i dispositivi", icon: LogOut, onSelect: () => ask({ yes: "Fai uscire", text: `${call} dovrà rientrare con e-mail e password su ogni telefono e computer.`, fn: () => signOutPerson(person.id), ok: "Uscita fatta da tutti i dispositivi." }) },
+    !person.is_demo && { label: `Rendi ${ROLE_LABEL[other].toLowerCase()}`, icon: UserCog, onSelect: () => ask({
+      yes: `Rendi ${ROLE_LABEL[other].toLowerCase()}`,
+      text: other === "professional" ? `${call} potrà invitare atleti e scrivere schede e diete.` : `${call} non potrà più gestire atleti. I rapporti aperti come coach restano finché non li chiudi.`,
+      fn: () => setRole(person.id, other), ok: `Ora è ${ROLE_LABEL[other].toLowerCase()}.` }) },
+    "-",
+    person.suspended_at
+      ? { label: "Riattiva l'account", icon: PlayCircle, onSelect: () => act(() => suspendPerson(person.id, false), "Account riattivato: può di nuovo entrare.") }
+      : { label: "Sospendi l'account", icon: PauseCircle, danger: true, onSelect: () => openForm("suspend") },
+  ];
+
+  return (
+    <div className="gx-detail">
+      <div className="gx-top">
+        <button type="button" className="btn" onClick={() => onAssist(person)}><Eye size={18} strokeWidth={1.5} aria-hidden="true" />Vedi l'app come {call}</button>
+        {!self && !person.is_master && <Menu label={`Altre azioni per ${call}`} items={menu} buttonClass="btn secondary">Azioni</Menu>}
+      </div>
+      <Notice notice={notice} />
+      {person.suspended_at && !confirm && (
+        <div className="notice warning gx-confirm">
+          <div>Account sospeso il {day(person.suspended_at)}. {call} non può entrare e non riceve notifiche; i dati restano.</div>
+          <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => act(() => suspendPerson(person.id, false), "Account riattivato: può di nuovo entrare.")}>Riattiva</button></div>
+        </div>
+      )}
+      {confirm && <Confirm yes={confirm.yes} busy={busy} danger={confirm.danger} onYes={() => act(confirm.fn, confirm.ok)} onNo={() => setConfirm(null)}>{confirm.text}</Confirm>}
+      {form === "suspend" && <SuspendForm call={call} busy={busy} onCancel={() => setForm(null)} onSave={reason => act(() => suspendPerson(person.id, true, reason), "Account sospeso.")} />}
+      {form === "password" && (
+        <div className="gx-box">
+          <p>Manda questo messaggio a {call}: la password può cambiarla solo chi legge quella e-mail.</p>
+          <blockquote>{passwordHelp()}</blockquote>
+          <div className="actions"><CopyButton text={passwordHelp()} className="btn sm">Copia il messaggio</CopyButton><button type="button" className="btn ghost sm" onClick={() => setForm(null)}>Chiudi</button></div>
+        </div>
+      )}
+
+      <Facts rows={[
+        { label: "Ruolo", value: `${ROLE_LABEL[person.role]}${person.is_master ? ", super amministratore" : ""}${person.is_demo ? ", di prova" : ""}` },
+        !person.is_demo && { label: "E-mail", value: person.email || "Non disponibile" },
+        !person.is_demo && { label: "Ultima volta nell'app", value: since(seenAt(person)), tone: seenAt(person) ? undefined : "idle" },
+        isAthlete && person.active_days_14 !== undefined && { label: "Giorni attivi", value: `${person.active_days_14} negli ultimi 14` },
+        isAthlete && person.last_workout && { label: "Ultimo allenamento", value: day(person.last_workout) },
+        isAthlete && person.last_checkin && { label: "Ultimo check-in", value: day(person.last_checkin) },
+        isAthlete && person.last_meal && { label: "Ultimo pasto segnato", value: day(person.last_meal) },
+        person.created_at && { label: "Iscrizione", value: day(person.created_at) },
+      ]} />
+
+      {isAthlete && l.asAthlete.map(link => (
+        <AthleteLink key={link.id} link={link} person={person} data={data} names={names} busy={busy} moving={form?.move === link.id}
+          onOpen={onOpen} onGo={onGo} run={act} ask={ask} setNotice={setNotice} onMove={() => openForm({ move: link.id })} onCancel={() => setForm(null)} />
+      ))}
+      {isAthlete && !person.is_demo && (form === "add"
+        ? <AddCoach person={person} data={data} taken={l.asAthlete.map(x => x.professional_id)} busy={busy} onCancel={() => setForm(null)}
+            onSave={(coach, mods) => act(() => linkAthlete(person.id, coach, mods, studiosOf(coach, data.members)[0]?.studio_id || null), `Ora è seguito da ${names[coach]}.`)} />
+        : <button type="button" className="btn secondary sm gx-start" onClick={() => openForm("add")}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />{l.asAthlete.length ? "Aggiungi un altro coach" : "Collega a un coach"}</button>)}
+
+      {!isAthlete && (
+        <>
+          <h3>Atleti seguiti <span className="muted num">{l.asCoach.length}</span></h3>
+          {l.asCoach.length === 0 ? <p className="muted">Ancora nessun atleta.</p> : (
+            <ul className="gx-list">
+              {l.asCoach.map(link => {
+                const a = data.people.find(p => p.id === link.athlete_id);
+                return (
+                  <li key={link.id}>
+                    <button type="button" className="gx-row" onClick={() => onOpen(link.athlete_id)}>
+                      <span>{names[link.athlete_id] || "Senza nome"}<small>{[a?.is_demo && "Atleta di prova", link.pause_state && PAUSE_LABEL[link.pause_state], link.modules.map(m => MODULE_LABELS[m]).join(", ")].filter(Boolean).join(" · ")}</small></span>
+                      <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!person.is_master && (demo ? (
+            <button type="button" className="btn ghost sm gx-start" disabled={busy} onClick={() => ask({ yes: "Elimina", danger: true, text: `Eliminare l'atleta di prova di ${call}? Spariscono i suoi dati finti; gli atleti veri non cambiano.`, fn: () => removeDemo(demo.id), ok: "Atleta di prova eliminato." })}>
+              <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Elimina l'atleta di prova
+            </button>
+          ) : (
+            <button type="button" className="btn secondary sm gx-start" disabled={busy} onClick={() => act(() => createDemo(person.id), `Creato: ${call} ora ha un atleta finto con scheda, dieta e check-in per provare l'app.`)}>
+              <FlaskConical size={16} strokeWidth={1.75} aria-hidden="true" />Crea un atleta di prova
+            </button>
+          ))}
+          <h3>Strumenti</h3>
+          <Facts rows={[
+            { label: "Studi", value: studiosOf(person.id, data.members).map(m => { const s = data.studios.find(x => x.id === m.studio_id); return s && `${s.brand_name || s.name}${m.role === "owner" ? " (titolare)" : ""}`; }).filter(Boolean).join(", ") || "Nessuno" },
+            ...coachFacts(person.id, data.links, data.x),
+          ]} />
+          <PracticeBlock studioId={studiosOf(person.id, data.members)[0]?.studio_id || null} coachId={person.id} />
+        </>
+      )}
+
+      {l.ended.length > 0 && (
+        <details className="gx-more">
+          <summary>Rapporti chiusi ({l.ended.length})</summary>
+          <ul className="gx-list">
+            {l.ended.map(v => (
+              <li key={v.id} className="gx-row still">
+                <span>{isAthlete ? names[v.professional_id] : names[v.athlete_id]}<small>{v.ended_at ? `Chiuso ${day(v.ended_at)}` : "Chiuso"}</small></span>
+                <button type="button" className="btn ghost sm" disabled={busy} onClick={() => act(() => linkAthlete(v.athlete_id, v.professional_id, v.modules, v.studio_id), "Rapporto riattivato.")}>
+                  <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />Riattiva
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {!person.is_demo && (
+        <details className="gx-more">
+          <summary>Notifiche e collegamenti</summary>
+          <ul className="gx-list">
+            {connections.length === 0 && <li className="muted">Stato non disponibile.</li>}
+            {connections.map(r => <li key={r.key} className="gx-row still"><span>{r.label}<small>{r.detail}</small></span><Pill tone={r.state}>{STATE_LABEL[r.state]}</Pill></li>)}
+          </ul>
+        </details>
+      )}
+      <NameForm person={person} busy={busy} onSave={name => act(() => renamePerson(person.id, name), "Nome aggiornato.")} />
+      {onClose && <button type="button" className="btn ghost gx-phone-close" onClick={onClose}>Chiudi la scheda</button>}
+    </div>
+  );
+}
+
+// Il rapporto con un coach: avvio, moduli, dieta e scheda, quota aperta.
+function AthleteLink({ link, person, data, names, busy, moving, onOpen, onGo, run, ask, setNotice, onMove, onCancel }) {
+  const coach = names[link.professional_id] || "Senza nome";
+  const setup = setupProgress(link, person, data.x);
+  const telegram = data.groups.find(g => g.care_link_id === link.id);
+  const studio = data.studios.find(s => s.id === link.studio_id);
+  const fee = data.fees.filter(f => f.care_link_id === link.id && !f.paid_on).sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
+  const coaches = data.people.filter(p => p.role === "professional" && !p.is_master && !p.suspended_at && p.id !== link.professional_id);
+  const toggle = m => {
+    const next = MODULES.filter(v => (v === m ? !link.modules.includes(v) : link.modules.includes(v)));
+    if (!next.length) { setNotice({ tone: "warning", text: "Serve almeno un'area. Per smettere di seguire l'atleta chiudi il rapporto." }); return; }
+    run(() => setModules(link.id, next), "Aree aggiornate.");
+  };
+  return (
+    <section className="gx-link">
+      <div className="gx-link-head">
+        <button type="button" className="gx-link-name" onClick={() => onOpen(link.professional_id)}>
+          <span>Seguito da <strong>{coach}</strong><small>Da {day(link.started_at)}{studio ? `, ${studio.brand_name || studio.name}` : ""}</small></span>
+          <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        {!person.is_demo && (
+          <Menu label={`Azioni sul rapporto con ${coach}`} items={[
+            { label: "Passa a un altro coach", icon: ArrowRightLeft, onSelect: onMove },
+            "-",
+            { label: "Chiudi il rapporto", icon: Link2Off, danger: true, onSelect: () => ask({ yes: "Chiudi il rapporto", danger: true,
+              text: `${coach} non vedrà più i dati di ${names[person.id]}. Lo storico resta e il rapporto si può riattivare.`, fn: () => endLink(link.id), ok: "Rapporto chiuso." }) },
+          ]} />
+        )}
+      </div>
+      {moving && (
+        <div className="gx-box">
+          <label className="field"><span>Nuovo coach</span>
+            <select className="input" defaultValue="" onChange={e => {
+              const to = e.target.value;
+              if (to) ask({ yes: "Passa l'atleta", text: `${names[person.id]} passa da ${coach} a ${names[to]}, con le stesse aree. La chat di prima resta a ${coach}; con ${names[to]} ne inizia una nuova.`,
+                fn: () => moveLink(link.id, to), ok: `Ora è seguito da ${names[to]}.` });
+            }}>
+              <option value="">Scegli…</option>
+              {coaches.map(c => <option key={c.id} value={c.id}>{c.full_name || "Senza nome"}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn ghost sm" onClick={onCancel}>Annulla</button>
+        </div>
+      )}
+      {setup.next && <div className="gx-setup"><SetupSteps progress={setup} /><p>{setup.waiting}.</p></div>}
+      <div className="gx-chips" role="group" aria-label="Aree seguite">
+        {MODULES.map(m => <button key={m} type="button" className="chip" aria-pressed={link.modules.includes(m)} disabled={busy} onClick={() => toggle(m)}>{MODULE_LABELS[m]}</button>)}
+      </div>
+      <Facts rows={[
+        ...athleteFacts(link, data.x).filter(f => f.key !== "setup" || !setup.next),
+        { label: "Gruppo Telegram", value: telegram?.linked_at ? telegram.title || "Collegato" : "Nessuno" },
+        !person.is_demo && { label: "Quota", tone: fee && feeState(fee) === "late" ? "bad" : undefined,
+          value: <button type="button" className="gx-inline" onClick={() => onGo("quote", { item: fee ? fee.id : `nuova-${link.id}` })}>{fee ? `${euro(fee.amount_cents)}, ${feeWhen(fee).toLowerCase()}` : "Segna una quota"}</button> },
+      ]} />
+    </section>
+  );
+}
+
+function SuspendForm({ call, busy, onSave, onCancel }) {
+  const [reason, setReason] = useState("");
+  return (
+    <form className="gx-box" onSubmit={e => { e.preventDefault(); onSave(reason.trim()); }}>
+      <p>{call} esce subito da tutti i dispositivi, non può rientrare e non riceve notifiche. I dati restano e puoi riattivare quando vuoi.</p>
+      <label className="field"><span>Motivo (lo vedi solo tu, nel registro)</span>
+        <input className="input" value={reason} maxLength={200} onChange={e => setReason(e.target.value)} autoFocus />
+      </label>
+      <div className="actions"><button className="btn sm gx-danger" disabled={busy}>{busy ? "Attendi…" : "Sospendi"}</button><button type="button" className="btn ghost sm" onClick={onCancel}>Annulla</button></div>
+    </form>
+  );
+}
+
+function AddCoach({ data, taken, busy, onSave, onCancel }) {
+  const [coach, setCoach] = useState("");
+  const [mods, setMods] = useState(["training", "checkin"]);
+  const list = data.people.filter(p => p.role === "professional" && !p.is_master && !p.suspended_at && !taken.includes(p.id));
+  return (
+    <form className="gx-box" onSubmit={e => { e.preventDefault(); onSave(coach, MODULES.filter(m => mods.includes(m))); }}>
+      <label className="field"><span>Coach</span>
+        <select className="input" value={coach} onChange={e => setCoach(e.target.value)}>
+          <option value="">Scegli…</option>
+          {list.map(c => <option key={c.id} value={c.id}>{c.full_name || "Senza nome"}</option>)}
+        </select>
+      </label>
+      <div className="gx-chips" role="group" aria-label="Aree seguite">
+        {MODULES.map(m => <button key={m} type="button" className="chip" aria-pressed={mods.includes(m)} onClick={() => setMods(c => (c.includes(m) ? c.filter(v => v !== m) : [...c, m]))}>{MODULE_LABELS[m]}</button>)}
+      </div>
+      <div className="actions"><button className="btn sm" disabled={busy || !coach || !mods.length}>Collega</button><button type="button" className="btn ghost sm" onClick={onCancel}>Annulla</button></div>
+    </form>
+  );
+}
+
+function NameForm({ person, busy, onSave }) {
+  const [name, setName] = useState(person.full_name || "");
+  const changed = name.trim() && name.trim() !== person.full_name;
+  return (
+    <form className="gx-name" onSubmit={e => { e.preventDefault(); if (changed) onSave(name.trim()); }}>
+      <label className="field"><span>Nome visibile nell'app</span><input className="input" value={name} onChange={e => setName(e.target.value)} /></label>
+      {changed && <button className="btn sm" disabled={busy}>Salva</button>}
+    </form>
+  );
+}

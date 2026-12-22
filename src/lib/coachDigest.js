@@ -12,7 +12,11 @@ export function athleteDigest({ meals = [], workouts = [], overrides = [], entri
   const r = { ...DIGEST_DEFAULTS, ...rules };
   const items = [];
   for (const m of meals.filter(x => x.kind === "meal" && x.day >= since).sort((a, b) => a.day.localeCompare(b.day))) {
-    for (const v of mealVariations(m)) items.push({ kind: "meal", day: m.day, text: `${m.item_name || m.item_key}: ${v.text}` });
+    for (const v of mealVariations(m)) {
+      const name = `${m.item_name || m.item_key}: `;
+      // Un pasto extra si chiama già «Pasto extra»: il nome non si ripete (giro di prove 21/12).
+      items.push({ kind: "meal", day: m.day, text: v.text.startsWith(name) ? v.text : name + v.text });
+    }
   }
   for (const w of workouts.filter(x => x.status === "skipped" && x.performed_on >= since)) {
     items.push({ kind: "workout", day: w.performed_on, text: `Seduta saltata${w.session_name ? `: ${w.session_name}` : ""}` });

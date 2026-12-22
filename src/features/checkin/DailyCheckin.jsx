@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useActor } from "../../lib/assist.jsx";
 import { FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS, askedOn } from "../../lib/checkinFields.js";
 import { trainingOn } from "../../lib/trainingRotation.js";
@@ -113,13 +113,13 @@ export default function DailyCheckin() {
     if (await persist(form, "done")) navigate("/");
   };
 
-  if (!["morning", "evening"].includes(moment)) return <p>Pagina non trovata.</p>;
+  if (!["morning", "evening"].includes(moment)) return <Navigate to="/report" replace />;
   if (keys === null) return <p className="muted">Caricamento…</p>;
 
   const isToday = day === todayIso();
   return (
     <form onSubmit={finish} noValidate className="form-page hf-form">
-      <Band back={{ to: "/", label: "Report" }} title={TITLES[moment]} sub={required.some(k => keys.includes(k)) ? "Le domande con * sono obbligatorie, le altre facoltative." : "Tutti i campi sono facoltativi."}
+      <Band back={{ to: "/report", label: "Report" }} title={TITLES[moment]} sub={required.some(k => keys.includes(k)) ? "Le domande con * sono obbligatorie, le altre facoltative." : "Tutti i campi sono facoltativi."}
         eyebrow={<>{isToday ? "Oggi" : formatDay(day)}<span role="status">
           {saveState === "saving" ? " · Salvataggio…" : saveState === "saved" ? " · Bozza salvata" : saveState === "error" ? " · Non salvato, riprova" : ""}
         </span></>} />

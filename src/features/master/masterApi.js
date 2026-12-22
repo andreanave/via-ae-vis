@@ -2,59 +2,70 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 
 const must = ({ data, error }) => { if (error) throw error; return data; };
+const DAY = 864e5;
 
-// Tutto quello che serve alla console in un colpo solo. reload() rilegge dopo ogni azione.
+// Tutto quello che serve al gestionale in un colpo solo. reload() rilegge dopo ogni azione.
 export function useMasterData() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const reload = useCallback(async () => {
-    const since = new Date(Date.now() - 7 * 864e5).toISOString();
-    const results = await Promise.all([
-      supabase.rpc("master_people"),
-      // select("*"): così arrivano anche le colonne nuove (pausa, palestra, community, avvio) quando ci sono.
-      supabase.from("care_links").select("*"),
-      supabase.from("invites").select("id, token, email, full_name, kind, invited_by, expires_at, accepted_at, created_at").is("accepted_at", null).order("created_at", { ascending: false }),
-      supabase.from("studios").select("*").order("name"),
-      supabase.from("studio_members").select("studio_id, profile_id, role"),
-      supabase.rpc("master_connections"),
-      supabase.rpc("master_system_status"),
-      supabase.from("telegram_groups").select("care_link_id, title, linked_at"),
-      supabase.from("workout_logs").select("athlete_id, session_name, status, finished_at").gte("finished_at", since),
-      supabase.from("weekly_checkins").select("athlete_id, status, confirmed_at").gte("confirmed_at", since),
-      supabase.from("messages").select("created_at").gte("created_at", since),
-    ]);
-    const [people, links, invites, studios, members, connections, system, groups, workouts, weeklies, messages] = results.map(r => r.data);
-    // Novità di dicembre: palestre, avvio, dieta e scheda attive, contenuti, community e strumenti del coach.
-    // Facoltative: se una tabella non c'è ancora (PR non unita) quella parte resta vuota, senza avvisi.
-    const opt = await Promise.all([
-      supabase.from("gyms").select("id, owner_id, name, city"),
-      supabase.from("athlete_intakes").select("athlete_id, professional_id, status, sent_at, submitted_at"),
-      supabase.from("programs").select("*").eq("status", "active"),
-      supabase.from("nutrition_plans").select("id, athlete_id, status, valid_from, activated_at").eq("status", "active"),
-      supabase.from("exercises").select("id, owner_id, name, muscle_group"),
-      supabase.from("recipes").select("id, professional_id, author_id, suggested_by, shared, title, created_at"),
-      supabase.from("community_posts").select("id, studio_id, author_id, kind, created_at").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()),
-      supabase.from("gym_exercises").select("gym_id, available"),
-      supabase.from("profiles").select("id, nickname"),
-      supabase.from("athlete_groups").select("id, professional_id, name"),
-      supabase.from("athlete_group_members").select("group_id, care_link_id"),
-      supabase.from("announcements").select("id, professional_id, created_at").order("created_at", { ascending: false }).limit(200),
-      supabase.from("recurring_messages").select("id, care_link_id, owner_id, active"),
-    ]);
-    const [gyms, intakes, programs, plans, exercises, recipes, posts, gymMarks, nick, groupsCoach, groupMembers, announcements, recurring] = opt.map(r => (r.error ? [] : r.data || []));
+    const week = new Date(Date.now() - 7 * DAY).toISOString();
+    const month = new Date(Date.now() - 30 * DAY).toISOString();
+    // [nome, richiesta]: quelle in "need" devono riuscire, le altre restano vuote se manca la tabella o la rete.
+    const need = {
+      people: supabase.rpc("master_people"),
+      links: supabase.from("care_links").select("*"),
+      invites: supabase.from("invites").select("*").is("accepted_at", null).order("created_at", { ascending: false }),
+      studios: supabase.from("studios").select("*").order("name"),
+      members: supabase.from("studio_members").select("studio_id, profile_id, role"),
+      connections: supabase.rpc("master_connections"),
+      system: supabase.rpc("master_system_status"),
+      groups: supabase.from("telegram_groups").select("care_link_id, title, linked_at"),
+      workouts: supabase.from("workout_logs").select("athlete_id, session_name, status, finished_at").gte("finished_at", week),
+      weeklies: supabase.from("weekly_checkins").select("athlete_id, status, confirmed_at").gte("confirmed_at", week),
+      messages: supabase.from("messages").select("created_at").gte("created_at", week),
+    };
+    const more = {
+      activity: supabase.rpc("master_activity"),
+      usage: supabase.rpc("master_usage"),
+      fees: supabase.from("athlete_fees").select("*").order("due_on"),
+      profiles: supabase.from("profiles").select("*"),
+      gyms: supabase.from("gyms").select("id, owner_id, name, city"),
+      intakes: supabase.from("athlete_intakes").select("athlete_id, professional_id, status, sent_at, submitted_at"),
+      programs: supabase.from("programs").select("*").eq("status", "active"),
+      plans: supabase.from("nutrition_plans").select("id, athlete_id, status, valid_from, activated_at").eq("status", "active"),
+      exercises: supabase.from("exercises").select("id, owner_id, name, muscle_group"),
+      recipes: supabase.from("recipes").select("id, professional_id, author_id, suggested_by, shared, title, created_at"),
+      posts: supabase.from("community_posts").select("id, studio_id, author_id, kind, created_at").gte("created_at", month),
+      gymMarks: supabase.from("gym_exercises").select("gym_id, available"),
+      coachGroups: supabase.from("athlete_groups").select("id, professional_id, name"),
+      groupMembers: supabase.from("athlete_group_members").select("group_id, care_link_id"),
+      announcements: supabase.from("announcements").select("id, professional_id, created_at").order("created_at", { ascending: false }).limit(200),
+      recurring: supabase.from("recurring_messages").select("id, care_link_id, owner_id, active"),
+    };
+    const keys = [...Object.keys(need), ...Object.keys(more)];
+    const results = await Promise.all([...Object.values(need), ...Object.values(more)]);
+    const res = Object.fromEntries(keys.map((k, i) => [k, results[i]]));
+    const list = k => (res[k].error ? [] : res[k].data || []);
+
     let announcementMessages = [];
-    if (announcements.length) {
-      const res = await supabase.from("messages").select("announcement_id, read_at").in("announcement_id", announcements.slice(0, 50).map(a => a.id));
-      announcementMessages = res.error ? [] : res.data || [];
+    if (list("announcements").length) {
+      const r = await supabase.from("messages").select("announcement_id, read_at").in("announcement_id", list("announcements").slice(0, 50).map(a => a.id));
+      announcementMessages = r.error ? [] : r.data || [];
     }
-    const nicknames = Object.fromEntries(nick.map(n => [n.id, n.nickname]));
-    setError(results.some(r => r.error) ? "Una parte dei dati non si è caricata. Riprova tra poco." : "");
+    const extra = Object.fromEntries(list("profiles").map(p => [p.id, p]));
+    const act = Object.fromEntries(list("activity").map(a => [a.user_id, a]));
+    setError(Object.keys(need).some(k => res[k].error) ? "Una parte dei dati non si è caricata. Riprova tra poco." : "");
     setData({
-      people: (people || []).map(p => ({ ...p, nickname: nicknames[p.id] || "" })), links: links || [], invites: invites || [], studios: studios || [], members: members || [],
-      connections: Object.fromEntries((connections || []).map(c => [c.user_id, c])), system: system || null,
-      groups: groups || [], workouts: workouts || [], weeklies: weeklies || [], messages: messages || [],
-      x: { gyms, intakes, programs, plans, exercises, recipes, posts, gymMarks, groups: groupsCoach, groupMembers,
-        announcements, announcementsAvailable: !opt[11].error, announcementMessages, recurring, nicknames },
+      people: list("people").map(p => ({ ...p, nickname: extra[p.id]?.nickname || "", suspended_at: extra[p.id]?.suspended_at || null,
+        is_demo: Boolean(extra[p.id]?.is_demo), ...(act[p.id] || {}), id: p.id })),
+      links: list("links"), invites: list("invites"), studios: list("studios"), members: list("members"),
+      connections: Object.fromEntries(list("connections").map(c => [c.user_id, c])),
+      system: res.system.error ? null : res.system.data, usage: res.usage.error ? null : res.usage.data,
+      groups: list("groups"), workouts: list("workouts"), weeklies: list("weeklies"), messages: list("messages"), fees: list("fees"),
+      x: { gyms: list("gyms"), intakes: list("intakes"), programs: list("programs"), plans: list("plans"), exercises: list("exercises"),
+        recipes: list("recipes"), posts: list("posts"), gymMarks: list("gymMarks"), groups: list("coachGroups"), groupMembers: list("groupMembers"),
+        announcements: list("announcements"), announcementsAvailable: !res.announcements.error, announcementMessages, recurring: list("recurring") },
     });
   }, []);
   useEffect(() => { reload(); }, [reload]);
@@ -73,3 +84,21 @@ export const revokeInvite = id => supabase.from("invites").delete().eq("id", id)
 export const addMember = (studio_id, profile_id) => supabase.from("studio_members").upsert({ studio_id, profile_id, role: "member" }).then(must);
 export const removeMember = (studio_id, profile_id) => supabase.from("studio_members").delete().eq("studio_id", studio_id).eq("profile_id", profile_id).then(must);
 export const deleteStudio = id => supabase.from("studios").delete().eq("id", id).then(must);
+
+// Restituisce il codice del link: se c'era già un invito aperto uguale è lo stesso, rinnovato.
+export const createInvite = ({ kind, email, name, coach = null, modules = ["training", "checkin"], studio = null, demo = false }) =>
+  supabase.rpc("master_invite", { p_kind: kind, p_email: email, p_name: name, p_coach: coach, p_modules: modules, p_studio: studio, p_demo: demo }).then(must);
+export const suspendPerson = (target, suspend, reason = "") => supabase.rpc("master_suspend", { target, suspend, reason }).then(must);
+export const signOutPerson = target => supabase.rpc("master_sign_out", { target }).then(must);
+export const createDemo = coach => supabase.rpc("demo_athlete_create", { coach }).then(must);
+export const removeDemo = athlete => supabase.rpc("demo_athlete_remove", { athlete }).then(must);
+export const logViewAs = target => supabase.rpc("master_view_as", { target }).then(must);
+export const sendNotice = ({ title, body, audience }) => supabase.rpc("master_notice", { p_title: title, p_body: body, p_audience: audience }).then(must);
+export const loadNotices = () => supabase.rpc("master_notices").then(must);
+export const LOG_PAGE = 100;
+export const loadLog = ({ actions = null, before = null } = {}) => {
+  let q = supabase.from("master_log").select("*").order("id", { ascending: false }).limit(LOG_PAGE);
+  if (actions) q = q.in("action", actions);
+  if (before) q = q.lt("id", before);
+  return q.then(must);
+};

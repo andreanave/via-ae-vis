@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Camera, CircleAlert, ImagePlus, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, X } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { searchFoods } from "../../lib/foodApi.js";
@@ -19,12 +19,16 @@ const fmt1 = n => new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).f
 const extrasText = m => EXTRA_VALUES.filter(([, , k]) => typeof m?.[k] === "number").map(([, l, k]) => `${l} ${fmt1(m[k])} g`).join(" · ");
 const EMPTY_MANUAL = { name: "", basis: "100", grams: "", values: {} };
 
+// «Hai mangiato» oppure, per il pasto di domani deciso prima, «mangerai».
+const AteText = createContext("hai mangiato");
+
 // Pasto fuori piano (Nave 13/12): foto, galleria, descrizione o valori a mano → alimenti da controllare → conferma.
 // Niente si registra prima di «Conferma e registra». onConfirm({ mode: "replace" | "extra", composed }).
 // planned: valori del pasto del piano (per lo scostamento). allowReplace: false quando si parte da «Pasto extra».
 // meals (solo con allowReplace false, Nave 20/12): i pasti di oggi [{ key, name, planned }]: l'extra può anche
 // prendere il posto di uno di questi. defaultMeal: quello proposto. onConfirm riceve allora anche mealKey.
-export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", planned = null, allowReplace = true, defaultMode = "replace", initial = null, meals = null, defaultMeal = null, initialMode = "extra", onConfirm }) {
+export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", planned = null, allowReplace = true, defaultMode = "replace", initial = null, meals = null, defaultMeal = null, initialMode = "extra", future = false, onConfirm }) {
+  const ate = future ? "mangerai" : "hai mangiato";
   const [step, setStep] = useState("start"); // start | loading | review | manual
   const [status, setStatus] = useState(null);
   const [text, setText] = useState("");
@@ -85,7 +89,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   async function analyze({ withAi = aiText || (photo && aiPhoto), keepAnswers = false } = {}) {
     setError("");
     const said = text.trim();
-    if (!said && !photo) { setError("Scrivi cosa hai mangiato o scatta una foto."); return; }
+    if (!said && !photo) { setError(`Scrivi cosa ${ate} o scatta una foto.`); return; }
     setStep("loading");
     try {
       if (withAi) {
@@ -178,6 +182,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
   const title = step === "review" ? "Stima del pasto" : step === "manual" ? "Valori a mano" : allowReplace ? "Pasto fuori piano" : "Pasto extra";
   return (
+    <AteText.Provider value={ate}>
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="stack offplan">
         {subtitle && <p className="eyebrow offplan-sub">{subtitle}</p>}
@@ -185,7 +190,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
         {step === "start" && (
           <>
-            <p className="muted" style={{ margin: 0 }}>Raccontaci cosa hai mangiato{aiPhoto ? " oppure scatta una foto" : ""}. Prima di registrare controlli tu alimenti e quantità.</p>
+            <p className="muted" style={{ margin: 0 }}>Raccontaci cosa {ate}{aiPhoto ? " oppure scatta una foto" : ""}. Prima di registrare controlli tu alimenti e quantità.</p>
             {aiPhoto && (
               photo ? (
                 <div className="offplan-photo">
@@ -375,6 +380,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
           onPick={(f, g) => choose(f, false, g)} onPickOff={(f, g) => choose(f, true, g)} onManual={manualFromPicker} />}
       </Sheet>
     </Sheet>
+    </AteText.Provider>
   );
 }
 
@@ -450,13 +456,14 @@ const preview = (per100, grams) => {
 
 // «Quanti grammi hai mangiato?» con i valori che ne vengono, prima di aggiungere l'alimento.
 function AskGrams({ name, per100, portion, onBack, onDone }) {
+  const ate = useContext(AteText);
   const [grams, setGrams] = useState("");
   const g = toNum(grams);
   const p = toNum(portion);
   return (
     <div className="stack offplan-ask-grams">
       <p style={{ margin: 0 }}><strong>{name}</strong><br /><small className="muted num">{fmt(per100?.kcal)} kcal per 100 g</small></p>
-      <label className="ios-group"><span className="ios-row"><span className="ios-label">Quanti grammi hai mangiato?</span>
+      <label className="ios-group"><span className="ios-row"><span className="ios-label">Quanti grammi {ate}?</span>
         <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="1" max="3000" autoFocus
           value={grams} onChange={e => setGrams(e.target.value)} aria-label={`Grammi di ${name}`} /><small>g</small></span></span></label>
       {p > 0 && !grams && <button type="button" className="chip" onClick={() => setGrams(String(p))}>Una porzione: {fmt(p)} g</button>}
@@ -471,6 +478,7 @@ function AskGrams({ name, per100, portion, onBack, onDone }) {
 
 // Valori a mano come in etichetta (Nave 21/12): tutti i valori, per 100 g con i grammi mangiati, oppure già totali.
 function ManualValues({ value, onChange, single, onSave, onBack }) {
+  const ate = useContext(AteText);
   const set = patch => onChange({ ...value, ...patch });
   const per100 = value.basis === "100";
   const values = value.values || {};
@@ -479,8 +487,8 @@ function ManualValues({ value, onChange, single, onSave, onBack }) {
   return (
     <>
       <p className="muted" style={{ margin: 0 }}>
-        {per100 ? "Copia la tabella dell'etichetta (valori per 100 g) e scrivi quanti grammi hai mangiato: il conto lo faccio io."
-          : "Scrivi i valori di quello che hai mangiato (app del ristorante, confezione intera). Bastano le calorie."}
+        {per100 ? `Copia la tabella dell'etichetta (valori per 100 g) e scrivi quanti grammi ${ate}: il conto lo faccio io.`
+          : `Scrivi i valori di quello che ${ate} (app del ristorante, confezione intera). Bastano le calorie.`}
       </p>
       <div className="seg" role="group" aria-label="I valori sono">
         <button type="button" className="seg-btn" aria-pressed={per100} aria-selected={per100} onClick={() => set({ basis: "100" })}>Per 100 g</button>
@@ -490,7 +498,7 @@ function ManualValues({ value, onChange, single, onSave, onBack }) {
         <label className="ios-row"><span className="ios-label offplan-name-label">{single ? "Alimento" : "Nome"}</span>
           <input className="input" value={value.name} maxLength={80} placeholder={single ? "Es. Panettoncino proteico" : "Pasto fuori piano"} onChange={e => set({ name: e.target.value })} /></label>
       </div>
-      <h3 className="ios-header">{per100 ? "Valori per 100 g" : "Valori di quello che hai mangiato"}</h3>
+      <h3 className="ios-header">{per100 ? "Valori per 100 g" : `Valori di quello che ${ate}`}</h3>
       <div className="ios-group offplan-values">
         {NUTRIENTS.map(({ key, label, unit, sub }) => (
           <label key={key} className={`ios-row${sub ? " sub" : ""}`}><span className="ios-label">{label}</span>
@@ -500,12 +508,12 @@ function ManualValues({ value, onChange, single, onSave, onBack }) {
       </div>
       {per100 && (
         <div className="ios-group">
-          <label className="ios-row"><span className="ios-label"><strong>Quanti grammi hai mangiato?</strong></span>
+          <label className="ios-row"><span className="ios-label"><strong>Quanti grammi {ate}?</strong></span>
             <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="1" max="3000"
               value={value.grams} onChange={e => set({ grams: e.target.value })} aria-label="Grammi mangiati" /><small>g</small></span></label>
         </div>
       )}
-      {per100 && preview(asNumbers, value.grams) && <small className="muted num">Hai mangiato {preview(asNumbers, value.grams)}</small>}
+      {per100 && preview(asNumbers, value.grams) && <small className="muted num">{ate === "mangerai" ? "Mangerai" : "Hai mangiato"} {preview(asNumbers, value.grams)}</small>}
       <div className="sheet-cta">
         <button type="button" className="btn" onClick={onSave}>{single ? "Aggiungi" : "Continua"}</button>
         <button type="button" className="btn link" onClick={onBack}>Indietro</button>

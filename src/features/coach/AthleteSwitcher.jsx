@@ -29,11 +29,11 @@ export default function AthleteSwitcher({ professionalId, athleteId, section }) 
   const name = a => callName(a.full_name, a.nickname) || "Atleta";
   return (
     <nav className="athlete-switch" aria-label="Altri atleti">
-      <Link to={to(prev)} className="athlete-switch-btn" aria-label={`Atleta precedente: ${name(prev)}`} title={name(prev)}>
+      <Link to={to(prev)} className="athlete-switch-btn" aria-label={`Atleta precedente: ${name(prev)}`} data-go="prev" title={`${name(prev)} (tasto K)`}>
         <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
       </Link>
       <span className="athlete-switch-pos num">{i + 1} di {list.length}</span>
-      <Link to={to(next)} className="athlete-switch-btn" aria-label={`Atleta successivo: ${name(next)}`} title={name(next)}>
+      <Link to={to(next)} className="athlete-switch-btn" aria-label={`Atleta successivo: ${name(next)}`} data-go="next" title={`${name(next)} (tasto J)`}>
         <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
       </Link>
     </nav>

@@ -58,7 +58,7 @@ export default function AnnouncementsPage() {
       <Band eyebrow="Per i tuoi atleti" title="Comunicati"
         sub="Un messaggio importante che arriva nella chat privata di ognuno, fissato in alto e in cima alla sua Home."
         actions={!readOnly && <button type="button" className="btn sm on-band" onClick={() => setSheet("groups")}><UsersRound strokeWidth={1.5} aria-hidden="true" />Gruppi</button>} />
-      <div className="hf-cards">
+      <div className="hf-cards ann-layout">
         {!readOnly && (
           <form className="hf-card ann-compose" onSubmit={send}>
             <label htmlFor="ann-body" className="eyebrow">Nuovo comunicato</label>

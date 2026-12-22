@@ -3,16 +3,16 @@
    barra in alto con foto e nome, trascina a destra per rispondere. Palette di sempre. */
 
 .chat-v3 {
-  --bubble-mine: #d8f0e1;
-  --chat-wall-dot: rgba(28, 61, 50, 0.07);
+  --bubble-mine: var(--brand-pale, #d8f0e1);
+  --chat-wall-dot: color-mix(in srgb, var(--brand-deep, #1c3d32) 7%, transparent);
   --tick-read: #2f8fd6;
 }
 :root[data-theme="dark"] .chat-v3 {
-  --bubble-mine: #1f4a3b; --bubble-other-text: #eeede9; --chat-wall-dot: rgba(255, 255, 255, 0.04); --tick-read: #53bdeb;
+  --bubble-mine: var(--brand-deep, #1f4a3b); --bubble-other-text: #eeede9; --chat-wall-dot: rgba(255, 255, 255, 0.04); --tick-read: #53bdeb;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .chat-v3 {
-    --bubble-mine: #1f4a3b; --bubble-other-text: #eeede9; --chat-wall-dot: rgba(255, 255, 255, 0.04); --tick-read: #53bdeb;
+    --bubble-mine: var(--brand-deep, #1f4a3b); --bubble-other-text: #eeede9; --chat-wall-dot: rgba(255, 255, 255, 0.04); --tick-read: #53bdeb;
   }
 }
 
@@ -88,9 +88,9 @@
   display: grid; gap: 1px; margin: 0.05rem -0.25rem 0.35rem -0.3rem; padding: 0.35rem 0.55rem; border: 0; border-radius: 8px;
   background: color-mix(in srgb, currentColor 7%, transparent); box-shadow: inset 3px 0 0 var(--accent); opacity: 1; font-size: 0.86rem;
 }
-:root[data-theme="dark"] .chat-v3 .msg-quote { box-shadow: inset 3px 0 0 #6fb597; }
+:root[data-theme="dark"] .chat-v3 .msg-quote { box-shadow: inset 3px 0 0 var(--brand-soft, #6fb597); }
 .chat-v3 .msg-quote-name { font-size: 0.8rem; color: var(--accent); }
-:root[data-theme="dark"] .chat-v3 .msg-quote-name { color: #8fd0b3; }
+:root[data-theme="dark"] .chat-v3 .msg-quote-name { color: var(--brand-soft, #8fd0b3); }
 .chat-v3 .msg-quote-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; opacity: 0.8; }
 
 /* Trascina a destra per rispondere: la freccia compare a sinistra. */
@@ -115,7 +115,7 @@
 .chat-v3 .composer-field textarea.input { margin: 11px 0; }
 .chat-v3 .composer-round.mic, .chat-v3 .composer-round.send { background: var(--accent); color: var(--on-accent, #fff); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
 .chat-v3 .composer-round.send:not(.ready) { opacity: 0.55; }
-:root[data-theme="dark"] .chat-v3 .composer-round.mic, :root[data-theme="dark"] .chat-v3 .composer-round.send { background: #3d7560; color: #fff; }
+:root[data-theme="dark"] .chat-v3 .composer-round.mic, :root[data-theme="dark"] .chat-v3 .composer-round.send { background: var(--brand-mid, #3d7560); color: #fff; }
 
 /* Telefono: la carta della conversazione arriva ai bordi. */
 @media (max-width: 899px) {
@@ -125,7 +125,7 @@
 /* ---------------------------------------------------------------- Community in stile canale Telegram (Nave 19/12) */
 .community .community-feed {
   gap: 0.75rem; padding: 0.75rem 0.6rem; border-radius: 22px; background-color: #efeae2;
-  background-image: radial-gradient(rgba(28, 61, 50, 0.07) 1.2px, transparent 1.3px), radial-gradient(rgba(28, 61, 50, 0.07) 1.2px, transparent 1.3px);
+  background-image: radial-gradient(color-mix(in srgb, var(--brand-deep, #1c3d32) 7%, transparent) 1.2px, transparent 1.3px), radial-gradient(color-mix(in srgb, var(--brand-deep, #1c3d32) 7%, transparent) 1.2px, transparent 1.3px);
   background-size: 22px 22px; background-position: 0 0, 11px 11px;
 }
 :root[data-theme="dark"] .community .community-feed { background-color: #0f1211; background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1.2px, transparent 1.3px), radial-gradient(rgba(255, 255, 255, 0.04) 1.2px, transparent 1.3px); }
@@ -176,7 +176,7 @@
    bolle nei colori dell'app (verde del marchio tenue per le mie, superficie per le altre), testata
    come le altre pagine. Restano spunte, pillole dei giorni e scorrimento per rispondere. */
 .chat-v3 {
-  --bubble-mine: color-mix(in srgb, #2f7a5a 16%, #fff);
+  --bubble-mine: color-mix(in srgb, var(--brand-mid, #2f7a5a) 16%, #fff);
   --bubble-mine-text: var(--text);
   --bubble-other: var(--surface);
   --bubble-other-text: var(--text);

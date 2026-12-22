@@ -105,7 +105,7 @@
   background: rgb(20 20 19 / 0.88); color: #f4f3ef; backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: 0 18px 50px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.06); animation: rt-in 320ms var(--spring) both;
 }
-.rt-card.over { background: rgb(28 61 50 / 0.95); animation: rt-in 320ms var(--spring) both, rt-pulse 1.2s ease-in-out 3; }
+.rt-card.over { background: color-mix(in srgb, var(--brand-deep, #1c3d32) 95%, transparent); animation: rt-in 320ms var(--spring) both, rt-pulse 1.2s ease-in-out 3; }
 @keyframes rt-in { from { transform: translateY(-16px) scale(0.96); opacity: 0; } }
 @keyframes rt-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent), 0 18px 50px rgb(0 0 0 / 0.35); } }
 .rt-top { display: flex; align-items: center; gap: 0.25rem; }
@@ -115,7 +115,7 @@
 .rt-dial { position: relative; display: grid; place-items: center; }
 .rt-dial > * { grid-area: 1 / 1; }
 .rt-ring { --p: 0deg; display: block; border-radius: 50%;
-  background: conic-gradient(#a9c7b6 var(--p), rgb(255 255 255 / 0.14) 0);
+  background: conic-gradient(var(--brand-soft, #a9c7b6) var(--p), rgb(255 255 255 / 0.14) 0);
   -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); }
 .rt-card.over .rt-ring { background: #fff; }
 .rt-clock { font-size: 2.15rem; font-weight: 600; letter-spacing: -0.04em; }
@@ -134,7 +134,7 @@
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); animation: rt-in 260ms var(--spring) both; justify-self: center;
 }
 .rt-pill .rt-ring { --ring: 4px; -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
-.rt-pill.over { background: #1c3d32; }
+.rt-pill.over { background: var(--brand-deep, #1c3d32); }
 html:has(.rt-card) .gym { padding-top: 205px; }
 html:has(.rt-pill) .gym { padding-top: 40px; }
 .timer-settings input[type="range"] { accent-color: var(--accent); }
@@ -209,14 +209,14 @@ html:has(.rt-pill) .gym { padding-top: 40px; }
    scura. Lì l'accento torna verde profondo e il testo chiaro, come nel tema
    chiaro; pulsanti e chip dentro la fascia seguono le variabili locali. */
 :root[data-theme="dark"] :is(.hf-band, .athlete-band, .agenda-hero, .now.hero, .shell.pro .mobile-bar) {
-  --accent: #24493b; --on-accent: #eef1ec; --on-accent-soft: #eef1ec; --soft: #eef1ec;
-  background-color: #1f4033; color: #eef1ec;
+  --accent: var(--brand-deep, #24493b); --on-accent: #eef1ec; --on-accent-soft: #eef1ec; --soft: #eef1ec;
+  background-color: var(--brand-deep, #1f4033); color: #eef1ec;
 }
 :root[data-theme="dark"] .now.hero,
-:root[data-theme="dark"] .hf-band { background: #1f4033; }
+:root[data-theme="dark"] .hf-band { background: var(--brand-deep, #1f4033); }
 :root[data-theme="dark"] .now.hero h2 { color: #eef1ec; }
 :root[data-theme="dark"] :is(.hf-band, .athlete-band, .agenda-hero, .now.hero) .btn:not(.ghost) {
-  background: #eef1ec; color: #1c3d32; border-color: transparent;
+  background: #eef1ec; color: var(--brand-deep, #1c3d32); border-color: transparent;
 }
 
 /* ------------------------------------------------ Scelta dell'aspetto */

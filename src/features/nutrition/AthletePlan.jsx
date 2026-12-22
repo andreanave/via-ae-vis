@@ -46,7 +46,7 @@ function DayMacros({ values, eaten }) {
     <section className="hf-card kcal-compact" aria-label="Calorie e macro del giorno">
       <div className="kc-top">
         <span className="kc-big num">{done !== null ? done : goal}<small>{done !== null ? ` / ${goal} kcal` : " kcal"}</small></span>
-        {done !== null && goal > 0 && <span className="kc-left num">{Math.max(0, goal - done)} restano</span>}
+        {done !== null && goal > 0 && <span className="kc-left num">{done > goal ? `${done - goal} oltre il piano` : `${goal - done} restano`}</span>}
       </div>
       {done !== null && <span className="kc-track" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>}
       <div className="kc-cols">
@@ -290,7 +290,7 @@ export default function AthletePlan() {
   const mealLink = meal => `/alimentazione/pasto/${encodeURIComponent(meal.key)}${isToday ? "" : `?giorno=${encodeURIComponent(day.key)}${view === "tomorrow" ? "&sola=1" : ""}`}`;
   return (
     <section className="hf-page plan-page">
-      <Band eyebrow={`Nutrizione · ${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano">
+      <Band eyebrow={`${new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}`} title="Il tuo piano">
         <PlanSearch content={content} onSupplements={supplements.length ? () => setPanel("supps") : null}
           aside={<Menu label="Altro del piano" buttonClass="icon-btn on-band" items={[
           ...(supplements.length ? [{ label: "Integrazione", icon: Pill, onSelect: () => setPanel("supps") }] : []),

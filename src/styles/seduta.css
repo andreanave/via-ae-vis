@@ -37,7 +37,7 @@
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 10px 30px rgb(0 0 0 / 0.25);
 }
 .rt-mini-btn:active { transform: scale(0.94); }
-.rt-mini.over .rt-pill { background: #1c3d32; }
+.rt-mini.over .rt-pill { background: var(--brand-deep, #1c3d32); }
 
 /* Storico: la seduta si apre in un pannello, come una fotografia. */
 .snap-head { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0; }

@@ -1,10 +1,13 @@
-# RF Coaching (futuro Via ae Vis)
+# Vis ae Vis (nome provvisorio, prima RF Coaching)
 
 App con cui un coach segue i propri atleti: allenamento scritto nell'app, piano alimentare digitalizzato dal PDF del professionista, check-in, chat.
 
 - **Frontend:** React + Vite, PWA, pubblicato su GitHub Pages a ogni push su `main`.
 - **Backend:** Supabase (accesso, Postgres con Row Level Security, file privati, tempo reale).
 - **Marchio:** nome, logo e colori in `src/config/brand.js` (più `public/icon.svg`).
+
+**Riprendere o spostare il progetto?** Parti da [docs/README.md](docs/README.md): prompt, comandi, configurazione,
+decisioni prese e procedure di migrazione.
 
 ## Sviluppo
 
@@ -28,8 +31,7 @@ non vanno mai in questa repository.
 
 ## Stato
 
-Il piano è nel documento "Piano di sviluppo Via ae Vis". Su `main` ci sono le fasi 0-6:
-accessi e inviti, console del coach e del master, check-in giornalieri e settimanali, allenamento anche offline,
-piano alimentare dal PDF Fiber con sostituzioni e diario dei pasti, catalogo alimenti, andamento,
-cucina dell'atleta (meal prep, spesa, crudo e cotto), chat con messaggi fissati e programmati, notifiche nell'app.
-Da fare: notifiche push, modelli di check-in, nome e marchio della piattaforma.
+L'app è online con accessi e inviti, console del coach e del master, check-in e report, allenamento anche offline,
+piano alimentare dal PDF Fiber con sostituzioni, catalogo alimenti, cucina e ricette, chat, community,
+notifiche push, Telegram, Google Calendar e stima dei pasti con l'IA per gli account abilitati.
+Prossimo traguardo: App Store e Play Store. Cosa manca è in [docs/DECISIONI.md](docs/DECISIONI.md#traguardo-e-cosa-manca).

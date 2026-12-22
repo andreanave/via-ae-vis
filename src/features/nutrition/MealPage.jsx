@@ -11,6 +11,8 @@ import { loadDayOverrides } from "../../lib/dayOverrides.js";
 import { loadActivePlan, loadDietNotes } from "./nutritionApi.js";
 import { makeAvoid } from "../../lib/kitchen/avoid.js";
 import { suggestFor } from "../../lib/recipeBook/fit.js";
+import { visibleRecipes } from "../../lib/recipeBook/limits.js";
+import { usePractice } from "../../lib/practice.js";
 import { RECIPES } from "../../lib/recipeBook/recipes.js";
 import { loadRecipes } from "../kitchen/recipeApi.js";
 import { RecipeDetail, fitNote } from "../kitchen/RecipeBookPage.jsx";
@@ -61,6 +63,7 @@ const dropOldAhead = (times, today) => Object.fromEntries(Object.entries(times |
 export default function MealPage() {
   const { mealKey } = useParams();
   const actor = useActor();
+  const { nutrition: rules } = usePractice(); // regole del coach (sostituzioni e ricette)
   useMinuteTick(); // la spunta data dall'orario segue l'ora anche a pagina aperta
   const [params] = useSearchParams();
   const otherDay = params.get("giorno");
@@ -133,7 +136,7 @@ export default function MealPage() {
     return () => { active = false; };
   }, [actor.id, mealKey, today, otherDay, onlyLook, timesVersion]);
 
-  const rules = useMemo(() => new Map((data?.plan?.content.frequencyRules || []).flatMap(r => r.appliesTo.map(k => [k, r.maxPerWeek]))), [data]);
+  const frequency = useMemo(() => new Map((data?.plan?.content.frequencyRules || []).flatMap(r => r.appliesTo.map(k => [k, r.maxPerWeek]))), [data]);
 
   if (!data) return <p className="muted">Caricamento…</p>;
   if (!data.meal) {
@@ -172,7 +175,7 @@ export default function MealPage() {
   // Target del pasto nel piano, nelle chiavi del catalogo: serve a comporre un pasto nuovo.
   const mealTarget = meal.printed ? { carbs_g: Number(meal.printed.carbs) || 0, protein_g: Number(meal.printed.protein) || 0, fat_g: Number(meal.printed.fat) || 0, kcal: Number(meal.printed.kcal) || 0 } : null;
   const warning = option => {
-    const limit = option.maxPerWeek || rules.get(option.key);
+    const limit = option.maxPerWeek || frequency.get(option.key);
     if (!limit) return null;
     const days = timesChosen(option.key, data.others);
     if (days.length < limit) return `Consigliato al massimo ${limit} ${limit === 1 ? "volta" : "volte"} a settimana.`;
@@ -259,7 +262,7 @@ export default function MealPage() {
       : { label: "Ho saltato questo pasto", icon: CircleSlash, onSelect: () => persist(choices, note, "skipped") },
     { label: off ? "Correggi il pasto fuori piano" : "Pasto fuori piano", icon: UtensilsCrossed, onSelect: () => setOffPlan("replace") },
     { label: "Aggiungi un pasto extra", icon: Plus, onSelect: () => setOffPlan("extra") },
-    ...(mealTarget && !off ? [{ label: composed ? "Modifica il pasto composto" : "Componi il pasto sul target", icon: Calculator, onSelect: () => setComposing(true) }] : []),
+    ...(mealTarget && !off && rules.swaps === "free" ? [{ label: composed ? "Modifica il pasto composto" : "Componi il pasto sul target", icon: Calculator, onSelect: () => setComposing(true) }] : []),
     { label: note ? "Modifica la nota" : "Nota per il coach", icon: MessageSquare, onSelect: () => { setDraftNote(note); setNoteOpen(true); } },
     { label: "Cambia l'orario di oggi", icon: Clock, onSelect: () => setMoving(true) },
     ...(edited ? [{ label: "Torna al piano", icon: RotateCcw, onSelect: resetChoices }] : []),
@@ -267,7 +270,7 @@ export default function MealPage() {
   const components = composed ? composed.items.map(i => ({ name: i.name, qty: i.grams, unit: "g" })) : meal.groups.flatMap(g => chosen(g).components);
   const ideas = recipeIdeas(components);
   // Dal ricettario: le ricette che si ricalibrano meglio sul target di questo pasto (Nave 7/12).
-  const book = mealTarget && avoid !== undefined ? suggestFor({ target: mealTarget, mealName: meal.name, avoid, limit: 3, recipes: [...ownRecipes, ...RECIPES] }) : [];
+  const book = mealTarget && avoid !== undefined ? suggestFor({ target: mealTarget, mealName: meal.name, avoid, limit: 3, recipes: visibleRecipes([...ownRecipes, ...RECIPES], { target: mealTarget, rules }) }) : [];
   const group = meal.groups.find(g => g.key === open);
 
   return (
@@ -518,7 +521,7 @@ export default function MealPage() {
 
       {!actor.assisting && !readOnly && !note && (
         <button type="button" className="btn secondary meal-note-btn" onClick={() => { setDraftNote(""); setNoteOpen(true); }}>
-          <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />Ho mangiato qualcosa di diverso
+          <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />Scrivi una nota al coach
         </button>
       )}
 
@@ -692,7 +695,7 @@ export default function MealPage() {
       )}
 
       {onlyLook && !actor.assisting && (
-        <OffPlanSheet open={ahead} onClose={() => setAhead(false)} mealName={meal.name} allowReplace
+        <OffPlanSheet future open={ahead} onClose={() => setAhead(false)} mealName={meal.name} allowReplace
           subtitle={`Domani · ${meal.name}`}
           planned={meal.printed ? { kcal: Number(meal.printed.kcal) || 0, carbs: Number(meal.printed.carbs) || 0, protein: Number(meal.printed.protein) || 0, fat: Number(meal.printed.fat) || 0 } : null}
           defaultMode="replace" initial={data.times?.[aheadKey(tomorrowIso(), meal.key)] || null}

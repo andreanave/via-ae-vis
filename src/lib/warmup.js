@@ -4,13 +4,17 @@
 // - tre serie: 50% × 8, 70% × 4, 90% × 2 (21/12)
 // Quattro e cinque serie restano una scala crescente. Carichi arrotondati a 2,5 kg e mai sotto il bilanciere
 // vuoto (20 kg) quando il carico allenante lo permette.
-const LADDERS = {
+import { practice } from "./practice.js";
+
+export const LADDERS = {
   1: [[0.7, 8]],
   2: [[0.625, 8], [0.81, 4]],
   3: [[0.5, 8], [0.7, 4], [0.9, 2]],
   4: [[0.4, 10], [0.55, 6], [0.7, 4], [0.85, 2]],
   5: [[0.4, 10], [0.5, 8], [0.6, 5], [0.75, 3], [0.88, 1]],
 };
+// Scala da usare: quella del coach se l'ha cambiata, altrimenti la base.
+export const ladderOf = n => practice().training.warmup[n]?.map(([pct, reps]) => [pct / 100, reps]) || LADDERS[n];
 export const MAX_WARMUP = 5;
 const round = (kg, step) => Math.round(kg / step) * step;
 const clampCount = count => Math.min(MAX_WARMUP, Math.max(0, Math.round(Number(count) || 0)));
@@ -22,7 +26,7 @@ export function warmupLadder(workLoad, count, { step = 2.5, minLoad = 20 } = {})
   if (!n) return [];
   const work = Number(workLoad);
   const known = workLoad !== null && workLoad !== undefined && workLoad !== "" && Number.isFinite(work) && work > 0;
-  return LADDERS[n].map(([pct, reps]) => {
+  return ladderOf(n).map(([pct, reps]) => {
     if (!known) return { load: null, reps, pct };
     let load = round(work * pct, step);
     if (work > minLoad) load = Math.max(minLoad, load);

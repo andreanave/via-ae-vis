@@ -20,6 +20,8 @@ export default function NotificationsPage() {
 
   const open = async n => {
     if (!n.read_at && !actor.assisting) await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id);
+    // Gli avvisi della piattaforma si leggono qui per intero: non portano a un'altra pagina.
+    if (n.kind === "notice") { load(); return; }
     navigate(n.link || "/");
   };
   const readAll = async () => {
@@ -35,10 +37,10 @@ export default function NotificationsPage() {
 
   return (
     <section className="hf-page hf-flow">
-      <Band eyebrow={unread ? `${unread} da leggere` : "Tutto letto"} title="Notifiche"
+      <Band back={actor.role === "athlete" ? { to: "/", label: "Indietro", fromAnywhere: true } : undefined} eyebrow={unread ? `${unread} da leggere` : "Tutto letto"} title="Notifiche"
         actions={unread > 0 && !actor.assisting && <button type="button" className="btn sm on-band" onClick={readAll}>Segna come lette</button>} />
       {items === null && <p className="muted">Caricamento…</p>}
-      {items?.length === 0 && <div className="notice">Nessuna notifica.</div>}
+      {items?.length === 0 && <div className="hf-card empty-note"><strong>Nessuna notifica</strong><p className="muted">Qui arrivano i messaggi e i cambi di scheda e dieta del coach.</p></div>}
       {items?.length > 0 && (
         <ul className="lines">
           {items.map(n => (
@@ -50,7 +52,7 @@ export default function NotificationsPage() {
                 <span aria-hidden="true" className="unread-dot" />
                 <span className="convo-text">
                   <span className="convo-name">{n.title}{n.read_at ? "" : <span className="sr-only"> (non letta)</span>}</span>
-                  {n.body && <span className="muted convo-last">{n.body}</span>}
+                  {n.body && <span className={`muted convo-last${n.kind === "notice" ? " full" : ""}`}>{n.body}</span>}
                 </span>
                 <span className="muted num convo-time">{when(n.created_at)}</span>
               </button>

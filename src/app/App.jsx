@@ -3,8 +3,10 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider.jsx";
 import { AssistProvider, useActor } from "../lib/assist.jsx";
 import { BrandProvider } from "../lib/brand.jsx";
+import { PracticeProvider } from "../lib/practiceProvider.jsx";
 import LoginPage from "../features/auth/LoginPage.jsx";
 import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
+import SuspendedPage from "../features/auth/SuspendedPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
 // Prima di PR 246 questo foglio stava nel CSS principale a questo punto della cascata: lo teniamo lì
@@ -16,6 +18,7 @@ const Agenda = lazy(() => import("../features/coach/Agenda.jsx"));
 import ReportHome from "../features/report/ReportHome.jsx";
 import AthleteHome from "../features/onboarding/AthleteHome.jsx";
 const IntakePage = lazy(() => import("../features/onboarding/IntakePage.jsx"));
+const FeesPage = lazy(() => import("../features/fees/FeesPage.jsx"));
 const MasterConsole = lazy(() => import("../features/master/MasterConsole.jsx"));
 import DailyCheckin from "../features/checkin/DailyCheckin.jsx";
 const WeeklyCheckin = lazy(() => import("../features/checkin/WeeklyCheckin.jsx"));
@@ -25,6 +28,7 @@ import GymSession from "../features/training/GymSession.jsx";
 const MyWorkouts = lazy(() => import("../features/training/MyWorkouts.jsx"));
 const MonthReport = lazy(() => import("../features/training/MonthReport.jsx"));
 const TrainingDays = lazy(() => import("../features/training/TrainingDays.jsx"));
+const PracticePage = lazy(() => import("../features/practice/PracticePage.jsx"));
 const DigestPage = lazy(() => import("../features/coach/DigestPage.jsx"));
 const AnnouncementsPage = lazy(() => import("../features/coach/AnnouncementsPage.jsx"));
 const WeekGridPage = lazy(() => import("../features/coach/WeekGridPage.jsx"));
@@ -32,7 +36,6 @@ const WorkoutRecap = lazy(() => import("../features/training/WorkoutRecap.jsx"))
 const WorkoutLog = lazy(() => import("../features/training/WorkoutLog.jsx"));
 const ProgramEditor = lazy(() => import("../features/training/ProgramEditor.jsx"));
 const ExerciseCatalog = lazy(() => import("../features/training/ExerciseCatalog.jsx"));
-const Conversations = lazy(() => import("../features/messages/Conversations.jsx"));
 import ChatRoute from "../features/messages/ChatRoute.jsx";
 const NotificationsPage = lazy(() => import("../features/messages/NotificationsPage.jsx"));
 import AthletePlan from "../features/nutrition/AthletePlan.jsx";
@@ -48,11 +51,15 @@ const RawCookedPage = lazy(() => import("../features/kitchen/RawCookedPage.jsx")
 const RecipeBookPage = lazy(() => import("../features/kitchen/RecipeBookPage.jsx"));
 const ConnectionsPage = lazy(() => import("../features/integrations/ConnectionsPage.jsx"));
 const CommunityPage = lazy(() => import("../features/community/CommunityPage.jsx"));
+const AskPage = lazy(() => import("../features/coach/AskPage.jsx"));
+const AiConsentPage = lazy(() => import("../features/athlete/AiConsent.jsx"));
 const ExportPage = lazy(() => import("../features/export/ExportPage.jsx"));
 
 function Home() {
   const actor = useActor();
-  return actor.role === "professional" || actor.isMaster ? <CoachConsole /> : <AthleteHome />;
+  // Il super amministratore non segue atleti: la sua prima pagina è la Gestione.
+  if (actor.isMaster) return <Navigate to="/gestione" replace />;
+  return actor.role === "professional" ? <CoachConsole /> : <AthleteHome />;
 }
 
 function Routed() {
@@ -70,6 +77,7 @@ function Routed() {
   if (recovery) return <NewPasswordPage />;
   // Le rotte dipendono dal ruolo: aspettare il profilo evita che un link diretto (es. #/atleti/:id) finisca sulla Home.
   if (!profile) return <main className="center muted">Caricamento…</main>;
+  if (profile.suspended_at) return <SuspendedPage />;
   const isProfessional = actor.role === "professional" || actor.isMaster;
   return (
     <Routes>
@@ -88,7 +96,7 @@ function Routed() {
         <Route path="/allenamento/mese" element={<MonthReport />} />
         <Route path="/allenamento/giorni" element={<TrainingDays />} />
         <Route path="/allenamento/registro/:workoutId" element={<WorkoutLog />} />
-        <Route path="/messaggi" element={<Conversations />} />
+        <Route path="/messaggi" element={<ChatRoute />} />
         <Route path="/messaggi/:linkId" element={<ChatRoute />} />
         <Route path="/notifiche" element={<NotificationsPage />} />
         <Route path="/community" element={<CommunityPage />} />
@@ -98,6 +106,7 @@ function Routed() {
         <Route path="/avvio/questionario" element={<IntakePage />} />
         <Route path="/collegamenti" element={<ConnectionsPage />} />
         <Route path="/esporta" element={<ExportPage />} />
+        {!isProfessional && <Route path="/ia" element={<AiConsentPage />} />}
         <Route path="/andamento" element={<ProgressPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/settimana" element={<WeekValuesPage />} />
@@ -113,13 +122,16 @@ function Routed() {
         {isProfessional && <Route path="/atleti/:id/allenamento" element={<ProgramEditor />} />}
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
+        {isProfessional && <Route path="/metodo" element={<PracticePage />} />}
         {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
+        {isProfessional && <Route path="/chiedi" element={<AskPage />} />}
         {isProfessional && <Route path="/comunicati" element={<AnnouncementsPage />} />}
         {isProfessional && <Route path="/settimana-atleti" element={<WeekGridPage />} />}
         {/* «Rivedi check-in» tolta (Nave 13/12): le notifiche sugli atleti sono già nella prima pagina. */}
         <Route path="/rivedi-checkin" element={<Navigate to="/" replace />} />
+        {isProfessional && <Route path="/quote" element={actor.isMaster ? <Navigate to="/gestione/quote" replace /> : <FeesPage />} />}
         {isProfessional && <Route path="/ricettario" element={<RecipeBookPage />} />}
-        {profile?.is_master && <Route path="/gestione" element={<MasterConsole />} />}
+        {profile?.is_master && <Route path="/gestione/*" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
@@ -133,7 +145,9 @@ export default function App() {
       <AuthProvider>
         <AssistProvider>
           <BrandProvider>
-            <Routed />
+            <PracticeProvider>
+              <Routed />
+            </PracticeProvider>
           </BrandProvider>
         </AssistProvider>
       </AuthProvider>

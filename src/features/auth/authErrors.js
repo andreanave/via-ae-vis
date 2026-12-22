@@ -2,6 +2,7 @@
 export const authErrorMessage = error => {
   const msg = (error?.message || "").toLowerCase();
   if (msg.includes("invalid login")) return "E-mail o password non corrette.";
+  if (error?.code === "user_banned" || msg.includes("banned")) return "Questo account è sospeso. Scrivi al tuo coach o a chi gestisce l'app.";
   if (msg.includes("email not confirmed")) return "Conferma prima la tua e-mail: trovi il link nella posta.";
   if (msg.includes("password should be")) return "La password deve avere almeno 8 caratteri.";
   if (error?.code === "over_email_send_rate_limit" || msg.includes("email rate limit")) {

@@ -73,7 +73,7 @@
 .hf-band .intake-tabs { margin: 0.5rem 0 0; }
 .hf-band .intake-tabs button { background: rgb(255 255 255 / 0.12); border-color: transparent; color: rgb(255 255 255 / 0.85); }
 .hf-band .intake-tabs button[aria-current="step"] { background: #fff; color: var(--accent); }
-:root[data-theme="dark"] .hf-band .intake-tabs button[aria-current="step"] { color: #13241d; }
+:root[data-theme="dark"] .hf-band .intake-tabs button[aria-current="step"] { color: var(--brand-deep, #13241d); }
 
 /* Scheda di Nave (10/12): testo prima delle domande, suggerimenti sotto la domanda */
 .intake-intro { margin: -0.4rem 0 0; color: var(--text-2); font-size: 0.95rem; line-height: 1.5; }

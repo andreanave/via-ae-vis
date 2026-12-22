@@ -67,7 +67,7 @@ export default function GymSheet({ open, onClose, ownerId, gyms, currentId = nul
           <ul className="ios-group">
             <li className="ios-row">
               <label className="ios-label" htmlFor="gym-name">Nome</label>
-              <input id="gym-name" className="ios-input" autoComplete="off" placeholder={editing.kind === "casa" ? "es. Casa di Nave" : "es. RS Fitness Club"} value={editing.name}
+              <input id="gym-name" className="ios-input" autoComplete="off" placeholder={editing.kind === "casa" ? "es. Casa" : "es. Palestra del centro"} value={editing.name}
                 onChange={e => setEditing({ ...editing, name: e.target.value })} />
             </li>
             <li className="ios-row">

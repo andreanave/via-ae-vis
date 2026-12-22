@@ -50,7 +50,7 @@ export default function AthleteSideNav({ sections, unread = 0 }) {
   return (
     <>
       {sections.map(sec => {
-        const active = tabOf(pathname) === sec.tab;
+        const active = tabOf(pathname) === sec.tab && pathname !== "/notifiche"; // Notifiche ha la sua riga in fondo alla colonna
         const many = sec.pages.length > 1;
         return (
           <div key={sec.tab} className={`side-group${flyout?.tab === sec.tab ? " hover" : ""}`}

@@ -10,7 +10,7 @@
 // - grammature da cucina, mai assurde; il resto del pasto non si tocca;
 // - lo scostamento che resta si dichiara, non si nasconde.
 
-import { TOLERANCE } from "./foodRules.js";
+import { tolerance } from "./foodRules.js";
 import { roundGrams } from "./substitution.js";
 
 const KEYS = ["carbs_g", "protein_g", "fat_g", "kcal"];
@@ -27,9 +27,10 @@ const zero = () => Object.fromEntries(KEYS.map(k => [k, 0]));
 
 // Costo di uno scostamento: ogni macro misurato in "tolleranze", pesato per priorità.
 export function cost(residual) {
+  const TOLERANCE = tolerance();
   return KEYS.reduce((s, k) => s + WEIGHT[k] * (num(residual[k]) / TOLERANCE[k]) ** 2, 0);
 }
-export const withinTolerance = residual => KEYS.every(k => Math.abs(num(residual[k])) <= TOLERANCE[k]);
+export const withinTolerance = residual => { const tol = tolerance(); return KEYS.every(k => Math.abs(num(residual[k])) <= tol[k]); };
 
 // Arrotondamento da cucina che rispetta i limiti: sotto i 20 g al grammo, sopra a 5 g.
 const kitchen = (g, lo, hi) => {
@@ -43,6 +44,7 @@ const kitchen = (g, lo, hi) => {
  * Torna i grammi (non arrotondati).
  */
 export function solve(items, base, target, passes = 60) {
+  const TOLERANCE = tolerance();
   const g = items.map(i => i.grams);
   const tot = () => items.reduce((s, it, j) => add(s, amountOf(it.per100, g[j])), base);
   for (let p = 0; p < passes; p++) {
@@ -81,6 +83,7 @@ const ROLE_FIXES = { fat_g: ["fat"], carbs_g: ["sweet", "carbs", "fruit"], prote
  * { changes: [{ key, name, from, to }], before: delta, after: scostamento che resta, level }.
  */
 export function recalibrate(delta, components) {
+  const TOLERANCE = tolerance();
   // Vale la pena solo se qualcosa si sposta di almeno metà tolleranza.
   const worth = KEYS.filter(k => k !== "kcal" && Math.abs(num(delta[k])) >= TOLERANCE[k] / 2);
   if (!worth.length) return null;

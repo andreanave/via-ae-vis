@@ -35,8 +35,29 @@ export const onAccentFor = accent => (contrastRatio(accent, "#141413") >= contra
 const accentFor = theme => {
   const m = studioAccent && HEX.exec(studioAccent);
   if (!m) return BRAND.accent[theme];
-  return theme === "dark" ? mix(m[1], "f1efea", 0.6) : `#${m[1].toLowerCase()}`;
+  return theme === "dark" ? mix(m[1], "f1efea", 0.6) : until(m[1], "141413", "#f8f7f4", 4.5);
 };
+// Sposta un colore verso un altro finché si legge sullo sfondo dato (un giallo chiaro come testo sulla carta non si legge).
+const until = (hex, toward, on, ratio) => {
+  for (let a = 0; a < 1; a += 0.05) { const c = mix(hex, toward, a); if (contrastRatio(c, on) >= ratio) return c; }
+  return `#${toward}`;
+};
+// Il colore dello studio com'è davvero nel tema chiaro (scurito solo se non si leggerebbe).
+export const readableAccent = hex => { const m = HEX.exec(hex || ""); return m ? until(m[1], "141413", "#f8f7f4", 4.5) : null; };
+
+// Tinte del marchio usate nei fogli di stile (fasce scure, bolle della chat, testi verdi del tema scuro).
+// Con il colore della piattaforma non si impostano: valgono i valori scritti nei CSS.
+export function brandTints(accent) {
+  const m = HEX.exec(accent || "");
+  if (!m || `#${m[1].toLowerCase()}` === BRAND.accent.light) return {};
+  return {
+    "--brand-deep": until(m[1], "141413", "#eef1ec", 8),
+    "--brand-mid": until(m[1], "141413", "#ffffff", 5),
+    "--brand-soft": until(m[1], "f8f7f4", "#1c1c1b", 9),
+    "--brand-pale": mix(m[1], "ffffff", 0.84),
+  };
+}
+const TINTS = ["--brand-deep", "--brand-mid", "--brand-soft", "--brand-pale"];
 
 export const applyTheme = pref => {
   const theme = resolve(pref);
@@ -45,6 +66,8 @@ export const applyTheme = pref => {
   const accent = accentFor(theme);
   root.style.setProperty("--accent", accent);
   root.style.setProperty("--on-accent", onAccentFor(accent));
+  const tints = brandTints(studioAccent);
+  for (const k of TINTS) if (tints[k]) root.style.setProperty(k, tints[k]); else root.style.removeProperty(k);
   try { localStorage.setItem(KEY, pref); } catch { /* storage non disponibile */ }
   return theme;
 };
