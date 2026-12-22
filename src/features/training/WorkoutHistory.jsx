@@ -117,7 +117,7 @@ export default function WorkoutHistory({ athleteId, editable = false, deletable 
                     </span>
                     <span className="history-main">
                       <span className="history-name">{w.session_name || "Seduta"}</span>
-                      <span className="muted">{STATUS[w.status]}{mins ? ` · ${mins} min` : ""}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).length ? " · con note" : ""}{w.bonus ? " · bonus" : ""}{setMarks ? ` · ${setMarks} ${setMarks === 1 ? "segno" : "segni"}` : ""}</span>
+                      <span className="muted">{STATUS[w.status]}{mins ? ` · ${mins} min` : ""}{w.status !== "skipped" ? ` · ${done} serie` : ""}{byExercise.length ? ` · ${byExercise.length} ${byExercise.length === 1 ? "esercizio" : "esercizi"}` : ""}{w.notes || Object.keys(w.exercise_notes || {}).some(k => !k.startsWith("_")) ? " · con note" : ""}{w.bonus ? " · bonus" : ""}{setMarks ? ` · ${setMarks} ${setMarks === 1 ? "segno" : "segni"}` : ""}</span>
                     </span>
                     {(vv.up > 0 || vv.down > 0) && (
                       <span className="hist-verdict num" style={{ "--up": autoColors(legend).up, "--down": autoColors(legend).down }}

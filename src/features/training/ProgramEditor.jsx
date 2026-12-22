@@ -24,6 +24,7 @@ import ReplyAboutSheet from "../messages/ReplyAboutSheet.jsx";
 import { loadAthleteGym, loadGymMarks, loadGyms, setAthleteGym } from "./gymApi.js";
 import { gymStatus } from "../../lib/gyms.js";
 import Band from "../../ui/Band.jsx";
+import { useDesk } from "../../ui/desk/useDesk.js";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import SwipeRow from "../../ui/SwipeRow.jsx";
@@ -110,6 +111,7 @@ export default function ProgramEditor({ embedded = false }) {
   useUnsavedGuard(!readOnly && state === "dirty", "la scheda");
   // Nota sul cambio di scheda solo se il coach usa i cambi di scheda (Nave 13/12: Rugge non li usa).
   const [prefs, updatePrefs] = useCoachPrefs(actor.id);
+  const dock = useDesk() === "desk";
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
   const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
   const sIndex = draft ? Math.min(si, draft.sessions.length - 1) : 0;
@@ -249,6 +251,14 @@ export default function ProgramEditor({ embedded = false }) {
     return { slots, days: slots.length === week.length ? week : [], repeats: slots.length > draft.sessions.length };
   }, [draft]);
 
+  // Sul computer l'esercizio si modifica nella colonna accanto: si passa al successivo con un clic, senza chiudere.
+  const exerciseSheet = (
+    <ExerciseSheet key={editing || "none"} dock={dock} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
+      onChange={patch => updateExercises(list => list.map((e, k) => (k === editIndex ? { ...e, ...patch } : e)))}
+      onClose={() => setEditing(null)} onReplace={() => setPicker("replace")}
+      onDuplicate={() => { duplicateEx(editing); setEditing(null); }} onDelete={() => deleteEx(editing)}
+      hiddenApproaches={prefs.hiddenApproaches || []} defaultMode={prefs.defaultRepMode || "range"} />
+  );
   const statusPill = draft && <span className={`status-chip ${draft.status || "draft"}`}>{STATUS[draft.status] || "Bozza"}</span>;
   const head = embedded ? (
     <div className="pe-head">
@@ -292,7 +302,7 @@ export default function ProgramEditor({ embedded = false }) {
           <p className="sr-only" aria-live="polite">{moved}</p>
 
           {/* Su computer due colonne (Nave 13/12: «troppo vuota»): impostazioni della scheda a sinistra, sedute ed esercizi a destra. */}
-          <div className="pe-layout">
+          <div className={`pe-layout${dock && editingEx && picker === null ? " docked" : ""}`}>
           <div className="pe-side">
           <ul className="ios-group">
             <li className="ios-row">
@@ -395,7 +405,7 @@ export default function ProgramEditor({ embedded = false }) {
 
               <ol className={`pe-list${reorder.dragging ? " sorting" : ""}`}>
                 {exList.map((ex, i) => (
-                  <li key={ex.id} {...reorder.itemProps(i)} className={`pe-item${links[i] ? " linked" : ""}${links[i + 1] ? " link-next" : ""}`}>
+                  <li key={ex.id} {...reorder.itemProps(i)} className={`pe-item${dock && ex.id === editing ? " on" : ""}${links[i] ? " linked" : ""}${links[i + 1] ? " link-next" : ""}`}>
                     <SwipeRow disabled={readOnly || reorder.dragging} actions={[
                       { label: "Duplica", icon: Copy, tone: "neutral", onSelect: () => duplicateEx(ex.id) },
                       { label: "Elimina", icon: Trash2, tone: "danger", onSelect: () => deleteEx(ex.id) },
@@ -431,6 +441,7 @@ export default function ProgramEditor({ embedded = false }) {
             </div>
           )}
           </div>
+          {dock && exerciseSheet}
           </div>
 
           {!readOnly && (state === "dirty" || state === "saving" || state === "error" || !original) && (
@@ -452,11 +463,7 @@ export default function ProgramEditor({ embedded = false }) {
       <ExercisePicker open={picker !== null} catalog={catalog} gym={gym && { name: gym.name, marks }} multi={picker === "add"} title={picker === "replace" ? "Cambia esercizio" : "Aggiungi esercizi"}
         onClose={() => setPicker(null)} onPick={(items, ss) => (picker === "replace" ? replaceWith(items) : addPicked(items, ss))} />
 
-      <ExerciseSheet key={editing || "none"} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
-        onChange={patch => updateExercises(list => list.map((e, k) => (k === editIndex ? { ...e, ...patch } : e)))}
-        onClose={() => setEditing(null)} onReplace={() => setPicker("replace")}
-        onDuplicate={() => { duplicateEx(editing); setEditing(null); }} onDelete={() => deleteEx(editing)}
-        hiddenApproaches={prefs.hiddenApproaches || []} defaultMode={prefs.defaultRepMode || "range"} />
+      {!dock && exerciseSheet}
       <MethodsSheet open={sheet === "methods"} onClose={() => setSheet(null)} prefs={prefs} update={updatePrefs} />
 
       <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title="Note per l'atleta">

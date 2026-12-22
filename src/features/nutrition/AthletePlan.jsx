@@ -61,7 +61,7 @@ function DayMacros({ values, eaten }) {
           );
         })}
       </div>
-      {eaten?.assumed > 0 && <small className="muted kc-note">{eaten.assumed === eaten.meals ? "Pasti" : `${eaten.assumed} pasti su ${eaten.meals}`} dati per fatti dall'orario.</small>}
+      {eaten?.assumed > 0 && <small className="muted kc-note">{eaten.assumed === eaten.meals ? "Pasti" : `${eaten.assumed} ${eaten.assumed === 1 ? "pasto" : "pasti"} su ${eaten.meals}`} {eaten.assumed === 1 && eaten.meals > 1 ? "dato per fatto" : "dati per fatti"} dall'orario.</small>}
     </section>
   );
 }
@@ -332,7 +332,7 @@ export default function AthletePlan() {
                 when={nearest.when === "next" ? inLabel(nearest.in) : null} to={mealLink(nearest.item.meal)} />
             </ol>
           )}
-          {nowFirst && !nearest && <p className="muted meal-now-empty">Per oggi i pasti sono finiti.</p>}
+          {nowFirst && !nearest && <p className="muted meal-now-empty">{nextMeal ? "Non ci sono altri pasti in arrivo. Ne resta uno da segnare qui sotto." : "Per oggi i pasti sono finiti."}</p>}
         </section>
       )}
       {view === "today" && isToday && (
@@ -368,7 +368,7 @@ export default function AthletePlan() {
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
           {[...day.meals].filter(m => m.key !== featuredKey).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
             <MealCard key={meal.key} meal={meal} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
-              next={!featuredKey && meal.key === nextMeal}
+              next={!featuredKey && meal.key === nextMeal} badge={isToday && toMinutes(mealTime(meal, shownTimes)) <= nowMin ? "Da segnare" : null}
               compact={isToday && isDone(meal) && (featuredKey || meal.key !== nextMeal)}
               to={mealLink(meal)} />
           ))}

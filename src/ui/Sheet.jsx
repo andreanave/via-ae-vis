@@ -8,7 +8,8 @@ let openSheets = 0;
 
 // Pannello a comparsa: dal basso sul telefono, a destra su schermo largo.
 // Si chiude con la X, con Esc, toccando fuori o trascinando giù la maniglia.
-export default function Sheet({ open, onClose, title, children, wide = false }) {
+// dock: non copre la pagina, resta una colonna accanto al contenuto (computer del coach, 21/12).
+export default function Sheet({ open, onClose, title, children, wide = false, dock = false }) {
   const titleId = useId();
   const panel = useRef(null);
   const start = useRef(null);
@@ -17,8 +18,9 @@ export default function Sheet({ open, onClose, title, children, wide = false }) 
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  const modal = open && !dock;
   useEffect(() => {
-    if (!open) return undefined;
+    if (!modal) return undefined;
     const before = document.activeElement;
     // Solo il pannello più in alto risponde a Esc e Tab (pannelli annidati: si chiude un livello alla volta).
     const isTop = () => {
@@ -52,7 +54,7 @@ export default function Sheet({ open, onClose, title, children, wide = false }) 
       // Torna dove eri; se quell'elemento non c'è più (es. riga eliminata) resta sul pannello sotto o sull'app.
       if (before?.isConnected) before.focus?.();
     };
-  }, [open]);
+  }, [modal]);
 
   // Tastiera del telefono (Nave 6/12 e 12/12): il livello dei fogli segue la parte visibile dello schermo
   // (src/lib/keyboard.js, classe kb-open) e il campo toccato si porta in vista dentro il foglio, non dietro la tastiera.
@@ -69,6 +71,15 @@ export default function Sheet({ open, onClose, title, children, wide = false }) 
   }, [open]);
 
   if (!open) return null;
+  if (dock) return (
+    <aside className="split-detail" aria-labelledby={titleId} onKeyDown={e => { if (e.key === "Escape" && !document.querySelector(".menu-pop")) onClose(); }}>
+      <div className="split-head">
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Chiudi"><X size={18} strokeWidth={1.75} aria-hidden="true" /></button>
+      </div>
+      <div className="split-body">{children}</div>
+    </aside>
+  );
   const onPointerDown = e => { start.current = e.clientY; };
   const onPointerUp = e => { if (start.current !== null && e.clientY - start.current > 60) onClose(); start.current = null; };
 

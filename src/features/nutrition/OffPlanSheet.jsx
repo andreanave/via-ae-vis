@@ -459,7 +459,7 @@ function AskGrams({ name, per100, portion, onBack, onDone }) {
       <label className="ios-group"><span className="ios-row"><span className="ios-label">Quanti grammi hai mangiato?</span>
         <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="1" max="3000" autoFocus
           value={grams} onChange={e => setGrams(e.target.value)} aria-label={`Grammi di ${name}`} /><small>g</small></span></span></label>
-      {p > 0 && !grams && <button type="button" className="chip" onClick={() => setGrams(String(p))}>Una porzione dell'etichetta: {fmt(p)} g</button>}
+      {p > 0 && !grams && <button type="button" className="chip" onClick={() => setGrams(String(p))}>Una porzione: {fmt(p)} g</button>}
       {preview(per100, grams) && <small className="muted num">{preview(per100, grams)}</small>}
       <div className="sheet-cta">
         <button type="button" className="btn" disabled={!(g > 0)} onClick={() => onDone(Math.round(Math.min(g, 3000)))}>Aggiungi</button>

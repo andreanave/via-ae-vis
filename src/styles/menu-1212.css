@@ -73,6 +73,8 @@
 
 /* ---------------------------------------------------------------- Ricerca nel piano (Nutrizione) */
 .plan-search { position: relative; margin: 0.25rem 0 0.85rem; }
+/* Con i risultati aperti la fascia si allargava oltre lo schermo del telefono (21/12). */
+.hf-band:has(> .plan-search) { grid-template-columns: minmax(0, 1fr); }
 .plan-search-field {
   display: flex; align-items: center; gap: 0.55rem; min-height: 48px; padding: 0 0.4rem 0 0.95rem; border-radius: 14px;
   background: color-mix(in srgb, var(--on-accent, #fff) 14%, transparent); color: var(--on-accent, var(--text));
@@ -103,9 +105,11 @@
 .plan-search-dot { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
 .plan-search-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .plan-search .plan-search-field input[type="search"] {
-  -webkit-appearance: none; appearance: none; background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; min-height: 0;
+  -webkit-appearance: none; appearance: none; background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; min-height: 0; width: 100%;
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+/* Più specifica della regola generale dei campi, che scriveva scuro sulla fascia scura (21/12). */
+.plan-search .plan-search-line .plan-search-field.plan-search-field input[type="search"] { color: inherit; }
 .side-user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .side-user.side-user-btn > svg { flex: none; }
 

@@ -287,7 +287,7 @@ export default function AppShell() {
         )}
         <SectionNavContext.Provider value={isProfessional ? null : sectionNav}>
           <div className="route" key={pathname.split("/").slice(0, 2).join("/")} data-nav={navAnim || undefined}>
-            <ErrorBoundary resetKey={pathname}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
+            <ErrorBoundary resetKey={pathname + location.search}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
           </div>
         </SectionNavContext.Provider>
       </main>
