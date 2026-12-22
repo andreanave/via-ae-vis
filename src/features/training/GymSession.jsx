@@ -14,22 +14,27 @@ import SyncNotice from "./SyncNotice.jsx";
 import MachineSettings from "./MachineSettings.jsx";
 import AskCoach, { VideoSent } from "./AskCoach.jsx";
 import { MAX_WARMUP, lastWarmupCount, warmupPlan } from "../../lib/warmup.js";
-import { exerciseRows, restLabel } from "../../lib/programEdit.js";
+import { exerciseRows, restLabel, restShort } from "../../lib/programEdit.js";
 import WorkoutSupplements from "./WorkoutSupplements.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { readActiveWorkout, writeActiveWorkout } from "../../app/sections.js";
-import { ArrowLeft, ArrowRight, ArrowUp, Check, History, Info, Minus, Pencil, PlayCircle, Plus, Timer, Trash2, Video, X, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, CalendarCheck, Check, Info, Minus, Pencil, PlayCircle, Plus, Timer, Trash2, Video, X, Zap } from "lucide-react";
 import SetSwipe from "./SetSwipe.jsx";
 import { ApproachText, MethodInfoProvider, MethodLink } from "./MethodInfo.jsx";
 import { blockMethod, methodById } from "../../lib/trainingMethods.js";
 import { addBonusItem, bonusExercises, bonusItems } from "../../lib/bonusSession.js";
 import ExercisePicker from "./ExercisePicker.jsx";
 import LimbSettings from "./LimbSettings.jsx";
+import { CarriedNotes, TodayNote } from "./ExerciseNotes.jsx";
+import { usePinnedNotes } from "./usePinnedNotes.js";
+import EndCheck, { useVideosSent } from "./EndCheck.jsx";
+import { closingTime, isLate, lateDoneAt, missingItems } from "../../lib/lateWorkout.js";
 import { limbAdvice, limbCheck, repsText } from "../../lib/unilateral.js";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 // Ora "hh:mm" di un istante salvato, e lo stesso giorno con un'altra ora (per correggere inizio e fine).
 const hhmm = iso => { if (!iso) return ""; const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const longDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const withTime = (iso, day, value) => {
   const [h, m] = value.split(":").map(Number);
   const d = iso ? new Date(iso) : new Date(`${day}T12:00:00`);
@@ -73,6 +78,11 @@ export default function GymSession() {
   const readOnly = actor.assisting || entry?.workout?.status === "done";
   // Allenamento bonus (Nave 19/12 sera): la stessa seduta, ma gli esercizi li sceglie l'atleta man mano.
   const isBonus = Boolean(entry?.workout?.bonus);
+  const pins = usePinnedNotes(actor.id, readOnly);
+  const [suppsLeft, setSuppsLeft] = useState([]);
+  const hasFilm = Boolean(data.program?.sessions.find(x => x.id === entry?.workout?.session_id)?.exercises.some(e => e.film));
+  // Riletti a ogni cambio di passo: il video si segnala dall'esercizio e poi si torna alla chiusura.
+  const videosSent = useVideosSent(actor.id, entry?.workout?.performed_on, hasFilm && !readOnly, step);
   const [picker, setPicker] = useState(false);
   const [pickCatalog, setPickCatalog] = useState([]);
   useEffect(() => {
@@ -142,6 +152,8 @@ export default function GymSession() {
   if (entry === null) return <div className="notice">Seduta non trovata. <Link to="/allenamento">Torna all'allenamento</Link></div>;
 
   const w = entry.workout;
+  // Compilata a posteriori (Nave 22/12): niente timer, e le serie restano nel giorno della seduta.
+  const late = isLate(w, todayIso());
   // Le serie del bonus non sono righe della scheda: si riconoscono dal nome dell'esercizio.
   const sameEx = (s, ex) => (ex.bonus ? !s.session_exercise_id && s.exercise_name === ex.name : s.session_exercise_id === ex.id);
   const findIn = (sets, ex, i) => Object.values(sets || {}).find(s => !s.deleted && sameEx(s, ex) && s.set_index === i);
@@ -162,6 +174,12 @@ export default function GymSession() {
   };
   // Corpo libero con elastico (Nave 10/12): al posto della zavorra in kg si scrive la resistenza.
   const usesResistance = ex => Boolean(ex.bodyweight && ex.resistance);
+
+  // «Volta scorsa»: a corpo libero senza zavorra né elastico solo le ripetizioni.
+  const prevText = (ex, p) => {
+    const weight = usesResistance(ex) ? p.resistance : ex.bodyweight && !Number(p.load) ? "" : num(p.load) || "0";
+    return weight ? `${weight} × ${repsText(p)}` : `${repsText(p)} rip.`;
+  };
 
   const writeSet = (ex, i, patch) => {
     if (readOnly) return;
@@ -251,7 +269,7 @@ export default function GymSession() {
     const current = findSet(ex, i);
     const wasDone = Boolean(current?.done_at);
     const key = `${ex.id}:${i}`;
-    const patch = { done_at: wasDone ? null : new Date().toISOString() };
+    const patch = { done_at: wasDone ? null : late ? lateDoneAt(w, Object.values(outbox.get(workoutId)?.sets || {})) : new Date().toISOString() };
     if (!wasDone) {
       unlockAudio();
       const suggested = propose(ex, i);
@@ -271,6 +289,7 @@ export default function GymSession() {
       if (rest?.setKey === key) setRest(null);
       return;
     }
+    if (late) return;
     // Superserie e drop meccanico: il recupero parte dopo l'ultimo esercizio del blocco. Jump set (documento di Nave 10/12):
     // si recupera dopo ogni esercizio, ciascuno col suo recupero.
     const last = blockItems[blockItems.length - 1].id === ex.id;
@@ -286,7 +305,7 @@ export default function GymSession() {
   const finish = async status => {
     setFinishError("");
     // La fine scritta a mano nella schermata di chiusura resta; altrimenti è adesso.
-    outbox.putWorkout({ id: workoutId, status, finished_at: outbox.get(workoutId)?.workout?.finished_at || new Date().toISOString() });
+    outbox.putWorkout({ id: workoutId, status, finished_at: closingTime(outbox.get(workoutId)?.workout || w, Object.values(outbox.get(workoutId)?.sets || {}), todayIso()) });
     setEntry(outbox.get(workoutId));
     setRest(null);
     await data.sync();
@@ -321,6 +340,14 @@ export default function GymSession() {
     scheduleSync();
   };
 
+  // Nota delle volte scorse tolta dall'atleta: da questa seduta in poi non si riporta più.
+  const dropNote = exId => {
+    const notes = outbox.get(workoutId)?.workout?.exercise_notes || {};
+    outbox.putWorkout({ id: workoutId, exercise_notes: { ...notes, _drop: { ...(notes._drop || {}), [exId]: true } } });
+    refresh();
+    scheduleSync();
+  };
+
   const doneCount = Object.values(entry.sets).filter(s => !s.deleted && s.done_at).length;
   const totalSets = (session?.exercises || []).reduce((n, e) => n + e.sets, 0)
     + (isBonus ? 0 : Object.values(entry.sets).filter(s => !s.deleted && s.extra).length);
@@ -351,16 +378,24 @@ export default function GymSession() {
     }
     return null;
   })();
-  const upcomingText = (() => {
-    if (!upcoming) return isBonus ? "scegli il prossimo esercizio" : "fine della seduta";
+  const upcomingParts = (() => {
+    if (!upcoming) return [isBonus ? "Scegli il prossimo esercizio" : "Fine della seduta"];
     const { ex, i } = upcoming;
     const saved = findSet(ex, i);
     const sug = propose(ex, i);
     const load = saved?.load ?? sug.load;
     const reps = saved?.reps ?? sug.reps ?? setTarget(ex, i).reps;
-    const values = [load != null && `${num(load)} kg`, reps !== "" && reps != null && `${reps}`].filter(Boolean).join(" × ");
-    return `${ex.name} · serie ${i + 1}${values ? ` · ${values}` : ""}`;
+    // A corpo libero senza zavorra non si scrive «0 kg».
+    const weight = usesResistance(ex) ? saved?.resistance || sug.resistance : load != null && !(ex.bodyweight && !Number(load)) ? `${num(load)} kg` : null;
+    const values = [weight, reps !== "" && reps != null && (weight ? `${reps}` : `${reps} rip.`)].filter(Boolean).join(" × ");
+    return [ex.name, `Serie ${i + 1}${values ? ` · ${values}` : ""}`];
   })();
+  const upcomingText = upcomingParts.join(" · ");
+  const missing = readOnly || isBonus || !session ? [] : missingItems({
+    blocks, setsOf: ex => Object.values(entry.sets).filter(x => !x.deleted && sameEx(x, ex)), videosSent,
+    supplements: w.performed_on === todayIso() ? suppsLeft : [],
+  });
+  const openMissing = x => { if (x.at == null) scrollToY(0); else goTo(x.at); };
   const status = unsaved ? "Salvataggio non riuscito" : data.offline ? "Offline, salvato" : data.pending ? "Salvataggio…" : "Salvato";
 
   return (
@@ -382,7 +417,10 @@ export default function GymSession() {
         </div>
       )}
       {data.offline && <SyncNotice pending={data.pending} offline={data.offline} onSync={() => data.sync()} />}
-      {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} />}
+      {late && !readOnly && (
+        <p className="late-note" role="note"><CalendarCheck size={18} strokeWidth={1.75} aria-hidden="true" /><span>Stai registrando <strong>{longDay(w.performed_on)}</strong>.</span></p>
+      )}
+      {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} onPending={setSuppsLeft} />}
       {!session && !isBonus && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
       {(blocks.length > 1 || (isBonus && blocks.length > 0)) && (
         <ol className="gym-steps" aria-label="Esercizi della seduta">
@@ -462,7 +500,7 @@ export default function GymSession() {
                   <div><dt><MethodLink id="volume">Serie</MethodLink></dt><dd className="num">{multi ? rows.map(r => `${r.sets}×${r.reps || "—"}`).join(" + ") : `${ex.sets}×${ex.reps || "—"}`}</dd></div>
                   <div><dt><MethodLink id={/rpe/i.test(ex.rir || "") ? "rpe" : "rir"}>{/rpe/i.test(ex.rir || "") ? "RPE" : "RIR"}</MethodLink></dt><dd className="num">{(multi ? join("rir") : ex.rir) || "—"}</dd></div>
                   <div><dt><MethodLink id="tut">TUT</MethodLink></dt><dd className="num">{(multi ? join("tempo") : ex.tempo) || "—"}</dd></div>
-                  <div><dt><MethodLink id="recupero">REC</MethodLink></dt><dd className="num">{restLabel(ex.rest_seconds) || "—"}</dd></div>
+                  <div><dt><MethodLink id="recupero">REC</MethodLink></dt><dd className="num">{restShort(ex.rest_seconds) || "—"}</dd></div>
                 </dl>
                   );
                 })()}
@@ -481,14 +519,14 @@ export default function GymSession() {
                 )}
 
                 {(() => {
-                  // La nota scritta l'ultima volta su questo esercizio (Nave 11/12): si rilegge prima di iniziare.
-                  const last = previousNote({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId });
-                  if (!last) return null;
+                  // Note da rileggere prima di iniziare: la fissa, e quella delle ultime due volte (Nave 11/12 e 22/12).
+                  const today = w.exercise_notes?.[ex.id] || "";
+                  const pinned = pins.of(ex);
+                  const last = previousNote({ exercise: ex, workouts: data.workouts, sets: data.sets, excludeWorkoutId: workoutId, dropped: Boolean(w.exercise_notes?._drop?.[ex.id]) });
                   return (
-                    <div className="prev-note" role="note" aria-label={`La tua nota del ${formatDay(last.day)}`}>
-                      <History size={18} strokeWidth={1.5} aria-hidden="true" />
-                      <p><span className="eyebrow">La volta scorsa · {formatDay(last.day)}</span><span className="pre">{last.text}</span></p>
-                    </div>
+                    <CarriedNotes pinned={pinned && pinned !== today ? pinned : ""} last={last && last.text !== pinned ? last : null} readOnly={readOnly}
+                      onPin={text => pins.save(ex, text)} onEdit={text => pins.save(ex, text)}
+                      onUnpin={() => { pins.save(ex, ""); dropNote(ex.id); }} onDrop={() => dropNote(ex.id)} />
                   );
                 })()}
 
@@ -532,7 +570,6 @@ export default function GymSession() {
                   <p className="set-legend" aria-hidden="true"><span><i />proposta dalla volta scorsa</span><span><i className="full" />scritta da te</span></p>
                 )}
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
-                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>{ex.unilateral ? "Deb." : "Rip."}</span><span /></div>
                   {(() => {
                     // Riscaldamento (Nave 21/12): righe come le serie normali, ma niente da scrivere. Carico e ripetizioni
                     // vengono dalla scala del coach (1 serie 70%×8, 2 serie 62,5%×8 e 81%×4, 3 serie 50%×8, 70%×4, 90%×2)
@@ -543,7 +580,8 @@ export default function GymSession() {
                     const extraRows = plan.length > (ex.warmup_sets || 0);
                     return (
                       <div className="wu-block" role="group" aria-label={`Riscaldamento di ${ex.name}`}>
-                        <p className="wu-title"><strong>Riscaldamento</strong><span>{ex.warmup_sets > 0 ? `almeno ${ex.warmup_sets} · ` : ""}calcolato dalla prima serie, non si registra</span></p>
+                        <p className="wu-title"><strong>Riscaldamento</strong><span>{ex.warmup_sets > 0 ? `almeno ${ex.warmup_sets} · ` : ""}calcolato dalla prima serie</span></p>
+                        <div className="set-row head" aria-hidden="true"><span>#</span><span>Del carico</span><span>kg</span><span>Rip.</span><span /></div>
                         {plan.map(r => (
                           <div key={r.k} className={`set warm wu-set${r.ok ? " done" : ""}`}>
                             <div className="set-row">
@@ -584,6 +622,7 @@ export default function GymSession() {
                       </div>
                     );
                   })()}
+                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>{ex.unilateral ? "Deb." : "Rip."}</span><span /></div>
                   {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
                     const extra = i >= ex.sets;
@@ -610,7 +649,10 @@ export default function GymSession() {
                         <SetSwipe done={done} disabled={readOnly} onToggle={() => complete(ex, i, block.items)}>
                         <div className="set-row">
                           <span className="num set-n" title={extra ? (warm ? "Riscaldamento aggiunto" : "Serie aggiunta") : undefined}>{warm ? "R" : pos + 1}</span>
-                          <span className="num set-prev">{prevSet ? `${usesResistance(ex) ? prevSet.resistance || "—" : num(prevSet.load) || "0"} × ${repsText(prevSet)}` : "—"}</span>
+                          <span className="set-prev">
+                            <span className="num">{prevSet ? prevText(ex, prevSet) : "—"}</span>
+                            {target.rir && <small>RIR {target.rir}</small>}
+                          </span>
                           {usesResistance(ex) ? (
                             <input id={`${id}-load`} className={`input gym-input gym-resist${resistSuggested ? " suggested" : ""}`} readOnly={readOnly} maxLength={60}
                               aria-label={`Resistenza serie ${i + 1}, per esempio elastico giallo 5 kg${resistSuggested ? ", proposta dall'ultima seduta" : ""}`}
@@ -678,10 +720,10 @@ export default function GymSession() {
                             {outOfRange === "low" ? `Sotto il minimo prescritto (${target.reps}).` : `Sopra il massimo prescritto (${target.reps}).`} Resta salvato il numero che hai scritto.
                           </p>
                         )}
-                        {(target.rir || target.note || s?.note || (target.tempo && target.tempo !== ex.tempo)) && (
+                        {(target.note || s?.note || (target.tempo && target.tempo !== ex.tempo)) && (
                           <div className="set-sub">
                             <span className="set-sub-line">
-                              {(target.rir || target.note || (target.tempo && target.tempo !== ex.tempo)) && <span className="muted">{[target.rir && `RIR ${target.rir}`, target.tempo && target.tempo !== ex.tempo && `TUT ${target.tempo}`, target.note].filter(Boolean).join(" · ")}</span>}
+                              {(target.note || (target.tempo && target.tempo !== ex.tempo)) && <span className="muted">{[target.tempo && target.tempo !== ex.tempo && `TUT ${target.tempo}`, target.note].filter(Boolean).join(" · ")}</span>}
                             </span>
                             {s?.note && <span className="muted hint">Nota: {s.note}</span>}
                           </div>
@@ -737,10 +779,13 @@ export default function GymSession() {
                   }
                   return (
                     <div className="ex-note">
-                      <label htmlFor={nid} className="eyebrow">Nota sull'esercizio</label>
-                      <textarea id={nid} className="input" rows={2} readOnly={readOnly} autoFocus={!note}
-                        placeholder="Sensazioni, dolori, tecnica: vale per tutto l'esercizio"
-                        value={note} onChange={e => saveExerciseNote(ex.id, e.target.value)} />
+                      <TodayNote id={nid} note={note} isPinned={Boolean(note) && pins.of(ex) === note.slice(0, 1000)} readOnly={readOnly}
+                        onChange={text => {
+                          // Se era fissa, la correzione vale anche per la fissa.
+                          if (note && pins.of(ex) === note) pins.save(ex, text);
+                          saveExerciseNote(ex.id, text);
+                        }}
+                        onPin={text => pins.save(ex, text)} onUnpin={() => pins.save(ex, "")} />
                       {ask}
                     </div>
                   );
@@ -769,6 +814,7 @@ export default function GymSession() {
             <span className="eyebrow">Fine seduta · {doneCount}/{totalSets} serie</span>
             <h1>{w.session_name}</h1>
           </div>
+          {!readOnly && !isBonus && session && <EndCheck items={missing} onOpen={openMissing} />}
           <div className="gym-times" role="group" aria-label="Orari della seduta">
             <label className="field">
               <span className="eyebrow">Inizio</span>
@@ -780,7 +826,7 @@ export default function GymSession() {
               <input type="time" className="input num" readOnly={readOnly} value={hhmm(w.finished_at)} placeholder="quando termini"
                 onChange={e => e.target.value && saveTimes({ finished_at: withTime(w.finished_at || w.started_at, w.performed_on, e.target.value) })} />
             </label>
-            {!readOnly && <p className="muted hint">L'inizio è quando hai avviato la seduta, la fine si segna da sola quando la termini. Se te ne sei dimenticato, correggile qui.</p>}
+            {!readOnly && !late && <p className="muted hint">L'inizio è quando hai avviato la seduta, la fine si segna da sola quando la termini. Se te ne sei dimenticato, correggile qui.</p>}
           </div>
           <div className="qfield field">
             <label htmlFor="w-notes">Note sulla seduta</label>
@@ -790,7 +836,8 @@ export default function GymSession() {
           {!readOnly && !confirmEnd && <button className="btn lg block" type="button" onClick={() => setConfirmEnd(true)}>Termina la seduta</button>}
           {!readOnly && confirmEnd && (
             <div className="gym-confirm" role="alertdialog" aria-label="Termina la seduta">
-              <p>{doneCount < totalSets ? `Hai segnato ${doneCount} serie su ${totalSets}. Vuoi chiudere lo stesso?` : "Chiudere la seduta?"}</p>
+              <p>{missing.length ? `${missing.length === 1 ? "Resta una cosa" : `Restano ${missing.length} cose`} da completare. Vuoi chiudere lo stesso?`
+                : doneCount < totalSets ? `Hai segnato ${doneCount} serie su ${totalSets}. Vuoi chiudere lo stesso?` : "Chiudere la seduta?"}</p>
               {finishError && <p className="error" role="alert">{finishError}</p>}
               <button className="btn lg block" type="button" onClick={() => (finishError ? retrySave() : finish("done"))}>{finishError ? "Riprova" : "Sì, termina"}</button>
               <button className="btn ghost block" type="button" onClick={() => setConfirmEnd(false)}>Continua ad allenarti</button>
@@ -805,13 +852,13 @@ export default function GymSession() {
         </button>
         {block && (
           <button type="button" className="btn ghost" onClick={() => goTo(current + 1)}>
-            {current + 1 < blocks.length ? "Prossimo esercizio" : isBonus ? "Fine bonus" : "Fine seduta"}<ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />
+            {current + 1 < blocks.length ? "Successivo" : isBonus ? "Fine bonus" : "Fine seduta"}<ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
         )}
       </nav>
 
       <div className="gym-dock">
-        <RestTimer rest={rest} onChange={setRest} next={upcomingText} />
+        <RestTimer rest={rest} onChange={setRest} next={upcomingText} nextParts={upcomingParts} />
         {block && !readOnly && (nextSet
           ? <button type="button" className="btn lg block" onClick={() => complete(nextSet.ex, nextSet.i, block.items)}>
               {nextSet.warm ? "Registra il riscaldamento" : `Registra serie ${nextSet.i + 1}`}{block.items.length > 1 ? ` · ${nextSet.ex.group_label || nextSet.ex.name}` : ""}

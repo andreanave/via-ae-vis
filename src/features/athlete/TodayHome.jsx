@@ -22,6 +22,7 @@ import TodayTimesSheet from "./TodayTimesSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
 import { AiConsentCard } from "./AiConsent.jsx";
 import CoachPinned from "./CoachPinned.jsx";
+import { MissedYesterday } from "../training/PastWorkoutSheet.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "numeric" });
@@ -174,6 +175,7 @@ export default function TodayHome() {
       <div className="hf-cards">
         <Link to="/chiedi" className="ask-entry"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chiedi di dieta, allenamento, dati…</span></Link>
         <CoachPinned athleteId={actor.id} />
+        {!readOnly && !a.training?.loading && <MissedYesterday athleteId={actor.id} training={a.training} />}
         <AiConsentCard />
         <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />
 

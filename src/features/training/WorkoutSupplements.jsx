@@ -7,7 +7,7 @@ import { deleteMealLog, loadDayTimes, loadMealLogs, saveMealLog, setSupplementTa
 
 // Integratori pre/intra/post allenamento dentro la seduta (prove iPhone 5/12 sera): si vedono qui e si spuntano
 // come presi, invece di arrivare come promemoria a orario. Anche il pasto "intra-workout" del piano, se c'è.
-export default function WorkoutSupplements({ athleteId, readOnly }) {
+export default function WorkoutSupplements({ athleteId, readOnly, onPending }) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(null);
   const [version, setVersion] = useState(0);
@@ -20,9 +20,12 @@ export default function WorkoutSupplements({ athleteId, readOnly }) {
     return () => { active = false; };
   }, [athleteId, day, version]);
 
-  if (!state?.plan?.content) return null;
-  const items = buildDay({ content: state.plan.content, times: state.times, logs: state.logs, training: { kind: "resume" } }).items
-    .filter(i => (i.kind === "supplement" && i.workout) || (i.kind === "meal" && /intra/i.test(i.title)));
+  const items = state?.plan?.content ? buildDay({ content: state.plan.content, times: state.times, logs: state.logs, training: { kind: "resume" } }).items
+    .filter(i => (i.kind === "supplement" && i.workout) || (i.kind === "meal" && /intra/i.test(i.title))) : [];
+  const isTaken = i => (i.kind === "meal" ? state.logs.some(l => l.kind === "meal" && l.item_key === i.meal.key && l.status === "done") : i.done);
+  // Quelli non ancora spuntati, per l'avviso di fine seduta (Nave 22/12).
+  const pending = JSON.stringify(items.filter(i => !isTaken(i)).map(i => i.title));
+  useEffect(() => { onPending?.(JSON.parse(pending)); }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!items.length) return null;
 
   const toggle = async item => {
@@ -45,7 +48,7 @@ export default function WorkoutSupplements({ athleteId, readOnly }) {
       <span className="gym-supps-title"><Pill size={14} strokeWidth={2} aria-hidden="true" />Integrazione per l'allenamento</span>
       <ul>
         {items.map(i => {
-          const taken = i.kind === "meal" ? state.logs.some(l => l.kind === "meal" && l.item_key === i.meal.key && l.status === "done") : i.done;
+          const taken = isTaken(i);
           return (
             <li key={i.id}>
               <button type="button" className={`gym-supp${taken ? " on" : ""}`} aria-pressed={taken} disabled={readOnly || Boolean(busy)} onClick={() => toggle(i)}>

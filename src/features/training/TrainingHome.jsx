@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, CalendarDays, CalendarCog, Check, Zap, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight, CalendarCheck, CalendarDays, CalendarCog, Check, Zap, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
@@ -23,6 +23,8 @@ import DayStrip from "./DayStrip.jsx";
 import DaySheet from "./DaySheet.jsx";
 import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 import { startBonus } from "./startBonus.js";
+import PastWorkoutSheet, { MissedYesterday } from "./PastWorkoutSheet.jsx";
+import { closingTime } from "../../lib/lateWorkout.js";
 
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
@@ -53,6 +55,10 @@ export default function TrainingHome() {
   const [dayBusy, setDayBusy] = useState(false);
   const [dayError, setDayError] = useState("");
   const [confirmRestore, setConfirmRestore] = useState(false);
+  // Allenamento fatto e non segnato (Nave 22/12): «ieri» oppure un giorno, dal registro o dall'avviso in Oggi.
+  const [params, setParams] = useSearchParams();
+  const late = params.get("registra");
+  const setLate = v => setParams(v ? { registra: v } : {}, { replace: true });
   const readOnly = actor.assisting;
   const today = todayIso();
   const program = data.program;
@@ -100,17 +106,18 @@ export default function TrainingHome() {
 
   // Più sedute nello stesso giorno: se ne resta una aperta, la chiudo prima di iniziare la nuova.
   // Con serie spuntate decide l'atleta se conta come svolta (scelta di Nave 5/12); senza serie è saltata.
-  const openSetsDone = (() => {
-    if (!open) return 0;
+  const openSets = (() => {
+    if (!open) return [];
     const local = Object.values(data.outbox.get(open.id)?.sets || {});
     const remote = (data.sets || []).filter(x => x.workout_id === open.id && !local.some(l => l.id === x.id));
-    return [...local, ...remote].filter(x => !x.deleted && x.done_at).length;
+    return [...local, ...remote].filter(x => !x.deleted && x.done_at);
   })();
+  const openSetsDone = openSets.length;
   const closeOpen = status => {
     if (!open) return;
     // Riga completa: se la seduta era aperta su un altro telefono non è nella coda locale.
     const { synthetic: _s, ...row } = open;
-    data.outbox.putWorkout({ ...row, status, finished_at: new Date().toISOString() });
+    data.outbox.putWorkout({ ...row, status, finished_at: closingTime(open, openSets, today) });
   };
   const start = (session, openStatus = "skipped") => {
     closeOpen(openStatus);
@@ -130,6 +137,8 @@ export default function TrainingHome() {
       <div className="hf-cards">
         <SyncNotice pending={data.pending} offline={data.offline} failed={data.syncFailed} onSync={() => data.sync().then(data.reload)} />
         <ChangeNoteCard athleteId={actor.id} area="training" />
+
+        {!readOnly && !data.loading && !open && <MissedYesterday athleteId={actor.id} training={data} onRegister={() => setLate("ieri")} />}
 
         {/* Una sola azione per oggi: riprendi, inizia la seduta prevista, oppure giorno di riposo. */}
         {open ? (
@@ -236,6 +245,12 @@ export default function TrainingHome() {
 
         <section aria-labelledby="rc-log" className="rc-section">
           <h2 id="rc-log" className="rc-title">Registro</h2>
+          {!readOnly && program && sessions.length > 0 && (
+            <ul className="ios-group rc-late"><li><button type="button" className="ios-row rc-all" onClick={() => setLate("giorno")}>
+              <CalendarCheck size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span className="day-field-label">Allenamento già fatto<small>Registralo se non l'avevi segnato</small></span>
+              <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" /></button></li></ul>
+          )}
           {logged.length === 0 ? (
             <div className="hf-card"><p className="muted" style={{ margin: 0 }}>Le sedute che fai finiscono qui e nel Report.</p></div>
           ) : (
@@ -283,6 +298,10 @@ export default function TrainingHome() {
           )}
         </section>
       </div>
+
+      {late && !readOnly && program && !data.loading && (
+        <PastWorkoutSheet athleteId={actor.id} data={data} open={open} initial={late} onClose={() => setLate(null)} />
+      )}
 
       {pickedDay && program && days.find(d => d.day === pickedDay) && (
         <DaySheet entry={days.find(d => d.day === pickedDay)} onClose={() => { setPickedDay(null); setPickedMode(null); }} initialMode={pickedMode} athleteId={actor.id} today={today}

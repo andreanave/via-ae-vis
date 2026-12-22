@@ -178,6 +178,12 @@ describe("note per esercizio, macchinari e riscaldamento (4/12)", () => {
   });
 
   it("arto debole e recupero tra gli arti: li scrive l'atleta, li legge il coach, valori fuori lista rifiutati", async () => {
+    // Nota fissa (22/12): la scrive l'atleta, la legge il coach dell'allenamento, nessun altro.
+    await rows("athlete", `update machine_settings set pinned_note = 'Gomito stretto', updated_by = '${ids.athlete}' where athlete_id = '${ids.athlete}'`);
+    expect(await rows("coach", "select pinned_note from machine_settings")).toEqual([{ pinned_note: "Gomito stretto" }]);
+    expect(await rows("nutri", "select pinned_note from machine_settings")).toHaveLength(0);
+    await rows("other", `update machine_settings set pinned_note = 'hack' where athlete_id = '${ids.athlete}'`);
+    expect(await rows("athlete", "select pinned_note from machine_settings")).toEqual([{ pinned_note: "Gomito stretto" }]);
     await rows("athlete", `update machine_settings set weak_side = 'sx', limb_rest = 30, updated_by = '${ids.athlete}' where athlete_id = '${ids.athlete}'`);
     expect(await rows("coach", "select weak_side, limb_rest from machine_settings")).toEqual([{ weak_side: "sx", limb_rest: 30 }]);
     expect(await rows("nutri", "select weak_side from machine_settings")).toHaveLength(0);

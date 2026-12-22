@@ -17,7 +17,7 @@ describe("nota della volta scorsa", () => {
     { workout_id: "w4", session_exercise_id: "row-x", exercise_name: "Rematore" },
   ];
   it("trova l'ultima nota sullo stesso esercizio anche se la scheda è cambiata, saltando sedute senza nota", () => {
-    expect(previousNote({ exercise: ex, workouts, sets, excludeWorkoutId: "w3" })).toEqual({ text: "Spalla dx fastidio, scendi più lento", day: "2026-12-01", workoutId: "w1" });
+    expect(previousNote({ exercise: ex, workouts, sets, excludeWorkoutId: "w3" })).toEqual({ text: "Spalla dx fastidio, scendi più lento", day: "2026-12-01", workoutId: "w1", left: 2 });
   });
   it("usa la stessa riga della scheda quando c'è, e ignora la seduta in corso e le note vuote", () => {
     const w = [...workouts, { id: "w5", status: "done", performed_on: "2026-12-08", exercise_notes: { "row-new": "  Presa più larga  " } }, { id: "w6", status: "done", performed_on: "2026-12-09", exercise_notes: { "row-new": "  " } }];

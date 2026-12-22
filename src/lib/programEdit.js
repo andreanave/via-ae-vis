@@ -15,6 +15,13 @@ export const restLabel = s => {
   return r ? `${m} min ${r} s` : `${m} min`;
 };
 
+// Forma breve per le colonne strette della seduta: 45", 2', 2' 30".
+export const restShort = s => {
+  const n = Number(s);
+  if (s === "" || s == null || !Number.isFinite(n)) return "";
+  const m = Math.floor(n / 60), r = n % 60;
+  return [m && `${m}'`, (r || !m) && `${r}"`].filter(Boolean).join(" ");
+};
 // Recupero nelle righe di riepilogo (Nave 10/12): "REC 2 min", "REC 1 min 30 s".
 export const recLabel = s => (restLabel(s) ? `REC ${restLabel(s)}` : "");
 

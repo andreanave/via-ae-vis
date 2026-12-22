@@ -44,7 +44,8 @@ export default function WorkoutRecap() {
 
   const n = Math.max(total || 0, recap.localCount);
   const mins = durationMin(workout);
-  const title = TITLES[n % TITLES.length];
+  const past = workout.performed_on !== todayIso(); // registrata o riletta dopo: niente «oggi»
+  const title = past ? TITLES[n % 2] : TITLES[n % TITLES.length];
   const readOnly = actor.assisting;
 
   const share = async () => {
@@ -101,7 +102,7 @@ export default function WorkoutRecap() {
         </dl>
         {recap.records > 0 && (
           <p className="recap-records"><Award size={16} strokeWidth={2} aria-hidden="true" />
-            {recap.records === 1 ? "Un nuovo record di carico oggi" : `${recap.records} nuovi record di carico oggi`}
+            {recap.records === 1 ? `Un nuovo record di carico${past ? "" : " oggi"}` : `${recap.records} nuovi record di carico${past ? "" : " oggi"}`}
           </p>
         )}
         {recap.exercises.length > 0 ? (

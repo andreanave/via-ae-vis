@@ -10,6 +10,10 @@
 - Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
 - I dati importati dal telefono non sovrascrivono quelli scritti a mano.
 - Una seduta non fatta è persa: nessun recupero forzato. L'atleta può scegliere di recuperarla o far slittare tutto.
+- Un allenamento fatto e non segnato si registra dopo, nel suo giorno e ai suoi orari (`exercise_notes._late`, senza timer).
+  L'app chiede di ieri una volta sola; «Non l'ho fatto» toglie l'avviso e non segna niente.
+- Le note dell'atleta su un esercizio si rivedono solo nei 2 allenamenti dopo; quella «fissa» resta (`machine_settings.pinned_note`).
+- A fine seduta l'app dice cosa manca, ma non impedisce di chiudere.
 - Il timer non deve mai fermare la musica: sessione audio sempre `transient`, mai `playback`.
 - Il report settimanale è dove il coach lavora davvero: deve sostituire Excel, Word e appunti.
 - Il coach non vede il riscaldamento nelle statistiche.

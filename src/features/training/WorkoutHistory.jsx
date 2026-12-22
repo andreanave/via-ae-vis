@@ -192,7 +192,7 @@ function WorkoutSnapshot({ w, groups, trends, onReply, marks = null, hideWarmups
         <div><dt>Fine</dt><dd className="num">{w.status === "in_progress" ? "in corso" : clockOf(w.finished_at)}</dd></div>
         <div><dt>Durata</dt><dd className="num">{mins ? `${mins} min` : "—"}</dd></div>
       </dl>
-      <p className="muted hint" style={{ margin: 0 }}>{STATUS[w.status]} · {work.length} serie allenanti · {groups.length} {groups.length === 1 ? "esercizio" : "esercizi"}</p>
+      <p className="muted hint" style={{ margin: 0 }}>{STATUS[w.status]} · {work.length} serie allenanti · {groups.length} {groups.length === 1 ? "esercizio" : "esercizi"}{w.exercise_notes?._late ? " · registrata dopo" : ""}</p>
       {w.notes && <p className="coach-cue"><span><strong>Nota della seduta:</strong> {w.notes}</span></p>}
       {anyTrend && (
         <p className="muted hint history-legend" style={{ "--up": colors.up, "--down": colors.down }}>
