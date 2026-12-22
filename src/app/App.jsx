@@ -53,6 +53,7 @@ const ConnectionsPage = lazy(() => import("../features/integrations/ConnectionsP
 const CommunityPage = lazy(() => import("../features/community/CommunityPage.jsx"));
 const AskPage = lazy(() => import("../features/coach/AskPage.jsx"));
 const AiConsentPage = lazy(() => import("../features/athlete/AiConsent.jsx"));
+const AccessPage = lazy(() => import("../features/auth/AccessPage.jsx"));
 const ExportPage = lazy(() => import("../features/export/ExportPage.jsx"));
 
 function Home() {
@@ -74,7 +75,7 @@ function Routed() {
       </Routes>
     );
   }
-  if (recovery) return <NewPasswordPage />;
+  if (recovery || session.user.user_metadata?.must_change_password) return <NewPasswordPage />;
   // Le rotte dipendono dal ruolo: aspettare il profilo evita che un link diretto (es. #/atleti/:id) finisca sulla Home.
   if (!profile) return <main className="center muted">Caricamento…</main>;
   if (profile.suspended_at) return <SuspendedPage />;
@@ -105,6 +106,7 @@ function Routed() {
         <Route path="/orari" element={<DayTimes />} />
         <Route path="/avvio/questionario" element={<IntakePage />} />
         <Route path="/collegamenti" element={<ConnectionsPage />} />
+        <Route path="/accesso" element={<AccessPage />} />
         <Route path="/esporta" element={<ExportPage />} />
         {!isProfessional && <Route path="/ia" element={<AiConsentPage />} />}
         <Route path="/andamento" element={<ProgressPage />} />

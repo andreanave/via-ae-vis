@@ -95,9 +95,9 @@ describe("seed dei dati di prova", () => {
       from auth.users u join profiles p on p.id = u.id join care_links cl on cl.athlete_id = u.id where u.email = 'vals@test.it'`)).rows;
     expect(v).toMatchObject({ full_name: "Valentina Navetta", role: "athlete", modules: ["nutrition", "checkin"] });
     expect(v.studio_id).toBe("00000000-0000-0000-0000-0000000000d1");
-    // Nel file c'è solo l'impronta bcrypt, non la password.
-    expect(v.encrypted_password).toMatch(/^\$2a\$10\$/);
-    expect(SEED).not.toMatch(/Test123456Comune|1234psw/);
+    // Repository pubblica: nel file non ci sono password, nemmeno cifrate. L'account nasce con una casuale.
+    expect(v.encrypted_password).toBeTruthy();
+    expect(SEED).not.toMatch(/\$2[aby]\$\d/);
     const mine = t => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = 'vals@test.it'`);
     expect(await mine("checkin_settings")).toBe(1);
     const [{ config }] = (await db.query(`select c.config from checkin_settings c join auth.users u on u.id = c.athlete_id where u.email = 'vals@test.it'`)).rows;
@@ -257,7 +257,7 @@ describe("seed dei dati di prova", () => {
     expect(by["pino@test.it"]).toMatchObject({ full_name: "Daniele Franco", nickname: "Pino", role: "athlete" });
     for (const r of people) {
       expect(r.studio, r.email).toBe(1);
-      expect(r.pw, r.email).toMatch(/^\$2a\$10\$/);
+      if (!["rugge@test.it", "nave@test.it"].includes(r.email)) expect(r.pw, r.email).toBeTruthy(); // questi due esistevano già
     }
     for (const e of ["nave@test.it", "vals@test.it", "pino@test.it"]) expect(by[e].ids, e).toBe(1);
     const [pino] = (await db.query(`select cl.modules from care_links cl join auth.users u on u.id = cl.athlete_id where u.email = 'pino@test.it'`)).rows;

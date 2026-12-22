@@ -369,13 +369,14 @@ export function logText({ action, target_name: who = "", detail: d = {} }) {
     case "suspend": return `Account sospeso: ${n}${d.reason ? `. Motivo: ${d.reason}` : ""}`;
     case "unsuspend": return `Account riattivato: ${n}`;
     case "sign_out": return `${n}: uscita da tutti i dispositivi`;
+    case "temp_password": return `Password provvisoria creata per ${n}`;
     case "notice": return `Avviso a ${audienceText(d.audience)}: ${n} (${d.recipients ?? 0} ${d.recipients === 1 ? "persona" : "persone"})`;
     default: return `${action} ${who}`.trim();
   }
 }
 export const LOG_GROUPS = [
   ["all", "Tutto", null],
-  ["people", "Persone", ["role", "rename", "link", "unlink", "modules", "suspend", "unsuspend", "sign_out"]],
+  ["people", "Persone", ["role", "rename", "link", "unlink", "modules", "suspend", "unsuspend", "sign_out", "temp_password"]],
   ["invites", "Inviti", ["invite", "invite_renew", "invite_remove"]],
   ["studios", "Studi", ["studio_new", "studio_edit", "studio_remove", "member_add", "member_remove"]],
   ["views", "Vedi come", ["view_as"]],
