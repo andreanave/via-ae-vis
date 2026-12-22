@@ -418,7 +418,7 @@ $kitchen$;
 
 -- Valentina Navetta «Vals» (vals@test.it, prima comune@test.it), seguita da Rugge solo per alimentazione e check-in: niente Allenamento.
 -- Account per le prove di Nave: parte vuoto (nessuno storico finto, nessun piano finto); il piano alimentare
--- lo importa il coach dall'app. Qui c'è solo l'impronta bcrypt della password, mai la password in chiaro.
+-- lo importa il coach dall'app. La password nasce a caso: la prima si crea dalla Gestione.
 do $valentina$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
@@ -433,7 +433,7 @@ begin
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
       email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
     values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', 'vals@test.it',
-      '$2a$10$00i/tL.QSuIKmqqYX2Dyaewj8L3y/f3slaIH7J0Z.4ubjSZTqaa5a', now(), '{"provider":"email","providers":["email"]}'::jsonb,
+      crypt(gen_random_uuid()::text, gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb,
       jsonb_build_object('full_name', 'Valentina Navetta'), now(), now(), '', '', '', '', '', '', '', '');
     insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
     values (a::text, a, jsonb_build_object('sub', a::text, 'email', 'vals@test.it', 'email_verified', true), 'email', now(), now(), now());
@@ -662,18 +662,18 @@ begin
   if coach is null then return; end if;
   select studio_id into s from public.studio_members where profile_id = coach and role = 'owner' limit 1;
   for r in select * from (values
-    ('pino@test.it',  'Daniele Franco',           '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu', true),
-    ('toty@test.it',  'Andrea Totaro',            '$2a$10$dYWB1mE8rhO.Q9TsIueTwuoCvXaMb463pgSaJCVB9KSlqrq.ZVt1.', true),
-    ('avvio@test.it', 'Avvio Nome Avvio Cognome', '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS', false),
-    ('ruggeatleta@test.it', 'Guè Fattore',        '$2a$10$cXknpOuHtE8nN1FYW7M9Me7.DnRurMtOYBnBJ3kGxDzPSRVP.6oVe', true)
-  ) v(email, full_name, pw, report) loop
+    ('pino@test.it',  'Daniele Franco',           true),
+    ('toty@test.it',  'Andrea Totaro',            true),
+    ('avvio@test.it', 'Avvio Nome Avvio Cognome', false),
+    ('ruggeatleta@test.it', 'Guè Fattore',        true)
+  ) v(email, full_name, report) loop
     a := md5('seed:user:' || r.email)::uuid;
     if not exists (select 1 from auth.users where email = r.email) then
       insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
         raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
         email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
       values ('00000000-0000-0000-0000-000000000000', a, 'authenticated', 'authenticated', r.email,
-        r.pw, now(), '{"provider":"email","providers":["email"]}'::jsonb,
+        crypt(gen_random_uuid()::text, gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb,
         jsonb_build_object('full_name', r.full_name), now(), now(), '', '', '', '', '', '', '', '');
       insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
       values (a::text, a, jsonb_build_object('sub', a::text, 'email', r.email, 'email_verified', true), 'email', now(), now(), now());
@@ -697,31 +697,31 @@ begin
 end;
 $pino$;
 
--- Nomi, soprannomi e password del 7/12. Qui ci sono solo le impronte bcrypt, mai le password in chiaro.
--- Password e nome si impostano una volta sola per account (segno "credenziali" nei metadati dell'account):
+-- Nomi e soprannomi del 7/12, impostati una volta sola per account (segno "credenziali" nei metadati dell'account):
 -- se poi qualcuno li cambia dall'app, rieseguire il seed non li riporta indietro.
--- Gli atleti simulati (Giulia, Marco, Sara, Luca) prendono una password comune per poterci entrare.
+-- Le password non stanno qui, nemmeno cifrate (22/12): la repository è pubblica. Un account nuovo nasce con una
+-- password casuale che nessuno conosce; quella per entrare si crea da Gestione > Persone > Aiuta con la password.
 do $credenziali$
 declare
   r record;
 begin
   for r in select * from (values
-    ('nave@test.it',         'Andrea Navetta',        'Nave', '$2a$10$O71BGpzluJNrhzdt6EXlv.07pP2rfNGJp.dXTDQn4Jbd9HsxEB/mu'),
-    ('rugge@test.it',        'Dott. Ruggero Fattore', null,   '$2a$10$CK/AEF72iGosAb2FLTXa7OJPTVjqzyecRkY2Fd6zsnmRSJ7QmHiMe'),
-    ('vals@test.it',         'Valentina Navetta',     'Vals', '$2a$10$00i/tL.QSuIKmqqYX2Dyaewj8L3y/f3slaIH7J0Z.4ubjSZTqaa5a'),
-    ('pino@test.it',         'Daniele Franco',        'Pino', '$2a$10$.ozqcL.t2n55KpSrg92B8eHupYn1Kt9Cp6oQuYZD51YJBOuGcQSmu'),
-    ('toty@test.it',         'Andrea Totaro',         'Toty', '$2a$10$dYWB1mE8rhO.Q9TsIueTwuoCvXaMb463pgSaJCVB9KSlqrq.ZVt1.'),
-    ('avvio@test.it',        'Avvio Nome Avvio Cognome', null, '$2a$10$I3xw6FsD5D2t4BoDnzooxOEnrqEW3zpHbakXRaD5dxm6g0zG9N1rS'),
-    ('ruggeatleta@test.it',  'Guè Fattore',           'Guė',  '$2a$10$cXknpOuHtE8nN1FYW7M9Me7.DnRurMtOYBnBJ3kGxDzPSRVP.6oVe'),
-    ('giulia.bassi@test.it', 'Giulia Bassi',          null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
-    ('marco.riva@test.it',   'Marco Riva',            null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
-    ('sara.lodi@test.it',    'Sara Lodi',             null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm'),
-    ('luca.ferri@test.it',   'Luca Ferri',            null,   '$2a$10$P03OHdB1Ms6cluG/kq4cEeZ56grCpFrjwneuRIUGlRBh/daPqzVwm')
-  ) v(email, full_name, nickname, pw) loop
+    ('nave@test.it',         'Andrea Navetta',        'Nave'),
+    ('rugge@test.it',        'Dott. Ruggero Fattore', null),
+    ('vals@test.it',         'Valentina Navetta',     'Vals'),
+    ('pino@test.it',         'Daniele Franco',        'Pino'),
+    ('toty@test.it',         'Andrea Totaro',         'Toty'),
+    ('avvio@test.it',        'Avvio Nome Avvio Cognome', null),
+    ('ruggeatleta@test.it',  'Guè Fattore',           'Guė'),
+    ('giulia.bassi@test.it', 'Giulia Bassi',          null),
+    ('marco.riva@test.it',   'Marco Riva',            null),
+    ('sara.lodi@test.it',    'Sara Lodi',             null),
+    ('luca.ferri@test.it',   'Luca Ferri',            null)
+  ) v(email, full_name, nickname) loop
     update public.profiles p set full_name = r.full_name
     from auth.users u where u.id = p.id and u.email = r.email
       and coalesce(u.raw_app_meta_data->>'credenziali', '') <> '0712';
-    update auth.users set encrypted_password = r.pw, email_confirmed_at = coalesce(email_confirmed_at, now()),
+    update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()),
       raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('full_name', r.full_name),
       raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"credenziali":"0712"}'::jsonb, updated_at = now()
     where email = r.email and coalesce(raw_app_meta_data->>'credenziali', '') <> '0712';

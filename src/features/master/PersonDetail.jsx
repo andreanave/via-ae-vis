@@ -6,7 +6,7 @@ import Menu from "../../ui/Menu.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
 import SetupSteps from "./SetupSteps.jsx";
 import { Confirm, CopyButton, Facts, Notice, Pill, nameMap, useAction } from "./parts.jsx";
-import { createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, setModules, setRole, signOutPerson, suspendPerson } from "./masterApi.js";
+import { createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
 
 const MODULES = Object.keys(MODULE_LABELS);
 const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
@@ -32,7 +32,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
   const demo = l.asCoach.map(x => data.people.find(p => p.id === x.athlete_id)).find(p => p?.is_demo);
 
   const menu = [
-    { label: "Aiuta con la password", icon: KeyRound, onSelect: () => openForm("password") },
+    !person.is_demo && { label: "Aiuta con la password", icon: KeyRound, onSelect: () => openForm("password") },
     { label: "Esci da tutti i dispositivi", icon: LogOut, onSelect: () => ask({ yes: "Fai uscire", text: `${call} dovrà rientrare con e-mail e password su ogni telefono e computer.`, fn: () => signOutPerson(person.id), ok: "Uscita fatta da tutti i dispositivi." }) },
     !person.is_demo && { label: `Rendi ${ROLE_LABEL[other].toLowerCase()}`, icon: UserCog, onSelect: () => ask({
       yes: `Rendi ${ROLE_LABEL[other].toLowerCase()}`,
@@ -60,11 +60,8 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       {confirm && <Confirm yes={confirm.yes} busy={busy} danger={confirm.danger} onYes={() => act(confirm.fn, confirm.ok)} onNo={() => setConfirm(null)}>{confirm.text}</Confirm>}
       {form === "suspend" && <SuspendForm call={call} busy={busy} onCancel={() => setForm(null)} onSave={reason => act(() => suspendPerson(person.id, true, reason), "Account sospeso.")} />}
       {form === "password" && (
-        <div className="gx-box">
-          <p>Manda questo messaggio a {call}: la password può cambiarla solo chi legge quella e-mail.</p>
-          <blockquote>{passwordHelp()}</blockquote>
-          <div className="actions"><CopyButton text={passwordHelp()} className="btn sm">Copia il messaggio</CopyButton><button type="button" className="btn ghost sm" onClick={() => setForm(null)}>Chiudi</button></div>
-        </div>
+        <PasswordHelp key={person.id} call={call} email={person.email} busy={busy} onClose={() => { setNotice(null); setForm(null); }}
+          onCreate={() => run(() => tempPassword(person.id))} />
       )}
 
       <Facts rows={[
@@ -209,6 +206,48 @@ function AthleteLink({ link, person, data, names, busy, moving, onOpen, onGo, ru
           value: <button type="button" className="gx-inline" onClick={() => onGo("quote", { item: fee ? fee.id : `nuova-${link.id}` })}>{fee ? `${euro(fee.amount_cents)}, ${feeWhen(fee).toLowerCase()}` : "Segna una quota"}</button> },
       ]} />
     </section>
+  );
+}
+
+// Due strade: il link per e-mail, oppure una password provvisoria quando l'e-mail non arriva.
+// La password sta solo qui sullo schermo: chiuso il riquadro non si può più rileggere, se ne crea un'altra.
+function PasswordHelp({ call, email, busy, onCreate, onClose }) {
+  const [sure, setSure] = useState(false);
+  const [password, setPassword] = useState("");
+  const create = async () => {
+    const out = await onCreate();
+    if (typeof out === "string") setPassword(out);
+    setSure(false);
+  };
+  if (password) {
+    const text = `Entra su ${appUrl()} con ${email} e questa password provvisoria: ${password}\nSubito dopo l'app ti chiede di sceglierne una tua.`;
+    return (
+      <div className="gx-box">
+        <p>Password provvisoria di {call}. La vedi solo adesso: copiala prima di chiudere.</p>
+        <blockquote><strong className="num">{password}</strong></blockquote>
+        <div className="actions">
+          <CopyButton text={password} className="btn sm">Copia la password</CopyButton>
+          <CopyButton text={text} className="btn secondary sm">Copia il messaggio</CopyButton>
+          <button type="button" className="btn ghost sm" onClick={onClose}>Chiudi</button>
+        </div>
+      </div>
+    );
+  }
+  if (sure) {
+    return (
+      <Confirm yes="Crea la password" busy={busy} onYes={create} onNo={() => setSure(false)}>
+        La password di adesso smette di funzionare e {call} esce da tutti i dispositivi. Entra con quella provvisoria e ne sceglie una sua.
+      </Confirm>
+    );
+  }
+  return (
+    <div className="gx-box">
+      <p>Se {call} riceve le e-mail, manda questo messaggio:</p>
+      <blockquote>{passwordHelp()}</blockquote>
+      <div className="actions"><CopyButton text={passwordHelp()} className="btn sm">Copia il messaggio</CopyButton></div>
+      <p>Se l'e-mail non arriva, crea una password provvisoria e dagliela tu.</p>
+      <div className="actions"><button type="button" className="btn secondary sm" onClick={() => setSure(true)}>Crea una password provvisoria</button><button type="button" className="btn ghost sm" onClick={onClose}>Chiudi</button></div>
+    </div>
   );
 }
 

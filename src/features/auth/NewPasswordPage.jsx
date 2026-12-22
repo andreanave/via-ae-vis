@@ -4,9 +4,10 @@ import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "./AuthProvider.jsx";
 import { authErrorMessage } from "./authErrors.js";
 
-// Usata dopo il link di recupero e dopo l'accettazione di un invito.
+// Usata dopo il link di recupero e al primo accesso con la password provvisoria data dal super amministratore.
 export default function NewPasswordPage() {
-  const { clearRecovery } = useAuth();
+  const { clearRecovery, user } = useAuth();
+  const temporary = Boolean(user?.user_metadata?.must_change_password);
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -19,7 +20,7 @@ export default function NewPasswordPage() {
     if (password.length < 8) { setError("La password deve avere almeno 8 caratteri."); return; }
     if (mismatch) return;
     setBusy(true); setError("");
-    const { error: err } = await supabase.auth.updateUser({ password });
+    const { error: err } = await supabase.auth.updateUser({ password, data: { must_change_password: false } });
     setBusy(false);
     if (err) { setError(authErrorMessage(err)); return; }
     clearRecovery();
@@ -30,7 +31,7 @@ export default function NewPasswordPage() {
     <main className="center">
       <form className="auth-page" onSubmit={submit} noValidate>
         <h1>Scegli la password</h1>
-        <p className="muted">Almeno 8 caratteri.</p>
+        <p className="muted">{temporary ? "Hai usato una password provvisoria. Scegline una tua, di almeno 8 caratteri." : "Almeno 8 caratteri."}</p>
         {error && <div className="notice error" role="alert">{error}</div>}
         <div className="field">
           <label htmlFor="pw">Nuova password</label>

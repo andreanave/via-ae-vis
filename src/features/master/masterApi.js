@@ -90,6 +90,8 @@ export const createInvite = ({ kind, email, name, coach = null, modules = ["trai
   supabase.rpc("master_invite", { p_kind: kind, p_email: email, p_name: name, p_coach: coach, p_modules: modules, p_studio: studio, p_demo: demo }).then(must);
 export const suspendPerson = (target, suspend, reason = "") => supabase.rpc("master_suspend", { target, suspend, reason }).then(must);
 export const signOutPerson = target => supabase.rpc("master_sign_out", { target }).then(must);
+// La password provvisoria torna una volta sola: si mostra e non si salva da nessuna parte.
+export const tempPassword = target => supabase.rpc("master_temp_password", { target }).then(must);
 export const createDemo = coach => supabase.rpc("demo_athlete_create", { coach }).then(must);
 export const removeDemo = athlete => supabase.rpc("demo_athlete_remove", { athlete }).then(must);
 export const logViewAs = target => supabase.rpc("master_view_as", { target }).then(must);
