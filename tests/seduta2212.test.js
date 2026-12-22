@@ -1,8 +1,11 @@
 // Nave 22/12: allenamenti registrati dopo, note per due allenamenti, avviso su cosa manca a fine seduta.
-import { describe, expect, it } from "vitest";
-import { closingTime, isLate, lateDoneAt, missedYesterday, missingItems, moveWorkout, pastDays, shiftDays } from "../src/lib/lateWorkout.js";
+import { describe, expect, it, vi } from "vitest";
+import { closingTime, isLate, keepSets, lateDoneAt, missedYesterday, missingItems, moveWorkout, pastDays, shiftDays } from "../src/lib/lateWorkout.js";
 import { previousNote } from "../src/lib/trainingRotation.js";
 import { restShort } from "../src/lib/programEdit.js";
+import { createOutbox } from "../src/lib/trainingOutbox.js";
+import { read as readNotes, write as writeNotes } from "../src/features/training/usePinnedNotes.js";
+import { inOrder } from "../src/lib/inOrder.js";
 
 const sessions = ["Upper 1", "Lower 1", "Upper 2", "Lower 2"].map((name, position) => ({ id: `s${position + 1}`, name, position }));
 const program = { id: "p", starts_on: "2026-12-07", training_weekdays: [1, 2, 4, 6] };
@@ -84,3 +87,33 @@ describe("cosa manca a fine seduta", () => {
 });
 
 it("recupero in forma breve", () => expect([45, 120, 150, null, ""].map(restShort)).toEqual(['45"', "2'", "2' 30\"", "", ""]));
+
+it("seduta saltata a metà riaperta senza rete: le serie già fatte restano con il loro id", () => {
+  const m = new Map();
+  const outbox = createOutbox("a", { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) });
+  outbox.putWorkout({ id: "w", status: "in_progress" });
+  keepSets(outbox, "w", [{ id: "x", workout_id: "w", set_index: 1, reps: 8 }, { id: "y", workout_id: "altra", set_index: 1 }]);
+  expect(Object.keys(outbox.get("w").sets)).toEqual(["x"]);
+  outbox.putSet("w", { id: "x", reps: 9 });
+  keepSets(outbox, "w", [{ id: "x", workout_id: "w", set_index: 1, reps: 8 }]);
+  expect(outbox.get("w").sets.x.reps).toBe(9);
+});
+
+it("nota fissa: gli invii dello stesso esercizio non si sorpassano, nemmeno dopo un errore", async () => {
+  const seen = [];
+  const job = (n, ms, fail) => async () => { await new Promise(r => setTimeout(r, ms)); seen.push(n); if (fail) throw new Error("rete"); };
+  await Promise.allSettled([inOrder("k", job(1, 20)), inOrder("k", job(2, 5, true)), inOrder("k", job(3, 0))]);
+  expect(seen).toEqual([1, 2, 3]);
+});
+
+it("nota fissa con lo spazio del telefono pieno: resta l'ultima, pronta da inviare", () => {
+  const old = JSON.stringify({ k: { text: "vecchia" } });
+  let full = true, saved = old;
+  vi.stubGlobal("localStorage", { getItem: () => saved, setItem: (_k, v) => { if (full) throw new Error("quota"); saved = v; } });
+  writeNotes("a", { k: { text: "nuova", pending: true } });
+  expect(readNotes("a").k.text).toBe("nuova");
+  full = false;
+  writeNotes("a", readNotes("a"));
+  expect(JSON.parse(saved).k.text).toBe("nuova");
+  vi.unstubAllGlobals();
+});
