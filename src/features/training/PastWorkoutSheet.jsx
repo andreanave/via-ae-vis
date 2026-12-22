@@ -7,7 +7,7 @@ import { formatDay, todayIso } from "../../lib/format.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import { clearDay } from "../../lib/dayOverrides.js";
-import { atTime, missedYesterday, pastDays } from "../../lib/lateWorkout.js";
+import { atTime, keepSets, missedYesterday, pastDays } from "../../lib/lateWorkout.js";
 
 const longDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const clock = iso => (iso ? new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "");
@@ -75,6 +75,7 @@ export default function PastWorkoutSheet({ athleteId, data, open, initial, onClo
       notes: "", ...row, id, athlete_id: athleteId, program_id: program.id, session_id: session.id, session_name: session.name, performed_on: day,
       status: "in_progress", started_at: atTime(day, from), finished_at: atTime(day, to), exercise_notes: { ...(row.exercise_notes || {}), _late: true },
     });
+    if (skipped) keepSets(data.outbox, id, data.sets);
     if (overrides.some(o => o.day === day && o.source === "skip")) clearDay(athleteId, day).catch(() => {});
     data.sync();
     navigate(`/allenamento/seduta/${id}`);

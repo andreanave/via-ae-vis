@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { saveRow } from "../../lib/saveRow.js";
+import { inOrder } from "../../lib/inOrder.js";
 import { machineKey } from "./MachineSettings.jsx";
 
 const LOCAL = athleteId => `app.pinned-notes.${athleteId}`;
@@ -19,18 +20,22 @@ export function usePinnedNotes(athleteId, readOnly) {
     setNotes(next);
   }, [athleteId]);
 
-  const push = useCallback(async (key, entry) => {
+  // Un invio alla volta per esercizio, sempre con l'ultimo testo scritto: due invii insieme potevano arrivare
+  // al server al contrario e lasciare la nota vecchia.
+  const push = useCallback(key => inOrder(`${athleteId}|${key}`, async () => {
+    const entry = read(athleteId)[key];
+    if (!entry?.pending) return;
     try {
       await saveRow(supabase, "machine_settings", { athlete_id: athleteId, exercise_key: key },
         { pinned_note: entry.text, exercise_name: entry.name, updated_by: athleteId, updated_at: new Date().toISOString() });
       if (read(athleteId)[key]?.text === entry.text) update(key, { ...entry, pending: false });
     } catch { /* resta da inviare */ }
-  }, [athleteId, update]);
+  }), [athleteId, update]);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      if (!readOnly) for (const [key, e] of Object.entries(read(athleteId))) if (e.pending) await push(key, e);
+      if (!readOnly) for (const [key, e] of Object.entries(read(athleteId))) if (e.pending) await push(key);
       const { data, error } = await supabase.from("machine_settings").select("exercise_key, exercise_name, pinned_note")
         .eq("athlete_id", athleteId).neq("pinned_note", "");
       if (!active || error) return;
@@ -47,7 +52,7 @@ export function usePinnedNotes(athleteId, readOnly) {
     const entry = { text: text.slice(0, 1000), name: ex.name, pending: true };
     update(key, entry);
     clearTimeout(timers.current[key]);
-    timers.current[key] = setTimeout(() => push(key, entry), 700);
+    timers.current[key] = setTimeout(() => push(key), 700);
   }, [push, update]);
 
   return { of: ex => notes[machineKey(ex)]?.text || "", save };

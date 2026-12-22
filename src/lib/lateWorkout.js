@@ -96,3 +96,10 @@ export const missingItems = ({ blocks, setsOf, videosSent = null, supplements = 
   if (supplements.length) out.push({ key: "supplements", at: null, name: "Integrazione", text: `da spuntare: ${supplements.join(", ")}` });
   return out;
 };
+
+// Seduta saltata a metà che torna aperta: le serie già registrate entrano nella coda con il loro id. Senza, da offline
+// una serie riscritta avrebbe un id nuovo e il server la rifiuterebbe come doppia.
+export function keepSets(outbox, workoutId, sets = []) {
+  const queued = outbox.get(workoutId)?.sets || {};
+  for (const s of sets) if (s.workout_id === workoutId && !queued[s.id]) outbox.putSet(workoutId, s);
+}
