@@ -262,7 +262,11 @@ export default function RecipeBookPage() {
                 onClick={() => { setDayIndex(i); setMealName(null); }}>{i === 0 ? "Oggi" : `Domani · ${shortDay(x.day)}`}</button>
             ))}
           </div>
-          <div className="chips book-cats" role="radiogroup" aria-label="Pasto">
+          <div className="chips book-cats" role="radiogroup" aria-label="Pasto" ref={el => {
+            // Il pasto scelto è sempre in vista, anche quando sta in fondo alla fila.
+            const on = el?.querySelector(".chip.on");
+            if (on) el.scrollLeft = Math.max(0, on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2);
+          }}>
             {meals.map(m => (
               <button key={m.key || m.name} type="button" role="radio" className={`chip${m === meal ? " on" : ""}`} aria-checked={m === meal}
                 onClick={() => { setMealName(m.name); setMealF("auto"); }}>{m.name}</button>
@@ -323,6 +327,9 @@ export default function RecipeBookPage() {
         </p>
       )}
 
+      {target && list.some(x => x.fit.level === "ok" && !x.avoided.length) && (
+        <div className="book-legend muted"><span className="badge ok book-fit" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>Dosi già giuste per {meal ? meal.name.toLowerCase() : "il tuo pasto"}</div>
+      )}
       {list.length === 0 && <p className="muted">Nessuna ricetta trovata: prova un'altra parola.</p>}
       {table && list.length > 0 && <DataTable label="Ricette" columns={columns} rows={list} rowKey={x => x.recipe.key} activeKey={open?.key} onOpen={x => pick(x.recipe)} />}
       {!table && <div className="ios-group book-list">
@@ -332,10 +339,12 @@ export default function RecipeBookPage() {
               <strong>{recipe.title}</strong>
               {recipe.row && <Badges list={recipeBadges(recipe, actor.id, isCoach)} />}
               <small>{recipe.minutes ? <><Clock size={12} strokeWidth={2} aria-hidden="true" /> {recipe.minutes} min · </> : null}{catLabel(recipe.cat)}
-                {" · "}<span className="num">{r0(fit.total.kcal)} kcal · P {r0(fit.total.protein_g)}</span></small>
+                {" · "}<span className="num">{r0(fit.total.kcal)}&nbsp;kcal · P&nbsp;{r0(fit.total.protein_g)}</span></small>
             </span>
             {avoided.length ? <span className="badge soft">Da evitare</span>
-              : target && <span className={`badge ${fit.level === "ok" ? "ok" : "soft"}`}>{fit.level === "ok" && <Check size={12} strokeWidth={3} aria-hidden="true" />}{fitNote(fit)}</span>}
+              : target && (fit.level === "ok"
+                ? <span className="badge ok book-fit" title={fitNote(fit)}><Check size={14} strokeWidth={3} aria-hidden="true" /><span className="sr-only">{fitNote(fit)}</span></span>
+                : <span className="badge soft">{fitNote(fit)}</span>)}
             <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
           </button>
         ))}

@@ -42,12 +42,15 @@ export function parentOf(path) {
   return "/";
 }
 
-export function useBack(fallback) {
+// Schermate che si aprono da ovunque (impostazioni del cerchio, campanella): non hanno una schermata «di sopra»,
+// quindi «Indietro» riporta a quella da cui si è arrivati (22/12). fromAnywhere = true.
+export function useBack(fallback, fromAnywhere = false) {
   const navigate = useNavigate();
   return e => {
     const target = fallback || parentOf(window.location.hash.slice(1));
     e?.preventDefault?.();
-    if (backIsParent(previousPath(), target)) navigate(-1);
+    if (fromAnywhere && previousPath()) navigate(-1);
+    else if (backIsParent(previousPath(), target)) navigate(-1);
     else navigate(target, { replace: true });
   };
 }

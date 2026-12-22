@@ -53,6 +53,7 @@ import "./styles/chat-1912.css";
 import "./styles/dashboard-1912.css";
 import "./styles/report-2012.css";
 import "./styles/correzioni-2112.css";
+import "./styles/atleta-2212.css";
 // Console del coach e del master per computer e tablet (21/12): da tenere per ultimo.
 import "./styles/desk.css";
 import "./styles/master-desk.css";

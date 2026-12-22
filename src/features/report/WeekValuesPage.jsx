@@ -40,10 +40,13 @@ export default function WeekValuesPage() {
   }, [actor.id, today, offset]);
 
   const week = state?.week;
-  const rows = week ? week.rows.filter(r => r.key !== "bowel_frequency" || !week.rows.some(x => x.key === "bristol")) : [];
+  const visible = week ? week.rows.filter(r => r.key !== "bowel_frequency" || !week.rows.some(x => x.key === "bristol")) : [];
+  // Ogni argomento una volta sola, nell'ordine in cui compare: il coach può alternare le voci (Corpo, Sonno, Corpo…).
+  const groups = [...new Set(visible.map(r => r.field.group))];
+  const rows = groups.flatMap(g => visible.filter(r => r.field.group === g));
   return (
     <section className="hf-page hf-flow week-values">
-      <Band back={{ to: "/", label: "Report" }} eyebrow={state ? `${formatDay(addDays(state.end, -6))} – ${formatDay(state.end)}` : "Settimana"} title="Valori della settimana"
+      <Band back={{ to: "/report", label: "Report" }} eyebrow={state ? `${formatDay(addDays(state.end, -6))} – ${formatDay(state.end)}` : "Settimana"} title="Valori della settimana"
         actions={<>
           <button type="button" className="icon-btn on-band" aria-label="Settimana prima" onClick={() => setOffset(o => o + 1)}><ChevronLeft size={20} strokeWidth={2} aria-hidden="true" /></button>
           <button type="button" className="icon-btn on-band" aria-label="Settimana dopo" disabled={offset === 0} onClick={() => setOffset(o => Math.max(0, o - 1))}><ChevronRight size={20} strokeWidth={2} aria-hidden="true" /></button>

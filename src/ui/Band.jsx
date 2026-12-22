@@ -15,7 +15,7 @@ export default function Band({ eyebrow, title, sub, back: asked, actions, flat, 
   const pro = actor.role === "professional" || actor.isMaster;
   const home = actor.isMaster ? { to: "/gestione", label: "Gestione" } : { to: "/", label: "Atleti" };
   const back = asked || (pro && pathname !== home.to ? home : null);
-  const goBack = useBack(back?.to || "/");
+  const goBack = useBack(back?.to || "/", Boolean(back?.fromAnywhere));
   return (
     <header className={`hf-band${flat ? " flat" : ""}`}>
       {back && (

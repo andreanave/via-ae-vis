@@ -99,7 +99,7 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
         <div className="change-day-reasons" aria-label="Motivi frequenti">
           {REASONS.map(r => <button key={r} type="button" className={`chip${reason.trim() === r ? " on" : ""}`} onClick={() => setReason(r)}>{r}</button>)}
         </div>
-        <Link to="/orari" className="btn link change-day-times" onClick={onClose}><Clock size={16} strokeWidth={1.75} aria-hidden="true" />Solo orari diversi (turno, sabato, periodo)? Cambiali qui</Link>
+        <Link to="/orari" className="btn link change-day-times" onClick={onClose}><Clock size={16} strokeWidth={1.75} aria-hidden="true" /><span>Cambiano solo gli orari? Vai a Orari della giornata</span></Link>
         {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
         <div className="sheet-cta">
           <button type="submit" className="btn lg block" disabled={state === "saving" || !reason.trim() || !chosen || chosen.key === currentKey}>

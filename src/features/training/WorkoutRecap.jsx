@@ -94,7 +94,7 @@ export default function WorkoutRecap() {
         <dl className="recap-stats">
           {recap.volume > 0 && (
             <div><dt><span className="recap-ic" aria-hidden="true"><Dumbbell size={18} strokeWidth={1.75} /></span>Peso sollevato</dt>
-              <dd className="num">{recap.volume.toLocaleString("it-IT")}<small> kg</small></dd></div>
+              <dd className="num">{recap.volume.toLocaleString("it-IT", { useGrouping: "always" })}<small> kg</small></dd></div>
           )}
           <div><dt><span className="recap-ic" aria-hidden="true"><Layers size={18} strokeWidth={1.75} /></span>Serie</dt><dd className="num">{recap.sets}</dd></div>
           <div><dt><span className="recap-ic" aria-hidden="true"><Repeat size={18} strokeWidth={1.75} /></span>Ripetizioni</dt><dd className="num">{recap.reps}</dd></div>
@@ -111,7 +111,7 @@ export default function WorkoutRecap() {
               {recap.exercises.map(r => (
                 <tr key={r.key}>
                   <th scope="row"><span className="num">{r.count} ×</span> {r.name}</th>
-                  <td className="num">{r.record && <span className="recap-pr" title="Nuovo record di carico">PR</span>}{r.bestText}</td>
+                  <td className="num">{r.record && <span className="recap-pr" title="Nuovo record di carico">PR</span>}{String(r.bestText).replace(/ /g, "\u00a0")}</td>
                 </tr>
               ))}
             </tbody>

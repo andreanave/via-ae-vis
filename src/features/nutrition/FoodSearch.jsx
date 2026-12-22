@@ -133,7 +133,7 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
     <div className="stack food-search">
       <div className="search-row">
         <div className="search-field">
-          <input className="input" type="search" placeholder="Cerca un alimento, una marca o un codice a barre" aria-label="Cerca nel catalogo"
+          <input className="input" type="search" placeholder={hints ? "Alimento, marca o codice" : "Cerca un alimento, una marca o un codice a barre"} aria-label="Cerca nel catalogo"
             autoFocus={autoFocus} value={q} onChange={e => setQ(e.target.value)} enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} />
           {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label="Cancella la ricerca"><X size={16} strokeWidth={2.4} aria-hidden="true" /></button>}
         </div>

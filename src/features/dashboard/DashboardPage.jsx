@@ -5,6 +5,7 @@ import Band from "../../ui/Band.jsx";
 import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { todayIso } from "../../lib/format.js";
+import { formatDuration } from "../../lib/checkinFields.js";
 import { addDays, weekEndFor } from "../../lib/checkinMath.js";
 import { dayProgress } from "../../lib/dayReport.js";
 import { dailyPoints, weeklySeries, workoutsPerWeek } from "../../lib/progress.js";
@@ -143,8 +144,8 @@ export default function DashboardPage() {
           {view.hasTraining && <div className="hf-card dash-kpi"><small>Allenamenti</small><strong className="num">{view.doneTrain}<span>/{view.plannedTrain}</span></strong><small className="muted">questa settimana</small></div>}
           <div className="hf-card dash-kpi"><small>Peso</small><strong className="num">{view.lastWeight ? fmt(view.lastWeight.value) : "—"}<span> kg</span></strong>
             <small className={`muted${view.wDelta !== null && view.wDelta < 0 ? " good" : ""}`}>{view.wDelta !== null ? `${view.wDelta > 0 ? "+" : ""}${fmt(view.wDelta)} kg di media` : view.lastWeight ? `il ${shortDay(view.lastWeight.day)}` : "nessuna pesata"}</small></div>
-          <div className="hf-card dash-kpi"><small>Passi</small><strong className="num">{view.steps?.value != null ? Math.round(view.steps.value).toLocaleString("it-IT") : "—"}</strong><small className="muted">media al giorno</small></div>
-          <div className="hf-card dash-kpi"><small>Sonno</small><strong className="num">{view.sleep?.value != null ? fmt(view.sleep.value) : "—"}<span> h</span></strong><small className="muted">media a notte</small></div>
+          <div className="hf-card dash-kpi"><small>Passi</small><strong className="num">{view.steps?.value != null ? Math.round(view.steps.value).toLocaleString("it-IT", { useGrouping: "always" }) : "—"}</strong><small className="muted">media al giorno</small></div>
+          <div className="hf-card dash-kpi"><small>Sonno</small><strong className="num">{view.sleep?.value != null ? formatDuration(view.sleep.value) : "—"}</strong><small className="muted">media a notte</small></div>
         </section>
 
         {view.hasCheck && (

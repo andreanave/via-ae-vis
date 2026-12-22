@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { ChevronRight, Plus } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, isWorkoutSupplement, mealTime, mealTimeKey, splitTimes, supplementTime, suppTimeKey, SUPP_MODE_KEY } from "../../lib/dayPlan.js";
@@ -9,6 +9,7 @@ import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, saveDayTimes } from "../nutrition/mealLogApi.js";
 import { supabase } from "../../lib/supabase.js";
 import Band from "../../ui/Band.jsx";
+import { useBack } from "../../lib/backNav.js";
 import { todayIso } from "../../lib/format.js";
 import { isVariantKey, shiftIdFor, shiftsOf, variantLabelFor, variantsOf, whenText, withRotation, withVariant, withoutVariant } from "../../lib/dayVariants.js";
 import VariantSheet from "./VariantSheet.jsx";
@@ -22,7 +23,7 @@ const mondayIso = (iso, weeks = 0) => {
 
 // Fasce orarie dell'atleta: decidono l'ordine della giornata e cosa compare in "Adesso".
 export default function DayTimes() {
-  const navigate = useNavigate();
+  const goBack = useBack("/", true);
   const actor = useActor();
   const [rows, setRows] = useState(null);
   const [supps, setSupps] = useState([]);
@@ -75,7 +76,7 @@ export default function DayTimes() {
     const clean = Object.fromEntries(Object.entries(times).filter(([k, v]) => ok(v) || (Array.isArray(v) && v.every(ok)) || isVariantKey(k)
       || ((k.startsWith("day:") || k.startsWith("ahead:")) && v && typeof v === "object") || k === SUPP_MODE_KEY
       || (k.startsWith("alt:") && /^\d{4}-\d{2}-\d{2}$/.test(v))));
-    try { await saveDayTimes(actor.id, clean); navigate("/"); } catch { setState("error"); }
+    try { await saveDayTimes(actor.id, clean); goBack(); } catch { setState("error"); }
   };
 
   // Le varianti si salvano subito, ripartendo dagli orari salvati: gli orari di sempre non ancora salvati restano qui.
@@ -105,7 +106,7 @@ export default function DayTimes() {
 
   return (
     <section className="hf-page hf-flow">
-      <Band back={{ to: "/", label: "Report" }} eyebrow="Impostazioni" title="Orari della giornata"
+      <Band back={{ to: "/", label: "Indietro", fromAnywhere: true }} eyebrow="Impostazioni" title="Orari della giornata"
         sub="Servono a mettere in ordine la tua giornata e a proporti la cosa giusta al momento giusto. Puoi sempre aprire qualunque attività quando vuoi." />
       {fromIntake && (
         <div className="notice" role="status">Scheda mandata. Controlla qui i tuoi orari di sempre e, se hai giorni diversi o lavori a turni, aggiungili sotto in «Orari diversi».</div>

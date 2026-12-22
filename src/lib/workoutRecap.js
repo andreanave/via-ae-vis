@@ -89,7 +89,7 @@ export function workoutRecap({ workout, workouts = [], sets = [], exercises = []
 // Testo da condividere (messaggi, WhatsApp, social).
 export const recapShareText = ({ workout, recap, total, durationText }) => [
   `${workout.session_name || "Allenamento"}${total ? ` · il mio ${total}° allenamento` : ""}`,
-  [recap.volume > 0 && `${recap.volume.toLocaleString("it-IT")} kg sollevati`, `${recap.sets} serie`, `${recap.reps} ripetizioni`, durationText].filter(Boolean).join(" · "),
+  [recap.volume > 0 && `${recap.volume.toLocaleString("it-IT", { useGrouping: "always" })} kg sollevati`, `${recap.sets} serie`, `${recap.reps} ripetizioni`, durationText].filter(Boolean).join(" · "),
   "",
   ...recap.exercises.map(r => `${r.count} × ${r.name}: ${r.bestText}${r.record ? " (record)" : ""}`),
 ].join("\n");

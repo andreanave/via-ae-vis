@@ -518,7 +518,7 @@ export default function MealPage() {
 
       {!actor.assisting && !readOnly && !note && (
         <button type="button" className="btn secondary meal-note-btn" onClick={() => { setDraftNote(""); setNoteOpen(true); }}>
-          <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />Ho mangiato qualcosa di diverso
+          <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />Scrivi una nota al coach
         </button>
       )}
 
@@ -692,7 +692,7 @@ export default function MealPage() {
       )}
 
       {onlyLook && !actor.assisting && (
-        <OffPlanSheet open={ahead} onClose={() => setAhead(false)} mealName={meal.name} allowReplace
+        <OffPlanSheet future open={ahead} onClose={() => setAhead(false)} mealName={meal.name} allowReplace
           subtitle={`Domani · ${meal.name}`}
           planned={meal.printed ? { kcal: Number(meal.printed.kcal) || 0, carbs: Number(meal.printed.carbs) || 0, protein: Number(meal.printed.protein) || 0, fat: Number(meal.printed.fat) || 0 } : null}
           defaultMode="replace" initial={data.times?.[aheadKey(tomorrowIso(), meal.key)] || null}

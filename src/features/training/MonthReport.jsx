@@ -9,7 +9,7 @@ import Band from "../../ui/Band.jsx";
 
 const DOW = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 const hm = min => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`);
-const kg = v => `${Math.round(v).toLocaleString("it-IT")} kg`;
+const kg = v => `${Math.round(v).toLocaleString("it-IT", { useGrouping: "always" })} kg`;
 
 // Report del mese (Nave 10/12, sul modello di Hevy): quattro numeri col confronto sul mese prima,
 // calendario dei giorni allenati, settimane di fila e serie per zona del corpo.
