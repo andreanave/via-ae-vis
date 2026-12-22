@@ -9,13 +9,16 @@
 // Back-off intensità: si aumenta solo sulla prima serie.
 // Approcci secondari (weight-drop, drop meccanico, superserie, jump set, parziali): conta l'approccio primario.
 // La proposta si accetta o si rifiuta: il carico non cambia da solo.
+import { practice } from "./practice.js";
+import { customMethodIn } from "./trainingMethods.js";
 import { parseRepRange, setTarget } from "./trainingRotation.js";
 
 // Approcci senza una regola di aumento: ripetizioni target (si contano le serie), myo-reps, rest-pause, cluster, piramidale.
 const NO_PROGRESSION = /myo|rest[- ]?pause|cluster|piramid|ripetizioni target|target rep/i;
 const PRIMARY = /carico fisso|back[- ]?off|add[- ]?on|target|\brm\b|\d\s*rm\b/i;
 const isDropOnly = text => /drop/i.test(text) && !PRIMARY.test(text);
-export const RM_BONUS = 5;
+// Quante ripetizioni oltre le RM servono per salire: 5 nella base, ogni coach può cambiarlo.
+export const rmBonus = () => practice().training.rmBonus;
 
 // "Target set @ 12RM", "12 RM", "RM 10", "Target set": metodo RM. Restituisce { rm } (numero o null) oppure null.
 export function rmMethod(ex) {
@@ -49,8 +52,11 @@ export function repsGoal(ex, index) {
   return setTarget(ex, index).reps || "";
 }
 
-// Aumento proposto: +1 kg sotto i 20 kg (manubri, cavi leggeri), +2,5 kg sopra.
-export const loadStep = load => (Number(load) < 20 ? 1 : 2.5);
+// Aumento proposto: nella base +1 kg sotto i 20 kg (manubri, cavi leggeri), +2,5 kg sopra.
+export const loadStep = load => {
+  const { stepFrom, stepSmall, stepBig } = practice().training;
+  return Number(load) < stepFrom ? stepSmall : stepBig;
+};
 
 const round = v => Math.round(v * 100) / 100;
 
@@ -58,6 +64,8 @@ const round = v => Math.round(v * 100) / 100;
 // "first" (back-off intensità, solo la prima).
 export function progressionRule(ex) {
   const text = String(ex?.load || "");
+  const own = customMethodIn(text);
+  if (own) return own.rule;
   if (/back[- ]?off\s+intensit/i.test(text)) return "first";
   if (/back[- ]?off|add[- ]?on/i.test(text)) return "each";
   return "all";
@@ -70,9 +78,11 @@ const kgText = v => String(v).replace(".", ",");
  * Restituisce null oppure { loads: { [indice serie]: nuovo carico }, from, to, step, reason } (solo le serie da aumentare).
  */
 export function progressionFor(ex, prev) {
-  if (!ex || !prev?.sets?.length) return null;
+  if (!ex || !prev?.sets?.length || !practice().training.progression) return null;
   const text = String(ex.load || "");
-  if (NO_PROGRESSION.test(text) || isDropOnly(text)) return null;
+  const own = customMethodIn(text);
+  if (own?.rule === "none") return null;
+  if (!own && (NO_PROGRESSION.test(text) || isDropOnly(text))) return null;
   const sets = Math.max(1, Number(ex.sets) || 1);
   const work = prev.sets.filter(s => s.kind !== "warmup" && s.set_index < sets);
   const at = i => work.find(s => s.set_index === i);
@@ -81,14 +91,15 @@ export function progressionFor(ex, prev) {
   if (ex.bodyweight && !work.some(s => Number(s.load) > 0)) return null;
   const up = from => round(from + loadStep(from));
 
+  const bonus = rmBonus();
   const rm = rmMethod(ex);
   if (rm) {
     const first = at(0);
-    if (!has(first) || !rm.rm || Number(first.reps) < rm.rm + RM_BONUS) return null;
+    if (!has(first) || !rm.rm || Number(first.reps) < rm.rm + bonus) return null;
     const from = Number(first.load);
     const loads = Object.fromEntries(Array.from({ length: sets }, (_, i) => [i, up(from)]));
     return { loads, from, to: up(from), step: loadStep(from),
-      reason: `La volta scorsa nella prima serie hai fatto ${first.reps} ripetizioni con ${kgText(from)} kg: ${rm.rm} RM + ${RM_BONUS}, è ora di salire.` };
+      reason: `La volta scorsa nella prima serie hai fatto ${first.reps} ripetizioni con ${kgText(from)} kg: ${rm.rm} RM + ${bonus}, è ora di salire.` };
   }
 
   const rule = progressionRule(ex);

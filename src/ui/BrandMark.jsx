@@ -2,12 +2,15 @@ import { BRAND } from "../config/brand.js";
 
 const asset = path => (/^https?:\/\//.test(path) ? path : `${import.meta.env.BASE_URL}${path}`);
 
+// Uno studio senza icona mostra le sue iniziali (prima e ultima parola), non quelle della piattaforma.
+const initialsOf = name => { const w = name.trim().split(/\s+/); return ((w[0]?.[0] || "") + (w.length > 1 ? w.at(-1)[0] : "")).toUpperCase(); };
+
 // Marchio da mostrare. `brand` è il marchio dello studio (riga di my_brand() o invite_brand()):
 // logo_light_url = logo per lo sfondo chiaro, logo_dark_url = per lo sfondo scuro.
 // Senza `brand` (o senza logo) si usa il marchio della piattaforma da src/config/brand.js.
 const resolve = brand => ({
   name: brand?.brand_name || BRAND.name,
-  monogram: BRAND.logoText,
+  monogram: brand?.brand_name ? initialsOf(brand.brand_name) : BRAND.logoText,
   onLight: brand?.logo_light_url || (brand ? null : BRAND.logo?.onLight),
   onDark: brand?.logo_dark_url || brand?.logo_light_url || (brand ? null : BRAND.logo?.onDark),
   icon: brand?.icon_url || null,

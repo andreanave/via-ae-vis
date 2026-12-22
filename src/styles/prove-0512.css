@@ -56,7 +56,7 @@ div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr);
 .rc-day.is-rest .rc-day-what, .rc-day.is-skipped .rc-day-what { color: var(--text-2); font-weight: 500; }
 .rc-day.is-rest { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
 .rc-day .rc-ok { top: 4px; right: 4px; color: var(--accent); }
-:root[data-theme="dark"] .rc-day-what { color: #a9c7b6; }
+:root[data-theme="dark"] .rc-day-what { color: var(--brand-soft, #a9c7b6); }
 
 /* Nutrizione: macro compatte e allineate, giorno di oggi, prossimo pasto */
 .kcal-compact { display: grid; gap: 0.6rem; padding: 0.95rem 1rem; }
@@ -64,7 +64,7 @@ div.rc-today-main { cursor: default; grid-template-columns: auto minmax(0, 1fr);
 .kc-big { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
 .kc-big small { font-size: 0.85rem; font-weight: 500; color: var(--text-2); letter-spacing: 0; }
 .kc-left { font-size: 0.85rem; font-weight: 600; color: var(--accent); }
-:root[data-theme="dark"] .kc-left { color: #a9c7b6; }
+:root[data-theme="dark"] .kc-left { color: var(--brand-soft, #a9c7b6); }
 .kc-track, .kc-bar { display: block; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .kc-track > span, .kc-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .kc-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; padding-top: 0.15rem; }

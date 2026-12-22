@@ -18,9 +18,9 @@ export default function IntakeFormEditor({ professionalId, readOnly, onSaved }) 
   const [state, setState] = useState("idle"); // idle | dirty | saving | saved | error
 
   useEffect(() => { loadDefaultForm(professionalId).then(setForm).catch(() => setState("error")); }, [professionalId]);
+  useUnsavedGuard(state === "dirty", "il questionario");
   if (!form) return <p className="muted">{state === "error" ? "Non riesco a leggere il questionario." : "Caricamento…"}</p>;
 
-  useUnsavedGuard(state === "dirty", "il questionario");
   const change = next => { setForm(next); setState("dirty"); };
   const setSection = (i, patch) => change({ ...form, sections: form.sections.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
   const setQuestion = (i, j, patch) => setSection(i, { questions: form.sections[i].questions.map((x, k) => (k === j ? { ...x, ...patch } : x)) });

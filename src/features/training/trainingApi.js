@@ -1,3 +1,4 @@
+import { practice } from "../../lib/practice.js";
 import { supabase } from "../../lib/supabase.js";
 import { createOutbox, newId } from "../../lib/trainingOutbox.js";
 
@@ -101,8 +102,8 @@ export const cloneProgram = program => {
 };
 
 export const emptyExercise = () => ({
-  id: newId(), exercise_id: null, name: "", group_label: "", sets: 3, reps: "", load: "", tempo: "", rir: "",
-  rest_seconds: 90, notes: "", film: "", video_url: "", bodyweight: false, resistance: false, set_details: [], warmup_sets: 0, unilateral: false,
+  id: newId(), exercise_id: null, name: "", group_label: "", sets: practice().training.newSets, reps: "", load: "", tempo: "", rir: "",
+  rest_seconds: practice().training.newRest, notes: "", film: "", video_url: "", bodyweight: false, resistance: false, set_details: [], warmup_sets: 0, unilateral: false,
 });
 
 // Sedute registrate con le serie, dalla più recente.

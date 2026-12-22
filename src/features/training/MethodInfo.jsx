@@ -1,7 +1,8 @@
 import { createContext, useContext, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
-import { METHODS, METHOD_GROUPS, methodById, methodsIn } from "../../lib/trainingMethods.js";
+import { METHOD_GROUPS, guideMethods, methodById, methodsIn } from "../../lib/trainingMethods.js";
+import { usePractice } from "../../lib/practice.js";
 
 // Spiegazione delle metodiche (Nave 10/12): si tocca il nome dell'approccio, il RIR, il TUT o il recupero e si apre
 // un pannello con il testo del suo documento "Istruzioni diario allenamento". Dal pannello si sfoglia tutta la guida.
@@ -35,6 +36,8 @@ function MethodBody({ m }) {
 
 // view: "" l'elenco, un id una metodica, un elenco di id più metodiche una sotto l'altra (es. "Carico fisso + drop meccanico").
 function MethodSheet({ view, setView }) {
+  usePractice();
+  const guide = guideMethods();
   const list = (Array.isArray(view) ? view : [view]).map(methodById).filter(Boolean);
   const title = list.length ? list.map(m => m.name).join(" + ") : "Guida alle metodiche";
   return (
@@ -50,12 +53,12 @@ function MethodSheet({ view, setView }) {
             </button>
           </>
         ) : (
-          METHOD_GROUPS.map(g => (
+          METHOD_GROUPS.filter(g => guide.some(x => x.group === g.id)).map(g => (
             <section key={g.id} aria-labelledby={`mg-${g.id}`}>
               <h3 id={`mg-${g.id}`} className="ios-header">{g.title}</h3>
               <p className="muted hint method-intro">{g.intro}</p>
               <ul className="ios-group">
-                {METHODS.filter(x => x.group === g.id).map(x => (
+                {guide.filter(x => x.group === g.id).map(x => (
                   <li key={x.id}>
                     <button type="button" className="ios-row" onClick={() => setView(x.id)}>
                       <span className="ios-label">{x.name}</span>
@@ -86,6 +89,7 @@ export function MethodLink({ id, children, className = "" }) {
 // Il testo dell'approccio toccabile: apre le metodiche riconosciute. Se non riconosce niente, resta testo.
 export function ApproachText({ text }) {
   const open = useMethodInfo();
+  usePractice();
   const ids = methodsIn(text);
   if (!text) return "—";
   if (!ids.length) return text;
@@ -100,6 +104,7 @@ export function ApproachText({ text }) {
 // Le metodiche di un approccio come chip ("Carico fisso", "Drop meccanico"), per la scheda.
 export function ApproachChips({ text }) {
   const open = useMethodInfo();
+  usePractice();
   const ids = methodsIn(text);
   if (!ids.length) return null;
   return (

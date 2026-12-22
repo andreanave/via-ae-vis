@@ -8,8 +8,8 @@
 .wu-set .wu-pct { text-align: left; }
 .wu-cell { display: grid; place-items: center; min-height: var(--tap-gym, 56px); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 5%, transparent); font-weight: 600; font-size: 1.05rem; color: var(--text); }
 .wu-set.done .wu-cell { background: transparent; color: var(--accent); }
-:root[data-theme="dark"] .wu-set.done .wu-cell { color: #cfe3d7; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wu-set.done .wu-cell { color: #cfe3d7; } }
+:root[data-theme="dark"] .wu-set.done .wu-cell { color: var(--brand-soft, #cfe3d7); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wu-set.done .wu-cell { color: var(--brand-soft, #cfe3d7); } }
 .set-table .wu-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .set-table .wu-actions .btn { min-height: 48px; }
 

@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider.jsx";
 import { AssistProvider, useActor } from "../lib/assist.jsx";
 import { BrandProvider } from "../lib/brand.jsx";
+import { PracticeProvider } from "../lib/practiceProvider.jsx";
 import LoginPage from "../features/auth/LoginPage.jsx";
 import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
 import SuspendedPage from "../features/auth/SuspendedPage.jsx";
@@ -27,6 +28,7 @@ import GymSession from "../features/training/GymSession.jsx";
 const MyWorkouts = lazy(() => import("../features/training/MyWorkouts.jsx"));
 const MonthReport = lazy(() => import("../features/training/MonthReport.jsx"));
 const TrainingDays = lazy(() => import("../features/training/TrainingDays.jsx"));
+const PracticePage = lazy(() => import("../features/practice/PracticePage.jsx"));
 const DigestPage = lazy(() => import("../features/coach/DigestPage.jsx"));
 const AnnouncementsPage = lazy(() => import("../features/coach/AnnouncementsPage.jsx"));
 const WeekGridPage = lazy(() => import("../features/coach/WeekGridPage.jsx"));
@@ -120,6 +122,7 @@ function Routed() {
         {isProfessional && <Route path="/atleti/:id/allenamento" element={<ProgramEditor />} />}
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
+        {isProfessional && <Route path="/metodo" element={<PracticePage />} />}
         {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
         {isProfessional && <Route path="/chiedi" element={<AskPage />} />}
         {isProfessional && <Route path="/comunicati" element={<AnnouncementsPage />} />}
@@ -142,7 +145,9 @@ export default function App() {
       <AuthProvider>
         <AssistProvider>
           <BrandProvider>
-            <Routed />
+            <PracticeProvider>
+              <Routed />
+            </PracticeProvider>
           </BrandProvider>
         </AssistProvider>
       </AuthProvider>

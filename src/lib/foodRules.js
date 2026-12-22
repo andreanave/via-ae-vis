@@ -5,6 +5,8 @@
 //   3. una volta calcolata la grammatura, gli altri macronutrienti restano entro una tolleranza dichiarata.
 // Qui non ci sono alimenti "cablati" di una dieta particolare: solo ruoli, registri e tolleranze.
 
+import { excludedWord, practice } from "./practice.js";
+
 const num = v => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const kcalOf = p => 4 * (num(p?.carbs_g) ?? 0) + 4 * (num(p?.protein_g) ?? 0) + 9 * (num(p?.fat_g) ?? 0);
 
@@ -103,6 +105,7 @@ export const foodRegister = name =>
  * (e viceversa). Si blocca solo chi cambia registro rispetto a quello che c'era nel piano.
  */
 export function fitsMeal(candidateName, mealName, originalName = "") {
+  if (!practice().nutrition.mealRule) return true; // il coach ha spento la regola del momento del pasto
   const reg = foodRegister(candidateName);
   if (reg === "sempre") return true;
   const context = mealContext(mealName);
@@ -115,11 +118,15 @@ export function fitsMeal(candidateName, mealName, originalName = "") {
 // ── Tolleranze ─────────────────────────────────────────────────────────────────
 // Riferimento di lavoro (non una soglia clinica): su un singolo alimento scambiato si accetta
 // uno scostamento piccolo in assoluto o in proporzione a quanto quell'alimento pesa nel pasto.
-export const TOLERANCE = { carbs_g: 5, protein_g: 3, fat_g: 3, kcal: 40 };
+// Sono quelle del coach (base: ±5 carboidrati, ±3 proteine, ±3 grassi, ±40 kcal). 0 = quel valore non si controlla.
+export const tolerance = () => {
+  const r = practice().nutrition;
+  return { carbs_g: r.tolCarbs || Infinity, protein_g: r.tolProtein || Infinity, fat_g: r.tolFat || Infinity, kcal: r.tolKcal || Infinity };
+};
 const SHARE = 0.15; // oppure il 15% di quanto ne portava l'alimento del piano, se è un alimento grande
 const OFF_FACTOR = 2.5; // oltre questo multiplo della tolleranza la sostituzione non si propone
 
-const limitFor = (key, originalAmount) => Math.max(TOLERANCE[key], Math.abs(originalAmount || 0) * SHARE);
+const limitFor = (key, originalAmount) => Math.max(tolerance()[key], Math.abs(originalAmount || 0) * SHARE);
 
 /**
  * Controllo di una sostituzione già calcolata.
@@ -168,6 +175,9 @@ export const drinkSwapOk = (candidateName, originalName, liquid = false) =>
  */
 export function judgeSwap({ original, grams, replacement, newGrams, anchor, ctx = {} }) {
   const role = ctx.role || "carbs";
+  if (excludedWord(ctx.candidateName)) {
+    return { ok: false, level: "off", reason: "Il tuo coach non lo prevede.", deltas: {} };
+  }
   if (!coversRole(replacement, role, original)) {
     return { ok: false, level: "off", reason: `Non copre le ${ROLE_LABEL[role] || role} di questo gruppo.`, deltas: {} };
   }

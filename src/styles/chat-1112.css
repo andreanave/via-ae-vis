@@ -6,9 +6,9 @@
 .chat-v3 {
   --bubble-mine: var(--accent);
 }
-:root[data-theme="dark"] .chat-v3 { --bubble-mine: #2f5d4b; }
+:root[data-theme="dark"] .chat-v3 { --bubble-mine: var(--brand-mid, #2f5d4b); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .chat-v3 { --bubble-mine: #2f5d4b; }
+  :root:not([data-theme="light"]) .chat-v3 { --bubble-mine: var(--brand-mid, #2f5d4b); }
 }
 
 /* Intestazione: indietro (cerchio), nome al centro (pillola), iniziali a destra. */
@@ -19,7 +19,7 @@
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .chat-head-avatar { font-size: 0.95rem; font-weight: 650; letter-spacing: 0.01em; background: var(--accent); color: var(--on-accent, #fff); box-shadow: var(--glass-line), var(--glass-drop); }
-:root[data-theme="dark"] .chat-head-avatar { background: #2f5d4b; color: #f4f3ef; }
+:root[data-theme="dark"] .chat-head-avatar { background: var(--brand-mid, #2f5d4b); color: #f4f3ef; }
 .chat-head-name {
   justify-self: center; max-width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 0.3rem 1.25rem; box-sizing: border-box;
   display: grid; justify-items: center; align-content: center; border-radius: 999px;
@@ -80,7 +80,7 @@
 .chat-v3 .composer-round.on { background: var(--accent); color: var(--on-accent, #fff); }
 .chat-v3 .composer-round.send { background: var(--glass-fill); color: var(--text-2); transition: background 160ms ease, color 160ms ease, transform 160ms var(--spring, ease); }
 .chat-v3 .composer-round.send.ready { background: var(--accent); color: var(--on-accent, #fff); }
-:root[data-theme="dark"] .chat-v3 .composer-round.send.ready, :root[data-theme="dark"] .chat-v3 .composer-round.on { background: #3d7560; color: #fff; }
+:root[data-theme="dark"] .chat-v3 .composer-round.send.ready, :root[data-theme="dark"] .chat-v3 .composer-round.on { background: var(--brand-mid, #3d7560); color: #fff; }
 .chat-v3 .composer-round.send:active:not(:disabled) { transform: scale(0.92); }
 .chat-v3 .composer-round:disabled { cursor: default; opacity: 1; }
 .chat-v3 .composer-field {

@@ -10,6 +10,8 @@ import { recipeIdeas } from "../../lib/recipes.js";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { CATEGORIES, catLabel, RECIPES } from "../../lib/recipeBook/recipes.js";
 import { MEALS, avoidedIn, fitRecipe, mealKind, mealTargetOf, recipeMeals, searchRecipes } from "../../lib/recipeBook/fit.js";
+import { hiddenReason } from "../../lib/recipeBook/limits.js";
+import { usePractice } from "../../lib/practice.js";
 import { filterRecipes, sourceOptions, toApprove } from "../../lib/recipeBook/filters.js";
 import FilterMenu from "../../ui/FilterMenu.jsx";
 import "../../styles/contenuti-1212.css";
@@ -143,7 +145,7 @@ export default function RecipeBookPage() {
   const meals = days[dayIndex]?.meals || [];
   const [mealName, setMealName] = useState(params.get("pasto"));
   const meal = mealName === "" ? null : meals.find(m => m.name === mealName) || mealForNow(meals);
-  const target = mealTargetOf(meal);
+  const target = useMemo(() => mealTargetOf(meal), [meal]);
   // Ricette e cotture (Nave 8/12: un solo posto per le ricette): idee semplici con gli alimenti e i grammi del pasto scelto.
   const ideas = useMemo(() => {
     if (!meal) return [];
@@ -184,7 +186,10 @@ export default function RecipeBookPage() {
     loadCollections().then(setCollections).catch(() => setCollections([]));
   }, [actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const all = useMemo(() => [...mine, ...RECIPES], [mine]);
+  const { nutrition: rules } = usePractice();
+  // Le regole del coach sul ricettario di base (Nave 21/12): l'atleta non vede quelle tolte, il coach le vede segnate.
+  const all = useMemo(() => [...mine, ...(isCoach ? RECIPES : RECIPES.filter(r => !hiddenReason(r, { target, rules })))], [mine, isCoach, target, rules]);
+  const canAdd = home && (isCoach || rules.athleteRecipes);
   const pendingApproval = isCoach ? toApprove(mine) : [];
   const canEdit = r => Boolean(r?.row) && !actor.assisting && (r.row.author_id === actor.id || r.row.professional_id === actor.id);
   const replace = saved => { setMine(list => [saved, ...list.filter(x => x.id !== saved.id)]); setOpen(o => (o?.id === saved.id ? saved : o)); };
@@ -201,16 +206,17 @@ export default function RecipeBookPage() {
   const sources = useMemo(() => sourceOptions(all, actor.id, isCoach), [all, actor.id, isCoach]);
   const list = useMemo(() => {
     const found = filterRecipes(searchRecipes(q, all), { meal: mealValue, cat: catF, source: sourceF, collection: collectionF, approve: approveF }, actor.id)
-      .map(recipe => ({ recipe, fit: fitRecipe(recipe, target), avoided: avoidedIn(recipe, k.avoid) }));
+      .map(recipe => ({ recipe, fit: fitRecipe(recipe, target), avoided: avoidedIn(recipe, k.avoid) }))
+      .map(x => ({ ...x, hidden: isCoach ? hiddenReason(x.recipe, { target, fit: x.fit, rules }) : null }));
     // Prima le ricette che centrano il pasto, poi le altre; quelle con alimenti da evitare in fondo.
     return found.sort((a, b) => (a.avoided.length > 0) - (b.avoided.length > 0) || a.fit.score - b.fit.score);
-  }, [q, mealValue, catF, sourceF, collectionF, approveF, target, k.avoid, all, actor.id]);
+  }, [q, mealValue, catF, sourceF, collectionF, approveF, target, k.avoid, all, actor.id, isCoach, rules]);
   const filtersOn = [mealF !== "auto" && mealF, catF, sourceF, collectionF, approveF].filter(Boolean).length;
   const collectionName = id => collections.find(c => c.id === id)?.name || "";
 
   const head = (
     <Band back={isCoach ? undefined : { to: "/alimentazione", label: "Il tuo piano" }} eyebrow={isCoach ? "Alimentazione" : "Il tuo assistente"} title="Ricette"
-      actions={home && (table ? <button type="button" className="btn primary" onClick={() => setEditing("new")}><Plus strokeWidth={2} aria-hidden="true" />Nuova ricetta</button> : <button type="button" className="icon-btn on-band" aria-label="Nuova ricetta" onClick={() => setEditing("new")}><Plus size={22} strokeWidth={2} /></button>)} />
+      actions={canAdd && (table ? <button type="button" className="btn primary" onClick={() => setEditing("new")}><Plus strokeWidth={2} aria-hidden="true" />Nuova ricetta</button> : <button type="button" className="icon-btn on-band" aria-label="Nuova ricetta" onClick={() => setEditing("new")}><Plus size={22} strokeWidth={2} /></button>)} />
   );
   const closeOpen = () => { setOpen(null); setConfirmDelete(false); };
   const pick = recipe => { setOpen(recipe); setConfirmDelete(false); setError(""); };
@@ -240,8 +246,8 @@ export default function RecipeBookPage() {
       )} />
   );
   const columns = [
-    { key: "title", label: "Ricetta", width: "45%", sort: x => x.recipe.title, render: ({ recipe }) => (
-      <span className="recipe-cell"><strong className="dt-strong">{recipe.title}</strong>{recipe.row && <Badges list={recipeBadges(recipe, actor.id, isCoach)} />}</span>) },
+    { key: "title", label: "Ricetta", width: "45%", sort: x => x.recipe.title, render: ({ recipe, hidden }) => (
+      <span className="recipe-cell"><strong className="dt-strong">{recipe.title}</strong>{recipe.row && <Badges list={recipeBadges(recipe, actor.id, isCoach)} />}{hidden && <span className="badge soft">Nascosta: {hidden}</span>}</span>) },
     { key: "cat", label: "Tipo", sort: x => catLabel(x.recipe.cat), render: x => catLabel(x.recipe.cat) },
     { key: "minutes", label: "Tempo", align: "right", sort: x => x.recipe.minutes, render: x => (x.recipe.minutes ? `${x.recipe.minutes} min` : "—") },
     ...[["kcal", "Kcal"], ["protein_g", "Proteine"], ["carbs_g", "Carbo"], ["fat_g", "Grassi"]].map(([key, label]) => (
@@ -333,7 +339,7 @@ export default function RecipeBookPage() {
       {list.length === 0 && <p className="muted">Nessuna ricetta trovata: prova un'altra parola.</p>}
       {table && list.length > 0 && <DataTable label="Ricette" columns={columns} rows={list} rowKey={x => x.recipe.key} activeKey={open?.key} onOpen={x => pick(x.recipe)} />}
       {!table && <div className="ios-group book-list">
-        {list.map(({ recipe, fit, avoided }) => (
+        {list.map(({ recipe, fit, avoided, hidden }) => (
           <button key={recipe.key} type="button" className={`ios-row book-row${avoided.length ? " book-off" : ""}`} onClick={() => setOpen(recipe)}>
             <span className="meal-food">
               <strong>{recipe.title}</strong>
@@ -341,7 +347,8 @@ export default function RecipeBookPage() {
               <small>{recipe.minutes ? <><Clock size={12} strokeWidth={2} aria-hidden="true" /> {recipe.minutes} min · </> : null}{catLabel(recipe.cat)}
                 {" · "}<span className="num">{r0(fit.total.kcal)}&nbsp;kcal · P&nbsp;{r0(fit.total.protein_g)}</span></small>
             </span>
-            {avoided.length ? <span className="badge soft">Da evitare</span>
+            {hidden ? <span className="badge soft">Nascosta: {hidden}</span>
+              : avoided.length ? <span className="badge soft">Da evitare</span>
               : target && (fit.level === "ok"
                 ? <span className="badge ok book-fit" title={fitNote(fit)}><Check size={14} strokeWidth={3} aria-hidden="true" /><span className="sr-only">{fitNote(fit)}</span></span>
                 : <span className="badge soft">{fitNote(fit)}</span>)}
@@ -350,7 +357,7 @@ export default function RecipeBookPage() {
         ))}
       </div>}
       </SplitView>
-      {home && !table && (
+      {canAdd && !table && (
         <button type="button" className="btn secondary" onClick={() => setEditing("new")}><Plus size={16} strokeWidth={2} aria-hidden="true" />Aggiungi una ricetta, anche da un link</button>
       )}
       <p className="muted hint" style={{ margin: 0 }}>

@@ -1,4 +1,4 @@
-import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarRange, Dumbbell, FileSpreadsheet, History, LayoutDashboard, Library, ListChecks, Megaphone, MessageCircle, ReceiptEuro, Sparkles, UserPlus, Users, UsersRound } from "lucide-react";
+import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarRange, Dumbbell, FileSpreadsheet, History, LayoutDashboard, Library, ListChecks, Megaphone, MessageCircle, ReceiptEuro, SlidersHorizontal, Sparkles, UserPlus, Users, UsersRound } from "lucide-react";
 
 // Voci della console, divise per lavoro da fare. count: quale contatore mostrare ("chat" | "notifiche").
 // tab: nel telefono la voce sta anche nella barra in basso.
@@ -21,6 +21,9 @@ export const COACH_NAV = [
     { to: "/catalogo", label: "Alimenti", icon: Apple, words: "catalogo cibo macro" },
     { to: "/ricettario", label: "Ricette", icon: BookOpen, words: "ricettario" },
     { to: "/esporta", label: "Esporta", icon: FileSpreadsheet, words: "excel dati" },
+  ] },
+  { label: "Studio", items: [
+    { to: "/metodo", label: "Il mio metodo", icon: SlidersHorizontal, words: "colori aspetto allenamento alimentazione impostazioni" },
   ] },
 ];
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  TOLERANCE, anchorMacro, checkMacros, coversRole, fitsMeal, foodRegister, judgeSwap,
+  tolerance, anchorMacro, checkMacros, coversRole, fitsMeal, foodRegister, judgeSwap,
   macroShares, mealContext, plausibleGrams, slotRole, sourceRank,
 } from "../src/lib/foodRules.js";
 
@@ -92,7 +92,7 @@ describe("tolleranze sui macronutrienti", () => {
     expect(Object.keys(checkMacros(legumi, 120, ceci, 115, "protein_g").limits)).not.toContain("protein_g");
   });
   it("la tolleranza cresce con la porzione, mai sotto il minimo", () => {
-    expect(TOLERANCE.carbs_g).toBe(5);
+    expect(tolerance().carbs_g).toBe(5);
     const piccolo = checkMacros(yogurtGreco, 150, skyr, 136, "protein_g");
     expect(piccolo.level).toBe("ok");
   });

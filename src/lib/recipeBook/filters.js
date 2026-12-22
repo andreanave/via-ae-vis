@@ -19,7 +19,7 @@ export function sourceOptions(list, viewerId, isCoach) {
     const s = sourceOf(r, viewerId);
     if (s.startsWith("atleta:")) athletes.set(s, { value: s, label: r.row.author_name || "Atleta", count: (athletes.get(s)?.count || 0) + 1 });
   }
-  const out = [{ value: "fit", label: "Ricettario Vis Æ Vis", count: count("fit") }];
+  const out = [{ value: "fit", label: "Ricettario di base", count: count("fit") }];
   if (count("mie")) out.push({ value: "mie", label: isCoach ? "Scritte da me" : "Scritte da me", count: count("mie") });
   if (!isCoach && count("coach")) out.push({ value: "coach", label: "Del coach", count: count("coach") });
   const people = [...athletes.values()].sort((a, b) => a.label.localeCompare(b.label, "it"));
