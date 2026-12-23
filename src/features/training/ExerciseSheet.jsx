@@ -320,7 +320,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
           </li>
           <li className="ios-row">
             <span className="ios-label">Riscaldamento<small>Minimo indicativo: l'atleta non le registra</small></span>
-            <Stepper label="Serie di riscaldamento" min={0} max={5} value={ex.warmup_sets ?? 0} disabled={readOnly || ex.bodyweight} onChange={v => set({ warmup_sets: v === "" ? 0 : v })} />
+            <Stepper label="Serie di riscaldamento" min={0} max={3} value={ex.warmup_sets ?? 0} disabled={readOnly || ex.bodyweight} onChange={v => set({ warmup_sets: v === "" ? 0 : v })} />
           </li>
         </ul>
 

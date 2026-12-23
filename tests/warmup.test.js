@@ -13,8 +13,12 @@ describe("riscaldamento dal carico allenante", () => {
     expect(warmupLadder(100, 3).map(s => [s.load, s.reps])).toEqual([[50, 8], [70, 4], [90, 2]]);
     expect(warmupLadder(80, 3).map(s => s.load)).toEqual([40, 55, 72.5]);
   });
-  it("arrotonda a 2,5 kg e non scende sotto il bilanciere", () => {
-    expect(warmupSets(30, 2).map(s => s.load)).toEqual([20, 25]);
+  it("arrotonda a 2,5 kg, sempre sul carico totale e senza minimo da bilanciere (Nave 23/12)", () => {
+    expect(warmupSets(30, 2).map(s => s.load)).toEqual([17.5, 25]);
+    expect(warmupLadder(20, 1).map(s => s.load)).toEqual([15]);
+  });
+  it("al massimo 3 serie di riscaldamento (4 e 5 non si usano)", () => {
+    expect(warmupLadder(100, 5).map(s => s.load)).toEqual([50, 70, 90]);
   });
   it("senza carico allenante restano le ripetizioni, il carico si calcola appena c'è", () => {
     expect(warmupLadder(null, 3).map(s => [s.load, s.reps])).toEqual([[null, 8], [null, 4], [null, 2]]);

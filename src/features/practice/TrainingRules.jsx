@@ -102,7 +102,7 @@ export default function TrainingRules({ rules, parent, set, reset, readOnly }) {
         </Block>
 
         <Block title="Riscaldamento" foot="Percentuale del carico allenante e ripetizioni, in base a quante serie di riscaldamento metti." {...block(["warmup"])}>
-          {[1, 2, 3, 4, 5].map(n => (
+          {[1, 2, 3].map(n => (
             <details key={n} className="pm-warm">
               <summary>{n === 1 ? "1 serie" : `${n} serie`}<span className="muted num">{ladder(n).map(([p, r]) => `${String(p).replace(".", ",")}%×${r}`).join("  ")}</span></summary>
               <ul className="ios-group">
