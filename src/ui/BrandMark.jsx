@@ -11,9 +11,12 @@ const initialsOf = name => { const w = name.trim().split(/\s+/); return ((w[0]?.
 const resolve = brand => ({
   name: brand?.brand_name || BRAND.name,
   monogram: brand?.brand_name ? initialsOf(brand.brand_name) : BRAND.logoText,
-  onLight: brand?.logo_light_url || (brand ? null : BRAND.logo?.onLight),
+  onLight: brand?.logo_light_url || brand?.logo_dark_url || (brand ? null : BRAND.logo?.onLight),
   onDark: brand?.logo_dark_url || brand?.logo_light_url || (brand ? null : BRAND.logo?.onDark),
   icon: brand?.icon_url || null,
+  // Con un solo logo, nell'altro tema serve un riquadro sotto (logo scuro su fondo scuro non si legge).
+  lightClass: brand?.logo_dark_url && !brand.logo_light_url ? " on-ink" : "",
+  darkClass: brand?.logo_light_url && !brand.logo_dark_url ? " on-paper" : "",
 });
 
 // variant="logo": logo completo (login, inviti), con la versione giusta per il tema.
@@ -23,8 +26,8 @@ export default function BrandMark({ showName = true, variant, brand }) {
   if (variant === "logo" && b.onLight) {
     return (
       <span className="brand-logo">
-        <img className="on-light" src={asset(b.onLight)} alt={brand?.brand_name || BRAND.logo?.alt || b.name} />
-        <img className="on-dark" src={asset(b.onDark || b.onLight)} alt="" aria-hidden="true" />
+        <img className={`on-light${b.lightClass}`} src={asset(b.onLight)} alt={brand?.brand_name || BRAND.logo?.alt || b.name} />
+        <img className={`on-dark${b.darkClass}`} src={asset(b.onDark || b.onLight)} alt="" aria-hidden="true" />
       </span>
     );
   }

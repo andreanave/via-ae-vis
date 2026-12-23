@@ -1,4 +1,5 @@
 import { BRAND } from "../config/brand.js";
+import { studioColor } from "../config/studioColors.js";
 
 const KEY = "app.theme"; // "light" | "dark" | "system"
 
@@ -13,8 +14,8 @@ export const resolveTheme = (pref, systemDark = !!darkQuery?.matches) =>
   pref === "dark" || pref === "light" ? pref : systemDark ? "dark" : "light";
 const resolve = pref => resolveTheme(pref);
 
-// Colore dello studio (uno solo, scelto per il tema chiaro). Nel tema scuro lo schiarisco verso la carta
-// perché resti leggibile sul fondo antracite. null = colore della piattaforma.
+// Colore dello studio. Di solito viene da src/config/studioColors.js, che ha già i toni per i due temi. Un colore
+// di prima dell'elenco continua a funzionare: i toni si calcolano qui sotto. null = colore della piattaforma.
 let studioAccent = null;
 const HEX = /^#?([0-9a-f]{6})$/i;
 const mix = (hex, toward, amount) => {
@@ -32,7 +33,9 @@ const luminance = hex => {
 // la soglia fissa sulla luminanza lasciava alcune tinte medie sotto 4,5:1).
 export const contrastRatio = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 export const onAccentFor = accent => (contrastRatio(accent, "#141413") >= contrastRatio(accent, "#f8f7f4") ? "#141413" : "#f8f7f4");
-const accentFor = theme => {
+export const accentFor = (theme, studioAccent) => {
+  const listed = studioColor(studioAccent);
+  if (listed) return listed[theme];
   const m = studioAccent && HEX.exec(studioAccent);
   if (!m) return BRAND.accent[theme];
   return theme === "dark" ? mix(m[1], "f1efea", 0.6) : until(m[1], "141413", "#f8f7f4", 4.5);
@@ -50,6 +53,8 @@ export const readableAccent = hex => { const m = HEX.exec(hex || ""); return m ?
 export function brandTints(accent) {
   const m = HEX.exec(accent || "");
   if (!m || `#${m[1].toLowerCase()}` === BRAND.accent.light) return {};
+  const listed = studioColor(accent);
+  if (listed) return { "--brand-deep": listed.deep, "--brand-mid": listed.mid, "--brand-soft": listed.dark, "--brand-pale": mix(m[1], "ffffff", 0.84) };
   return {
     "--brand-deep": until(m[1], "141413", "#eef1ec", 8),
     "--brand-mid": until(m[1], "141413", "#ffffff", 5),
@@ -63,7 +68,7 @@ export const applyTheme = pref => {
   const theme = resolve(pref);
   const root = document.documentElement;
   root.dataset.theme = theme;
-  const accent = accentFor(theme);
+  const accent = accentFor(theme, studioAccent);
   root.style.setProperty("--accent", accent);
   root.style.setProperty("--on-accent", onAccentFor(accent));
   const tints = brandTints(studioAccent);

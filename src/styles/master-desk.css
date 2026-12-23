@@ -126,9 +126,6 @@ button.gx-card, .gx-card button { cursor: pointer; }
 .gx-invites { margin: 0; padding: 0; list-style: none; display: grid; gap: 1rem; }
 .gx-invites > li { display: grid; gap: 0.6rem; }
 .gx-invites > li + li { padding-top: 1rem; border-top: 1px solid var(--desk-line); }
-.gx-color { display: flex; gap: 0.5rem; }
-.gx-color input[type="color"] { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
-.gx-color .input { flex: 1; min-width: 0; }
 .gx-mark { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); object-fit: contain; font-weight: 650; }
 .split-detail .gx-phone-close { display: none; }
 textarea.input { padding: 0.7rem 0.9rem; }
@@ -170,7 +167,6 @@ textarea.input { padding: 0.7rem 0.9rem; }
   .gx .gx-body .btn.sm { min-height: 34px; padding: 0 0.75rem; font-size: 0.86rem; }
   .gx .gx-body .input:not(textarea) { min-height: 42px; height: 42px; }
   .gx .gx-body .chip { min-height: 36px; }
-  .gx .gx-color input[type="color"] { width: 42px; height: 42px; }
   .gx .gx-body .icon-btn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
 }
 @media (max-width: 699px) {

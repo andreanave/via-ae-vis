@@ -25,7 +25,7 @@ import { Bell, Menu, RefreshCw, Search, Sparkles } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
-import { setStudioAccent } from "../ui/theme.js";
+import { useStudioLook } from "../ui/studio/useStudioLook.js";
 import { BADGE_EVENT, badgeCount, badgeEnabled } from "../lib/appBadge.js";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
@@ -92,7 +92,7 @@ export default function AppShell() {
     const t = setInterval(go, 60000);
     return () => { window.removeEventListener("online", go); document.removeEventListener("visibilitychange", vis); clearInterval(t); };
   }, [actor.assisting]);
-  useEffect(() => { setStudioAccent(brand?.accent); return () => setStudioAccent(null); }, [brand?.accent]);
+  useStudioLook(brand);
   const isProfessional = actor.role === "professional" || actor.isMaster;
   const exitAssist = () => { stop(); navigate("/gestione"); };
   const modules = useAthleteModules(actor.id, !isProfessional);
