@@ -572,7 +572,7 @@ export default function GymSession() {
                 <div className="set-table" role="group" aria-label={`Serie di ${ex.name}`}>
                   {(() => {
                     // Riscaldamento (Nave 21/12): righe come le serie normali, ma niente da scrivere. Carico e ripetizioni
-                    // vengono dalla scala del coach (1 serie 70%×8, 2 serie 62,5%×8 e 81%×4, 3 serie 50%×8, 70%×4, 90%×2)
+                    // vengono dalla scala del coach (1 serie 70%×8, 2 serie 60%×8 e 80%×4, 3 serie 50%×8, 70%×4, 90%×2)
                     // sulla prima serie allenante. La spunta resta solo per l'atleta: niente statistiche, il coach non le vede.
                     const plan = warmupRowsOf(ex);
                     if (!plan.length) return null;

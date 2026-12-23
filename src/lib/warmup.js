@@ -1,27 +1,25 @@
 // Riscaldamento calcolato dal carico allenante. Regole di Nave:
 // - una serie: 70% × 8 (21/12)
-// - due serie: "se l'ultima volta hai fatto 80 kg, fai 50 kg per 8 e 65 kg per 4" (vocale 30/11)
+// - due serie: 60% × 8, 80% × 4 (Nave 23/12: la prima al 60%, non al 62,5% ricavato dal vocale del 30/11 "80 kg → 50×8 e 65×4")
 // - tre serie: 50% × 8, 70% × 4, 90% × 2 (21/12)
-// Quattro e cinque serie restano una scala crescente. Carichi arrotondati a 2,5 kg e mai sotto il bilanciere
-// vuoto (20 kg) quando il carico allenante lo permette.
+// Quattro e cinque serie non si usano (Nave 23/12): al massimo 3. Le percentuali sono sempre sul carico totale, senza
+// un minimo da bilanciere (non esiste solo quello da 20 kg); carichi arrotondati a 2,5 kg.
 import { practice } from "./practice.js";
 
 export const LADDERS = {
   1: [[0.7, 8]],
-  2: [[0.625, 8], [0.81, 4]],
+  2: [[0.6, 8], [0.8, 4]],
   3: [[0.5, 8], [0.7, 4], [0.9, 2]],
-  4: [[0.4, 10], [0.55, 6], [0.7, 4], [0.85, 2]],
-  5: [[0.4, 10], [0.5, 8], [0.6, 5], [0.75, 3], [0.88, 1]],
 };
 // Scala da usare: quella del coach se l'ha cambiata, altrimenti la base.
 export const ladderOf = n => practice().training.warmup[n]?.map(([pct, reps]) => [pct / 100, reps]) || LADDERS[n];
-export const MAX_WARMUP = 5;
+export const MAX_WARMUP = 3;
 const round = (kg, step) => Math.round(kg / step) * step;
 const clampCount = count => Math.min(MAX_WARMUP, Math.max(0, Math.round(Number(count) || 0)));
 
 // Serie di riscaldamento con carico (null se il carico allenante non si conosce o è a corpo libero),
 // ripetizioni e percentuale: tante quante richieste, sempre nell'ordine della scala.
-export function warmupLadder(workLoad, count, { step = 2.5, minLoad = 20 } = {}) {
+export function warmupLadder(workLoad, count, { step = 2.5 } = {}) {
   const n = clampCount(count);
   if (!n) return [];
   const work = Number(workLoad);
@@ -29,7 +27,6 @@ export function warmupLadder(workLoad, count, { step = 2.5, minLoad = 20 } = {})
   return ladderOf(n).map(([pct, reps]) => {
     if (!known) return { load: null, reps, pct };
     let load = round(work * pct, step);
-    if (work > minLoad) load = Math.max(minLoad, load);
     if (load >= work) load = Math.max(0, round(work - step, step)) || null;
     return { load, reps, pct };
   });
