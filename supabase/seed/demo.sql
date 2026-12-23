@@ -30,6 +30,7 @@ do $seed$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
   studio uuid;
+  own uuid; -- il coach di quell'atleta
   src_program uuid;
   ath record;
   a uuid;
@@ -83,16 +84,20 @@ begin
       update public.profiles set full_name = ath.full_name, role = 'athlete' where id = a;
     end if;
 
-    if studio is not null then
-      insert into public.studio_members (studio_id, profile_id, role) values (studio, a, 'member') on conflict do nothing;
+    -- Chi ha già un coach resta con lui: dal 23/12 gli atleti inventati stanno nello Studio Nova (blocco $nova$) e
+    -- dalla Gestione si possono spostare. Il collegamento con Ruggero si crea solo la prima volta.
+    if not exists (select 1 from public.care_links where athlete_id = a) then
+      if studio is not null then
+        insert into public.studio_members (studio_id, profile_id, role) values (studio, a, 'member') on conflict do nothing;
+      end if;
+      insert into public.care_links (athlete_id, professional_id, studio_id, modules, started_at)
+      values (a, coach, studio, ath.modules, now() - interval '60 days');
     end if;
-    insert into public.care_links (athlete_id, professional_id, studio_id, modules, started_at)
-    values (a, coach, studio, ath.modules, now() - interval '60 days')
-    on conflict (athlete_id, professional_id) do nothing;
-    select id into link from public.care_links where athlete_id = a and professional_id = coach;
+    select id, professional_id into link, own from public.care_links where athlete_id = a
+      order by status = 'active' desc, started_at limit 1;
 
     insert into public.coach_notes (athlete_id, professional_id, body, updated_at)
-    values (a, coach, ath.note, now() - interval '3 days') on conflict do nothing;
+    values (a, own, ath.note, now() - interval '3 days') on conflict do nothing;
 
     -- Check-in: configurazione di partenza (come il modulo Google del coach), consegna la domenica.
     insert into public.checkin_settings (athlete_id, config, updated_by) values (a,
@@ -102,7 +107,7 @@ begin
         {"key":"workouts_done","required":true,"locked":false},{"key":"workouts_comment","required":false,"locked":false},
         {"key":"diet_adherence","required":true,"locked":false},{"key":"nutrition_notes","required":false,"locked":false},
         {"key":"stress","required":true,"locked":false},{"key":"fatigue","required":true,"locked":false},
-        {"key":"hunger","required":true,"locked":false}]}'::jsonb, coach)
+        {"key":"hunger","required":true,"locked":false}]}'::jsonb, own)
     on conflict (athlete_id) do nothing;
     -- Report del 4/12 (vocali): mattino sonno → energia → peso → Bristol; sera con food focus e piacere di allenarsi.
     -- Solo se la configurazione è ancora quella vecchia di partenza: le scelte del coach restano.
@@ -159,7 +164,7 @@ begin
         if src_program is not null then
           prog := md5('seed:program:' || a)::uuid;
           insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on, created_at)
-          select prog, a, coach, 'Forza base · blocco 1', notes, training_weekdays, 'active', current_date - 35, now() - interval '36 days'
+          select prog, a, own, 'Forza base · blocco 1', notes, training_weekdays, 'active', current_date - 35, now() - interval '36 days'
           from public.programs where id = src_program on conflict do nothing;
           insert into public.program_sessions (id, program_id, position, name, notes)
           select md5('seed:session:' || a || ps.id)::uuid, prog, ps.position, ps.name, ps.notes
@@ -248,7 +253,7 @@ begin
 
     -- Chat: qualche scambio recente. L'ultimo messaggio dell'atleta resta da leggere per Giulia e Luca.
     insert into public.messages (id, care_link_id, sender_id, body, created_at, read_at)
-    select md5('seed:msg:' || a || m.n)::uuid, link, case when m.from_coach then coach else a end, m.body,
+    select md5('seed:msg:' || a || m.n)::uuid, link, case when m.from_coach then own else a end, m.body,
       now() - m.ago, case when m.unread then null else now() - m.ago + interval '5 minutes' end
     from (values
       (1, true,  'Ciao! Ho visto il check-in di domenica, come va il recupero tra le sedute?', interval '6 days', false),
@@ -270,7 +275,8 @@ begin
   where u.email = 'nave@test.it' and w.week_end = cur_end - 7
   on conflict do nothing;
   insert into public.checkin_comments (id, weekly_checkin_id, author_id, field_key, kind, body, created_at)
-  select md5('seed:question:' || w.id)::uuid, w.id, coach, 'sleep_hours', 'question',
+  select md5('seed:question:' || w.id)::uuid, w.id, coalesce((select l.professional_id from public.care_links l
+      where l.athlete_id = w.athlete_id and l.status = 'active' order by l.started_at limit 1), coach), 'sleep_hours', 'question',
     'Dormi meno di 7 ore quasi ogni notte: riesci ad anticipare di mezz''ora?', w.confirmed_at + interval '15 hours'
   from public.weekly_checkins w join auth.users u on u.id = w.athlete_id
   where u.email = 'giulia.bassi@test.it' and w.week_end = cur_end - 7
@@ -1113,6 +1119,77 @@ begin
     where e.owner_id = coach and e.name = x.cat order by e.created_at limit 1) ex on true;
 end;
 $guescheda$;
+
+-- Studio Nova (Nave 23/12): secondo studio, con il Dott. Stefano Franchino come titolare. Gli atleti inventati passano
+-- sotto di lui con tutto quello che hanno (chat, schede, diete, check-in, note, promemoria). Le persone che usano
+-- l'app davvero restano nello studio di Ruggero.
+-- Lo spostamento si fa una volta sola (segno "nova" nei metadati dell'account di Franchino): dopo decide la Gestione.
+-- La password nasce a caso: quella per entrare si crea da Gestione > Persone > Aiuta con la password.
+do $nova$
+declare
+  old_coach uuid := (select id from auth.users where email = 'rugge@test.it');
+  new_coach uuid := (select id from auth.users where email = 'franchino@test.it');
+  nova uuid;
+  a uuid;
+  moving record;
+  col record;
+begin
+  if old_coach is null then return; end if;
+  if new_coach is null then
+    new_coach := md5('seed:user:franchino@test.it')::uuid;
+    insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
+      email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+    values ('00000000-0000-0000-0000-000000000000', new_coach, 'authenticated', 'authenticated', 'franchino@test.it',
+      crypt(gen_random_uuid()::text, gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb,
+      jsonb_build_object('full_name', 'Dott. Stefano Franchino'), now(), now(), '', '', '', '', '', '', '', '');
+    insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    values (new_coach::text, new_coach, jsonb_build_object('sub', new_coach::text, 'email', 'franchino@test.it', 'email_verified', true), 'email', now(), now(), now());
+    insert into public.profiles (id, full_name) values (new_coach, 'Dott. Stefano Franchino') on conflict (id) do nothing;
+    update public.profiles set full_name = 'Dott. Stefano Franchino', role = 'professional' where id = new_coach;
+  end if;
+  if exists (select 1 from auth.users where id = new_coach and raw_app_meta_data ? 'nova') then return; end if;
+
+  -- Se lo studio è già stato creato a mano dalla Gestione si usa quello.
+  select id into nova from public.studios where lower(name) = 'studio nova' order by created_at limit 1;
+  if nova is null then
+    insert into public.studios (name, created_by)
+    values ('Studio Nova', coalesce((select id from public.profiles where is_master limit 1), new_coach)) returning id into nova;
+  end if;
+  insert into public.studio_members (studio_id, profile_id, role) values (nova, new_coach,
+    case when exists (select 1 from public.studio_members where studio_id = nova and role = 'owner') then 'member' else 'owner' end)
+  on conflict do nothing;
+
+  for moving in select l.id, l.athlete_id from public.care_links l join auth.users u on u.id = l.athlete_id
+    where l.professional_id = old_coach and l.status = 'active'
+      and u.email in ('giulia.bassi@test.it', 'marco.riva@test.it', 'sara.lodi@test.it', 'luca.ferri@test.it') loop
+    a := moving.athlete_id;
+    -- Stesso collegamento, coach nuovo: la chat e le quote restano attaccate.
+    update public.care_links set professional_id = new_coach, studio_id = nova, gym_id = null where id = moving.id;
+    delete from public.studio_members where profile_id = a;
+    insert into public.studio_members (studio_id, profile_id, role) values (nova, a, 'member') on conflict do nothing;
+    -- Quello che Ruggero aveva scritto per questo atleta, in qualunque tabella, passa al coach nuovo.
+    for col in select c.table_name t, c.column_name c from information_schema.columns c
+      join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
+      where c.table_schema = 'public' and c.table_name <> 'care_links'
+        and c.column_name in ('professional_id', 'coach_id', 'author_id', 'created_by', 'updated_by', 'saved_by', 'enabled_by')
+        and exists (select 1 from information_schema.columns k where k.table_schema = 'public' and k.table_name = c.table_name and k.column_name = 'athlete_id') loop
+      execute format('update public.%I set %I = $1 where athlete_id = $2 and %I = $3', col.t, col.c, col.c) using new_coach, a, old_coach;
+    end loop;
+    update public.messages set sender_id = new_coach where care_link_id = moving.id and sender_id = old_coach;
+    update public.recurring_messages set owner_id = new_coach where care_link_id = moving.id and owner_id = old_coach;
+    update public.checkin_reviews r set professional_id = new_coach from public.weekly_checkins w
+      where w.id = r.weekly_checkin_id and w.athlete_id = a and r.professional_id = old_coach;
+    update public.notifications set recipient_id = new_coach
+      where recipient_id = old_coach and (notifications.link like '/messaggi/' || moving.id || '%' or notifications.link like '/atleti/' || a || '%');
+    -- I gruppi sono di Ruggero: chi non è più suo atleta ne esce.
+    delete from public.athlete_group_members where care_link_id = moving.id;
+  end loop;
+  update public.invites set invited_by = new_coach, studio_id = nova
+    where id = md5('seed:invite:elena')::uuid and invited_by = old_coach and accepted_at is null;
+  update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"nova":"2312"}'::jsonb where id = new_coach;
+end;
+$nova$;
 
 -- $indirizzi$: gli account spostati riprendono il loro indirizzo. Deve restare l'ultima istruzione del file.
 update auth.users u set email = m.email from seed_moved m where m.id = u.id;

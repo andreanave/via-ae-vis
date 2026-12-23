@@ -46,7 +46,7 @@ beforeAll(async () => {
     update profiles set is_demo = true where id = '${ids.demo}';
     insert into auth.sessions (user_id, updated_at) values ('${ids.athlete}', now()), ('${ids.coach}', now());
     insert into auth.one_time_tokens values ('${ids.athlete}'), ('${ids.coach}');
-    insert into auth.identities values ('${ids.athlete}', 'email', '{"sub":"a","email":"athlete@test.local"}');`);
+    insert into auth.identities (user_id, provider, identity_data) values ('${ids.athlete}', 'email', '{"sub":"a","email":"athlete@test.local"}');`);
 }, 120_000);
 
 describe("password provvisoria", () => {
