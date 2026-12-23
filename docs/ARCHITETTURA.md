@@ -75,7 +75,7 @@ riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`lo
 | Nome | Fa | Come si protegge |
 |---|---|---|
 | `avvisi` | Web Push e Telegram | gettone `x-avvisi` da pg_cron |
-| `telegram` | Webhook del bot, gruppi coach-atleta | segreto del webhook |
+| `telegram` | Webhook del bot: comandi in privato, gruppi coach-atleta, video riconosciuti | segreto del webhook |
 | `google` | Calendario Google nei due sensi | codice OAuth, gettone per la sincronizzazione |
 | `calendario` | Feed `.ics` | link segreto |
 | `salute` | Dati salute dal telefono | chiave dell'atleta |

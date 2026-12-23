@@ -508,7 +508,7 @@ export default function GymSession() {
                 {ex.film && (
                   <div className="film-cue" role="note">
                     <span className="film-dot" aria-hidden="true"><Video size={20} strokeWidth={2} /></span>
-                    <div><strong>Da filmare: {ex.film}</strong><span>Gira il video durante la serie, mandalo nel gruppo Telegram e poi tocca «Ho mandato il video» qui sotto.</span></div>
+                    <div><strong>Da filmare: {ex.film}</strong><span>Gira il video durante la serie, mandalo nel gruppo Telegram: il bot lo segnala al coach. Se il gruppo non è collegato, tocca «Ho mandato il video» qui sotto.</span></div>
                   </div>
                 )}
                 {ex.notes && (

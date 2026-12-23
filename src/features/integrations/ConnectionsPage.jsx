@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { BellRing, CalendarDays, Check, Copy, HeartPulse, Search, Send, Share, SquarePlus, Users } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import {
-  calendarUrl, googleCalendarUrl, HEALTH_ENABLED, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramStartUrl, webcalUrl,
+  calendarUrl, googleCalendarUrl, HEALTH_ENABLED, HEALTH_LABELS, healthUrl, SOURCE_LABELS, telegramGroupUrl, telegramStartUrl, webcalUrl,
 } from "../../lib/connections.js";
+import GroupSettings from "./GroupSettings.jsx";
 import Band from "../../ui/Band.jsx";
 import ReminderCard from "../reminders/ReminderCard.jsx";
 import { supabase } from "../../lib/supabase.js";
@@ -112,7 +113,8 @@ function PushCard() {
   );
 }
 
-// Gruppi Telegram coach-atleta: il coach aggiunge il bot al gruppo, lo nomina amministratore e scrive /collega CODICE.
+// Gruppi Telegram coach-atleta: «Collega» apre Telegram, il coach sceglie il gruppo e il bot entra già amministratore e collegato.
+// Se il pulsante non basta (Telegram vecchio), resta /collega CODICE.
 // Nave 10/12: una riga per atleta non scala. Elenco compatto con ricerca e filtri (da confermare, da collegare,
 // collegati), righe su una sola linea e al massimo GROUPS_PAGE righe alla volta.
 const GROUPS_PAGE = 8;
@@ -161,19 +163,19 @@ function GroupsCard({ coachId, bot, tgLinked }) {
         <h2 id="conn-groups" className="hf-card-title">Gruppi Telegram degli atleti</h2>
         <span className={`conn-state${counts.on ? " on" : ""}`}>{rows ? `${counts.on} di ${list.length}` : "…"}</span>
       </div>
-      <p className="muted">Ogni gruppo con un atleta fa da specchio alla chat dell'app. Passano solo i messaggi, mai check-in o altri dati.</p>
-      {!tgLinked && <div className="notice warning">Prima collega il tuo Telegram qui sopra: il bot accetta /collega solo da te.</div>}
+      <p className="muted">Il bot copia la chat dell'app nel gruppo e viceversa, e ti segnala nell'app i video che l'atleta manda lì. Mai check-in o altri dati.</p>
+      {!tgLinked && <div className="notice warning">Prima collega il tuo Telegram qui sopra: il bot si fa collegare ai gruppi solo da te.</div>}
       <details className="conn-help">
         <summary>Come si collega un gruppo</summary>
         <ol>
-          <li>Nel gruppo con l'atleta: aggiungi <strong>@{bot?.bot || "il bot"}</strong> e nominalo amministratore.</li>
-          <li>Qui sotto tocca «Collega» accanto all'atleta: esce un codice valido 30 minuti.</li>
-          <li>Nel gruppo scrivi <code className="num">/collega CODICE</code>.</li>
-          <li>Torna qui e tocca «Conferma» accanto all'atleta, controllando il nome del gruppo: solo dopo passano i messaggi.</li>
-          <li>Anche l'atleta collega il proprio Telegram in Collegamenti, così i suoi messaggi nel gruppo arrivano nell'app a suo nome.</li>
+          <li>Tocca «Collega» accanto all'atleta, poi «Apri Telegram» e scegli il vostro gruppo. Il bot entra come amministratore: gli serve per leggere i messaggi.</li>
+          <li>Torna qui e tocca «Conferma», controllando il nome del gruppo.</li>
+          <li>L'atleta, in Collegamenti, collega il suo Telegram e permette di copiare la chat. Da lì i messaggi passano nei due sensi.</li>
         </ol>
-        <p className="muted small">Quello che scrivete nell'app arriva nel gruppo e quello che scrivete nel gruppo arriva nell'app. Gli altri avvisi arrivano nel gruppo senza titoli, solo per gli atleti seguiti solo da te.</p>
+        <p className="muted small">Se Telegram non fa scegliere il gruppo: aggiungi tu <strong>@{bot?.bot || "il bot"}</strong>, nominalo amministratore e scrivi nel gruppo <code className="num">/collega CODICE</code>. Il codice vale 30 minuti.</p>
+        <p className="muted small">Gli avvisi personali di ognuno arrivano in privato, mai nel gruppo.</p>
       </details>
+      <GroupSettings coachId={coachId} />
       {error && <div className="notice error" role="alert">{error}</div>}
       {!rows ? <p className="muted">Caricamento…</p> : list.length === 0 ? <p className="muted">Nessun atleta attivo.</p> : (
         <>
@@ -205,7 +207,7 @@ function GroupsCard({ coachId, bot, tgLinked }) {
                       <small className="muted">
                         {st === "on" ? <>«{r.group.title || "senza nome"}»{r.group.mirror_ok_at ? "" : " · chat non ancora permessa dall'atleta"}</>
                           : st === "check" ? <>«{r.group.title || "senza nome"}» da confermare</>
-                          : st === "code" ? <>Nel gruppo scrivi <code className="num">/collega {codes[r.linkId]}</code></> : "Nessun gruppo"}
+                          : st === "code" ? <>Scegli il gruppo in Telegram, oppure lì scrivi <code className="num">/collega {codes[r.linkId]}</code></> : "Nessun gruppo"}
                       </small>
                     </span>
                     {st === "check" ? (
@@ -217,10 +219,15 @@ function GroupsCard({ coachId, bot, tgLinked }) {
                       <button type="button" className="btn ghost sm" disabled={off} aria-label={`Scollega il gruppo di ${r.name}`}
                         onClick={() => act(r.linkId, async () => { await unlinkGroup(r.linkId); })}>Scollega</button>
                     ) : (
-                      <button type="button" className={`btn sm${st === "code" ? " ghost" : " secondary"}`} disabled={off || !tgLinked} aria-label={`${st === "code" ? "Nuovo codice" : "Collega il gruppo"} di ${r.name}`}
-                        onClick={() => act(r.linkId, async () => { const c = await groupCode(r.linkId); setCodes(prev => ({ ...prev, [r.linkId]: c })); })}>
-                        {st === "code" ? "Nuovo codice" : "Collega"}
-                      </button>
+                      <span className="conn-group-actions">
+                        {st === "code" && bot?.bot && (
+                          <a className="btn sm" href={telegramGroupUrl(bot.bot, codes[r.linkId])} target="_blank" rel="noopener noreferrer">Apri Telegram</a>
+                        )}
+                        <button type="button" className={`btn sm${st === "code" ? " ghost" : " secondary"}`} disabled={off || !tgLinked} aria-label={`${st === "code" ? "Nuovo codice" : "Collega il gruppo"} di ${r.name}`}
+                          onClick={() => act(r.linkId, async () => { const c = await groupCode(r.linkId); setCodes(prev => ({ ...prev, [r.linkId]: c })); })}>
+                          {st === "code" ? "Nuovo codice" : "Collega"}
+                        </button>
+                      </span>
                     )}
                   </li>
                 );
@@ -251,7 +258,7 @@ function MyGroupsCard({ athleteId }) {
         <Users strokeWidth={1.6} aria-hidden="true" />
         <h2 id="conn-mygroups" className="hf-card-title">Gruppi Telegram con il coach</h2>
       </div>
-      <p className="muted">Il gruppo può fare da specchio alla chat con il coach: i messaggi passano nei due sensi solo dopo il tuo permesso, mai check-in o altri dati. Perché i tuoi messaggi nel gruppo arrivino nell'app, collega anche il tuo Telegram qui sopra. Puoi scollegare il gruppo quando vuoi.</p>
+      <p className="muted">Con il tuo permesso il bot copia la chat dell'app nel gruppo e viceversa, e segnala al coach i video che mandi lì: il video resta su Telegram. Mai check-in o altri dati. Collega anche il tuo Telegram qui sopra, così il bot ti riconosce.</p>
       <ul className="lines">
         {rows.map(r => (
           <li key={r.linkId} className="conn-group">
@@ -402,7 +409,7 @@ export default function ConnectionsPage() {
               <h2 id="conn-tg" className="hf-card-title">Avvisi su Telegram</h2>
               <span className={`conn-state${tgLinked ? " on" : ""}`}>{tgLinked ? "Collegato" : "Non collegato"}</span>
             </div>
-            <p className="muted">Ricevi su Telegram un avviso per messaggi, appuntamenti e check-in. Arriva solo il titolo con il link: il testo resta nell'app.</p>
+            <p className="muted">Il bot ti scrive in privato: messaggi, appuntamenti, scheda nuova e promemoria. Arriva solo il titolo con il link, il testo resta nell'app. Con <strong>/oggi</strong> ti dice cosa c'è in sospeso.</p>
             {tgLinked ? (
               <>
                 <p>Collegato {tg.label ? <>a <strong>{tg.label}</strong></> : ""} dal {when(tg.linked_at)}.{tg.last_used_at ? ` Ultimo avviso: ${when(tg.last_used_at)}.` : ""}</p>

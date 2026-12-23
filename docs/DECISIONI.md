@@ -8,6 +8,9 @@
 - Lo storico degli atleti non si cancella mai.
 - I dati stimati si dichiarano tali; se un dato manca si chiede, non si inventa.
 - Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
+- Bot Telegram (Nave 23/12): gli avvisi personali arrivano solo in privato. Nel gruppo coach-atleta il bot copia la chat (con il
+  consenso dell'atleta), segnala nell'app i video dell'atleta con il link al messaggio (il file resta su Telegram) e ricorda video
+  da mandare, appuntamenti (solo giorno e ora) e scheda nuova. Le foto non escono mai dal gruppo.
 - I dati importati dal telefono non sovrascrivono quelli scritti a mano.
 - Una seduta non fatta è persa: nessun recupero forzato. L'atleta può scegliere di recuperarla o far slittare tutto.
 - Un allenamento fatto e non segnato si registra dopo, nel suo giorno e ai suoi orari (`exercise_notes._late`, senza timer).

@@ -67,7 +67,9 @@ per natura: protegge la RLS. Il gettone `x-avvisi` sta nella tabella `service_to
 - Supabase › Authentication › Email: conferma e-mail, modelli e SMTP. Oggi c'è l'SMTP di prova, circa 2 e-mail l'ora.
 - Google Cloud › client OAuth: redirect `https://<ref>.supabase.co/functions/v1/google`; permesso `calendar.app.created`.
 - GitHub: Pages con sorgente «GitHub Actions»; ruleset su `main` e `ai/review`; ambiente `produzione` limitato a `main`.
-- Telegram: bot amministratore nei gruppi coach-atleta, collegati con `/collega CODICE`.
+- Telegram: i gruppi si collegano dall'app (Collegamenti › Collega › Apri Telegram), che aggiunge il bot come amministratore; in alternativa
+  `/collega CODICE`. Comandi, descrizione e webhook del bot li imposta `functions.yml`; nome e foto si cambiano solo da @BotFather
+  (`/setname`, `/setuserpic`). I testi del bot stanno in `supabase/functions/_shared/telegramText.js`.
 
 ## Pubblicare
 

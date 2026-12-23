@@ -5,6 +5,8 @@
 // Segreti: VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY (li crea la action functions.yml), TELEGRAM_BOT_TOKEN.
 import { json, rpc } from "../_shared/rpc.ts";
 import { sendPush } from "../_shared/webpush.js";
+import { say } from "../_shared/tg.ts";
+import { groupNotice, mirrorText, privateNotice } from "../_shared/telegramText.js";
 
 const APP_URL = Deno.env.get("APP_URL") || "https://andreanave.github.io/via-ae-vis/";
 const VAPID = {
@@ -12,12 +14,10 @@ const VAPID = {
   privateKey: Deno.env.get("VAPID_PRIVATE_KEY") || "",
   subject: APP_URL,
 };
-const TG = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" };
 
 type Sub = { endpoint: string; p256dh: string; auth: string };
 const hashLink = (link: string) => `#${link.startsWith("/") ? link : "/" + link}`;
-const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 async function pushAll(subs: Sub[], message: Record<string, unknown>, ok: string[], gone: string[], ttl = 3600) {
   if (!VAPID.privateKey) return;
@@ -33,41 +33,26 @@ async function pushAll(subs: Sub[], message: Record<string, unknown>, ok: string
   }));
 }
 
-// Nei gruppi coach-atleta legge anche il coach: testo neutro, i dettagli si aprono nell'app.
-async function telegram(chat: number, title: string, link: string, group = false) {
-  if (!TG) return;
-  await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: chat,
-      text: group ? "<b>Nuovo avviso nell'app</b>" : `<b>${escapeHtml(title)}</b>`,
-      parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [[{ text: "Apri nell'app", url: APP_URL + hashLink(link) }]] },
-    }),
-  }).catch(e => console.error("telegram", (e as Error).message.slice(0, 120)));
+// Avviso personale in chat privata: titolo, firma dello studio e pulsante che apre l'app nel punto giusto.
+async function telegram(n: { chat_id: number; title: string; link: string; kind: string; studio: string | null }) {
+  const r = await say(n.chat_id, privateNotice(n, APP_URL));
+  // La persona ha bloccato il bot: il collegamento si chiude, così l'app lo mostra spento e non si riprova.
+  if (r.error_code === 403) await rpc("telegram_unlink", { chat: n.chat_id });
 }
 
 async function mirrorToGroup(m: { message_id: string; chat_id: number; sender: string; body: string; kind: string; reply_msg: number | null }) {
-  if (!TG) return;
-  const head = m.kind === "post" ? `<b>${escapeHtml(m.sender)}</b> · nuovo post` : `<b>${escapeHtml(m.sender)}</b>`;
-  try {
-    const res = await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: m.chat_id,
-        text: `${head}\n${escapeHtml(m.body).slice(0, 3900)}`,
-        parse_mode: "HTML",
-        ...(m.reply_msg ? { reply_parameters: { message_id: m.reply_msg, allow_sending_without_reply: true } } : {}),
-      }),
-    });
-    const out = await res.json();
-    if (out?.ok) await rpc("telegram_outbox_done", { msg: m.message_id, tg: out.result.message_id });
-    else console.error("specchio", res.status, String(out?.description || "").slice(0, 80));
-  } catch (e) {
-    console.error("specchio", (e as Error).message.slice(0, 120));
+  const r = await say(m.chat_id, { text: mirrorText(m) }, m.reply_msg ? { reply_parameters: { message_id: m.reply_msg, allow_sending_without_reply: true } } : {});
+  if (r.ok) await rpc("telegram_outbox_done", { msg: m.message_id, tg: r.result.message_id });
+}
+
+// Scheda nuova, appuntamenti e video da mandare: nel gruppo, se il coach li ha lasciati accesi.
+async function groupNotices() {
+  const due = await rpc<{ kind: string; chat_id: number; body: string; link: string; exercises: { name: string; film: string }[] | null }[]>("telegram_group_due", {});
+  for (const n of due) {
+    const message = groupNotice(n, APP_URL);
+    if (message) await say(n.chat_id, message);
   }
+  return due.length;
 }
 
 async function sendAll() {
@@ -85,15 +70,16 @@ async function sendAll() {
   const mirror = await rpc<{ message_id: string; chat_id: number; sender: string; body: string; kind: string; reply_msg: number | null }[]>("telegram_outbox_due", { lim: 30 });
   for (const m of mirror) await mirrorToGroup(m);
 
-  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; group_chat: boolean; subs: Sub[] }[]>("notify_due", { lim: 50 });
+  const groups = await groupNotices();
+
+  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; kind: string; studio: string | null; subs: Sub[] }[]>("notify_due", { lim: 50 });
   await Promise.all(due.map(async n => {
     await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id, badge: true }, ok, gone);
-    // Nel gruppo il messaggio arriva già per intero (specchio): niente avviso doppio.
-    if (n.chat_id && !(n.group_chat && n.link.startsWith("/messaggi/"))) await telegram(n.chat_id, n.title, n.link, n.group_chat);
+    if (n.chat_id) await telegram(n as typeof n & { chat_id: number });
   }));
   if (due.length) await rpc("telegram_mark_sent", { ids: due.map(n => n.id) });
   if (ok.length || gone.length) await rpc("push_result", { ok, gone });
-  return { timers: timers.length, supplements: supps.length, mirrored: mirror.length, notifications: due.length, gone: gone.length };
+  return { timers: timers.length, supplements: supps.length, mirrored: mirror.length, groups, notifications: due.length, gone: gone.length };
 }
 
 Deno.serve(async req => {
