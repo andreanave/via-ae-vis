@@ -28,7 +28,7 @@ export default function LogPage({ onOpen, data }) {
 
   const days = [];
   for (const r of rows || []) {
-    const d = dayOf(r.created_at);
+    const d = dayOf(r.at);
     if (days[days.length - 1]?.d !== d) days.push({ d, rows: [] });
     days[days.length - 1].rows.push(r);
   }
@@ -45,9 +45,9 @@ export default function LogPage({ onOpen, data }) {
               <li key={r.id} className={known.has(r.target_id) ? undefined : "gx-row still"}>
                 {known.has(r.target_id) ? (
                   <button type="button" className="gx-row" onClick={() => onOpen(r.target_id)}>
-                    <time className="muted num">{time(r.created_at)}</time><span>{logText(r)}</span><ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
+                    <time className="muted num">{time(r.at)}</time><span>{logText(r)}</span><ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
                   </button>
-                ) : <><time className="muted num">{time(r.created_at)}</time><span>{logText(r)}</span></>}
+                ) : <><time className="muted num">{time(r.at)}</time><span>{logText(r)}</span></>}
               </li>
             ))}
           </ul>

@@ -43,7 +43,7 @@ export default function InvitesPage({ data, item, onGo, onOpen, onChanged }) {
     ]} />
   );
   const forWhom = i => (i.kind === "professional"
-    ? [studio(i.studio_id) || "Senza studio", i.with_demo && "con atleta di prova"].filter(Boolean).join(", ")
+    ? [studio(i.studio_id) ? `${i.studio_role === "owner" ? "titolare di " : ""}${studio(i.studio_id)}` : "Senza studio", i.with_demo && "con atleta di prova"].filter(Boolean).join(", ")
     : `con ${names[i.invited_by] || "un coach"}`);
   const mainAction = i => (expiry(i)[0] === "bad"
     ? <button type="button" className="btn secondary sm" disabled={busy} onClick={() => run(() => renewInvite(i.id), "Rinnovato: lo stesso link vale altri 7 giorni.")}><RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />Rinnova</button>

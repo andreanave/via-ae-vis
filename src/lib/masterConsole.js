@@ -89,7 +89,7 @@ export function connectionRows(c, now = Date.now(), { health = false } = {}) {
 }
 
 // Cose da sistemare, dalla più urgente. Ogni voce dice cosa e dove intervenire.
-export function attentionItems({ people: everyone = [], links = [], invites = [], members = [], system = null, flags = {}, fees = [], usage = null, now = Date.now() }) {
+export function attentionItems({ people: everyone = [], links = [], invites = [], members = [], system = null, flags = {}, fees = [], usage = null, checks = [], now = Date.now() }) {
   const items = [];
   // Chi è sospeso e gli atleti di prova non sono cose da sistemare.
   const people = everyone.filter(p => !p.suspended_at && !p.is_demo);
@@ -102,6 +102,10 @@ export function attentionItems({ people: everyone = [], links = [], invites = []
     const late = (system.alerts_late || 0) + (system.supplements_late || 0) + (system.rest_late || 0);
     if (late) items.push({ level: "high", section: "sistema", text: `${late} ${late === 1 ? "avviso in ritardo" : "avvisi in ritardo"} nella coda` });
   }
+  // Dai controlli: quelle basse si vedono solo nella loro pagina.
+  const odd = checks.filter(c => CHECKS[c.kind] && CHECKS[c.kind].level !== "low");
+  if (odd.length) items.push({ level: odd.some(c => CHECKS[c.kind].level === "high") ? "high" : "mid", section: "controlli",
+    text: odd.length === 1 ? `Anomalia: ${CHECKS[odd[0].kind].title.toLowerCase()}` : `${odd.length} anomalie da controllare` });
   if (usage) {
     const space = usageRows(usage).filter(r => r.share >= 0.7);
     for (const r of space) items.push({ level: r.share >= 0.9 ? "high" : "mid", section: "sistema", text: `${r.label}: usato il ${Math.round(r.share * 100)}% del piano gratuito` });
@@ -371,15 +375,25 @@ export function logText({ action, target_name: who = "", detail: d = {} }) {
     case "sign_out": return `${n}: uscita da tutti i dispositivi`;
     case "email": return `E-mail di accesso cambiata per ${n}`;
     case "temp_password": return `Password provvisoria creata per ${n}`;
+    case "fix": return `Sistemato: ${(CHECKS[d.kind]?.title || "anomalia").toLowerCase()}${who ? ` (${who})` : ""}`;
+    case "close_session": return `${n}: chiuso l'accesso su un dispositivo`;
+    case "close_device": return `${n}: notifiche tolte da un dispositivo`;
+    case "record": return d.action === "reopen" ? `Riaperto il settimanale di ${n}${d.day ? ` del ${fmtDay(d.day)}` : ""}`
+      : d.action === "close" ? `Segnata come finita la seduta di ${n}${d.day ? ` del ${fmtDay(d.day)}` : ""}`
+      : `${d.kind === "workout" ? "Seduta" : "Check-in"} di ${n} spostat${d.kind === "workout" ? "a" : "o"} dal ${fmtDay(d.day)} al ${fmtDay(d.to)}`;
+    case "merge": return `Due account uniti in quello di ${n}`;
+    case "studio_suspend": return `Studio sospeso: ${n} (${d.people ?? 0} ${d.people === 1 ? "persona" : "persone"})${d.reason ? `. Motivo: ${d.reason}` : ""}`;
+    case "studio_unsuspend": return `Studio riattivato: ${n} (${d.people ?? 0} ${d.people === 1 ? "persona" : "persone"})`;
     case "notice": return `Avviso a ${audienceText(d.audience)}: ${n} (${d.recipients ?? 0} ${d.recipients === 1 ? "persona" : "persone"})`;
     default: return `${action} ${who}`.trim();
   }
 }
 export const LOG_GROUPS = [
   ["all", "Tutto", null],
-  ["people", "Persone", ["role", "rename", "link", "unlink", "modules", "suspend", "unsuspend", "sign_out", "temp_password", "email"]],
+  ["people", "Persone", ["role", "rename", "link", "unlink", "modules", "suspend", "unsuspend", "sign_out", "temp_password", "email", "close_session", "close_device", "merge"]],
   ["invites", "Inviti", ["invite", "invite_renew", "invite_remove"]],
-  ["studios", "Studi", ["studio_new", "studio_edit", "studio_remove", "member_add", "member_remove"]],
+  ["studios", "Studi", ["studio_new", "studio_edit", "studio_remove", "studio_suspend", "studio_unsuspend", "member_add", "member_remove"]],
+  ["fixes", "Correzioni", ["fix", "record"]],
   ["views", "Vedi come", ["view_as"]],
   ["notices", "Avvisi", ["notice"]],
 ];
@@ -413,8 +427,54 @@ export function coachRows({ people = [], links = [], fees = [], flags = {}, now 
 }
 
 // Atleti di uno studio: quelli seguiti dai suoi coach o con lo studio scritto nel rapporto.
-export function studioPeople(id, { members, links }) {
-  const coaches = members.filter(m => m.studio_id === id);
+// Tra gli iscritti ci possono essere anche atleti (marchio e community): i coach sono solo i professionisti.
+export function studioPeople(id, { members, links, people = [] }) {
+  const athlete = new Set(people.filter(p => p.role === "athlete").map(p => p.id));
+  const coaches = members.filter(m => m.studio_id === id && !athlete.has(m.profile_id));
   const ids = new Set(coaches.map(m => m.profile_id));
   return { coaches, athletes: [...new Set(links.filter(l => l.status === "active" && (ids.has(l.professional_id) || l.studio_id === id)).map(l => l.athlete_id))] };
+}
+
+// ---------------------------------------------------------------- Controlli (23/12)
+// Le anomalie trovate da master_checks(), in parole. fix: si sistema con un tocco; altrimenti si apre dove si decide.
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const CHECKS = {
+  no_profile: { level: "high", title: "Accesso senza profilo", text: (c) => `${c.info.email} può entrare ma non trova niente, perché il suo profilo non è stato creato.`,
+    fix: "Crea il profilo", ask: "Nasce un profilo da atleta, senza coach. Poi lo colleghi dalla scheda della persona." },
+  ban_mismatch: { level: "high", title: "Accesso e stato non coincidono", text: (c, n) => (c.info.suspended ? `${n} risulta sospeso ma può ancora entrare.` : `${n} risulta attivo ma il suo accesso è bloccato.`),
+    fix: "Allinea", ask: "Vale quello che vedi nella scheda: chi è sospeso non entra, chi è attivo sì." },
+  coach_suspended: { level: "high", title: "Atleti rimasti senza guida", text: (c, n) => `${n} è sospeso e segue ancora ${plural(c.info.athletes, "atleta attivo", "atleti attivi")}. Passali a un altro coach o chiudi i rapporti.` },
+  email_unconfirmed: { level: "mid", title: "E-mail mai confermata", text: (c, n) => `${n} si è registrato ${since(c.info.since)} ma non ha aperto il link di conferma, quindi non riesce a entrare.`,
+    fix: "Conferma tu", ask: "Fallo solo se sai che l'indirizzo è davvero suo." },
+  link_role: { level: "mid", title: "Rapporto con il ruolo sbagliato", text: c => (c.info.wrong === "coach" ? `${c.info.coach} segue ${c.info.athlete}, ma il suo account non è più da coach.` : `${c.info.athlete} è seguito da ${c.info.coach}, ma il suo account non è più da atleta.`) + " Correggi il ruolo o chiudi il rapporto." },
+  link_studio: { level: "mid", title: "Atleta con lo studio sbagliato", text: (c, n) => `${n} vede il marchio di ${c.info.now}, ma ${c.info.coach} ${c.info.right ? `lavora con ${c.info.right}` : "non è in nessuno studio"}.`,
+    fix: "Metti quello giusto", ask: "L'atleta vedrà il marchio dello studio del suo coach. Dati e chat non cambiano." },
+  old_studio: { level: "mid", title: "Atleta iscritto a uno studio vecchio", text: (c, n) => `${n} risulta ancora in ${c.info.now}, dove non lo segue più nessuno.`,
+    fix: "Aggiorna", ask: "Passa allo studio di chi lo segue adesso. Dati e chat non cambiano." },
+  duplicate: { level: "mid", title: "Forse è la stessa persona due volte", text: (c, n) => `Ci sono due account a nome ${n}. Confrontali: se sono la stessa persona li puoi unire.`, open: "Confronta" },
+  future: { level: "mid", title: "Registrazioni con una data futura", text: (c, n) => `${n} ha ${plural(c.info.count, "registrazione", "registrazioni")} dal ${fmtDay(c.info.day)} in poi. Di solito il telefono aveva la data sbagliata.`, open: "Vedi le registrazioni", tool: "records" },
+  no_owner: { level: "mid", title: "Studio senza titolare", text: c => (c.info.members ? "Scegli il titolare tra i suoi coach: è chi può cambiare nome, logo e regole." : "Non ha nessun coach. Invita il titolare o elimina lo studio.") },
+  many_studios: { level: "low", title: "Coach in più studi", text: (c, n) => `${n} è in ${c.info.studios.join(" e ")}. Va bene se lavora davvero in tutti; i suoi atleti nuovi prendono il primo.` },
+  temp_password: { level: "low", title: "Password provvisoria mai cambiata", text: (c, n) => `${n} l'ha ricevuta ${since(c.info.since)} e non è ancora entrato a sceglierne una sua.` },
+  invite_done: { level: "low", title: "Invito che non serve più", text: c => `${c.info.email} è già dentro, ma il suo invito è ancora aperto.`, fix: "Togli l'invito" },
+  workout_open: { level: "low", title: "Sedute rimaste aperte", text: (c, n) => `${n} ha ${plural(c.info.count, "seduta iniziata e mai chiusa", "sedute iniziate e mai chiuse")}, dal ${fmtDay(c.info.day)}.`, open: "Vedi le registrazioni", tool: "records" },
+  push_dead: { level: "low", title: "Dispositivi che non rispondono", text: (c, n) => `${n} ha ${plural(c.info.count, "dispositivo che non riceve", "dispositivi che non ricevono")} notifiche da più di un mese.`,
+    fix: "Togli i dispositivi", ask: "Se li usa ancora, le notifiche si riattivano da sole quando riapre l'app." },
+};
+const LEVELS = { high: 0, mid: 1, low: 2 };
+// Righe pronte per la pagina, dalla più urgente. fixId è l'id che vuole master_fix; to è dove si va per decidere.
+export function checkRows(checks = [], { people = [], studios = [] } = {}) {
+  const name = Object.fromEntries(people.map(p => [p.id, p.full_name || "Senza nome"]));
+  return checks.filter(c => CHECKS[c.kind]).map((c, i) => {
+    const k = CHECKS[c.kind];
+    const studio = studios.find(s => s.id === c.studio);
+    const n = c.info?.name || name[c.person] || "Una persona";
+    const query = c.kind === "duplicate" ? `?unisci=${c.ref}` : k.tool ? `?apri=${k.tool}` : "";
+    return {
+      id: `${c.kind}-${c.ref || c.person || c.studio || i}`, kind: c.kind, level: k.level, title: k.title,
+      who: c.kind === "no_owner" ? studio?.brand_name || studio?.name || "" : "", text: k.text({ ...c, info: c.info || {} }, n),
+      fix: k.fix || null, ask: k.ask || null, fixId: ["no_profile", "link_studio", "invite_done"].includes(c.kind) ? c.ref : c.person,
+      to: c.kind === "no_owner" ? `studi/${c.studio}` : c.person ? `persone/${c.person}${query}` : null, open: k.open || (c.kind === "no_owner" ? "Apri lo studio" : "Apri la scheda"),
+    };
+  }).sort((a, b) => LEVELS[a.level] - LEVELS[b.level]);
 }

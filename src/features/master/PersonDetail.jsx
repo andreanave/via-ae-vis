@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { ArrowRightLeft, ChevronRight, Eye, FlaskConical, KeyRound, Link2Off, Mail, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, Trash2, UserCog } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { ArrowRightLeft, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, Mail, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, Trash2, UserCog } from "lucide-react";
 import { MODULE_LABELS, appUrl, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
 import SetupSteps from "./SetupSteps.jsx";
+import { AccessCheck, MergeAccounts, RecordsCheck } from "./PersonTools.jsx";
 import { Confirm, CopyButton, Facts, Notice, Pill, nameMap, useAction } from "./parts.jsx";
-import { createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
+import { createDemo, endLink, linkAthlete, mergeAccounts, moveLink, removeDemo, renamePerson, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
 
 const MODULES = Object.keys(MODULE_LABELS);
 const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
@@ -17,7 +19,9 @@ export const passwordHelp = () => `Per scegliere una nuova password apri ${appUr
 export default function PersonDetail({ person, data, selfId, onOpen, onAssist, onChanged, onGo, onClose }) {
   const { busy, notice, setNotice, run } = useAction(onChanged);
   const [confirm, setConfirm] = useState(null); // { text, yes, danger, fn, ok }
-  const [form, setForm] = useState(null); // "suspend" | "password" | "add" | { move: linkId }
+  const [params] = useSearchParams(); // ?unisci=id e ?apri=records: dai Controlli si arriva già al punto giusto
+  const twin = params.get("unisci");
+  const [form, setForm] = useState(twin ? "merge" : null); // "suspend" | "password" | "email" | "add" | "merge" | { move: linkId }
   const names = nameMap(data.people);
   const l = linksOf(person.id, data.links);
   const isAthlete = person.role === "athlete";
@@ -39,6 +43,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       yes: `Rendi ${ROLE_LABEL[other].toLowerCase()}`,
       text: other === "professional" ? `${call} potrà invitare atleti e scrivere schede e diete.` : `${call} non potrà più gestire atleti. I rapporti aperti come coach restano finché non li chiudi.`,
       fn: () => setRole(person.id, other), ok: `Ora è ${ROLE_LABEL[other].toLowerCase()}.` }) },
+    !person.is_demo && !person.suspended_at && { label: "Unisci due account", icon: Combine, onSelect: () => openForm("merge") },
     "-",
     person.suspended_at
       ? { label: "Riattiva l'account", icon: PlayCircle, onSelect: () => act(() => suspendPerson(person.id, false), "Account riattivato: può di nuovo entrare.") }
@@ -62,6 +67,8 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       {form === "suspend" && <SuspendForm call={call} busy={busy} onCancel={() => setForm(null)} onSave={reason => act(() => suspendPerson(person.id, true, reason), "Account sospeso.")} />}
       {form === "email" && <EmailForm key={person.id} call={call} email={person.email} busy={busy} onCancel={() => setForm(null)}
         onSave={mail => act(() => setEmail(person.id, mail), `Ora ${call} entra con ${mail}.`)} />}
+      {form === "merge" && !self && !person.is_master && <MergeAccounts key={person.id} person={person} data={data} twin={twin} busy={busy} onCancel={() => setForm(null)}
+        onSave={async (keep, dup) => { const mail = await act(() => mergeAccounts(keep, dup), out => `Account uniti: da adesso si entra con ${out}.`); if (mail !== undefined && keep !== person.id) onOpen(keep); }} />}
       {form === "password" && (
         <PasswordHelp key={person.id} call={call} email={person.email} busy={busy} onClose={() => { setNotice(null); setForm(null); }}
           onCreate={() => run(() => tempPassword(person.id))} />
@@ -148,6 +155,8 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
           </ul>
         </details>
       )}
+      {!person.is_demo && <AccessCheck key={`v${person.id}`} person={person} />}
+      {isAthlete && <RecordsCheck key={`r${person.id}`} person={person} startOpen={params.get("apri") === "records"} onChanged={onChanged} />}
       <NameForm person={person} busy={busy} onSave={name => act(() => renamePerson(person.id, name), "Nome aggiornato.")} />
       {onClose && <button type="button" className="btn ghost gx-phone-close" onClick={onClose}>Chiudi la scheda</button>}
     </div>

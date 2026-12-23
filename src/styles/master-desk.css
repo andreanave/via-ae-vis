@@ -182,3 +182,20 @@ textarea.input { padding: 0.7rem 0.9rem; }
 
 /* Avviso della piattaforma letto per intero nelle notifiche */
 .lines .convo .convo-last.convo-last.full { white-space: pre-line; overflow: visible; }
+
+/* Controlli e verifica di una persona (23/12) */
+.gx-check-row { padding: 0.35rem 0; }
+.gx-check-row strong { font-weight: 600; }
+.gx-check-row small { margin-top: 0.1rem; max-width: 68ch; font-size: 0.86rem; line-height: 1.45; }
+.gx-check-row > .gx-confirm { margin: 0.25rem 0 0.6rem; }
+@media (max-width: 699px) {
+  .gx-check-row .gx-row { flex-wrap: wrap; align-items: flex-start; row-gap: 0.5rem; }
+  .gx-check-row .gx-acts { flex: 1 0 100%; justify-content: flex-start; padding-left: 1.9rem; }
+}
+.gx-row small.gx-bad { color: var(--danger); }
+.gx-merge { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: stretch; }
+.gx-merge > label { display: grid; gap: 0.35rem; align-content: start; padding: 0.75rem 0.85rem; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); font-size: 0.9rem; cursor: pointer; }
+.gx-merge > label.on { box-shadow: 0 0 0 2px var(--accent); }
+.gx-merge small { color: var(--text-2); overflow-wrap: anywhere; }
+.gx-merge input[type="radio"] { width: 18px; height: 18px; margin: 0 0.3rem 0 0; vertical-align: -3px; accent-color: var(--accent); }
+.gx-merge .gx-facts > div { font-size: 0.82rem; padding: 0.3rem 0; }

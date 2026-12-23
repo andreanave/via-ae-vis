@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { ChevronRight, Eye, Trash2, UserPlus, X } from "lucide-react";
+import { ChevronRight, Eye, PauseCircle, Trash2, UserPlus, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { useBrand } from "../../lib/brand.jsx";
-import { since, studioCommunity, studioPeople } from "../../lib/masterConsole.js";
+import { formatDay } from "../../lib/format.js";
+import { since, studioCommunity, studioPeople, studiosOf } from "../../lib/masterConsole.js";
 import { Confirm, Facts, Notice, nameMap, useAction } from "./parts.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
-import { addMember, deleteStudio, removeMember } from "./masterApi.js";
+import { deleteStudio, setCoachStudio, suspendStudio } from "./masterApi.js";
+
+const day = iso => formatDay(String(iso).slice(0, 10));
+const moved = n => (n === true || !n ? "" : n === 1 ? " È passato anche il suo atleta." : ` Sono passati anche i suoi ${n} atleti.`);
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const LOGOS = [["logo_light_url", "Logo per il tema chiaro"], ["logo_dark_url", "Logo per il tema scuro"], ["icon_url", "Icona quadrata"]];
@@ -20,6 +24,7 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
   const [form, setForm] = useState({ name: studio?.name || "", brand_name: studio?.brand_name || "", tagline: studio?.tagline || "", accent: studio?.accent || "", owner });
   const set = patch => setForm(f => ({ ...f, ...patch }));
   const coaches = data.people.filter(p => p.role === "professional" && (!p.is_master || p.id === owner));
+  const from = form.owner && form.owner !== owner && data.studios.find(s => s.id !== studio?.id && studiosOf(form.owner, data.members).some(m => m.studio_id === s.id));
 
   const submit = async e => {
     e.preventDefault();
@@ -31,9 +36,9 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
       const sid = studio?.id || must(await supabase.from("studios").insert({ ...row, created_by: user.id }).select("id").single()).id;
       if (studio) must(await supabase.from("studios").update(row).eq("id", sid));
       if (form.owner !== owner) {
-        // Il titolare di prima resta nello studio come coach.
-        if (owner) must(await supabase.from("studio_members").update({ role: "member" }).eq("studio_id", sid).eq("profile_id", owner));
-        if (form.owner) must(await supabase.from("studio_members").upsert({ studio_id: sid, profile_id: form.owner, role: "owner" }));
+        // Il titolare di prima resta nello studio come coach; quello nuovo lascia lo studio dov'era e porta i suoi atleti.
+        if (form.owner) await setCoachStudio(form.owner, sid, true);
+        else must(await supabase.from("studio_members").update({ role: "member" }).eq("studio_id", sid).eq("profile_id", owner));
       }
       return sid;
     }, "Studio salvato.");
@@ -60,6 +65,7 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
           </select>
         </label>
       </div>
+      {from && <p className="muted gx-tight">{coaches.find(p => p.id === form.owner)?.full_name} ora è in {from.brand_name || from.name}: salvando passa qui con i suoi atleti.</p>}
       <div className="actions">
         <button className="btn" disabled={busy}>{busy ? "Attendi…" : studio ? "Salva" : "Crea lo studio"}</button>
         {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Annulla</button>}
@@ -71,13 +77,18 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
 export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist, onGo, onClose }) {
   const { refresh } = useBrand();
   const { busy, notice, setNotice, run } = useAction(async () => { await onChanged(); refresh(); });
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(null); // "delete" | "suspend" | { coach, from }
   const names = nameMap(data.people);
   const { coaches, athletes } = studioPeople(studio.id, data);
   const owner = data.people.find(p => p.id === coaches.find(m => m.role === "owner")?.profile_id);
   const outside = data.people.filter(p => p.role === "professional" && !p.is_master && !coaches.some(m => m.profile_id === p.id));
   const c = studioCommunity(studio.id, data, data.x.posts);
 
+  const add = coach => {
+    const old = data.studios.find(s => studiosOf(coach, data.members).some(m => m.studio_id === s.id));
+    if (old) { setNotice(null); setAsking({ coach, from: old.brand_name || old.name }); return; }
+    run(() => setCoachStudio(coach, studio.id), n => `Coach aggiunto allo studio.${moved(n)}`);
+  };
   const upload = (field, file) => {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) { setNotice({ tone: "error", text: "Il file supera 2 MB." }); return; }
@@ -95,6 +106,12 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
   return (
     <div className="gx-detail">
       <Notice notice={notice} />
+      {studio.suspended_at && (
+        <div className="notice warning gx-confirm">
+          <div>Studio sospeso il {day(studio.suspended_at)}. Chi è stato fermato con lui non può entrare; i dati restano.</div>
+          <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => run(() => suspendStudio(studio.id, false), n => `Studio riattivato${n === true ? "" : `: ${n === 1 ? "una persona può" : `${n} persone possono`} di nuovo entrare`}.`)}>Riattiva lo studio</button></div>
+        </div>
+      )}
       <StudioForm studio={studio} data={data} onChanged={onChanged} />
 
       <h3>Loghi</h3>
@@ -115,13 +132,20 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
         {coaches.map(m => (
           <li key={m.profile_id} className="gx-pairrow">
             <button type="button" className="gx-row" onClick={() => onOpen(m.profile_id)}><span>{names[m.profile_id] || "Senza nome"}<small>{m.role === "owner" ? "Titolare" : "Coach"}</small></span><ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" /></button>
-            {m.role !== "owner" && <button type="button" className="icon-btn" aria-label={`Togli ${names[m.profile_id]} dallo studio`} disabled={busy} onClick={() => run(() => removeMember(studio.id, m.profile_id), "Coach tolto dallo studio.")}><X size={18} strokeWidth={1.5} /></button>}
+            {m.role !== "owner" && <button type="button" className="icon-btn" aria-label={`Togli ${names[m.profile_id]} dallo studio`} disabled={busy} onClick={() => setAsking({ coach: m.profile_id })}><X size={18} strokeWidth={1.5} /></button>}
           </li>
         ))}
       </ul>
+      {asking?.coach && (
+        <Confirm yes={asking.from ? "Sposta qui" : "Togli dallo studio"} busy={busy} onNo={() => setAsking(null)}
+          onYes={async () => { const { coach, from } = asking; setAsking(null); await run(() => setCoachStudio(coach, from ? studio.id : null), n => (from ? `Coach spostato.${moved(n)}` : "Coach tolto dallo studio.")); }}>
+          {asking.from ? `${names[asking.coach]} lascia ${asking.from} e passa qui con i suoi atleti, che vedranno questo marchio. Dati e chat non cambiano.`
+            : `${names[asking.coach]} resta coach e tiene i suoi atleti, ma tutti vedranno il marchio della piattaforma.`}
+        </Confirm>
+      )}
       <div className="gx-inline-form">
         {outside.length > 0 && (
-          <select className="input" value="" disabled={busy} aria-label="Aggiungi un coach allo studio" onChange={e => e.target.value && run(() => addMember(studio.id, e.target.value), "Coach aggiunto allo studio.")}>
+          <select className="input" value="" disabled={busy} aria-label="Aggiungi un coach allo studio" onChange={e => e.target.value && add(e.target.value)}>
             <option value="">Aggiungi un coach…</option>
             {outside.map(p => <option key={p.id} value={p.id}>{p.full_name || "Senza nome"}</option>)}
           </select>
@@ -148,9 +172,31 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
       </details>
       <PracticeBlock studioId={studio.id} />
 
-      {asking
-        ? <Confirm yes="Elimina lo studio" danger busy={busy} onNo={() => setAsking(false)} onYes={async () => { if (await run(() => deleteStudio(studio.id))) onClose(); }}>Eliminare {studio.brand_name || studio.name}? Coach e atleti restano e tornano a vedere il marchio della piattaforma. Loghi e colore si perdono.</Confirm>
-        : <button type="button" className="btn ghost sm danger gx-start" onClick={() => setAsking(true)}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Elimina lo studio</button>}
+      {asking === "suspend" && <SuspendStudio busy={busy} athletes={athletes.length} onCancel={() => setAsking(null)}
+        onSave={async (withAthletes, reason) => { setAsking(null); await run(() => suspendStudio(studio.id, true, withAthletes, reason), n => `Studio sospeso: ${n === 1 ? "una persona fermata" : `${n === true ? 0 : n} persone fermate`}.`); }} />}
+      {!studio.suspended_at && !asking && <button type="button" className="btn ghost sm danger gx-start" onClick={() => { setNotice(null); setAsking("suspend"); }}><PauseCircle size={16} strokeWidth={1.75} aria-hidden="true" />Sospendi lo studio</button>}
+      {asking === "delete"
+        ? <Confirm yes="Elimina lo studio" danger busy={busy} onNo={() => setAsking(null)} onYes={async () => { if (await run(() => deleteStudio(studio.id))) onClose(); }}>Eliminare {studio.brand_name || studio.name}? Coach e atleti restano e tornano a vedere il marchio della piattaforma. Loghi e colore si perdono.</Confirm>
+        : !asking && !studio.suspended_at && <button type="button" className="btn ghost sm danger gx-start" onClick={() => setAsking("delete")}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Elimina lo studio</button>}
     </div>
+  );
+}
+
+function SuspendStudio({ athletes, busy, onSave, onCancel }) {
+  const [reason, setReason] = useState("");
+  const [all, setAll] = useState(false);
+  return (
+    <form className="gx-box" onSubmit={e => { e.preventDefault(); onSave(all, reason.trim()); }}>
+      <p>I coach di questo studio escono subito e non possono rientrare. Chi lavora anche in un altro studio attivo continua. I dati restano e puoi riattivare quando vuoi.</p>
+      {athletes > 0 && (
+        <label className="gx-check"><input type="checkbox" className="check" checked={all} onChange={e => setAll(e.target.checked)} />
+          <span>Ferma anche gli atleti<small>Senza questa scelta gli atleti continuano a usare l'app, ma nessuno li segue.</small></span>
+        </label>
+      )}
+      <label className="field"><span>Motivo (lo vedi solo tu, nel registro)</span>
+        <input className="input" value={reason} maxLength={200} onChange={e => setReason(e.target.value)} />
+      </label>
+      <div className="actions"><button className="btn sm gx-danger" disabled={busy}>{busy ? "Attendi…" : "Sospendi lo studio"}</button><button type="button" className="btn ghost sm" onClick={onCancel}>Annulla</button></div>
+    </form>
   );
 }
