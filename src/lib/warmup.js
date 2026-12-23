@@ -1,6 +1,6 @@
 // Riscaldamento calcolato dal carico allenante. Regole di Nave:
 // - una serie: 70% × 8 (21/12)
-// - due serie: "se l'ultima volta hai fatto 80 kg, fai 50 kg per 8 e 65 kg per 4" (vocale 30/11)
+// - due serie: 60% × 8, 80% × 4 (Nave 23/12: la prima al 60%, non al 62,5% ricavato dal vocale del 30/11 "80 kg → 50×8 e 65×4")
 // - tre serie: 50% × 8, 70% × 4, 90% × 2 (21/12)
 // Quattro e cinque serie restano una scala crescente. Carichi arrotondati a 2,5 kg e mai sotto il bilanciere
 // vuoto (20 kg) quando il carico allenante lo permette.
@@ -8,7 +8,7 @@ import { practice } from "./practice.js";
 
 export const LADDERS = {
   1: [[0.7, 8]],
-  2: [[0.625, 8], [0.81, 4]],
+  2: [[0.6, 8], [0.8, 4]],
   3: [[0.5, 8], [0.7, 4], [0.9, 2]],
   4: [[0.4, 10], [0.55, 6], [0.7, 4], [0.85, 2]],
   5: [[0.4, 10], [0.5, 8], [0.6, 5], [0.75, 3], [0.88, 1]],

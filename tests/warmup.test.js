@@ -5,8 +5,9 @@ describe("riscaldamento dal carico allenante", () => {
   it("una serie: 70% per 8 (Nave 21/12)", () => {
     expect(warmupLadder(100, 1).map(s => [s.load, s.reps])).toEqual([[70, 8]]);
   });
-  it("due serie, l'esempio del vocale: 80 kg → 50×8 e 65×4", () => {
-    expect(warmupSets(80, 2).map(s => [s.load, s.reps])).toEqual([[50, 8], [65, 4]]);
+  it("due serie: 60%×8 e 80%×4 (Nave 23/12, la prima non più al 62,5%)", () => {
+    expect(warmupLadder(100, 2).map(s => [s.load, s.reps, s.pct])).toEqual([[60, 8, 0.6], [80, 4, 0.8]]);
+    expect(warmupSets(80, 2).map(s => [s.load, s.reps])).toEqual([[47.5, 8], [65, 4]]);
   });
   it("tre serie: 50%×8, 70%×4, 90%×2 (Nave 21/12)", () => {
     expect(warmupLadder(100, 3).map(s => [s.load, s.reps])).toEqual([[50, 8], [70, 4], [90, 2]]);
