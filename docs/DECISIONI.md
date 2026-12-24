@@ -103,6 +103,9 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - Chat del coach (Nave 24/12): sul telefono è sempre a tutto schermo, anche aprendola dalla scheda dell'atleta (`?sezione=chat` porta a
   `/messaggi/ID`, «Indietro» riporta da dove si è venuti). Il nome in alto apre dati e sezioni della scheda (`AthleteSheet.jsx`). Le note
   dell'atleta su pasti e sedute stanno nella linguetta «Da rispondere», accanto a Chat e Post.
+- Altezza della chat sul telefono (Nave 24/12): riempie lo spazio libero con flex, senza sottrarre a mano la zona sicura di iPhone.
+  Nel browser sotto la casella resta un filo (c'è già la barra dell'indirizzo), nell'app installata il posto della lineetta,
+  con la tastiera niente. La tastiera si riconosce anche quando Safari accorcia insieme finestra e parte visibile (`src/lib/keyboard.js`).
 - Foto di chat e bacheca possono essere dati personali: mai a servizi esterni né all'IA (regola 5 di CLAUDE.md).
 
 ## Riepilogo dell'anno e immagini per le storie (Nave 24/12)
