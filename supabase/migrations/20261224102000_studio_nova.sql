@@ -4,7 +4,7 @@
 -- È una migrazione e non una parte dei dati di prova perché lo spostamento si fa una volta sola: dopo decide la Gestione
 -- (segno "nova" nei metadati dell'account di Franchino, se qualcuno la riesegue). Dove quegli account non ci sono non fa niente.
 -- Gli account si cercano con l'indirizzo di partenza, che resta in seed_email quando dalla Gestione si cambia l'e-mail.
--- La password nasce a caso: quella per entrare si crea da Gestione > Persone > Aiuta con la password.
+-- Passa anche «Avvio Nome Avvio Cognome», l'account vuoto per provare il primo accesso: non lo usa nessuno.
 do $nova$
 declare
   old_coach uuid := (select id from auth.users where coalesce(raw_app_meta_data->>'seed_email', email) = 'rugge@test.it');
@@ -44,7 +44,7 @@ begin
 
   for moving in select l.id, l.athlete_id from public.care_links l join auth.users u on u.id = l.athlete_id
     where l.professional_id = old_coach and l.status = 'active'
-      and coalesce(u.raw_app_meta_data->>'seed_email', u.email) in ('giulia.bassi@test.it', 'marco.riva@test.it', 'sara.lodi@test.it', 'luca.ferri@test.it') loop
+      and coalesce(u.raw_app_meta_data->>'seed_email', u.email) in ('giulia.bassi@test.it', 'marco.riva@test.it', 'sara.lodi@test.it', 'luca.ferri@test.it', 'avvio@test.it') loop
     a := moving.athlete_id;
     -- Stesso collegamento, coach nuovo: la chat e le quote restano attaccate.
     update public.care_links set professional_id = new_coach, studio_id = nova, gym_id = null where id = moving.id;

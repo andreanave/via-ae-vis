@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 let db;
 const count = async sql => Number((await db.query(sql)).rows[0].n);
-const NOVA = ["franchino@test.it", "giulia.bassi@test.it", "luca.ferri@test.it", "marco.riva@test.it", "sara.lodi@test.it"];
+const NOVA = ["franchino@test.it", "avvio@test.it", "giulia.bassi@test.it", "luca.ferri@test.it", "marco.riva@test.it", "sara.lodi@test.it"];
 const STUDIO_NOVA = readFileSync("supabase/migrations/20261224102000_studio_nova.sql", "utf8");
 const SEED = readFileSync("supabase/seed/demo.sql", "utf8");
 
@@ -273,7 +273,7 @@ describe("seed dei dati di prova", () => {
     expect(await mine("checkin_settings")).toBe(1);
     // Toty come Pino; Avvio parte da zero: avvio aperto, niente Report e niente soprannome.
     expect(by["toty@test.it"]).toMatchObject({ full_name: "Andrea Totaro", nickname: "Toty", role: "athlete", studio: 1 });
-    expect(by["avvio@test.it"]).toMatchObject({ full_name: "Avvio Nome Avvio Cognome", nickname: null, role: "athlete", studio: 1 });
+    expect(by["avvio@test.it"]).toMatchObject({ full_name: "Avvio Nome Avvio Cognome", nickname: null, role: "athlete", studio: 0 });
     const of = (email, t) => count(`select count(*) n from ${t} x join auth.users u on u.id = x.athlete_id where u.email = '${email}'`);
     expect(await of("toty@test.it", "checkin_settings")).toBe(1);
     expect(await of("avvio@test.it", "checkin_settings")).toBe(0);
@@ -286,7 +286,7 @@ describe("seed dei dati di prova", () => {
     expect(open).toEqual(expect.arrayContaining(["avvio@test.it", "pino@test.it", "toty@test.it"]));
   });
 
-  it("Studio Nova: il Dott. Stefano Franchino segue i quattro atleti inventati, con tutto il loro storico", async () => {
+  it("Studio Nova: il Dott. Stefano Franchino segue i cinque atleti inventati, con tutto il loro storico", async () => {
     const nova = async sql => (await db.query(sql)).rows;
     expect(await nova(`select p.full_name, p.role, m.role as studio_role, s.name from auth.users u join profiles p on p.id = u.id
       join studio_members m on m.profile_id = u.id join studios s on s.id = m.studio_id where u.email = 'franchino@test.it'`))
@@ -294,8 +294,8 @@ describe("seed dei dati di prova", () => {
     const links = `select u.email, c.email coach, s.name from care_links l join auth.users u on u.id = l.athlete_id
       join auth.users c on c.id = l.professional_id join studios s on s.id = l.studio_id where l.status = 'active'`;
     expect(await nova(`${links} and s.name = 'Studio Nova' order by 1`)).toEqual(NOVA.slice(1).map(email => ({ email, coach: "franchino@test.it", name: "Studio Nova" })));
-    // Gli altri sei restano con Ruggero.
-    expect((await nova(`${links} and c.email = 'rugge@test.it'`)).length).toBe(6);
+    // Gli altri cinque restano con Ruggero.
+    expect((await nova(`${links} and c.email = 'rugge@test.it'`)).length).toBe(5);
     // Niente di questi atleti è rimasto intestato a Ruggero, in nessuna tabella con quell'atleta.
     const cols = await nova(`select c.table_name t, c.column_name c from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
       where c.table_schema = 'public' and t.table_type = 'BASE TABLE' and c.udt_name = 'uuid' and c.column_name not in ('id', 'athlete_id')
@@ -316,8 +316,9 @@ describe("seed dei dati di prova", () => {
       finally { await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false);"); }
     };
     const f = await sees("franchino@test.it");
-    expect(Object.keys(f).sort()).toEqual(["Giulia Bassi", "Luca Ferri", "Marco Riva", "Sara Lodi"]);
-    for (const n of Object.values(f)) expect(n).toBeGreaterThan(20);
+    expect(Object.keys(f).sort()).toEqual(["Avvio Nome Avvio Cognome", "Giulia Bassi", "Luca Ferri", "Marco Riva", "Sara Lodi"]);
+    expect(f["Avvio Nome Avvio Cognome"]).toBe(0); // parte da zero
+    for (const [name, n] of Object.entries(f)) if (!name.startsWith("Avvio")) expect(n).toBeGreaterThan(20);
     expect(Object.keys(await sees("rugge@test.it"))).not.toContain("Giulia Bassi");
   });
 
@@ -329,6 +330,7 @@ describe("seed dei dati di prova", () => {
     const of = async email => (await db.query(`select c.email from care_links l join auth.users u on u.id = l.athlete_id join auth.users c on c.id = l.professional_id where u.email = '${email}'`)).rows.map(r => r.email);
     expect(await of("sara.lodi@test.it")).toEqual(["rugge@test.it"]);
     expect(await of("giulia.bassi@test.it")).toEqual(["franchino@test.it"]);
+    expect(await of("avvio@test.it")).toEqual(["franchino@test.it"]);
     expect(await count("select count(*) n from studios where name = 'Studio Nova'")).toBe(1);
   });
 

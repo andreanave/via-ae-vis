@@ -694,12 +694,14 @@ begin
       update public.profiles set full_name = r.full_name, role = 'athlete' where id = a;
     end if;
     select id into a from auth.users where email = r.email;
-    if s is not null then
-      insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
+    -- Chi ha già un coach resta con lui (Avvio sta nello Studio Nova, gli altri si possono spostare dalla Gestione).
+    if not exists (select 1 from public.care_links where athlete_id = a) then
+      if s is not null then
+        insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
+      end if;
+      insert into public.care_links (athlete_id, professional_id, studio_id, modules)
+      values (a, coach, s, array['training', 'nutrition', 'checkin']);
     end if;
-    insert into public.care_links (athlete_id, professional_id, studio_id, modules)
-    values (a, coach, s, array['training', 'nutrition', 'checkin'])
-    on conflict (athlete_id, professional_id) do nothing;
     -- Report come gli altri atleti di Ruggero con tutti i moduli (stessa configurazione di Marco Riva).
     if r.report then
       insert into public.checkin_settings (athlete_id, config, updated_by)
