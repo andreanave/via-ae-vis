@@ -13,9 +13,6 @@ const LINK = { a: id("e1"), spostatoA: id("e2"), spostatoB: id("e3"), b: id("e4"
 
 // Il catalogo degli alimenti è di tutti: si legge da ogni studio, ma lo cambia solo il master.
 const SHARED = new Set(["foods", "food_versions"]);
-// Righe che ognuno scrive per sé (il proprio «già visto», i propri promemoria): il codice di una riga altrui
-// ci può stare dentro, ma le vede solo chi le ha scritte e non danno accesso a niente.
-const OWN_ONLY = new Set(["coach_reviews", "reminder_settings", "athlete_groups", "checkin_templates", "exercises", "gyms", "intake_forms", "practice_settings", "recipe_collections", "saved_replies"]);
 
 let db;
 let tables;
@@ -160,8 +157,9 @@ describe("lo studio B non entra nello studio A", () => {
     const done = new Set();
     for (const [name, uid] of Object.entries(B)) await as(uid, async () => {
       for (const { t, j, names } of rows) for (const signed of [false, true]) {
-        if (signed && OWN_ONLY.has(t)) continue;
         const text = signed ? JSON.stringify(j).replaceAll(A.coach, uid) : JSON.stringify(j);
+        // Firmata con il mio nome non riguarda più nessuno dello studio A: è una riga mia (preferenze, modelli, «già visto»).
+        if (signed && !ofA(JSON.parse(text.replaceAll(uid, "")))) continue;
         const r = await attempt(`insert into public.${t} (${names}) select ${names} from jsonb_populate_record(null::public.${t}, $1)`, [text]);
         if (!refused(r)) done.add(`${name}: ${t}${signed ? " firmato" : ""} (${r})`);
       }
