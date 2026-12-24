@@ -110,7 +110,7 @@ function Personal({ athlete, studioDone, onLeave }) {
 }
 
 // Guida al primo accesso (Nave 23/12) e, per chi usa già l'app, un passaggio breve su notifiche e installazione.
-// ready: siamo su una schermata principale, dove una finestra non interrompe niente. onSettled: le altre finestre possono aprirsi.
+// ready: siamo su una schermata principale, dove una finestra non interrompe niente. onSettled(true se si è aperta): le altre finestre possono aprirsi.
 export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled }) {
   const { brand } = useBrand();
   const { canPrompt } = useInstall();
@@ -165,7 +165,7 @@ export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled
   }, []);
 
   if (!guide || !open) return null;
-  const close = () => { setOpen(false); settled.current?.(); };
+  const close = () => { setOpen(false); settled.current?.(true); };
   // Arrivati in fondo o «Salta»: non si ripresenta più. Con la X si riprova alla prossima apertura, al massimo due volte.
   const finish = () => {
     if (guide.kind !== "ripasso") {

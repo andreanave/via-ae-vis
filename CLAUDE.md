@@ -64,6 +64,9 @@ npm run build
    Il test finale su Safari di un iPhone vero è manuale e nessuno strumento lo sostituisce.
 7. Niente nuove dipendenze senza un motivo chiaro; preferire ciò che c'è già.
 8. Non installare plugin, skill o connettori senza l'approvazione del proprietario.
+9. Ogni modifica che chi usa l'app può notare porta con sé, nella stessa pull request, un file in `src/novita/`
+   con le novità in parole semplici per atleti, coach o master: le mostra l'app dopo l'aggiornamento.
+   Formato e regole di scrittura in `src/novita/LEGGIMI.md`.
 
 ## Strumenti di Claude da usare
 
