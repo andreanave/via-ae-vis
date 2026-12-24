@@ -73,7 +73,9 @@ export function workoutRecap({ workout, workouts = [], sets = [], exercises = []
     const pastMax = Math.max(0, ...past.map(s => Number(s.load) || 0));
     // Record solo se c'è uno storico con cui confrontarsi e il carico è salito davvero.
     const record = Boolean(best && past.length && Number(best.load) > 0 && Number(best.load) > pastMax);
-    return { key, name, count: list.length, best, bestText: bestSetText(best, { bodyweight }), record };
+    return { key, name, count: list.length, best, bestText: bestSetText(best, { bodyweight }), record,
+      // Le serie in ordine, per la corona dell'immagine da condividere (src/lib/storyCard.js).
+      sets: [...list].sort((a, b) => (a.set_index ?? 0) - (b.set_index ?? 0)).map(s => ({ load: Number(s.load) || 0, reps: Number(s.reps) || 0 })) };
   });
 
   const volume = work.reduce((n, s) => n + (Number(s.load) || 0) * (Number(s.reps) || 0), 0);

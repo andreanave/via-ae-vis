@@ -1,5 +1,6 @@
 import { practice } from "../../lib/practice.js";
 import { supabase } from "../../lib/supabase.js";
+import { fetchIn } from "../../lib/fetchPages.js";
 import { createOutbox, newId } from "../../lib/trainingOutbox.js";
 
 // "*": le colonne nuove (warmup_sets) arrivano senza rompere la lettura mentre la migrazione viene applicata.
@@ -112,7 +113,8 @@ export async function loadWorkouts(athleteId, limit = 40) {
     .eq("athlete_id", athleteId).order("performed_on", { ascending: false }).limit(limit);
   if (error) throw error;
   const ids = (workouts || []).map(w => w.id);
-  const sets = ids.length ? (await supabase.from("set_logs").select("*").in("workout_id", ids)).data || [] : [];
+  // A pagine: dopo una cinquantina di sedute le serie superano le 1000 righe che il server manda per volta.
+  const sets = ids.length ? await fetchIn("set_logs", "*", "workout_id", ids, q => q.order("id")) : [];
   return { workouts: workouts || [], sets };
 }
 

@@ -1,4 +1,4 @@
-import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog, KeyRound, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog, KeyRound, PartyPopper, SlidersHorizontal, Sparkles } from "lucide-react";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 
 // Tutte le schermate dell'atleta, raggruppate sotto la scheda della barra a cui appartengono (Nave 10/12:
@@ -15,6 +15,7 @@ export const ATHLETE_SECTIONS = [
     { to: "/andamento", label: "Andamento", hint: "Peso, sonno, passi e carichi nel tempo", icon: ChartLine },
     // Riordino 12/12: i numeri stanno tutti nella Dashboard.
     { to: "/settimana", label: "Valori della settimana", hint: "Medie e totali dei sette giorni", icon: CalendarRange },
+    { to: "/anno", label: "Il tuo anno", hint: "Il riepilogo da sfogliare e condividere", icon: PartyPopper },
   ] },
   { tab: "/allenamento", label: "Allenamento", icon: Dumbbell, module: "training", pages: [
     { to: "/allenamento", label: "Allenamento", icon: Dumbbell },
@@ -72,7 +73,7 @@ export function tabOf(p) {
   if (p.startsWith("/allenamento")) return "/allenamento";
   if (["/alimentazione", "/cucina", "/catalogo"].some(x => p.startsWith(x))) return "/alimentazione";
   if (["/messaggi", "/community", "/notifiche"].some(x => p.startsWith(x))) return "/messaggi";
-  if (["/dashboard", "/andamento"].some(x => p.startsWith(x)) || p === "/settimana") return "/dashboard";
+  if (["/dashboard", "/andamento"].some(x => p.startsWith(x)) || p === "/settimana" || p === "/anno") return "/dashboard";
   if (p === "/" || ["/report", "/chiedi", "/orari", "/checkin", "/settimanale"].some(x => p.startsWith(x))) return "/";
   return null;
 }
