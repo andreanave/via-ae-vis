@@ -154,7 +154,7 @@ SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY=<chiave segreta> node
 | `db push` rifiuta la migrazione | numero fuori ordine: rinumerarla in una nuova PR |
 | Errore 502 di Supabase in una Action | temporaneo: rilanciare |
 | `setup-cli` in errore di limite | la versione deve restare fissa, non `latest` |
-| Telefono con la versione vecchia | menu del cerchio › «Cerca aggiornamenti», o chiudere e riaprire |
+| Telefono con la versione vecchia | Dal 24/12 la versione nuova entra da sola in pochi secondi (`skipWaiting` in `vite.config.js`, momento della ricarica in `src/lib/appUpdate.js`). Se resta vecchia: menu del cerchio › «Cerca aggiornamenti», oppure eliminare i dati del sito dal browser |
 | Inviti che non arrivano | limite dell'SMTP di prova: aspettare o configurare un SMTP vero |
 | Progetto Supabase fermo | piano gratuito: pausa dopo 7 giorni senza uso, si riattiva dal pannello |
 | Notifiche assenti su iPhone | l'app va aggiunta alla schermata Home, iOS 16.4 o successivo |

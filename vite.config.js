@@ -86,7 +86,9 @@ export default defineConfig({
           { src: "brand/icona-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      workbox: { navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+      // Obbligatori: con injectRegister spento il plugin non li mette da solo, e la versione nuova resta scaricata ma ferma
+      // finché ogni scheda aperta non viene chiusa (24/12: un telefono Android era rimasto alla versione del 5/12).
+      workbox: { skipWaiting: true, clientsClaim: true, navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"],
         // Servono solo a chi importa una dieta o gestisce la piattaforma: si scaricano (e restano) al primo uso.
         globIgnores: ["**/pdf-*.js", "**/MasterConsole-*"],
         runtimeCaching: [

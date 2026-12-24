@@ -81,6 +81,7 @@ import { setupInnerScroll } from "./lib/scroller.js";
 import { watchInstall } from "./lib/install.js";
 import { syncBadgePref } from "./lib/appBadge.js";
 import { applyWinter } from "./lib/winter.js";
+import { reloadWhenFree } from "./lib/appUpdate.js";
 
 document.title = BRAND.name;
 
@@ -109,9 +110,10 @@ syncBadgePref();
 
 // Aggiornamenti: sul telefono l'app installata riprende da dove era e non ricarica mai la pagina,
 // quindi la nuova versione si cerca anche al ritorno in primo piano e ogni 30 minuti.
-// Con autoUpdate, quando la nuova versione è pronta la pagina si ricarica da sola.
+// Quando la nuova versione è pronta la pagina si ricarica da sola, appena non si sta scrivendo o allenandosi.
 registerSW({
   immediate: true,
+  onNeedReload: () => reloadWhenFree(),
   onRegisteredSW(_url, registration) {
     if (!registration) return;
     const check = () => { if (document.visibilityState === "visible" && navigator.onLine) registration.update().catch(() => {}); };
