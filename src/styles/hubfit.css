@@ -125,7 +125,6 @@
 .kpis .kpi, .overview .kpi { border: 0 !important; box-shadow: var(--shadow-card) !important; border-radius: var(--card-radius) !important; }
 .coach-queue li, .coach-today li { border-color: var(--border); }
 /* Chat: bolle più morbide e campo a pillola */
-.bubble, .msg { border-radius: 20px; }
 .chat-input .input, .composer .input { border-radius: 999px; }
 .avatar, .avatar.sm { font-family: var(--font); font-weight: 700; letter-spacing: 0; }
 
@@ -201,9 +200,6 @@
 
 /* Chat */
 .chat-page { gap: 0.75rem; max-width: 720px; }
-.chat-page > .chat-tabs { margin-top: -0.25rem; }
-.chat-page .composer { border-top: 0; background: transparent; padding-top: 0.5rem; }
-.chat-page .composer textarea.input { background: var(--surface); border-color: transparent; box-shadow: 0 1px 2px rgb(20 20 19 / 0.06); }
 .convo .avatar, .lines > .convo .avatar { background: var(--tint-2); color: var(--accent); font-weight: 700; }
 :root[data-theme="dark"] .convo .avatar { color: var(--text); }
 .lines > .convo > a { min-height: 68px; }
