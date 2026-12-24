@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import "./styles/fonts.css";
 import "./styles/base.css";
 import "./styles/giornata.css";
-import "./styles/chat.css";
 import "./styles/cucina.css";
 import "./styles/v2.css";
 import "./styles/hubfit.css";
@@ -49,7 +48,7 @@ import "./styles/storico-1412.css";
 import "./styles/correzioni-1912.css";
 import "./styles/pasto-fatto-2012.css";
 // Chat in stile WhatsApp/Telegram (Nave 19/12).
-import "./styles/chat-1912.css";
+import "./styles/conversazioni.css";
 import "./styles/dashboard-1912.css";
 import "./styles/report-2012.css";
 import "./styles/correzioni-2112.css";

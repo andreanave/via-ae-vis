@@ -12,9 +12,9 @@ import { keepTogether } from "../../ui/text.js";
 const when = iso => {
   const d = new Date(iso);
   const today = new Date();
-  return d.toDateString() === today.toDateString()
-    ? d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+  if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  today.setDate(today.getDate() - 1);
+  return d.toDateString() === today.toDateString() ? "ieri" : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 };
 
 const isPro = actor => actor.role === "professional" || actor.isMaster;
@@ -39,7 +39,9 @@ export function useConversations(actor, live = false) {
         const person = l.athlete || l.professional;
         const own = (msgs || []).filter(m => m.care_link_id === l.id);
         return {
-          id: l.id, person, modules: l.modules, last: own[0] || null,
+          id: l.id, person, modules: l.modules,
+          // Un programmato non è ancora partito: non è l'ultimo messaggio.
+          last: own.find(m => new Date(m.created_at) <= new Date()) || null,
           unread: own.filter(m => m.sender_id !== actor.id && !m.read_at).length,
           // Richieste del coach non ancora segnate «Fatto» (Nave 11/12): il coach vede chi non ha risposto.
           waiting: own.filter(m => m.is_request && !m.done_at && new Date(m.created_at) <= new Date()).length,
@@ -136,23 +138,22 @@ export default function Conversations() {
   );
 }
 
+// Riga: foto, nome e ora in alto; sotto, l'ultimo messaggio e quanti sono da leggere.
 export function ConvoList({ items, actorId, current }) {
   return (
     <ul className="lines convos">
       {items.map(c => (
         <li key={c.id} className={`convo${c.unread ? " unread" : ""}`}>
-          <Link to={`/messaggi/${c.id}`} aria-current={current === c.id ? "page" : undefined}>
-            <Avatar id={c.person?.id} name={c.person?.full_name} />
-            <span className="convo-text">
-              <span className="convo-name">{c.person?.full_name || "Senza nome"}</span>
-              <span className="muted convo-last">
-                {c.last ? `${c.last.sender_id === actorId ? "Tu: " : ""}${c.last.body}` : keepTogether(c.modules.map(m => MODULE_LABELS[m]).join(" · "))}
+          <Link to={`/messaggi/${c.id}`} className="cl" aria-current={current === c.id ? "page" : undefined}>
+            <Avatar id={c.person?.id} name={c.person?.full_name} className="pc-avatar lg" />
+            <span className="cl-main">
+              <span className="cl-top"><span className="convo-name">{c.person?.full_name || "Senza nome"}</span>{c.last && <span className="num cl-time">{when(c.last.created_at)}</span>}</span>
+              <span className="cl-sub">
+                <span className="cl-last">{c.last ? `${c.last.sender_id === actorId ? "Tu: " : ""}${c.last.body}` : keepTogether(c.modules.map(m => MODULE_LABELS[m]).join(" · "))}</span>
+                {c.unread > 0 && <span className="cl-badge num" aria-label={`${c.unread} da leggere`}>{c.unread}</span>}
               </span>
               {c.waiting > 0 && <span className="req-badge">{c.waiting === 1 ? "1 richiesta senza «Fatto»" : `${c.waiting} richieste senza «Fatto»`}</span>}
             </span>
-            {c.last && <span className="muted num convo-time">{when(c.last.created_at)}</span>}
-            {c.unread > 0 && <span className="badge" aria-label={`${c.unread} da leggere`}>{c.unread}</span>}
-            <ChevronRight strokeWidth={1.5} color="var(--text-2)" aria-hidden="true" />
           </Link>
         </li>
       ))}

@@ -236,11 +236,6 @@
 .check-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; min-height: 44px; font-size: 0.88rem; }
 .check-line input { width: 20px; height: 20px; accent-color: var(--accent); }
 
-/* Riquadro del commento del report in chat */
-.msg-report-tag { color: var(--accent); }
-.msg-report-link { flex-basis: 100%; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; margin-top: 0.4rem;
-  padding: 0 0.8rem; border-radius: 10px; font-size: 0.82rem; font-weight: 600; text-decoration: none; color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent); }
 :root[data-theme="dark"] .rn-week { background: color-mix(in srgb, #e0b028 8%, var(--surface)); }
 :root[data-theme="dark"] .rn-item strong { color: #e0b028; }
 /* La tabella dei giorni scorre dentro il riquadro, senza allargare la pagina. */
@@ -263,9 +258,6 @@
 .tasks .task-add > .btn { min-height: 44px; }
 .tasks .task-add .btn:disabled { opacity: 0.55; }
 .tasks .task-add > .inline-check { grid-column: 1 / -1; }
-/* Chat: le bolle non toccano più i bordi della carta. */
-.chat-v3 .chat-log { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
-.chat-v3 .msg-row { box-sizing: border-box; }
 /* «Com'è andata oggi»: note senza orario, toccandole si modificano. */
 .day-note-plain .day-note-edit { flex: 1; min-width: 0; min-height: 44px; padding: 0.4rem 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .day-note-plain.editing { box-shadow: inset 3px 0 0 var(--accent); }

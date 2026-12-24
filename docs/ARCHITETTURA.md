@@ -63,7 +63,8 @@ Telefono / PC ── GitHub Pages (file statici)
   decidono `notify_category`, `notify_release` e `notify_due` nel database; `src/lib/notificationKinds.js` ne è la copia per l'app.
 - **Guide**: `app_guides` (`benvenuto`, `notifiche`, `studio` con i passi visti in `progress`). La configurazione dello studio (`/configura`)
   non ha dati suoi: mostra in fila gli stessi editor di «Il mio metodo».
-- **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`.
+- **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`. File in bucket privati: `chat-audio` (vocali), `chat-photos` (foto della chat), foto della bacheca nel bucket della community.
+  Schermate: `messages/useChat.js` (dati), `Bubble`, `MessageMenu`, `Composer`, `ChatPosts`; `community/PostCard`, `PostComposer`; stile unico in `src/styles/conversazioni.css`.
 
 ## Calcoli da conoscere
 

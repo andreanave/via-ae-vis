@@ -330,7 +330,7 @@ export function usageRows(u) {
   ];
 }
 export const BUCKET_LABEL = { "nutrition-pdfs": "PDF delle diete", "food-labels": "Foto delle etichette", avatars: "Foto profilo", community: "Foto della community",
-  "brand-assets": "Loghi degli studi", "chat-audio": "Vocali della chat" };
+  "brand-assets": "Loghi degli studi", "chat-audio": "Vocali della chat", "chat-photos": "Foto della chat" };
 export const JOB_LABEL = { "avvisi-invia": "Invio degli avvisi", "google-sync": "Google Calendar", promemoria: "Promemoria di mattina e sera",
   "messaggi-ricorrenti": "Messaggi ricorrenti", "quote-promemoria": "Avviso delle quote", "pulizia-registro": "Pulizia del registro tecnico" };
 export function scheduleText(s = "") {
