@@ -37,6 +37,15 @@ Telefono / PC ── GitHub Pages (file statici)
   `training`, `nutrition`, `checkin`; da qui passano quasi tutte le regole RLS.
 - `invites`: 7 giorni, link `?invito=TOKEN`. Mai dopo il `#`: Gmail e i reindirizzamenti lo perdono.
   Ci si registra **solo con un invito**: lo impone un trigger su `auth.users`, anche per gli utenti creati dal pannello Supabase.
+- **Più studi, un solo database**: `tests/dueStudi2412.test.js` riempie ogni tabella con dati dello studio A e controlla che nessuno
+  dello studio B li legga, li cambi o ci scriva. Prende le tabelle dallo schema: se una nuova lo fa fallire, manca una regola.
+- Un coach invita solo per i suoi studi; un rapporto chiuso si riapre solo con un nuovo invito accettato dall'atleta o dalla Gestione.
+- **Link di attivazione** (`?attiva=CODICE`, `account_claims`): chi usa già l'app passa alla sua e-mail vera sullo **stesso** account.
+  Nel database c'è solo l'impronta del codice; finché non si usa non cambia nulla.
+- **Codice dal telefono** (TOTP) per coach e master, da «E-mail e password». Lo pretende il database: `aal_ok()` dentro `is_master`,
+  `my_athletes`, `is_professional_of`, `my_links`, e `check_request()` prima di ogni richiesta (`pgrst.db_pre_request` sul ruolo `authenticator`),
+  che ferma anche chi è sospeso.
+- Una persona con una storia non si elimina, neanche dal pannello Supabase (`person_has_history`): vedi [OPERAZIONI.md](OPERAZIONI.md#utenti).
 - «Vedi come» del master è in sola lettura: `guardClient` in `src/lib/supabase.js` lascia passare solo le funzioni in `READ_RPCS`.
   Una nuova RPC di lettura va aggiunta lì.
 
@@ -67,7 +76,8 @@ Telefono / PC ── GitHub Pages (file statici)
 ## Offline
 
 Le serie passano da `trainingOutbox.js`, check-in, pasti e messaggi da `outbox.js`: code sul telefono, identificativo unico,
-riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`localCatalog.js`). Il service worker è di Workbox;
+riinvio al ritorno della rete. `outbox.js` spedisce solo le cose di chi è collegato e non butta niente per un guasto passeggero;
+un rifiuto vero del database si ritenta una volta al giorno per un mese. Il catalogo alimenti è copiato in IndexedDB (`localCatalog.js`). Il service worker è di Workbox;
 `public/sw-notifiche.js` gestisce le notifiche.
 
 ## Edge functions
@@ -84,6 +94,11 @@ riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`lo
 
 Tutte hanno `verify_jwt = false` in `supabase/config.toml` perché controllano da sé chi chiama. Una function nuova va aggiunta
 a `config.toml` e all'elenco in `functions.yml`.
+
+## Sicurezza della pagina
+
+La politica sui contenuti (CSP) la mette `vite.config.js` in `index.html` alla build: un servizio esterno nuovo chiamato dal browser va
+aggiunto lì in `connect-src`, altrimenti viene bloccato (in sviluppo non si nota). `public/_headers` vale solo su Cloudflare Pages.
 
 ## Grafica
 

@@ -10,6 +10,7 @@ import SuspendedPage from "../features/auth/SuspendedPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
 const ClaimPage = lazy(() => import("../features/claim/ClaimPage.jsx"));
+const MovedPage = lazy(() => import("./MovedPage.jsx"));
 const MfaPage = lazy(() => import("../features/auth/MfaPage.jsx"));
 // Prima di PR 246 questo foglio stava nel CSS principale a questo punto della cascata: lo teniamo lì
 // anche ora che le schermate che lo usano si caricano a richiesta.
@@ -148,7 +149,11 @@ function Routed() {
   );
 }
 
+// Si imposta solo quando l'app cambia indirizzo, nella pubblicazione del vecchio (docs/MIGRAZIONE.md, parte C).
+const MOVED_TO = import.meta.env.VITE_MOVED_TO || "";
+
 export default function App() {
+  if (MOVED_TO) return <AuthProvider><Suspense fallback={null}><MovedPage to={MOVED_TO} /></Suspense></AuthProvider>;
   // HashRouter: funziona su GitHub Pages senza regole di riscrittura lato server.
   return (
     <HashRouter>

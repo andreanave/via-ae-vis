@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, Calculator, CalendarCheck, Check, ChefHat, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
@@ -15,7 +15,9 @@ import { visibleRecipes } from "../../lib/recipeBook/limits.js";
 import { usePractice } from "../../lib/practice.js";
 import { RECIPES } from "../../lib/recipeBook/recipes.js";
 import { loadRecipes } from "../kitchen/recipeApi.js";
-import { RecipeDetail, fitNote } from "../kitchen/RecipeBookPage.jsx";
+import { fitNote } from "../../lib/recipeBook/fitNote.js";
+// Resta nel CSS principale a questo punto della cascata anche se il ricettario si carica a richiesta.
+import "../../styles/contenuti-1212.css";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog } from "./mealLogApi.js";
 import { equalKcalGrams, swapGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
@@ -31,6 +33,7 @@ import { freeTextGroup, fruitBase, groupTitle, textOf } from "../../lib/mealChec
 import ProducePicker from "./ProducePicker.jsx";
 import OffPlanSheet from "./OffPlanSheet.jsx";
 import { CONFIDENCE_LABEL, SOURCE_LABEL, newExtraKey, offPlanOf } from "../../lib/offPlan.js";
+const RecipeDetail = lazy(() => import("../kitchen/RecipeBookPage.jsx").then(m => ({ default: m.RecipeDetail })));
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -637,7 +640,7 @@ export default function MealPage() {
       </Sheet>
 
       <Sheet open={Boolean(bookRecipe)} onClose={() => setBookRecipe(null)} title={bookRecipe?.title || ""}>
-        {bookRecipe && <RecipeDetail recipe={bookRecipe} target={mealTarget} mealName={meal.name} avoid={avoid} />}
+        {bookRecipe && <Suspense fallback={<p className="muted">Caricamento…</p>}><RecipeDetail recipe={bookRecipe} target={mealTarget} mealName={meal.name} avoid={avoid} /></Suspense>}
       </Sheet>
 
       <Sheet open={Boolean(recipe)} onClose={() => setRecipe(null)} title={recipe?.title || ""}>

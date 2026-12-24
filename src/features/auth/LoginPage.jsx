@@ -5,7 +5,7 @@ import { BRAND } from "../../config/brand.js";
 import { authErrorMessage } from "./authErrors.js";
 import { appUrl } from "../../lib/format.js";
 
-export default function LoginPage() {
+export default function LoginPage({ note = "" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState("login"); // "login" | "reset"
@@ -34,6 +34,7 @@ export default function LoginPage() {
         <div className="auth-logo"><BrandMark variant="logo" /></div>
         <h1>{mode === "login" ? "Accedi" : "Recupera la password"}</h1>
         <p className="muted">{mode === "login" ? BRAND.tagline : "Ti mandiamo un link per sceglierne una nuova."}</p>
+        {note && <div className="notice">{note}</div>}
         {error && <div className="notice error" role="alert">{error}</div>}
         {info && <div className="notice" role="status">{info}</div>}
         <form onSubmit={submit} noValidate>

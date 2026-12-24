@@ -60,6 +60,8 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - I lavori pg_cron che chiamano le functions leggono l'indirizzo del progetto da `service_config` (dalla PR 250): vedi [MIGRAZIONE.md](MIGRAZIONE.md).
 - Regole RLS veloci: `(select auth.uid())`, `my_athletes()` e `my_links()`, non una ricerca ripetuta per ogni riga.
 
+- I test della CSP e delle intestazioni si fanno sulla build (`npm run build`), non con `npm run dev`.
+
 **Test**
 - PGlite: `set session authorization` non si annulla; i test con tutte le migrazioni vogliono tempi lunghi.
 - Nei finti server Playwright `athlete_id=eq.` contiene anche `id=eq.`; `.single()` vuole un oggetto, non una lista.

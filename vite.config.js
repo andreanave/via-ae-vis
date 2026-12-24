@@ -6,12 +6,42 @@ import { BRAND } from "./src/config/brand.js";
 // Su GitHub Pages l'app vive in /<nome-repository>/.
 const base = process.env.PAGES_BASE || "/";
 
+// Da dove l'app può caricare e a chi può scrivere: se un domani entrasse uno script estraneo, non saprebbe dove
+// mandare i dati. Aggiungendo un servizio esterno chiamato dal browser, va aggiunto qui (docs/ARCHITETTURA.md).
+const api = process.env.VITE_SUPABASE_URL || "https://eizgzpfkumigvfzjaudu.supabase.co";
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' https: data: blob:",
+  `media-src 'self' ${api} blob: data:`,
+  `connect-src 'self' ${api} ${api.replace(/^http/, "ws")} https://world.openfoodfacts.org https://search.openfoodfacts.org blob: data:`,
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+// Solo nella versione pubblicata: in sviluppo Vite usa script scritti dentro la pagina.
+const securityMeta = {
+  name: "security-meta",
+  apply: "build",
+  transformIndexHtml: html => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="${csp}" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />`),
+};
+
+// Librerie che cambiano di rado in file loro: dopo un aggiornamento il telefono riscarica solo l'app.
+const VENDOR = [["react", /node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//], ["supabase", /node_modules\/@supabase\//]];
+
 export default defineConfig({
   base,
+  build: { rollupOptions: { output: { manualChunks: id => VENDOR.find(([, re]) => re.test(id))?.[0] } } },
   // Data della versione, mostrata nel menu del profilo: serve a capire se il telefono ha l'ultima.
   define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
+    securityMeta,
     VitePWA({
       registerType: "autoUpdate",
       // La registrazione la fa src/main.jsx, che controlla anche gli aggiornamenti quando l'app torna in primo piano.
@@ -41,7 +71,11 @@ export default defineConfig({
           { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
         ],
       },
-      workbox: { navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"], importScripts: ["sw-notifiche.js"] },
+      workbox: { navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+        // Servono solo a chi importa una dieta o gestisce la piattaforma: si scaricano (e restano) al primo uso.
+        globIgnores: ["**/pdf-*.js", "**/MasterConsole-*"],
+        runtimeCaching: [{ urlPattern: /\/assets\/(pdf|MasterConsole)-/, handler: "CacheFirst", options: { cacheName: "app-a-richiesta", expiration: { maxEntries: 8 } } }],
+        importScripts: ["sw-notifiche.js"] },
     }),
   ],
 });

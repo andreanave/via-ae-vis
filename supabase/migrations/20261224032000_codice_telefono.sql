@@ -53,8 +53,13 @@ do $$
 begin
   grant execute on function public.check_request() to anon, authenticated, service_role;
   if exists (select 1 from pg_roles where rolname = 'authenticator') then
-    alter role authenticator set pgrst.db_pre_request = 'public.check_request';
-    notify pgrst, 'reload config';
+    -- Se il progetto non lascia cambiare questa impostazione, le regole di accesso qui sopra valgono lo stesso.
+    begin
+      alter role authenticator set pgrst.db_pre_request = 'public.check_request';
+      notify pgrst, 'reload config';
+    exception when insufficient_privilege then
+      raise warning 'check_request non attivato: %', sqlerrm;
+    end;
   end if;
 end;
 $$;
