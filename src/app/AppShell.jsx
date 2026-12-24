@@ -326,7 +326,8 @@ export default function AppShell() {
             <NavLink key={to} to={tabTarget(to)} end={end} {...pressHandlers(to)}
               className={() => (tabOf(pathname) === to ? "active" : "")} aria-current={tabOf(pathname) === to ? "page" : undefined}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
-              <span>{label}{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}{to === "/messaggi" && unreadChat > 0 ? `, ${unreadChat} da leggere` : ""}</span>
+              <span className="tab-label">{label}</span>
+              <span>{to === "/alimentazione" && suppsDue > 0 ? `, ${suppsDue === 1 ? "un integratore" : `${suppsDue} integratori`} da prendere` : ""}{to === "/messaggi" && unreadChat > 0 ? `, ${unreadChat} da leggere` : ""}</span>
               {to === "/alimentazione" && suppsDue > 0 && <i className="tab-badge num" aria-hidden="true">{suppsDue}</i>}
               {/* Messaggi e notifiche da leggere: prima il pallino stava sul cerchio, ora che il cerchio è solo profilo sta sulla Chat. */}
               {to === "/messaggi" && unreadChat > 0 && <i className="tab-badge num" aria-hidden="true">{unreadChat > 9 ? "9+" : unreadChat}</i>}
@@ -339,7 +340,8 @@ export default function AppShell() {
           {proTabs.map(({ to, label, icon: Icon, end, count }) => (
             <NavLink key={to} to={to} end={end} onClick={e => { if (pathname === to) { e.preventDefault(); scrollToY(0, "smooth"); } }}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
-              <span>{label}{proCounts[count] > 0 ? `, ${proCounts[count]} da leggere` : ""}</span>
+              <span className="tab-label">{label}</span>
+              <span>{proCounts[count] > 0 ? `, ${proCounts[count]} da leggere` : ""}</span>
               {proCounts[count] > 0 && <i className="tab-badge num" aria-hidden="true">{proCounts[count] > 9 ? "9+" : proCounts[count]}</i>}
             </NavLink>
           ))}

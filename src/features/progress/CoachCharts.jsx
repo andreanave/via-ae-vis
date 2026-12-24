@@ -11,10 +11,11 @@ import { loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { workoutSetCounts } from "../../lib/groupVolume.js";
 import Sheet from "../../ui/Sheet.jsx";
 import { CHANGE_AREAS, changeLabel, placeChanges } from "../../lib/planChanges.js";
+import useChartWidth from "./useChartWidth.js";
 import "../../styles/comunicati-1112.css";
 
 // Grafici del Report del coach (6/12): due assi per grafico, una linea per variabile, colori fissi.
-const W = 560, H = 250, PAD = { l: 52, r: 52, t: 20, b: 28 };
+const H = 250, WIDE = { l: 52, r: 52, t: 20, b: 28 }, NARROW = { l: 38, r: 38, t: 20, b: 28 };
 // Periodi in mesi (Nave 10/12): i grafici restano a punti settimanali.
 const PERIODS = [{ weeks: 4, label: "1 mese" }, { weeks: 13, label: "3 mesi" }, { weeks: 26, label: "6 mesi" }, { weeks: 52, label: "1 anno" }];
 const short = iso => { const d = new Date(`${iso}T12:00:00`); return `${d.getDate()}/${d.getMonth() + 1}`; };
@@ -26,6 +27,8 @@ function DualChart({ chart, rows, ranges, marks = [], onExpand, hidden = [], big
   // Al passaggio del mouse (o col dito) una riga verticale e il riquadro con i valori di quella settimana (Nave 13/12).
   const [hover, setHover] = useState(null);
   const svgRef = useRef(null);
+  const [plotRef, W] = useChartWidth();
+  const PAD = W < 420 ? NARROW : WIDE;
   const plotW = W - PAD.l - PAD.r, plotB = H - PAD.b;
   const step = plotW / Math.max(1, rows.length - 1);
   const X = i => PAD.l + (rows.length === 1 ? plotW / 2 : step * i);
@@ -47,7 +50,7 @@ function DualChart({ chart, rows, ranges, marks = [], onExpand, hidden = [], big
   });
   const clip = `clip-${chart.id}`;
   const last = lines.map(l => `${l.v.label} ${fmt(l.pts.at(-1)?.value, l.v.decimals)}${l.v.unit ? ` ${l.v.unit}` : ""}`).join(", ");
-  const every = Math.ceil(rows.length / (big ? 12 : 7));
+  const every = Math.ceil(rows.length / (W < 420 ? 5 : big ? 12 : 7));
   const onMove = e => {
     const box = svgRef.current?.getBoundingClientRect();
     if (!box) return;
@@ -79,7 +82,7 @@ function DualChart({ chart, rows, ranges, marks = [], onExpand, hidden = [], big
           ))}
         </ul>
       </figcaption>
-      <div className="dual-plot" onPointerLeave={() => setHover(null)}>
+      <div className="dual-plot" ref={plotRef} onPointerLeave={() => setHover(null)}>
       <svg ref={svgRef} className="chart dual-chart" viewBox={`0 0 ${W} ${H}`} role="img" onPointerMove={onMove} onPointerDown={onMove}
         aria-label={`${chart.title}, ultime ${rows.length} settimane. Ultimi valori: ${last}.`}>
         <defs><clipPath id={clip}><rect x={PAD.l} y={PAD.t - 4} width={plotW} height={plotB - PAD.t + 8} /></clipPath></defs>

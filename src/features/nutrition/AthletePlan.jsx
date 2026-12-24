@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Band from "../../ui/Band.jsx";
+import Ring from "../../ui/Ring.jsx";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -41,18 +42,21 @@ const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 // Calorie e macro del giorno, compatte (prove iPhone 5/12 sera): una riga di kcal e tre colonne allineate
 // con icona, fatte/obiettivo e barra. Fatte = pasti dati per fatti oggi, con sostituzioni.
 const MACRO_COLS = [["carbs", "Carboidrati", Wheat], ["protein", "Proteine", Drumstick], ["fat", "Grassi", Droplet]];
+const fmtKcal = v => Number(v).toLocaleString("it-IT", { useGrouping: "always" });
+
 function DayMacros({ values, eaten }) {
   if (!values) return null;
   const goal = Number(values.kcal) || 0;
   const done = eaten ? Math.round(eaten.kcal) : null;
-  const pct = goal && done !== null ? Math.min(100, (done / goal) * 100) : 0;
   return (
     <section className="hf-card kcal-compact" aria-label="Calorie e macro del giorno">
       <div className="kc-top">
-        <span className="kc-big num">{done !== null ? done : goal}<small>{done !== null ? ` / ${goal} kcal` : " kcal"}</small></span>
-        {done !== null && goal > 0 && <span className="kc-left num">{done > goal ? `${done - goal} oltre il piano` : `${goal - done} restano`}</span>}
+        <span className="kc-main">
+          <span className="kc-big num">{fmtKcal(done !== null ? done : goal)}<small>{done !== null ? ` di ${fmtKcal(goal)} kcal` : " kcal"}</small></span>
+          {done !== null && goal > 0 && <span className="kc-left num">{done > goal ? `${fmtKcal(done - goal)} oltre il piano` : `Ne restano ${fmtKcal(goal - done)}`}</span>}
+        </span>
+        {done !== null && goal > 0 && <Ring value={done} total={goal} size={64} stroke={7}><b className="num">{Math.round((done / goal) * 100)}%</b></Ring>}
       </div>
-      {done !== null && <span className="kc-track" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>}
       <div className="kc-cols">
         {MACRO_COLS.map(([k, l, Icon]) => {
           const g = Math.round(Number(values[k]) || 0), e = eaten ? Math.round(eaten[k]) : null;
@@ -99,8 +103,9 @@ function MealCard({ meal, time, to, log, done, next, compact, badge, when }) {
             const others = next ? g.options.filter(o => o !== chosen) : [];
             return [
               <li key={g.key}><span>{optionLabel(chosen)}</span><span className="qty">{optionQty(chosen)}</span></li>,
-              ...(others.length ? [<li key={`${g.key}-or`} className="plan-or">oppure, già nel piano</li>] : []),
-              ...others.map(o => <li key={`${g.key}-${o.key}`} className="plan-alt"><span>{optionLabel(o)}</span><span className="qty">{optionQty(o)}</span></li>),
+              // Alternative già nel piano in una riga sola: la lista resta quella degli alimenti da mangiare (24/12).
+              ...(others.length ? [<li key={`${g.key}-or`} className="plan-or">oppure {others.map((o, i) => (
+                <span key={o.key}>{i > 0 ? ", " : ""}{optionLabel(o).replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase())} <span className="num">{optionQty(o)}</span></span>))}</li>] : []),
             ];
           })}
         </ul>

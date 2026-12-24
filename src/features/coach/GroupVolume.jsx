@@ -5,6 +5,7 @@ import { todayIso } from "../../lib/format.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { groupWeekly, weekEnds } from "../../lib/groupVolume.js";
 import { loadSettings } from "../checkin/checkinApi.js";
+import useChartWidth from "../progress/useChartWidth.js";
 import { useDesk } from "../../ui/desk/useDesk.js";
 
 // Volume per gruppo muscolare (Nave 20/12), in cima alla sezione Allenamento della scheda atleta:
@@ -59,7 +60,9 @@ export default function GroupVolume({ athleteId }) {
   const unit = METRICS[metric].unit;
 
   // Più largo e basso su computer: le scritte restano della stessa misura e il grafico non occupa tutto lo schermo.
-  const [W, H] = { phone: [560, 250], tablet: [900, 260], desk: [1100, 260] }[useDesk()];
+  // Sul telefono il disegno è largo quanto lo schermo: così numeri e date restano leggibili.
+  const [plotRef, phoneW] = useChartWidth();
+  const [W, H] = { phone: [phoneW, 250], tablet: [900, 260], desk: [1100, 260] }[useDesk()];
   const plotW = W - PAD.l - PAD.r, plotB = H - PAD.b;
   const n = res?.weeks.length || 1;
   const step = plotW / Math.max(1, n - 1);
@@ -71,7 +74,7 @@ export default function GroupVolume({ athleteId }) {
   const top = Math.ceil((maxV * 1.05) / tick) * tick;
   const ticks = Array.from({ length: Math.round(top / tick) + 1 }, (_, k) => k * tick);
   const Y = v => PAD.t + (1 - v / top) * (plotB - PAD.t);
-  const every = Math.ceil(n / 7);
+  const every = Math.ceil(n / (W < 420 ? 5 : 7));
   const onMove = e => {
     const box = svgRef.current?.getBoundingClientRect();
     if (!box || !res) return;
@@ -116,7 +119,7 @@ export default function GroupVolume({ athleteId }) {
             {hidden.length > 0 && <button type="button" className="btn link gv-all" onClick={() => setHidden([])}>Mostra tutti</button>}
             {hidden.length === 0 && groups.length > 1 && <button type="button" className="btn link gv-all" onClick={() => setHidden(groups.map(g => g.group))}>Nascondi tutti</button>}
           </div>
-          <div className="dual-plot" onPointerLeave={() => setHover(null)}>
+          <div className="dual-plot" ref={plotRef} onPointerLeave={() => setHover(null)}>
             <svg ref={svgRef} className="chart dual-chart gv-chart" viewBox={`0 0 ${W} ${H}`} role="img" onPointerMove={onMove} onPointerDown={onMove}
               aria-label={`${METRICS[metric].label} a settimana per gruppo muscolare, ultime ${n} settimane. Ultima settimana: ${shown.map(g => `${g.group} ${fmt(g[metric].at(-1))} ${unit}`).join(", ") || "nessun gruppo mostrato"}.`}>
               {ticks.map(t => (

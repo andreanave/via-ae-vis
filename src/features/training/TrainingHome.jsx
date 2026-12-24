@@ -18,7 +18,6 @@ import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodIn
 import { methodsIn } from "../../lib/trainingMethods.js";
 import { recLabel } from "../../lib/programEdit.js";
 import { writeActiveWorkout } from "../../app/sections.js";
-import { keepTogether } from "../../ui/text.js";
 import DayStrip from "./DayStrip.jsx";
 import DaySheet from "./DaySheet.jsx";
 import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
@@ -224,13 +223,16 @@ export default function TrainingHome() {
                 const names = (s.exercises || []).map(e => e.name).filter(Boolean);
                 return (
                   <li key={s.id}>
-                    <button type="button" className="rc-program" onClick={() => setOpenId(s.id)}>
+                    <button type="button" className={`rc-program${s.id === suggested?.id ? " is-next" : ""}`} onClick={() => setOpenId(s.id)}>
                       <span className="rc-program-head">
                         <strong>{s.name}</strong>
                         {s.id === suggested?.id && <span className="rc-next">Prossimo</span>}
+                        <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                       </span>
-                      <span className="rc-program-ex">{keepTogether(names.slice(0, 4).join(" · "))}{names.length > 4 ? ` · +${names.length - 4}` : ""}</span>
                       <span className="rc-program-meta">{exLabel(names.length)}{last ? ` · ultima ${formatDay(last.performed_on)}` : " · mai fatta"}</span>
+                      {/* Un esercizio per riga (24/12): in fila con i puntini andavano a capo a metà nome. */}
+                      <span className="rc-program-list">{names.slice(0, 4).map((n, i) => <span key={i}>{n}</span>)}
+                        {names.length > 4 && <span className="more">{names.length === 5 ? "e un altro" : `e altri ${names.length - 4}`}</span>}</span>
                     </button>
                   </li>
                 );

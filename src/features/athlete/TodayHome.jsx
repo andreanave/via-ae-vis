@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import Ring from "../../ui/Ring.jsx";
 import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link } from "react-router-dom";
-import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, NotebookPen, Pill, RotateCcw, Send, Sparkles, Toilet, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Check, ChevronRight, ClipboardList, Clock, Dumbbell, Moon, NotebookPen, Pill, RotateCcw, Send, Sparkles, Toilet, UtensilsCrossed } from "lucide-react";
 import { setSupplementTaken } from "../nutrition/mealLogApi.js";
 import { clearDay, clearShift } from "../../lib/dayOverrides.js";
 import { isShifted } from "../../lib/dayShift.js";
@@ -25,6 +26,7 @@ import CoachPinned from "./CoachPinned.jsx";
 import { MissedYesterday } from "../training/PastWorkoutSheet.jsx";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
+const fmtKcal = v => Math.round(Number(v) || 0).toLocaleString("it-IT", { useGrouping: "always" });
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "numeric" });
 
 // Video da caricare (revisione 6/12): esercizi con "Filma" nelle sedute fatte negli ultimi 14 giorni, finché
@@ -145,6 +147,7 @@ export default function TodayHome() {
   const { recent: recentVideos, older: olderVideos } = splitVideos(videos.list);
   const doneCount = todo.filter(x => x.done).length + tonight.tasks.filter(x => x.done).length + sups.filter(x => x.done).length + videosDone.length;
   const todoTotal = todo.length + tonight.tasks.length + sups.length + videosDone.length;
+  const trained = t?.kind === "done";
   const rest = t?.kind === "rest" || (!t && dayType?.training === false);
   // Orario della seduta di oggi: quello spostato solo per oggi, se c'è, altrimenti quello di sempre.
   const trainingAt = items.find(i => i.kind === "training")?.time || a.times?.training || null;
@@ -173,35 +176,42 @@ export default function TodayHome() {
       </header>
 
       <div className="hf-cards">
-        <Link to="/chiedi" className="ask-entry"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chiedi di dieta, allenamento, dati…</span></Link>
-        <CoachPinned athleteId={actor.id} />
-        {!readOnly && !a.training?.loading && <MissedYesterday athleteId={actor.id} training={a.training} />}
-        <AiConsentCard />
-        <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />
-
         <section className="hf-card today-day" aria-labelledby="td-day">
           <div className="hf-head">
             <h2 id="td-day" className="eyebrow-title">La tua giornata</h2>
             {!readOnly && (a.plan || program) && (
               <button type="button" className="btn secondary sm" onClick={() => setChanging(true)}>
-                <ArrowLeftRight size={16} strokeWidth={1.75} aria-hidden="true" />Cambia giornata
+                <ArrowLeftRight size={16} strokeWidth={1.75} aria-hidden="true" />Cambia<span className="sr-only"> giornata</span>
               </button>
             )}
           </div>
-          <div className="today-day-cols">
+          {/* Due righe a tutta larghezza (24/12): prima erano due colonne strette, con i nomi delle sedute a capo. */}
+          <div className="day-lines">
             {(program || t) && (
-              <Link to={t?.to || "/allenamento"} className="today-day-col">
-                <small className="muted">{rest ? <Moon size={14} strokeWidth={1.75} aria-hidden="true" /> : <Dumbbell size={14} strokeWidth={1.75} aria-hidden="true" />} Allenamento</small>
-                <strong>{rest ? "Riposo" : (t?.label || "Allenamento").replace(/^Allenamento · /, "")}</strong>
-                <small className="muted">{t?.detail || (rest ? "Goditi il recupero" : trainingAt ? `ore ${trainingAt}${movedToday ? " · solo oggi" : ""}` : "Tocca per iniziare")}</small>
+              <Link to={t?.to || "/allenamento"} className="day-line">
+                <span className={`day-line-icon${rest ? " is-rest" : ""}${trained ? " is-done" : ""}`} aria-hidden="true">
+                  {trained ? <Check size={22} strokeWidth={2.25} /> : rest ? <Moon size={21} strokeWidth={1.75} /> : <Dumbbell size={21} strokeWidth={1.75} />}
+                </span>
+                <span className="day-line-text">
+                  <small>Allenamento</small>
+                  <strong>{rest ? "Riposo" : (t?.label || "Allenamento").replace(/^Allenamento · /, "")}</strong>
+                  <small>{t?.detail || (rest ? "Goditi il recupero" : trainingAt ? `ore ${trainingAt}${movedToday ? " · solo oggi" : ""}` : "Tocca per iniziare")}</small>
+                </span>
+                {rest || trained || t?.kind === "skipped" ? <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
+                  : <span className="day-line-go" aria-hidden="true"><ArrowRight size={20} strokeWidth={2} /></span>}
               </Link>
             )}
             {a.plan && dayType && (
-              <Link to="/alimentazione" className="today-day-col">
-                <small className="muted"><UtensilsCrossed size={14} strokeWidth={1.75} aria-hidden="true" /> Nutrizione</small>
-                <strong>{dayShortLabel(dayType)}</strong>
-                <small className="muted">{dayType.printed?.kcal ? <><span className="num">{eaten ? Math.round(eaten.kcal) : 0} / {dayType.printed.kcal}</span>&nbsp;kcal</> : `Giorno ${dayType.key}`}</small>
-                {nextMeal && <small className="muted">Prossimo: {nextMeal.title} <span className="num">{nextMeal.time}</span></small>}
+              <Link to="/alimentazione" className="day-line">
+                {dayType.printed?.kcal
+                  ? <Ring value={eaten?.kcal || 0} total={dayType.printed.kcal}><UtensilsCrossed size={18} strokeWidth={1.75} /></Ring>
+                  : <span className="day-line-icon is-rest" aria-hidden="true"><UtensilsCrossed size={20} strokeWidth={1.75} /></span>}
+                <span className="day-line-text">
+                  <small>Nutrizione · {dayShortLabel(dayType).toLowerCase()}</small>
+                  <strong>{dayType.printed?.kcal ? <><span className="num">{eaten ? fmtKcal(eaten.kcal) : 0}</span> <i>di <span className="num">{fmtKcal(dayType.printed.kcal)}</span> kcal</i></> : `Giorno ${dayType.key}`}</strong>
+                  {nextMeal && <small>Prossimo: {nextMeal.title}, <span className="num">{nextMeal.time}</span></small>}
+                </span>
+                <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
               </Link>
             )}
           </div>
@@ -222,11 +232,15 @@ export default function TodayHome() {
           {a.loading && <p className="muted" style={{ margin: 0 }}>Caricamento…</p>}
         </section>
 
+        <CoachPinned athleteId={actor.id} />
+        {!readOnly && !a.training?.loading && <MissedYesterday athleteId={actor.id} training={a.training} />}
+        <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />
+
         {(todoTotal > 0 || videos.list.length > 0) && (
           <section className="hf-card today-todo" aria-labelledby="td-todo">
             <div className="hf-head">
               <h2 id="td-todo" className="eyebrow-title">Da fare oggi</h2>
-              {todoTotal > 0 && <span className="hf-meta num">{doneCount} di {todoTotal}</span>}
+              {todoTotal > 0 && <span className="hf-meta num">{doneCount} di {todoTotal}<Ring value={doneCount} total={todoTotal} size={24} stroke={3.5} /></span>}
             </div>
             <ul className="hf-rows">
               {todo.map(x => (
@@ -313,6 +327,8 @@ export default function TodayHome() {
             </li>
           </ul>
         </nav>
+        <Link to="/chiedi" className="ask-entry"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chiedi di dieta, allenamento, dati…</span></Link>
+        <AiConsentCard />
       </div>
 
       <TodayTimesSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={a.times || {}}
