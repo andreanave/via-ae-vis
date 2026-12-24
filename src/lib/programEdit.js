@@ -88,6 +88,17 @@ export function exerciseSummary(ex) {
   return parts.join(" · ");
 }
 
+// Le stesse informazioni divise in colonne, per la tabella del coach da computer (23/12): una voce per ogni riga di serie.
+export function exerciseCells(ex) {
+  const rows = exerciseRows(ex);
+  const rest = restShort(ex.rest_seconds);
+  return {
+    method: [...new Set([ex.load, ...rows.map(r => r.approach)].filter(Boolean))].join(" · "),
+    rows: rows.map(r => ({ sets: String(r.sets), reps: r.reps || "—", load: r.load || "", rir: r.rir || "", tempo: r.tempo || "" })),
+    rest,
+  };
+}
+
 export const moveItem = (list, from, to) => {
   if (to < 0 || to >= list.length || from === to) return list;
   const out = [...list];
