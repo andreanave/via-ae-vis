@@ -136,7 +136,7 @@ Atleta pensato per il telefono, coach soprattutto per il computer. L'ordine degl
   Da 700px in su sta al centro. Si chiude anche trascinando la testata (telefono) e con Indietro di Android (`CloseWatcher`).
 - `src/ui/PickerInput.jsx`: date e orari che salvano da soli. Su iPhone la rotella manda un valore a ogni scatto: qui si conferma da ferma.
 - `src/ui/NumberField.jsx`: numeri con la virgola. Non usare `type="number"`: su iPhone la virgola italiana si perde.
-- `src/lib/fieldHints.js`: tastiera e suggerimenti giusti per tipo di campo, messi da soli dove il campo non li dichiara.
+- `src/lib/fieldHints.js`: tastiera e suggerimenti giusti per tipo di campo, messi da soli dove il campo non li dichiara. Ai campi liberi mette anche `name="search"`: Safari su iPhone ignora `autocomplete="off"` per i contatti, ma salta i campi con quel nome (24/12, da confermare su iPhone vero). Un campo che vuole i dati della persona dichiara il suo `autoComplete`.
 - Impostazioni: voci in `SETTINGS_PAGES` con `group` (`giornata`, `avvisi`, `studio`, `account`), in `src/app/sections.js`.
 
 **Colore personale (24/12)**. `studios.accent` è il predefinito; `profiles.accent` è quello scelto dall'atleta (null = come lo studio), stesse dieci

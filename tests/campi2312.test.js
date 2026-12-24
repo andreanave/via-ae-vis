@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { hintsFor } from "../src/lib/fieldHints.js";
+import { hintsFor, noContacts } from "../src/lib/fieldHints.js";
 import { cleanNumber, numberText, parseNumber } from "../src/lib/numberText.js";
 import { isTypingField } from "../src/lib/keyboard.js";
 
@@ -21,6 +21,11 @@ describe("tastiera e suggerimenti per tipo di campo (23/12)", () => {
     expect(hintsFor({ placeholder: "Es. Gara di marzo" })).toMatchObject({ autocomplete: "off", autocapitalize: "sentences" });
     expect(hintsFor({ autoComplete: "name" })).toEqual({ autocapitalize: "words", spellcheck: "false" });
     expect(hintsFor({ type: "checkbox" })).toEqual({});
+  });
+  it("iPhone non propone i contatti: nome «search» a tutti i campi liberi, mai a quelli con i dati della persona", () => {
+    expect(noContacts({ autocomplete: "off", type: "text" })).toBe(true);
+    expect(noContacts({ autocomplete: "off", type: "search" })).toBe(true);
+    for (const f of [{ autocomplete: "name" }, { autocomplete: "off", name: "keep", type: "radio" }, { autocomplete: "off", type: "date" }, { autocomplete: "current-password", type: "password" }, { type: "email" }]) expect(noContacts(f)).toBe(false);
   });
 });
 

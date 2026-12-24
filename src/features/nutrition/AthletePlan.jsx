@@ -91,9 +91,11 @@ function MealCard({ meal, time, to, log, done, next, compact, badge, when, macro
       <Link to={to} state={{ from: "/alimentazione" }} className={`plan-meal${done ? " done" : ""}${next ? " next" : ""}${compact ? " compact" : ""}`}>
         <div className="plan-meal-head">
           <span className="time">{time}</span>
-          <strong>{meal.name}</strong>
-          {next && <span className="badge plan-next">{badge || "Prossimo"}</span>}
-          {log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">{onlyLess ? "Variato" : "Fuori piano"}</span>}
+          <div className="plan-meal-title">
+            <strong>{meal.name}</strong>
+            {next && <span className="badge plan-next">{badge || "Prossimo"}</span>}
+            {log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">{onlyLess ? "Variato" : "Fuori piano"}</span>}
+          </div>
           {done && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
           {log?.status === "skipped" && <span className="badge">Saltato</span>}
           <ChevronRight size={18} strokeWidth={1.5} className="plan-meal-go" aria-hidden="true" />
