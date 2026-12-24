@@ -3,6 +3,7 @@ import { rmMethod } from "../../lib/progression.js";
 import { rirForSet, rirParts } from "../../lib/trainingRotation.js";
 import { ChevronDown, ChevronRight, Copy, Plus, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
+import { VideoField } from "./ExerciseVideo.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import { APPROACHES, approachNames } from "../../lib/trainingMethods.js";
 import { usePractice } from "../../lib/practice.js";
@@ -334,11 +335,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
             <label className="ios-label" htmlFor="ex-film">Da filmare</label>
             <input id="ex-film" className="ios-input" placeholder="es. ultima serie di lato" readOnly={readOnly} value={ex.film || ""} onChange={e => set({ film: e.target.value })} />
           </li>
-          <li className="ios-row">
-            <label className="ios-label" htmlFor="ex-video">Video</label>
-            <input id="ex-video" className="ios-input" inputMode="url" placeholder={libVideo ? "Dalla libreria" : "https://"} readOnly={readOnly}
-              value={ex.video_url || ""} onChange={e => set({ video_url: e.target.value })} />
-          </li>
+          <VideoField id="ex-video" name={ex.name} value={ex.video_url} fallback={libVideo} readOnly={readOnly} onChange={v => set({ video_url: v })} />
         </ul>
 
         {!readOnly && (
