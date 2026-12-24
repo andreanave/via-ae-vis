@@ -1,0 +1,91 @@
+// «Variazioni di oggi» (Nave 24/12): ridurre, togliere o sostituire solo per un giorno, con il riassunto al coach.
+import { describe, expect, it } from "vitest";
+import { DAY_KEY, SUMMARY_PREFIX, changesDelta, dayChanges, dayNote, daySummary, daySwaps, foodChange, halfOf, mealFoods, ownNote, refreshedNote, withChanges } from "../src/lib/dayVariations.js";
+import { buildDay } from "../src/lib/dayPlan.js";
+import { mealVariations, mealsToReport } from "../src/lib/mealVariations.js";
+import { habitChoices } from "../src/lib/kitchen/planDays.js";
+import { aliasOf } from "../src/lib/foodMatch.js";
+
+const c = (name, qty, unit = "g") => ({ name, qty, unit });
+const opt = (key, ...components) => ({ key, components });
+const meal = { key: "p", name: "Pranzo", printed: { kcal: 800, carbs: 100, protein: 50, fat: 20 }, groups: [
+  { key: "g1", options: [opt("o1", c("Grissini all'acqua", 60)), opt("o2", c("Gallette (generico)", 50))] },
+  { key: "g2", options: [opt("o1", c("Petto di pollo", 150), c("Olio extravergine", 10))] },
+  { key: "g3", options: [opt("o1", c("Verdura", 200))] },
+  { key: "g4", options: [opt("o1", c("Frutta", 1, "porzione"))] },
+  { key: "g5", options: [opt("o1", c("Sale", 2)), ] },
+  { key: "g6", options: [opt("o1", c("Olio", 1, "cucchiaio"))] }] };
+const content = { dayTypes: [{ key: "A", meals: [meal] }], weekPattern: ["A", "A", "A", "A", "A", "A", "A"] };
+const oil = { food: { id: "olio" }, per100: { kcal: 900, carbs_g: 0, protein_g: 0, fat_g: 100 } };
+const foods = mealFoods(meal, {});
+const food = key => foods.find(f => f.key === key);
+
+describe("variazioni di oggi", () => {
+  it("una riga per alimento, anche dentro le opzioni composte; il sale non si varia", () => {
+    expect(foods.map(f => f.key)).toEqual(["g1", "g2~0", "g2~1", "g3", "g4", "g6"]);
+    expect(food("g1").equals.map(x => x.name)).toEqual(["Gallette (generico)"]);
+    expect(food("g6")).toMatchObject({ grams: null, qty: "1 cucchiaio" });
+  });
+
+  it("olio dimezzato: scendono solo i suoi valori, e il pasto non è «fuori piano»", () => {
+    const sw = foodChange(food("g2~1"), { grams: halfOf(10) }, oil);
+    expect(sw).toMatchObject({ name: "Olio extravergine", grams: 5, by: "quantita", part: 1, optionKey: "o1" });
+    expect(changesDelta([sw])).toMatchObject({ kcal: -45, fat_g: -5, missing: 0 });
+    const choices = withChanges({}, [[food("g2~1"), sw]]);
+    const log = { kind: "meal", day: "2026-12-24", item_key: "p", item_name: "Pranzo", status: "done", choices, note: "" };
+    const item = buildDay({ content, date: new Date("2026-12-24T14:00:00"), logs: [log] }).items.find(i => i.kind === "meal");
+    expect(item.macros).toMatchObject({ kcal: 755, fat: 15, carbs: 100 });
+    expect(mealVariations(log)).toEqual([{ kind: "quantity", text: "Olio extravergine: 5 g invece di 10 g" }]);
+  });
+
+  it("si toglie anche un alimento senza valori: il coach lo legge, le calorie non si inventano", () => {
+    const sw = foodChange(food("g1"), { skipped: true }, null);
+    expect(changesDelta([sw])).toMatchObject({ kcal: 0, missing: 1 });
+    expect(mealVariations({ kind: "meal", status: "done", choices: { g1: { custom: sw } } })[0].text).toBe("Non mangiato: Grissini all'acqua 60 g");
+    const spoon = foodChange(food("g6"), { skipped: true }, null);
+    expect(mealVariations({ kind: "meal", status: "done", choices: { g6: { custom: spoon } } })[0].text).toBe("Non mangiato: Olio 1 cucchiaio");
+  });
+
+  it("tornando al piano resta l'alternativa scelta; stessa quantità = nessuna variazione", () => {
+    const [second] = mealFoods(meal, { g1: "o2" });
+    expect(second.name).toBe("Gallette (generico)");
+    const sw = foodChange(second, { grams: 25 }, null);
+    const varied = withChanges({ g1: "o2" }, [[second, sw]]);
+    const [again] = mealFoods(meal, varied);
+    expect(foodChange(again, { grams: 50 }, null)).toBeNull();
+    expect(withChanges(varied, [[again, null]])).toEqual({ g1: "o2" });
+    const [first] = mealFoods(meal, { g1: { custom: foodChange(food("g1"), { skipped: true }) } });
+    expect(withChanges({ g1: { custom: first.sw } }, [[first, null]])).toEqual({});
+  });
+
+  it("i grammi di una sostituzione già fatta restano una sostituzione", () => {
+    const custom = { foodId: "x", name: "Pane", grams: 80, by: "carbs_g", per100: { kcal: 270 }, optionKey: "o1", replaces: { name: "Grissini all'acqua", grams: 60, per100: { kcal: 400 } } };
+    const [f] = mealFoods(meal, { g1: { custom } });
+    expect(foodChange(f, { grams: 40 }, null)).toMatchObject({ name: "Pane", grams: 40, by: "manual" });
+  });
+
+  it("riassunto del giorno: una nota sola, separata da quella dell'atleta, e non è un pasto", () => {
+    const sw = foodChange(food("g2~1"), { grams: 5 }, oil);
+    const log = { kind: "meal", day: "2026-12-24", item_key: "p", item_name: "Pranzo", status: "open", choices: { "g2~1": { custom: sw } }, note: "" };
+    const note = dayNote("Stasera cena della vigilia", daySummary(daySwaps(content, [meal], [log])));
+    expect(note).toBe(`Stasera cena della vigilia\n${SUMMARY_PREFIX} −45 kcal. Pranzo: Olio extravergine 5 g invece di 10 g`);
+    expect(ownNote(note)).toBe("Stasera cena della vigilia");
+    const row = { kind: "meal", day: "2026-12-24", item_key: DAY_KEY, item_name: "Variazioni della giornata", status: "done", choices: {}, note };
+    expect(mealsToReport([row])).toHaveLength(1);
+    expect(buildDay({ content, date: new Date("2026-12-24T14:00:00"), logs: [row] }).items.filter(i => i.kind === "meal")).toHaveLength(1);
+    expect(dayChanges(content, [meal], [log, row])).toMatchObject({ count: 1, delta: { kcal: -45 }, note: "Stasera cena della vigilia" });
+    // Rimesso il pasto come da piano, il riassunto se ne va e resta solo la nota; senza variazioni nuove non si riscrive.
+    expect(refreshedNote(content, [meal], [log, row])).toBeNull();
+    expect(refreshedNote(content, [meal], [{ ...log, choices: {} }, row])).toBe("Stasera cena della vigilia");
+  });
+
+  it("spesa e meal prep non imparano da un giorno variato", () => {
+    const sw = foodChange(food("g1"), { grams: 30 }, null);
+    expect(habitChoices([{ kind: "meal", status: "done", day: "2026-12-24", choices: { g1: { custom: sw } } }]).size).toBe(0);
+  });
+
+  it("grissini e gallette si cercano con il nome del catalogo", () => {
+    expect(aliasOf("Grissini all'acqua")).toEqual(["grissini"]);
+    expect(aliasOf("Gallette (generico)")?.[0]).toBe("gallette di riso");
+  });
+});

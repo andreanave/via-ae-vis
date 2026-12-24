@@ -124,6 +124,7 @@ export function dailySeries(metric, query, data, catalog = []) {
     for (const w of data.workouts) if (w.status === (metric === "workouts_skipped" ? "skipped" : "done")) push(w.athlete_id, w.performed_on, 1);
   } else if (MEALS.includes(metric)) {
     for (const m of data.meals) {
+      if (m.item_key === "giornata") continue; // nota sulle variazioni del giorno, non è un pasto
       const off = m.status === "done" && (Boolean(m.offPlan) || String(m.item_key).startsWith("extra:"));
       if (metric === "meals_extra" ? off : m.status === (metric === "meals_done" ? "done" : "skipped")) push(m.athlete_id, m.day, 1);
     }

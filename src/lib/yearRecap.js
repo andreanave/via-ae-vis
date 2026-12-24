@@ -89,7 +89,7 @@ export function yearRecap({ year, workouts = [], sets = [], entries = [], meals 
   const sleep = values("sleep_hours").map(x => x.v);
   const adherence = new Map(values("diet_adherence").map(x => [x.day, x.v]));
   const good = [...adherence].filter(([, v]) => v >= HIGH).map(([d]) => d);
-  const logged = meals.filter(m => inYear(m.day) && m.kind === "meal");
+  const logged = meals.filter(m => inYear(m.day) && m.kind === "meal" && m.item_key !== "giornata");
   const offPlan = logged.filter(m => isExtraKey(m.item_key) || offPlanOf(m.choices)).length;
 
   // Peso: media delle prime tre e delle ultime tre pesate, a distanza di almeno quattro settimane.

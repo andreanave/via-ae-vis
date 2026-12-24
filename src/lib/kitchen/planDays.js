@@ -20,6 +20,8 @@ export function habitChoices(logs = []) {
     if (l.kind !== "meal" || l.status !== "done") continue;
     for (const [group, value] of Object.entries(l.choices || {})) {
       if (group.startsWith("@") || group.includes("~")) continue; // "~": un solo alimento di un'opzione composta // "@giorno": pasto preso da un altro tipo di giorno, non è una scelta di gruppo
+      // Tolto o in un'altra quantità solo per quel giorno (Nave 24/12): spesa e meal prep restano quelli del piano.
+      if (customOf(value)?.skipped || customOf(value)?.by === "quantita") continue;
       const id = customOf(value) ? `custom:${customOf(value).foodId}` : String(value);
       const byGroup = counts.get(group) || new Map();
       const prev = byGroup.get(id);
