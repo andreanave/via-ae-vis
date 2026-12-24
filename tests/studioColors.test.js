@@ -90,6 +90,15 @@ describe("il database accetta solo l'elenco", () => {
     expect(await paint("member", "#1f3a5f")).toEqual([]);
   });
 
+  it("ognuno sceglie il proprio colore, solo dall'elenco, e può tornare a quello dello studio", async () => {
+    const own = (key, id, accent) => rows(key, "update profiles set accent = $1 where id = $2 returning accent", [accent, ids[id]]);
+    expect(await own("member", "member", "#5b3a8c")).toEqual([{ accent: "#5b3a8c" }]);
+    await expect(own("member", "member", "#ffe600")).rejects.toThrow(/accent_not_allowed/);
+    expect(await own("owner", "member", "#1f3a5f")).toEqual([]);
+    expect((await db.query("select accent from profiles where id = $1", [ids.member])).rows).toEqual([{ accent: "#5b3a8c" }]);
+    expect(await own("member", "member", null)).toEqual([{ accent: null }]);
+  });
+
   it("uno studio con un colore di prima cambia il resto senza doverlo rifare", async () => {
     await db.exec("alter table studios disable trigger studios_accent_guard");
     await db.query("update studios set accent = '#ffe600' where id = $1", [studio]);

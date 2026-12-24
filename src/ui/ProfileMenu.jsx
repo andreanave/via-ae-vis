@@ -12,6 +12,7 @@ import { openGuide } from "../features/guide/WelcomeGuide.jsx";
 import { supabase } from "../lib/supabase.js";
 import Avatar from "./Avatar.jsx";
 import ThemePicker from "./ThemePicker.jsx";
+import AccentPicker from "./studio/AccentPicker.jsx";
 import { WinterSwitch } from "./Winter.jsx";
 import Sheet from "./Sheet.jsx";
 import "../styles/menu-1212.css";
@@ -138,6 +139,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
           <h3>App</h3>
           <ul className="menu-list">
             <li><ThemePicker /></li>
+            {athlete && <li><AccentPicker /></li>}
             <WinterSwitch />
             {!standalone && !installed && !actor.assisting && (
               <li><button type="button" onClick={() => { close(); setInstalling(true); }}><Download strokeWidth={1.6} aria-hidden="true" /><span>Installa l'app<small>Sulla schermata Home, a tutto schermo</small></span></button></li>

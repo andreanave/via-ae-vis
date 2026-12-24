@@ -137,6 +137,9 @@ Atleta pensato per il telefono, coach soprattutto per il computer. L'ordine degl
 - `src/lib/fieldHints.js`: tastiera e suggerimenti giusti per tipo di campo, messi da soli dove il campo non li dichiara.
 - Impostazioni: voci in `SETTINGS_PAGES` con `group` (`giornata`, `avvisi`, `studio`, `account`), in `src/app/sections.js`.
 
+**Colore personale (24/12)**. `studios.accent` è il predefinito; `profiles.accent` è quello scelto dall'atleta (null = come lo studio), stesse dieci
+tinte e stesso controllo nel database. Lo applica `useStudioLook`, lo sceglie `src/ui/studio/AccentPicker.jsx` nel profilo e nella guida.
+
 **Tema natalizio (24/12)**. Provvisorio: `src/lib/winter.js` lo mostra solo dal 24/12/2026 al 7/1/2027 e se non è spento nel profilo (scelta
 salvata sul dispositivo). Si accende con `html.natale`; stili in `src/styles/natale-2412.css`, componenti in `src/ui/Winter.jsx`. Dopo le feste si può togliere.
 

@@ -26,6 +26,7 @@ import Sheet from "../ui/Sheet.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
 import { useStudioLook } from "../ui/studio/useStudioLook.js";
+import { usePersonalAccent } from "../ui/studio/personalAccent.js";
 import { BADGE_EVENT, badgeCount, badgeEnabled } from "../lib/appBadge.js";
 import { useSupplementDue } from "../features/athlete/useSupplementDue.js";
 import { readLastScreen, writeLastScreen } from "../lib/lastScreen.js";
@@ -86,7 +87,7 @@ export default function AppShell() {
     const t = setInterval(go, 60000);
     return () => { window.removeEventListener("online", go); document.removeEventListener("visibilitychange", vis); clearInterval(t); };
   }, [actor.assisting]);
-  useStudioLook(brand);
+  useStudioLook(brand, usePersonalAccent(actor));
   const isProfessional = actor.role === "professional" || actor.isMaster;
   // I fogli stanno fuori da .shell (portale su body): questa classe dice al CSS che sono del coach o del master.
   useEffect(() => {

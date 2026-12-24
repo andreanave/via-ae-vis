@@ -33,7 +33,7 @@ export default function BrandEditor({ studio, readOnly, onSaved }) {
     <div className="ios-form pm-editor">
       <div className="pm-cols">
         <div>
-          <Block title="Colore dello studio" foot="Colora fasce, pulsanti e messaggi. Ogni tinta ha già la sua versione per il tema scuro e si legge bene in tutti e due.">
+          <Block title="Colore dello studio" foot="È il colore di partenza per tutti i tuoi atleti: ognuno può sceglierne un altro per sé dalle impostazioni, e lo vede solo lui. Ogni tinta ha già la sua versione per il tema scuro e si legge bene in tutti e due.">
             <ColorChoice value={form.accent} onChange={accent => change({ accent })} disabled={readOnly} />
           </Block>
           <Block title="Nome">
