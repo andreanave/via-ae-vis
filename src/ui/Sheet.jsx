@@ -86,7 +86,7 @@ export default function Sheet({ open, onClose, title, children, wide = false, do
 
   if (!open) return null;
   if (dock) return (
-    <aside className="split-detail" aria-labelledby={titleId} onKeyDown={e => { if (e.key === "Escape" && !document.querySelector(".menu-pop")) onClose(); }}>
+    <aside className="split-detail" aria-labelledby={titleId} onKeyDown={e => { if (e.key === "Escape" && !document.querySelector(".menu-pop, .sheet-layer")) onClose(); }}>
       <div className="split-head">
         <h2 id={titleId}>{title}</h2>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Chiudi"><X size={18} strokeWidth={1.75} aria-hidden="true" /></button>
