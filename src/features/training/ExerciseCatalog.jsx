@@ -3,8 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { loadCatalog } from "./trainingApi.js";
-import { ArrowUpDown, Building2, Check, PersonStanding, ChevronRight, ExternalLink, PlayCircle, Plus, Search, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { ArrowUpDown, Building2, Check, PersonStanding, ChevronRight, PlayCircle, Plus, Search, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import { BASE_EXERCISES } from "../../lib/baseExercises.js";
+import { VideoButton, VideoField } from "./ExerciseVideo.jsx";
+import { cleanVideoUrl } from "../../lib/exerciseVideo.js";
 import GymSheet from "./GymSheet.jsx";
 import { loadGymData, loadGyms, setGymMark } from "./gymApi.js";
 import { gymStatus, nextMark } from "../../lib/gyms.js";
@@ -36,7 +38,7 @@ function ExerciseForm({ editing, initial, catalog, onSaved, ownerId }) {
   // Con il modulo aperto accanto all'elenco è facile toccare un'altra riga: prima l'avviso.
   useUnsavedGuard(form !== initial && JSON.stringify(form) !== JSON.stringify(initial), "l'esercizio");
 
-  const urlOk = !form.video_url.trim() || /^https?:\/\//.test(form.video_url.trim());
+  const videoUrl = cleanVideoUrl(form.video_url); // null = non è un link
   const similar = useMemo(() => similarExercises(catalog, form.name, editing === "new" ? null : editing).slice(0, 3), [catalog, form.name, editing]);
   const guessed = !form.equipment && guessEquipment(form.name);
   const equipment = form.equipment || guessed || "";
@@ -45,9 +47,9 @@ function ExerciseForm({ editing, initial, catalog, onSaved, ownerId }) {
   const save = async event => {
     event.preventDefault();
     if (!form.name.trim()) { setError("Scrivi il nome dell'esercizio."); return; }
-    if (!urlOk) { setError("Il link al video deve iniziare con https://"); return; }
+    if (videoUrl === null) { setError("Il link del video non è valido: copialo dal pulsante Condividi."); return; }
     setBusy(true);
-    const row = { owner_id: ownerId, name: form.name.trim(), instructions: form.instructions, video_url: form.video_url.trim() || null,
+    const row = { owner_id: ownerId, name: form.name.trim(), instructions: form.instructions, video_url: videoUrl || null,
       bodyweight: form.bodyweight, muscle_group: form.muscle_group || null, equipment: equipment || null,
       needs: form.needs?.length ? form.needs : null };
     const { error: err } = editing === "new"
@@ -146,14 +148,7 @@ function ExerciseForm({ editing, initial, catalog, onSaved, ownerId }) {
 
       <h3 className="ios-header">Video e istruzioni</h3>
       <ul className="ios-group">
-        <li className="ios-row">
-          <label className="ios-label" htmlFor="ex-video">Video</label>
-          <input id="ex-video" className="ios-input" inputMode="url" placeholder="https://" value={form.video_url}
-            aria-invalid={!urlOk} onChange={e => setForm({ ...form, video_url: e.target.value })} />
-          {urlOk && form.video_url.trim() && (
-            <a className="icon-btn" href={form.video_url.trim()} target="_blank" rel="noreferrer" aria-label="Apri il video"><ExternalLink size={18} strokeWidth={1.75} /></a>
-          )}
-        </li>
+        <VideoField id="ex-video" name={form.name} value={form.video_url} onChange={v => setForm(f => ({ ...f, video_url: v }))} />
         <li className="ios-row stacked">
           <label className="ios-label" htmlFor="ex-instr">Istruzioni</label>
           <textarea id="ex-instr" className="ios-area" rows={3} placeholder="Posizione, esecuzione, errori da evitare" value={form.instructions}
@@ -193,7 +188,7 @@ export default function ExerciseCatalog() {
   const [area, setArea] = useState("");
   const [group, setGroup] = useState("");
   const [equipment, setEquipmentFilter] = useState("");
-  const [video, setVideo] = useState(false);
+  const [video, setVideo] = useState(""); // "" | "si" | "no"
   const [sort, setSort] = useState("gruppo");
   const [editing, setEditing] = useState(null); // null | "new" | id
   const [initial, setInitial] = useState(blank);
@@ -256,7 +251,7 @@ export default function ExerciseCatalog() {
   const gymCounts = gymOn ? all.reduce((acc, ex) => { acc[here.get(ex.id)?.status || "da-segnare"] += 1; return acc; }, { si: 0, no: 0, "da-segnare": 0 }) : null;
   const dups = useMemo(() => duplicatePairs(all), [all]);
   const filtersOn = [area, group, equipment, video, gymOn && gymFilter].filter(Boolean).length;
-  const reset = () => { setArea(""); setGroup(""); setEquipmentFilter(""); setVideo(false); setQuery(""); setGymFilter(""); };
+  const reset = () => { setArea(""); setGroup(""); setEquipmentFilter(""); setVideo(""); setQuery(""); setGymFilter(""); };
   const eqOption = o => ({ value: o.value, label: o.value, count: all.filter(e => equipmentOf(e) === o.value).length });
   const countIn = a => all.filter(e => areaOf(e.muscle_group) === a).length;
 
@@ -299,7 +294,7 @@ export default function ExerciseCatalog() {
     { key: "equipment", label: "Attrezzo", sort: ex => equipmentOf(ex), render: ex => equipmentOf(ex) || <span className="dt-none">—</span> },
     { key: "instructions", label: "Istruzioni", from: "desk", sort: ex => (ex.instructions ? 1 : 0), first: "desc", render: ex => (ex.instructions ? "Sì" : <span className="dt-none">—</span>) },
     { key: "video", label: "Video", sort: ex => (ex.video_url ? 1 : 0), first: "desc", render: ex => (ex.video_url
-      ? <a className="cell-link" href={ex.video_url} target="_blank" rel="noreferrer" aria-label={`Apri il video di ${ex.name}`}><PlayCircle size={18} strokeWidth={1.6} aria-hidden="true" /></a> : <span className="dt-none">—</span>) },
+      ? <VideoButton className="cell-link" url={ex.video_url} name={ex.name} instructions={ex.instructions} label={`Guarda il video di ${ex.name}`}><PlayCircle size={18} strokeWidth={1.6} aria-hidden="true" /></VideoButton> : <span className="dt-none">—</span>) },
     ...(gymOn ? [{ key: "gym", label: gym.name, sort: ex => here.get(ex.id)?.status, render: ex => { const av = here.get(ex.id); return <span className="gym-cell">{gymMarks(ex, av)}{whyOf(av) && <small>{whyOf(av)}</small>}</span>; } }] : []),
   ];
 
@@ -329,9 +324,9 @@ export default function ExerciseCatalog() {
               ...(countIn(NO_GROUP) > 0 ? [{ value: `a:${NO_GROUP}`, label: "Senza gruppo", count: countIn(NO_GROUP) }] : [])]} />
           <FilterMenu label="Attrezzatura" icon={SlidersHorizontal} anyLabel="Qualsiasi attrezzatura" value={equipment} onChange={setEquipmentFilter}
             options={EQUIPMENT_MENU.map(o => (o === "-" ? o : o.children ? { ...o, children: o.children.map(eqOption) } : eqOption(o)))} />
-          <button type="button" className={`fm-btn${video ? " on" : ""}`} aria-pressed={video} onClick={() => setVideo(v => !v)}>
-            <PlayCircle size={16} strokeWidth={1.75} aria-hidden="true" /><span>Con video</span>
-          </button>
+          {/* «Senza video» serve al coach per completare il catalogo (Nave 24/12). */}
+          <FilterMenu label="Video" icon={PlayCircle} anyLabel="Con e senza video" value={video} onChange={setVideo}
+            options={[{ value: "si", label: "Con video", count: all.filter(e => e.video_url).length }, { value: "no", label: "Senza video", count: all.filter(e => !e.video_url).length }]} />
           {!table && <FilterMenu compact label="Ordina" icon={ArrowUpDown} value={sort} onChange={setSort} options={SORTS.map(([value, label]) => ({ value, label }))} />}
         </div>
         {gymOn && (

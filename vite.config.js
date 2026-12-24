@@ -15,8 +15,10 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' https: data: blob:",
-  `media-src 'self' ${api} blob: data:`,
+  `media-src 'self' ${api} https: blob: data:`,
   `connect-src 'self' ${api} ${api.replace(/^http/, "ws")} https://world.openfoodfacts.org https://search.openfoodfacts.org blob: data:`,
+  // Lettori dei video delle esecuzioni (src/lib/exerciseVideo.js).
+  "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

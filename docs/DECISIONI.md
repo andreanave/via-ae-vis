@@ -8,6 +8,8 @@
 - Lo storico degli atleti non si cancella mai.
 - I dati stimati si dichiarano tali; se un dato manca si chiede, non si inventa.
 - Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
+- Video delle esecuzioni (Nave 24/12): solo link esterni scelti dal coach (YouTube, Vimeo, Drive, altri), nessun file caricato.
+  Il video parte dentro l'esercizio quando il sito lo permette; il sito si contatta solo quando si apre il video.
 - Bot Telegram (Nave 23/12): gli avvisi personali arrivano solo in privato. Nel gruppo coach-atleta il bot copia la chat (con il
   consenso dell'atleta), segnala nell'app i video dell'atleta con il link al messaggio (il file resta su Telegram) e ricorda video
   da mandare, appuntamenti (solo giorno e ora) e scheda nuova. Le foto non escono mai dal gruppo.
@@ -106,7 +108,6 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - Esce solo ciò che premia: una pagina senza dati, o con un dato che non va bene, non c'è. Il peso compare solo se va verso
   l'obiettivo dell'anamnesi e mai nell'immagine finale. Giorno «nel piano» = aderenza da 8 a 10.
 - Le immagini si disegnano sul telefono, con nome e colore dello studio: nessun dato va a servizi esterni. Condividere è sempre una scelta dell'atleta.
-- I video dei coach restano link esterni (YouTube o altri): caricarli nell'app peserebbe troppo.
 
 ## IA
 
@@ -131,7 +132,7 @@ Google, account personale nuovo: test chiuso con 12 persone per 14 giorni. Apple
 informativa e consenso esplicito per i dati di salute, accordi con i fornitori, accessi rafforzati (dettagli nel pacchetto riservato),
 avviso degli errori, copia dei file dello storage, repository privata (leggere prima MIGRAZIONE.md, sezione B).
 
-**Più avanti**: video degli esercizi e foto su Cloudflare R2, Apple Watch, Apple Salute e Health Connect.
+**Più avanti**: foto (ed eventualmente video degli esercizi) su Cloudflare R2, Apple Watch, Apple Salute e Health Connect.
 
 **Uniti il 22/12/2026**: schermate atleta, console del coach per computer, gestionale del master, database più veloce,
 regole e colori per ogni coach, IA estesa. Le prove ancora da fare a mano sono nel to-do del proprietario.
