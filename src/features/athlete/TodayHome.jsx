@@ -1,3 +1,4 @@
+import { BandSnow } from "../../ui/Winter.jsx";
 import { useEffect, useMemo, useState } from "react";
 import Ring from "../../ui/Ring.jsx";
 import SectionTitle from "../../ui/SectionTitle.jsx";
@@ -173,6 +174,7 @@ export default function TodayHome() {
         <div className="hf-title-row">
           <SectionTitle>{greeting()}{callName(actor.fullName, actor.nickname) ? `, ${callName(actor.fullName, actor.nickname)}` : ""}</SectionTitle>
         </div>
+        <BandSnow />
       </header>
 
       <div className="hf-cards">
