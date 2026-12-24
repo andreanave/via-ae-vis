@@ -50,3 +50,19 @@
 /* Studio con un solo logo: nel tema in cui non si leggerebbe sta su un riquadro del colore giusto. */
 .brand-logo img.on-paper, .brand-logo img.on-ink { padding: 0.9rem 1rem; border-radius: 14px; background: #f8f7f4; }
 .brand-logo img.on-ink { background: #141413; }
+
+/* Colore scelto dall'atleta (24/12): riga nelle impostazioni che si apre sulle stesse tinte dello studio. */
+.accent-picker > button, .menu-list .accent-picker > button { display: flex; align-items: center; gap: 0.85rem; width: 100%; min-height: 56px; padding: 0.5rem 0.75rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.accent-picker > button > svg:first-child { width: 20px; height: 20px; flex: none; color: var(--text-2); }
+.accent-picker > button > span { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.accent-picker > button small { color: var(--text-2); font-size: 0.8rem; }
+.accent-now { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); }
+.accent-picker .set-chev { transition: transform 200ms var(--ease); }
+.accent-picker.open .set-chev { transform: rotate(90deg); }
+.accent-body { padding: 0.35rem 0.75rem 0.85rem; }
+.accent-body .sc-colors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.accent-body p { margin: 0; }
+.accent-body .sc-name { text-align: center; }
+.guide-theme .accent-picker { border-top: 1px solid var(--border); }
+.menu-list .accent-body .sc-swatch svg { width: 20px; height: 20px; color: inherit; }
+.accent-body p { font-size: 0.8rem; }

@@ -4,8 +4,10 @@ import { setStudioAccent } from "../theme.js";
 
 // L'app prende l'aspetto dello studio: colore, titolo della scheda del browser e icona proposta da iPhone
 // per «Aggiungi alla schermata Home» (che non accetta SVG). Uscendo torna quello della piattaforma.
-export function useStudioLook(brand) {
-  const { accent, brand_name: name, icon_url: icon } = brand || {};
+// personal: colore scelto dall'atleta per sé, che vince su quello dello studio.
+export function useStudioLook(brand, personal) {
+  const { accent: studio, brand_name: name, icon_url: icon } = brand || {};
+  const accent = personal || studio;
   useEffect(() => { setStudioAccent(accent); return () => setStudioAccent(null); }, [accent]);
   useEffect(() => {
     if (!name) return undefined;

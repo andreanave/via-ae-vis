@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BellRing, Check, ChevronRight, ClipboardList, Clock, Dumbbell, LayoutList, MessageCircle, SlidersHorizontal, UserPlus, Users } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import ThemePicker from "../../ui/ThemePicker.jsx";
+import AccentPicker from "../../ui/studio/AccentPicker.jsx";
 import { useBrand } from "../../lib/brand.jsx";
 import { BRAND } from "../../config/brand.js";
 import { isStandalone, pushState } from "../../lib/push.js";
@@ -95,7 +96,7 @@ function Personal({ athlete, studioDone, onLeave }) {
     : [["/configura", SlidersHorizontal, studioDone ? "Rivedi la configurazione" : "Configura il tuo studio", "Aspetto, regole, questionario: un passo alla volta. Quello che hai già scelto resta"], ["/notifiche/impostazioni", BellRing, "Non disturbare e riepilogo", "Quando il telefono può suonare"]];
   return (
     <>
-      <div className="guide-theme"><ThemePicker /></div>
+      <div className="guide-theme"><ThemePicker />{athlete && <AccentPicker />}</div>
       <ul className="ios-group">
         {links.map(([to, Icon, label, hint]) => (
           <li key={to}><Link to={to} className="ios-row nt-row" onClick={onLeave}>
