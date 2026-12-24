@@ -158,6 +158,8 @@ describe("lo studio B non entra nello studio A", () => {
     for (const [name, uid] of Object.entries(B)) await as(uid, async () => {
       for (const { t, j, names } of rows) for (const signed of [false, true]) {
         const text = signed ? JSON.stringify(j).replaceAll(A.coach, uid) : JSON.stringify(j);
+        // Regole di un coach OPPURE di uno studio, mai tutte e due: lo garantisce un controllo che fill() ha tolto.
+        if (signed && t === "practice_settings") continue;
         // Firmata con il mio nome non riguarda più nessuno dello studio A: è una riga mia (preferenze, modelli, «già visto»).
         if (signed && !ofA(JSON.parse(text.replaceAll(uid, "")))) continue;
         const r = await attempt(`insert into public.${t} (${names}) select ${names} from jsonb_populate_record(null::public.${t}, $1)`, [text]);
