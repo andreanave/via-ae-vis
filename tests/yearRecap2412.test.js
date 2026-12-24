@@ -12,6 +12,7 @@ vi.mock("../src/lib/supabase.js", () => ({ supabase: { from: () => {
 import { fetchIn } from "../src/lib/fetchPages.js";
 import { bannerYear, longestRun, pageText, recapPages, recapYearFor, weightNews, yearRecap } from "../src/lib/yearRecap.js";
 import { setTicks, storyBest, storyText, workoutStory, wrapLines, yearTicks } from "../src/lib/storyCard.js";
+import { saveImage } from "../src/lib/shareImage.js";
 import { addDays } from "../src/lib/checkinMath.js";
 
 const w = (id, day, extra = {}) => ({ id, performed_on: day, status: "done", started_at: `${day}T18:00:00`, finished_at: `${day}T19:00:00`, ...extra });
@@ -116,8 +117,6 @@ describe("Salva su Android", () => {
     vi.stubGlobal("window", { navigator: {}, matchMedia: () => ({ matches: true }) });
     vi.stubGlobal("navigator", { userAgent: "Android", canShare: () => true, share });
     vi.stubGlobal("document", { createElement: () => a, body: { appendChild() {} } });
-    vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL() {} });
-    const { saveImage } = await import("../src/lib/shareImage.js");
     expect(await saveImage(new Blob(["x"]), "seduta.png")).toBe("downloaded");
     expect(a.download).toBe("seduta.png");
     expect(share).not.toHaveBeenCalled();
