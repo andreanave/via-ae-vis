@@ -229,7 +229,7 @@ describe("controlli del 23/12", () => {
     expect(new Set(rows.map(r => r.id)).size).toBe(rows.length);
   });
   it("ogni controllo del database ha la sua spiegazione", () => {
-    const sql = readFileSync("supabase/migrations/20261224100000_poteri_master.sql", "utf8");
+    const sql = readFileSync("supabase/migrations/20261224100500_poteri_master.sql", "utf8");
     const body = sql.slice(sql.indexOf("function public.master_checks()"), sql.indexOf("function public.athlete_studio_sync"));
     const kinds = [...body.matchAll(/return query select '([a-z_]+)'::text/g)].map(m => m[1]);
     expect(kinds.length).toBeGreaterThan(12);
