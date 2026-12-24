@@ -1,0 +1,129 @@
+/* Diario report (Nave 24/12): foglio di inserimento con comandi fermi, valori al centro, campi per tipo di dato;
+   settimanale più compatto; schermata del coach per creare e modificare i campi. */
+
+/* ------------------------------------------------------------------ Campi per tipo di dato (ovunque) */
+.scale-pick { display: grid; gap: 0.5rem; }
+.scale-avg { margin: 0; color: var(--text-2); }
+.scale-avg strong { font-size: 1.4rem; font-weight: 700; color: var(--text); }
+.scale-keys { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 0.4rem; outline: none; }
+.scale-keys button, .choice-pick button {
+  min-height: 52px; padding: 0 0.5rem; border: 0; border-radius: 14px; background: var(--surface); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border); font: 600 1.1rem var(--font); font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.1s; touch-action: manipulation;
+}
+.scale-keys button:active, .choice-pick button:active { transform: scale(0.96); }
+.scale-keys button[aria-checked="true"], .choice-pick button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+:is(.scale-keys, .choice-pick) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.scale-keys, .choice-pick) button:disabled { cursor: default; opacity: 0.75; }
+.scale-pick.invalid .scale-keys button, .choice-pick[aria-invalid] button { box-shadow: inset 0 0 0 1px var(--danger); }
+.choice-pick { display: grid; gap: 0.4rem; outline: none; }
+.choice-pick.short { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.choice-pick button { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 1rem; text-align: left; font-size: 1rem; line-height: 1.25; }
+.choice-pick.short button { justify-content: center; text-align: center; padding-inline: 0.4rem; }
+.choice-pick p { margin: 0; }
+.num-value { display: inline-flex; align-items: baseline; justify-content: center; gap: 0.35rem; min-width: 0; }
+.num-field.clock .input { max-width: 9rem; text-align: center; }
+
+/* ------------------------------------------------------------------ Foglio di una voce */
+.day-field-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.day-field-sheet .flow-pane, .day-field-sheet .qfield { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+@media (max-width: 375px) { .day-field-sheet .num-field.num-field { padding-inline: 0.6rem; gap: 0.25rem; } }
+.flow-step.v3 { gap: 0; }
+.flow-step.v3 .flow-count { justify-self: center; font-size: 0.85rem; }
+.flow-step.v3 .flow-dots button { height: 28px; padding: 12px 0; }
+.day-field-sheet .flow-pane { align-content: center; gap: 0.75rem; }
+/* Stessa altezza per tutte le voci: i pulsanti sotto restano fermi mentre si va avanti. */
+.day-field-sheet.in-flow .flow-pane { min-height: 13rem; }
+.field-hint { margin: 0; text-align: center; font-size: 0.92rem; line-height: 1.4; text-wrap: balance; }
+.field-foot { display: block; text-align: center; font-size: 0.9rem; line-height: 1.4; text-wrap: balance; }
+.day-field-sheet .qfield { gap: 0.75rem; }
+.day-field-sheet .qfield .error { text-align: center; }
+.day-field-sheet .num-field { min-height: 104px; justify-content: center; gap: 0.5rem; }
+.day-field-sheet .num-field.stepper { justify-content: space-between; }
+.day-field-sheet .num-field .num-value { flex: 1; }
+/* Il numero e la sua unità stanno insieme al centro: la larghezza segue le cifre scritte. */
+.day-field-sheet .num-field .num-value input.input.num { flex: none; width: auto; min-width: 0; max-width: 100%; margin: 0; padding: 0; text-align: right; font-size: 2.5rem; field-sizing: content; }
+.day-field-sheet .num-field.duration .num-value input.input.num { width: 1.5em; font-size: 2.3rem; }
+.day-field-sheet .num-field.num-field .num-value .unit.unit { margin: 0; }
+.day-field-sheet .num-field.duration.duration .num-value .unit.unit:not(:last-child) { margin-right: 0.35rem; }
+.day-field-sheet .num-field.clock input.input.num { flex: none; width: 100%; max-width: 14rem; min-height: 72px; margin: 0 auto; text-align: center; font-size: 2.5rem; }
+.day-field-sheet .num-field.clock input::-webkit-date-and-time-value { text-align: center; }
+@supports not (field-sizing: content) { .day-field-sheet .num-field:not(.duration) .num-value input.input.num { width: 4.4ch; text-align: center; } }
+.day-field-sheet textarea { min-height: 7rem; resize: none; }
+.field-actions { display: grid; gap: 0.25rem; margin-bottom: -1rem; }
+/* Con la tastiera aperta lo spazio è poco: il campo si stringe e i pulsanti restano in vista. */
+.kb-open .day-field-sheet .flow-pane.flow-pane { min-height: 0; }
+.field-actions-main { display: flex; gap: 0.5rem; }
+.field-actions-main .btn { flex: 1; min-height: 56px; }
+.field-actions-main .flow-back { flex: none; width: 56px; padding: 0; }
+.field-actions-main .flow-back:disabled { opacity: 0.35; }
+.field-actions-more { display: flex; justify-content: center; min-height: 48px; }
+.field-actions-more .btn.link { min-height: 48px; }
+
+/* ------------------------------------------------------------------ Elenco del giorno */
+.day-field-add { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+:root[data-theme="dark"] .day-field-add { color: var(--text); background: rgb(255 255 255 / 0.12); }
+
+/* ------------------------------------------------------------------ Settimanale */
+.wk-counts { margin: 0; font-weight: 600; font-size: 1.05rem; }
+.shell.athlete .wk-group { padding-bottom: 0.6rem; }
+.wk-group .wk-field-actions .btn.link { font-size: 0.9rem; }
+.wk-field .sum-head { align-items: center; }
+.wk-field .sum-head > div { min-width: 0; }
+.wk-field .sum-value { flex: none; white-space: nowrap; }
+.wk-field .num-field .num-value .input { max-width: 7.5rem; text-align: center; }
+.wk-field .num-field.duration .num-value .input { max-width: 4.2rem; }
+
+/* ------------------------------------------------------------------ Coach: «Cosa chiedere nei report» */
+.cb-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cb-bar .btn { min-height: 44px; }
+.cb-open { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.cb-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cb-open > svg { flex: none; color: var(--text-2); }
+@media (hover: hover) { .cb-open:hover .cb-label > span { text-decoration: underline; text-underline-offset: 3px; } }
+.checkin-builder .cb-tools .icon-btn { width: 44px; height: 44px; min-height: 44px; }
+.cb-star { color: var(--danger); font-weight: 600; }
+.cb-fixed { font-size: 0.78rem; color: var(--text-2); }
+.cb-old .cb-label { color: var(--text-2); }
+.cb-save { position: sticky; bottom: -1.5rem; z-index: 2; margin: 0 -1.25rem -1.5rem; padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 0.75rem; background: linear-gradient(to bottom, transparent, var(--bg) 1rem); }
+.cb-save .btn { flex: 1; min-height: 52px; }
+.kb-open .cb-save { position: static; }
+@media (max-width: 720px) { .checkin-builder .cb-req, .checkin-builder .cb-remove { display: none; } }
+@media (min-width: 1200px) { .cb-save .btn { flex: 0 0 auto; min-width: 16rem; } }
+
+.cq-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-bottom: 1rem; }
+.cq-form .field { gap: 0.4rem; margin: 0; min-width: 0; }
+.cq-form .chips { flex-wrap: wrap; overflow: visible; }
+.cb-tools .icon-btn[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
+.cq-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.5rem; }
+.cq-kinds button { display: grid; gap: 2px; align-content: center; min-height: 60px; padding: 0.55rem 0.8rem; border: 0; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cq-kinds button strong { font-size: 0.95rem; font-weight: 600; }
+.cq-kinds button small { font-size: 0.76rem; line-height: 1.3; color: var(--text-2); }
+.cq-kinds button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+:root[data-theme="dark"] .cq-kinds button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+.cq-kinds button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cq-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.cq-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.cq-options li { display: flex; align-items: center; gap: 0.4rem; }
+.cq-options .input { flex: 1; min-width: 0; }
+.cq-options .icon-btn { width: 44px; height: 44px; }
+.cq-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 48px; }
+.cq-switch span { display: grid; }
+.cq-switch small { color: var(--text-2); font-size: 0.8rem; }
+.cq-preview { display: grid; gap: 0.6rem; padding: 0.9rem 1rem 1rem; border-radius: 18px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.cq-preview h4 { margin: 0; font-size: 1rem; text-align: center; }
+.cq-preview > .eyebrow { justify-self: start; }
+.cq-foot { display: grid; gap: 0.25rem; }
+.cq-foot .btn { min-height: 48px; }
+.cq-foot .btn[type="submit"] { min-height: 52px; }
+.checkin-builder .notice, .cq-form .notice { margin: 0; }
+.cv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.cv-list > li { display: grid; gap: 0.35rem; padding: 0.85rem 1rem; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card, 0 1px 2px rgb(0 0 0 / 0.06)); }
+.cv-list ul { margin: 0; padding-left: 1.1rem; font-size: 0.92rem; line-height: 1.5; }
+.cv-list .btn { justify-self: start; min-height: 44px; }
+.cv-when { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.75rem; }
+
+/* ------------------------------------------------------------------ Report del coach: scelte e voci non più chieste */
+.report-table .rn-choice { white-space: normal; font-size: 0.82rem; line-height: 1.3; }
+.cq-form .input { width: 100%; min-width: 0; }
+.cq-options .input { width: auto; }

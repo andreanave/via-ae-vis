@@ -39,15 +39,19 @@ export const GROUP_LABELS = { sleep: "Sonno", body: "Corpo", gut: "Intestino", d
 
 export const FIELD_BY_KEY = Object.fromEntries(CHECKIN_FIELDS.map(f => [f.key, f]));
 
-// Campi creati dal coach (Nave 13/12): nome, tipo e momenti li sceglie lui. Stanno nella configurazione dell'atleta
-// (config.custom) con una chiave propria "c_…", e si aggiungono al catalogo appena la configurazione è letta.
+// Campi creati dal coach (Nave 13/12, ampliati il 24/12): nome, tipo, aiuto e momenti li sceglie lui. Stanno nella
+// configurazione dell'atleta (config.custom) con una chiave propria "c_…", e si aggiungono al catalogo appena la
+// configurazione è letta. Un campo tolto non si cancella: resta con `archived` (la data), non si chiede più ma le
+// risposte già date continuano a vedersi con il loro nome e il loro tipo.
 export const CUSTOM_KINDS = {
-  text: { label: "Note libere" },
-  number: { label: "Numero" },
-  duration: { label: "Ore e minuti" },
-  days: { label: "Giorni" },
-  scale: { label: "Da 1 a 10" },
-  yesno: { label: "Sì o no" },
+  text: { label: "Note libere", hint: "L'atleta scrive quello che vuole" },
+  number: { label: "Numero", hint: "Con l'unità che scegli" },
+  scale: { label: "Scala", hint: "Da 1 a 5 o da 1 a 10" },
+  yesno: { label: "Sì o no", hint: "Un tocco" },
+  choice: { label: "Scelta", hint: "Tra risposte scritte da te" },
+  duration: { label: "Durata", hint: "Ore e minuti" },
+  time: { label: "Orario", hint: "A che ora" },
+  days: { label: "Giorni", hint: "Quanti giorni nella settimana" },
 };
 // In quali giorni il coach chiede la sua domanda (Nave 20/12).
 export const DAY_KINDS = { all: "Ogni giorno", training: "Solo giorni di allenamento", rest: "Solo giorni di riposo" };
@@ -57,27 +61,82 @@ export const askedOn = (field, training) => {
   if (days === "all" || training === null || training === undefined) return true;
   return days === "training" ? training : !training;
 };
-export const customKey = () => `c_${Math.random().toString(36).slice(2, 9)}`;
+export const customKey = () => `c_${Math.random().toString(36).slice(2, 9).padEnd(4, "0")}`;
 export function customToField(c) {
-  const base = { key: c.key, label: (c.label || "Domanda").slice(0, 80), group: "custom", custom: true, kind: c.kind, days: DAY_KINDS[c.days] ? c.days : "all", moments: c.moments?.length ? c.moments : ["evening", "weekly"] };
+  const base = { key: c.key, label: (c.label || "Domanda").slice(0, 80), hint: c.hint || undefined, group: "custom", custom: true, kind: c.kind,
+    archived: c.archived || undefined, days: DAY_KINDS[c.days] ? c.days : "all", moments: c.archived ? [] : c.moments?.length ? c.moments : ["evening", "weekly"] };
   switch (c.kind) {
-    case "number": return { ...base, type: "number", unit: c.unit || "", step: 0.1, min: 0, max: 100000, agg: "avg" };
-    case "duration": return { ...base, type: "number", format: "duration", unit: "h", step: 0.25, min: 0, max: 24, agg: "avg" };
+    // bump: di quanto si muovono i pulsanti − e +; round: precisione delle medie.
+    case "number": return { ...base, type: "number", unit: c.unit || "", step: c.decimals === false ? 1 : 0.1, bump: c.decimals ? 0.1 : 1, round: 0.1, min: 0, max: 100000, agg: c.agg === "sum" ? "sum" : "avg" };
+    case "duration": return { ...base, type: "number", format: "duration", unit: "h", step: 0.25, min: 0, max: 24, agg: c.agg === "sum" ? "sum" : "avg" };
+    // Orario: ore decimali (23,5 = 23:30), così passa da medie, correzioni e grafici come gli altri numeri.
+    case "time": return { ...base, type: "number", format: "clock", step: 0.01, min: 0, max: 23.99, agg: "clock" };
     case "days": return { ...base, type: "number", unit: "giorni", step: 1, min: 0, max: 31, agg: "sum" };
-    case "scale": return { ...base, type: "scale", min: 1, max: 10, lowLabel: c.low || "Poco", highLabel: c.high || "Molto", agg: "avg" };
+    case "scale": return { ...base, type: "scale", min: 1, max: c.max === 5 ? 5 : 10, lowLabel: c.low || "Poco", highLabel: c.high || "Molto", agg: "avg" };
     case "yesno": return { ...base, type: "choice", options: { yes: "Sì", no: "No" }, agg: "none" };
+    // Una risposta tolta (off) non si propone più, ma il suo nome serve a leggere i giorni passati.
+    case "choice": return { ...base, type: "choice", options: Object.fromEntries((c.options || []).map(o => [o.k, o.label])), offered: (c.options || []).filter(o => !o.off).map(o => o.k), agg: "none" };
     default: return { ...base, type: "text", agg: "none" };
   }
 }
-const cleanCustom = list => (Array.isArray(list) ? list : [])
+const text = (v, max) => String(v ?? "").trim().slice(0, max);
+const cleanOptions = list => (Array.isArray(list) ? list : []).filter(o => o && /^o\d{1,3}$/.test(o.k) && text(o.label, 40)).slice(0, 40)
+  .map(o => ({ k: o.k, label: text(o.label, 40), ...(o.off ? { off: true } : {}) }));
+export const cleanCustom = list => (Array.isArray(list) ? list : [])
   .filter(c => c && /^c_[a-z0-9]{3,12}$/.test(c.key) && CUSTOM_KINDS[c.kind])
-  .map(c => ({ key: c.key, label: String(c.label || "").trim().slice(0, 80) || "Domanda", kind: c.kind, unit: c.kind === "number" ? String(c.unit || "").slice(0, 16) : undefined,
-    days: DAY_KINDS[c.days] && c.days !== "all" ? c.days : undefined,
-    moments: ["morning", "evening", "weekly"].filter(m => (c.moments || []).includes(m)) }));
+  .map(c => {
+    const out = { key: c.key, label: text(c.label, 80) || "Domanda", kind: c.kind, unit: c.kind === "number" ? String(c.unit || "").slice(0, 16) : undefined,
+      days: DAY_KINDS[c.days] && c.days !== "all" ? c.days : undefined,
+      moments: ["morning", "evening", "weekly"].filter(m => (c.moments || []).includes(m)) };
+    if (text(c.hint, 160)) out.hint = text(c.hint, 160);
+    if (c.kind === "number" && typeof c.decimals === "boolean") out.decimals = c.decimals;
+    if (["number", "duration"].includes(c.kind) && c.agg === "sum") out.agg = "sum";
+    if (c.kind === "scale") {
+      if (c.max === 5) out.max = 5;
+      if (text(c.low, 24)) out.low = text(c.low, 24);
+      if (text(c.high, 24)) out.high = text(c.high, 24);
+    }
+    if (c.kind === "choice") out.options = cleanOptions(c.options);
+    if (c.archived) out.archived = String(c.archived).slice(0, 10);
+    return out;
+  });
 export function registerCustom(list) {
   for (const c of cleanCustom(list)) FIELD_BY_KEY[c.key] = customToField(c);
 }
 
+// Voci dell'app adattate a un atleta (Nave 24/12: «modificare i campi presenti su un atleta»): nome, aiuto, estremi della
+// scala e giorni. Il tipo resta quello, così i dati già raccolti si leggono sempre allo stesso modo.
+const BASE_FIELDS = Object.fromEntries(CHECKIN_FIELDS.map(f => [f.key, f]));
+export const baseField = key => BASE_FIELDS[key];
+const cleanOverrides = raw => {
+  const out = {};
+  for (const [key, o] of Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {})) {
+    const f = BASE_FIELDS[key];
+    if (!f || !o || typeof o !== "object") continue;
+    const own = {};
+    if (text(o.label, 80) && text(o.label, 80) !== f.label) own.label = text(o.label, 80);
+    if (typeof o.hint === "string" && text(o.hint, 160) !== (f.hint || "")) own.hint = text(o.hint, 160);
+    if (f.type === "scale") {
+      if (text(o.low, 24) && text(o.low, 24) !== f.lowLabel) own.low = text(o.low, 24);
+      if (text(o.high, 24) && text(o.high, 24) !== f.highLabel) own.high = text(o.high, 24);
+    }
+    if (DAY_KINDS[o.days] && o.days !== (f.days || "all")) own.days = o.days;
+    if (Object.keys(own).length) out[key] = own;
+  }
+  return out;
+};
+// Il catalogo è uno solo per tutta l'app: a ogni configurazione letta le voci tornano quelle di base e poi si applicano
+// le modifiche di quell'atleta, così i nomi dati a uno non restano addosso al successivo.
+function applyOverrides(fields) {
+  for (const [key, f] of Object.entries(BASE_FIELDS)) {
+    const o = fields[key];
+    FIELD_BY_KEY[key] = o ? { ...f, ...(o.label && { label: o.label }), ...("hint" in o && { hint: o.hint || undefined }),
+      ...(o.low && { lowLabel: o.low }), ...(o.high && { highLabel: o.high }), ...(o.days && { days: o.days }), changed: true } : f;
+  }
+}
+
+export const MOMENT_TO = { morning: "al mattino", evening: "alla sera", weekly: "al settimanale" };
+export const MOMENT_FROM = { morning: "dal mattino", evening: "dalla sera", weekly: "dal settimanale" };
 export const MOMENT_LABELS = { morning: "Mattino", evening: "Sera", weekly: "Settimanale" };
 
 // Bristol: un valore per ogni evacuazione del giorno (array di tipi), oppure "none" = nessuna evacuazione,
@@ -92,6 +151,18 @@ export const formatDuration = hours => {
   let h = Math.floor(n); let m = Math.round((n - h) * 60);
   if (m === 60) { h += 1; m = 0; }
   return m ? `${h} h ${m} min` : `${h} h`;
+};
+
+// "23:10" da 23,17 ore e ritorno.
+export const formatClock = hours => {
+  const n = Number(hours);
+  if (!Number.isFinite(n)) return "—";
+  const min = ((Math.round(n * 60) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+};
+export const parseClock = t => {
+  const m = String(t || "").match(/^(\d{1,2}):(\d{2})/);
+  return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? Math.round((Number(m[1]) + Number(m[2]) / 60) * 100) / 100 : "";
 };
 
 export const BRISTOL_TYPES = {
@@ -146,8 +217,9 @@ const weeklyGut = config => {
     .map(key => ({ key, required: false, locked: false, auto: true }));
   return [...weekly, ...auto];
 };
-export const normalizeConfig = (config = {}) => (registerCustom(config.custom), {
+export const normalizeConfig = (config = {}) => (registerCustom(config.custom), applyOverrides(cleanOverrides(config.fields)), {
   custom: cleanCustom(config.custom),
+  fields: cleanOverrides(config.fields),
   // Campi del giorno da compilare per forza (Nave 13/12: «tassativamente la mattina» per un atleta).
   requiredDaily: {
     morning: (config.requiredDaily?.morning || []).filter(k => (config.morning || []).includes(k)),

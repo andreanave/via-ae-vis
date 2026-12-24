@@ -1,4 +1,4 @@
-import { BRISTOL_NONE, FIELD_BY_KEY, bristolList, formatDuration } from "./checkinFields.js";
+import { BRISTOL_NONE, FIELD_BY_KEY, bristolList, formatClock, formatDuration } from "./checkinFields.js";
 
 // Date in formato YYYY-MM-DD, calcolate a mezzogiorno per evitare problemi di ora legale.
 const toDate = iso => new Date(`${iso}T12:00:00`);
@@ -84,10 +84,37 @@ export const aggregateField = (key, days, entriesByDay) => {
     return { key, value: null, count: 0, days: sources.length, none: field.type === "bristol" ? sources.length : 0, sources,
       unavailable: key === "workouts_done" && entriesByDay?.[WORKOUTS_FAILED] ? true : undefined };
   }
+  // Orari: media "in tondo", così 23:30 e 0:30 fanno mezzanotte e non mezzogiorno.
+  if (field.agg === "clock") {
+    const [x, y] = numbers.reduce(([a, b], h) => [a + Math.cos((h / 12) * Math.PI), b + Math.sin((h / 12) * Math.PI)], [0, 0]);
+    const raw = (((Math.atan2(y, x) / Math.PI) * 12) + 24) % 24;
+    return { key, value: round(raw, 0.01), raw, count: numbers.length, days: sources.length, sources };
+  }
   const total = numbers.reduce((a, b) => a + b, 0);
   const raw = field.agg === "sum" ? total : total / numbers.length;
-  return { key, value: round(raw, field.step ?? (field.type === "scale" ? 0.1 : 1)), raw, count: numbers.length, days: sources.length, sources };
+  return { key, value: round(raw, field.round ?? field.step ?? (field.type === "scale" ? 0.1 : 1)), raw, count: numbers.length, days: sources.length, sources };
 };
+
+// Risposte a scelta (sì o no, elenco del coach) date nei giorni: quante volte ognuna, dalla più frequente a parità
+// d'ordine del campo. [{ k, label, n }]
+export const choiceCounts = (key, days, entriesByDay) => {
+  const field = FIELD_BY_KEY[key];
+  if (field?.type !== "choice") return [];
+  const n = {};
+  for (const d of days) { const c = dailyValue(entriesByDay[d], key); if (c) n[c.v] = (n[c.v] || 0) + 1; }
+  const order = Object.keys(field.options || {});
+  return Object.keys(n).sort((a, b) => n[b] - n[a] || order.indexOf(a) - order.indexOf(b)).map(k => ({ k, label: field.options?.[k] || k, n: n[k] }));
+};
+export const choiceText = counts => counts.map(c => `${c.label} ${c.n}`).join(" · ");
+
+// Come si legge una scelta in una settimana: quante volte nei giorni, altrimenti la risposta data nel settimanale.
+export const choiceWeek = (key, days, entriesByDay, answer) => choiceText(choiceCounts(key, days, entriesByDay))
+  || (isPresent(answer) ? FIELD_BY_KEY[key]?.options?.[answer] || String(answer) : "");
+
+// Settimanale di una settimana. Se il coach ha cambiato il giorno del resoconto, quelli già inviati finiscono in un altro
+// giorno: vale quello che cade dentro la settimana, così non spariscono dal report.
+export const weeklyFor = (weeklies, end) => weeklies.find(w => w.week_end === end)
+  || weeklies.filter(w => w.week_end < end && w.week_end > addDays(end, -7)).sort((a, b) => (a.week_end < b.week_end ? 1 : -1))[0];
 
 // Valore usato nel resoconto: la correzione dell'atleta se c'è, altrimenti quello calcolato.
 export const resolveWeeklyValue = (aggregate, override) => {
@@ -106,6 +133,8 @@ export const missingRequired = (weeklyConfig, resolvedByKey, answers = {}) =>
     .filter(w => w.required)
     .filter(w => {
       const field = FIELD_BY_KEY[w.key];
+      // Una scelta già data nei giorni (sì o no…) è già una risposta: nel settimanale si vede il conteggio.
+      if (field?.type === "choice" && resolvedByKey[w.key]?.aggregate?.count) return false;
       if (field?.type === "text" || field?.type === "choice") return !isPresent((answers[w.key] ?? "").toString().trim());
       return !isPresent(resolvedByKey[w.key]?.value);
     })
@@ -153,6 +182,7 @@ export const groupEntries = rows => {
 export const formatNumber = (value, field) => {
   if (value === null || value === undefined || value === "") return "—";
   if (field?.format === "duration") return formatDuration(value);
+  if (field?.format === "clock") return formatClock(value);
   if (field?.type === "bristol" && (Array.isArray(value) || value === BRISTOL_NONE)) {
     const list = bristolList(value);
     return list.length ? list.join(" · ") : "Nessuna";
@@ -160,6 +190,6 @@ export const formatNumber = (value, field) => {
   if (field?.type === "choice") return field.options?.[value] || String(value);
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
-  const decimals = field?.type === "scale" ? 1 : field?.step && field.step < 1 ? 1 : 0;
+  const decimals = field?.type === "scale" ? 1 : (field?.round ?? field?.step ?? 1) < 1 ? 1 : 0;
   return n.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: decimals, useGrouping: "always" });
 };

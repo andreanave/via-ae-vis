@@ -58,6 +58,7 @@ import "./styles/seduta-2212.css";
 // Base comune del 23/12: finestre, campi, date e orari, menu. Prima della console da computer.
 import "./styles/base-2312.css";
 import "./styles/notifiche-2412.css";
+import "./styles/diario-2412.css";
 // Console del coach e del master per computer e tablet (21/12): da tenere per ultimo.
 import "./styles/desk.css";
 import "./styles/desk-2312.css";

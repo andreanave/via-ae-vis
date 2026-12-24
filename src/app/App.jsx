@@ -20,7 +20,6 @@ import AthleteHome from "../features/onboarding/AthleteHome.jsx";
 const IntakePage = lazy(() => import("../features/onboarding/IntakePage.jsx"));
 const FeesPage = lazy(() => import("../features/fees/FeesPage.jsx"));
 const MasterConsole = lazy(() => import("../features/master/MasterConsole.jsx"));
-import DailyCheckin from "../features/checkin/DailyCheckin.jsx";
 const WeeklyCheckin = lazy(() => import("../features/checkin/WeeklyCheckin.jsx"));
 const CatalogPage = lazy(() => import("../features/nutrition/CatalogPage.jsx"));
 import TrainingHome from "../features/training/TrainingHome.jsx";
@@ -89,7 +88,8 @@ function Routed() {
       <Route path="/invito/:token" element={<InvitePage />} />
       <Route element={<AppShell />}>
         <Route index element={<Home />} />
-        <Route path="/checkin/:moment" element={<DailyCheckin />} />
+        {/* Indirizzo dei vecchi check-in: oggi si compila dal Report. */}
+        <Route path="/checkin/:moment" element={<Navigate to="/report" replace />} />
         <Route path="/settimanale" element={<WeeklyCheckin />} />
         <Route path="/catalogo" element={<CatalogPage />} />
         <Route path="/allenamento" element={<TrainingHome />} />

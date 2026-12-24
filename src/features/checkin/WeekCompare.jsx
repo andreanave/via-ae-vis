@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { addDays, formatNumber, groupEntries, weekDays, weekEndFor } from "../../lib/checkinMath.js";
+import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { compareWeeks, diffLabel } from "../../lib/weekCompare.js";
 import { loadEntries } from "./checkinApi.js";
@@ -29,7 +30,7 @@ export default function WeekCompare({ athleteId, config }) {
     return () => { active = false; };
   }, [athleteId, ends, currentEnd]);
 
-  const result = useMemo(() => (data ? compareWeeks({ keys: config.weekly.map(w => w.key), byDay: data.byDay, weeklies: data.weeklies, a, b }) : null), [data, config, a, b]);
+  const result = useMemo(() => (data ? compareWeeks({ keys: [...new Set([...config.weekly.map(w => w.key), ...[...config.morning, ...config.evening].filter(k => FIELD_BY_KEY[k]?.type === "choice")])], byDay: data.byDay, weeklies: data.weeklies, a, b }) : null), [data, config, a, b]);
   const confirmed = end => data?.weeklies.some(w => w.week_end === end && w.status === "confirmed");
   const label = end => `${end === currentEnd ? "Questa settimana" : range(end)}${confirmed(end) ? " ✓" : ""}`;
   const statusText = s => (s === "confirmed" ? "Inviato" : s ? "Bozza" : "—");
