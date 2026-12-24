@@ -2,7 +2,7 @@
 // Ogni variazione è una sostituzione nel diario del pasto (stessi conti di sempre): stesso alimento con altri grammi
 // (by: "quantita"), 0 g se non mangiato (skipped), oppure un altro alimento. Il riassunto del giorno per il coach
 // sta in una riga del diario a parte (DAY_KEY), solo come nota: non è un pasto e non entra in nessun conteggio.
-import { composedOf, effectiveMeal, partKey, sameFood, swapQty, swapsOf } from "./dayPlan.js";
+import { composedMacros, composedNames, composedOf, effectiveMeal, partKey, sameFood, swapQty, swapsOf } from "./dayPlan.js";
 import { formatQty } from "./fiber/planDay.js";
 import { macroDelta, noSwap, portion, swapGrams } from "./substitution.js";
 import { freeTextGroup, fruitBase, groupTitle, textOf } from "./mealChecklist.js";
@@ -107,14 +107,36 @@ export const changeText = sw => (sw.skipped ? `senza ${sw.name} (${swapQty(sw)})
   : `${sw.name} ${sw.grams} g al posto di ${sw.replaces?.name} ${swapQty(sw)}`);
 export const signedKcal = v => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v)} kcal`;
 
+// Un pasto sostituito per intero (fuori piano o composto dall'atleta, Nave 24/12): i piatti scelti al posto di tutto
+// quello che il piano prevede. I «non mangiato» segnati a parte sui singoli alimenti non contano due volte.
+export function replacedMeal(meal, choices) {
+  const composed = composedOf(choices);
+  if (!composed) return null;
+  const now = composedMacros(composed), plan = meal?.printed || composed.offPlan?.planned;
+  const diff = k => Math.round(now[k] - (Number(plan?.[k]) || 0));
+  const known = Boolean(Number(plan?.kcal));
+  return { names: composedNames(composed), offPlan: Boolean(composed.offPlan), macros: now,
+    delta: known ? { kcal: diff("kcal"), carbs_g: diff("carbs"), protein_g: diff("protein"), fat_g: diff("fat") } : null };
+}
+// Differenza di tutta la giornata: alimenti cambiati uno per uno più pasti sostituiti per intero.
+export function dayDelta(meals) {
+  const out = changesDelta(meals.flatMap(m => m.swaps));
+  for (const { replaced } of meals) {
+    if (!replaced) continue;
+    if (!replaced.delta) out.missing++;
+    else for (const k of MACROS) out[k] += replaced.delta[k];
+  }
+  return out;
+}
+
 // Riassunto per il coach nella nota del giorno; la nota scritta dall'atleta sta sotto e resta sua.
 export const SUMMARY_PREFIX = "Rispetto al piano:";
 export function daySummary(meals) {
-  const varied = meals.filter(m => m.swaps.length);
+  const varied = meals.filter(m => m.swaps.length || m.replaced);
   if (!varied.length) return "";
-  const d = changesDelta(varied.flatMap(m => m.swaps));
+  const d = dayDelta(varied);
   const kcal = `${signedKcal(d.kcal)}${d.missing ? " (senza gli alimenti di cui non ho i valori)" : ""}`;
-  const text = `${SUMMARY_PREFIX} ${kcal}. ${varied.map(m => `${m.name}: ${m.swaps.map(changeText).join(", ")}`).join("; ")}`;
+  const text = `${SUMMARY_PREFIX} ${kcal}. ${varied.map(m => `${m.name}: ${m.replaced ? `${m.replaced.names.join(", ")} al posto del pasto del piano` : m.swaps.map(changeText).join(", ")}`).join("; ")}`;
   return text.length > 640 ? `${text.slice(0, 639)}…` : text;
 }
 export const ownNote = note => String(note || "").split("\n").filter(l => !l.startsWith(SUMMARY_PREFIX)).join("\n").trim();
@@ -123,12 +145,13 @@ export const dayNote = (own, summary) => [String(own || "").trim(), summary].fil
 // Le variazioni già registrate nella giornata, per la riga in Nutrizione.
 export const daySwaps = (content, meals = [], logs = []) => meals.map(meal => {
   const log = logs.find(l => l.kind === "meal" && l.item_key === meal.key);
-  if (!log || log.status === "skipped" || composedOf(log.choices)) return { name: meal.name, swaps: [] };
-  return { name: meal.name, swaps: swapsOf(effectiveMeal(content, meal, log.choices), log.choices) };
+  if (!log || log.status === "skipped") return { name: meal.name, swaps: [], replaced: null };
+  const replaced = replacedMeal(meal, log.choices);
+  return { name: meal.name, replaced, swaps: replaced ? [] : swapsOf(effectiveMeal(content, meal, log.choices), log.choices) };
 });
 export function dayChanges(content, meals = [], logs = []) {
-  const swaps = daySwaps(content, meals, logs).flatMap(m => m.swaps);
-  return { count: swaps.length, delta: changesDelta(swaps), note: ownNote(logs.find(l => l.item_key === DAY_KEY)?.note) };
+  const varied = daySwaps(content, meals, logs);
+  return { count: varied.reduce((n, m) => n + m.swaps.length, 0), replaced: varied.filter(m => m.replaced).map(m => m.name), delta: dayDelta(varied), note: ownNote(logs.find(l => l.item_key === DAY_KEY)?.note) };
 }
 
 // Il riassunto del giorno quando un pasto cambia da un'altra parte (rimesso come da piano, saltato, mangiato altro).
@@ -139,6 +162,11 @@ export function refreshedNote(content, meals, logs) {
   const next = dayNote(ownNote(row.note), daySummary(daySwaps(content, meals, logs)));
   return next === row.note ? null : next;
 }
+
+// «Cena sostituita · 5 alimenti cambiati», per la riga in Nutrizione.
+export const changesLabel = ({ count = 0, replaced = [] }) => [
+  replaced.length === 1 ? `${replaced[0]}: altro al posto del piano` : replaced.length ? `${replaced.length} pasti sostituiti` : "",
+  count ? `${count} ${count === 1 ? "alimento cambiato" : "alimenti cambiati"}` : ""].filter(Boolean).join(" · ");
 
 // «Metà»: arrotondata come si pesa in cucina.
 export const halfOf = grams => Math.max(1, grams < 40 ? Math.round(grams / 2) : Math.round(grams / 10) * 5);

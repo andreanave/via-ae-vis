@@ -1,6 +1,6 @@
 import { ChevronRight, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { CONFIDENCE_LABEL } from "../../lib/offPlan.js";
-import { signedKcal } from "../../lib/dayVariations.js";
+import { changesLabel, signedKcal } from "../../lib/dayVariations.js";
 
 // Pasti extra di oggi (Nave 13/12): fuori dai pasti del piano, sommati ai valori del giorno.
 // Si correggono toccandoli e si tolgono con il cestino (i totali si ricalcolano senza doppioni).
@@ -31,7 +31,7 @@ export default function ExtraMeals({ extras, disabled, onAdd, onOpen, onRemove, 
         <button type="button" className="hf-row extra-add" onClick={onVary}>
           <span className="hf-head-icon" aria-hidden="true"><SlidersHorizontal size={16} strokeWidth={2} /></span>
           <span className="hf-row-text"><strong>Variazioni di oggi</strong>
-            <small className="muted">{changes?.count ? <>{changes.count} {changes.count === 1 ? "alimento cambiato" : "alimenti cambiati"} · <span className="num">{signedKcal(changes.delta.kcal)}</span></>
+            <small className="muted">{changes?.count || changes?.replaced?.length ? <>{changesLabel(changes)} · <span className="num">{signedKcal(changes.delta.kcal)}</span></>
               : "Riduci, togli o sostituisci gli alimenti solo per oggi"}</small></span>
           <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
         </button>

@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { typicalValues } from "../src/lib/foodTypical.js";
 import { mealMacros } from "../src/lib/substitution.js";
-import { DAY_KEY, SUMMARY_PREFIX, changesDelta, dayChanges, dayNote, daySummary, daySwaps, foodChange, halfOf, kcalText, mealFoods, ownNote, refreshedNote, withChanges } from "../src/lib/dayVariations.js";
-import { buildDay } from "../src/lib/dayPlan.js";
+import { DAY_KEY, SUMMARY_PREFIX, changesDelta, changesLabel, dayChanges, dayNote, daySummary, daySwaps, foodChange, halfOf, kcalText, mealFoods, ownNote, refreshedNote, withChanges } from "../src/lib/dayVariations.js";
+import { buildDay, eatenTotals } from "../src/lib/dayPlan.js";
 import { mealVariations, mealsToReport } from "../src/lib/mealVariations.js";
 import { habitChoices } from "../src/lib/kitchen/planDays.js";
 import { aliasOf } from "../src/lib/foodMatch.js";
@@ -118,5 +118,27 @@ describe("correzioni della sera del 24/12", () => {
     const sw = foodChange(f, { skipped: true }, { food: { name: "Grissini" }, per100 });
     expect(mealMacros(printed, [sw])).toMatchObject({ kcal: 107, carbs: 25 });
     expect(changesDelta([sw]).kcal).toBe(-187);
+  });
+});
+
+describe("un piatto al posto del pasto (Nave 24/12, la lasagna a cena)", () => {
+  const composto = { items: [{ name: "Lasagna", grams: 300, per100: { kcal: 160, carbs_g: 15, protein_g: 8, fat_g: 7 } }, { name: "Antipasto", grams: null, total: { kcal: 200, carbs: 2, protein: 20, fat: 12 } }], offPlan: { mode: "replace" } };
+  const gone = foodChange(food("g2~1"), { skipped: true }, oil);
+  const row = choices => ({ kind: "meal", day: "2026-12-24", item_key: "p", item_name: "Pranzo", status: "done", choices, note: "" });
+  const only = row({ "@composto": composto }), both = row({ "@composto": composto, "g2~1": { custom: gone } });
+
+  it("vale il piatto, non il piatto più il piano, anche con alimenti segnati «non mangiato»", () => {
+    for (const log of [only, both]) {
+      const items = buildDay({ content, date: new Date("2026-12-24T14:00:00"), logs: [log] }).items;
+      expect(items.find(i => i.kind === "meal").detail).toBe("Lasagna 300 g, Antipasto");
+      expect(eatenTotals(items)).toMatchObject({ kcal: 680, carbs: 47, protein: 44, fat: 33 });
+      expect(dayChanges(content, [meal], [log])).toMatchObject({ count: 0, replaced: ["Pranzo"], delta: { kcal: -120, missing: 0 } });
+    }
+  });
+
+  it("il riassunto del giorno dice il piatto e la differenza; un pasto saltato non conta", () => {
+    expect(daySummary(daySwaps(content, [meal], [both]))).toBe(`${SUMMARY_PREFIX} −120 kcal. Pranzo: Lasagna 300 g, Antipasto al posto del pasto del piano`);
+    expect(dayChanges(content, [meal], [{ ...only, status: "skipped" }])).toMatchObject({ count: 0, replaced: [] });
+    expect(changesLabel({ count: 2, replaced: ["Cena"] })).toBe("Cena: altro al posto del piano · 2 alimenti cambiati");
   });
 });

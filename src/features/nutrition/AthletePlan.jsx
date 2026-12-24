@@ -17,7 +17,7 @@ import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, dayOnlyTimes, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withParts } from "../../lib/dayPlan.js";
+import { buildDay, composedOf, dayOnlyTimes, eatenTotals, effectiveMeal, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withParts } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import SupplementShop from "./SupplementShop.jsx";
 import PlanSearch from "./PlanSearch.jsx";
@@ -32,7 +32,7 @@ import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 import OffPlanSheet from "./OffPlanSheet.jsx";
 import ExtraMeals from "./ExtraMeals.jsx";
 import DayVariationSheet from "./DayVariationSheet.jsx";
-import { dayChanges } from "../../lib/dayVariations.js";
+import { changeText, dayChanges, replacedMeal, signedKcal } from "../../lib/dayVariations.js";
 import { newExtraKey } from "../../lib/offPlan.js";
 import { offPlanNote, withEstimateNote } from "../../lib/mealVariations.js";
 import PickerInput from "../../ui/PickerInput.jsx";
@@ -79,11 +79,16 @@ function DayMacros({ values, eaten }) {
 // Un pasto come scheda: orario, nome, alimenti con grammature in colonna, e si apre sulla pagina del pasto.
 // compact: pasto già fatto, solo la riga del titolo. next: il prossimo, con le alternative già nel piano
 // ("oppure") e la frutta o verdura scelta (revisione 6/12).
-function MealCard({ meal, time, to, log, done, next, compact, badge, when, macros = null }) {
-  const alts = meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
+// content: serve quando oggi si fa il pasto dell'altro giorno, che ha altri alimenti.
+function MealCard({ meal: planned, content, time, to, log, done, next, compact, badge, when, macros = null }) {
+  const meal = effectiveMeal(content, planned, log?.choices);
+  // Un piatto al posto del pasto (Nave 24/12): si vede quello, non gli alimenti del piano che non si mangiano più.
+  const composed = log?.status === "skipped" ? null : composedOf(log?.choices);
+  const replaced = composed && replacedMeal(planned, log.choices);
+  const alts = composed ? 0 : meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
   const p = macros || meal.printed;
   // Alimenti tolti, ridotti o sostituiti: la scheda mostra quello che si mangia davvero (Nave 24/12).
-  const swaps = swapsOf(meal, log?.choices);
+  const swaps = composed ? [] : swapsOf(meal, log?.choices);
   const onlyLess = swaps.length > 0 && !log.note && swaps.every(sw => sw.skipped || sameFood(sw));
   const picked = g => log?.choices?.[g.key];
   return (
@@ -94,14 +99,18 @@ function MealCard({ meal, time, to, log, done, next, compact, badge, when, macro
           <div className="plan-meal-title">
             <strong>{meal.name}</strong>
             {next && <span className="badge plan-next">{badge || "Prossimo"}</span>}
-            {log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">{onlyLess ? "Variato" : "Fuori piano"}</span>}
+            {composed ? <span className="badge soft">{replaced.offPlan ? "Fuori piano" : "Il tuo pasto"}</span>
+              : log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">{onlyLess ? "Variato" : "Fuori piano"}</span>}
           </div>
           {done && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
           {log?.status === "skipped" && <span className="badge">Saltato</span>}
           <ChevronRight size={18} strokeWidth={1.5} className="plan-meal-go" aria-hidden="true" />
         </div>
+        {/* Pasto già fatto: resta una riga sola, ma con quello che è cambiato rispetto al piano. */}
+        {compact && (composed || swaps.length > 0) && <p className="plan-meal-done">{composed ? replaced.names.join(", ") : swaps.map(changeText).join(", ").replace(/^./u, x => x.toUpperCase())}</p>}
         <ul className="plan-meal-foods">
-          {meal.groups.map(g => {
+          {composed && composed.items.map((x, i) => <li key={i}><span>{x.name}</span><span className="qty">{x.grams ? `${x.grams} g` : ""}</span></li>)}
+          {!composed && meal.groups.map(g => {
             const sw = picked(g)?.custom;
             if (sw) return <li key={g.key} className="varied"><span>{sw.name}<small>{sw.skipped ? "Tolto oggi" : `${sameFood(sw) ? "Nel piano" : `Al posto di ${sw.replaces?.name}`} ${swapQty(sw)}`}</small></span><span className="qty">{sw.skipped ? "—" : `${sw.grams} g`}</span></li>;
             if (freeTextGroup(g)) {
@@ -121,6 +130,7 @@ function MealCard({ meal, time, to, log, done, next, compact, badge, when, macro
         </ul>
         <div className="plan-meal-foot">
           {p && <span className="num">{p.kcal} kcal · C {p.carbs} · P {p.protein} · G {p.fat}</span>}
+          {composed && <span>Al posto del pasto del piano{replaced.delta ? <span className="num"> · {signedKcal(replaced.delta.kcal)}</span> : null}</span>}
           {when && <span className="plan-when-left">{when}</span>}
           {!next && alts > 0 && <span>{alts} {alts === 1 ? "alternativa" : "alternative"}</span>}
         </div>
@@ -351,7 +361,7 @@ export default function AthletePlan() {
           </label>
           {featuredKey && (
             <ol className="plan-meals meal-now-card">
-              <MealCard meal={nearest.item.meal} macros={nearest.item.macros} time={nearest.item.time} log={logFor(featuredKey)} done={false} next
+              <MealCard meal={nearest.item.meal} content={content} macros={nearest.item.macros} time={nearest.item.time} log={logFor(featuredKey)} done={false} next
                 badge={nearest.when === "now" ? "Adesso" : "Prossimo"}
                 when={nearest.when === "next" ? inLabel(nearest.in) : null} to={mealLink(nearest.item.meal)} />
             </ol>
@@ -391,7 +401,7 @@ export default function AthletePlan() {
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
           {[...day.meals].filter(m => m.key !== featuredKey).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
-            <MealCard key={meal.key} meal={meal} macros={mealItem(meal.key)?.macros} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
+            <MealCard key={meal.key} meal={meal} content={content} macros={mealItem(meal.key)?.macros} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
               next={!featuredKey && meal.key === nextMeal} badge={isToday && toMinutes(mealTime(meal, shownTimes)) <= nowMin ? "Da segnare" : null}
               compact={isToday && isDone(meal) && (featuredKey || meal.key !== nextMeal)}
               to={mealLink(meal)} />
