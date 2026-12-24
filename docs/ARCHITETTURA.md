@@ -121,7 +121,8 @@ a `config.toml` e all'elenco in `functions.yml`.
 ## Sicurezza della pagina
 
 La politica sui contenuti (CSP) la mette `vite.config.js` in `index.html` alla build: un servizio esterno nuovo chiamato dal browser va
-aggiunto lì in `connect-src`, altrimenti viene bloccato (in sviluppo non si nota). `public/_headers` vale solo su Cloudflare Pages.
+aggiunto lì in `connect-src`, altrimenti viene bloccato (in sviluppo non si nota). I lettori dei video delle esecuzioni
+(`src/lib/exerciseVideo.js`: YouTube, Vimeo, Google Drive) stanno in `frame-src`. `public/_headers` vale solo su Cloudflare Pages.
 
 ## Grafica
 

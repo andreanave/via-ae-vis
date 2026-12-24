@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, CalendarCheck, CalendarDays, CalendarCog, Check, Zap, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
+import { ArrowRight, CalendarCheck, CalendarDays, CalendarCog, Check, PlayCircle, Zap, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
@@ -13,6 +13,7 @@ import { clearFrom, clearShift } from "../../lib/dayOverrides.js";
 import { postToCoach } from "../../lib/coachPost.js";
 import { deleteWorkout } from "./trainingApi.js";
 import { useTrainingData } from "./useTrainingData.js";
+import { VideoButton } from "./ExerciseVideo.jsx";
 import SyncNotice from "./SyncNotice.jsx";
 import { ApproachChips, MethodGuideButton, MethodInfoProvider } from "./MethodInfo.jsx";
 import { methodsIn } from "../../lib/trainingMethods.js";
@@ -315,15 +316,22 @@ export default function TrainingHome() {
         <Sheet open onClose={() => setOpenId(null)} title={openSession.name}>
           <div className="stack rc-sheet">
             <ul className="ios-group rc-ex">
-              {(openSession.exercises || []).map(e => (
+              {(openSession.exercises || []).map(e => {
+                const info = (data.catalog || []).find(c => c.id === e.exercise_id);
+                return (
                 <li key={e.id} className="ios-row">
                   <span className="day-field-label">{e.group_label && <span className="num rc-ex-group">{e.group_label} </span>}{e.name}
                     <small>{[!methodsIn(e.load).length && e.load, e.sets && `${e.sets} × ${e.reps || "—"}`, e.rir && `RIR ${e.rir}`, recLabel(e.rest_seconds)].filter(Boolean).join(" · ")}</small>
                     {/* Metodiche toccabili (Nave 10/12): il nome dell'approccio apre la spiegazione. */}
                     <ApproachChips text={[e.load, e.notes].filter(Boolean).join(" + ")} />
                   </span>
+                  {/* Video del coach anche prima di iniziare (Nave 24/12). */}
+                  <VideoButton className="rc-ex-video" url={e.video_url || info?.video_url} name={e.name} instructions={info?.instructions} label={`Guarda il video di ${e.name}`}>
+                    <PlayCircle size={22} strokeWidth={1.6} aria-hidden="true" />
+                  </VideoButton>
                 </li>
-              ))}
+                );
+              })}
             </ul>
             {/* Il pulsante di avvio resta fermo in fondo al foglio (Nave 11/12): niente scorrere fino all'ultimo esercizio. */}
             {!readOnly && <div className="sheet-cta">
