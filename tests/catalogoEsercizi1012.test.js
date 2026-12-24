@@ -31,7 +31,8 @@ describe("catalogo esercizi", () => {
   it("filtri per zona, gruppo, attrezzo e video", () => {
     expect(filterExercises(list, { area: "Core" }).map(e => e.id)).toEqual(["1", "5"]);
     expect(filterExercises(list, { area: "Core", equipment: "Cavi" }).map(e => e.id)).toEqual(["5"]);
-    expect(filterExercises(list, { video: true }).map(e => e.id)).toEqual(["4"]);
+    expect(filterExercises(list, { video: "si" }).map(e => e.id)).toEqual(["4"]);
+    expect(filterExercises(list, { video: "no" }).map(e => e.id)).not.toContain("4");
     expect(filterExercises(list, { group: "Senza gruppo" }).map(e => e.id)).toEqual(["2"]);
   });
   it("ordinati per zona e gruppo, in sezioni", () => {

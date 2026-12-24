@@ -45,13 +45,13 @@ export function searchExercises(list, query) {
   return list.filter(ex => { const h = haystack(ex); return words.every(w => h.includes(w)); });
 }
 
-// Filtri e ordinamento del catalogo: zona, gruppo, attrezzo, solo con video; "gruppo" (sezioni), "nome" o "recenti".
-export function filterExercises(list, { query = "", area = "", group = "", equipment = "", video = false } = {}) {
+// Filtri e ordinamento del catalogo: zona, gruppo, attrezzo, video ("si" o "no"); "gruppo" (sezioni), "nome" o "recenti".
+export function filterExercises(list, { query = "", area = "", group = "", equipment = "", video = "" } = {}) {
   return searchExercises(list, query).filter(ex =>
     (!area || areaOf(ex.muscle_group) === area)
     && (!group || (ex.muscle_group || NO_GROUP) === group)
     && (!equipment || equipmentOf(ex) === equipment)
-    && (!video || Boolean(ex.video_url)));
+    && (!video || (video === "si") === Boolean(ex.video_url)));
 }
 
 const groupRank = g => { const i = AREAS.flatMap(a => a.groups).indexOf(g); return i < 0 ? 99 : i; };

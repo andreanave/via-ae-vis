@@ -27,6 +27,7 @@ import ExercisePicker from "./ExercisePicker.jsx";
 import LimbSettings from "./LimbSettings.jsx";
 import { CarriedNotes, TodayNote } from "./ExerciseNotes.jsx";
 import { usePinnedNotes } from "./usePinnedNotes.js";
+import { VideoButton } from "./ExerciseVideo.jsx";
 import EndCheck, { useVideosSent } from "./EndCheck.jsx";
 import { closingTime, isLate, lateDoneAt, missingItems } from "../../lib/lateWorkout.js";
 import { limbAdvice, limbCheck, repsText } from "../../lib/unilateral.js";
@@ -88,7 +89,7 @@ export default function GymSession() {
   const [pickCatalog, setPickCatalog] = useState([]);
   useEffect(() => {
     if (!isBonus) return;
-    supabase.from("exercises").select("id, name, muscle_group, equipment, bodyweight").order("name")
+    supabase.from("exercises").select("id, name, muscle_group, equipment, bodyweight, instructions, video_url").order("name")
       .then(({ data: rows }) => setPickCatalog(rows || []), () => {});
   }, [isBonus]);
   // Bonus appena iniziato: si apre subito la scelta del primo esercizio.
@@ -468,7 +469,7 @@ export default function GymSession() {
             const prev = prevOf(ex);
             const prog = readOnly ? null : progressionFor(ex, prev);
             const rm = rmMethod(ex);
-            const info = catalog[ex.exercise_id];
+            const info = catalog[ex.exercise_id] || (isBonus && pickCatalog.find(c => c.id === ex.exercise_id)) || null;
             const video = ex.video_url || info?.video_url;
             return (
               <div key={ex.id} className="gym-ex">
@@ -476,10 +477,10 @@ export default function GymSession() {
                   {ex.group_label && <span className="num tag">{ex.group_label}</span>}
                   {/* Vocale 30/11: il video si apre toccando il nome dell'esercizio. */}
                   {/* Il video si apre dal nome o da "Guarda la tecnica": niente seconda icona a fine titolo (Nave 10/12). */}
-                  <h1>{video ? <a className="ex-name-link" href={video} target="_blank" rel="noreferrer">{ex.name}</a> : ex.name}</h1>
+                  <h1>{video ? <VideoButton className="ex-name-link" url={video} name={ex.name} instructions={info?.instructions}>{ex.name}</VideoButton> : ex.name}</h1>
                   {(video || info?.instructions) && (
                     <div className="gym-links">
-                      {video && <a href={video} target="_blank" rel="noreferrer"><PlayCircle size={16} strokeWidth={1.5} aria-hidden="true" />Guarda la tecnica</a>}
+                      {video && <VideoButton className="ex-video-open" url={video} name={ex.name} instructions={info?.instructions}><PlayCircle size={16} strokeWidth={1.5} aria-hidden="true" />Guarda la tecnica</VideoButton>}
                       {info?.instructions && (
                         <button type="button" className="btn link" aria-expanded={Boolean(infoOpen[ex.id])} onClick={() => setInfoOpen({ ...infoOpen, [ex.id]: !infoOpen[ex.id] })}>
                           <Info size={16} strokeWidth={1.5} aria-hidden="true" />{infoOpen[ex.id] ? "Nascondi istruzioni" : "Istruzioni"}

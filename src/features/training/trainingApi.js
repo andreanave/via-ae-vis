@@ -1,4 +1,5 @@
 import { practice } from "../../lib/practice.js";
+import { cleanVideoUrl } from "../../lib/exerciseVideo.js";
 import { supabase } from "../../lib/supabase.js";
 import { createOutbox, newId } from "../../lib/trainingOutbox.js";
 
@@ -66,7 +67,7 @@ export async function saveProgram(program, original) {
     id: e.id, session_id: s.id, position: i, exercise_id: e.exercise_id || null, name: e.name.trim() || "Esercizio",
     group_label: e.group_label?.trim() || null, sets: Number(e.sets) || 1, reps: e.reps || "", load: e.load || "",
     tempo: e.tempo || "", rir: e.rir || "", rest_seconds: e.rest_seconds === "" || e.rest_seconds == null ? null : Number(e.rest_seconds),
-    notes: e.notes || "", film: e.film || "", video_url: e.video_url?.trim() || null, bodyweight: Boolean(e.bodyweight), resistance: Boolean(e.bodyweight && e.resistance),
+    notes: e.notes || "", film: e.film || "", video_url: cleanVideoUrl(e.video_url) || null, bodyweight: Boolean(e.bodyweight), resistance: Boolean(e.bodyweight && e.resistance),
     set_details: e.set_details || [],
     ...(e.warmup_sets != null ? { warmup_sets: Math.min(5, Math.max(0, Number(e.warmup_sets) || 0)) } : {}),
     // Unilaterale (19/12 sera): si manda solo se la riga lo conosce, così prima della migrazione il salvataggio non si rompe.
