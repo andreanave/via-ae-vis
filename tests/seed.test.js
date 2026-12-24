@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 let db;
 const count = async sql => Number((await db.query(sql)).rows[0].n);
 const NOVA = ["franchino@test.it", "giulia.bassi@test.it", "luca.ferri@test.it", "marco.riva@test.it", "sara.lodi@test.it"];
+const STUDIO_NOVA = readFileSync("supabase/migrations/20261224102000_studio_nova.sql", "utf8");
 const SEED = readFileSync("supabase/seed/demo.sql", "utf8");
 
 // Database con le migrazioni e gli account di prova, pronto per il seed.
@@ -69,6 +70,8 @@ const totals = async () => ({
 describe("seed dei dati di prova", () => {
   it("crea atleti, check-in, sedute, chat e agenda", async () => {
     await db.exec(SEED);
+    // Sul database vero la migrazione di Studio Nova arriva quando i dati di prova ci sono già.
+    await db.exec(STUDIO_NOVA);
     const t = await totals();
     expect(t.athletes).toBe(10);
     expect(t.daily).toBeGreaterThan(5 * 30);
@@ -317,10 +320,11 @@ describe("seed dei dati di prova", () => {
     expect(Object.keys(await sees("rugge@test.it"))).not.toContain("Giulia Bassi");
   });
 
-  it("dopo lo spostamento decide la Gestione: il seed non riporta indietro nessuno", async () => {
+  it("dopo lo spostamento decide la Gestione: né il seed né la migrazione riportano indietro qualcuno", async () => {
     await db.exec(`update care_links set professional_id = (select id from auth.users where email = 'rugge@test.it'), studio_id = '00000000-0000-0000-0000-0000000000d1'
       where athlete_id = (select id from auth.users where email = 'sara.lodi@test.it')`);
     await db.exec(SEED);
+    await db.exec(STUDIO_NOVA);
     const of = async email => (await db.query(`select c.email from care_links l join auth.users u on u.id = l.athlete_id join auth.users c on c.id = l.professional_id where u.email = '${email}'`)).rows.map(r => r.email);
     expect(await of("sara.lodi@test.it")).toEqual(["rugge@test.it"]);
     expect(await of("giulia.bassi@test.it")).toEqual(["franchino@test.it"]);

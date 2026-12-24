@@ -77,6 +77,9 @@ export function RecordsCheck({ person, startOpen = false, onChanged }) {
   const [moving, setMoving] = useState(null); // { r, to }
   const [all, setAll] = useState(false);
   const ready = Boolean(rows);
+  // Prima quelle che non tornano: data futura o seduta rimasta aperta.
+  const odd = r => r.day > todayIso() || (r.kind === "workout" && r.status === "in_progress" && r.day < todayIso());
+  const sorted = rows ? [...rows.filter(odd), ...rows.filter(r => !odd(r))] : [];
   // Dai Controlli si arriva qui: la parte giusta deve essere già in vista.
   useEffect(() => { if (startOpen && ready) box.current?.scrollIntoView({ block: "start" }); }, [startOpen, ready]);
   const act = (r, action, to, ok) => { setMoving(null); run(() => fixRecord(r.kind, r.id, action, to), ok); };
@@ -93,7 +96,7 @@ export function RecordsCheck({ person, startOpen = false, onChanged }) {
       {!rows && !error && <p className="muted">Caricamento…</p>}
       {rows?.length === 0 && <p className="muted">Ancora nessuna registrazione.</p>}
       <ul className="gx-list">
-        {(rows || []).slice(0, all ? undefined : 12).map(r => (
+        {sorted.slice(0, all ? undefined : 12).map(r => (
           <li key={r.id}>
             <div className="gx-row still">
               <span>{recordName(r)}<small className={r.day > todayIso() ? "gx-bad" : undefined}>{day(r.day)}{r.day > todayIso() ? ", nel futuro" : ""} · {STATUS[r.status] || r.status}</small></span>
