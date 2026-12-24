@@ -1,4 +1,4 @@
-import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog, KeyRound, Sparkles } from "lucide-react";
+import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog, KeyRound, SlidersHorizontal, Sparkles } from "lucide-react";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 
 // Tutte le schermate dell'atleta, raggruppate sotto la scheda della barra a cui appartengono (Nave 10/12:
@@ -39,12 +39,14 @@ export const ATHLETE_SECTIONS = [
 // scorrimento tra le pagine"). Orari e giorni di allenamento stanno solo qui, non più anche tra le sezioni.
 export const SETTINGS_PAGES = [
   { to: "/orari", label: "Orari della giornata", hint: "Sveglia, pasti, allenamento e orari diversi", icon: Clock, athleteOnly: true },
-  { to: "/collegamenti", label: "Collegamenti", hint: "Notifiche, Telegram, calendario", icon: Link2 },
+  { to: "/notifiche/impostazioni", label: "Notifiche", hint: "Cosa ti avvisa, quando e su quale dispositivo", icon: Bell },
+  { to: "/collegamenti", label: "Collegamenti", hint: "Telegram, Google Calendar e calendario del telefono", icon: Link2 },
   // Nave 11/12: anche dalle impostazioni, se il coach ha sbagliato i giorni.
   { to: "/allenamento/giorni", label: "Giorni di allenamento", hint: "Correggi i giorni della settimana", icon: CalendarCog, module: "training" },
   // Nave 11/12: GDPR prima degli atleti veri, ed export in Excel di sedute, check-in e piani.
   { to: "/esporta", label: "Esporta i tuoi dati", hint: "Sedute, check-in e piani in Excel", icon: Download },
   { to: "/accesso", label: "E-mail e password", hint: "Con cosa entri e cambio della password", icon: KeyRound },
+  { to: "/configura", label: "Configura lo studio", hint: "Aspetto, regole e questionario, passo per passo", icon: SlidersHorizontal, coachOnly: true },
   { to: "/ia", label: "Intelligenza artificiale", hint: "Scegli se il coach può farsi riassumere la settimana", icon: Sparkles },
 ];
 

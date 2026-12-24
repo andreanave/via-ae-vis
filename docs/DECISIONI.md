@@ -8,6 +8,10 @@
 - Lo storico degli atleti non si cancella mai.
 - I dati stimati si dichiarano tali; se un dato manca si chiede, non si inventa.
 - Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
+- La guida del primo accesso si vede una volta; chiusa con la X torna al massimo una seconda. Chi usava già l'app vede solo la parte sulle notifiche.
+- Il permesso delle notifiche si chiede sempre dopo un tocco e una spiegazione, mai all'apertura.
+- «Non disturbare» ritarda gli avvisi, non li cancella. Appuntamenti, promemoria, integratori e fine recupero arrivano all'ora scelta.
+- La configurazione passo passo dello studio parte da ciò che c'è già e non azzera niente.
 - I dati importati dal telefono non sovrascrivono quelli scritti a mano.
 - Una seduta non fatta è persa: nessun recupero forzato. L'atleta può scegliere di recuperarla o far slittare tutto.
 - Un allenamento fatto e non segnato si registra dopo, nel suo giorno e ai suoi orari (`exercise_notes._late`, senza timer).
@@ -61,6 +65,11 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - Le nuove tabelle non sono visibili senza `grant` esplicito ad `authenticated`.
 - I lavori pg_cron che chiamano le functions leggono l'indirizzo del progetto da `service_config` (dalla PR 250): vedi [MIGRAZIONE.md](MIGRAZIONE.md).
 - Regole RLS veloci: `(select auth.uid())`, `my_athletes()` e `my_links()`, non una ricerca ripetuta per ogni riga.
+
+**Notifiche web**
+- Su iPhone esistono solo nell'app aggiunta alla schermata Home, che ha una memoria separata da Safari: lì si rifà l'accesso.
+- Su iPhone il tocco sulla notifica può non portare alla pagina giusta: per questo `sw-notifiche.js` usa due strade (messaggio e `navigate`).
+- `freshReload` toglie il service worker e con lui l'iscrizione alle push.
 
 **Test**
 - PGlite: `set session authorization` non si annulla; i test con tutte le migrazioni vogliono tempi lunghi.

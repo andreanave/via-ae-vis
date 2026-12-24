@@ -34,21 +34,11 @@ import { useCatalogSync } from "../lib/useCatalogSync.js";
 import { flushOutbox } from "../lib/outbox.js";
 import { usePullRefresh } from "../ui/usePullRefresh.js";
 import WhatsNew from "../features/athlete/WhatsNew.jsx";
+import WelcomeGuide from "../features/guide/WelcomeGuide.jsx";
+import NotificationBanner from "../features/notifications/NotificationBanner.jsx";
+import { usePushUpkeep } from "../features/notifications/usePushUpkeep.js";
+import { useAthleteModules } from "../lib/useAthleteModules.js";
 import { UnsavedGuardHost } from "../lib/unsavedGuard.jsx";
-
-
-// Moduli attivi dell'atleta (unione dei collegamenti): decidono quali schede mostrare in basso.
-function useAthleteModules(athleteId, enabled) {
-  const [modules, setModules] = useState(null);
-  useEffect(() => {
-    if (!enabled || !athleteId) return;
-    let active = true;
-    supabase.from("care_links").select("modules").eq("athlete_id", athleteId).eq("status", "active")
-      .then(({ data }) => active && setModules(new Set((data || []).flatMap(r => r.modules || []))));
-    return () => { active = false; };
-  }, [athleteId, enabled]);
-  return modules;
-}
 
 // Le cinque schede (la Dashboard aggiunta il 6/12 su richiesta di Nave) vengono dallo stesso elenco del menu
 // (ATHLETE_SECTIONS), così barra, menu e pressione lunga non possono divergere (revisione ChatGPT 12/12).
@@ -81,6 +71,9 @@ export default function AppShell() {
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge?.())?.catch?.(() => {});
   }, [unread, actor.assisting, badgeOn]);
   useCatalogSync(Boolean(profile));
+  usePushUpkeep(actor.id, !actor.assisting);
+  // La guida del primo accesso viene prima delle novità del coach: mai due finestre insieme.
+  const [guideDone, setGuideDone] = useState(false);
   // Coda di check-in, pasti e messaggi salvati senza rete: parte all'avvio, al ritorno della rete e in primo piano.
   useEffect(() => {
     if (actor.assisting) return undefined;
@@ -292,7 +285,10 @@ export default function AppShell() {
       )}
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
       <UnsavedGuardHost />
-      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused} />}
+      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused && guideDone} />}
+      {!actor.assisting && <NotificationBanner userId={actor.id} enabled={!focused} />}
+      <WelcomeGuide actor={actor} athlete={!isProfessional} modules={modules} onSettled={() => setGuideDone(true)}
+        ready={!focused && (isProfessional ? isProRoot(proNav, pathname) : TAB_ROOTS.includes(pathname))} />
       <main ref={mainRef} className={`content${showTabs || proTabs.length ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}

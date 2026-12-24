@@ -6,20 +6,35 @@ import { FUNCTIONS_URL } from "./connections.js";
 import { buildDay } from "./dayPlan.js";
 import { b64u } from "../../supabase/functions/_shared/webpush.js";
 
-const FLAG = "app.push.on";
-
 export const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
 export const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 // Su iPhone dentro Safari (non installata) il push non esiste: serve "Aggiungi a Home".
 export const pushNeedsInstall = () => isIos() && !isStandalone();
-export const pushOnHere = () => { try { return localStorage.getItem(FLAG) === "1"; } catch { return false; } };
-const setFlag = on => { try { on ? localStorage.setItem(FLAG, "1") : localStorage.removeItem(FLAG); } catch { /* */ } };
+
+// «Su questo dispositivo le notifiche le voglio», ricordato per persona. L'iscrizione del browser può sparire da sola
+// (aggiornamento forzato, uscita dall'account, pulizia di iOS): con questo segno l'app la rifà senza chiedere niente.
+const WANT = userId => `app.push.on.${userId}`;
+const LEGACY = "app.push.on"; // prima del 24/12 il segno era uno solo per dispositivo
+const store = () => { try { return globalThis.localStorage; } catch { return null; } };
+export function pushWanted(userId, storage = store()) {
+  try {
+    if (!userId) return false;
+    if (storage.getItem(LEGACY) === "1") { storage.setItem(WANT(userId), "1"); storage.removeItem(LEGACY); }
+    return storage.getItem(WANT(userId)) === "1";
+  } catch { return false; }
+}
+function setWanted(userId, on, storage = store()) {
+  try { on ? storage.setItem(WANT(userId), "1") : storage.removeItem(WANT(userId)); storage.removeItem(LEGACY); } catch { /* */ }
+}
 
 async function registration() {
   const reg = await navigator.serviceWorker.getRegistration();
-  if (!reg) throw new Error("Service worker non attivo: ricarica l'app");
-  return reg;
+  if (reg?.active) return reg;
+  // Prima apertura: il service worker si sta ancora installando.
+  const ready = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 8000))]);
+  if (!ready) throw new Error("noworker");
+  return ready;
 }
 
 export async function currentSubscription() {
@@ -27,31 +42,73 @@ export async function currentSubscription() {
   try { return await (await registration()).pushManager.getSubscription(); } catch { return null; }
 }
 
-// Chiede il permesso (deve partire da un tocco), iscrive il dispositivo e lo salva per l'utente.
-export async function enablePush() {
-  if (!pushSupported()) throw new Error("unsupported");
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") throw new Error(permission === "denied" ? "denied" : "dismissed");
+const sameKey = (sub, key) => b64u.encode(sub.options?.applicationServerKey || new Uint8Array()) === key;
+
+async function subscribe() {
   const res = await fetch(`${FUNCTIONS_URL}/avvisi?azione=chiave`);
   const { key } = await res.json();
   if (!key) throw new Error("nokey");
   const reg = await registration();
   let sub = await reg.pushManager.getSubscription();
-  if (sub && b64u.encode(sub.options?.applicationServerKey || new Uint8Array()) !== key) { await sub.unsubscribe(); sub = null; }
+  if (sub && !sameKey(sub, key)) { await sub.unsubscribe(); sub = null; }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u.decode(key) });
   const json = sub.toJSON();
   const { error } = await supabase.rpc("push_subscribe", { ep: json.endpoint, key: json.keys.p256dh, secret: json.keys.auth, ua: deviceName() });
   if (error) throw error;
-  setFlag(true);
+  return sub;
 }
 
-export async function disablePush() {
+// Chiede il permesso (deve partire da un tocco), iscrive il dispositivo e lo salva per l'utente.
+export async function enablePush(userId) {
+  if (!pushSupported()) throw new Error("unsupported");
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error(permission === "denied" ? "denied" : "dismissed");
+  await subscribe();
+  setWanted(userId, true);
+}
+
+export async function disablePush(userId) {
+  setWanted(userId, false);
   const sub = await currentSubscription();
   if (sub) {
     await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
     await sub.unsubscribe().catch(() => false);
   }
-  setFlag(false);
+}
+
+// All'apertura: se qui le notifiche erano accese ma l'iscrizione non c'è più (o il server l'ha tolta), la rifà in silenzio.
+// Restituisce true se ha dovuto riparare qualcosa.
+export async function ensurePush(userId) {
+  if (!pushWanted(userId) || !pushSupported() || Notification.permission !== "granted" || navigator.onLine === false) return false;
+  const sub = await currentSubscription();
+  if (sub) {
+    const { data, error } = await supabase.from("push_subscriptions").select("id").eq("endpoint", sub.endpoint).limit(1);
+    if (error || data?.length) return false;
+  }
+  await subscribe();
+  return true;
+}
+
+// Uscita dall'account: questo dispositivo smette di ricevere gli avvisi di chi esce. Il segno resta, così al
+// prossimo accesso della stessa persona le notifiche tornano da sole. Mai più di 3 secondi: non deve bloccare l'uscita.
+export async function releasePush() {
+  const go = async () => {
+    if (!pushSupported()) return;
+    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+    if (!sub) return;
+    await Promise.allSettled([supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint), sub.unsubscribe()]);
+  };
+  await Promise.race([go().catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+}
+
+// Stato delle notifiche su questo dispositivo: "install" (iPhone, prima va aggiunta alla Home), "unsupported",
+// "denied" (bloccate nel telefono), "on", "off".
+export async function pushState() {
+  if (pushNeedsInstall()) return "install";
+  if (!pushSupported()) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  if (Notification.permission !== "granted") return "off";
+  return (await currentSubscription()) ? "on" : "off";
 }
 
 export async function loadDevices() {
@@ -86,7 +143,7 @@ export function cancelRestPush() {
 // Prova: il server manda una notifica a questo account tra pochi secondi (stessa strada della fine recupero).
 export async function sendTestPush() {
   const { error } = await supabase.rpc("rest_push_schedule", {
-    due: new Date(Date.now() + 5000).toISOString(), t: "Notifica di prova", b: "Se la vedi a telefono bloccato, le notifiche funzionano.", u: "/collegamenti",
+    due: new Date(Date.now() + 5000).toISOString(), t: "Notifica di prova", b: "Se la vedi a telefono bloccato, le notifiche funzionano.", u: "/notifiche/impostazioni",
   });
   if (error) throw error;
 }

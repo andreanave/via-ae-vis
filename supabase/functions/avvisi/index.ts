@@ -5,6 +5,7 @@
 // Segreti: VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY (li crea la action functions.yml), TELEGRAM_BOT_TOKEN.
 import { json, rpc } from "../_shared/rpc.ts";
 import { sendPush } from "../_shared/webpush.js";
+import { hashLink, latestPushes, pushMessage } from "../_shared/pushMessages.js";
 
 const APP_URL = Deno.env.get("APP_URL") || "https://andreanave.github.io/via-ae-vis/";
 const VAPID = {
@@ -16,7 +17,6 @@ const TG = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" };
 
 type Sub = { endpoint: string; p256dh: string; auth: string };
-const hashLink = (link: string) => `#${link.startsWith("/") ? link : "/" + link}`;
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 async function pushAll(subs: Sub[], message: Record<string, unknown>, ok: string[], gone: string[], ttl = 3600) {
@@ -85,9 +85,10 @@ async function sendAll() {
   const mirror = await rpc<{ message_id: string; chat_id: number; sender: string; body: string; kind: string; reply_msg: number | null }[]>("telegram_outbox_due", { lim: 30 });
   for (const m of mirror) await mirrorToGroup(m);
 
-  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; group_chat: boolean; subs: Sub[] }[]>("notify_due", { lim: 50 });
+  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; group_chat: boolean; subs: Sub[]; recipient: string; kind: string; unread: number; badge: number }[]>("notify_due", { lim: 50 });
+  // Push: una notifica per conversazione, valida un giorno (un telefono spento la riceve quando si riaccende).
+  await Promise.all(latestPushes(due).map(n => pushAll(n.subs, pushMessage(n), ok, gone, 86400)));
   await Promise.all(due.map(async n => {
-    await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id, badge: true }, ok, gone);
     // Nel gruppo il messaggio arriva già per intero (specchio): niente avviso doppio.
     if (n.chat_id && !(n.group_chat && n.link.startsWith("/messaggi/"))) await telegram(n.chat_id, n.title, n.link, n.group_chat);
   }));

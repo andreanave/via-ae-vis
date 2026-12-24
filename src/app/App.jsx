@@ -50,6 +50,8 @@ const ShoppingPage = lazy(() => import("../features/kitchen/ShoppingPage.jsx"));
 const RawCookedPage = lazy(() => import("../features/kitchen/RawCookedPage.jsx"));
 const RecipeBookPage = lazy(() => import("../features/kitchen/RecipeBookPage.jsx"));
 const ConnectionsPage = lazy(() => import("../features/integrations/ConnectionsPage.jsx"));
+const NotificationSettings = lazy(() => import("../features/notifications/NotificationSettings.jsx"));
+const SetupPage = lazy(() => import("../features/guide/SetupPage.jsx"));
 const CommunityPage = lazy(() => import("../features/community/CommunityPage.jsx"));
 const AskPage = lazy(() => import("../features/coach/AskPage.jsx"));
 const AskMePage = lazy(() => import("../features/athlete/AskMePage.jsx"));
@@ -101,6 +103,7 @@ function Routed() {
         <Route path="/messaggi" element={<ChatRoute />} />
         <Route path="/messaggi/:linkId" element={<ChatRoute />} />
         <Route path="/notifiche" element={<NotificationsPage />} />
+        <Route path="/notifiche/impostazioni" element={<NotificationSettings />} />
         <Route path="/community" element={<CommunityPage />} />
         <Route path="/alimentazione" element={<AthletePlan />} />
         <Route path="/alimentazione/pasto/:mealKey" element={<MealPage />} />
@@ -126,6 +129,7 @@ function Routed() {
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
         {isProfessional && <Route path="/metodo" element={<PracticePage />} />}
+        {isProfessional && !actor.isMaster && <Route path="/configura" element={<SetupPage />} />}
         {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
         <Route path="/chiedi" element={isProfessional ? <AskPage /> : <AskMePage />} />
         {isProfessional && <Route path="/comunicati" element={<AnnouncementsPage />} />}
