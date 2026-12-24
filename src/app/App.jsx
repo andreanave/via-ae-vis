@@ -1,5 +1,5 @@
-import { lazy } from "react";
-import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Suspense, lazy } from "react";
+import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider.jsx";
 import { AssistProvider, useActor } from "../lib/assist.jsx";
 import { BrandProvider } from "../lib/brand.jsx";
@@ -9,6 +9,8 @@ import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
 import SuspendedPage from "../features/auth/SuspendedPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
+const ClaimPage = lazy(() => import("../features/claim/ClaimPage.jsx"));
+const MfaPage = lazy(() => import("../features/auth/MfaPage.jsx"));
 // Prima di PR 246 questo foglio stava nel CSS principale a questo punto della cascata: lo teniamo lì
 // anche ora che le schermate che lo usano si caricano a richiesta.
 import "../styles/orari-prep-1012.css";
@@ -65,9 +67,13 @@ function Home() {
 }
 
 function Routed() {
-  const { session, profile, recovery } = useAuth();
+  const { session, profile, recovery, codeNeeded } = useAuth();
+  const { pathname } = useLocation();
   const actor = useActor();
   if (session === undefined) return <main className="center muted">Caricamento…</main>;
+  const waiting = <main className="center muted">Caricamento…</main>;
+  // Prima di tutto il resto e sempre allo stesso modo, dentro o fuori: a metà della pagina l'accesso cambia.
+  if (pathname.startsWith("/attiva/")) return <Suspense fallback={waiting}><Routes><Route path="/attiva/:token" element={<ClaimPage />} /></Routes></Suspense>;
   if (!session) {
     return (
       <Routes>
@@ -76,6 +82,7 @@ function Routed() {
       </Routes>
     );
   }
+  if (codeNeeded) return <Suspense fallback={waiting}><MfaPage /></Suspense>;
   if (recovery || session.user.user_metadata?.must_change_password) return <NewPasswordPage />;
   // Le rotte dipendono dal ruolo: aspettare il profilo evita che un link diretto (es. #/atleti/:id) finisca sulla Home.
   if (!profile) return <main className="center muted">Caricamento…</main>;

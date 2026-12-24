@@ -6,7 +6,7 @@ export function readLastScreen(id, now = Date.now(), storage = globalThis.localS
   try {
     const v = JSON.parse(storage.getItem(LAST_SCREEN(id)) || "null");
     if (!v?.path || typeof v.path !== "string" || !v.path.startsWith("/") || now - (v.at || 0) > LAST_SCREEN_MAX) return null;
-    if (["/invito", "/nuova-password"].some(p => v.path.startsWith(p))) return null;
+    if (["/invito", "/attiva", "/nuova-password"].some(p => v.path.startsWith(p))) return null;
     return v;
   } catch { return null; }
 }

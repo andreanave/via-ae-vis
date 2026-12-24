@@ -91,7 +91,9 @@ describe("scheda anamnestica dell'atleta", () => {
   it("un professionista che smette di seguire l'atleta non la vede più", async () => {
     await db.exec(`update care_links set status = 'ended' where athlete_id = '${ids.athlete}' and professional_id = '${ids.coach}'`);
     expect(await rows("coach", "select id from athlete_intakes")).toHaveLength(0);
-    await db.exec(`update care_links set status = 'active' where athlete_id = '${ids.athlete}' and professional_id = '${ids.coach}'`);
+    // La riapertura non la fa il coach (link_reopen_forbidden): qui la fa il database, senza una persona collegata.
+    await db.exec(`select set_config('request.jwt.claim.sub', '', false);
+      update care_links set status = 'active' where athlete_id = '${ids.athlete}' and professional_id = '${ids.coach}'`);
   });
 });
 

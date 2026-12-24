@@ -8,7 +8,8 @@ create table if not exists auth.sessions (id uuid primary key default gen_random
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function auth.jwt() returns jsonb language sql stable as $$
-  select jsonb_build_object('email', current_setting('request.jwt.claim.email', true)) $$;
+  select jsonb_build_object('email', current_setting('request.jwt.claim.email', true), 'aal', nullif(current_setting('request.jwt.claim.aal', true), '')) $$;
+create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users (id) on delete cascade, status text not null default 'unverified');
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
@@ -18,7 +19,7 @@ grant usage on schema public, auth to authenticated, anon, service_role;
 
 -- Storage minimo: bucket, oggetti con RLS e storage.foldername come in Supabase.
 create schema if not exists storage;
-create table if not exists storage.buckets (id text primary key, name text not null, public boolean default false);
+create table if not exists storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
 create table if not exists storage.objects (
   id uuid primary key default gen_random_uuid(),
   bucket_id text references storage.buckets (id),

@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { ArrowRightLeft, ChevronRight, Eye, FlaskConical, KeyRound, Link2Off, Mail, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, Trash2, UserCog } from "lucide-react";
+import { ArrowRightLeft, BadgeCheck, ChevronRight, Eye, FlaskConical, KeyRound, Link2Off, Mail, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, ShieldOff, Trash2, UserCog } from "lucide-react";
 import { MODULE_LABELS, appUrl, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
+import ClaimLink from "./ClaimLink.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
 import SetupSteps from "./SetupSteps.jsx";
 import { Confirm, CopyButton, Facts, Notice, Pill, nameMap, useAction } from "./parts.jsx";
-import { createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
+import { createClaim, createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, resetMfa, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
 
 const MODULES = Object.keys(MODULE_LABELS);
 const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
@@ -32,8 +33,12 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
   const demo = l.asCoach.map(x => data.people.find(p => p.id === x.athlete_id)).find(p => p?.is_demo);
 
   const menu = [
+    !person.is_demo && !person.suspended_at && { label: "Link di attivazione", icon: BadgeCheck, onSelect: () => openForm("claim") },
     !person.is_demo && { label: "Aiuta con la password", icon: KeyRound, onSelect: () => openForm("password") },
     !person.is_demo && { label: "Cambia e-mail", icon: Mail, onSelect: () => openForm("email") },
+    !isAthlete && { label: "Togli il codice dal telefono", icon: ShieldOff, onSelect: () => ask({ yes: "Togli il codice",
+      text: `Solo se ${call} ha perso o cambiato telefono: rientra con la password e poi riattiva il codice da «E-mail e password».`,
+      fn: async () => { if (!(await resetMfa(person.id))) throw new Error("mfa_not_active"); }, ok: `Codice tolto: ${call} deve rientrare con la password.` }) },
     { label: "Esci da tutti i dispositivi", icon: LogOut, onSelect: () => ask({ yes: "Fai uscire", text: `${call} dovrà rientrare con e-mail e password su ogni telefono e computer.`, fn: () => signOutPerson(person.id), ok: "Uscita fatta da tutti i dispositivi." }) },
     !person.is_demo && { label: `Rendi ${ROLE_LABEL[other].toLowerCase()}`, icon: UserCog, onSelect: () => ask({
       yes: `Rendi ${ROLE_LABEL[other].toLowerCase()}`,
@@ -62,6 +67,8 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       {form === "suspend" && <SuspendForm call={call} busy={busy} onCancel={() => setForm(null)} onSave={reason => act(() => suspendPerson(person.id, true, reason), "Account sospeso.")} />}
       {form === "email" && <EmailForm key={person.id} call={call} email={person.email} busy={busy} onCancel={() => setForm(null)}
         onSave={mail => act(() => setEmail(person.id, mail), `Ora ${call} entra con ${mail}.`)} />}
+      {form === "claim" && <ClaimLink key={person.id} call={call} name={(person.full_name || "").split(" ")[0]} email={person.email} busy={busy}
+        onClose={() => { setNotice(null); setForm(null); }} onCreate={mail => run(() => createClaim(person.id, mail))} />}
       {form === "password" && (
         <PasswordHelp key={person.id} call={call} email={person.email} busy={busy} onClose={() => { setNotice(null); setForm(null); }}
           onCreate={() => run(() => tempPassword(person.id))} />

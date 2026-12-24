@@ -23,6 +23,16 @@ const MESSAGES = {
   demo_no_login: "L'atleta di prova non ha un accesso: guardalo con «Vedi l'app come».",
   person_not_found: "Questa persona non esiste più.",
   not_demo: "Questo non è un atleta di prova: non si può eliminare da qui.",
+  claim_not_found: "Questo link non esiste o è stato sostituito da uno più recente. Chiedine uno nuovo.",
+  claim_used: "Questo link è già stato usato: entra con la tua e-mail e la password che hai scelto.",
+  claim_expired: "Il link è scaduto. Chiedine uno nuovo.",
+  password_short: "La password deve avere almeno 8 caratteri.",
+  password_long: "La password è troppo lunga: massimo 72 caratteri.",
+  account_suspended: "Questo account è sospeso.",
+  studio_forbidden: "Puoi invitare solo per uno studio di cui fai parte.",
+  link_reopen_forbidden: "Per ricominciare serve un nuovo invito, che l'atleta accetta.",
+  mfa_required: "Per continuare serve il codice dell'app sul telefono.",
+  mfa_not_active: "Questa persona non ha attivato il codice: può già entrare con la sola password.",
   link_not_found: "Questo rapporto non esiste più.",
 };
 
