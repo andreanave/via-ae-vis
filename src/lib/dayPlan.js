@@ -158,6 +158,8 @@ export function composedMacros(composed) {
 }
 // Pasti extra (Nave 13/12): righe del diario con chiave "extra:…", fuori dai pasti del piano, sempre sommati al giorno.
 export const EXTRA_PREFIX = "extra:";
+// I piatti di un pasto composto, come si leggono: quelli con i soli valori totali non hanno i grammi.
+export const composedNames = composed => (composed?.items || []).map(i => (i.grams ? `${i.name} ${i.grams} g` : i.name));
 export function extraMeals(logs = []) {
   return logs.filter(l => l.kind === "meal" && String(l.item_key || "").startsWith(EXTRA_PREFIX) && l.status !== "skipped" && composedOf(l.choices))
     .map(l => ({ id: `extra:${l.item_key}`, kind: "extra", log: l, title: l.item_name || "Pasto extra",
@@ -207,7 +209,7 @@ export function withParts(group, option, choices) {
 }
 
 export const mealSummary = (meal, choices = {}) => composedOf(choices)
-  ? composedOf(choices).items.map(i => `${i.name} ${i.grams} g`).join(", ")
+  ? composedNames(composedOf(choices)).join(", ")
   : (meal?.groups || []).map(g => {
     const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
     if (sw) return sw.skipped ? skippedLabel(sw) : `${sw.name} ${sw.grams} g`;

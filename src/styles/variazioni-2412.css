@@ -29,3 +29,7 @@
 .plan-meal-title { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; min-width: 0; }
 .plan-meal-title strong { flex: 1 1 auto; min-width: min-content; overflow-wrap: break-word; }
 .plan-meal-title .badge { flex: none; margin: 0; }
+/* Pasto sostituito da un altro piatto (Nave 24/12): si leggono i piatti scelti, anche a pasto fatto. */
+.day-var-head.replaced:disabled { opacity: 1; }
+.plan-meal-done { margin: 0; font-size: 0.85rem; line-height: 1.4; color: var(--text-2); }
+.meal-replaced { margin: 0.5rem 0 0; padding-inline: 1rem; }

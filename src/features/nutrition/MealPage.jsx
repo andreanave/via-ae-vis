@@ -253,7 +253,7 @@ export default function MealPage() {
   const status = skipped
     ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
     : notYet
-      ? { icon: Circle, tone: "warn", text: "Non ancora fatto: tocca Fatto quando l'hai mangiato.", action: edited ? ["Torna al piano", resetChoices] : null }
+      ? { icon: Circle, tone: "warn", text: composed ? "In programma al posto del pasto del piano: tocca Fatto quando l'hai mangiato." : "Non ancora fatto: tocca Fatto quando l'hai mangiato.", action: edited ? ["Torna al piano", resetChoices] : null }
     : off
       ? { icon: UtensilsCrossed, tone: "edit", text: `Fuori piano${off.offPlan.aiUsed ? ", stimato con l'IA" : ""}: valori indicativi, il coach lo vede.`, action: ["Torna al piano", resetChoices] }
     : composed
@@ -371,10 +371,10 @@ export default function MealPage() {
           </p>
         ) : null;
       })()}
-      {!readOnly && <PrepPortionHint athleteId={actor.id} day={today} mealKey={meal.key} />}
+      {!readOnly && !composed && <PrepPortionHint athleteId={actor.id} day={today} mealKey={meal.key} />}
 
       {composed && (
-        <section className="meal-check-group" aria-label="Pasto composto">
+        <section className="meal-check-group" aria-label={off ? "Pasto fuori piano" : "Pasto composto"}>
           <h3 className="ios-header">{off ? "Fuori piano" : "Il tuo pasto"}<span className="meal-check-hint">{off ? `Attendibilità ${CONFIDENCE_LABEL[off.offPlan.confidence] || "—"}` : "Grammature sul target del piano"}</span></h3>
           <div className="ios-group" role="list">
             {composed.items.map(i => (
@@ -390,9 +390,11 @@ export default function MealPage() {
               </button>
             )}
           </div>
+          {/* Gli alimenti del piano non si elencano più (Nave 24/12): sembrava di mangiare il piatto e anche quelli. */}
+          <p className="muted hint meal-replaced">Al posto di {meal.groups.map(g => (freeTextGroup(g) ? groupTitle(g) : optionLabel(planOption(g))).toLowerCase()).join(", ")}: non devi togliere altro.</p>
         </section>
       )}
-      <div className="meal-check" hidden={Boolean(composed)}>
+      {!composed && <div className="meal-check">
         {meal.groups.map(g => {
           const current = chosen(g);
           const locked = readOnly || actor.assisting;
@@ -495,7 +497,7 @@ export default function MealPage() {
             </section>
           );
         })}
-      </div>
+      </div>}
 
       {!composed && !readOnly && !actor.assisting && (
         <RecalibrateCard groups={meal.groups} chosen={chosen} swaps={swaps.filter(sw => !sw.skipped && !sameFood(sw))} disabled={busy}
@@ -509,7 +511,7 @@ export default function MealPage() {
         </button>
       )}
 
-      {(book.length > 0 || ideas.length > 0) && (
+      {!off && (book.length > 0 || ideas.length > 0) && (
         <section className="hf-card recipes" aria-labelledby="ricette">
           <div className="hf-head">
             <span className="hf-head-icon" aria-hidden="true"><ChefHat size={16} strokeWidth={2} /></span>

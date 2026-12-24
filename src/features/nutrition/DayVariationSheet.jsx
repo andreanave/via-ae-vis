@@ -4,9 +4,9 @@ import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import { referenceOrEqual } from "../../lib/foodReference.js";
-import { composedOf, effectiveMeal, isoOf, mealSummary, mealTime, sameFood, skippedLabel, swapQty, timesForDay, toMinutes } from "../../lib/dayPlan.js";
+import { effectiveMeal, isoOf, mealSummary, mealTime, sameFood, skippedLabel, swapQty, timesForDay, toMinutes } from "../../lib/dayPlan.js";
 import { stepGrams } from "../../lib/substitution.js";
-import { DAY_KEY, DAY_NAME, changesDelta, dayNote, daySummary, foodChange, halfOf, kcalOf, kcalText, lacksValues, mealFoods, ownNote, signedKcal, withChanges, withinMeal } from "../../lib/dayVariations.js";
+import { DAY_KEY, DAY_NAME, dayDelta, dayNote, daySummary, foodChange, halfOf, kcalOf, kcalText, lacksValues, mealFoods, ownNote, replacedMeal, signedKcal, withChanges, withinMeal } from "../../lib/dayVariations.js";
 import { deleteMealLog, saveMealLog } from "./mealLogApi.js";
 
 const id = (meal, food) => `${meal.key}|${food.key}`;
@@ -30,7 +30,7 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
     const log = logs.find(l => l.kind === "meal" && l.item_key === meal.key) || null;
     const time = mealTime(meal, dayTimes);
     return { key: meal.key, name: meal.name, meal, log, time, reached: toMinutes(time) <= nowMin,
-      skipped: log?.status === "skipped", composed: composedOf(log?.choices),
+      skipped: log?.status === "skipped", replaced: log?.status === "skipped" ? null : replacedMeal(meal, log?.choices),
       foods: log?.status === "skipped" ? [] : mealFoods(effectiveMeal(plan.content, meal, log?.choices), log?.choices || {}, fruitTable) };
   }).sort((a, b) => toMinutes(a.time) - toMinutes(b.time)), [meals, logs, dayTimes, plan, fruitTable]); // eslint-disable-line react-hooks/exhaustive-deps
   const [shown, setShown] = useState(() => focus || (list.find(m => !m.reached && m.foods.length) || list.find(m => m.foods.length))?.key || null);
@@ -63,8 +63,8 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
     return { ...m, changes, swaps: changes.map(([, sw]) => sw).filter(Boolean), touched: changes.some(([f, sw]) => edits[id(m, f)] !== undefined || sw !== (f.sw || null)) };
   });
   const varied = result();
-  const delta = changesDelta(varied.flatMap(m => m.swaps));
-  const count = varied.reduce((n, m) => n + m.swaps.length, 0);
+  const delta = dayDelta(varied);
+  const count = varied.reduce((n, m) => n + (m.replaced ? 1 : m.swaps.length), 0);
   const dirty = Object.keys(edits).length > 0 || varied.some(m => m.touched) || note.trim() !== ownNote(dayLog?.note);
   const edit = (m, f, value) => { setError(""); setEdits(prev => ({ ...prev, [id(m, f)]: value })); };
 
@@ -115,12 +115,12 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
       <p className="muted day-var-intro">Cambia solo oggi: domani il piano torna com'è.</p>
       {varied.map(m => {
         const isOpen = m.key === shown;
-        const state = m.skipped ? "Saltato" : m.composed ? "Fuori piano" : m.swaps.length ? `${m.swaps.length} ${m.swaps.length === 1 ? "variazione" : "variazioni"} · ${kcalText(m.swaps)}` : "Come da piano";
+        const state = m.skipped ? "Saltato" : m.replaced ? `${m.replaced.offPlan ? "Fuori piano" : "Composto da te"}${m.replaced.delta ? ` · ${signedKcal(m.replaced.delta.kcal)}` : ""}` : m.swaps.length ? `${m.swaps.length} ${m.swaps.length === 1 ? "variazione" : "variazioni"} · ${kcalText(m.swaps)}` : "Come da piano";
         return (
           <section key={m.key} ref={isOpen && !first.current ? first : undefined} className="ios-group day-var-meal" aria-label={m.name}>
-            <button type="button" className="ios-row day-var-head" aria-expanded={isOpen} disabled={!m.foods.length} onClick={() => setShown(isOpen ? null : m.key)}>
+            <button type="button" className={`ios-row day-var-head${m.replaced ? " replaced" : ""}`} aria-expanded={isOpen} disabled={!m.foods.length} onClick={() => setShown(isOpen ? null : m.key)}>
               <span className="time num">{m.time}</span>
-              <span className="meal-food"><strong>{m.name}</strong><small className={m.swaps.length ? "day-var-on" : "muted"}>{state}</small></span>
+              <span className="meal-food"><strong>{m.name}</strong><small className={m.swaps.length || m.replaced ? "day-var-on" : "muted"}>{state}</small>{m.replaced && <small className="muted">{m.replaced.names.join(", ")}</small>}</span>
               {m.foods.length > 0 && <ChevronDown size={18} strokeWidth={2} aria-hidden="true" className="day-var-chev" />}
             </button>
             {isOpen && m.changes.map(([f, sw]) => {
