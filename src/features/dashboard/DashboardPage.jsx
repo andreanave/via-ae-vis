@@ -97,6 +97,7 @@ export default function DashboardPage() {
       days, rows, doneTrain, plannedTrain, weight, perWeek, lastWeight,
       wDelta: wNow !== null && wPrev !== null ? wNow - wPrev : null,
       steps: steps.at(-1), sleep: sleep.at(-1),
+      adherence: weeklySeries(entries, "diet_adherence", opts).at(-1), hunger: weeklySeries(entries, "hunger", opts).at(-1),
       checkOk: checkDays.filter(r => r.check === "full").length, checkTotal: checkDays.length,
       rawWeight: dailyPoints(entries, "weight").filter(p => p.day >= addDays(today, -7 * WEEKS)).map(p => ({ x: p.day, value: p.value })),
       hasTraining: !!program, hasFood: !!plan?.content, hasCheck: !!config,
@@ -144,8 +145,12 @@ export default function DashboardPage() {
           {view.hasTraining && <div className="hf-card dash-kpi"><small>Allenamenti</small><strong className="num">{view.doneTrain}<span>/{view.plannedTrain}</span></strong><small className="muted">questa settimana</small></div>}
           <div className="hf-card dash-kpi"><small>Peso</small><strong className="num">{view.lastWeight ? fmt(view.lastWeight.value) : "—"}<span> kg</span></strong>
             <small className={`muted${view.wDelta !== null && view.wDelta < 0 ? " good" : ""}`}>{view.wDelta !== null ? `${view.wDelta > 0 ? "+" : ""}${fmt(view.wDelta)} kg di media` : view.lastWeight ? `il ${shortDay(view.lastWeight.day)}` : "nessuna pesata"}</small></div>
-          <div className="hf-card dash-kpi"><small>Passi</small><strong className="num">{view.steps?.value != null ? Math.round(view.steps.value).toLocaleString("it-IT", { useGrouping: "always" }) : "—"}</strong><small className="muted">media al giorno</small></div>
-          <div className="hf-card dash-kpi"><small>Sonno</small><strong className="num">{view.sleep?.value != null ? formatDuration(view.sleep.value) : "—"}</strong><small className="muted">media a notte</small></div>
+          {/* Solo alimentazione (Nave 24/12): al posto di passi e sonno, che non si chiedono, aderenza e fame. */}
+          {data.config?.short && [["Aderenza", view.adherence], ["Fame", view.hunger]].map(([name, w]) => (
+            <div key={name} className="hf-card dash-kpi"><small>{name}</small><strong className="num">{fmt(w?.value)}{w?.value != null && <span>/10</span>}</strong><small className="muted">media settimana</small></div>
+          ))}
+          {(!data.config?.short || view.steps?.value != null) && <div className="hf-card dash-kpi"><small>Passi</small><strong className="num">{view.steps?.value != null ? Math.round(view.steps.value).toLocaleString("it-IT", { useGrouping: "always" }) : "—"}</strong><small className="muted">media al giorno</small></div>}
+          {(!data.config?.short || view.sleep?.value != null) && <div className="hf-card dash-kpi"><small>Sonno</small><strong className="num">{view.sleep?.value != null ? formatDuration(view.sleep.value) : "—"}</strong><small className="muted">media a notte</small></div>}
         </section>
 
         {view.hasCheck && (
@@ -181,7 +186,7 @@ export default function DashboardPage() {
           <ul className="hf-rows">
             <li><Link to="/andamento" className="hf-row">
               <span className="hf-head-icon" aria-hidden="true"><ChartLine size={16} strokeWidth={2} /></span>
-              <span className="hf-row-text"><strong>Tutto l'andamento</strong><small className="muted">Peso, sonno, passi e carichi, mese per mese</small></span>
+              <span className="hf-row-text"><strong>Tutto l'andamento</strong><small className="muted">{view.hasTraining ? "Peso, sonno, passi e carichi" : "Peso, aderenza e il resto"}, mese per mese</small></span>
               <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
             </Link></li>
             <li><Link to="/anno" className="hf-row">

@@ -219,6 +219,8 @@ const weeklyGut = config => {
 };
 export const normalizeConfig = (config = {}) => (registerCustom(config.custom), applyOverrides(cleanOverrides(config.fields)), {
   custom: cleanCustom(config.custom),
+  // Domande scelte dal coach dopo il check-in breve: valgono così come sono (vedi shortConfig).
+  ...(config.chosen === true && { chosen: true }),
   fields: cleanOverrides(config.fields),
   // Campi del giorno da compilare per forza (Nave 13/12: «tassativamente la mattina» per un atleta).
   requiredDaily: {
@@ -233,3 +235,40 @@ export const normalizeConfig = (config = {}) => (registerCustom(config.custom), 
   weekly: weeklyGut(config),
   weekday: Number.isInteger(config.weekday) ? config.weekday : 0,
 });
+
+// Chi è seguito solo per l'alimentazione (Nave 24/12): stessa app, ma il check-in chiede meno cose. Le altre voci
+// classiche non spariscono: l'atleta le aggiunge a mano quando vuole («extras»), e il coach le vede come sempre.
+// Stesse voci di report_missing nel database (20261224210000_checkin_breve.sql): tests/checkinBreve2412.test.js le confronta.
+export const SHORT_KEYS = ["weight", "diet_adherence", "hunger", "nutrition_notes", "bristol", "day_notes"];
+export const SHORT_DEFAULT = {
+  morning: ["weight"],
+  evening: ["diet_adherence", "hunger", "nutrition_notes", "bristol"],
+  weekly: [
+    { key: "weight", required: true, locked: false },
+    { key: "diet_adherence", required: true, locked: false },
+    { key: "hunger", required: true, locked: false },
+    { key: "nutrition_notes", required: false, locked: false },
+  ],
+  weekday: 0,
+};
+// Voce classica da compilare ogni giorno (le note e le evacuazioni si segnano solo quando capita).
+const isCounted = key => key !== "bristol" && !FIELD_BY_KEY[key]?.custom && FIELD_BY_KEY[key]?.type !== "text";
+
+// config già normalizzata. Se il coach ha salvato le domande per questo atleta (chosen) si chiedono tutte le sue;
+// le domande scritte da lui e quelle rese obbligatorie restano sempre.
+export function shortConfig(config) {
+  const forced = [...(config.requiredDaily?.morning || []), ...(config.requiredDaily?.evening || [])];
+  const keep = k => SHORT_KEYS.includes(k) || FIELD_BY_KEY[k]?.custom || forced.includes(k);
+  const morning = config.morning.filter(keep), evening = config.evening.filter(keep);
+  // Un coach che chiede solo altre voci (es. passi e sonno) resta com'è: non si lascia un check-in vuoto.
+  const short = !config.chosen && [...morning, ...evening].some(isCounted);
+  const next = short ? {
+    ...config, short: true, morning, evening,
+    weekly: config.weekly.filter(w => (w.auto ? [...morning, ...evening, "day_notes"].includes(w.key) : keep(w.key))),
+  } : { ...config };
+  const asked = [...next.morning, ...next.evening];
+  next.extras = CHECKIN_FIELDS
+    .filter(f => !asked.includes(f.key) && f.days !== "training" && f.key !== "bowel_frequency" && f.moments.some(m => m !== "weekly"))
+    .map(f => ({ key: f.key, moment: f.moments[0] }));
+  return next;
+}

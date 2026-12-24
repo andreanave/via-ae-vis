@@ -161,7 +161,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
 
   if (!view) return <p className="muted">Caricamento…</p>;
   const empty = !data.entries.length && !data.workouts.length;
-  if (empty) return <p className="muted">Ancora nessun dato: l'andamento si riempie con i check-in e le sedute registrate.</p>;
+  if (empty) return <p className="muted">Ancora nessun dato: l'andamento si riempie con quello che registri.</p>;
 
   const tw = view.thisWeek;
   const wDiff = tw.weight.mean !== null && tw.weightPrev.mean !== null ? Math.round((tw.weight.mean - tw.weightPrev.mean) * 10) / 10 : null;
@@ -199,9 +199,9 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
           <div><span className="muted" style={{ fontSize: "0.85rem" }}>Sonno</span>
             <span className="num-lg">{tw.sleep.mean === null ? "—" : formatDuration(tw.sleep.mean)}</span>
             <span className="delta">{tw.sleep.mean === null ? "nessun dato" : `media su ${tw.sleep.days} ${tw.sleep.days === 1 ? "notte" : "notti"}`}</span></div>
-          <div><span className="muted" style={{ fontSize: "0.85rem" }}>Sedute</span>
+          {data.workouts.length > 0 && <div><span className="muted" style={{ fontSize: "0.85rem" }}>Sedute</span>
             <span className="num-lg">{tw.done}</span>
-            <span className="delta">{tw.skipped ? `${tw.skipped} ${tw.skipped === 1 ? "saltata" : "saltate"}` : `in ${tw.elapsed} ${tw.elapsed === 1 ? "giorno" : "giorni"}`}</span></div>
+            <span className="delta">{tw.skipped ? `${tw.skipped} ${tw.skipped === 1 ? "saltata" : "saltate"}` : `in ${tw.elapsed} ${tw.elapsed === 1 ? "giorno" : "giorni"}`}</span></div>}
         </div>
       </section>
 

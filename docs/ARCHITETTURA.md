@@ -52,6 +52,9 @@ Telefono / PC ── GitHub Pages (file statici)
 ## Dati principali
 
 - **Check-in**: `daily_entries` (celle `{v, status, log}`), `weekly_checkins`, modelli in `checkin_settings`. Voci del coach con chiave `c_…`.
+  Chi è seguito solo per l'alimentazione (`nutrition_only` nel database) ha il check-in breve: `shortConfig` in `src/lib/checkinFields.js`
+  chiede meno voci senza toccare la configurazione salvata, e le altre si aggiungono a mano. Se il coach salva le domande per quell'atleta
+  (`chosen: true`) valgono le sue. I promemoria (`report_missing`) contano le stesse voci.
   Le medie contano solo i giorni con il dato; lo zero scritto è valido.
   Una domanda del coach (`config.custom`) non si cancella mai: tolta, resta con `archived` (lo garantisce anche il trigger
   `keep_checkin_fields`); se cambia tipo di dato ne nasce una nuova con un'altra chiave. Le voci dell'app si adattano a un
