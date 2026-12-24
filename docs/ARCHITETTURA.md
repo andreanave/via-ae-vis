@@ -137,6 +137,9 @@ Atleta pensato per il telefono, coach soprattutto per il computer. L'ordine degl
 - `src/lib/fieldHints.js`: tastiera e suggerimenti giusti per tipo di campo, messi da soli dove il campo non li dichiara.
 - Impostazioni: voci in `SETTINGS_PAGES` con `group` (`giornata`, `avvisi`, `studio`, `account`), in `src/app/sections.js`.
 
+**Tema natalizio (24/12)**. Provvisorio: `src/lib/winter.js` lo mostra solo dal 24/12/2026 al 7/1/2027 e se non è spento nel profilo (scelta
+salvata sul dispositivo). Si accende con `html.natale`; stili in `src/styles/natale-2412.css`, componenti in `src/ui/Winter.jsx`. Dopo le feste si può togliere.
+
 **Giro grafico del telefono (24/12)**. Stili in `src/styles/giro-2412.css`, importato in `main.jsx` dopo `App.jsx`: deve restare l'ultimo.
 - Fascia in cima a tinta piena (`--band`) con angoli bassi tondi. Con un «Indietro» (`.hf-back`) diventa una testata bassa e le schede partono sotto.
   Per il coach queste regole valgono sotto i 700px: da lì in su comanda `desk.css`.

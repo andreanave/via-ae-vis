@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChartLine, ChevronRight, ClipboardCheck, ClipboardList } from "lucide-react";
+import { ChartLine, ChevronRight, PartyPopper, ClipboardCheck, ClipboardList } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
@@ -182,6 +182,11 @@ export default function DashboardPage() {
             <li><Link to="/andamento" className="hf-row">
               <span className="hf-head-icon" aria-hidden="true"><ChartLine size={16} strokeWidth={2} /></span>
               <span className="hf-row-text"><strong>Tutto l'andamento</strong><small className="muted">Peso, sonno, passi e carichi, mese per mese</small></span>
+              <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
+            </Link></li>
+            <li><Link to="/anno" className="hf-row">
+              <span className="hf-head-icon" aria-hidden="true"><PartyPopper size={16} strokeWidth={2} /></span>
+              <span className="hf-row-text"><strong>Il tuo anno</strong><small className="muted">Il riepilogo da sfogliare e condividere</small></span>
               <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
             </Link></li>
           </ul>

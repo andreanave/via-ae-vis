@@ -3,6 +3,7 @@ import { useActor } from "../lib/assist.jsx";
 import { ChevronLeft } from "lucide-react";
 import { useBack } from "../lib/backNav.js";
 import SectionTitle from "./SectionTitle.jsx";
+import { BandSnow } from "./Winter.jsx";
 
 // Fascia colorata in cima alle schermate (stile HubFit, 4/12): link per tornare indietro,
 // data o contesto in piccolo, titolo grande, una riga di spiegazione e sotto quello che serve
@@ -30,6 +31,7 @@ export default function Band({ eyebrow, title, sub, back: asked, actions, flat, 
       </div>
       {sub && <p className="hf-sub">{sub}</p>}
       {children}
+      <BandSnow />
     </header>
   );
 }

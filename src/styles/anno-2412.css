@@ -1,0 +1,43 @@
+/* Riepilogo di fine anno e immagini per le storie (Nave 24/12). La grafica delle pagine è in src/lib/storyCard.js. */
+.story-canvas { display: block; width: 100%; height: auto; border-radius: 22px; }
+
+.story-page {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 0.75rem;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 1rem calc(0.75rem + env(safe-area-inset-bottom)); background: var(--bg); color: var(--text);
+}
+.story-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.35rem 0.75rem; width: 100%; max-width: 34rem; margin: 0 auto; }
+.story-steps { grid-column: 1 / -1; display: flex; gap: 4px; }
+.story-steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--border-strong); transition: background var(--ease); }
+.story-steps i.on { background: var(--accent); }
+.story-head h1 { margin: 0; font-size: 1.15rem; font-weight: 650; }
+.story-head h1 small { margin-left: 0.6rem; font-size: 0.9rem; font-weight: 400; color: var(--text-2); }
+.story-close { grid-column: -2; width: var(--tap); height: var(--tap); }
+
+/* L'immagine è intera, 9:16, e prende tutto lo spazio che resta. */
+.story-stage { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+.story-frame { position: relative; width: min(100cqw, 56.25cqh); aspect-ratio: 9 / 16; }
+.story-frame .story-canvas { width: 100%; height: 100%; box-shadow: 0 0 0 1px var(--border); touch-action: pan-y; }
+/* Metà sinistra indietro, il resto avanti, come nelle storie. Con mouse e tastiera si vede anche la freccia. */
+.story-tap { position: absolute; inset-block: 0; display: flex; align-items: center; padding: 0 0.5rem; border: 0; border-radius: 22px; background: none; color: transparent; cursor: pointer; }
+.story-tap.prev { left: 0; width: 35%; }
+.story-tap.next { right: 0; width: 65%; justify-content: flex-end; }
+.story-tap:disabled { cursor: default; }
+.story-tap svg { box-sizing: content-box; padding: 0.4rem; border-radius: 50%; }
+.story-tap:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (hover: hover) { .story-tap:not(:disabled):hover svg { background: var(--surface); color: var(--text); } }
+.story-tap:not(:disabled):focus-visible svg { background: var(--surface); color: var(--text); }
+
+.story-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; width: 100%; max-width: 34rem; margin: 0 auto; }
+.story-actions .btn { flex: 1; min-height: var(--tap-gym); justify-content: center; }
+.story-error { flex-basis: 100%; margin: 0; text-align: center; color: var(--danger); }
+.story-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; max-width: 24rem; margin: 0 auto; text-align: center; color: var(--text-2); }
+
+/* Anteprima nel foglio di fine seduta. */
+.story-sheet { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.story-sheet .story-canvas { width: min(100%, calc(58dvh * 9 / 16)); }
+
+.shell .hf-card.year-banner.year-banner, .hf-card.year-banner.year-banner.year-banner { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem 0 0; background: var(--brand-deep, #1c3d32); color: #f8f7f4; border-color: transparent; }
+.year-banner a { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; padding: 1.1rem 0 1.1rem 1.15rem; color: inherit; text-decoration: none; }
+.year-banner strong { font-size: 1.2rem; font-weight: 650; }
+.year-banner a span { display: flex; align-items: center; gap: 0.25rem; font-size: 0.92rem; opacity: 0.85; }
+.year-banner .icon-btn { width: var(--tap); height: var(--tap); color: inherit; background: none; border: 0; box-shadow: none; }

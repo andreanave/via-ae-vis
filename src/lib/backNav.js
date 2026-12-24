@@ -37,7 +37,7 @@ export function parentOf(path) {
   if (p.startsWith("/allenamento/")) return "/allenamento";
   if (p.startsWith("/notifiche/")) return "/notifiche";
   if (p.startsWith("/messaggi/") || p === "/community" || p === "/notifiche") return "/messaggi";
-  if (p === "/andamento" || p === "/settimana") return "/dashboard";
+  if (p === "/andamento" || p === "/settimana" || p === "/anno") return "/dashboard";
   if (p.startsWith("/checkin/") || p === "/settimanale") return "/report";
   if (p.startsWith("/atleti/") && p.split("/").length > 3) return p.split("/").slice(0, 3).join("/");
   return "/";

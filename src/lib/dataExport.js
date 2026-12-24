@@ -3,6 +3,7 @@
 // di accesso dell'app (RLS): ognuno esporta solo quello che può già vedere, nel suo telefono o PC,
 // senza passare da servizi esterni.
 import { supabase } from "./supabase.js";
+import { fetchAll, fetchIn } from "./fetchPages.js";
 import { BRISTOL_NONE, FIELD_BY_KEY, MOMENT_LABELS, bristolList, formatClock, normalizeConfig, registerCustom } from "./checkinFields.js";
 import { formatQty } from "./fiber/planDay.js";
 import { answerText, questionsOf } from "./intake.js";
@@ -44,23 +45,6 @@ export function periodRange(key, today = new Date()) {
 }
 
 // ---------------------------------------------------------------- lettura
-const PAGE = 1000;
-// Supabase restituisce al massimo 1000 righe per volta: leggo a pagine finché ce ne sono.
-async function fetchAll(build) {
-  const out = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await build().range(from, from + PAGE - 1);
-    if (error) throw error;
-    out.push(...(data || []));
-    if (!data || data.length < PAGE) return out;
-  }
-}
-const chunks = (list, n = 150) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
-async function fetchIn(table, select, column, ids, extra = q => q) {
-  const out = [];
-  for (const part of chunks(ids)) out.push(...await fetchAll(() => extra(supabase.from(table).select(select).in(column, part))));
-  return out;
-}
 const within = (q, column, { from, to }) => {
   let r = q;
   if (from) r = r.gte(column, from);

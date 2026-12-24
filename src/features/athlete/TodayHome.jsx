@@ -1,3 +1,4 @@
+import { BandSnow } from "../../ui/Winter.jsx";
 import { useEffect, useMemo, useState } from "react";
 import Ring from "../../ui/Ring.jsx";
 import SectionTitle from "../../ui/SectionTitle.jsx";
@@ -22,6 +23,7 @@ import ChangeDaySheet from "./ChangeDaySheet.jsx";
 import TodayTimesSheet from "./TodayTimesSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
 import { AiConsentCard } from "./AiConsent.jsx";
+import YearBanner from "../recap/YearBanner.jsx";
 import CoachPinned from "./CoachPinned.jsx";
 import { MissedYesterday } from "../training/PastWorkoutSheet.jsx";
 
@@ -173,6 +175,7 @@ export default function TodayHome() {
         <div className="hf-title-row">
           <SectionTitle>{greeting()}{callName(actor.fullName, actor.nickname) ? `, ${callName(actor.fullName, actor.nickname)}` : ""}</SectionTitle>
         </div>
+        <BandSnow />
       </header>
 
       <div className="hf-cards">
@@ -232,6 +235,7 @@ export default function TodayHome() {
           {a.loading && <p className="muted" style={{ margin: 0 }}>Caricamento…</p>}
         </section>
 
+        {!readOnly && <YearBanner athleteId={actor.id} />}
         <CoachPinned athleteId={actor.id} />
         {!readOnly && !a.training?.loading && <MissedYesterday athleteId={actor.id} training={a.training} />}
         <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />

@@ -38,6 +38,7 @@ import WelcomeGuide from "../features/guide/WelcomeGuide.jsx";
 import NotificationBanner from "../features/notifications/NotificationBanner.jsx";
 import { usePushUpkeep } from "../features/notifications/usePushUpkeep.js";
 import { useAthleteModules } from "../lib/useAthleteModules.js";
+import { Snowfall } from "../ui/Winter.jsx";
 import { UnsavedGuardHost } from "../lib/unsavedGuard.jsx";
 
 // Le cinque schede (la Dashboard aggiunta il 6/12 su richiesta di Nave) vengono dallo stesso elenco del menu
@@ -290,6 +291,7 @@ export default function AppShell() {
       )}
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
       <UnsavedGuardHost />
+      <Snowfall ready={!focused} />
       {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused && guideDone} />}
       {!actor.assisting && <NotificationBanner userId={actor.id} enabled={!focused} />}
       <WelcomeGuide actor={actor} athlete={!isProfessional} modules={modules} onSettled={() => setGuideDone(true)}

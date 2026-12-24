@@ -1,3 +1,4 @@
+import { BandSnow } from "../../ui/Winter.jsx";
 import { Link } from "react-router-dom";
 import { BellRing, Check, ChevronRight, Clock, Link2, MessageCircle, PencilLine, Sun } from "lucide-react";
 import { setupSteps } from "../../lib/intake.js";
@@ -28,6 +29,7 @@ export default function AthleteSetup({ name, link, setup, athleteId }) {
         <p className="hf-sub">{coach} sta preparando il tuo percorso. Qui vedi a che punto è: ogni parte si apre appena è pronta.</p>
         <div className="intake-progress on-band" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}
           aria-label={`${done} passi su ${total}`}><i style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} /></div>
+        <BandSnow />
       </header>
 
       <div className="hf-cards">
