@@ -55,6 +55,7 @@ import "./styles/report-2012.css";
 import "./styles/correzioni-2112.css";
 import "./styles/atleta-2212.css";
 import "./styles/seduta-2212.css";
+import "./styles/notifiche-2412.css";
 // Console del coach e del master per computer e tablet (21/12): da tenere per ultimo.
 import "./styles/desk.css";
 import "./styles/master-desk.css";
@@ -67,6 +68,8 @@ import { sharedImport } from "./lib/recipeImport.js";
 import { tintStatusBar } from "./lib/statusTint.js";
 import { noAutofillOnTextareas, watchKeyboard } from "./lib/keyboard.js";
 import { setupInnerScroll } from "./lib/scroller.js";
+import { watchInstall } from "./lib/install.js";
+import { syncBadgePref } from "./lib/appBadge.js";
 
 document.title = BRAND.name;
 
@@ -86,6 +89,8 @@ setupInnerScroll();
 noAutofillOnTextareas();
 watchKeyboard();
 tintStatusBar();
+watchInstall();
+syncBadgePref();
 
 // Aggiornamenti: sul telefono l'app installata riprende da dove era e non ricarica mai la pagina,
 // quindi la nuova versione si cerca anche al ritorno in primo piano e ogni 30 minuti.

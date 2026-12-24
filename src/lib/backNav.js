@@ -35,6 +35,7 @@ export function parentOf(path) {
   if (p === "/cucina" || p.startsWith("/cucina/") || p === "/catalogo") return "/alimentazione";
   if (p.startsWith("/allenamento/riepilogo/") || p.startsWith("/allenamento/registro/")) return "/allenamento/storico";
   if (p.startsWith("/allenamento/")) return "/allenamento";
+  if (p.startsWith("/notifiche/")) return "/notifiche";
   if (p.startsWith("/messaggi/") || p === "/community" || p === "/notifiche") return "/messaggi";
   if (p === "/andamento" || p === "/settimana") return "/dashboard";
   if (p.startsWith("/checkin/") || p === "/settimanale") return "/report";

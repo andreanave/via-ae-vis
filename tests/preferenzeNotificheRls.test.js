@@ -114,3 +114,32 @@ describe("coda degli avvisi", () => {
     expect((await service("select avvisi_pending() p"))[0].p).toBe(false);
   });
 });
+
+// La copia nell'app (icone e interruttori) deve dire le stesse cose del database.
+describe("categorie", () => {
+  it("app e database usano le stesse", async () => {
+    const { categoryOf } = await import("../src/lib/notificationKinds.js");
+    const list = [["message", "/messaggi/1"], ["weekly_confirmed", "/"], ["checkin_comment", "/report"], ["meal_note", "/"], ["program_active", "/allenamento"],
+      ["appointment", "/"], ["community", "/community"], ["reminder", "/quote"], ["reminder", "/report"], ["digest", "/riepilogo"], ["notice", "/notifiche"]];
+    for (const [kind, link] of list) {
+      const [{ c }] = await service("select notify_category($1, $2) c", [kind, link]);
+      expect([kind, link, categoryOf({ kind, link })]).toEqual([kind, link, c]);
+    }
+  });
+});
+
+describe("configurazione dello studio", () => {
+  it("il punto a cui si è arrivati si salva e si aggiorna, solo il proprio", async () => {
+    await rows("coach", `insert into app_guides (user_id, guide, done_at, progress) values ('${ids.coach}', 'studio', null, '{aspetto}')`);
+    expect(await rows("coach", `update app_guides set progress = '{aspetto,allenamento}', done_at = now() where guide = 'studio' returning progress`)).toEqual([{ progress: ["aspetto", "allenamento"] }]);
+    expect(await rows("athlete", "update app_guides set progress = '{x}' where guide = 'studio' returning guide")).toHaveLength(0);
+    expect(await rows("athlete", "select * from app_guides where guide = 'studio'")).toHaveLength(0);
+    await fails("coach", `update app_guides set user_id = '${ids.stranger}'`);
+  });
+  it("il super amministratore vede solo le guide dello studio", async () => {
+    await db.query("update profiles set is_master = true where id = $1", [ids.stranger]);
+    const seen = await rows("stranger", "select guide from app_guides");
+    await db.query("update profiles set is_master = false where id = $1", [ids.stranger]);
+    expect(seen).toEqual([{ guide: "studio" }]);
+  });
+});

@@ -55,6 +55,10 @@ Telefono / PC ── GitHub Pages (file statici)
 - **Preferenze**: `profiles.day_times` (orari, integratori, varianti di giornata) e `coach_prefs` (colonne, grafici, legende).
 - **Regole di studio e coach**: `practice_settings`, lette con `practice_for()`; pagina «Il mio metodo» (`/metodo`).
 - **Gestione**: `master_log` (registro), `platform_notices` (avvisi), `athlete_fees` (quote), `profiles.suspended_at` e `is_demo`.
+- **Notifiche**: `notifications`, `notification_prefs` (categorie spente, «Non disturbare»), `push_subscriptions`. Cosa parte e quando lo
+  decidono `notify_category`, `notify_release` e `notify_due` nel database; `src/lib/notificationKinds.js` ne è la copia per l'app.
+- **Guide**: `app_guides` (`benvenuto`, `notifiche`, `studio` con i passi visti in `progress`). La configurazione dello studio (`/configura`)
+  non ha dati suoi: mostra in fila gli stessi editor di «Il mio metodo».
 - **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`.
 
 ## Calcoli da conoscere
@@ -69,6 +73,9 @@ Telefono / PC ── GitHub Pages (file statici)
 Le serie passano da `trainingOutbox.js`, check-in, pasti e messaggi da `outbox.js`: code sul telefono, identificativo unico,
 riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`localCatalog.js`). Il service worker è di Workbox;
 `public/sw-notifiche.js` gestisce le notifiche.
+
+Il testo delle push sta in `supabase/functions/_shared/pushMessages.js`. L'iscrizione può sparire da sola (aggiornamento forzato, uscita,
+pulizia di iOS): `ensurePush` la rifà all'apertura per chi le aveva accese lì. All'uscita `releasePush` toglie il dispositivo.
 
 ## Edge functions
 

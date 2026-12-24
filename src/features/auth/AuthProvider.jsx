@@ -1,6 +1,7 @@
 import { freshReload } from "../../lib/freshReload.js";
 import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
+import { releasePush } from "../../lib/push.js";
 
 const AuthContext = createContext(null);
 
@@ -39,6 +40,7 @@ export function AuthProvider({ children }) {
     clearRecovery: () => setRecovery(false),
     // All'uscita l'app si riapre già aggiornata all'ultima versione (Nave 13/12), sulla pagina di accesso.
     signOut: async () => {
+      await releasePush();
       try { await supabase.auth.signOut(); } catch { /* la sessione locale si toglie comunque */ }
       await freshReload({ hash: "#/" });
     },
