@@ -20,7 +20,7 @@ export async function listFiles(storage, bucket, folder = "") {
     for (const item of data) {
       const path = folder ? `${folder}/${item.name}` : item.name;
       // Le cartelle non hanno id.
-      if (item.id) files.push({ bucket, path, type: item.metadata?.mimetype || "application/octet-stream" });
+      if (item.id) files.push({ bucket, path, type: item.metadata?.mimetype || "application/octet-stream", updated: item.updated_at });
       else files.push(...await listFiles(storage, bucket, path));
     }
     if (data.length < PAGE) return files;
