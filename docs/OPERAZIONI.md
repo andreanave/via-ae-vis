@@ -41,6 +41,8 @@ Qui ci sono solo i nomi. I valori non vanno mai scritti in repository, chat o do
 |---|---|---|
 | `SUPABASE_ACCESS_TOKEN` | La CLI pubblica database, functions e seed | Supabase › Account › Access Tokens. È personale e **può scadere** |
 | `SUPABASE_DB_PASSWORD` | Migrazioni | Supabase › Database › Settings › Reset password |
+| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Copie di sicurezza | Cloudflare › R2 › API Tokens ([COPIE.md](COPIE.md)) |
+| `BACKUP_PASSWORD` | Apre le copie di sicurezza | **Non si rifà**: la conserva il proprietario fuori da GitHub |
 | `TELEGRAM_BOT_TOKEN` | Bot | @BotFather › `/token` o `/revoke` |
 
 Variabile GitHub (non segreta) `SUPABASE_PROJECT_REF`: progetto su cui lavorano le Action, dalla PR 250. Se manca, quello di origine.
@@ -114,8 +116,9 @@ Per gli avvisi di sicurezza e prestazioni: Supabase › Advisors.
 
 ## Copie di sicurezza
 
+La copia automatica ogni 6 ore, cifrata e fuori da Supabase, è descritta in [COPIE.md](COPIE.md): attivazione, controlli e ripristino.
 Il piano gratuito non ha backup automatici e i file dello storage non stanno in nessun backup del database, nemmeno con Pro.
-Le copie contengono dati di salute: cartella cifrata, mai su GitHub.
+Per una copia a mano (contiene dati di salute: cartella cifrata, mai su GitHub):
 
 ```bash
 # codice, con tutti i branch

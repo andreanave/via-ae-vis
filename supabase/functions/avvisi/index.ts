@@ -7,6 +7,7 @@ import { json, rpc } from "../_shared/rpc.ts";
 import { sendPush } from "../_shared/webpush.js";
 import { say } from "../_shared/tg.ts";
 import { groupNotice, mirrorText, privateNotice } from "../_shared/telegramText.js";
+import { hashLink, latestPushes, pushMessage } from "../_shared/pushMessages.js";
 
 const APP_URL = Deno.env.get("APP_URL") || "https://andreanave.github.io/via-ae-vis/";
 const VAPID = {
@@ -17,7 +18,6 @@ const VAPID = {
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" };
 
 type Sub = { endpoint: string; p256dh: string; auth: string };
-const hashLink = (link: string) => `#${link.startsWith("/") ? link : "/" + link}`;
 
 async function pushAll(subs: Sub[], message: Record<string, unknown>, ok: string[], gone: string[], ttl = 3600) {
   if (!VAPID.privateKey) return;
@@ -72,9 +72,10 @@ async function sendAll() {
 
   const groups = await groupNotices();
 
-  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; kind: string; studio: string | null; subs: Sub[] }[]>("notify_due", { lim: 50 });
+  const due = await rpc<{ id: string; title: string; link: string; chat_id: number | null; group_chat: boolean; subs: Sub[]; recipient: string; kind: string; unread: number; badge: number; studio: string | null }[]>("notify_due", { lim: 50 });
+  // Push: una notifica per conversazione, valida un giorno (un telefono spento la riceve quando si riaccende).
+  await Promise.all(latestPushes(due).map(n => pushAll(n.subs, pushMessage(n), ok, gone, 86400)));
   await Promise.all(due.map(async n => {
-    await pushAll(n.subs, { title: n.title, body: "", url: hashLink(n.link), tag: n.id, badge: true }, ok, gone);
     if (n.chat_id) await telegram(n as typeof n & { chat_id: number });
   }));
   if (due.length) await rpc("telegram_mark_sent", { ids: due.map(n => n.id) });

@@ -22,3 +22,9 @@ export async function setBadgeEnabled(on, { storage = globalThis.localStorage, c
 
 // Numero da mostrare: null = togli il numero.
 export const badgeCount = (unread, enabled) => (enabled && unread > 0 ? unread : null);
+
+// «Cerca aggiornamenti» svuota la Cache Storage: all'avvio si riscrive lì la scelta, altrimenti il numero tornerebbe da solo.
+export async function syncBadgePref({ storage = globalThis.localStorage, cacheStorage = globalThis.caches } = {}) {
+  if (badgeEnabled(storage)) return;
+  try { await (await cacheStorage?.open(PREFS_CACHE))?.put(BADGE_OFF_URL, new Response("1")); } catch { /* */ }
+}

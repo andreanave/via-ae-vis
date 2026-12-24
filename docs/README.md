@@ -8,6 +8,7 @@ Claude aperto da un altro account, senza le chat e senza la memoria di oggi. Agg
 | [RIPARTIRE.md](RIPARTIRE.md) | Prima sessione: prompt pronti, strumenti da collegare, modo di lavorare |
 | [ARCHITETTURA.md](ARCHITETTURA.md) | Capire dove sta cosa e quali regole seguono i dati |
 | [OPERAZIONI.md](OPERAZIONI.md) | Comandi, configurazione, segreti (solo i nomi), lavori di tutti i giorni, guasti noti |
+| [COPIE.md](COPIE.md) | Copie di sicurezza: attivarle, controllarle, ripristinare |
 | [MIGRAZIONE.md](MIGRAZIONE.md) | Spostare Claude, GitHub, indirizzo dell'app o database |
 | [DECISIONI.md](DECISIONI.md) | Scelte già prese, idee scartate, trappole tecniche, cosa manca |
 | [`../CLAUDE.md`](../CLAUDE.md) | Regole di lavoro obbligatorie |

@@ -1,0 +1,114 @@
+name: Copia di sicurezza
+
+# Ogni 6 ore salva database e file dello storage, cifrati, su Cloudflare R2. La domenica (e a mano) prova anche il ripristino
+# completo in un Supabase temporaneo dentro la Action. Istruzioni, segreti e ripristino vero: docs/COPIE.md.
+# Segreti dell'ambiente "produzione": oltre a quelli di database.yml, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+# e BACKUP_PASSWORD. Finché mancano tutti e quattro la Action avvisa e non fa niente.
+# I registri sono pubblici: niente artifact e niente messaggi che possano contenere dati.
+on:
+  schedule:
+    - cron: "17 7,13,19 * * *"
+    - cron: "17 1 * * 1-6"
+    - cron: "17 1 * * 0" # domenica: copia e prova di ripristino
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: copia-sicurezza
+
+env:
+  PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'eizgzpfkumigvfzjaudu' }}
+  S3_BUCKET: ${{ vars.R2_BUCKET || 'navelab-copie' }}
+  S3_PREFIX: coaching
+
+jobs:
+  copia:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: produzione
+    outputs:
+      pronto: ${{ steps.segreti.outputs.pronto }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      S3_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+    steps:
+      - name: Controlla i segreti
+        id: segreti
+        run: |
+          if [ -z "$S3_ENDPOINT$AWS_ACCESS_KEY_ID$AWS_SECRET_ACCESS_KEY$BACKUP_PASSWORD" ]; then
+            echo "::warning::Copie di sicurezza non ancora attive: mancano i segreti di R2 (docs/COPIE.md)"; exit 0
+          fi
+          for nome in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD S3_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY BACKUP_PASSWORD; do
+            if [ -z "${!nome}" ]; then echo "::error::Manca un segreto: $nome"; exit 1; fi
+          done
+          echo "pronto=si" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.segreti.outputs.pronto
+      - uses: actions/setup-node@v4
+        if: steps.segreti.outputs.pronto
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.segreti.outputs.pronto
+      - uses: supabase/setup-cli@v1
+        if: steps.segreti.outputs.pronto
+        with:
+          version: 3.5.0
+      - name: Leggi il database
+        if: steps.segreti.outputs.pronto
+        run: |
+          supabase link --project-ref "$PROJECT_REF"
+          mkdir -p "$RUNNER_TEMP/copia"
+          dump() { supabase db dump --remote --password "$SUPABASE_DB_PASSWORD" "$@" > /dev/null 2>&1 || { echo "::error::Lettura del database non riuscita"; exit 1; }; }
+          dump --role-only -f "$RUNNER_TEMP/copia/roles.sql"
+          dump -f "$RUNNER_TEMP/copia/schema.sql"
+          dump --data-only --use-copy -s public,auth -f "$RUNNER_TEMP/copia/data.sql"
+      - name: Cifra, carica e rileggi
+        if: steps.segreti.outputs.pronto
+        run: |
+          # La chiave dello storage si chiede ogni volta a Supabase: non serve un segreto in più.
+          SUPABASE_SECRET_KEY=$(curl -sSf "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            | jq -r '[.[] | select(.type == "secret" or .name == "service_role") | .api_key | select(. != null and . != "")][0] // empty')
+          if [ -z "$SUPABASE_SECRET_KEY" ]; then echo "::error::Chiave dello storage non disponibile"; exit 1; fi
+          echo "::add-mask::$SUPABASE_SECRET_KEY"
+          export SUPABASE_SECRET_KEY SUPABASE_URL="https://$PROJECT_REF.supabase.co"
+          node scripts/copia-sicurezza.mjs crea "$RUNNER_TEMP/copia"
+          node scripts/copia-sicurezza.mjs pulisci
+
+  ripristino:
+    needs: copia
+    if: needs.copia.outputs.pronto && (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 1 * * 0')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: produzione
+    env:
+      S3_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Supabase temporaneo con le migrazioni
+        run: supabase start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,postgres-meta,mailpit,supavisor > /dev/null
+      - name: Apri l'ultima copia e ripristinala
+        run: |
+          eval "$(supabase status -o env 2>/dev/null | grep -E '^(API_URL|DB_URL|SECRET_KEY)=')"
+          export DB_URL SUPABASE_URL="$API_URL" SUPABASE_SECRET_KEY="$SECRET_KEY"
+          node scripts/copia-sicurezza.mjs scarica "$RUNNER_TEMP/copia"
+          scripts/prova-ripristino.sh "$RUNNER_TEMP/copia"

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Check, ChevronRight, Clock, Link2, MessageCircle, PencilLine, Sun } from "lucide-react";
+import { BellRing, Check, ChevronRight, Clock, Link2, MessageCircle, PencilLine, Sun } from "lucide-react";
 import { setupSteps } from "../../lib/intake.js";
 import CoachPinned from "../athlete/CoachPinned.jsx";
 
@@ -72,11 +72,13 @@ export default function AthleteSetup({ name, link, setup, athleteId }) {
           <li><Link to="/messaggi" className="ios-row"><MessageCircle size={18} strokeWidth={1.75} aria-hidden="true" />
             <span className="ios-label">Scrivere a {coach}<small>Per qualunque dubbio</small></span>
             <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" /></Link></li>
+          <li><Link to="/notifiche/impostazioni" className="ios-row"><BellRing size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span className="ios-label">Attivare le notifiche<small>E mettere l'app sulla schermata Home</small></span>
+            <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" /></Link></li>
           <li><Link to="/collegamenti" className="ios-row"><Link2 size={18} strokeWidth={1.75} aria-hidden="true" />
             <span className="ios-label">Collegare calendario e Telegram<small>Facoltativo</small></span>
             <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" /></Link></li>
         </ul>
-        <p className="hint muted setup-ios">Su iPhone: in Safari tocca Condividi e poi "Aggiungi alla schermata Home", così l'app si apre come le altre.</p>
       </div>
     </section>
   );
