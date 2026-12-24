@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { saveRow } from "../../lib/saveRow.js";
 import { addDays, weekEndFor } from "../../lib/checkinMath.js";
-import { FIELD_BY_KEY, formatDuration } from "../../lib/checkinFields.js";
+import { FIELD_BY_KEY, formatClock, formatDuration } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { dailySeries, liftHistory, liftProgress, progressText, rangeStats, weeklySeries, weeksInRange, workoutWeeksInRange, workoutsPerWeek } from "../../lib/progress.js";
 import { loadEntries, loadSettings } from "../checkin/checkinApi.js";
@@ -36,6 +36,20 @@ export const METRICS = [
   { key: "workouts", label: "Sedute", title: "Sedute fatte per settimana", special: true },
   { key: "lifts", label: "Carichi", title: "Carichi, serie più pesante per seduta", special: true },
 ];
+// Domande numeriche del coach (Nave 24/12), anche quelle che non si chiedono più: i dati raccolti restano nei grafici.
+const customMetrics = () => Object.values(FIELD_BY_KEY).filter(f => f.custom && ["number", "scale"].includes(f.type)).map(f => ({
+  key: f.key, label: f.label, unit: f.format ? "" : f.unit, decimals: f.step < 1 || f.type === "scale" ? 1 : 0,
+  ...(f.type === "scale" && { ...SCORE, floor: [1, f.max], max: f.max }), ...(f.format === "duration" && { duration: true }), ...(f.format === "clock" && { clock: true }),
+}));
+// Orari a cavallo della mezzanotte (23:30 e 0:30): quelli dopo mezzanotte contano come 24:30, così linea e media sono giuste.
+const acrossMidnight = entries => {
+  const keys = customMetrics().filter(m => m.clock).map(m => m.key).filter(k => {
+    const v = entries.map(e => e.values?.[k]?.v).filter(x => typeof x === "number");
+    return v.some(x => x >= 18) && v.some(x => x < 9);
+  });
+  if (!keys.length) return entries;
+  return entries.map(e => ({ ...e, values: Object.fromEntries(Object.entries(e.values || {}).map(([k, c]) => [k, keys.includes(k) && typeof c?.v === "number" && c.v < 12 ? { ...c, v: c.v + 24 } : c])) }));
+};
 const DEFAULT_ON = ["weight", "steps", "sleep_hours", "workouts", "lifts"];
 const PREFS = "andamento.voci";
 const readPrefs = () => { try { const v = JSON.parse(localStorage.getItem(PREFS) || "null"); return Array.isArray(v) ? v : null; } catch { return null; } };
@@ -55,8 +69,9 @@ const kg = n => fmt(n, n % 1 ? 1 : 0);
 const valueText = (m, v) => {
   if (v === null || v === undefined) return "—";
   if (m.duration) return formatDuration(v);
+  if (m.clock) return formatClock(v);
   if (m.decimals === 0) return `${int(v)}${m.unit && m.unit !== "passi" ? ` ${m.unit}` : ""}`;
-  if (m.score) return `${fmt(v, Number.isInteger(v) ? 0 : 1)} / 10`;
+  if (m.score) return `${fmt(v, Number.isInteger(v) ? 0 : 1)} / ${m.max || 10}`;
   return `${fmt(v, m.decimals)}${m.unit ? ` ${m.unit}` : ""}`;
 };
 const signed = (m, v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${m.duration ? formatDuration(Math.abs(v)) : fmt(Math.abs(v), m.decimals ?? 1)}${!m.duration && m.unit && m.unit !== "passi" ? ` ${m.unit}` : ""}`;
@@ -102,7 +117,8 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
 
   const view = useMemo(() => {
     if (!data) return null;
-    const { today, weekday, entries, workouts, sets } = data;
+    const { today, weekday, workouts, sets } = data;
+    const entries = acrossMidnight(data.entries);
     // Periodo: gli ultimi N giorni, oppure dal primo giorno del mese "da" all'ultimo del mese "a".
     const months = monthList(today);
     const r = range || { from: months[2], to: months[0] };
@@ -112,7 +128,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
     const span = daysBetween(from, to) + 1;
     const step = res || (span <= 45 ? "day" : "week");
     const has = key => entries.some(e => e.values?.[key]?.v !== undefined && e.values?.[key]?.v !== "" && Number.isFinite(Number(e.values[key].v)));
-    const available = METRICS.filter(m => (m.key === "workouts" ? workouts.length > 0 : m.key === "lifts" ? sets.some(s => Number(s.load) > 0) : has(m.key)));
+    const available = [...METRICS.slice(0, -2), ...customMetrics(), ...METRICS.slice(-2)].filter(m => (m.key === "workouts" ? workouts.length > 0 : m.key === "lifts" ? sets.some(s => Number(s.load) > 0) : has(m.key)));
     const series = Object.fromEntries(available.filter(m => !m.special).map(m => [m.key, {
       points: step === "day" ? dailySeries(entries, m.key, { from, to }) : weeksInRange(entries, m.key, { from, to, weekday }),
       stats: rangeStats(entries, m.key, { from, to }),

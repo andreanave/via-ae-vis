@@ -44,6 +44,10 @@ Telefono / PC ── GitHub Pages (file statici)
 
 - **Check-in**: `daily_entries` (celle `{v, status, log}`), `weekly_checkins`, modelli in `checkin_settings`. Voci del coach con chiave `c_…`.
   Le medie contano solo i giorni con il dato; lo zero scritto è valido.
+  Una domanda del coach (`config.custom`) non si cancella mai: tolta, resta con `archived` (lo garantisce anche il trigger
+  `keep_checkin_fields`); se cambia tipo di dato ne nasce una nuova con un'altra chiave. Le voci dell'app si adattano a un
+  atleta in `config.fields` (nome, spiegazione, estremi, giorni). Regole in `src/lib/checkinEdit.js`; ogni salvataggio resta in
+  `checkin_settings_versions`, scritto solo dal database. Modelli condivisi con lo studio: `checkin_templates.studio_id`.
 - **Allenamento**: `programs` (`rotation` = ordine delle sedute, che possono ripetersi) → `program_sessions` → `session_exercises`;
   storico in `workout_logs` e `set_logs`; versioni in `program_versions`. Negli unilaterali `reps` è l'arto debole, `reps_strong` il forte.
   Il riscaldamento (`workout_logs.warmups`) non entra nelle statistiche.

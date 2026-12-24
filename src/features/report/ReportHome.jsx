@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Moon, NotebookPen, Plus, Sunrise, Toilet, Trash2 } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, CalendarDays, ChartLine, Check, ChevronLeft, ChevronRight, Moon, NotebookPen, Pencil, Plus, Sunrise, Toilet, Trash2 } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
@@ -35,6 +35,7 @@ export function splitLabel(label = "") {
   return m ? [m[1], m[2].charAt(0).toUpperCase() + m[2].slice(1)] : [label, null];
 }
 
+const blankCell = c => !c || c.v === null || c.v === undefined || c.v === "";
 const ANYTIME = ["bristol", "day_notes"];
 const rangeLabel = (a, b) => {
   const da = new Date(`${a}T12:00:00`), db = new Date(`${b}T12:00:00`);
@@ -46,15 +47,13 @@ const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", 
 const SKIP_LABEL = { weight: "Oggi non mi sono pesato", sleep_hours: "Non so quanto ho dormito", steps: "Oggi non ho i passi" };
 
 // Pannello di una voce: numero (una volta al giorno) o note (quante se ne vuole, con l'ora).
-function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onSkip, onPrev, onJump }) {
+function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onSkip, onPrev, onJump, last = null }) {
   const field = item?.field;
   const multi = isMulti(field);
   const [value, setVal] = useState("");
   const [text, setText] = useDraft(item ? `report.${item.key}` : null);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(null); // la nota che si sta modificando ({ at, text })
-  // «Com'è andata oggi» (Nave 19/12): note senza orario, si toccano per modificarle.
-  const plain = true;
   useEffect(() => {
     setVal(current?.v ?? "");
     setError(null);
@@ -63,13 +62,14 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
   if (!item) return <Sheet open={false} onClose={onClose} title="" />;
   const notes = notesOf(current);
 
+  const blank = v => v === "" || v === null || v === undefined || (Array.isArray(v) && v.length === 0);
   const saveSingle = () => {
     let v = value;
-    // Voce saltata oggi e nessun valore scritto: resta saltata.
-    if (isSkipped(current) && (v === "" || v === null || v === undefined)) { onSave(c => c, true); return; }
+    // Niente di scritto: nel check-in si passa oltre (la voce resta da fare); una voce saltata oggi resta saltata.
+    if (blank(v) && (!current || isSkipped(current))) { if (step) onSkip(); else onClose(); return; }
     if (field.type === "number") {
       v = parseNumber(value);
-      if (Number.isNaN(v) || (v !== "" && (v < field.min || v > field.max))) { setError(`Inserisci un numero tra ${field.min} e ${field.max}.`); return; }
+      if (Number.isNaN(v) || (v !== "" && (v < field.min || v > field.max))) { setError(`Inserisci un numero tra ${field.min} e ${field.max.toLocaleString("it-IT")}.`); return; }
     }
     onSave(c => setValue(c, v), true);
   };
@@ -83,91 +83,99 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
     } else onSave(c => addNote(c, t, at), false);
     setText("");
   };
+  // Note (24/12): un pulsante solo. Quello che è scritto si salva andando avanti, senza dover prima «aggiungere».
+  const closeNotes = () => { add(); if (step) onSkip(); else onClose(); };
+  // Tornando indietro o saltando a un'altra voce non si perde quello che si è appena messo.
+  const keep = () => {
+    if (multi) { add(); return; }
+    if (readOnly || blank(value) || JSON.stringify(value) === JSON.stringify(current?.v)) return;
+    const v = field.type === "number" ? parseNumber(value) : value;
+    if (field.type === "number" && (Number.isNaN(v) || v < field.min || v > field.max)) return;
+    onSave(c => setValue(c, v), false);
+  };
+  const isLast = step && step.index >= step.total;
+  const answered = multi ? notes.length > 0 || Boolean(text.trim()) : !blank(value);
+  const main = step ? (isLast ? (answered ? "Salva e finisci" : "Finisci") : "Avanti") : multi && !text.trim() ? "Chiudi" : "Salva";
+  // «Oggi la salto»: solo dove ha senso. Una voce obbligatoria si salta solo se il dato può proprio mancare.
+  const canSkip = !readOnly && !multi && blank(value) && !isSkipped(current) && !current && (!item.required || SKIP_LABEL[field.key]);
 
   return (
     <Sheet open onClose={onClose} title={field.label}>
-      <div className="stack day-field-sheet">
-        {/* Check-in a passi (Nave 12/12: «poco intuitivo il passaggio da una voce all'altra»): un segmento per voce,
-            pieno se ha già una risposta, toccabile per saltare lì; Indietro torna alla voce prima. */}
+      <form className={`day-field-sheet${step ? " in-flow" : ""}`} noValidate onSubmit={e => { e.preventDefault(); if (multi) closeNotes(); else saveSingle(); }}>
+        {/* Check-in a passi (Nave 12/12): un segmento per voce, pieno se ha già una risposta, toccabile per saltare lì. */}
         {step && (
-          <div className="flow-step v2">
-            <div className="flow-step-top">
-              {step.index > 1
-                ? <button type="button" className="flow-prev" onClick={onPrev}><ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />{step.prevLabel}</button>
-                : <span />}
-              <span className="flow-count">{step.label} · <span className="num">{step.index}/{step.total}</span></span>
-            </div>
+          <div className="flow-step v3">
+            <span className="flow-count">{step.label} · <span className="num">{step.index} di {step.total}</span></span>
             <ol className="flow-dots" aria-label={`${step.label}: voce ${step.index} di ${step.total}`}>
               {step.items.map((it, i) => (
                 <li key={it.key}>
                   <button type="button" className={`${it.filled ? "filled" : ""}${i + 1 === step.index ? " here" : ""}`}
                     aria-label={`${it.label}${it.filled ? ", compilata" : ""}`} aria-current={i + 1 === step.index ? "step" : undefined}
-                    onClick={() => onJump(it.key)} />
+                    onClick={() => { keep(); onJump(it.key); }} />
                 </li>
               ))}
             </ol>
           </div>
         )}
         <div className="flow-pane" key={item.key} data-dir={step?.dir || undefined}>
-        {item.optional && <span className="opt-badge">Facoltativa{step && !readOnly ? " · puoi saltarla" : ""}</span>}
-        {field.hint && <p className="muted hint" style={{ margin: 0 }}>{field.hint}</p>}
-        {multi ? (
-          <>
-            {notes.length > 0 ? (
-              <ul className="ios-group day-notes">
-                {notes.map((n, i) => (
-                  <li key={`${i}-${n.at}`} className={`ios-row${plain ? " day-note-plain" : ""}${editing && editing.at === n.at && editing.text === n.text ? " editing" : ""}`}>
-                    {!plain && <span className="day-note-at num">{n.at || "—"}</span>}
-                    {plain && !readOnly ? (
-                      <button type="button" className="day-note-text day-note-edit" aria-label={`Modifica la nota: ${n.text}`}
-                        onClick={() => { setEditing({ at: n.at, text: n.text }); setText(n.text); }}>{n.text}</button>
-                    ) : <span className="day-note-text">{n.text}</span>}
-                    {!readOnly && (
-                      <button type="button" className="icon-btn" aria-label="Togli la nota" onClick={() => { const n = notes[i]; if (editing && editing.at === n.at && editing.text === n.text) { setEditing(null); setText(""); } onSave(c => removeNote(c, notesOf(c).findIndex(x => x.at === n.at && x.text === n.text)), false); }}>
-                        <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="muted" style={{ margin: 0 }}>Ancora nessuna nota per questo giorno.</p>}
-            {!readOnly && (
-              <form className="stack" style={{ gap: "0.6rem" }} onSubmit={e => { e.preventDefault(); add(); }}>
-                <textarea rows={3} value={text} onChange={e => setText(e.target.value)} aria-label={editing !== null ? "Modifica la nota" : "Nuova nota"}
-                  name="nota-del-giorno" autoComplete="off" autoCorrect="on" spellCheck="true"
+          {(field.hint || item.optional || item.required) && (
+            <p className="field-hint muted">{item.required ? "Obbligatoria per il tuo coach. " : item.optional ? "Facoltativa. " : ""}{field.hint}</p>
+          )}
+          {multi ? (
+            <>
+              {notes.length > 0 && (
+                <ul className="ios-group day-notes">
+                  {notes.map((n, i) => (
+                    <li key={`${i}-${n.at}`} className={`ios-row day-note-plain${editing && editing.at === n.at && editing.text === n.text ? " editing" : ""}`}>
+                      {!readOnly ? (
+                        <button type="button" className="day-note-text day-note-edit" aria-label={`Modifica la nota: ${n.text}`}
+                          onClick={() => { setEditing({ at: n.at, text: n.text }); setText(n.text); }}>{n.text}</button>
+                      ) : <span className="day-note-text">{n.text}</span>}
+                      {!readOnly && (
+                        <button type="button" className="icon-btn" aria-label="Togli la nota" onClick={() => { if (editing && editing.at === n.at && editing.text === n.text) { setEditing(null); setText(""); } onSave(c => removeNote(c, notesOf(c).findIndex(x => x.at === n.at && x.text === n.text)), false); }}>
+                          <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {readOnly && !notes.length && <p className="muted" style={{ margin: 0 }}>Nessuna nota per questo giorno.</p>}
+              {!readOnly && (
+                <textarea rows={notes.length ? 3 : 4} value={text} onChange={e => setText(e.target.value)} aria-label={editing !== null ? "Modifica la nota" : "Nuova nota"}
+                  name="nota-del-giorno" autoComplete="off" autoCorrect="on" autoCapitalize="sentences" spellCheck="true"
                   placeholder={field.placeholder || "Scrivi quello che vuoi far sapere al coach"} />
-                <button type="submit" className={`btn block${step && notes.length ? " secondary" : ""}`} disabled={!text.trim()}>{editing !== null ? "Salva la modifica" : "Aggiungi la nota"}</button>
-                {editing !== null && <button type="button" className="btn ghost block" onClick={() => { setEditing(null); setText(""); }}>Annulla la modifica</button>}
-              </form>
-            )}
-            {!readOnly && step && (
-              notes.length
-                ? <button type="button" className="btn lg block" onClick={onSkip}>{step.index < step.total ? "Continua" : "Chiudi"}</button>
-                : <button type="button" className="btn ghost block" onClick={onSkip}>{step.index < step.total ? "Salta, è facoltativa" : "Chiudi senza note"}</button>
-            )}
-          </>
-        ) : (
-          <>
+              )}
+            </>
+          ) : (
             <div className={`qfield field${error ? " invalid" : ""}`}>
               <span id="day-field-label" className="sr-only">{field.label}</span>
-              <FieldInput field={field} id="day-field" value={value} readOnly={readOnly} invalid={Boolean(error)}
-                onChange={v => { setVal(v); setError(null); }} />
-              {current?.source === "health" && <span className="muted hint">Da Salute{current.edited ? " · modificato a mano" : ""}</span>}
-              {error && <span className="error">{error}</span>}
+              <FieldInput field={field} id="day-field" value={value} readOnly={readOnly} invalid={Boolean(error)} suggest={last?.v ?? null}
+                describedBy={error ? "day-field-err" : undefined} onChange={v => { setVal(v); setError(null); }} />
+              {error ? <span id="day-field-err" className="error" role="alert">{error}</span>
+                : isSkipped(current) && blank(value) ? <span className="field-foot muted">{field.key === "weight" ? "Oggi hai segnato che non ti sei pesato." : "Oggi l'hai saltata."} Se vuoi, scrivi comunque il valore.</span>
+                  : current?.source === "health" ? <span className="field-foot muted">Da Salute{current.edited ? " · modificato a mano" : ""}</span>
+                    : last && blank(value) ? <span className="field-foot muted">{last.when}: {shortValue(field, { v: last.v }, formatNumber)}</span> : null}
             </div>
-            {isSkipped(current) && <p className="muted hint skip-note" style={{ margin: 0 }}>{field.key === "weight" ? "Oggi hai segnato che non ti sei pesato." : "Oggi hai segnato di saltarla."} Se vuoi, scrivi comunque il valore.</p>}
-            {!readOnly && <button type="button" className="btn lg block" onClick={saveSingle}>{step ? (step.index < step.total ? <>Avanti<ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" /></> : "Salva e finisci") : "Salva"}</button>}
-            {/* Voce che oggi non c'è (Nave 13/12: «stamattina non mi sono pesato»): si salta solo per oggi,
-                il momento risulta compilato e la media della settimana si fa con i giorni che ci sono. */}
-            {!readOnly && !item.optional && !isSkipped(current) && !(current && current.v !== null && current.v !== "") && (
-              <button type="button" className="btn secondary block skip-today" onClick={() => onSave(c => skipValue(c), true)}>{SKIP_LABEL[field.key] || "Oggi la salto"}</button>
-            )}
-            {!readOnly && step && <button type="button" className="btn ghost block" onClick={onSkip}>{step.index < step.total ? (current ? "Avanti senza cambiare" : "Salta per ora") : "Chiudi"}</button>}
-            {!readOnly && !step && current && <button type="button" className="btn ghost block" onClick={() => onSave(() => null, true)}>{isSkipped(current) ? "Togli «saltata oggi»" : "Togli la risposta"}</button>}
-          </>
-        )}
+          )}
         </div>
-      </div>
+        {/* Comandi sempre nello stesso punto (24/12): prima si spostavano da una voce all'altra. */}
+        {!readOnly && (
+          <div className="field-actions">
+            <div className="field-actions-main">
+              {step && <button type="button" className="btn secondary lg flow-back" disabled={step.index === 1} aria-label={step.index > 1 ? `Indietro: ${step.prevLabel}` : "Indietro"} onClick={() => { keep(); onPrev(); }}>
+                <ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" /></button>}
+              <button type="submit" className="btn lg">{main}{step && !isLast && <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />}</button>
+            </div>
+            <div className="field-actions-more">
+              {canSkip && <button type="button" className="btn link" onClick={() => onSave(c => skipValue(c), true)}>{SKIP_LABEL[field.key] || "Oggi la salto"}</button>}
+              {!multi && !step && current && <button type="button" className="btn link" onClick={() => onSave(() => null, true)}>{isSkipped(current) ? "Togli «saltata oggi»" : "Togli la risposta"}</button>}
+              {multi && editing !== null && <button type="button" className="btn link" onClick={() => { setEditing(null); setText(""); }}>Annulla la modifica</button>}
+              {multi && editing === null && text.trim() && <button type="button" className="btn link" onClick={add}>Salva e scrivine un'altra</button>}
+            </div>
+          </div>
+        )}
+      </form>
     </Sheet>
   );
 }
@@ -215,6 +223,14 @@ export default function ReportHome() {
       .catch(() => active && setData(d => d ?? null));
     return () => { active = false; };
   }, [cfg, viewEnd, actor.id]);
+  // Ultime tre settimane, solo per proporre l'ultimo valore: se non arrivano il campo parte vuoto come prima.
+  const [recent, setRecent] = useState([]);
+  useEffect(() => {
+    if (!cfg || readOnly) return undefined;
+    let active = true;
+    loadEntries(actor.id, addDays(today, -21), today).then(r => active && setRecent(r)).catch(() => {});
+    return () => { active = false; };
+  }, [cfg, actor.id, today, readOnly]);
   // Dati della settimana giusta: finché arrivano quelli della settimana scelta si mostra il caricamento.
   const weekReady = Boolean(data && data.end === viewEnd);
   const goWeek = dir => {
@@ -244,6 +260,14 @@ export default function ReportHome() {
   const fields = weekReady ? groupedFields(dayFields(data.config, { training: trainingDay(day), rows: dayRows })) : [];
   const progress = weekReady ? dayProgress(data.config, dayRows, null, trainingDay(day)) : null;
   const weeklyOn = Boolean(data?.due?.show);
+  // Ultimo valore registrato prima del giorno scelto (24/12): si vede in grigio e da lì partono i pulsanti − e +.
+  const lastOf = f => {
+    if (f.field.type !== "number") return null;
+    const row = [...recent, ...(data?.entries || [])].filter(e => e.day < day && !blankCell(e.values?.[f.key])).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+    const v = row ? Number(row.values[f.key].v) : NaN;
+    if (!Number.isFinite(v)) return null;
+    return { v, when: row.day === addDays(day, -1) ? (day === today ? "Ieri" : "Il giorno prima") : formatDay(row.day).replace(/^./, c => c.toUpperCase()) };
+  };
   const days = week ? week.days.map(d => ({ d, ...dayProgress(data.config, rowsOf(d), null, trainingDay(d)) })) : [];
   const openItem = fields.find(f => f.key === openKey) || null;
   const emptyOf = f => !shortValue(f.field, cellOf(rowsOf(day), f.key, f.moment));
@@ -461,9 +485,9 @@ export default function ReportHome() {
                           {/* Voce vuota toccata (Nave 19/12): dopo questa si passa alle altre vuote del momento, senza uscire ogni volta. */}
                           <button type="button" className={`ios-row day-field${shown ? " filled" : ""}`} onClick={() => (!shown && !readOnly && !mp.done ? startFlow(moment, f.key) : setOpenKey(f.key))}>
                             <span className={`day-dot${shown ? " on" : ""}`} aria-hidden="true">{shown && <Check size={12} strokeWidth={3} />}</span>
-                            <span className="day-field-label">{main}{(sub || isMulti(f.field)) && <small>{[sub, isMulti(f.field) && "Facoltativa"].filter(Boolean).join(" · ")}</small>}</span>
-                            <span className={`day-field-value${shown ? "" : " empty"}`}>{shown || (isMulti(f.field) ? "Scrivi" : "Aggiungi")}</span>
-                            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
+                            <span className="day-field-label">{main}{(sub || f.optional || f.required) && <small>{[sub, f.optional && "Facoltativa", f.required && "Obbligatoria"].filter(Boolean).join(" · ")}</small>}</span>
+                            {shown ? <><span className="day-field-value">{shown}</span><ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" /></>
+                              : <span className="day-field-add" aria-label={isMulti(f.field) ? "Scrivi" : "Aggiungi"}>{isMulti(f.field) ? <Pencil size={16} strokeWidth={2} aria-hidden="true" /> : <Plus size={18} strokeWidth={2} aria-hidden="true" />}</span>}
                           </button>
                         </li>
                       );
@@ -519,7 +543,7 @@ export default function ReportHome() {
         weekdays={athleteDay.training?.program?.training_weekdays || []} overrides={athleteDay.training?.overrides || []} onChanged={athleteDay.reload} />
 
       {openItem && (
-        <FieldSheet item={openItem} current={cellOf(dayRows, openItem.key, openItem.moment)} readOnly={readOnly}
+        <FieldSheet item={openItem} last={lastOf(openItem)} current={cellOf(dayRows, openItem.key, openItem.moment)} readOnly={readOnly}
           onSave={(c, close) => save(openItem, c, close)} onClose={closeSheet}
           step={flow && flow.keys.includes(openItem.key) ? (() => {
             const idx = flow.keys.indexOf(openItem.key);

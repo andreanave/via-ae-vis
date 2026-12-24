@@ -3,7 +3,7 @@
 // di accesso dell'app (RLS): ognuno esporta solo quello che può già vedere, nel suo telefono o PC,
 // senza passare da servizi esterni.
 import { supabase } from "./supabase.js";
-import { BRISTOL_NONE, FIELD_BY_KEY, MOMENT_LABELS, bristolList } from "./checkinFields.js";
+import { BRISTOL_NONE, FIELD_BY_KEY, MOMENT_LABELS, bristolList, formatClock, normalizeConfig, registerCustom } from "./checkinFields.js";
 import { formatQty } from "./fiber/planDay.js";
 import { answerText, questionsOf } from "./intake.js";
 import { MODULE_LABELS } from "./format.js";
@@ -101,6 +101,14 @@ export async function loadExportData({ athleteIds, sections, from = null, to = n
     jobs.push(fetchIn("programs", "id, athlete_id, name, notes, status, starts_on, training_weekdays, created_at, program_sessions(id, position, name, notes, session_exercises(position, name, group_label, sets, warmup_sets, reps, load, tempo, rir, rest_seconds, notes, bodyweight))",
       "athlete_id", ids, q => q.order("starts_on")).then(r => { raw.programs = r; }));
   }
+  // Campi creati dal coach (anche archiviati): servono i loro nomi e tipi per le intestazioni. Con più atleti i nomi
+  // delle voci dell'app sono quelli di base, con uno solo quelli che vede lui.
+  if (want.has("giornalieri") || want.has("settimanali") || want.has("commenti")) {
+    jobs.push(fetchIn("checkin_settings", "athlete_id, config", "athlete_id", ids).then(r => {
+      normalizeConfig(ids.length === 1 ? r[0]?.config || {} : {});
+      r.forEach(x => registerCustom(x.config?.custom));
+    }));
+  }
   if (want.has("giornalieri")) {
     jobs.push(fetchIn("daily_entries", "athlete_id, day, moment, values, status, updated_at", "athlete_id", ids,
       q => within(q, "day", range).order("day")).then(r => { raw.daily = r; }));
@@ -189,6 +197,7 @@ export function fieldCell(key, value) {
   if (f?.type === "choice") return f.options?.[value] || String(value);
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "object") return null;
+  if (f?.format === "clock") return formatClock(value);
   if (f && (f.type === "number" || f.type === "scale")) return num(value) ?? String(value);
   return typeof value === "number" ? value : String(value);
 }
@@ -196,16 +205,15 @@ const fieldType = key => {
   const f = FIELD_BY_KEY[key];
   if (key === "bristol") return undefined; // numero se una sola evacuazione, testo se più d'una
   if (!f || f.type === "text") return "long";
-  if (f.type === "choice") return "text";
+  if (f.type === "choice" || f.format === "clock") return "text";
   return "number";
 };
 
 // Ordine delle voci: quello del catalogo, poi le voci sconosciute.
-const ORDER = Object.keys(FIELD_BY_KEY);
-const sortKeys = keys => [...keys].sort((a, b) => {
+const sortKeys = keys => { const ORDER = Object.keys(FIELD_BY_KEY); return [...keys].sort((a, b) => {
   const ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
   return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
-});
+}); };
 
 // Valore settimanale: per le risposte di testo la risposta, per i numeri quello inviato (snapshot) o corretto.
 export function weeklyValue(row, key) {

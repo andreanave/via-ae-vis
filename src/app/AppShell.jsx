@@ -100,7 +100,7 @@ export default function AppShell() {
   const { pathname } = location;
   const navType = useNavigationType();
   // In palestra e nei check-in lo schermo resta tutto all'attività: niente barra in basso.
-  const focused = ["/allenamento/seduta/", "/checkin/", "/settimanale"].some(p => pathname.startsWith(p));
+  const focused = ["/allenamento/seduta/", "/settimanale"].some(p => pathname.startsWith(p));
   const showTabs = !isProfessional && !focused;
   const tabs = TABS.filter(t => !t.module || !modules || modules.has(t.module));
   // Pallino sulla scheda Nutrizione quando c'è un integratore da prendere.
