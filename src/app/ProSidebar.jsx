@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Bell, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
 import { openPalette } from "../ui/desk/CommandPalette.jsx";
+import { navActive } from "./proNav.js";
 
 const KEY = "app.side-rail";
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "");
@@ -11,13 +12,14 @@ export const shortcutLabel = isMac ? "⌘K" : "Ctrl K";
 const badge = n => (n > 99 ? "99+" : n);
 
 function NavItem({ item, counts }) {
-  const { to, label, icon: Icon, end, count } = item;
+  const { to, label, icon: Icon, count } = item;
+  const on = navActive(item, useLocation().pathname);
   const n = count ? counts[count] || 0 : 0;
   return (
-    <NavLink to={to} end={end} className="side-link" title={label}>
+    <Link to={to} className={`side-link${on ? " active" : ""}`} aria-current={on ? "page" : undefined} title={label}>
       <Icon strokeWidth={1.6} aria-hidden="true" /><span className="side-label">{label}</span>
       {n > 0 && <span className="badge" aria-label={`${n} da leggere`}>{badge(n)}</span>}
-    </NavLink>
+    </Link>
   );
 }
 

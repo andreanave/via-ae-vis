@@ -2,6 +2,8 @@ import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarR
 
 // Voci della console, divise per lavoro da fare. count: quale contatore mostrare ("chat" | "notifiche").
 // tab: nel telefono la voce sta anche nella barra in basso.
+// pages: schermate che stanno sotto la voce, [{ to, label, icon, words }]. Nel menu non si vedono, ma la voce resta
+// accesa quando ci si è dentro e la ricerca rapida le trova.
 export const COACH_NAV = [
   { label: "Lavoro", items: [
     { to: "/", label: "Atleti", icon: Users, end: true, tab: true, words: "home elenco oggi" },
@@ -52,5 +54,11 @@ export const MASTER_NAV = [
 export const proNavFor = ({ isMaster = false, viewAs = null } = {}) => (isMaster && !viewAs ? MASTER_NAV : COACH_NAV);
 
 export const flatNav = groups => groups.flatMap(g => g.items);
+// Voci e schermate sotto le voci: per la ricerca rapida.
+export const flatPages = groups => flatNav(groups).flatMap(i => [i, ...(i.pages || [])]);
+const within = (to, pathname) => pathname === to || pathname.startsWith(`${to}/`);
+// La voce da tenere accesa: la sua schermata (anche il dettaglio, senza end) o una di quelle sotto.
+export const navActive = (item, pathname) => (item.end ? pathname === item.to : within(item.to, pathname))
+  || (item.pages || []).some(p => within(p.to.split("?")[0], pathname));
 // Schermate principali: solo qui, sul telefono, c'è la barra in basso (nella scheda di un atleta e nelle chat no).
-export const isProRoot = (groups, pathname) => pathname === "/notifiche" || flatNav(groups).some(i => i.to === pathname);
+export const isProRoot = (groups, pathname) => pathname === "/notifiche" || flatPages(groups).some(i => i.to === pathname);
