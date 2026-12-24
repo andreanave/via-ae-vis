@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScanBarcode } from "lucide-react";
-import { cameraAvailable } from "../../lib/barcodeScan.js";
-import { isBarcode, isProductCode } from "../../lib/openFoodFacts.js";
+import { isProductCode } from "../../lib/openFoodFacts.js";
 import { addFood, searchFoods } from "../../lib/foodApi.js";
-import { MACROS, valueProblems } from "../../lib/foodMath.js";
+import { MACROS, formatAmount, valueProblems } from "../../lib/foodMath.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
 import FoodValuesForm, { valuesToNumbers } from "./FoodValuesForm.jsx";
 import FoodRow from "./FoodRow.jsx";
+import useOnline from "../../ui/useOnline.js";
 import BarcodeScanner from "./BarcodeScanner.jsx";
 import LabelPhotoField from "./LabelPhotoField.jsx";
 
@@ -29,9 +29,12 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
   const [similar, setSimilar] = useState([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const online = useOnline();
   const [photo, setPhoto] = useState("");
   const [unreadable, setUnreadable] = useState([]);
   const [scanning, setScanning] = useState(false);
+  // Prodotto già completo (Nave 23/12): prima si vede e si conferma, il modulo si apre solo per correggere.
+  const [quick, setQuick] = useState(() => Boolean(prefill && prefill.food.name && !prefill.missing.length && !valueProblems(prefill.values).length));
   const onScan = useCallback(code => { setFood(f => ({ ...f, barcode: code })); setScanning(false); }, []);
   const set = (k, v) => setFood(f => ({ ...f, [k]: v }));
   // Valori trascritti dall'IA dalla foto dell'etichetta: riempiono i campi, la persona li controlla.
@@ -81,6 +84,36 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
     </div>
   );
 
+  if (quick) {
+    const v = prefill.values;
+    const rows = [["Energia", v.kcal, "kcal"], ["Proteine", v.protein_g, "g"], ["Carboidrati", v.carbs_g, "g"], ["di cui zuccheri", v.sugars_g, "g"], ["Grassi", v.fat_g, "g"],
+      ["di cui saturi", v.sat_fat_g, "g"], ["Fibre", v.fiber_g, "g"], ["Sale", v.salt_g, "g"]].filter(r => r[1] !== null && r[1] !== undefined);
+    return (
+      <form className="add-food pq" onSubmit={submit} noValidate>
+        <div className="pq-head"><strong>{food.name}</strong>{food.brand && <span>{food.brand}</span>}{food.barcode && <small className="num">{food.barcode}</small>}</div>
+        <dl className="pq-values" aria-label={`Valori per 100 ${food.basis}`}>
+          <div className="pq-per"><dt>Per 100 {food.basis}</dt><dd /></div>
+          {rows.map(([label, value, unit]) => <div key={label} className={label.startsWith("di cui") ? "sub" : ""}><dt>{label}</dt><dd className="num">{formatAmount(value)} {unit}</dd></div>)}
+        </dl>
+        {similar.length > 0 && (
+          <div className="notice similar">
+            <span>Forse è già nel catalogo:</span>
+            <ul className="lines">{similar.map(f => <FoodRow key={f.id} food={f} onClick={onPick ? () => onPick(f) : undefined} />)}</ul>
+          </div>
+        )}
+        <p className="muted hint">Valori da Open Food Facts (licenza ODbL), scritti da chi usa quel servizio: confrontali con l'etichetta.
+          {prefill.imageUrl && <> <a href={prefill.imageUrl} target="_blank" rel="noreferrer">Foto della tabella</a></>}</p>
+        {error && <div className="notice error" role="alert">{error}</div>}
+        {!online && <p className="muted hint" role="status">Per aggiungerlo al catalogo serve la rete.</p>}
+        <div className="pq-acts">
+          <button className="btn block" type="submit" disabled={saving || !online}>{saving ? "Salvataggio…" : "È giusto, aggiungi"}</button>
+          <button className="btn secondary block" type="button" onClick={() => setQuick(false)}>Correggi i valori</button>
+          {onDone && <button className="btn ghost block" type="button" onClick={() => onDone(null)}>Annulla</button>}
+        </div>
+      </form>
+    );
+  }
+
   return (
     <form className="add-food" onSubmit={submit} noValidate>
       {prefill && (
@@ -118,11 +151,9 @@ export default function AddFoodForm({ initialName = "", prefill, onDone, onPick 
           <label htmlFor="af-barcode">Codice a barre</label>
           <div className="search-row">
             <input id="af-barcode" className="input" value={food.barcode} inputMode="text" autoCapitalize="characters" autoComplete="off" onChange={e => set("barcode", e.target.value)} />
-            {cameraAvailable() && (
-              <button className="icon-btn" type="button" onClick={() => setScanning(true)} aria-label="Leggi il codice con la fotocamera">
-                <ScanBarcode aria-hidden="true" />
-              </button>
-            )}
+            <button className="icon-btn" type="button" onClick={() => setScanning(true)} aria-label="Leggi un codice a barre">
+              <ScanBarcode aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>

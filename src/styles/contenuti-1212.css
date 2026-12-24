@@ -40,3 +40,23 @@
 .book .book-filters::-webkit-scrollbar { display: none; }
 .book .book-filters > * { flex: none; }
 .sheet .ios-form:has(.gym-eq) { grid-template-columns: minmax(0, 1fr); }
+
+/* Codice a barre: luce, ingrandimento e foto (24/12). */
+.bs-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.bs-tools .btn { flex: 1 1 auto; min-height: 48px; white-space: nowrap; }
+.bs-photo { position: relative; overflow: hidden; cursor: pointer; }
+.bs-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.bs-photo:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bs-note { margin: 0.6rem 0 0; font-size: 0.9rem; }
+
+/* Prodotto confezionato da confermare (24/12). */
+.pq-head { display: grid; gap: 0.15rem; }
+.pq-head strong { font-size: 1.15rem; line-height: 1.3; }
+.pq-head span, .pq-head small { color: var(--text-2); }
+.pq-values { margin: 0; }
+.pq-values > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--border); }
+.pq-values dd { margin: 0; font-weight: 600; }
+.pq-values .sub { padding-left: 1rem; font-size: 0.9rem; }
+.pq-values .sub dt, .pq-values .pq-per dt { color: var(--text-2); }
+.pq-values .sub dd { font-weight: 500; }
+.pq-acts { display: grid; gap: 0.5rem; }

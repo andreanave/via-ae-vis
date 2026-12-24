@@ -3,6 +3,8 @@ import { ArrowLeftRight, Camera, CircleAlert, ImagePlus, PenLine, Plus, RefreshC
 import Sheet from "../../ui/Sheet.jsx";
 import { searchFoods } from "../../lib/foodApi.js";
 import { searchOffWithValues } from "../../lib/openFoodFacts.js";
+import { sameCode } from "../../lib/barcodeScan.js";
+import { loadItProducts, mergeHits, searchItProducts } from "../../lib/itProducts.js";
 import { preparePhoto } from "../../lib/mealPhoto.js";
 import {
   CONFIDENCE_LABEL, EXTRA_VALUES, SOURCE_LABEL, fromCatalog, fromOff, itemMacros, kcalRange, localParse, manualItem, missingValues, overallConfidence,
@@ -408,17 +410,20 @@ function CatalogPicker({ start, alternatives, askGrams = false, onPick, onPickOf
   // Prodotti di marca che il catalogo non ha (es. biscotti Misura Protein): Open Food Facts, con i valori dell'etichetta.
   useEffect(() => {
     const text = q.trim();
-    if (text.length < 3 || (typeof navigator !== "undefined" && navigator.onLine === false)) { setOff({ state: "", items: [] }); return undefined; }
+    if (text.length < 3) { setOff({ state: "", items: [] }); return undefined; }
     let active = true;
-    setOff({ state: "loading", items: [] });
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    // Prima l'elenco sul telefono (anche offline), poi la ricerca in rete si aggiunge sotto.
+    setOff({ state: offline ? "" : "loading", items: searchItProducts(text) });
+    loadItProducts().then(() => active && setOff(o => ({ ...o, items: mergeHits(searchItProducts(text), o.items) })));
+    if (offline) return () => { active = false; };
     const t = setTimeout(() => searchOffWithValues(text)
-      .then(r => active && setOff({ state: "", items: r.items || [] }))
-      .catch(() => active && setOff({ state: "error", items: [] })), 700);
+      .then(r => active && setOff({ state: "", items: mergeHits(searchItProducts(text), r.items || []) }))
+      .catch(() => active && setOff(o => ({ ...o, state: "error" }))), 700);
     return () => { active = false; clearTimeout(t); };
   }, [q]);
   const list = results || alternatives;
-  const known = new Set((list || []).map(f => f.barcode).filter(Boolean));
-  const offItems = off.items.filter(h => !known.has(h.code));
+  const offItems = off.items.filter(h => !(list || []).some(f => f.barcode && sameCode(f.barcode, h.code)));
   const pickCatalog = f => (askGrams ? setAsking({ food: f, off: false, name: [f.name, f.brand].filter(Boolean).join(" · "), per100: f }) : onPick(f));
   const pickOff = h => (askGrams ? setAsking({ food: h, off: true, name: [h.name, h.brand].filter(Boolean).join(" · "), per100: h.prefill.values }) : onPickOff(h));
   if (asking) {

@@ -37,3 +37,5 @@
 .pm-warm > summary span { font-size: 0.8rem; text-align: right; white-space: pre-wrap; }
 .pm-warm[open] > .ios-group { margin-top: 0.5rem; }
 .pm-warm .pm-num .ios-input { width: 3.2rem; }
+.pm-fruit .input.num { flex: 0 0 5.2rem; text-align: right; }
+@media (max-width: 480px) { .pm-fruit { flex-wrap: wrap; } .pm-fruit .input:first-child { flex: 1 1 100%; } .pm-fruit .input.num { flex: 1; } }

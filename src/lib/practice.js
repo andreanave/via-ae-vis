@@ -31,6 +31,8 @@ export const PRACTICE_BASE = {
     recipesFitOnly: false, // solo ricette di base dentro la tolleranza del pasto
     recipeMaxKcal: null, recipeMaxCarbs: null, recipeMaxFat: null, recipeMinProtein: null, // limiti per porzione
     athleteRecipes: true, // l'atleta può aggiungere ricette sue
+    offListFruit: "estimate", // frutto fuori dalla tabella del piano: estimate = l'app stima i grammi e avvisa; list = solo quelli dell'elenco
+    extraFruits: [], // frutti aggiunti dal coach alla tabella del piano: { name, grams }
   },
 };
 
@@ -51,6 +53,12 @@ const strings = (v, max, len = 60) => [...new Set((Array.isArray(v) ? v : []).fi
 
 const cleanMethod = m => (isObj(m) && typeof m.name === "string" && m.name.trim() && typeof m.id === "string" && m.id.startsWith("x-")
   ? { id: m.id, name: m.name.trim().slice(0, 40), text: String(m.text || "").slice(0, 2000), rule: PROGRESSION_RULES[m.rule] ? m.rule : "all" } : null);
+const cleanFruits = v => {
+  const seen = new Set();
+  return (Array.isArray(v) ? v : []).filter(x => isObj(x) && typeof x.name === "string" && x.name.trim().length >= 2 && Number(x.grams) >= 1)
+    .map(x => ({ name: x.name.trim().slice(0, 60), grams: Math.round(Math.min(1500, Number(x.grams))) }))
+    .filter(x => !seen.has(x.name.toLowerCase()) && seen.add(x.name.toLowerCase())).slice(0, 60);
+};
 const cleanWarmup = v => Object.fromEntries(Object.entries(isObj(v) ? v : {})
   .filter(([n, rows]) => /^[1-5]$/.test(n) && Array.isArray(rows) && rows.length === Number(n) && rows.every(Array.isArray))
   .map(([n, rows]) => [n, rows.map(([pct, reps]) => [number(pct, 5, 100, 50), Math.round(number(reps, 1, 30, 5))])]));
@@ -87,6 +95,8 @@ const READ = {
     recipeMaxKcal: v => number(v, 50, 3000, null), recipeMaxCarbs: v => number(v, 1, 400, null),
     recipeMaxFat: v => number(v, 1, 200, null), recipeMinProtein: v => number(v, 1, 200, null),
     athleteRecipes: (v, d) => (typeof v === "boolean" ? v : d),
+    offListFruit: (v, d) => (["estimate", "list"].includes(v) ? v : d),
+    extraFruits: v => cleanFruits(v),
   },
 };
 

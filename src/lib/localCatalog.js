@@ -1,6 +1,7 @@
 // Copia del catalogo alimenti sul telefono (Nave 10/12): la ricerca funziona anche offline e
 // ogni tanto si scaricano dal database solo le voci aggiunte o cambiate (catalog_changes).
 import { searchExact, searchSmart } from "./catalogSearch.js";
+import { sameCode } from "./barcodeScan.js";
 
 export const SYNC_EVERY_MS = 6 * 60 * 60 * 1000;      // aggiornamento leggero ogni 6 ore (o al ritorno online)
 export const FULL_EVERY_MS = 7 * 24 * 60 * 60 * 1000; // una volta a settimana si riscarica tutto, per sicurezza
@@ -168,7 +169,8 @@ export function createCatalog({ store, fetchPage, now = () => Date.now(), online
     subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     ready: () => state.ready,
     get: id => foods?.get(id) || null,
-    byBarcode: code => list.find(f => f.barcode === code) || null,
+    byBarcode: code => list.find(f => f.barcode && sameCode(f.barcode, code)) || null,
+    list: () => list,
     search: (q, maxRows) => searchExact(list, q, maxRows),
     searchSmart: (q, opts) => searchSmart(list, q, opts),
     // Dopo un inserimento: la voce è subito cercabile anche prima del prossimo aggiornamento.

@@ -9,6 +9,9 @@ import { freeTextGroup, groupTitle, textOf } from "../../lib/mealChecklist.js";
 import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
 import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
 import SeasonalPortions from "./SeasonalPortions.jsx";
+import TomorrowSupplements from "./TomorrowSupplements.jsx";
+import useFruits from "./useFruits.js";
+import { tomorrowSupplements } from "../../lib/tomorrowSupplements.js";
 import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
@@ -127,6 +130,8 @@ export default function AthletePlan() {
   // Vista e giorno guardato stanno nell'indirizzo: tornando indietro da un pasto si ritrova la stessa vista (Nave 6/12).
   const view = params.get("vista") === "domani" ? "tomorrow" : "today"; // today | tomorrow (Guarda domani: solo da consultare)
   const dayKey = params.get("guarda") || null;
+  const fruitTable = (data?.plan?.content.portionTables || []).find(t => /frutt/i.test(t.key) || /frutt/i.test(t.title || ""));
+  const fruits = useFruits(actor.id, fruitTable, actor.assisting);
   const setParam = (k, v) => setParams(prev => { const n = new URLSearchParams(prev); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
   const setView = v => setParam("vista", v === "tomorrow" ? "domani" : null);
   const setDayKey = k => setParam("guarda", k);
@@ -211,8 +216,10 @@ export default function AthletePlan() {
   const tomorrowType = dayTypeFor(content, new Date(`${tomorrow}T12:00:00`), overrides);
   const day = view === "tomorrow" ? tomorrowType : days.find(d => d.key === dayKey) || todayType;
   const isToday = view === "today" && day?.key === todayType?.key;
-  const fruitTable = (content.portionTables || []).find(t => /frutt/i.test(t.key) || /frutt/i.test(t.title || ""));
   const vegTable = (content.portionTables || []).find(t => /verdur|ortagg/i.test(t.key) || /verdur|ortagg/i.test(t.title || ""));
+  // Verdura che il piano prevede nel giorno guardato, per il pannello di stagione.
+  const vegPlan = (day?.meals || []).flatMap(m => m.groups.filter(g => freeTextGroup(g) && groupTitle(g) === "Verdura")
+    .map(g => ({ meal: m.name, qty: optionQty(g.options[0]) }))).filter(p => p.qty);
   const supplements = supplementsFor(content, new Date(), data.times);
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello.
   // Integratori di oggi con orario e stato (presi o no), per segnarli dal pannello. Una dose divisa ha più righe.
@@ -375,6 +382,7 @@ export default function AthletePlan() {
           ))}
         </ol>
       )}
+      {view === "tomorrow" && <TomorrowSupplements data={tomorrowSupplements({ content, times: data.times, overrides, today, tomorrow, todayType, tomorrowType })} />}
       {isToday && view === "today" && (extras.length > 0 || !actor.assisting) && (
         <ExtraMeals extras={extras} disabled={actor.assisting} onAdd={() => setExtraOpen({})} onOpen={x => setExtraOpen(x)}
           onRemove={async x => { await deleteMealLog(x.log); setVersion(v => v + 1); }} />
@@ -469,7 +477,7 @@ export default function AthletePlan() {
             })}
           </div>
         )}
-        {panel === "season" && <SeasonalPortions fruitTable={fruitTable} vegTable={vegTable} />}
+        {panel === "season" && <SeasonalPortions fruits={fruits} vegTable={vegTable} vegPlan={vegPlan} />}
         {panel === "pdf" && pdfs}
         {panel === "notes" && <div className="stack">{(content.notes || []).map(n => <p key={n} style={{ margin: 0 }}>{n}</p>)}</div>}
         {(content.portionTables || []).filter(t => `table:${t.key}` === panel).map(t => (
