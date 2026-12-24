@@ -67,6 +67,16 @@ export function VideoSent({ athleteId, ex, workout, setsText }) {
   const [state, setState] = useState("idle"); // idle | sending | sent | error
   // Il gruppo Telegram dell'atleta (Nave 10/12: per ora i video passano da lì): il link lo scrive il coach nella scheda atleta.
   const [group, setGroup] = useState(null);
+  // Già segnalato dal bot (video mandato nel gruppo) o da qui in precedenza: niente secondo post. Si ricontrolla tornando da Telegram.
+  useEffect(() => {
+    let active = true;
+    const check = () => document.visibilityState === "visible" && supabase.from("messages").select("id").eq("sender_id", athleteId).eq("kind", "post")
+      .contains("context", { type: "video", exercise: ex.name, day: workout.performed_on }).limit(1)
+      .then(({ data }) => { if (active && data?.length) setState("sent"); }, () => {});
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => { active = false; document.removeEventListener("visibilitychange", check); };
+  }, [athleteId, ex.name, workout.performed_on]);
   useEffect(() => {
     supabase.from("care_links").select("telegram_url").eq("athlete_id", athleteId).eq("status", "active")
       .contains("modules", ["training"]).limit(1).maybeSingle().then(({ data }) => setGroup(data?.telegram_url || null));

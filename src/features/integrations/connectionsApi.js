@@ -88,6 +88,19 @@ export async function unlinkGroup(linkId) {
   if (error) throw error;
 }
 
+// Cosa scrive il bot nei gruppi del coach (una riga per coach; senza riga vale tutto acceso).
+export const GROUP_DEFAULTS = { group_program: true, group_appointments: true, group_videos: true, welcome: "" };
+export async function loadGroupSettings(coachId) {
+  const { data, error } = await supabase.from("telegram_settings").select("group_program, group_appointments, group_videos, welcome")
+    .eq("professional_id", coachId).maybeSingle();
+  if (error) throw error;
+  return { ...GROUP_DEFAULTS, ...data };
+}
+export async function saveGroupSettings(coachId, settings) {
+  const { error } = await supabase.from("telegram_settings").upsert({ professional_id: coachId, ...settings, updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+
 // Google Calendar collegato direttamente (edge function "google").
 export async function googleInfo() {
   try {

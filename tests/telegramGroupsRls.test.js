@@ -85,13 +85,13 @@ describe("gruppi Telegram", () => {
     await fails("coach", "select telegram_group_link('x', 1, 'x', 1)");
   });
 
-  it("gli avvisi dell'atleta vanno nel gruppo al posto della chat privata; quelli del coach in privato", async () => {
+  it("gli avvisi personali vanno sempre in privato, anche con il gruppo collegato", async () => {
     await db.exec(`insert into notifications (recipient_id, kind, title, link, created_at) values
       ('${ids.athlete}', 'program_active', 'Nuovo programma', '/allenamento', now() + interval '1 second'),
       ('${ids.coach}', 'message', 'Messaggio da athlete', '/messaggi', now() + interval '1 second');`);
     await new Promise(r => setTimeout(r, 1200));
     const due = await service("select title, chat_id, group_chat from notify_due() order by title");
-    expect(due.map(d => [d.title, Number(d.chat_id), d.group_chat])).toEqual([["Messaggio da athlete", 111, false], ["Nuovo programma", -100, true]]);
+    expect(due.map(d => [d.title, Number(d.chat_id), d.group_chat])).toEqual([["Messaggio da athlete", 111, false], ["Nuovo programma", 333, false]]);
     expect((await service("select avvisi_pending() p"))[0].p).toBe(true);
   });
 

@@ -8,6 +8,9 @@
 - Lo storico degli atleti non si cancella mai.
 - I dati stimati si dichiarano tali; se un dato manca si chiede, non si inventa.
 - Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
+- Bot Telegram (Nave 23/12): gli avvisi personali arrivano solo in privato. Nel gruppo coach-atleta il bot copia la chat (con il
+  consenso dell'atleta), segnala nell'app i video dell'atleta con il link al messaggio (il file resta su Telegram) e ricorda video
+  da mandare, appuntamenti (solo giorno e ora) e scheda nuova. Le foto non escono mai dal gruppo.
 - La guida del primo accesso si vede una volta; chiusa con la X torna al massimo una seconda. Chi usava già l'app vede solo la parte sulle notifiche.
 - Il permesso delle notifiche si chiede sempre dopo un tocco e una spiegazione, mai all'apertura.
 - «Non disturbare» ritarda gli avvisi, non li cancella. Appuntamenti, promemoria, integratori e fine recupero arrivano all'ora scelta.
