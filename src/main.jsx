@@ -65,6 +65,8 @@ import "./styles/master-desk.css";
 import "./styles/studio-2312.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
+// Dopo App: AppShell importa altri fogli e questo deve restare l'ultimo.
+import "./styles/giro-2412.css";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
+import useChartWidth from "./useChartWidth.js";
 // Grafici leggeri in SVG, senza librerie: linea con punti e barre. Colori dai token del tema.
-const W = 560, H = 160, PAD = { l: 36, r: 8, t: 10, b: 22 };
+const H = 160, PAD = { l: 36, r: 8, t: 10, b: 22 };
 const shortDay = iso => { const d = new Date(`${iso}T12:00:00`); return `${d.getDate()}/${d.getMonth() + 1}`; };
 const fmt = (n, d) => n.toLocaleString("it-IT", { maximumFractionDigits: d, minimumFractionDigits: 0, useGrouping: "always" });
 
@@ -22,6 +23,7 @@ const smooth = pts => pts.map(([x, y], i) => {
 
 /** Linea delle medie settimanali (points: [{x: iso, value}]) con eventuali valori giornalieri in grigio (raw). */
 export function LineChart({ points, raw = [], decimals = 1, unit = "", label }) {
+  const [ref, W] = useChartWidth();
   const valid = points.filter(p => p.value !== null);
   if (valid.length === 0) return <p className="muted" style={{ margin: 0 }}>Ancora nessun dato.</p>;
   const all = [...valid.map(p => p.value), ...raw.map(p => p.value)];
@@ -36,7 +38,7 @@ export function LineChart({ points, raw = [], decimals = 1, unit = "", label }) 
   const area = `${path} L${pts.at(-1)[0].toFixed(1)},${H - PAD.b} L${pts[0][0].toFixed(1)},${H - PAD.b} Z`;
   const last = valid.at(-1);
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img"
+    <svg ref={ref} className="chart" viewBox={`0 0 ${W} ${H}`} role="img"
       aria-label={`${label}: ultima media ${fmt(last.value, decimals)}${unit ? ` ${unit}` : ""}`}>
       {ticks.map(t => (
         <g key={t}><line className="grid" x1={PAD.l} x2={W - PAD.r} y1={Y(t)} y2={Y(t)} />
@@ -55,11 +57,12 @@ export function LineChart({ points, raw = [], decimals = 1, unit = "", label }) 
 
 /** Barre per settimana (sedute fatte). */
 export function BarChart({ bars, label }) {
+  const [ref, W] = useChartWidth();
   const max = Math.max(1, ...bars.map(b => b.value));
   const bw = (W - PAD.l - PAD.r) / bars.length;
   const Y = v => PAD.t + (1 - v / max) * (H - PAD.t - PAD.b);
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${bars.map(b => b.value).join(", ")}`}>
+    <svg ref={ref} className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${bars.map(b => b.value).join(", ")}`}>
       {[0, max].map(t => (
         <g key={t}><line className="grid" x1={PAD.l} x2={W - PAD.r} y1={Y(t)} y2={Y(t)} />
           <text x={PAD.l - 6} y={Y(t) + 4} textAnchor="end">{t}</text></g>
@@ -95,6 +98,7 @@ export function TrendChart({ points, kind = "line", decimals = 1, unit = "", lab
   const valid = points.map((p, i) => ({ ...p, i })).filter(p => p.value !== null);
   const [sel, setSel] = useState(null);
   const svgRef = useRef(null);
+  const [boxRef, W] = useChartWidth();
   if (valid.length === 0) return <p className="muted" style={{ margin: 0 }}>Nessun dato in questo periodo.</p>;
   const TH = 180, PB = 24;
   const vals = valid.map(p => p.value);
@@ -120,11 +124,11 @@ export function TrendChart({ points, kind = "line", decimals = 1, unit = "", lab
     if (e.key === "ArrowLeft" && k > 0) { setSel(valid[k - 1].i); e.preventDefault(); }
     if (e.key === "ArrowRight" && k < valid.length - 1) { setSel(valid[k + 1].i); e.preventDefault(); }
   };
-  const every = Math.max(1, Math.ceil(n / 6));
+  const every = Math.max(1, Math.ceil(n / (W < 420 ? 5 : 6)));
   const labels = points.map((p, i) => i).filter(i => (n - 1 - i) % every === 0);
   const text = format ? format(picked.value) : `${fmt(picked.value, decimals)}${unit ? ` ${unit}` : ""}`;
   return (
-    <div className="trend">
+    <div className="trend" ref={boxRef}>
       <p className="trend-read" aria-live="polite"><strong className="num">{text}</strong>{describe && <span className="muted"> · {describe(picked)}</span>}</p>
       <svg ref={svgRef} className="chart trend-chart" viewBox={`0 0 ${W} ${TH}`} role="img" tabIndex={0}
         aria-label={`${label}. Valore scelto: ${text}${describe ? `, ${describe(picked)}` : ""}. Frecce per spostarsi.`}

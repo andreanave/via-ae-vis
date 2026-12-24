@@ -1,0 +1,191 @@
+/* Giro grafico del 24/12 (Nave: «prova a rifare un giro di tutto»), soprattutto telefono, atleta e coach.
+   Stessa palette. Cambiano forme e gerarchia:
+   - fascia in cima a tinta piena con gli angoli bassi arrotondati, senza più la sfumatura; nelle schermate
+     interne è una testata bassa e le schede partono sotto;
+   - un solo raggio per le schede e un'ombra leggera; pulsanti a tinta piena, tutti a capsula;
+   - niente più scritte tutte in maiuscolo; nomi visibili sotto le icone della barra;
+   - Oggi, Allenamento e Nutrizione con righe a tutta larghezza e anelli di avanzamento.
+   Va importato per ultimo. I colori vengono solo dai token, così ogni studio ha i suoi. */
+:root {
+  --card-radius: 22px;
+  --shadow-card: 0 0 0 0.5px rgb(20 20 19 / 0.09), 0 1px 2px rgb(20 20 19 / 0.03), 0 8px 20px -14px rgb(20 20 19 / 0.16);
+  --band: var(--accent);
+}
+:root[data-theme="dark"] {
+  --shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.09);
+  --band: var(--brand-deep, #1f4033);
+}
+
+/* ------------------------------------------------------------------ Fascia in cima */
+.hf-band, .hf-band.flat, .shell.athlete .hf-band, .shell.athlete .hf-band.flat, :root[data-theme="dark"] .hf-band, :root[data-theme="dark"] .hf-band.flat,
+:root[data-theme="dark"] .shell.athlete .hf-band, :root[data-theme="dark"] .shell.athlete .hf-band.flat { background: var(--band); }
+.shell.athlete :is(.hf-back, .avatar-btn, .icon-btn.on-band), .hf-band .seg { box-shadow: none; }
+/* Sulla tinta piena la sfocatura cambiava il verde dei pulsanti: basta un velo chiaro. */
+.shell .hf-band :is(.hf-back, .seg, .icon-btn), .shell .home-profile :is(.avatar-btn, .bell-btn) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (min-width: 900px) { .shell.athlete .hf-band { border-radius: 26px; } }
+@media (max-width: 899px) {
+  .shell.athlete .hf-band { border-radius: 0 0 28px 28px; }
+  .shell.athlete .hf-band:not(.flat):not(:has(.hf-back)):not(.wizard-head) { padding-bottom: 3.5rem; }
+  .shell.athlete .hf-band.flat { padding-bottom: 1.25rem; }
+  /* Schermate interne: testata bassa, il contenuto comincia sotto e non a cavallo. */
+  .shell.athlete .hf-band:has(.hf-back) { padding-bottom: 1.25rem; border-radius: 0 0 24px 24px; }
+  .shell.athlete .hf-band:has(.hf-back) h1 { font-size: 1.5rem; }
+  .shell.athlete .hf-band .hf-back { min-height: 44px; margin: 0 0 0.35rem -0.25rem; padding: 0 1rem 0 0.7rem; font-size: 0.92rem; }
+  .hf-band:has(.hf-back) + .hf-cards { margin-top: 1rem; }
+  .hf-flow > .hf-band:has(.hf-back):not(.flat), .hf-form > .hf-band:first-child:has(.hf-back), .form-page > .hf-band:has(.hf-back) { margin-bottom: 0.5rem; }
+  .month-report .mr-nav { margin: -2.9rem 0 0; justify-self: end; }
+}
+
+/* Coach sul telefono (sotto i 700 px; da lì in su comanda desk.css): barra e fascia sono un pezzo solo,
+   la freccia sta sulla riga del titolo. */
+@media (max-width: 699px) {
+  .shell.pro .mobile-bar, :root[data-theme="dark"] .shell.pro .mobile-bar { background: var(--band); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  /* Classe ripetuta per superare le regole vecchie, che lasciavano 4rem di verde vuoto sotto il titolo. */
+  .shell.pro .hf-band.hf-band.hf-band.hf-band { border-radius: 0 0 26px 26px; padding-bottom: 1.25rem; }
+  .shell.pro .hf-band h1 { font-size: 1.5rem; }
+  .shell.pro .hf-band .hf-back { box-shadow: none; }
+  .shell.pro .hf-band:not(.athlete-band):has(> .hf-back) { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; align-items: center; padding-top: 0.35rem; }
+  .shell.pro .hf-band:not(.athlete-band):has(> .hf-back) > * { grid-column: 1 / -1; }
+  .shell.pro .hf-band:not(.athlete-band):has(> .hf-back) > .hf-back { grid-column: 1; grid-row: 1; width: 44px; min-height: 44px; margin: 0; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .shell.pro .hf-band:not(.athlete-band) > .hf-back svg { width: 22px; height: 22px; margin-right: 2px; }
+  .shell.pro .hf-band:not(.athlete-band):has(> .hf-back) > .hf-title-row { grid-column: 2; grid-row: 1; align-items: center; }
+  .shell.pro .hf-band:not(.athlete-band) > .hf-back ~ .hf-title-row h1 { flex-basis: 8rem; padding-right: 0; }
+  .shell.pro .athlete-band { padding-top: 0.35rem; }
+}
+
+/* ------------------------------------------------------------------ Schede */
+.card, .hf-card, .agenda-side, .hf-tile, .plan-meal, .hf-page .plan-meal, .next-appt, .ios-group, .rc-program, .kpis .kpi,
+.hf-cards > .hf-card:first-child, .hf-cards > .card:first-child {
+  background: var(--surface); box-shadow: var(--shadow-card); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.ios-group, .rc-program, .athlete-items a, .athlete-items li + li a { border-radius: var(--card-radius); }
+.athlete-items a, .athlete-items a:hover { box-shadow: var(--shadow-card); }
+
+/* ------------------------------------------------------------------ Pulsanti */
+.btn, .btn.sm { border-radius: 999px; }
+.btn:not(.secondary):not(.ghost):not(.link):not(.danger), .btn:not(.secondary):not(.ghost):not(.link):not(.on-band):not(.on-hero) { background-image: none; border-color: transparent; box-shadow: none; }
+/* Solo telefono: su computer e tablet il contorno dei pulsanti lo decide desk.css. */
+@media (max-width: 699px) { .btn.secondary, .btn.ghost, .chip, .seg, .round-btn, .fm-btn, .subnav { box-shadow: none; } }
+.chip.on, .chips .chip[aria-pressed="true"], .fm-btn.on, .fm-btn[aria-pressed="true"], .now-go, .rc-days > .rc-day, .rc-days > .rc-day.today, .mr-day.on { box-shadow: none; }
+.seg-btn[aria-selected="true"], .seg-btn[aria-pressed="true"], .seg-btn[aria-checked="true"] { box-shadow: 0 1px 3px rgb(20 20 19 / 0.14), 0 0 0 0.5px rgb(20 20 19 / 0.05); }
+.today-quick-btn { border: 0; border-radius: 999px; box-shadow: var(--shadow-card); font-size: 0.95rem; }
+
+/* ------------------------------------------------------------------ Titoletti: niente maiuscolo */
+.eyebrow, .hf-date, .hf-dow, .ios-header, .eyebrow-title, .now-eyebrow, .appt-hero-text .eyebrow, .appt-hero-date small, .rc-next, .rc-day-dow, .rc-log-date small,
+.plan-today-type .ios-label small, .dash-kpi > small:first-child, .dash-grid-head > span, .menu-section h3, .day-group, .pv-filter-label, .pv-kind, .rt-label, .rt-next span,
+.meal-note small, .gym-supps-title, .wk-group-title, .wk-sum-head h2, .recap-card header h2, .digest-kind, .post-tag, .cn-month h4, .week-detail .week-note strong, .mp-meal-head h4,
+.cal-week-head, .cal-dow, .agenda-day-head span:last-child, .wv-dow, .history-date, .kpi dt, .set-field label, .snap-head dt, .wlog-head dt, .ex-row-head .ios-sub,
+.hf-row.next .hf-row-text strong::after, .plan-meal .plan-or, .report-table .rn-sep th { text-transform: none; letter-spacing: 0; }
+.hf-date { font-size: 0.85rem; font-weight: 500; }
+.hf-date::first-letter, .eyebrow::first-letter, .rc-day-dow::first-letter, .hf-dow::first-letter { text-transform: uppercase; }
+.eyebrow-title { font-size: 1.08rem !important; font-weight: 650 !important; letter-spacing: -0.02em; color: var(--text); }
+.ios-header { font-size: 0.9rem; font-weight: 600; color: var(--text-2); }
+.now-eyebrow, .plan-today-type .ios-label small, .dash-kpi > small:first-child { font-size: 0.82rem; font-weight: 500; color: var(--text-2); }
+.eyebrow { font-size: 0.82rem; }
+
+/* ------------------------------------------------------------------ Barra in basso: icona e nome */
+@media (max-width: 899px) {
+  .tabbar { gap: 0; padding: 5px; border-radius: 30px; }
+  .tabbar a { min-height: 54px; gap: 3px; border-radius: 25px; }
+  .tabbar a .tab-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; max-width: 100%; font-size: 0.69rem; font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; }
+  .tabbar a.active .tab-label { font-weight: 700; }
+  .tabbar a svg { width: 23px; height: 23px; }
+}
+.tab-badge { top: 3px; left: calc(50% + 5px); }
+.badge.icon-badge, .tab-badge, .home-profile .bell-btn .icon-badge { background: #c9302f; color: #fff; }
+
+/* ------------------------------------------------------------------ Anelli */
+.ring { position: relative; flex: none; display: inline-grid; place-items: center; color: var(--text); }
+.ring svg:first-child { grid-area: 1 / 1; }
+.ring circle { fill: none; }
+.ring-track { stroke: var(--surface-2); }
+.ring-value { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 500ms var(--ease); }
+.ring-in { grid-area: 1 / 1; display: grid; place-items: center; }
+.ring-in b { font-size: 0.85rem; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .ring-value { transition: none; } }
+
+/* ------------------------------------------------------------------ Oggi */
+.today-day { gap: 0.25rem; padding-bottom: 0.4rem; }
+.day-lines { display: grid; }
+.day-line { display: flex; align-items: center; gap: 0.9rem; min-height: 80px; padding: 0.7rem 0; color: var(--text); text-decoration: none; }
+.day-line + .day-line { border-top: 1px solid var(--border); }
+.day-line-icon { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.day-line-icon.is-rest { background: var(--surface-2); color: var(--text-2); }
+.day-line-icon.is-done { background: var(--accent); color: var(--on-accent); }
+.day-line-text { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.day-line-text strong { font-size: 1.2rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
+.day-line-text strong i { font-style: normal; font-size: 0.88rem; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
+.day-line-text strong i .num { font-weight: 500; }
+.day-line-text small { font-size: 0.85rem; color: var(--text-2); }
+.day-line-go { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.today-todo .hf-meta { gap: 0.5rem; }
+.today-day .today-move { border-top: 1px solid var(--border); border-radius: 0; margin: 0; width: 100%; min-height: 48px; justify-content: center; }
+
+/* ------------------------------------------------------------------ Allenamento */
+.rc-program { gap: 0.3rem; padding: 1.05rem 1.15rem; }
+.rc-program.is-next { box-shadow: inset 0 0 0 1.5px var(--accent), var(--shadow-card); }
+.rc-program-head strong { font-size: 1.15rem; font-weight: 650; letter-spacing: -0.02em; }
+.rc-program-head .ios-chev { margin-left: auto; }
+.rc-next { margin-left: 0; font-size: 0.75rem; font-weight: 600; background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.rc-program-meta { font-size: 0.85rem; }
+.rc-program-list { display: grid; margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--border); font-size: 0.94rem; line-height: 1.35; }
+.rc-program-list > span { padding: 0.22rem 0; }
+.rc-program-list .more { color: var(--text-2); font-size: 0.85rem; }
+.rc-today-main strong, .now-card strong { font-size: 1.25rem; font-weight: 650; }
+.rc-title { font-size: 1.08rem; }
+
+/* ------------------------------------------------------------------ Nutrizione */
+.kc-top { align-items: center; }
+.kc-main { display: grid; gap: 0.15rem; }
+.kc-big { font-size: 1.95rem; line-height: 1.1; }
+.kc-big small { font-size: 0.95rem; }
+.kc-left { color: var(--text-2); font-weight: 500; font-size: 0.9rem; }
+:root[data-theme="dark"] .kc-left { color: var(--text-2); }
+.kc-cols { border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.plan-meal { padding: 1.05rem 1.15rem; }
+.plan-meal-head strong { font-size: 1.05rem; }
+.plan-meal-foods li.plan-or { display: block; border-top: 0; padding: 0 0 0.45rem; font-size: 0.85rem; font-weight: 400; line-height: 1.4; color: var(--text-2); }
+.plan-meal-foods li.plan-or .num { font-weight: 500; }
+
+/* ------------------------------------------------------------------ Coach: elenco atleti sul telefono */
+@media (max-width: 699px) {
+  /* Il nome ha tutta la riga; contatori e stato stanno sotto, invece di stringerlo a destra. */
+  .athlete-items a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.9rem; row-gap: 0.5rem; padding: 0.9rem 1rem; }
+  .athlete-items .avatar.sm { width: 46px; height: 46px; }
+  .athlete-items .origin-badges { grid-column: 2; align-self: start; flex-wrap: wrap; }
+  .athlete-items .origin-badge { height: 26px; padding: 0 0.6rem; border-radius: 13px; }
+  .athlete-items .status-pill { height: 24px; border-radius: 12px; font-size: 0.75rem; }
+  .athlete-item-name { font-size: 1.05rem; }
+  .athlete-open .coach-main { gap: 1rem !important; }
+  .subnav.ad-nav.ad-nav, .subnav.ad-nav.ad-nav button { border-radius: 999px; }
+  .athlete-open .subnav.ad-nav.ad-nav { box-shadow: var(--shadow-card); background: var(--surface); }
+}
+
+/* ------------------------------------------------------------------ Righe che si trascinano
+   A riga chiusa i pulsanti dietro restano nascosti: spuntava un filo di colore sotto alcune righe. */
+.swipe-row:not([data-open]) > .swipe-actions { visibility: hidden; transition: visibility 0s 260ms; }
+
+/* Ultime scritte in maiuscolo nei fogli caricati a parte, e contrasto della targhetta «Attiva». */
+.shell .report-table .rn-sep th, .shell .conn-state, .shell .dual-chart .axis-name { text-transform: none; letter-spacing: 0; }
+:root:not([data-theme="dark"]) :not(.hf-actions) > .status-chip.active { color: color-mix(in srgb, var(--c-ok) 78%, #000); }
+
+/* ------------------------------------------------------------------ Rifiniture del telefono */
+.agenda-hero { background-image: none; }
+.agenda-hero .hf-back { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.training-days .hf-cards { padding-top: 0.5rem; }
+.dash-kpi strong { white-space: nowrap; font-size: clamp(1.3rem, 6.4vw, 1.6rem); }
+:root[data-theme="dark"] .ad-nav-count { background: #c9302f; }
+:root[data-theme="dark"] .panel-title .num { color: #f08a7e; }
+@media (max-width: 699px) {
+  .shell.pro .summary:has(> .report-tools) { gap: 0.9rem; }
+  .shell.pro .report-caption { margin: 0; }
+  .agenda-counters > * { font-size: 0.75rem; }
+}
+@media (max-width: 370px) {
+  .shell.athlete .hf-band h1.section-title.with-burger { font-size: 1.15rem; }
+  .agenda-counters > * { font-size: 0.68rem; padding-left: 0.6rem; padding-right: 0.3rem; letter-spacing: -0.02em; }
+}
+.rc-days > .rc-day .rc-day-dow { font-size: 0.7rem; }
+/* Con i nomi sotto le icone la barra deve coprire di più: prima il testo della pagina si leggeva dietro. */
+.shell .tabbar { background: color-mix(in srgb, var(--surface) 93%, transparent); }
+@media (max-width: 899px) { .shell.athlete .hf-band .plan-when { margin-top: 0.35rem; } }

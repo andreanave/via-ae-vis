@@ -135,3 +135,11 @@ Atleta pensato per il telefono, coach soprattutto per il computer. L'ordine degl
 - `src/ui/NumberField.jsx`: numeri con la virgola. Non usare `type="number"`: su iPhone la virgola italiana si perde.
 - `src/lib/fieldHints.js`: tastiera e suggerimenti giusti per tipo di campo, messi da soli dove il campo non li dichiara.
 - Impostazioni: voci in `SETTINGS_PAGES` con `group` (`giornata`, `avvisi`, `studio`, `account`), in `src/app/sections.js`.
+
+**Giro grafico del telefono (24/12)**. Stili in `src/styles/giro-2412.css`, importato in `main.jsx` dopo `App.jsx`: deve restare l'ultimo.
+- Fascia in cima a tinta piena (`--band`) con angoli bassi tondi. Con un «Indietro» (`.hf-back`) diventa una testata bassa e le schede partono sotto.
+  Per il coach queste regole valgono sotto i 700px: da lì in su comanda `desk.css`.
+- Schede con un solo raggio (`--card-radius`) e un'ombra leggera (`--shadow-card`); pulsanti a tinta piena, a capsula. Niente titoletti in maiuscolo.
+- Barra in basso con icona e nome (`.tab-label`); il testo per i lettori di schermo («, 2 da leggere») sta in uno `span` a parte.
+- `src/ui/Ring.jsx`: anello di avanzamento, solo disegno. Il valore va sempre scritto anche accanto.
+- `src/features/progress/useChartWidth.js`: i grafici si disegnano larghi quanto lo schermo, così numeri e date restano leggibili. Usarlo per ogni grafico nuovo.
