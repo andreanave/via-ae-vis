@@ -78,9 +78,20 @@ label.nt-row { cursor: pointer; }
   background: linear-gradient(to top, var(--bg) 75%, transparent); }
 /* Con modifiche da salvare ferma in basso resta solo la barra «Salva» del passo. */
 .setup-page:has(.setup-body .sticky-actions) > .setup-cta { position: static; }
+.setup-body, .setup-body .intake-editor { min-width: 0; }
+.setup-body .intake-editor { grid-template-columns: minmax(0, 1fr); }
+/* Il questionario è lungo: con modifiche in corso il suo «Salva» resta in vista al posto di «avanti». */
+.setup-page:has(.intake-editor .save-btn:not(:disabled)) > .setup-cta { position: static; }
+.setup-body .intake-editor > .actions { display: contents; }
+.setup-body .intake-editor .save-btn { min-height: 52px; width: 100%; justify-content: center; }
+.setup-body .intake-editor .save-btn:not(:disabled) { position: sticky; bottom: 0.75rem; z-index: 3; }
 .setup-cta .btn { flex: 1; min-height: 52px; justify-content: center; }
 .setup-cta .btn:last-child { flex: 2; }
 .setup-card { display: flex; flex-direction: row; align-items: center; gap: 0.25rem; margin-bottom: 0.9rem; }
 .setup-card .nt-row { flex: 1; min-width: 0; }
 @media (min-width: 900px) { .setup-cta { max-width: 30rem; } }
 @media (prefers-reduced-motion: reduce) { .nt-banner, .guide-step { animation: none; } }
+/* Titolo della sezione e frecce: sul telefono uscivano dallo schermo. */
+.intake-edit-section { min-width: 0; }
+.intake-edit-section .inline-save { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.intake-edit-section .inline-save .input { flex: 1 1 10rem; min-width: 0; width: 0; }
