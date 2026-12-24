@@ -33,4 +33,4 @@ togliere `AI_PROVIDER`. Un servizio con un formato diverso richiede un nuovo ada
    I riassunti contengono dati di salute.
 2. Il testo del consenso (`src/features/athlete/AiConsent.jsx`) dice che i dati non vengono conservati né usati per
    l'addestramento: se col nuovo fornitore non è vero, va cambiato e il consenso richiesto di nuovo.
-3. Limiti in Gestione › IA: con un servizio a pagamento sono il tetto di spesa.
+3. Limiti in Gestione › Piattaforma › IA: con un servizio a pagamento sono il tetto di spesa.

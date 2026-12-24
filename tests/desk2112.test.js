@@ -85,6 +85,14 @@ describe("menu del super amministratore", () => {
     expect(flatNav(MASTER_NAV).every(i => i.to.startsWith("/gestione"))).toBe(true);
     expect(proNavFor({ isMaster: true, viewAs: { id: "1" } })).toBe(COACH_NAV);
   });
+  it("cinque voci, tutte nella barra del telefono; il resto si trova sotto Piattaforma e con la ricerca", () => {
+    expect(flatNav(MASTER_NAV).map(i => i.label)).toEqual(["Panoramica", "Persone", "Studi", "Quote", "Piattaforma"]);
+    expect(flatNav(MASTER_NAV).every(i => i.tab)).toBe(true);
+    const on = p => flatNav(MASTER_NAV).filter(i => navActive(i, p)).map(i => i.label);
+    expect(on("/gestione/inviti/coach")).toEqual(["Persone"]);
+    for (const p of ["controlli", "avvisi", "ia", "contenuti", "sistema", "registro"]) expect(on(`/gestione/${p}`)).toEqual(["Piattaforma"]);
+    expect(searchPalette("doppioni", { people: [], pages: flatPages(MASTER_NAV) }).map(x => x.to)).toContain("/gestione/controlli");
+  });
   it("la ricerca apre la scheda di gestione della persona, senza le sezioni del coach", () => {
     const people = [{ id: "1", full_name: "Giulia Rossi", to: "/gestione/persone/1" }];
     expect(searchPalette("giulia", { people, pages: [] }).map(x => x.to)).toEqual(["/gestione/persone/1"]);

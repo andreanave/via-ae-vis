@@ -119,7 +119,7 @@ export function attentionItems({ people: everyone = [], links = [], invites = []
   if (expired.length) items.push({ level: "mid", section: "inviti", text: `${expired.length} ${expired.length === 1 ? "invito scaduto" : "inviti scaduti"} da rinnovare o togliere` });
   const count = f => people.filter(p => flags[p.id]?.has(f));
   const setup = count("setup");
-  if (setup.length) items.push({ level: "mid", section: "inviti", filter: "setup",
+  if (setup.length) items.push({ level: "mid", section: "persone", filter: "setup",
     text: setup.length === 1 ? `L'avvio di ${setup[0].full_name || "un atleta"} non è finito` : `${setup.length} avvii di atleti non finiti` });
   const noplan = count("noplan");
   if (noplan.length) items.push({ level: "mid", section: "persone", filter: "noplan",

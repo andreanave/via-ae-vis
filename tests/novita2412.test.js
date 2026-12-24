@@ -2,14 +2,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AUDIENCES, RELEASES, audienceOf, pendingReleases, readLocalSeen, releasesFor, seenAfter, writeLocalSeen } from "../src/lib/appNews.js";
-import { flatNav, MASTER_NAV } from "../src/app/proNav.js";
+import { flatPages, MASTER_NAV } from "../src/app/proNav.js";
 
 // Pagine che esistono in App.jsx, con chi le vede.
 const app = readFileSync("src/app/App.jsx", "utf8").split("\n").filter(l => l.includes("<Route path=") && !l.includes("Navigate to"));
 const opens = (to, who) => {
   const path = to.split("?")[0];
   if (path === "/") return who !== "master";
-  if (path.startsWith("/gestione")) return who === "master" && flatNav(MASTER_NAV).some(i => i.to === path);
+  if (path.startsWith("/gestione")) return who === "master" && flatPages(MASTER_NAV).some(i => i.to === path);
   const line = app.find(l => l.includes(`path="${path}"`)) || "";
   if (!line) return false;
   if (line.includes("{!isProfessional &&")) return who === "atleta";

@@ -97,8 +97,8 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
 
 - Nuovo atleta o professionista: invito dall'app, non dal pannello Supabase.
 - **Chi usa già l'app con un indirizzo di prova**: non un invito nuovo (nascerebbe un secondo account vuoto) ma
-  Gestione › Persone › Azioni › **Link di attivazione**. Sceglie la password e ritrova tutto. Il link vale 7 giorni e una volta sola.
-- Telefono dei codici perso: un coach, Gestione › Azioni › «Togli il codice dal telefono». Il master, dall'SQL Editor di Supabase:
+  Gestione › Persone › Aiuta a entrare › **Link di attivazione**. Sceglie la password e ritrova tutto. Il link vale 7 giorni e una volta sola.
+- Telefono dei codici perso: un coach, Gestione › Persone › Aiuta a entrare › «Togli il codice dal telefono». Il master, dall'SQL Editor di Supabase:
   `delete from auth.mfa_factors where user_id = (select id from public.profiles where is_master);`
 - Se dopo un cambio l'app rispondesse a tutti con un errore di accesso, il controllo prima delle richieste si spegne con
   `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`
@@ -106,11 +106,11 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
   `begin; select set_config('app.delete_person', '<id>', true); delete from auth.users where id = '<id>'; commit;`
   Un coach porta via anche le schede dei suoi atleti: prima spostarli dalla Gestione. I file nello storage si tolgono a parte.
 - Ruoli, disattivazioni, studi: Gestione del master.
-- Studio nuovo: Gestione › Inviti › Invita un coach › Studio «Crea un nuovo studio». Chi accetta ne diventa titolare.
-- Qualcosa non torna (accesso bloccato, atleta nello studio sbagliato, date future, account doppi): Gestione › Controlli. Le correzioni passano
+- Studio nuovo: Gestione › Persone › Invita › Un coach o uno studio › «Crea uno studio nuovo». Chi accetta ne diventa titolare.
+- Qualcosa non torna (accesso bloccato, atleta nello studio sbagliato, date future, account doppi): Gestione › Piattaforma › Controlli. Le correzioni passano
   dalle funzioni `master_*` e restano nel registro; non correggere i dati a mano dal pannello Supabase.
 - Studio di prova: «Studio Nova» (Dott. Stefano Franchino) con gli atleti inventati. Vis Æ Vis tiene solo gli account usati da persone vere.
-- Account di prova e dati finti: `supabase/seed/demo.sql`, senza password (nemmeno cifrate): si danno da Gestione › Persone › Aiuta con la password.
+- Account di prova e dati finti: `supabase/seed/demo.sql`, senza password (nemmeno cifrate): si danno da Gestione › Persone › Aiuta a entrare › Password dimenticata.
   L'e-mail di accesso si cambia da lì con «Cambia e-mail»; il seed ritrova gli account spostati da `seed_email` nei metadati. Gli account usati davvero dal
   proprietario non ricevono dati finti.
 - Provando sull'app online: guardare prima cosa c'è già in quella giornata e annullare solo ciò che si è creato.

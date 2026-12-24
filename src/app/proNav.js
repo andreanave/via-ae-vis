@@ -1,4 +1,4 @@
-import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarRange, Dumbbell, FileSpreadsheet, History, LayoutDashboard, Library, ListChecks, Megaphone, MessageCircle, ReceiptEuro, ShieldCheck, SlidersHorizontal, Sparkles, UserPlus, Users, UsersRound } from "lucide-react";
+import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarRange, Dumbbell, FileSpreadsheet, History, LayoutDashboard, Library, ListChecks, Megaphone, MessageCircle, ReceiptEuro, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, UserPlus, Users, UsersRound } from "lucide-react";
 
 // Voci della console, divise per lavoro da fare. count: quale contatore mostrare ("chat" | "notifiche").
 // tab: nel telefono la voce sta anche nella barra in basso.
@@ -30,24 +30,24 @@ export const COACH_NAV = [
 ];
 
 // Super amministratore: gestisce la piattaforma e non segue atleti (Nave 5/12), quindi ha solo il suo menu.
+// Cinque voci (Nave 24/12: «troppo elaborata e piena di pulsanti e menu»): quello che si usa di rado sta in Piattaforma.
 // Le schermate del coach le apre con «Vedi come».
+export const PLATFORM_PAGES = [
+  { to: "/gestione/controlli", label: "Controlli", icon: ShieldCheck, words: "anomalie errori problemi sistemare verificare doppioni", text: "Cose che non tornano, con la correzione pronta" },
+  { to: "/gestione/avvisi", label: "Avvisi", icon: BellRing, words: "comunicazione a tutti manutenzione", text: "Un messaggio a tutti, ai coach o agli atleti" },
+  { to: "/gestione/ia", label: "IA", icon: Sparkles, words: "intelligenza artificiale limiti consumi", text: "Chi può usarla, limiti e consumi" },
+  { to: "/gestione/contenuti", label: "Contenuti", icon: Library, words: "alimenti esercizi ricette palestre catalogo", text: "Alimenti da verificare, esercizi, ricette e palestre" },
+  { to: "/gestione/sistema", label: "Stato", icon: Activity, words: "collegamenti telegram push spazio lavori programmati", text: "Notifiche, collegamenti, spazio e lavori automatici" },
+  { to: "/gestione/registro", label: "Registro", icon: History, words: "storico operazioni", text: "Tutte le operazioni fatte da qui" },
+];
 export const MASTER_NAV = [
   { label: "Gestione", items: [
     { to: "/gestione", label: "Panoramica", icon: LayoutDashboard, end: true, tab: true, words: "home inizio da sistemare numeri" },
-    { to: "/gestione/persone", label: "Persone", icon: Users, tab: true, words: "atleti coach account ruoli sospendi" },
-    { to: "/gestione/inviti", label: "Inviti", icon: UserPlus, tab: true, words: "invita avvio questionario nuovo" },
+    { to: "/gestione/persone", label: "Persone", icon: Users, tab: true, words: "atleti coach account ruoli sospendi",
+      pages: [{ to: "/gestione/inviti", label: "Inviti", icon: UserPlus, words: "invita nuovo link scaduto" }] },
+    { to: "/gestione/studi", label: "Studi", icon: Building2, tab: true, words: "palestre marchi loghi colori" },
     { to: "/gestione/quote", label: "Quote", icon: ReceiptEuro, tab: true, words: "pagamenti scadenze soldi abbonamenti" },
-    { to: "/gestione/studi", label: "Studi", icon: Building2, words: "palestre marchi loghi colori" },
-  ] },
-  { label: "Piattaforma", items: [
-    { to: "/gestione/contenuti", label: "Contenuti", icon: Library, words: "alimenti esercizi ricette palestre catalogo" },
-    { to: "/gestione/ia", label: "IA", icon: Sparkles, words: "intelligenza artificiale limiti consumi" },
-    { to: "/gestione/avvisi", label: "Avvisi", icon: BellRing, words: "comunicazione a tutti manutenzione" },
-  ] },
-  { label: "Sistema", items: [
-    { to: "/gestione/controlli", label: "Controlli", icon: ShieldCheck, words: "anomalie errori problemi sistemare verificare doppioni" },
-    { to: "/gestione/sistema", label: "Stato", icon: Activity, words: "collegamenti telegram push spazio lavori programmati" },
-    { to: "/gestione/registro", label: "Registro", icon: History, words: "storico operazioni" },
+    { to: "/gestione/piattaforma", label: "Piattaforma", icon: Settings2, tab: true, words: "sistema impostazioni", pages: PLATFORM_PAGES },
   ] },
 ];
 

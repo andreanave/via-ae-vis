@@ -16,7 +16,6 @@
 .gx :is(.gx-panel-head h2, .gx-h) { margin: 0; font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; }
 .gx-day .gx-panel-head h2::first-letter { text-transform: uppercase; }
 .gx-two { display: grid; gap: var(--desk-gap); align-items: start; }
-.gx-col { display: grid; gap: var(--desk-gap); min-width: 0; }
 @media (min-width: 1200px) { .gx-two { grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); } .gx-two.even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Numeri in alto */
@@ -47,7 +46,6 @@ button.gx-row:hover > span { text-decoration: underline; text-underline-offset: 
 .gx-pairrow { display: flex; align-items: center; }
 .gx-day .gx-row > time { min-width: 3.2rem; }
 .gx-fine { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--success); }
-.gx-sum { padding-bottom: 0.35rem; font-size: 0.86rem; }
 .gx-cell { display: inline-block; min-width: 0; overflow-wrap: anywhere; }
 .gx-cell strong { font-weight: 600; }
 .dt .gx-cell { max-width: 320px; }
@@ -120,10 +118,6 @@ button.gx-card, .gx-card button { cursor: pointer; }
 .gx-more > summary::-webkit-details-marker { display: none; }
 .gx-more > * + * { margin-bottom: 0.6rem; }
 .gx-more.boxed, .split-list > .gx-more { padding: 0 1.15rem; border: 0; border-radius: var(--desk-r); background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); }
-.gx-name { display: flex; align-items: end; gap: 0.5rem; padding-top: 0.9rem; border-top: 1px solid var(--desk-line); }
-.gx-name .field { flex: 1; }
-.gx-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.gx-inline-form .input { flex: 1; min-width: 180px; }
 .gx-invites { margin: 0; padding: 0; list-style: none; display: grid; gap: 1rem; }
 .gx-invites > li { display: grid; gap: 0.6rem; }
 .gx-invites > li + li { padding-top: 1rem; border-top: 1px solid var(--desk-line); }
@@ -173,7 +167,13 @@ textarea.input { padding: 0.7rem 0.9rem; }
 @media (max-width: 699px) {
   .gx > .gx-body { margin-top: 0; }
   .gx .desk-tabs { margin: 0 -0.25rem; }
-  .gx .desk-tools .search-pill { flex: 1 1 0; min-width: 0; }
+  .gx .desk-tools { flex-wrap: wrap; }
+  .gx .desk-tools .search-pill { flex: 1 1 100%; min-width: 0; }
+  .shell.pro .gx.hf-flow > .hf-band:not(:has(.hf-back)) { margin-bottom: 1.25rem; }
+  .gx .desk-tabs button { padding: 0 0.6rem; }
+  .gx .dt-cards { grid-template-columns: minmax(0, 1fr); }
+  .gx .gx-card .dt-person small { white-space: normal; }
+  .gx-steps li { font-size: 0.66rem; }
   .gx .hf-band .hf-sub { margin-bottom: 1.25rem; }
 }
 
@@ -202,3 +202,13 @@ textarea.input { padding: 0.7rem 0.9rem; }
 .gx-merge input[type="radio"] { width: 18px; height: 18px; margin: 0 0.3rem 0 0; vertical-align: -3px; accent-color: var(--accent); }
 .gx-merge .gx-facts > div { gap: 0.4rem; font-size: 0.82rem; padding: 0.3rem 0; }
 .gx-merge .gx-facts dt { flex: 1; max-width: none; }
+
+/* Gestione più leggera (24/12): elenco di Piattaforma e riassunti nelle righe che si aprono */
+a.gx-place { min-height: 60px; text-decoration: none; }
+.gx-place strong { font-weight: 600; }
+a.gx-place:hover strong { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.gx-more > summary > span { min-width: 0; }
+.gx-more > summary small { margin-left: 0.35rem; font-size: 0.84rem; font-weight: 400; }
+.gx-detail .gx-top { align-items: center; }
+.gx .split-list { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1200px) { .gx-two.gx-lean { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } }
