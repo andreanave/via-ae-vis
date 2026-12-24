@@ -67,6 +67,7 @@ import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 // Dopo App: AppShell importa altri fogli e questo deve restare l'ultimo.
 import "./styles/giro-2412.css";
+import "./styles/natale-2412.css";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
@@ -77,6 +78,7 @@ import { watchFields } from "./lib/fieldHints.js";
 import { setupInnerScroll } from "./lib/scroller.js";
 import { watchInstall } from "./lib/install.js";
 import { syncBadgePref } from "./lib/appBadge.js";
+import { applyWinter } from "./lib/winter.js";
 
 document.title = BRAND.name;
 
@@ -95,6 +97,7 @@ if (sharedRecipe) {
   window.history.replaceState(null, "", `${window.location.pathname}#/cucina/ricette?importa=${encodeURIComponent(sharedRecipe.slice(0, 6000))}`);
 }
 applyTheme(loadThemePreference());
+applyWinter();
 setupInnerScroll();
 watchFields();
 watchKeyboard();
