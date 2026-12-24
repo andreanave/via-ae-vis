@@ -35,6 +35,7 @@ import { flushOutbox } from "../lib/outbox.js";
 import { usePullRefresh } from "../ui/usePullRefresh.js";
 import WhatsNew from "../features/athlete/WhatsNew.jsx";
 import WelcomeGuide from "../features/guide/WelcomeGuide.jsx";
+import AppNews from "../features/news/AppNews.jsx";
 import NotificationBanner from "../features/notifications/NotificationBanner.jsx";
 import { usePushUpkeep } from "../features/notifications/usePushUpkeep.js";
 import { useAthleteModules } from "../lib/useAthleteModules.js";
@@ -73,8 +74,11 @@ export default function AppShell() {
   }, [unread, actor.assisting, badgeOn]);
   useCatalogSync(Boolean(profile));
   usePushUpkeep(actor.id, !actor.assisting);
-  // La guida del primo accesso viene prima delle novità del coach: mai due finestre insieme.
+  // Finestre all'apertura: guida del primo accesso, poi novità del coach, poi novità dell'app. Quelle dell'app
+  // si mostrano solo se non se n'è aperta un'altra: una alla volta, il resto alla prossima apertura.
   const [guideDone, setGuideDone] = useState(false);
+  const [coachNewsDone, setCoachNewsDone] = useState(false);
+  const [windowShown, setWindowShown] = useState(false);
   // Coda di check-in, pasti e messaggi salvati senza rete: parte all'avvio, al ritorno della rete e in primo piano.
   useEffect(() => {
     if (actor.assisting) return undefined;
@@ -242,6 +246,8 @@ export default function AppShell() {
     : loadLinks(actor.id)), [actor.id, actor.isMaster]);
   const proTabs = isProfessional && isProRoot(proNav, pathname) ? proPages.filter(i => i.tab) : [];
   const training = sections.some(x => x.tab === "/allenamento");
+  // Schermata principale: qui una finestra all'apertura non interrompe niente.
+  const onRoot = !focused && (isProfessional ? isProRoot(proNav, pathname) : TAB_ROOTS.includes(pathname));
   const profileRow = <ProfileMenu variant="side" athlete={!isProfessional} training={training} />;
 
   return (
@@ -292,10 +298,12 @@ export default function AppShell() {
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
       <UnsavedGuardHost />
       <Snowfall ready={!focused} />
-      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused && guideDone} />}
+      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused && guideDone}
+        onSettled={opened => { setCoachNewsDone(true); if (opened) setWindowShown(true); }} />}
       {!actor.assisting && <NotificationBanner userId={actor.id} enabled={!focused} />}
-      <WelcomeGuide actor={actor} athlete={!isProfessional} modules={modules} onSettled={() => setGuideDone(true)}
-        ready={!focused && (isProfessional ? isProRoot(proNav, pathname) : TAB_ROOTS.includes(pathname))} />
+      <WelcomeGuide actor={actor} athlete={!isProfessional} modules={modules} onSettled={opened => { setGuideDone(true); if (opened) setWindowShown(true); }} ready={onRoot} />
+      <AppNews key={actor.id} actor={actor} modules={isProfessional ? null : modules} joined={profile?.created_at}
+        ready={onRoot && !actor.assisting && guideDone && !windowShown && (isProfessional || coachNewsDone)} />
       <main ref={mainRef} className={`content${showTabs || proTabs.length ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Dumbbell, Minus, Plus, Sparkles, UtensilsCrossed } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
@@ -31,12 +31,15 @@ async function newProgramDiff(athleteId, change) {
 // Finestra «Novità dal coach» (Nave 11/12): come le novità di un aggiornamento, all'apertura dell'app.
 // Compare solo quando il coach ha cambiato qualcosa (scheda, esercizi, dieta o una nota nuova); «Ho visto»
 // la chiude per sempre, «Più tardi» fino alla prossima apertura dell'app.
-export default function WhatsNew({ athleteId, enabled = true }) {
+// onSettled(true se si è aperta): non c'è niente da mostrare, oppure la finestra è stata chiusa.
+export default function WhatsNew({ athleteId, enabled = true, onSettled }) {
+  const settled = useRef(onSettled);
+  settled.current = onSettled;
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!enabled || !athleteId) return undefined;
-    try { if (sessionStorage.getItem(LATER) === athleteId) return undefined; } catch { /* */ }
+    try { if (sessionStorage.getItem(LATER) === athleteId) { settled.current?.(false); return undefined; } } catch { /* */ }
     let active = true;
     (async () => {
       const today = todayIso();
@@ -44,7 +47,7 @@ export default function WhatsNew({ athleteId, enabled = true }) {
         .select("id, area, kind, ref_id, title, changed_on, created_at, note, note_seen_at, athlete_seen_at, added, removed")
         .eq("athlete_id", athleteId).order("changed_on", { ascending: false }).limit(30);
       const news = pendingNews(data, today).slice(0, 6);
-      if (!news.length) return;
+      if (!news.length) { if (active) settled.current?.(false); return; }
       const withDiff = await Promise.all(news.map(async c => {
         if (c.area !== "training") return c;
         if (c.kind === "exercises") return { ...c, diff: { added: c.added || [], removed: c.removed || [] } };
@@ -53,16 +56,18 @@ export default function WhatsNew({ athleteId, enabled = true }) {
       if (!active) return;
       setItems(withDiff.map(c => ({ ...c, view: newsItem(c, today) })));
       setOpen(true);
-    })().catch(() => {});
+    })().catch(() => active && settled.current?.(false));
     return () => { active = false; };
   }, [athleteId, enabled]);
 
   const later = () => {
     try { sessionStorage.setItem(LATER, athleteId); } catch { /* */ }
     setOpen(false);
+    settled.current?.(true);
   };
   const seen = async () => {
     setOpen(false);
+    settled.current?.(true);
     await supabase.rpc("seen_plan_changes", { changes: items.map(c => c.id) });
   };
 
