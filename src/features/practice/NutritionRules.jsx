@@ -4,6 +4,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import { RECIPES } from "../../lib/recipeBook/recipes.js";
 import { hiddenReason } from "../../lib/recipeBook/limits.js";
 import { isChanged, resolvePractice } from "../../lib/practice.js";
+import { allProduce } from "../../lib/seasons.js";
 import { Block, Choice, NumberRow, SwitchRow } from "./fields.jsx";
 
 export default function NutritionRules({ rules, parent, set, reset, readOnly }) {
@@ -20,6 +21,14 @@ export default function NutritionRules({ rules, parent, set, reset, readOnly }) 
     if (w.length < 3) return;
     if (!n.excluded.includes(w)) put({ excluded: [...n.excluded, w] });
     setWord("");
+  };
+  const [fruit, setFruit] = useState({ name: "", grams: "" });
+  const addFruit = event => {
+    event.preventDefault();
+    const name = fruit.name.trim(), grams = Math.round(Number(fruit.grams));
+    if (name.length < 2 || !(grams >= 1)) return;
+    put({ extraFruits: [...n.extraFruits.filter(x => x.name.toLowerCase() !== name.toLowerCase()), { name, grams }] });
+    setFruit({ name: "", grams: "" });
   };
   const toggleRecipe = key => put({ hiddenRecipes: n.hiddenRecipes.includes(key) ? n.hiddenRecipes.filter(k => k !== key) : [...n.hiddenRecipes, key] });
 
@@ -54,6 +63,28 @@ export default function NutritionRules({ rules, parent, set, reset, readOnly }) 
             <form className="pm-add" onSubmit={addWord}>
               <input className="input" aria-label="Alimento da non proporre" placeholder="Aggiungi un alimento" value={word} onChange={e => setWord(e.target.value)} />
               <button type="submit" className="btn secondary" disabled={word.trim().length < 3}>Aggiungi</button>
+            </form>
+          )}
+        </Block>
+        <Block title="Frutta fuori dall'elenco del piano" foot={n.offListFruit === "list"
+          ? "L'atleta sceglie solo tra i frutti della tabella del piano e quelli che aggiungi qui."
+          : "Se un frutto non è nella tabella del piano, l'app ne stima i grammi, scrive che non è tra la frutta consigliata e l'atleta può chiederti di aggiungerlo."} {...block(["offListFruit", "extraFruits"])}>
+          <Choice label="Frutta fuori elenco" value={n.offListFruit} disabled={readOnly} onChange={v => put({ offListFruit: v })} options={[["estimate", "Stima e avvisa"], ["list", "Solo l'elenco"]]} />
+          {n.extraFruits.length > 0 && (
+            <div className="ios-chips pm-wrap">
+              {n.extraFruits.map(x => (
+                <button key={x.name} type="button" className="chip" disabled={readOnly} aria-label={`Togli ${x.name}`} onClick={() => put({ extraFruits: n.extraFruits.filter(y => y !== x) })}><span>{x.name} <span className="num">{x.grams} g</span></span><X size={14} strokeWidth={2} aria-hidden="true" /></button>
+              ))}
+            </div>
+          )}
+          {!readOnly && (
+            <form className="pm-add pm-fruit" onSubmit={addFruit}>
+              <input className="input" list="pm-fruits" aria-label="Frutto da aggiungere" placeholder="Aggiungi un frutto" value={fruit.name}
+                onChange={e => setFruit(f => ({ ...f, name: e.target.value }))} />
+              <datalist id="pm-fruits">{allProduce("fruit").map(x => <option key={x} value={x} />)}</datalist>
+              <input className="input num" inputMode="numeric" aria-label="Grammi di una porzione" placeholder="g" value={fruit.grams}
+                onChange={e => setFruit(f => ({ ...f, grams: e.target.value.replace(/\D/g, "").slice(0, 4) }))} />
+              <button type="submit" className="btn secondary" disabled={fruit.name.trim().length < 2 || !Number(fruit.grams)}>Aggiungi</button>
             </form>
           )}
         </Block>

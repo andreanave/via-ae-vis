@@ -1,0 +1,67 @@
+/* Frutta e verdura (24/12): frutti fuori elenco (fv-*) e verdura di stagione a campioni di colore (vs-*). */
+.fv-sub { display: block; color: var(--text-2); font-size: 0.78rem; font-weight: 400; line-height: 1.35; }
+.fv-sub:empty { display: none; }
+.fv-soft { color: var(--text-2); font-weight: 500; }
+.produce-opt .grow { padding-block: 0.4rem; }
+.fv-off { display: grid; margin-bottom: 0.75rem; gap: 0.75rem; padding: 0.9rem 1rem; border-radius: 14px; background: var(--surface-2); font-size: 0.88rem; line-height: 1.45; }
+.fv-off-item { display: grid; gap: 0.4rem; justify-items: start; }
+.fv-off-item + .fv-off-item { padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.fv-off strong { font-size: 0.95rem; }
+.fv-off p { margin: 0; color: var(--text-2); }
+.fv-off .btn { min-height: 48px; }
+.fv-off-state { display: flex; align-items: center; gap: 0.4rem; }
+.fv-off-state svg { flex: none; }
+.fv-off-state .btn.link { padding: 0 0.5rem; }
+
+.vs-plan { padding: 1rem; border-radius: 16px; background: var(--surface-2); display: grid; gap: 0.6rem; }
+.vs-plan h3 { margin: 0; font-size: 0.95rem; }
+.vs-plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.vs-plan li { display: flex; justify-content: space-between; gap: 1rem; }
+.vs-plan small { color: var(--text-2); line-height: 1.45; }
+.vs-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.65rem; align-items: start; }
+.vs-card { min-width: 0; overflow: hidden; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.vs-card.open { grid-column: 1 / -1; }
+.vs-main { display: grid; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vs-swatch { height: 52px; background: var(--vs); }
+.vs-text { display: grid; padding: 0.6rem 0.75rem 0.5rem; min-width: 0; }
+.vs-text strong { font-size: 0.95rem; line-height: 1.25; }
+.vs-text small { color: var(--text-2); font-size: 0.8rem; }
+.vs-year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; padding: 0 0.75rem 0.75rem; align-items: end; }
+.vs-year i { height: 4px; border-radius: 1px; background: var(--border); }
+.vs-year .vs-on { background: var(--vs); }
+.vs-year .vs-now { height: 9px; }
+.vs-more { display: grid; gap: 0.3rem; padding: 0 0.75rem 0.85rem; font-size: 0.88rem; line-height: 1.45; }
+.vs-more p { margin: 0; }
+.vs-more p + p { color: var(--text-2); }
+:root[data-theme="dark"] .vs-swatch { filter: brightness(0.88); }
+
+/* Integrazione di domani (ts-*). */
+.ts-card { display: grid; gap: 0.25rem; }
+.ts-title { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.ts-card summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 48px; cursor: pointer; list-style: none; }
+.ts-card summary::-webkit-details-marker { display: none; }
+.ts-card summary span { color: var(--text-2); font-size: 0.9rem; }
+.ts-list { list-style: none; margin: 0; padding: 0; }
+.ts-list li { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; min-height: 48px; padding-block: 0.4rem; }
+.ts-list li + li { border-top: 1px solid var(--border); }
+.ts-time { color: var(--text-2); font-size: 0.88rem; }
+.ts-name { display: grid; min-width: 0; }
+.ts-name strong { font-weight: 600; }
+.ts-name small { color: var(--accent); font-size: 0.8rem; font-weight: 600; }
+:root[data-theme="dark"] .ts-name small { color: var(--text); }
+.ts-drop { margin: 0.5rem 0 0; color: var(--text-2); font-size: 0.9rem; }
+.ts-drop strong { color: var(--text); font-weight: 600; }
+
+/* Richieste di frutta, lato coach (fr-*). */
+.fr-box { display: grid; gap: 0.75rem; padding: 1rem; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+.fr-box h3 { margin: 0; font-size: 1rem; }
+.fr-item { display: grid; gap: 0.6rem; }
+.fr-item + .fr-item { padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.fr-item p { margin: 0; color: var(--text-2); font-size: 0.88rem; line-height: 1.45; }
+.fr-grams { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.fr-grams .input { width: 6rem; min-height: 48px; text-align: right; }
+.fr-grams span { display: inline-flex; align-items: baseline; gap: 0.4rem; }
+.fr-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fr-acts .btn { min-height: 48px; }
+.fr-done { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.fr-done li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 48px; }

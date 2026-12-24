@@ -41,7 +41,10 @@ export default defineConfig({
           { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
         ],
       },
-      workbox: { navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"], importScripts: ["sw-notifiche.js"] },
+      workbox: { navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+        // Elenco dei prodotti confezionati (src/lib/itProducts.js): si scarica a parte, dopo l'avvio, e poi vale anche offline.
+        runtimeCaching: [{ urlPattern: /\/prodotti-it\.json$/, handler: "StaleWhileRevalidate", options: { cacheName: "prodotti-it" } }],
+        importScripts: ["sw-notifiche.js"] },
     }),
   ],
 });

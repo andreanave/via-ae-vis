@@ -63,10 +63,47 @@ export function decodeCode32(raw) {
   return nine.length === 9 && pharmaCheckOk(nine) ? `A${nine}` : null;
 }
 
+// Lo stesso codice con o senza gli zeri davanti: un UPC americano a 12 cifre è un EAN a 13 che comincia per zero.
+export const sameCode = (a, b) => {
+  const x = String(a || "").trim().toUpperCase().replace(/^0+/, ""), y = String(b || "").trim().toUpperCase().replace(/^0+/, "");
+  return x !== "" && x === y;
+};
+// Etichetta della bilancia del supermercato (banco, ortofrutta): 13 cifre che iniziano per 2, con dentro il peso o il
+// prezzo. Cambia a ogni pacchetto, quindi non identifica il prodotto.
+export const scaleCode = code => /^2\d{12}$/.test(String(code || "").trim());
+
+// UPC-E: la versione corta (8 cifre) dell'UPC-A. Si riporta alla forma lunga, che è quella degli archivi.
+export function expandUpcE(code) {
+  if (!/^[01]\d{7}$/.test(code)) return null;
+  const [s, a, b, c, d, e, last, check] = code;
+  const body = last <= "2" ? `${a}${b}${last}0000${c}${d}${e}` : last === "3" ? `${a}${b}${c}00000${d}${e}` : last === "4" ? `${a}${b}${c}${d}00000${e}` : `${a}${b}${c}${d}${e}0000${last}`;
+  const long = `${s}${body}${check}`;
+  return validGtin(long) ? long : null;
+}
+
 // Il codice letto, se è utilizzabile: EAN/UPC valido oppure codice farmaceutico. Altrimenti null.
 export function readableCode(raw, format = "") {
   const v = String(raw || "").trim();
+  if (format === "upc_e") return expandUpcE(v) || (validGtin(v) ? v : null);
   if (validGtin(v)) return v;
   if (!format || format === "code_39" || format === "code_32") return decodeCode32(v);
   return null;
+}
+
+// Codice letto da una foto (scattata o dalla galleria): utile quando il video non mette a fuoco o la fotocamera è negata.
+// Si prova intera e poi ingrandita al centro, dove di solito sta il codice. La foto resta sul telefono.
+export async function readCodeFromPhoto(file, detector = null) {
+  const reader = detector || await getDetector();
+  const image = await createImageBitmap(file);
+  try {
+    for (const part of [1, 0.6, 0.35]) {
+      const w = image.width * part, h = image.height * part;
+      const scale = Math.min(1, 1600 / Math.max(w, h));
+      const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(w * scale), height: Math.round(h * scale) });
+      canvas.getContext("2d").drawImage(image, (image.width - w) / 2, (image.height - h) / 2, w, h, 0, 0, canvas.width, canvas.height);
+      const hit = (await reader.detect(canvas)).map(b => readableCode(b.rawValue, b.format)).find(Boolean);
+      if (hit) return hit;
+    }
+    return null;
+  } finally { image.close?.(); }
 }

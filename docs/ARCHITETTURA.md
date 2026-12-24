@@ -51,6 +51,9 @@ Telefono / PC ── GitHub Pages (file statici)
   Diario in `meal_logs`: stato `done`, `skipped`, `open`; in `choices` sostituzioni, `@composto` (pasto composto),
   `@giorno` (giornata scambiata); le righe `extra:` sono pasti in più.
   Un pasto passato è dato per fatto se l'atleta non dice altro.
+- **Frutta**: porzioni nella tabella del piano; `fruit_requests` sono i frutti fuori elenco chiesti dall'atleta (risponde il coach
+  dell'alimentazione). Quelli accettati per tutti stanno nelle regole del coach (`nutrition.extraFruits`). Tutto passa da `useFruits.js`.
+  Stagioni, carboidrati e colori in `src/lib/produceData.js`.
 - **Catalogo**: `foods` + `food_versions` (valori immutabili per 100 g). I pasti registrati tengono i valori usati quel giorno.
 - **Preferenze**: `profiles.day_times` (orari, integratori, varianti di giornata) e `coach_prefs` (colonne, grafici, legende).
 - **Regole di studio e coach**: `practice_settings`, lette con `practice_for()`; pagina «Il mio metodo» (`/metodo`).
@@ -64,10 +67,15 @@ Telefono / PC ── GitHub Pages (file statici)
 - Fonti dei valori, in ordine: etichetta, produttore, CREA, BDA IEO, istituzionali, Ciqual, Open Food Facts, a mano.
 - Ricalcolo del pasto: `mealRecalc.js`. Giornata: `dayPlan.js`. Prossima seduta: `trainingRotation.js`. Andamento e pareggi: `workoutTrend.js`.
 
+- Ricerca alimenti: `catalogSearch.js` (parole che non contano, sinonimi, errori di battitura) sul catalogo, poi `prodotti-it.json`,
+  poi Open Food Facts in rete (`openFoodFacts.js`: una richiesta sola, prima l'Italia, poi la marca). Un prodotto entra nel catalogo
+  solo quando una persona lo conferma.
+
 ## Offline
 
 Le serie passano da `trainingOutbox.js`, check-in, pasti e messaggi da `outbox.js`: code sul telefono, identificativo unico,
-riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`localCatalog.js`). Il service worker è di Workbox;
+riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`localCatalog.js`);
+i prodotti confezionati più letti in Italia sono un file a parte, `public/prodotti-it.json` (`itProducts.js`), tenuto dal service worker. Il service worker è di Workbox;
 `public/sw-notifiche.js` gestisce le notifiche.
 
 ## Edge functions

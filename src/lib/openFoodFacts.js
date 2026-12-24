@@ -25,15 +25,34 @@ const decode = s => String(s ?? "").replace(/&quot;/g, '"').replace(/&#39;|&apos
 const firstBrand = b => decode(Array.isArray(b) ? b[0] : String(b ?? "").split(",")[0]).replace(/^xx:/, "");
 const n = v => (v === undefined || v === null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 
-// Ricerca per nome: restituisce codice, nome e marca (i valori si leggono quando si sceglie il prodotto).
-export async function searchOff(q, pageSize = 8, fetchFn = fetch) {
-  const url = `${SEARCH}?q=${encodeURIComponent(q)}&langs=it&page_size=${pageSize}&fields=code,product_name,brands,quantity`;
-  const res = await fetchFn(url);
+// Ricerca per nome. Il servizio di ricerca dà già i valori: una richiesta basta (prima se ne facevano altre sei).
+// Prima i prodotti venduti in Italia; se una parola è una marca («skyr milbona») il servizio non la cerca nel nome,
+// quindi si riprova dicendogli che è la marca.
+const SEARCH_FIELDS = "code,product_name,product_name_it,brands,quantity,serving_size,serving_quantity,nutriments,nutrition_data_per,image_nutrition_url,no_nutrition_data,unique_scans_n";
+const ITALY = 'countries:"en:italy"';
+const safe = w => w.replace(/["\\():]/g, "");
+const cap = w => w[0].toUpperCase() + w.slice(1);
+
+export async function searchOff(q, pageSize = 20, fetchFn = fetch) {
+  const res = await fetchFn(`${SEARCH}?q=${encodeURIComponent(q)}&langs=it&page_size=${pageSize}&fields=${SEARCH_FIELDS}`);
   if (!res.ok) throw new Error(`off_search_${res.status}`);
   const data = await res.json();
-  return (data.hits || []).filter(h => h.code && h.product_name).map(h => ({
-    code: h.code, name: decode(h.product_name), brand: firstBrand(h.brands), quantity: h.quantity || "",
-  }));
+  return (data.hits || []).filter(h => h.code && (h.product_name_it || h.product_name));
+}
+// Le ricerche da provare in ordine, finché non ci sono abbastanza prodotti.
+export function offQueries(q) {
+  const words = safe(q).trim().split(/\s+/).filter(Boolean);
+  const text = words.join(" ");
+  if (!text) return [];
+  const list = [`${text} ${ITALY}`];
+  if (words.length > 1) {
+    // La marca di solito è in fondo o in testa. I nomi delle marche nel servizio sono scritti com'erano: provo anche con la maiuscola.
+    for (const i of [words.length - 1, 0]) {
+      const w = words[i].toLowerCase();
+      list.push(`${words.filter((_, k) => k !== i).join(" ")} (brands:"xx:${w}" OR brands:"xx:${cap(w)}")`);
+    }
+  }
+  return list;
 }
 
 export async function getOffProduct(code, fetchFn = fetch) {
@@ -44,20 +63,24 @@ export async function getOffProduct(code, fetchFn = fetch) {
   return data.status === 1 || data.product ? data.product : null;
 }
 
-// Ricerca per nome con i valori: si leggono le schede dei primi risultati e si tengono solo i prodotti
-// con energia, proteine, carboidrati e grassi dichiarati per 100 g/ml. Una ricerca = poche richieste,
-// fatte solo quando l'utente lo chiede. withoutValues = prodotti trovati ma senza tabella nutrizionale.
-export async function searchOffWithValues(q, { details = 6, fetchFn = fetch } = {}) {
-  const hits = await searchOff(q, 12, fetchFn);
-  const picked = hits.slice(0, details);
-  const products = await Promise.allSettled(picked.map(h => getOffProduct(h.code, fetchFn)));
-  const items = [];
-  products.forEach((r, i) => {
-    if (r.status !== "fulfilled" || !r.value) return;
-    const prefill = offToFood(r.value);
-    if (prefill.missing.length === 0) items.push({ ...picked[i], name: prefill.food.name || picked[i].name, prefill });
-  });
-  return { items, withoutValues: picked.length - items.length, more: Math.max(0, hits.length - picked.length) };
+// Ricerca per nome tenendo solo i prodotti con energia, proteine, carboidrati e grassi dichiarati per 100 g/ml.
+// withoutValues = prodotti trovati ma senza tabella nutrizionale. Al massimo tre richieste, e di solito una.
+export async function searchOffWithValues(q, { enough = 3, max = 12, fetchFn = fetch } = {}) {
+  const items = new Map(), empty = new Set();
+  for (const query of offQueries(q)) {
+    let hits;
+    try { hits = await searchOff(query, 20, fetchFn); } catch (e) { if (items.size) break; throw e; }
+    for (const h of hits) {
+      if (items.has(h.code)) continue;
+      const prefill = offToFood(h);
+      if (prefill.missing.length) { empty.add(h.code); continue; }
+      items.set(h.code, { code: h.code, name: prefill.food.name, brand: prefill.food.brand, quantity: h.quantity || "", scans: Number(h.unique_scans_n) || 0, prefill });
+    }
+    if (items.size >= enough) break;
+  }
+  // L'ordine del servizio conta, ma un prodotto letto da tante persone sale: ha dati più affidabili.
+  const ranked = [...items.values()].map((h, i) => ({ h, s: i - 3 * Math.log2(1 + h.scans) })).sort((a, b) => a.s - b.s).map(x => x.h);
+  return { items: ranked.slice(0, max), withoutValues: empty.size };
 }
 
 // Converte un prodotto Open Food Facts nei campi di add_food. Solo valori dichiarati per 100 g/ml:

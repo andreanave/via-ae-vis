@@ -51,3 +51,5 @@
 .pm-logo.on-dark { background: #1c1c1b; border-radius: 8px; padding: 4px; }
 .pm-file { position: relative; min-height: 48px; }
 .pm-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pm-fruit .input.num { flex: 0 0 5.2rem; text-align: right; }
+@media (max-width: 480px) { .pm-fruit { flex-wrap: wrap; } .pm-fruit .input:first-child { flex: 1 1 100%; } .pm-fruit .input.num { flex: 1; } }

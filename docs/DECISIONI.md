@@ -24,6 +24,9 @@
 - L'app di Vis Æ Vis è la base comune (`PRACTICE_BASE` in `src/lib/practice.js`); studio e coach salvano solo le differenze.
 - Le quote degli atleti si segnano a mano, senza pagamenti nell'app; gli atleti non le vedono.
 - Il master gestisce la piattaforma e non allena: ha un menu suo (`/gestione`) e apre le schermate altrui con «Vedi come».
+- Un frutto fuori dall'elenco del piano si stima (stessi carboidrati di una porzione dell'elenco), si dice che non è tra la frutta
+  consigliata e l'atleta può chiedere l'ok al coach: per quell'atleta o per tutti (Nave 23/12). Ogni coach può scegliere «Solo l'elenco».
+- La verdura di stagione aiuta a scegliere cosa comprare: i grammi restano quelli del piano, le porzioni standard si dichiarano tali.
 
 ## Idee già valutate e scartate
 
@@ -37,6 +40,8 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 ## Licenze dei contenuti
 
 - **CREA**: riproducibile citando la fonte. **Ciqual**: Licence Ouverte. **Open Food Facts**: ODbL, attribuzione.
+  `public/prodotti-it.json` è un estratto di Open Food Facts: resta un file separato con fonte e licenza dentro. Si rifà ogni qualche mese
+  con `scripts/prodotti_it.py`.
 - **BDA IEO**: niente importazione in blocco senza autorizzazione.
 - Ricettari in PDF e opuscoli: protetti. Si prende lo spunto, testi e dosi si riscrivono.
 

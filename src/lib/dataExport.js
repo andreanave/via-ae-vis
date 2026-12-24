@@ -76,7 +76,7 @@ export async function loadExportData({ athleteIds, sections, from = null, to = n
   const range = { from, to };
   const raw = { profiles: [], workouts: [], sets: [], programs: [], daily: [], weekly: [], meals: [], plans: [], health: [],
     links: [], intakes: [], messages: [], comments: [], posts: [], postComments: [], cooking: [], preps: [], shopping: [],
-    dayChanges: [], machineSettings: [], dietNotes: [] };
+    dayChanges: [], machineSettings: [], dietNotes: [], fruitRequests: [] };
   if (!ids.length) return raw;
   const jobs = [];
   // Nella copia completa il profilo intero (orari della giornata compresi), altrimenti solo il nome.
@@ -136,6 +136,7 @@ export async function loadExportData({ athleteIds, sections, from = null, to = n
     jobs.push(fetchIn("cooking_logs", "*", "athlete_id", ids, q => q.order("cooked_on")).then(r => { raw.cooking = r; }));
     jobs.push(fetchIn("meal_preps", "*", "athlete_id", ids, q => q.order("cooked_on")).then(r => { raw.preps = r; }));
     jobs.push(fetchIn("shopping_lists", "*", "athlete_id", ids, q => q.order("start_day")).then(r => { raw.shopping = r; }));
+    jobs.push(fetchIn("fruit_requests", "athlete_id, name, grams, status, decided_at, created_at", "athlete_id", ids, q => q.order("created_at")).then(r => { raw.fruitRequests = r; }));
   }
   await Promise.all(jobs);
   // Dopo i legami: i messaggi stanno nelle chat (care_links) dell'atleta.
@@ -402,6 +403,8 @@ export function buildSheets(raw, { sections, multi = false, names = {} } = {}) {
       ...raw.cooking.map(c => [...a(c.athlete_id), c.cooked_on, "Crudo e cotto", c.food_name, `${num(c.raw_g)} g crudo → ${num(c.cooked_g)} g cotto${c.method ? ` (${c.method})` : ""}`]),
       ...raw.preps.map(p => [...a(p.athlete_id), p.cooked_on, "Meal prep", p.title, `${p.days} giorni dal ${p.start_day} · ${(p.items || []).map(i => i?.name || i?.food || "").filter(Boolean).join(", ")}`]),
       ...raw.shopping.map(s => [...a(s.athlete_id), s.start_day, "Spesa", `${s.days} giorni`, (s.items || []).map(i => [i?.name, i?.qty ?? i?.grams].filter(Boolean).join(" ")).filter(Boolean).join(", ")]),
+      ...(raw.fruitRequests || []).map(f => [...a(f.athlete_id), String(f.created_at).slice(0, 10), "Frutta chiesta al coach", f.name,
+        [{ pending: "In attesa", approved: "Sì", declined: "No" }[f.status], f.grams && `${num(f.grams)} g`].filter(Boolean).join(" · ")]),
     ];
     sheets.push({ name: "Cucina", columns: [...A, { header: "Data", type: "date" }, { header: "Tipo" }, { header: "Cosa" }, { header: "Dettagli", type: "long", width: 80 }], rows });
   }
