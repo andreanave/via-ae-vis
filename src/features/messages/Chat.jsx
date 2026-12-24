@@ -6,7 +6,10 @@ import { useActor } from "../../lib/assist.jsx";
 import { callName } from "../../lib/format.js";
 import Avatar from "../../ui/Avatar.jsx";
 import { canDeleteMessage, canEditMessage, captionOf, reactionSummary, searchMessages } from "../../lib/chatTools.js";
-import { useBack } from "../../lib/backNav.js";
+import { previousPath, useBack } from "../../lib/backNav.js";
+import { useDesk } from "../../ui/desk/useDesk.js";
+import ToAnswer from "../coach/ToAnswer.jsx";
+import AthleteSheet from "./AthleteSheet.jsx";
 import useChat, { isFuture, mergeById } from "./useChat.js";
 import Bubble, { HoverActions, RequestLine } from "./Bubble.jsx";
 import MessageMenu from "./MessageMenu.jsx";
@@ -72,7 +75,8 @@ function Row({ m, mine, onReply, onMenu, children }) {
 }
 
 // Conversazione di un collegamento: chat e post, in tempo reale.
-// embedded: dentro la scheda dell'atleta del coach, senza intestazione propria.
+// embedded: dentro la scheda dell'atleta del coach (tablet e computer), senza intestazione propria. Sul telefono la
+// chat è sempre a tutto schermo (Nave 24/12): dalla scheda si passa a /messaggi/ID e «Indietro» riporta alla scheda.
 export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const params = useParams();
   const linkId = fixedLinkId || params.linkId;
@@ -81,7 +85,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const actor = useActor();
   const chat = useChat(linkId, actor);
   const { link, messages, byId, reactions, readOnly, setError } = chat;
-  const [view, setView] = useState("chat"); // chat | post
+  const [view, setView] = useState("chat"); // chat | post | note (note dell'atleta da rispondere, solo coach)
   const [composing, setComposing] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -93,7 +97,12 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const [pinsOpen, setPinsOpen] = useState(false);
   const [dropping, setDropping] = useState(false);
   const dropRef = useRef(null);
-  const goBack = useBack("/messaggi");
+  const [toAnswer, setToAnswer] = useState(0);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const size = useDesk();
+  // Il coach arriva qui dalla scheda, dall'agenda o dalla prima pagina: torna da dove è venuto.
+  const upToList = useBack("/messaggi"), upToOrigin = useBack("/messaggi", true);
+  const goBack = e => (link?.professional_id === actor.id && !/^\/messaggi\/./.test(previousPath() || "") ? upToOrigin : upToList)(e);
 
   // Pagina chat a tutta altezza: scorre solo l'elenco dei messaggi (Nave 12/12, da PC scorreva tutta la pagina).
   // Su iPhone, chiusa la tastiera, la pagina torna in cima invece di restare spostata (src/lib/keyboard.js).
@@ -147,7 +156,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     const near = el.scrollHeight - el.scrollTop < el.clientHeight * 4;
     el.scrollTo({ top: el.scrollHeight, behavior: smooth && near ? "smooth" : "auto" });
   };
-  useEffect(() => { if (chat.loaded) chat.markRead(view === "chat" ? talk : messages.filter(inPosts)); }); // si ferma da sola: segna solo i non letti
+  useEffect(() => { if (chat.loaded) chat.markRead(view === "chat" ? talk : view === "post" ? messages.filter(inPosts) : []); }); // si ferma da sola: segna solo i non letti
   useLayoutEffect(() => {
     const el = log.current;
     if (!el || view !== "chat" || !chat.loaded) return;
@@ -305,28 +314,37 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
     <>
       <Avatar id={other?.id} name={other?.full_name} className="chat-head-avatar" />
       <h1 className="chat-head-name"><span>{other?.full_name || "Conversazione"}</span>
-        <small className={chat.typing ? "typing" : ""}>{chat.typing ? "sta scrivendo…" : iAmCoach ? "Atleta" : actor.id === link.athlete_id ? "Il tuo coach" : ""}</small></h1>
+        <small className={chat.typing ? "typing" : ""}>{chat.typing ? "sta scrivendo…" : iAmCoach ? (size === "desk" ? "Atleta" : <>Dati e scheda<ChevronDown size={13} strokeWidth={2.25} aria-hidden="true" /></>) : actor.id === link.athlete_id ? "Il tuo coach" : ""}</small></h1>
     </>
   );
 
   return (
     <section className={`chat chat-v3${embedded ? " chat-embedded" : " hf-page chat-page"}`} {...drag}>
-      {!embedded && (
-        <header className="chat-head chat-head-v4">
-          <Link to="/messaggi" className="chat-head-btn" onClick={goBack} aria-label="Torna ai messaggi"><ChevronLeft size={24} strokeWidth={2} aria-hidden="true" /></Link>
-          {iAmCoach ? <Link to={`/atleti/${link.athlete_id}`} className="chat-head-who" aria-label={`Apri la scheda di ${other?.full_name || "questo atleta"}`}>{who}</Link> : <div className="chat-head-who">{who}</div>}
-          {searchButton("chat-head-btn chat-head-search")}
-        </header>
-      )}
-      <div className="chat-bar">
-        <div role="tablist" className="cv-tabs chat-tabs" aria-label="Vista della conversazione">
-          <button type="button" role="tab" aria-selected={view === "chat"} onClick={() => setView("chat")}>Chat</button>
-          <button type="button" role="tab" aria-selected={view === "post"} onClick={() => setView("post")}>
-            Post{posts.length ? <span className="num">{posts.length}{chat.morePosts ? "+" : ""}</span> : null}{unreadPosts ? <i className="dot-new" role="img" aria-label={`${unreadPosts} con novità`} /> : null}
-          </button>
+      <div className="chat-top">
+        {!embedded && (
+          <header className="chat-head chat-head-v4">
+            <Link to="/messaggi" className="chat-head-btn chat-head-back" onClick={goBack} aria-label="Indietro"><ChevronLeft size={24} strokeWidth={2} aria-hidden="true" /></Link>
+            {!iAmCoach ? <div className="chat-head-who">{who}</div>
+              : size === "desk" ? <Link to={`/atleti/${link.athlete_id}`} className="chat-head-who" aria-label={`Apri la scheda di ${other?.full_name || "questo atleta"}`}>{who}</Link>
+                : <button type="button" className="chat-head-who" aria-haspopup="dialog" aria-label={`Dati e scheda di ${other?.full_name || "questo atleta"}`} onClick={() => setInfoOpen(true)}>{who}</button>}
+            {searchButton("chat-head-btn chat-head-search")}
+          </header>
+        )}
+        <div className="chat-bar">
+          <div role="tablist" className="cv-tabs chat-tabs" aria-label="Vista della conversazione">
+            <button type="button" role="tab" aria-selected={view === "chat"} onClick={() => setView("chat")}>Chat</button>
+            <button type="button" role="tab" aria-selected={view === "post"} onClick={() => setView("post")}>
+              Post{posts.length ? <span className="num">{posts.length}{chat.morePosts ? "+" : ""}</span> : null}{unreadPosts ? <i className="dot-new" role="img" aria-label={`${unreadPosts} con novità`} /> : null}
+            </button>
+            {iAmCoach && (
+              <button type="button" role="tab" aria-selected={view === "note"} onClick={() => setView("note")}>
+                Da rispondere{toAnswer > 0 && <span className="cv-tab-n num">{toAnswer > 99 ? "99+" : toAnswer}</span>}
+              </button>
+            )}
+          </div>
+          {embedded && chat.typing && <span className="cv-typing" role="status">sta scrivendo…</span>}
+          {embedded && searchButton("chat-head-btn")}
         </div>
-        {embedded && chat.typing && <span className="cv-typing" role="status">sta scrivendo…</span>}
-        {embedded && searchButton("chat-head-btn")}
       </div>
       {/* Ricerca nella conversazione (Nave 11/12): messaggi e post, tocca un risultato per andarci. */}
       {searchOpen && (
@@ -353,6 +371,13 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       {view === "post" && (
         <ChatPosts chat={chat} posts={posts} repliesOf={repliesOf} openPost={openPost} name={name} fullName={fullName} canWrite={canWrite} actorId={actor.id}
           composing={composing} setComposing={setComposing} />
+      )}
+
+      {/* Quello che l'atleta ha scritto su pasti, serie e sedute: stava in un riquadro sopra la chat (Nave 24/12). */}
+      {iAmCoach && (
+        <div className="cv-notes" hidden={view !== "note"}>
+          <ToAnswer athleteId={link.athlete_id} professionalId={link.professional_id} chatLinkId={canWrite ? linkId : null} readOnly={readOnly} onCount={setToAnswer} onSent={() => setView("chat")} />
+        </div>
       )}
 
       {view === "chat" && (
@@ -421,6 +446,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
         <MessageMenu anchor={menu.anchor} mine={menuFor.sender_id === actor.id} items={menuItems(menuFor)} onClose={() => setMenu(null)}
           reactions={canWrite && !isFuture(menuFor) && !menu.confirm} myEmoji={reactions.find(r => r.message_id === menuFor.id && r.profile_id === actor.id)?.emoji} onReact={e => chat.react(menuFor, e)} />
       )}
+      {iAmCoach && !embedded && <AthleteSheet open={infoOpen} onClose={() => setInfoOpen(false)} link={link} linkId={linkId} name={link.athlete?.full_name} readOnly={readOnly} />}
     </section>
   );
 }

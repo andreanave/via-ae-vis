@@ -98,6 +98,9 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - Foto rimpicciolite sul telefono prima dell'invio, fino a 6 per messaggio o post. Il testo di un messaggio con foto comincia con 📷.
 - Bacheca: sondaggi, messa in evidenza e gestione restano del coach; gli atleti pubblicano solo se abilitati. Nessuna chat privata tra atleti.
 - Un post programmato lo vede solo chi l'ha scritto finché non esce; l'avviso parte a quell'ora.
+- Chat del coach (Nave 24/12): sul telefono è sempre a tutto schermo, anche aprendola dalla scheda dell'atleta (`?sezione=chat` porta a
+  `/messaggi/ID`, «Indietro» riporta da dove si è venuti). Il nome in alto apre dati e sezioni della scheda (`AthleteSheet.jsx`). Le note
+  dell'atleta su pasti e sedute stanno nella linguetta «Da rispondere», accanto a Chat e Post.
 - Foto di chat e bacheca possono essere dati personali: mai a servizi esterni né all'IA (regola 5 di CLAUDE.md).
 
 ## IA

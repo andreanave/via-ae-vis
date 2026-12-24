@@ -19,7 +19,7 @@ export function toHex(c) {
 const opaque = c => c && c !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(c);
 
 export function topColor(doc = document) {
-  const band = doc.querySelector(".hf-band");
+  const band = doc.querySelector(".hf-band, .chat-top");
   if (band) {
     const r = band.getBoundingClientRect();
     if (r.top <= 8 && r.bottom > 24) {

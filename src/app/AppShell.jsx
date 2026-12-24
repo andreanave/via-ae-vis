@@ -115,7 +115,7 @@ export default function AppShell() {
     onEdgeBack: () => {
       if (TAB_ROOTS.includes(pathname)) { window.dispatchEvent(new Event("app:open-sections")); return; }
       // Se la schermata ha il suo «Indietro», il gesto fa esattamente la stessa cosa del pulsante.
-      const button = mainRef.current?.querySelector(".hf-back");
+      const button = mainRef.current?.querySelector(".hf-back, .chat-head-back");
       if (button) { button.click(); return; }
       const up = parentOf(pathname);
       if (backIsParent(previousPath(), up)) navigate(-1); else navigate(up, { replace: true });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, MessageCircle } from "lucide-react";
+import { Check, CornerUpLeft, Dumbbell, ListChecks, Salad } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { addDays } from "../../lib/checkinMath.js";
@@ -43,10 +43,11 @@ const dayLabel = iso => (iso === todayIso() ? "oggi" : iso === addDays(todayIso(
 export const replyText = (item, reply, when) => `Sulla tua nota (${item.title}, ${when}): «${item.body}»\n\n${reply.trim()}`;
 
 // Sezione della scheda atleta da cui viene la nota.
+const ICONS = { meal: Salad, workout: Dumbbell, set: ListChecks };
 const SECTION = { meal: "nutrizione", workout: "allenamento", set: "allenamento" };
 
-// "Da rispondere" nella scheda atleta: leggi, rispondi alla nota (arriva in chat con la citazione) o segna come vista.
-export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOnly = false }) {
+// Le note dell'atleta, nella linguetta «Da rispondere» della chat del coach: leggi, rispondi alla nota (arriva in chat con la citazione) o segna come vista.
+export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOnly = false, onCount, onSent }) {
   const actor = useActor();
   const [items, setItems] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -59,6 +60,8 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
     loadToAnswer(athleteId, professionalId).then(r => active && setItems(r)).catch(() => active && setItems([]));
     return () => { active = false; };
   }, [athleteId, professionalId]);
+
+  useEffect(() => { if (items) onCount?.(items.length); }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const keyOf = item => `${item.source}:${item.id}`;
   const markSeen = async item => {
@@ -73,51 +76,51 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
     if (error) { setState("error"); return; }
     await markSeen(item);
     setReplying(null); setReply(""); setState("sent");
+    onSent?.();
   };
 
   if (!items) return <p className="muted">Caricamento…</p>;
-  if (items.length === 0) return <p className="muted" style={{ margin: 0 }}>{state === "sent" ? "Risposta inviata in chat. " : ""}Nessuna nota nuova dell'atleta su pasti e sedute.</p>;
-  const visible = showAll ? items : items.slice(0, 4);
+  if (items.length === 0) {
+    return (
+      <div className="cv-empty"><strong>Nessuna nota da leggere</strong>
+        <p>{state === "sent" ? "Risposta inviata in chat. " : ""}Qui arriva quello che l'atleta scrive su pasti, serie e sedute degli ultimi {DAYS} giorni.</p></div>
+    );
+  }
+  const visible = showAll ? items : items.slice(0, 8);
   return (
-    <div>
-      {state === "sent" && <p className="muted" role="status" style={{ marginTop: 0 }}>Risposta inviata in chat.</p>}
-      <ul className="lines">
-        {visible.map(item => (
-          <li key={keyOf(item)} style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="muted" style={{ fontSize: "0.82rem" }}>
-                <Link to={`/atleti/${athleteId}?sezione=${SECTION[item.source]}`} className="muted">{item.title}</Link> · {dayLabel(item.day)}
-              </div>
-              <div style={{ lineHeight: 1.5 }}>«{item.body}»</div>
-            </div>
-            {!readOnly && (
-              <div style={{ display: "flex", gap: 4, flex: "none" }}>
-                {chatLinkId && (
-                  <button type="button" className="icon-btn" aria-expanded={replying === keyOf(item)}
-                    onClick={() => { setReplying(replying === keyOf(item) ? null : keyOf(item)); setState(""); }}
-                    aria-label="Rispondi a questa nota" title="Rispondi a questa nota"><MessageCircle strokeWidth={1.5} aria-hidden="true" /></button>
-                )}
-                <button type="button" className="icon-btn" onClick={() => markSeen(item)} aria-label="Segna come vista" title="Segna come vista"><Check strokeWidth={1.5} aria-hidden="true" /></button>
-              </div>
-            )}
-            {replying === keyOf(item) && (
-              <form style={{ flexBasis: "100%", display: "grid", gap: "0.5rem", margin: "0.5rem 0" }} onSubmit={e => { e.preventDefault(); send(item); }}>
-                <label className="muted" htmlFor={`reply-${keyOf(item)}`} style={{ fontSize: "0.82rem" }}>La risposta arriva in chat con la nota citata.</label>
-                <textarea id={`reply-${keyOf(item)}`} rows={3} value={reply} onChange={e => setReply(e.target.value)} maxLength={2000} autoFocus />
-                <SavedRepliesButton draft={reply} athleteName={athleteName} onPick={t => setReply(mergeReply(reply, t))} />
-                {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Invio non riuscito. Riprova.</p>}
-                <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
-                  <button type="button" className="btn ghost" onClick={() => setReplying(null)}>Annulla</button>
-                  <button type="submit" className="btn" disabled={!reply.trim() || state === "sending"}>{state === "sending" ? "Invio…" : "Invia"}</button>
+    <>
+      {state === "sent" && <p className="muted" role="status">Risposta inviata in chat.</p>}
+      <ul className="ta-list">
+        {visible.map(item => {
+          const Icon = ICONS[item.source], open = replying === keyOf(item);
+          return (
+            <li key={keyOf(item)} className="ta-item">
+              <Link to={`/atleti/${athleteId}?sezione=${SECTION[item.source]}`} className="ta-head">
+                <Icon size={18} strokeWidth={1.75} aria-hidden="true" /><strong>{item.title}</strong><small>{dayLabel(item.day)}</small>
+              </Link>
+              <p className="ta-body">{item.body}</p>
+              {!readOnly && !open && (
+                <div className="ta-actions">
+                  {chatLinkId && <button type="button" className="btn sm" onClick={() => { setReplying(keyOf(item)); setState(""); }}><CornerUpLeft size={17} strokeWidth={2} aria-hidden="true" />Rispondi</button>}
+                  <button type="button" className="btn ghost sm" onClick={() => markSeen(item)}><Check size={17} strokeWidth={2} aria-hidden="true" />Segna come vista</button>
                 </div>
-              </form>
-            )}
-          </li>
-        ))}
+              )}
+              {open && (
+                <form className="ta-form" onSubmit={e => { e.preventDefault(); send(item); }}>
+                  <textarea aria-label="Risposta alla nota" placeholder="Arriva in chat con la nota citata" rows={3} value={reply} onChange={e => setReply(e.target.value)} maxLength={2000} autoFocus />
+                  {state === "error" && <p className="error" role="alert">Invio non riuscito. Riprova.</p>}
+                  <SavedRepliesButton draft={reply} athleteName={athleteName} onPick={t => setReply(mergeReply(reply, t))} />
+                  <div className="ta-actions end">
+                    <button type="button" className="btn ghost sm" onClick={() => setReplying(null)}>Annulla</button>
+                    <button type="submit" className="btn sm" disabled={!reply.trim() || state === "sending"}>{state === "sending" ? "Invio…" : "Invia in chat"}</button>
+                  </div>
+                </form>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {items.length > 4 && (
-        <button type="button" className="btn link" onClick={() => setShowAll(!showAll)}>{showAll ? "Mostra meno" : `Mostra tutte (${items.length})`}</button>
-      )}
-    </div>
+      {items.length > 8 && <button type="button" className="btn link" onClick={() => setShowAll(!showAll)}>{showAll ? "Mostra meno" : `Mostra tutte (${items.length})`}</button>}
+    </>
   );
 }
