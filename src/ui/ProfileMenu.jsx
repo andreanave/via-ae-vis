@@ -6,6 +6,7 @@ import { settingsGroups } from "../app/sections.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor } from "../lib/assist.jsx";
 import { removeAvatar, uploadAvatar } from "../lib/avatar.js";
+import { callName } from "../lib/format.js";
 import { useInstall } from "../lib/install.js";
 import InstallHelp from "../features/notifications/InstallHelp.jsx";
 import { openGuide } from "../features/guide/WelcomeGuide.jsx";
@@ -73,7 +74,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
   const [installing, setInstalling] = useState(false);
   const close = () => setOpen(false);
   const groups = settingsGroups({ athlete, training, master: actor.isMaster });
-  const firstName = (actor.fullName || "").split(" ")[0];
+  const firstName = callName(actor.fullName);
 
   return (
     <div className={`profile-menu${variant === "side" ? " side" : ""}`}>
