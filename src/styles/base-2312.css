@@ -132,3 +132,44 @@ input.ios-input[type="date"] { justify-content: flex-end; text-align: right; wid
 .ios-row.rir-cells > .rir-cells-list { justify-content: flex-start; }
 .sheet .ios-search-input { width: 100%; }
 .dot-label { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+/* ================================================= Menu */
+/* Impostazioni: gruppi in riquadri bianchi, come le altre righe dell'app. */
+.sheet .set-group { gap: 0.5rem; }
+.sheet .set-group + .set-group { margin-top: 1.25rem; }
+.set-group h3 { padding: 0 0.9rem 0.1rem; }
+.set-group .menu-list { gap: 0; overflow: hidden; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 0.5px var(--border); }
+.set-group .menu-list > li + li { position: relative; }
+.set-group .menu-list > li + li::before { content: ""; position: absolute; z-index: 1; top: 0; left: calc(0.9rem + 20px + 0.85rem); right: 0; border-top: 0.5px solid var(--border); }
+.set-group .menu-list :is(a, button:not(.seg-btn), .menu-switch) { padding: 0.55rem 0.9rem; border-radius: 0; }
+.set-group .menu-list .set-chev { width: 16px; height: 16px; opacity: 0.5; }
+.set-group .menu-list .set-exit, .set-group .menu-list .set-exit svg { color: var(--danger); }
+.sheet .profile-head + .nickname-form { gap: 0.6rem; border-bottom: 0; align-items: flex-end; margin-bottom: 0.25rem; }
+.sheet .profile-head + .nickname-form .field { flex: 1 1 0; min-width: 0; }
+
+/* Sezioni dell'atleta: profilo e impostazioni sempre in fondo al pannello, come nel menu del coach. */
+.side-drawer-panel { display: flex; flex-direction: column; }
+.side-drawer-list { flex: 1 0 auto; }
+.sd-foot { position: sticky; bottom: calc(-1 * env(safe-area-inset-bottom)); margin-top: 0.75rem; padding: 0.35rem 0 0.35rem; border-top: 1px solid var(--border); background: var(--bg); }
+.sd-foot .side-user.side-user-btn { display: flex; align-items: center; gap: 0.75rem; margin: 0; padding: 0.4rem 0.5rem; color: var(--text); }
+.sd-foot .avatar.sm { background: var(--tint-2); color: var(--text); }
+/* Le impostazioni aperte dal pannello stanno sopra, non dietro. */
+.side-drawer ~ .sheet-layer { z-index: 85; }
+
+/* Menu del coach sul telefono: due colonne, così le sezioni si vedono tutte senza scorrere. */
+@media (max-width: 699px) {
+  .side-nav.in-sheet .side-section { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .side-nav.in-sheet .side-section-title { grid-column: 1 / -1; padding: 0 0.25rem; }
+  .side-nav.in-sheet .side-section .side-link { min-width: 0; min-height: 50px; padding: 0 0.75rem; gap: 0.6rem; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 0.5px var(--border); font-size: 0.95rem; }
+  .side-nav.in-sheet .side-section .side-link.active { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+  .side-nav.in-sheet .side-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* Comandi troppo piccoli per il dito: almeno 44px dentro le finestre. */
+@media (pointer: coarse) {
+  .sheet .ios-input, .sheet .chip:is(button, a) { min-height: 44px; }
+}
+/* Aria tra il testo introduttivo, i titoletti e i riquadri: erano attaccati. */
+.sheet .ios-form > .hint + * { margin-top: 0.75rem; }
+.sheet .ios-form > div + div { margin-top: 1rem; }
+.sheet .ios-form > div > .ios-header { margin-bottom: 0.45rem; }

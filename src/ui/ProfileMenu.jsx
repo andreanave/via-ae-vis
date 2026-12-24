@@ -2,7 +2,7 @@ import { freshReload } from "../lib/freshReload.js";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Camera, ChevronRight, CircleHelp, Download, LogOut, RefreshCw, Trash2 } from "lucide-react";
-import { SETTINGS_PAGES } from "../app/sections.js";
+import { settingsGroups } from "../app/sections.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor } from "../lib/assist.jsx";
 import { removeAvatar, uploadAvatar } from "../lib/avatar.js";
@@ -69,7 +69,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
   const { standalone, installed } = useInstall();
   const [installing, setInstalling] = useState(false);
   const close = () => setOpen(false);
-  const settings = SETTINGS_PAGES.filter(pg => (athlete ? !pg.coachOnly : !pg.athleteOnly && (!pg.coachOnly || !actor.isMaster)) && (pg.module !== "training" || training));
+  const groups = settingsGroups({ athlete, training, master: actor.isMaster });
   const firstName = (actor.fullName || "").split(" ")[0];
 
   return (
@@ -122,24 +122,31 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
             {nickState === "error" && <p className="error" role="alert">Non sono riuscito a salvarlo. Riprova.</p>}
           </form>
         )}
-        <section className="menu-section">
-          <h3>Impostazioni</h3>
-          <ul className="menu-list">
-            {settings.map(pg => (
-              <li key={pg.to}><Link to={pg.to} onClick={close}><pg.icon strokeWidth={1.5} aria-hidden="true" /><span>{pg.label}{pg.hint && <small>{pg.hint}</small>}</span></Link></li>
-            ))}
-            <li><ThemePicker /></li>
-          </ul>
-        </section>
-        <section className="menu-section">
+        {groups.map(g => (
+          <section className="menu-section set-group" key={g.id}>
+            <h3>{g.label}</h3>
+            <ul className="menu-list">
+              {g.pages.map(pg => (
+                <li key={pg.to}><Link to={pg.to} onClick={close}><pg.icon strokeWidth={1.6} aria-hidden="true" /><span>{pg.label}{pg.hint && <small>{pg.hint}</small>}</span>
+                  <ChevronRight className="set-chev" strokeWidth={2} aria-hidden="true" /></Link></li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <section className="menu-section set-group">
           <h3>App</h3>
           <ul className="menu-list">
+            <li><ThemePicker /></li>
             {!standalone && !installed && !actor.assisting && (
-              <li><button type="button" onClick={() => { close(); setInstalling(true); }}><Download strokeWidth={1.5} aria-hidden="true" /><span>Installa l'app<small>Sulla schermata Home, a tutto schermo</small></span></button></li>
+              <li><button type="button" onClick={() => { close(); setInstalling(true); }}><Download strokeWidth={1.6} aria-hidden="true" /><span>Installa l'app<small>Sulla schermata Home, a tutto schermo</small></span></button></li>
             )}
-            {!actor.assisting && <li><button type="button" onClick={() => { close(); openGuide(); }}><CircleHelp strokeWidth={1.5} aria-hidden="true" /><span>Guida all'app<small>Come funziona, notifiche e installazione</small></span></button></li>}
-            <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.5} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
-            <li><button type="button" onClick={signOut}><LogOut strokeWidth={1.5} aria-hidden="true" /><span>Esci</span></button></li>
+            {!actor.assisting && <li><button type="button" onClick={() => { close(); openGuide(); }}><CircleHelp strokeWidth={1.6} aria-hidden="true" /><span>Guida all'app<small>Come funziona, notifiche e installazione</small></span></button></li>}
+            <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.6} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
+          </ul>
+        </section>
+        <section className="menu-section set-group">
+          <ul className="menu-list">
+            <li><button type="button" className="set-exit" onClick={signOut}><LogOut strokeWidth={1.6} aria-hidden="true" /><span>Esci</span></button></li>
           </ul>
         </section>
       </Sheet>

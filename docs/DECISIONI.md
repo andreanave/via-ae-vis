@@ -87,6 +87,8 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - PGlite: `set session authorization` non si annulla; i test con tutte le migrazioni vogliono tempi lunghi.
 - Nei finti server Playwright `athlete_id=eq.` contiene anche `id=eq.`; `.single()` vuole un oggetto, non una lista.
 - Il seed è rieseguibile: ogni blocco deve poter girare due volte.
+- **Orari storti su iPhone** (24/12): Safari centra il testo di `date` e `time` con `display: inline-flex`. Con `display: block` il testo
+  resta in alto. Su Chrome non si vede: ogni regola su questi campi va provata su un iPhone vero.
 
 ## Chat, post e commenti (24/12/2026)
 
