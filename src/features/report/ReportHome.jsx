@@ -1,3 +1,4 @@
+import { BandSnow } from "../../ui/Winter.jsx";
 import { useEffect, useRef, useState } from "react";
 import SectionTitle from "../../ui/SectionTitle.jsx";
 import { Link, useSearchParams } from "react-router-dom";
@@ -406,6 +407,7 @@ export default function ReportHome() {
             })}
           </ol>
         )}
+        <BandSnow />
       </header>
 
       <div className="hf-cards">
