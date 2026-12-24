@@ -25,6 +25,9 @@ export async function promptInstall() {
   return outcome;
 }
 
+// Da iOS 27 Safari ha tolto i tre puntini: Condividi sta dietro alle tre righe a sinistra dell'indirizzo (foto di Nave 24/12).
+export const safariHasLines = (ua = navigator.userAgent) => Number(/Version\/(\d+)/.exec(ua)?.[1] || 0) >= 27;
+
 // Dove siamo: decide quali istruzioni mostrare.
 // "inapp" = browser dentro un'altra app (Instagram, Gmail, Telegram...): da lì non si può installare.
 export function installPlace(ua = navigator.userAgent, ios = isIos()) {

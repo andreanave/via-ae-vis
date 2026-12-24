@@ -122,15 +122,7 @@
 .today-day .today-move { border-top: 1px solid var(--border); border-radius: 0; margin: 0; width: 100%; min-height: 48px; justify-content: center; }
 
 /* ------------------------------------------------------------------ Allenamento */
-.rc-program { gap: 0.3rem; padding: 1.05rem 1.15rem; }
-.rc-program.is-next { box-shadow: inset 0 0 0 1.5px var(--accent), var(--shadow-card); }
-.rc-program-head strong { font-size: 1.15rem; font-weight: 650; letter-spacing: -0.02em; }
-.rc-program-head .ios-chev { margin-left: auto; }
-.rc-next { margin-left: 0; font-size: 0.75rem; font-weight: 600; background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
-.rc-program-meta { font-size: 0.85rem; }
-.rc-program-list { display: grid; margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--border); font-size: 0.94rem; line-height: 1.35; }
-.rc-program-list > span { padding: 0.22rem 0; }
-.rc-program-list .more { color: var(--text-2); font-size: 0.85rem; }
+.rc-next { font-size: 0.75rem; font-weight: 600; background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
 .rc-today-main strong, .now-card strong { font-size: 1.25rem; font-weight: 650; }
 .rc-title { font-size: 1.08rem; }
 
@@ -187,7 +179,9 @@
 }
 .rc-days > .rc-day .rc-day-dow { font-size: 0.7rem; }
 /* Con i nomi sotto le icone la barra deve coprire di più: prima il testo della pagina si leggeva dietro. */
-.shell .tabbar { background: color-mix(in srgb, var(--surface) 93%, transparent); }
+.shell .tabbar { background: var(--surface); }
+/* Gli avvisi neutri stanno anche a cavallo della fascia: con il solo velo grigio se ne vedeva il bordo attraverso (Nave 24/12). */
+.notice:not(.error):not(.warning):not(.success) { background: linear-gradient(var(--glass-fill), var(--glass-fill)), var(--surface); }
 @media (max-width: 899px) { .shell.athlete .hf-band .plan-when { margin-top: 0.35rem; } }
 
 /* Chi è seguito solo per l'alimentazione: voci da aggiungere a mano e griglie con un numero dispari di riquadri. */

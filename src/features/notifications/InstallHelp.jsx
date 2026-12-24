@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Check, Copy, Download, EllipsisVertical, MonitorDown, Share, SquarePlus } from "lucide-react";
-import { promptInstall, useInstall } from "../../lib/install.js";
+import { Check, Copy, Download, EllipsisVertical, MonitorDown, Share, TextAlignStart, SquarePlus } from "lucide-react";
+import { promptInstall, safariHasLines, useInstall } from "../../lib/install.js";
 
 const APP_URL = () => `${window.location.origin}${import.meta.env.BASE_URL}`;
 
@@ -41,8 +41,10 @@ export default function InstallHelp({ onInstalled }) {
   if (place === "ios-safari") {
     return (
       <Steps>
-        <li>Tocca <Share size={17} aria-hidden="true" /> <strong>Condividi</strong>. Se non lo vedi, è dietro ai tre puntini accanto all'indirizzo.</li>
-        <li>Scorri e scegli <SquarePlus size={17} aria-hidden="true" /> <strong>Aggiungi alla schermata Home</strong>, poi <strong>Aggiungi</strong>. Se c'è «Apri come app web», lascialo acceso.</li>
+        {safariHasLines()
+          ? <li>Tocca le tre righe <TextAlignStart size={17} aria-hidden="true" /> a sinistra dell'indirizzo, poi <Share size={17} aria-hidden="true" /> <strong>Condividi</strong>. Se non le vedi, tocca prima l'indirizzo.</li>
+          : <li>Tocca <Share size={17} aria-hidden="true" /> <strong>Condividi</strong>. Se non lo vedi, è dietro ai tre puntini accanto all'indirizzo.</li>}
+        <li>Scorri, o tocca la freccia in giù, e scegli <SquarePlus size={17} aria-hidden="true" /> <strong>Aggiungi alla schermata Home</strong>, poi <strong>Aggiungi</strong>. Se c'è «Apri come app web», lascialo acceso.</li>
         <IosEnd />
       </Steps>
     );

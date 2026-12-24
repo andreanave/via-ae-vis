@@ -4,7 +4,7 @@ vi.mock("../src/lib/supabase.js", () => ({ supabase: {} }));
 import { hashLink, latestPushes, pushMessage } from "../supabase/functions/_shared/pushMessages.js";
 import { ATHLETE_CATEGORIES, CATEGORY_ICONS, COACH_CATEGORIES, groupByDay } from "../src/lib/notificationKinds.js";
 import { closeAsked, deviceSteps, guideFor, readAsked, writeAsked } from "../src/lib/guide.js";
-import { installPlace } from "../src/lib/install.js";
+import { installPlace, safariHasLines } from "../src/lib/install.js";
 import { pushWanted } from "../src/lib/push.js";
 import { doneSteps, nextStep, resumeStep } from "../src/lib/studioSetup.js";
 
@@ -46,6 +46,10 @@ describe("installazione", () => {
     expect(at("Mozilla/5.0 (Linux; Android 14) SamsungBrowser/25 Chrome/120")).toBe("samsung");
     expect(at("Mozilla/5.0 (Macintosh) Version/18 Safari/605")).toBe("mac-safari");
     expect(at("Mozilla/5.0 (Windows NT 10.0) Chrome/130 Safari/537")).toBe("computer");
+  });
+  it("da iOS 27 Condividi sta dietro alle tre righe", () => {
+    expect(safariHasLines("Mozilla/5.0 (iPhone) Version/27.0 Mobile/15E148 Safari/604.1")).toBe(true);
+    expect(safariHasLines("Mozilla/5.0 (iPhone) Version/26.2 Mobile/15E148 Safari/604.1")).toBe(false);
   });
 });
 

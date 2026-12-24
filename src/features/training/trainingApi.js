@@ -92,6 +92,13 @@ export async function loadProgramVersions(programId) {
   return data || [];
 }
 
+// Le stesse fotografie per tutte le schede di un atleta: servono a sapere le ripetizioni richieste in ogni seduta svolta.
+export async function loadAthleteVersions(athleteId) {
+  const { data, error } = await supabase.from("program_versions").select("program_id, saved_at, snapshot").eq("athlete_id", athleteId).order("saved_at");
+  if (error) throw error;
+  return data || [];
+}
+
 // Copia di una scheda come nuova bozza (per il blocco successivo).
 export const cloneProgram = program => {
   const ids = new Map(program.sessions.map(s => [s.id, newId()]));

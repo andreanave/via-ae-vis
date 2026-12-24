@@ -38,7 +38,8 @@ export function repsCheck(ex, index, reps) {
   if (reps === null || reps === undefined || reps === "") return null;
   const n = Number(reps);
   if (!Number.isFinite(n)) return null;
-  if (rmMethod(ex)) return null;
+  // Conta l'approccio della riga, se diverso da quello dell'esercizio.
+  if (rmMethod({ ...ex, load: setTarget(ex, index).approach })) return null;
   const range = parseRepRange(setTarget(ex, index).reps);
   if (!range) return null;
   return n < range.min ? "low" : n > range.max ? "high" : null;

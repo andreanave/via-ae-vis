@@ -1,0 +1,11 @@
+/* Ripetizioni fuori da quelle richieste (Nave 24/12): giallo sul numero, separato dal verde e dal rosso della serie. */
+:root { --reps-off: #ffd83d; }
+.reps-off { padding: 0.05em 0.4em; border-radius: 6px; font-weight: 700; color: #141413; background: var(--reps-off); }
+.reps-off-note { margin-left: 0.45rem; font-size: 0.8rem; font-weight: 600; color: var(--text); white-space: nowrap; }
+.hist-verdict .off { color: #141413; background: var(--reps-off); }
+.hist-key { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0 0 0.75rem; }
+.hist-key-item { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* Sul telefono tre conteggi in fila stringono il nome della seduta: il terzo va sotto. */
+@media (max-width: 480px) { .history-toggle .hist-verdict { flex-wrap: wrap; justify-content: flex-end; max-width: 5.5rem; } }
+/* Nella riga già colorata il numero non ha riquadro: senza margine i carichi restano in colonna. */
+.snap-sets li.auto .trend { padding: 0; }
