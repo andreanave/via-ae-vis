@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, Menu as MenuIcon, X } from "lucide-react";
 import { useSectionNav } from "../app/sectionNav.jsx";
 import { tabOf } from "../app/sections.js";
 import { canHover, useHoverIntent } from "./hover.js";
+import ProfileMenu from "./ProfileMenu.jsx";
 
 // Titolo grande della fascia = menu principale dell'atleta (in alto a sinistra). Dentro ci sono tutte le
 // sezioni della barra, ognuna chiusa: si apre al tocco (Nave 12/12: "vorrei che partano da chiuse e nel caso
@@ -107,7 +108,8 @@ function SectionDrawer({ sections, pathname, here, unread, onClose }) {
   const current = tabOf(pathname);
   const close = () => { setClosing(true); setTimeout(onClose, 180); };
   useEffect(() => {
-    const key = e => { if (e.key === "Escape") close(); };
+    // Con le impostazioni aperte sopra, Esc chiude prima quelle.
+    const key = e => { if (e.key === "Escape" && !document.querySelector(".sheet-layer")) close(); };
     document.addEventListener("keydown", key);
     panel.current?.querySelector(".sd-group.here .sd-head")?.focus();
     const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
@@ -115,7 +117,8 @@ function SectionDrawer({ sections, pathname, here, unread, onClose }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Trascinando il pannello verso sinistra si chiude.
   const drag = useRef(null);
-  const onDown = e => { drag.current = { x: e.clientX, y: e.clientY }; };
+  // I tocchi nelle impostazioni aperte da qui arrivano anche al pannello: non contano.
+  const onDown = e => { if (!panel.current?.contains(e.target)) return; drag.current = { x: e.clientX, y: e.clientY }; };
   const onUp = e => { const d = drag.current; drag.current = null; if (d && d.x - e.clientX > 60 && Math.abs(e.clientY - d.y) < 50) close(); };
   const isHere = (pg, pages) => pg.to === here || (pg.to === pathname && !pages.some(o => o.to === here));
   return (
@@ -172,6 +175,7 @@ function SectionDrawer({ sections, pathname, here, unread, onClose }) {
             );
           })}
         </ul>
+        <div className="sd-foot"><ProfileMenu variant="side" athlete training={sections.some(x => x.tab === "/allenamento")} /></div>
       </nav>
     </div>
   );

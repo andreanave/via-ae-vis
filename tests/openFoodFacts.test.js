@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getOffProduct, isBarcode, offToFood, searchOff, searchOffWithValues } from "../src/lib/openFoodFacts.js";
+import { getOffProduct, isBarcode, offQueries, offToFood, searchOffWithValues } from "../src/lib/openFoodFacts.js";
 
 // Risposta reale ridotta (piadina, 2026-11-28).
 const piadina = {
@@ -35,30 +35,35 @@ describe("Open Food Facts", () => {
     expect(r.missing).toEqual(["protein_g", "fat_g"]);
   });
 
-  it("legge i risultati della ricerca", async () => {
-    const hits = await searchOff("piadina", 8, fakeFetch({ hits: [{ code: "1", product_name: "Piadina", brands: ["xx:coop"] }, { code: "2" }] }));
-    expect(hits).toEqual([{ code: "1", name: "Piadina", brand: "coop", quantity: "" }]);
-  });
-
   it("un codice sconosciuto restituisce null", async () => {
     expect(await getOffProduct("0", async () => ({ ok: false, status: 404 }))).toBe(null);
   });
 
-  it("mostra solo i prodotti con la tabella nutrizionale e conta gli esclusi", async () => {
-    const fetchFn = async url => {
-      if (url.includes("search.openfoodfacts.org")) {
-        return { ok: true, status: 200, json: async () => ({ hits: [
-          { code: "8017596014269", product_name: "Piadina", brands: ["xx:De Micoli"] },
-          { code: "8001120865649", product_name: "Petto di pollo", brands: ["xx:coop"] },
-        ] }) };
-      }
-      const product = url.includes("8017596014269") ? piadina
-        : { code: "8001120865649", product_name: "Petto di pollo", no_nutrition_data: "on", nutriments: { proteins_100g: 23 } };
-      return { ok: true, status: 200, json: async () => ({ status: 1, product }) };
-    };
-    const r = await searchOffWithValues("piadina", { fetchFn });
-    expect(r.items.map(i => i.code)).toEqual(["8017596014269"]);
-    expect(r.items[0].prefill.values.kcal).toBe(290);
+  const hits = list => ({ ok: true, status: 200, json: async () => ({ hits: list }) });
+  const full = (code, scans, x = {}) => ({ ...piadina, code, product_name: `Prodotto ${code}`, brands: ["xx:coop"], unique_scans_n: scans, ...x });
+
+  it("una richiesta sola: i valori arrivano con la ricerca, e chi non ha la tabella si conta ma non si mostra", async () => {
+    const asked = [];
+    const r = await searchOffWithValues("piadina", { fetchFn: async url => { asked.push(url); return hits([full("1", 0), full("2", 0), full("3", 200),
+      { code: "4", product_name: "Petto di pollo", no_nutrition_data: "on", nutriments: { proteins_100g: 23 } }, { code: "5" }]); } });
+    expect(asked).toHaveLength(1);
+    expect(decodeURIComponent(asked[0])).toContain('countries:"en:italy"');
+    expect(r.items.map(i => i.code)).toEqual(["3", "1", "2"]); // il più letto sale
+    expect(r.items[0]).toMatchObject({ brand: "coop", prefill: { values: { kcal: 290 }, missing: [] } });
     expect(r.withoutValues).toBe(1);
+  });
+  it("«skyr milbona»: se per nome non trova, riprova con la marca", async () => {
+    const r = await searchOffWithValues("skyr milbona", { fetchFn: async url => (decodeURIComponent(url).includes('brands:"xx:milbona"') ? hits([full("1", 1), full("2", 1), full("3", 1)]) : hits([])) });
+    expect(r.items).toHaveLength(3);
+    expect(offQueries("skyr milbona")).toHaveLength(3);
+    expect(offQueries("skyr")).toHaveLength(1);
+    expect(offQueries('a" OR (x:y')).toHaveLength(3);
+    expect(offQueries('a" OR (x:y')[0]).toBe('a OR xy countries:"en:italy"');
+  });
+  it("se la seconda richiesta fallisce restano i prodotti già trovati; se fallisce la prima è un errore", async () => {
+    let n = 0;
+    const r = await searchOffWithValues("skyr milbona", { fetchFn: async () => (n++ ? { ok: false, status: 429 } : hits([full("1", 1)])) });
+    expect(r.items).toHaveLength(1);
+    await expect(searchOffWithValues("skyr", { fetchFn: async () => ({ ok: false, status: 500 }) })).rejects.toThrow("off_search_500");
   });
 });

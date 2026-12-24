@@ -1,15 +1,20 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
+import { activeFactors, verifyCode } from "../../lib/mfa.js";
 import Band from "../../ui/Band.jsx";
 import { useAuth } from "./AuthProvider.jsx";
 import { authErrorMessage } from "./authErrors.js";
+import CodeField from "./CodeField.jsx";
+import MfaCard from "./MfaCard.jsx";
 
 // Impostazioni › «E-mail e password»: con quale e-mail si entra e cambio della password.
 // Chiede sempre la password di adesso: chi trova il telefono sbloccato non può chiudere fuori il proprietario.
 export default function AccessPage() {
   const { user } = useAuth();
   const actor = useActor();
+  // Con il codice attivo si controlla quello: rientrare con la password farebbe ripartire da una sessione senza codice.
+  const withCode = activeFactors(user).length > 0;
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -25,9 +30,10 @@ export default function AccessPage() {
     if (mismatch) return;
     setBusy(true); setError("");
     const fail = text => { setBusy(false); setError(text); };
-    const { error: wrong } = await supabase.auth.signInWithPassword({ email: user.email, password: current });
+    const wrong = withCode ? await verifyCode(supabase, current)
+      : (await supabase.auth.signInWithPassword({ email: user.email, password: current })).error;
     if (wrong) return fail(wrong.code === "invalid_credentials" ? "La password attuale non è corretta." : authErrorMessage(wrong));
-    const { error: err } = await supabase.auth.updateUser({ password, current_password: current, data: { must_change_password: false } });
+    const { error: err } = await supabase.auth.updateUser({ password, ...(withCode ? {} : { current_password: current }), data: { must_change_password: false } });
     if (err) return fail(authErrorMessage(err));
     const { error: others } = await supabase.auth.signOut({ scope: "others" });
     setBusy(false);
@@ -46,10 +52,10 @@ export default function AccessPage() {
             <input type="email" name="username" autoComplete="username" value={user.email} readOnly hidden />
             {error && <div className="notice error" role="alert">{error}</div>}
             {done && <div className="notice success" role="status">{done}</div>}
-            <div className="field">
+            {withCode ? <CodeField id="acc-code" label="Codice dal telefono" value={current} onChange={setCurrent} /> : <div className="field">
               <label htmlFor="acc-now">Password attuale</label>
               <input id="acc-now" className="input" type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} />
-            </div>
+            </div>}
             <div className="field">
               <label htmlFor="acc-new">Nuova password</label>
               <input id="acc-new" className="input" type="password" autoComplete="new-password" aria-describedby="acc-hint" value={password} onChange={e => setPassword(e.target.value)} />
@@ -64,6 +70,7 @@ export default function AccessPage() {
             <button className="btn lg block" type="submit" disabled={busy || !current || !password || !confirm}>{busy ? "Salvataggio…" : "Cambia password"}</button>
           </form>
         )}
+        {!actor.assisting && (actor.isMaster || actor.role === "professional") && <MfaCard />}
       </div>
     </section>
   );

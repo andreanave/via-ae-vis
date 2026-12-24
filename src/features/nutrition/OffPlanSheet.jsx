@@ -3,6 +3,8 @@ import { ArrowLeftRight, Camera, CircleAlert, ImagePlus, PenLine, Plus, RefreshC
 import Sheet from "../../ui/Sheet.jsx";
 import { searchFoods } from "../../lib/foodApi.js";
 import { searchOffWithValues } from "../../lib/openFoodFacts.js";
+import { sameCode } from "../../lib/barcodeScan.js";
+import { loadItProducts, mergeHits, searchItProducts } from "../../lib/itProducts.js";
 import { preparePhoto } from "../../lib/mealPhoto.js";
 import {
   CONFIDENCE_LABEL, EXTRA_VALUES, SOURCE_LABEL, fromCatalog, fromOff, itemMacros, kcalRange, localParse, manualItem, missingValues, overallConfidence,
@@ -10,6 +12,7 @@ import {
 } from "../../lib/offPlan.js";
 import { NUTRIENTS } from "../../lib/foodMath.js";
 import { aiStatus, estimateMeal, reasonText } from "./offPlanApi.js";
+import NumberField from "../../ui/NumberField.jsx";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const fmt = n => new Intl.NumberFormat("it-IT").format(Math.round(n || 0));
@@ -180,7 +183,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
     setBusy(false);
   }
 
-  const title = step === "review" ? "Stima del pasto" : step === "manual" ? "Valori a mano" : allowReplace ? "Pasto fuori piano" : "Pasto extra";
+  const title = step === "review" ? "Stima del pasto" : step === "manual" ? "Valori a mano" : !allowReplace ? "Pasto extra" : future ? "Domani mangio altro" : "Pasto fuori piano";
   return (
     <AteText.Provider value={ate}>
     <Sheet open={open} onClose={onClose} title={title}>
@@ -190,7 +193,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
         {step === "start" && (
           <>
-            <p className="muted" style={{ margin: 0 }}>Raccontaci cosa {ate}{aiPhoto ? " oppure scatta una foto" : ""}. Prima di registrare controlli tu alimenti e quantità.</p>
+            <p className="muted" style={{ margin: 0 }}>Scrivi cosa {ate}{aiPhoto ? " o scatta una foto" : ""}: prima di registrare controlli tu alimenti e quantità.</p>
             {aiPhoto && (
               photo ? (
                 <div className="offplan-photo">
@@ -214,19 +217,26 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
                 placeholder="Es. una pizza margherita, una Coca-Cola e una porzione di tiramisù" />
             </label>
             <small className="muted hint">Scrivi le quantità se le sai («riso 80 g crudo», «birra media»). Puoi anche dettare con il microfono della tastiera.</small>
+            {/* In fondo resta fermo solo il pulsante principale: le altre strade stanno nella pagina (Nave 23/12). */}
+            <div className="ios-group offplan-other">
+              {(aiText || (photo && aiPhoto)) && !photo && (
+                <button type="button" className="ios-row" disabled={!text.trim()} onClick={() => analyze({ withAi: false })}>
+                  <Search size={18} strokeWidth={1.75} aria-hidden="true" /><span className="ios-label">Cerca negli alimenti, senza IA</span></button>
+              )}
+              <button type="button" className="ios-row" onClick={() => { setError(""); setManual(EMPTY_MANUAL); setManualFor(null); setStep("manual"); }}>
+                <PenLine size={18} strokeWidth={1.75} aria-hidden="true" /><span className="ios-label">Inserisci i valori a mano</span></button>
+            </div>
             <div className="sheet-cta">
               {aiText || (photo && aiPhoto) ? (
                 <>
                   <button type="button" className="btn" disabled={busy || (!text.trim() && !photo) || left === 0} onClick={() => analyze()}>
                     <Sparkles size={18} strokeWidth={2} aria-hidden="true" />Analizza il pasto
                   </button>
-                  <small className="muted offplan-quota num">{left > 0 ? `Analisi con l'IA rimaste oggi: ${left} di ${status.daily_limit}` : "Analisi con l'IA finite per oggi: usa la ricerca qui sotto."}</small>
-                  {!photo && <button type="button" className="btn secondary" disabled={!text.trim()} onClick={() => analyze({ withAi: false })}><Search size={18} strokeWidth={2} aria-hidden="true" />Cerca negli alimenti, senza IA</button>}
+                  <small className="muted offplan-quota num">{left > 0 ? `Analisi con l'IA rimaste oggi: ${left} di ${status.daily_limit}` : "Analisi con l'IA finite per oggi: usa la ricerca qui sopra."}</small>
                 </>
               ) : (
                 <button type="button" className="btn" disabled={!text.trim()} onClick={() => analyze({ withAi: false })}><Search size={18} strokeWidth={2} aria-hidden="true" />Cerca negli alimenti</button>
               )}
-              <button type="button" className="btn link" onClick={() => { setError(""); setManual(EMPTY_MANUAL); setManualFor(null); setStep("manual"); }}><PenLine size={16} strokeWidth={2} aria-hidden="true" />Inserisci i valori a mano</button>
             </div>
           </>
         )}
@@ -310,8 +320,8 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
                       </span>
                       {i.total ? <span className="qty num">{fmt(i.total.kcal)} kcal</span> : (
                         <span className="offplan-num">
-                          <input className="input grams-input num" type="number" inputMode="numeric" min="0" max="3000" aria-label={`Grammi di ${i.name}`}
-                            value={i.grams} onChange={e => update(i.key, { grams: Math.max(0, Math.min(3000, Number(e.target.value) || 0)), quantitySource: "stated" })} />
+                          <NumberField className="input grams-input num" max={3000} aria-label={`Grammi di ${i.name}`}
+                            value={i.grams} onChange={v => update(i.key, { grams: v || 0, quantitySource: "stated" })} />
                           <small>g</small>
                         </span>
                       )}
@@ -333,7 +343,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
                 <legend className="ios-header">Come vuoi registrarlo?</legend>
                 <div className="ios-group">
                   <label className="ios-row"><input type="radio" name="offplan-mode" checked={mode === "replace"} onChange={() => setMode("replace")} />
-                    <span className="meal-food"><strong>Al posto di «{mealName}»</strong><small className="muted">Il pasto del piano non conta più per oggi</small></span></label>
+                    <span className="meal-food"><strong>Al posto di «{mealName}»</strong><small className="muted">Il pasto del piano non conta più {future ? "per domani" : "per oggi"}</small></span></label>
                   <label className="ios-row"><input type="radio" name="offplan-mode" checked={mode === "extra"} onChange={() => setMode("extra")} />
                     <span className="meal-food"><strong>Come pasto extra</strong><small className="muted">Si aggiunge ai pasti del piano</small></span></label>
                 </div>
@@ -364,7 +374,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
               {pickMeal ? "Il coach riceve la stima come nota del pasto. " : ""}{meta.via === "photo" ? "Stima indicativa dalla foto. " : meta.aiUsed ? "Stima indicativa. " : ""}Puoi correggere le quantità prima di confermare. I valori stimati restano nel tuo diario e non entrano nel catalogo.
             </p>
             <div className="sheet-cta">
-              <button type="button" className="btn" disabled={busy || !items.length} onClick={confirm}>{busy ? "Registro…" : "Conferma e registra"}</button>
+              <button type="button" className="btn" disabled={busy || !items.length} onClick={confirm}>{busy ? "Registro…" : future ? "Conferma per domani" : "Conferma e registra"}</button>
               <div className="offplan-row">
                 {!initial && <button type="button" className="btn secondary" disabled={busy} onClick={() => { setStep("start"); setError(""); }}><RefreshCw size={16} strokeWidth={2} aria-hidden="true" />Analizza di nuovo</button>}
                 <button type="button" className="btn secondary" disabled={busy} onClick={onClose}>Annulla</button>
@@ -400,17 +410,20 @@ function CatalogPicker({ start, alternatives, askGrams = false, onPick, onPickOf
   // Prodotti di marca che il catalogo non ha (es. biscotti Misura Protein): Open Food Facts, con i valori dell'etichetta.
   useEffect(() => {
     const text = q.trim();
-    if (text.length < 3 || (typeof navigator !== "undefined" && navigator.onLine === false)) { setOff({ state: "", items: [] }); return undefined; }
+    if (text.length < 3) { setOff({ state: "", items: [] }); return undefined; }
     let active = true;
-    setOff({ state: "loading", items: [] });
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    // Prima l'elenco sul telefono (anche offline), poi la ricerca in rete si aggiunge sotto.
+    setOff({ state: offline ? "" : "loading", items: searchItProducts(text) });
+    loadItProducts().then(() => active && setOff(o => ({ ...o, items: mergeHits(searchItProducts(text), o.items) })));
+    if (offline) return () => { active = false; };
     const t = setTimeout(() => searchOffWithValues(text)
-      .then(r => active && setOff({ state: "", items: r.items || [] }))
-      .catch(() => active && setOff({ state: "error", items: [] })), 700);
+      .then(r => active && setOff({ state: "", items: mergeHits(searchItProducts(text), r.items || []) }))
+      .catch(() => active && setOff(o => ({ ...o, state: "error" }))), 700);
     return () => { active = false; clearTimeout(t); };
   }, [q]);
   const list = results || alternatives;
-  const known = new Set((list || []).map(f => f.barcode).filter(Boolean));
-  const offItems = off.items.filter(h => !known.has(h.code));
+  const offItems = off.items.filter(h => !(list || []).some(f => f.barcode && sameCode(f.barcode, h.code)));
   const pickCatalog = f => (askGrams ? setAsking({ food: f, off: false, name: [f.name, f.brand].filter(Boolean).join(" · "), per100: f }) : onPick(f));
   const pickOff = h => (askGrams ? setAsking({ food: h, off: true, name: [h.name, h.brand].filter(Boolean).join(" · "), per100: h.prefill.values }) : onPickOff(h));
   if (asking) {
@@ -464,8 +477,8 @@ function AskGrams({ name, per100, portion, onBack, onDone }) {
     <div className="stack offplan-ask-grams">
       <p style={{ margin: 0 }}><strong>{name}</strong><br /><small className="muted num">{fmt(per100?.kcal)} kcal per 100 g</small></p>
       <label className="ios-group"><span className="ios-row"><span className="ios-label">Quanti grammi {ate}?</span>
-        <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="1" max="3000" autoFocus
-          value={grams} onChange={e => setGrams(e.target.value)} aria-label={`Grammi di ${name}`} /><small>g</small></span></span></label>
+        <span className="offplan-num"><NumberField className="input grams-input num" decimal max={3000} autoFocus
+          value={grams} onChange={v => setGrams(v === null ? "" : String(v))} aria-label={`Grammi di ${name}`} /><small>g</small></span></span></label>
       {p > 0 && !grams && <button type="button" className="chip" onClick={() => setGrams(String(p))}>Una porzione: {fmt(p)} g</button>}
       {preview(per100, grams) && <small className="muted num">{preview(per100, grams)}</small>}
       <div className="sheet-cta">
@@ -509,8 +522,8 @@ function ManualValues({ value, onChange, single, onSave, onBack }) {
       {per100 && (
         <div className="ios-group">
           <label className="ios-row"><span className="ios-label"><strong>Quanti grammi {ate}?</strong></span>
-            <span className="offplan-num"><input className="input grams-input num" type="number" inputMode="decimal" min="1" max="3000"
-              value={value.grams} onChange={e => set({ grams: e.target.value })} aria-label="Grammi mangiati" /><small>g</small></span></label>
+            <span className="offplan-num"><NumberField className="input grams-input num" decimal max={3000}
+              value={value.grams} onChange={v => set({ grams: v === null ? "" : String(v) })} aria-label="Grammi mangiati" /><small>g</small></span></label>
         </div>
       )}
       {per100 && preview(asNumbers, value.grams) && <small className="muted num">{ate === "mangerai" ? "Mangerai" : "Hai mangiato"} {preview(asNumbers, value.grams)}</small>}

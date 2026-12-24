@@ -60,6 +60,8 @@ button.ios-row:disabled { cursor: default; opacity: 1; }
   display: flex; align-items: center; gap: 0.45rem; padding: 0 0.7rem; color: var(--text-2);
 }
 .ios-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 1rem; }
+.ios-search input:focus-visible { outline: 0; }
+.ios-search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 .ios-back { display: inline-flex; align-items: center; gap: 0.1rem; min-height: 40px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 1rem; cursor: pointer; }
 :root[data-theme="dark"] .ios-back { color: var(--text); }
 .ios-tick { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid rgb(60 60 67 / 0.3); color: #fff; transition: background-color 150ms, border-color 150ms; }

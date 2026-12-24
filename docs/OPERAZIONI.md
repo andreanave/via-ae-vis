@@ -26,7 +26,7 @@ VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=<chiav
 | `deploy.yml` | push su `main` | test, build con `PAGES_BASE=/<nome repository>/`, GitHub Pages |
 | `database.yml` | cambia `supabase/migrations/**` | test, poi `supabase db push` |
 | `functions.yml` | cambia `supabase/functions/**` | pubblica le functions, crea le chiavi VAPID se mancano, collega il bot |
-| `seed.yml` | cambia `supabase/seed/**` o il workflow stesso | carica i dati di prova sul progetto scritto nel file (non segue `SUPABASE_PROJECT_REF`) |
+| `seed.yml` | solo a mano | si ferma se un account è già di una persona vera; altrimenti carica i dati di prova sul progetto scritto nel file (non segue `SUPABASE_PROJECT_REF`) |
 | `solo-documenti.yml` | PR verso `ai/review` | accetta solo documenti |
 
 Tutti tranne CI usano l'ambiente GitHub `produzione`, che accetta solo `main`. Si rilanciano a mano da **Actions › Run workflow**.
@@ -69,7 +69,9 @@ per natura: protegge la RLS. Il gettone `x-avvisi` sta nella tabella `service_to
 - Supabase › Authentication › Email: conferma e-mail, modelli e SMTP. Oggi c'è l'SMTP di prova, circa 2 e-mail l'ora.
 - Google Cloud › client OAuth: redirect `https://<ref>.supabase.co/functions/v1/google`; permesso `calendar.app.created`.
 - GitHub: Pages con sorgente «GitHub Actions»; ruleset su `main` e `ai/review`; ambiente `produzione` limitato a `main`.
-- Telegram: bot amministratore nei gruppi coach-atleta, collegati con `/collega CODICE`.
+- Telegram: i gruppi si collegano dall'app (Collegamenti › Collega › Apri Telegram), che aggiunge il bot come amministratore; in alternativa
+  `/collega CODICE`. Comandi, descrizione e webhook del bot li imposta `functions.yml`; nome e foto si cambiano solo da @BotFather
+  (`/setname`, `/setuserpic`). I testi del bot stanno in `supabase/functions/_shared/telegramText.js`.
 
 ## Pubblicare
 
@@ -94,7 +96,20 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
 ## Utenti
 
 - Nuovo atleta o professionista: invito dall'app, non dal pannello Supabase.
+- **Chi usa già l'app con un indirizzo di prova**: non un invito nuovo (nascerebbe un secondo account vuoto) ma
+  Gestione › Persone › Azioni › **Link di attivazione**. Sceglie la password e ritrova tutto. Il link vale 7 giorni e una volta sola.
+- Telefono dei codici perso: un coach, Gestione › Azioni › «Togli il codice dal telefono». Il master, dall'SQL Editor di Supabase:
+  `delete from auth.mfa_factors where user_id = (select id from public.profiles where is_master);`
+- Se dopo un cambio l'app rispondesse a tutti con un errore di accesso, il controllo prima delle richieste si spegne con
+  `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`
+- Eliminare davvero una persona (richiesta di cancellazione), dopo una copia di sicurezza e tutto insieme nell'SQL Editor:
+  `begin; select set_config('app.delete_person', '<id>', true); delete from auth.users where id = '<id>'; commit;`
+  Un coach porta via anche le schede dei suoi atleti: prima spostarli dalla Gestione. I file nello storage si tolgono a parte.
 - Ruoli, disattivazioni, studi: Gestione del master.
+- Studio nuovo: Gestione › Inviti › Invita un coach › Studio «Crea un nuovo studio». Chi accetta ne diventa titolare.
+- Qualcosa non torna (accesso bloccato, atleta nello studio sbagliato, date future, account doppi): Gestione › Controlli. Le correzioni passano
+  dalle funzioni `master_*` e restano nel registro; non correggere i dati a mano dal pannello Supabase.
+- Studio di prova: «Studio Nova» (Dott. Stefano Franchino) con gli atleti inventati. Vis Æ Vis tiene solo gli account usati da persone vere.
 - Account di prova e dati finti: `supabase/seed/demo.sql`, senza password (nemmeno cifrate): si danno da Gestione › Persone › Aiuta con la password.
   L'e-mail di accesso si cambia da lì con «Cambia e-mail»; il seed ritrova gli account spostati da `seed_email` nei metadati. Gli account usati davvero dal
   proprietario non ricevono dati finti.

@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 // Console del master: filtri persone, stato collegamenti, cose da sistemare.
 import { describe, expect, it } from "vitest";
 import {
   athleteFacts, attentionItems, coachFacts, connectionRows, euro, exerciseStats, feeState, feeTotals, feeWhen, filterPeople, isQuiet, logText, parseEuro, parseInviteList, scheduleText, setupProgress, usageRows, linksOf, personFlags, since, studioCommunity,
-  coachRows, studioPeople } from "../src/lib/masterConsole.js";
+  CHECKS, LOG_GROUPS, checkRows, coachRows, studioPeople } from "../src/lib/masterConsole.js";
 import { communitiesFor } from "../src/features/community/communityApi.js";
 
 const NOW = new Date("2026-12-05T20:00:00Z").getTime();
@@ -202,5 +203,50 @@ describe("righe per coach e studio", () => {
     const { coaches, athletes } = studioPeople("s1", { members: [{ studio_id: "s1", profile_id: "c1", role: "owner" }], links: [...links, { athlete_id: "a1", professional_id: "x", studio_id: "s1", status: "active" }] });
     expect(coaches).toHaveLength(1);
     expect(athletes.sort()).toEqual(["a1", "a2", "d"]);
+  });
+});
+
+describe("controlli del 23/12", () => {
+  const people = [{ id: "a", full_name: "Ada", role: "athlete" }, { id: "c", full_name: "Rugge", role: "professional" }];
+  const checks = [
+    { kind: "push_dead", person: "a", info: { count: 2 } },
+    { kind: "duplicate", person: "a", ref: "a0", info: { name: "Ada" } },
+    { kind: "ban_mismatch", person: "a", info: { suspended: true } },
+    { kind: "link_studio", person: "a", studio: "s2", ref: "l1", info: { coach: "Rugge", now: "Nova", right: "Vis Æ Vis" } },
+    { kind: "no_owner", studio: "s2", info: { members: 0 } },
+    { kind: "future", person: "a", info: { count: 1, day: "2027-02-01" } },
+    { kind: "sconosciuto", person: "a", info: {} },
+  ];
+  it("prima le urgenti, con parole, soluzione e posto dove andare", () => {
+    const rows = checkRows(checks, { people, studios: [{ id: "s2", name: "Studio Nova" }] });
+    expect(rows.map(r => r.kind)).toEqual(["ban_mismatch", "duplicate", "link_studio", "no_owner", "future", "push_dead"]);
+    const by = Object.fromEntries(rows.map(r => [r.kind, r]));
+    expect(by.ban_mismatch).toMatchObject({ text: "Ada risulta sospeso ma può ancora entrare.", fix: "Allinea", fixId: "a" });
+    expect(by.link_studio).toMatchObject({ text: "Ada vede il marchio di Nova, ma Rugge lavora con Vis Æ Vis.", fixId: "l1", to: "persone/a" });
+    expect(by.duplicate).toMatchObject({ fix: null, to: "persone/a?unisci=a0", open: "Confronta" });
+    expect(by.no_owner).toMatchObject({ who: "Studio Nova", to: "studi/s2", fix: null });
+    expect(by.future).toMatchObject({ to: "persone/a?apri=records" });
+    expect(new Set(rows.map(r => r.id)).size).toBe(rows.length);
+  });
+  it("ogni controllo del database ha la sua spiegazione", () => {
+    const sql = readFileSync("supabase/migrations/20261224100500_poteri_master.sql", "utf8");
+    const body = sql.slice(sql.indexOf("function public.master_checks()"), sql.indexOf("function public.athlete_studio_sync"));
+    const kinds = [...body.matchAll(/return query select '([a-z_]+)'::text/g)].map(m => m[1]);
+    expect(kinds.length).toBeGreaterThan(12);
+    expect(kinds.sort()).toEqual(Object.keys(CHECKS).sort());
+  });
+  it("in Panoramica solo le anomalie che contano", () => {
+    expect(attentionItems({ checks })).toEqual([{ level: "high", section: "controlli", text: "5 anomalie da controllare" }]);
+    expect(attentionItems({ checks: [checks[0]] })).toEqual([]);
+  });
+  it("il registro spiega le correzioni", () => {
+    expect(logText({ action: "record", target_name: "Ada", detail: { kind: "daily", action: "move", day: "2026-12-30", to: "2026-12-20" } })).toBe("Check-in di Ada spostato dal 30 dic al 20 dic");
+    expect(logText({ action: "fix", target_name: "Ada", detail: { kind: "ban_mismatch" } })).toBe("Sistemato: accesso e stato non coincidono (Ada)");
+    expect(logText({ action: "studio_suspend", target_name: "Nova", detail: { people: 1, reason: "prova" } })).toBe("Studio sospeso: Nova (1 persona). Motivo: prova");
+    expect(LOG_GROUPS.find(([k]) => k === "fixes")[2]).toContain("record");
+  });
+  it("gli atleti iscritti a uno studio non sono suoi coach", () => {
+    const { coaches } = studioPeople("s1", { people, links: [], members: [{ studio_id: "s1", profile_id: "a", role: "member" }, { studio_id: "s1", profile_id: "c", role: "owner" }] });
+    expect(coaches.map(m => m.profile_id)).toEqual(["c"]);
   });
 });

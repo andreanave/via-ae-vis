@@ -1,5 +1,4 @@
 import { assistTarget, supabase } from "../../lib/supabase.js";
-import { shrinkImage } from "../../lib/labelPhoto.js";
 
 // Community dello studio: canale dello studio (post e foto del coach, commenti e 💪 degli iscritti).
 // Le regole su chi vede e chi scrive stanno nel database (migrazione 20261207003000_community_studio.sql).
@@ -47,46 +46,38 @@ export async function communityMembers(studioId) {
   return data || [];
 }
 
-export async function loadFeed(studioId) {
-  const { data: posts, error } = await supabase.from("community_posts").select("*")
-    .eq("studio_id", studioId).order("created_at", { ascending: false }).limit(100);
-  if (error) throw error;
-  const ids = (posts || []).map(p => p.id);
-  const [c, h] = ids.length
-    ? await Promise.all([
-      supabase.from("community_comments").select("*").in("post_id", ids).order("created_at"),
-      supabase.from("community_cheers").select("post_id, profile_id").in("post_id", ids),
-    ])
-    : [{ data: [] }, { data: [] }];
-  // Sondaggi (Nave 11/12): i miei voti (allo staff arrivano tutti, per «Chi ha votato») e i totali.
-  const pollIds = (posts || []).filter(p => p.kind === "poll").map(p => p.id);
-  const [v, r] = pollIds.length
-    ? await Promise.all([
-      supabase.from("community_poll_votes").select("post_id, profile_id, option").in("post_id", pollIds),
-      supabase.rpc("community_poll_results", { posts: pollIds }),
-    ])
-    : [{ data: [] }, { data: [] }];
-  return { posts: posts || [], comments: c.data || [], cheers: h.data || [], votes: v.data || [], results: r.data || [] };
+export const FEED_PAGE = 30;
+// La bacheca, dal post più recente. size: quanti post (cresce con «Post più vecchi»). I post fissati ci sono sempre.
+// Le colonne nuove si leggono con «*», così l'app funziona anche nei minuti in cui il database si sta aggiornando.
+export async function loadFeed(studioId, size = FEED_PAGE, focusId = null) {
+  const table = () => supabase.from("community_posts").select("*").eq("studio_id", studioId);
+  const [page, pins, one] = await Promise.all([
+    table().order("created_at", { ascending: false }).limit(size),
+    table().eq("pinned", true),
+    focusId ? table().eq("id", focusId) : { data: [] },
+  ]);
+  if (page.error) throw page.error;
+  const posts = [...new Map([...(page.data || []), ...(pins.data || []), ...(one.data || [])].map(p => [p.id, p])).values()];
+  const ids = posts.map(p => p.id);
+  const pollIds = posts.filter(p => p.kind === "poll").map(p => p.id);
+  const none = { data: [] };
+  const [c, h, v, r] = await Promise.all([
+    ids.length ? supabase.from("community_comments").select("*").in("post_id", ids).order("created_at") : none,
+    ids.length ? supabase.from("community_cheers").select("*").in("post_id", ids) : none,
+    // Sondaggi (Nave 11/12): i miei voti (allo staff arrivano tutti, per «Chi ha votato») e i totali.
+    pollIds.length ? supabase.from("community_poll_votes").select("post_id, profile_id, option").in("post_id", pollIds) : none,
+    pollIds.length ? supabase.rpc("community_poll_results", { posts: pollIds }) : none,
+  ]);
+  const comments = c.data || [];
+  const likes = [];
+  for (let i = 0; i < comments.length; i += 100) {
+    const { data } = await supabase.from("community_comment_likes").select("comment_id, profile_id").in("comment_id", comments.slice(i, i + 100).map(x => x.id));
+    likes.push(...(data || []));
+  }
+  return { posts, comments, cheers: h.data || [], votes: v.data || [], results: r.data || [], likes, more: (page.data || []).length === size };
 }
 
-export async function uploadCommunityPhoto(studioId, userId, file) {
-  const body = await shrinkImage(file, 1600, 0.82);
-  const ext = body.type === "image/jpeg" ? "jpg" : (file.name.split(".").pop() || "jpg").toLowerCase();
-  const path = `${studioId}/${userId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from("community").upload(path, body, { contentType: body.type || file.type });
-  if (error) throw error;
-  return path;
-}
-
-const urlCache = new Map();
-export async function communityPhotoUrl(path) {
-  const hit = urlCache.get(path);
-  if (hit && hit.until > Date.now()) return hit.url;
-  const { data, error } = await supabase.storage.from("community").createSignedUrl(path, 3600);
-  if (error) throw error;
-  urlCache.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60000 });
-  return data.signedUrl;
-}
+export const photosOf = post => (post.photo_paths?.length ? post.photo_paths : post.photo_path ? [post.photo_path] : []);
 
 // Nome mostrato nella community: il soprannome se c'è, altrimenti il nome.
 export const shownName = m => (m?.nickname || "").trim() || m?.full_name || "Qualcuno";

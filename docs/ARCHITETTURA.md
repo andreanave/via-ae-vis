@@ -37,6 +37,15 @@ Telefono / PC ── GitHub Pages (file statici)
   `training`, `nutrition`, `checkin`; da qui passano quasi tutte le regole RLS.
 - `invites`: 7 giorni, link `?invito=TOKEN`. Mai dopo il `#`: Gmail e i reindirizzamenti lo perdono.
   Ci si registra **solo con un invito**: lo impone un trigger su `auth.users`, anche per gli utenti creati dal pannello Supabase.
+- **Più studi, un solo database**: `tests/dueStudi2412.test.js` riempie ogni tabella con dati dello studio A e controlla che nessuno
+  dello studio B li legga, li cambi o ci scriva. Prende le tabelle dallo schema: se una nuova lo fa fallire, manca una regola.
+- Un coach invita solo per i suoi studi; un rapporto chiuso si riapre solo con un nuovo invito accettato dall'atleta o dalla Gestione.
+- **Link di attivazione** (`?attiva=CODICE`, `account_claims`): chi usa già l'app passa alla sua e-mail vera sullo **stesso** account.
+  Nel database c'è solo l'impronta del codice; finché non si usa non cambia nulla.
+- **Codice dal telefono** (TOTP) per coach e master, da «E-mail e password». Lo pretende il database: `aal_ok()` dentro `is_master`,
+  `my_athletes`, `is_professional_of`, `my_links`, e `check_request()` prima di ogni richiesta (`pgrst.db_pre_request` sul ruolo `authenticator`),
+  che ferma anche chi è sospeso.
+- Una persona con una storia non si elimina, neanche dal pannello Supabase (`person_has_history`): vedi [OPERAZIONI.md](OPERAZIONI.md#utenti).
 - «Vedi come» del master è in sola lettura: `guardClient` in `src/lib/supabase.js` lascia passare solo le funzioni in `READ_RPCS`.
   Una nuova RPC di lettura va aggiunta lì.
 
@@ -44,6 +53,10 @@ Telefono / PC ── GitHub Pages (file statici)
 
 - **Check-in**: `daily_entries` (celle `{v, status, log}`), `weekly_checkins`, modelli in `checkin_settings`. Voci del coach con chiave `c_…`.
   Le medie contano solo i giorni con il dato; lo zero scritto è valido.
+  Una domanda del coach (`config.custom`) non si cancella mai: tolta, resta con `archived` (lo garantisce anche il trigger
+  `keep_checkin_fields`); se cambia tipo di dato ne nasce una nuova con un'altra chiave. Le voci dell'app si adattano a un
+  atleta in `config.fields` (nome, spiegazione, estremi, giorni). Regole in `src/lib/checkinEdit.js`; ogni salvataggio resta in
+  `checkin_settings_versions`, scritto solo dal database. Modelli condivisi con lo studio: `checkin_templates.studio_id`.
 - **Allenamento**: `programs` (`rotation` = ordine delle sedute, che possono ripetersi) → `program_sessions` → `session_exercises`;
   storico in `workout_logs` e `set_logs`; versioni in `program_versions`. Negli unilaterali `reps` è l'arto debole, `reps_strong` il forte.
   Il riscaldamento (`workout_logs.warmups`) non entra nelle statistiche.
@@ -51,11 +64,20 @@ Telefono / PC ── GitHub Pages (file statici)
   Diario in `meal_logs`: stato `done`, `skipped`, `open`; in `choices` sostituzioni, `@composto` (pasto composto),
   `@giorno` (giornata scambiata); le righe `extra:` sono pasti in più.
   Un pasto passato è dato per fatto se l'atleta non dice altro.
+- **Frutta**: porzioni nella tabella del piano; `fruit_requests` sono i frutti fuori elenco chiesti dall'atleta (risponde il coach
+  dell'alimentazione). Quelli accettati per tutti stanno nelle regole del coach (`nutrition.extraFruits`). Tutto passa da `useFruits.js`.
+  Stagioni, carboidrati e colori in `src/lib/produceData.js`.
 - **Catalogo**: `foods` + `food_versions` (valori immutabili per 100 g). I pasti registrati tengono i valori usati quel giorno.
 - **Preferenze**: `profiles.day_times` (orari, integratori, varianti di giornata) e `coach_prefs` (colonne, grafici, legende).
 - **Regole di studio e coach**: `practice_settings`, lette con `practice_for()`; pagina «Il mio metodo» (`/metodo`).
-- **Gestione**: `master_log` (registro), `platform_notices` (avvisi), `athlete_fees` (quote), `profiles.suspended_at` e `is_demo`.
-- **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`.
+- **Gestione**: `master_log` (registro), `platform_notices` (avvisi), `athlete_fees` (quote), `profiles.suspended_at` e `is_demo`,
+  `studios.suspended_at`; anomalie trovate da `master_checks()` e corrette da `master_fix()` e dalle altre funzioni `master_*`.
+- **Notifiche**: `notifications`, `notification_prefs` (categorie spente, «Non disturbare»), `push_subscriptions`. Cosa parte e quando lo
+  decidono `notify_category`, `notify_release` e `notify_due` nel database; `src/lib/notificationKinds.js` ne è la copia per l'app.
+- **Guide**: `app_guides` (`benvenuto`, `notifiche`, `studio` con i passi visti in `progress`). La configurazione dello studio (`/configura`)
+  non ha dati suoi: mostra in fila gli stessi editor di «Il mio metodo».
+- **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`. File in bucket privati: `chat-audio` (vocali), `chat-photos` (foto della chat), foto della bacheca nel bucket della community.
+  Schermate: `messages/useChat.js` (dati), `Bubble`, `MessageMenu`, `Composer`, `ChatPosts`; `community/PostCard`, `PostComposer`; stile unico in `src/styles/conversazioni.css`.
 
 ## Calcoli da conoscere
 
@@ -64,18 +86,27 @@ Telefono / PC ── GitHub Pages (file statici)
 - Fonti dei valori, in ordine: etichetta, produttore, CREA, BDA IEO, istituzionali, Ciqual, Open Food Facts, a mano.
 - Ricalcolo del pasto: `mealRecalc.js`. Giornata: `dayPlan.js`. Prossima seduta: `trainingRotation.js`. Andamento e pareggi: `workoutTrend.js`.
 
+- Ricerca alimenti: `catalogSearch.js` (parole che non contano, sinonimi, errori di battitura) sul catalogo, poi `prodotti-it.json`,
+  poi Open Food Facts in rete (`openFoodFacts.js`: una richiesta sola, prima l'Italia, poi la marca). Un prodotto entra nel catalogo
+  solo quando una persona lo conferma.
+
 ## Offline
 
 Le serie passano da `trainingOutbox.js`, check-in, pasti e messaggi da `outbox.js`: code sul telefono, identificativo unico,
-riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`localCatalog.js`). Il service worker è di Workbox;
+riinvio al ritorno della rete. `outbox.js` spedisce solo le cose di chi è collegato e non butta niente per un guasto passeggero;
+un rifiuto vero del database si ritenta una volta al giorno per un mese. Il catalogo alimenti è copiato in IndexedDB (`localCatalog.js`);
+i prodotti confezionati più letti in Italia sono un file a parte, `public/prodotti-it.json` (`itProducts.js`), tenuto dal service worker. Il service worker è di Workbox;
 `public/sw-notifiche.js` gestisce le notifiche.
+
+Il testo delle push sta in `supabase/functions/_shared/pushMessages.js`. L'iscrizione può sparire da sola (aggiornamento forzato, uscita,
+pulizia di iOS): `ensurePush` la rifà all'apertura per chi le aveva accese lì. All'uscita `releasePush` toglie il dispositivo.
 
 ## Edge functions
 
 | Nome | Fa | Come si protegge |
 |---|---|---|
 | `avvisi` | Web Push e Telegram | gettone `x-avvisi` da pg_cron |
-| `telegram` | Webhook del bot, gruppi coach-atleta | segreto del webhook |
+| `telegram` | Webhook del bot: comandi in privato, gruppi coach-atleta, video riconosciuti | segreto del webhook |
 | `google` | Calendario Google nei due sensi | codice OAuth, gettone per la sincronizzazione |
 | `calendario` | Feed `.ics` | link segreto |
 | `salute` | Dati salute dal telefono | chiave dell'atleta |
@@ -85,9 +116,22 @@ riinvio al ritorno della rete. Il catalogo alimenti è copiato in IndexedDB (`lo
 Tutte hanno `verify_jwt = false` in `supabase/config.toml` perché controllano da sé chi chiama. Una function nuova va aggiunta
 a `config.toml` e all'elenco in `functions.yml`.
 
+## Sicurezza della pagina
+
+La politica sui contenuti (CSP) la mette `vite.config.js` in `index.html` alla build: un servizio esterno nuovo chiamato dal browser va
+aggiunto lì in `connect-src`, altrimenti viene bloccato (in sviluppo non si nota). `public/_headers` vale solo su Cloudflare Pages.
+
 ## Grafica
 
 Carta calda `#F8F7F4`, testo `#141413`, accento verde `#1C3D32` (scuro `#A9C7B6`): palette approvata, non si cambia.
 Testi in Plus Jakarta Sans. Stile vicino alle app Apple: fogli dal basso, menu, trascinamenti, poche azioni in vista.
 Atleta pensato per il telefono, coach soprattutto per il computer. L'ordine degli `import` dei CSS conta: vedi le trappole in
 [DECISIONI.md](DECISIONI.md).
+
+**Finestre, campi e menu (24/12)**. Stili comuni in `src/styles/base-2312.css`, importato subito prima di `desk.css`.
+- `src/ui/Sheet.jsx`: unica finestra dell'app. Sfondo e fascia dei pulsanti usano `--sheet-bg`: non dare sfondi propri a `.sheet` e `.sheet-cta`.
+  Da 700px in su sta al centro. Si chiude anche trascinando la testata (telefono) e con Indietro di Android (`CloseWatcher`).
+- `src/ui/PickerInput.jsx`: date e orari che salvano da soli. Su iPhone la rotella manda un valore a ogni scatto: qui si conferma da ferma.
+- `src/ui/NumberField.jsx`: numeri con la virgola. Non usare `type="number"`: su iPhone la virgola italiana si perde.
+- `src/lib/fieldHints.js`: tastiera e suggerimenti giusti per tipo di campo, messi da soli dove il campo non li dichiara.
+- Impostazioni: voci in `SETTINGS_PAGES` con `group` (`giornata`, `avvisi`, `studio`, `account`), in `src/app/sections.js`.

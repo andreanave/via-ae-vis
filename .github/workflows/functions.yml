@@ -63,11 +63,16 @@ jobs:
           RES=$(curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
             --data-urlencode "url=https://${PROJECT_REF}.supabase.co/functions/v1/telegram" \
             --data-urlencode "secret_token=${SECRET}" \
-            --data-urlencode 'allowed_updates=["message","my_chat_member"]')
+            --data-urlencode 'allowed_updates=["message","my_chat_member","callback_query"]')
           echo "$RES" | grep -q '"ok":true' || { echo "::error::Telegram non ha accettato il webhook"; echo "$RES" | sed 's/bot[0-9]*:[A-Za-z0-9_-]*/bot***/g'; exit 1; }
-          curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setMyCommands" \
-            --data-urlencode 'commands=[{"command":"stop","description":"Smetti di ricevere gli avvisi"}]' > /dev/null
-          curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setMyCommands" \
-            --data-urlencode 'commands=[{"command":"collega","description":"Collega il gruppo a un atleta (codice dall app)"},{"command":"scollega","description":"Scollega il gruppo"}]' \
-            --data-urlencode 'scope={"type":"all_group_chats"}' > /dev/null
+          # Menu dei comandi e presentazione: se uno non passa il bot funziona lo stesso, quindi la action non si ferma.
+          tg() { curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/$1" "${@:2}" | grep -q '"ok":true' || echo "::warning::$1 non accettato da Telegram"; }
+          tg setMyCommands \
+            --data-urlencode 'commands=[{"command":"oggi","description":"Cosa c\u0027è in sospeso oggi"},{"command":"avvisi","description":"Scegli quali avvisi ricevere"},{"command":"aiuto","description":"Cosa fa il bot"},{"command":"stop","description":"Smetti di ricevere avvisi"}]' \
+            --data-urlencode 'scope={"type":"all_private_chats"}'
+          tg setMyCommands \
+            --data-urlencode 'commands=[{"command":"video","description":"Video ancora da mandare"},{"command":"appuntamento","description":"Il prossimo appuntamento"},{"command":"aiuto","description":"Cosa fa il bot nel gruppo"},{"command":"collega","description":"Collega il gruppo con il codice dell\u0027app"},{"command":"scollega","description":"Il bot smette (solo il coach)"}]' \
+            --data-urlencode 'scope={"type":"all_group_chats"}'
+          tg setMyShortDescription --data-urlencode "short_description=Avvisi personali e gruppo con il coach, collegati all'app."
+          tg setMyDescription --data-urlencode "description=Qui ricevi gli avvisi dell'app: messaggi, appuntamenti, scheda nuova e promemoria. Per iniziare apri l'app, vai in Collegamenti e tocca «Collega Telegram»."
           echo "Bot collegato."

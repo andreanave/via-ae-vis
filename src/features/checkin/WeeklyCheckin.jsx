@@ -6,7 +6,7 @@ import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { FIELD_BY_KEY, GROUP_LABELS } from "../../lib/checkinFields.js";
 import { shortValue } from "../../lib/dayReport.js";
-import { aggregateField, formatNumber, groupEntries, missingRequired, resolveWeeklyValue, weekDays, weekEndFor } from "../../lib/checkinMath.js";
+import { aggregateField, choiceCounts, choiceText, formatNumber, groupEntries, missingRequired, resolveWeeklyValue, weekDays, weekEndFor } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import FieldInput, { parseNumber } from "./FieldInput.jsx";
 import { loadDueWeekly, loadEntries, loadSettings, loadWeekly } from "./checkinApi.js";
@@ -78,7 +78,7 @@ export default function WeeklyCheckin() {
     }
     return Object.fromEntries(config.weekly.map(w => {
       const agg = aggregateField(w.key, days, byDay);
-      return [w.key, { ...resolveWeeklyValue(agg, po[w.key]), aggregate: agg }];
+      return [w.key, { ...resolveWeeklyValue(agg, po[w.key]), aggregate: agg, choices: choiceText(choiceCounts(w.key, days, byDay)) }];
     }));
   }, [config, overrides, editing, byDay, weekEnd]);
 
@@ -184,18 +184,21 @@ export default function WeeklyCheckin() {
         const isMissing = missing.includes(w.key);
         const summary = describe(w.key, r);
         const isText = field.type === "text" || field.type === "choice";
-        const showInput = isText || editing[w.key] || r.aggregate.count === 0 || !["avg", "sum"].includes(field.agg);
+        const showInput = isText || editing[w.key] || r.aggregate.count === 0 || !CALC.includes(field.agg);
+        // Scelte già date nei giorni: si mostra quante volte, senza richiederle per la settimana.
+        const counted = field.type === "choice" && r.aggregate.count > 0;
+        const shownValue = !isText && !showInput && r.value != null;
         return (
           <div key={w.key} ref={el => { fieldRefs.current[w.key] = el; }}
             className={`qfield field wk-field${isMissing ? " invalid" : ""}`}>
             <div className="sum-head">
               <div>
                 <label id={`${id}-label`} htmlFor={id}>{field.label}{w.required ? " *" : <span className="opt-tag"> · facoltativo</span>}</label>
-                {summary && !(field.type === "number" && !showInput) && <span className="muted hint">{summary}</span>}
-                {summary && field.type === "number" && !showInput && <span className="muted hint">{countText(field, r.aggregate.count)}</span>}
+                {summary && !shownValue && <span className="muted hint">{summary}</span>}
+                {summary && shownValue && <span className="muted hint">{countText(field, r.aggregate.count)}</span>}
               </div>
-              {field.type === "number" && !showInput && r.value != null && (
-                <span className="num sum-value">{formatNumber(r.value, field)}{field.unit && <small> {field.unit}</small>}</span>
+              {shownValue && (
+                <span className="num sum-value">{formatNumber(r.value, field)}{field.unit && field.format !== "duration" ? <small> {field.unit}</small> : field.type === "scale" ? <small> / {field.max}</small> : null}</span>
               )}
             </div>
             {r.origin === "override" && r.computed !== null && (
@@ -204,7 +207,7 @@ export default function WeeklyCheckin() {
               </span>
             )}
 
-            {isText ? (
+            {counted ? <p className="wk-counts">{r.choices}</p> : isText ? (
               <FieldInput field={field} id={id} value={answers[w.key] ?? ""} readOnly={readOnly}
                 invalid={isMissing} describedBy={isMissing ? `${id}-err` : undefined}
                 onChange={v => { setAnswers({ ...answers, [w.key]: v }); dirty(); }} />
@@ -216,7 +219,7 @@ export default function WeeklyCheckin() {
             ) : null}
 
             <div className="wk-field-actions">
-            {!readOnly && !isText && r.aggregate.count > 0 && ["avg", "sum"].includes(field.agg) && (
+            {!readOnly && !isText && r.aggregate.count > 0 && CALC.includes(field.agg) && (
               <button type="button" className="btn link"
                 onClick={() => {
                   if (editing[w.key]) { const o = { ...overrides }; delete o[w.key]; setOverrides(o); setEditing({ ...editing, [w.key]: false }); }
@@ -247,7 +250,7 @@ export default function WeeklyCheckin() {
                       return (
                         <li key={d}>
                           <span style={{ flex: 1 }}>{formatDay(d)}</span>
-                          <span className="num">{s ? `${isText ? s.value : formatNumber(s.value, field)}${s.source === "health" ? " · Salute" : ""}${s.edited ? " · modificato" : ""}` : "—"}</span>
+                          <span className="num">{s ? `${field.type === "text" ? s.value : formatNumber(s.value, field)}${s.source === "health" ? " · Salute" : ""}${s.edited ? " · modificato" : ""}` : "—"}</span>
                           {!readOnly && d <= todayIso() && (
                             <Link to={`/report?giorno=${d}`}>
                               {s ? "Modifica" : "Completa"}
@@ -334,6 +337,8 @@ export default function WeeklyCheckin() {
   );
 }
 
+// Voci con un valore della settimana calcolato dai giorni.
+const CALC = ["avg", "sum", "clock"];
 const dayShort = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric" });
 
 // Sedute della settimana per nome, giorno per giorno.
@@ -362,6 +367,7 @@ function WeekSummary({ config, resolved, answers, notes, onEdit }) {
     const field = FIELD_BY_KEY[w.key];
     if (field.type === "text" || field.type === "choice" || field.agg === "none") {
       const v = answers[w.key];
+      if (field.type === "choice" && resolved[w.key]?.choices) return resolved[w.key].choices;
       if (v === undefined || v === null || String(v).trim() === "") return null;
       return field.type === "choice" ? field.options?.[v] || String(v) : String(v);
     }

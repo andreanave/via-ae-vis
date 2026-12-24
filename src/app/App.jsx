@@ -1,5 +1,5 @@
-import { lazy } from "react";
-import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Suspense, lazy } from "react";
+import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider.jsx";
 import { AssistProvider, useActor } from "../lib/assist.jsx";
 import { BrandProvider } from "../lib/brand.jsx";
@@ -9,6 +9,9 @@ import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
 import SuspendedPage from "../features/auth/SuspendedPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
+const ClaimPage = lazy(() => import("../features/claim/ClaimPage.jsx"));
+const MovedPage = lazy(() => import("./MovedPage.jsx"));
+const MfaPage = lazy(() => import("../features/auth/MfaPage.jsx"));
 // Prima di PR 246 questo foglio stava nel CSS principale a questo punto della cascata: lo teniamo lì
 // anche ora che le schermate che lo usano si caricano a richiesta.
 import "../styles/orari-prep-1012.css";
@@ -20,7 +23,6 @@ import AthleteHome from "../features/onboarding/AthleteHome.jsx";
 const IntakePage = lazy(() => import("../features/onboarding/IntakePage.jsx"));
 const FeesPage = lazy(() => import("../features/fees/FeesPage.jsx"));
 const MasterConsole = lazy(() => import("../features/master/MasterConsole.jsx"));
-import DailyCheckin from "../features/checkin/DailyCheckin.jsx";
 const WeeklyCheckin = lazy(() => import("../features/checkin/WeeklyCheckin.jsx"));
 const CatalogPage = lazy(() => import("../features/nutrition/CatalogPage.jsx"));
 import TrainingHome from "../features/training/TrainingHome.jsx";
@@ -50,6 +52,8 @@ const ShoppingPage = lazy(() => import("../features/kitchen/ShoppingPage.jsx"));
 const RawCookedPage = lazy(() => import("../features/kitchen/RawCookedPage.jsx"));
 const RecipeBookPage = lazy(() => import("../features/kitchen/RecipeBookPage.jsx"));
 const ConnectionsPage = lazy(() => import("../features/integrations/ConnectionsPage.jsx"));
+const NotificationSettings = lazy(() => import("../features/notifications/NotificationSettings.jsx"));
+const SetupPage = lazy(() => import("../features/guide/SetupPage.jsx"));
 const CommunityPage = lazy(() => import("../features/community/CommunityPage.jsx"));
 const AskPage = lazy(() => import("../features/coach/AskPage.jsx"));
 const AskMePage = lazy(() => import("../features/athlete/AskMePage.jsx"));
@@ -65,9 +69,13 @@ function Home() {
 }
 
 function Routed() {
-  const { session, profile, recovery } = useAuth();
+  const { session, profile, recovery, codeNeeded } = useAuth();
+  const { pathname } = useLocation();
   const actor = useActor();
   if (session === undefined) return <main className="center muted">Caricamento…</main>;
+  const waiting = <main className="center muted">Caricamento…</main>;
+  // Prima di tutto il resto e sempre allo stesso modo, dentro o fuori: a metà della pagina l'accesso cambia.
+  if (pathname.startsWith("/attiva/")) return <Suspense fallback={waiting}><Routes><Route path="/attiva/:token" element={<ClaimPage />} /></Routes></Suspense>;
   if (!session) {
     return (
       <Routes>
@@ -76,6 +84,7 @@ function Routed() {
       </Routes>
     );
   }
+  if (codeNeeded) return <Suspense fallback={waiting}><MfaPage /></Suspense>;
   if (recovery || session.user.user_metadata?.must_change_password) return <NewPasswordPage />;
   // Le rotte dipendono dal ruolo: aspettare il profilo evita che un link diretto (es. #/atleti/:id) finisca sulla Home.
   if (!profile) return <main className="center muted">Caricamento…</main>;
@@ -87,7 +96,8 @@ function Routed() {
       <Route path="/invito/:token" element={<InvitePage />} />
       <Route element={<AppShell />}>
         <Route index element={<Home />} />
-        <Route path="/checkin/:moment" element={<DailyCheckin />} />
+        {/* Indirizzo dei vecchi check-in: oggi si compila dal Report. */}
+        <Route path="/checkin/:moment" element={<Navigate to="/report" replace />} />
         <Route path="/settimanale" element={<WeeklyCheckin />} />
         <Route path="/catalogo" element={<CatalogPage />} />
         <Route path="/allenamento" element={<TrainingHome />} />
@@ -101,6 +111,7 @@ function Routed() {
         <Route path="/messaggi" element={<ChatRoute />} />
         <Route path="/messaggi/:linkId" element={<ChatRoute />} />
         <Route path="/notifiche" element={<NotificationsPage />} />
+        <Route path="/notifiche/impostazioni" element={<NotificationSettings />} />
         <Route path="/community" element={<CommunityPage />} />
         <Route path="/alimentazione" element={<AthletePlan />} />
         <Route path="/alimentazione/pasto/:mealKey" element={<MealPage />} />
@@ -126,6 +137,7 @@ function Routed() {
         {isProfessional && <Route path="/esercizi" element={<ExerciseCatalog />} />}
         {isProfessional && <Route path="/agenda" element={<Agenda />} />}
         {isProfessional && <Route path="/metodo" element={<PracticePage />} />}
+        {isProfessional && !actor.isMaster && <Route path="/configura" element={<SetupPage />} />}
         {isProfessional && <Route path="/riepilogo" element={<DigestPage />} />}
         <Route path="/chiedi" element={isProfessional ? <AskPage /> : <AskMePage />} />
         {isProfessional && <Route path="/comunicati" element={<AnnouncementsPage />} />}
@@ -141,7 +153,11 @@ function Routed() {
   );
 }
 
+// Si imposta solo quando l'app cambia indirizzo, nella pubblicazione del vecchio (docs/MIGRAZIONE.md, parte C).
+const MOVED_TO = import.meta.env.VITE_MOVED_TO || "";
+
 export default function App() {
+  if (MOVED_TO) return <AuthProvider><Suspense fallback={null}><MovedPage to={MOVED_TO} /></Suspense></AuthProvider>;
   // HashRouter: funziona su GitHub Pages senza regole di riscrittura lato server.
   return (
     <HashRouter>

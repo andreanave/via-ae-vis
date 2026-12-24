@@ -3,7 +3,7 @@
 // di accesso dell'app (RLS): ognuno esporta solo quello che può già vedere, nel suo telefono o PC,
 // senza passare da servizi esterni.
 import { supabase } from "./supabase.js";
-import { BRISTOL_NONE, FIELD_BY_KEY, MOMENT_LABELS, bristolList } from "./checkinFields.js";
+import { BRISTOL_NONE, FIELD_BY_KEY, MOMENT_LABELS, bristolList, formatClock, normalizeConfig, registerCustom } from "./checkinFields.js";
 import { formatQty } from "./fiber/planDay.js";
 import { answerText, questionsOf } from "./intake.js";
 import { MODULE_LABELS } from "./format.js";
@@ -76,7 +76,7 @@ export async function loadExportData({ athleteIds, sections, from = null, to = n
   const range = { from, to };
   const raw = { profiles: [], workouts: [], sets: [], programs: [], daily: [], weekly: [], meals: [], plans: [], health: [],
     links: [], intakes: [], messages: [], comments: [], posts: [], postComments: [], cooking: [], preps: [], shopping: [],
-    dayChanges: [], machineSettings: [], dietNotes: [] };
+    dayChanges: [], machineSettings: [], dietNotes: [], fruitRequests: [] };
   if (!ids.length) return raw;
   const jobs = [];
   // Nella copia completa il profilo intero (orari della giornata compresi), altrimenti solo il nome.
@@ -100,6 +100,14 @@ export async function loadExportData({ athleteIds, sections, from = null, to = n
   if (want.has("schede") || want.has("sedute")) {
     jobs.push(fetchIn("programs", "id, athlete_id, name, notes, status, starts_on, training_weekdays, created_at, program_sessions(id, position, name, notes, session_exercises(position, name, group_label, sets, warmup_sets, reps, load, tempo, rir, rest_seconds, notes, bodyweight))",
       "athlete_id", ids, q => q.order("starts_on")).then(r => { raw.programs = r; }));
+  }
+  // Campi creati dal coach (anche archiviati): servono i loro nomi e tipi per le intestazioni. Con più atleti i nomi
+  // delle voci dell'app sono quelli di base, con uno solo quelli che vede lui.
+  if (want.has("giornalieri") || want.has("settimanali") || want.has("commenti")) {
+    jobs.push(fetchIn("checkin_settings", "athlete_id, config", "athlete_id", ids).then(r => {
+      normalizeConfig(ids.length === 1 ? r[0]?.config || {} : {});
+      r.forEach(x => registerCustom(x.config?.custom));
+    }));
   }
   if (want.has("giornalieri")) {
     jobs.push(fetchIn("daily_entries", "athlete_id, day, moment, values, status, updated_at", "athlete_id", ids,
@@ -136,6 +144,7 @@ export async function loadExportData({ athleteIds, sections, from = null, to = n
     jobs.push(fetchIn("cooking_logs", "*", "athlete_id", ids, q => q.order("cooked_on")).then(r => { raw.cooking = r; }));
     jobs.push(fetchIn("meal_preps", "*", "athlete_id", ids, q => q.order("cooked_on")).then(r => { raw.preps = r; }));
     jobs.push(fetchIn("shopping_lists", "*", "athlete_id", ids, q => q.order("start_day")).then(r => { raw.shopping = r; }));
+    jobs.push(fetchIn("fruit_requests", "athlete_id, name, grams, status, decided_at, created_at", "athlete_id", ids, q => q.order("created_at")).then(r => { raw.fruitRequests = r; }));
   }
   await Promise.all(jobs);
   // Dopo i legami: i messaggi stanno nelle chat (care_links) dell'atleta.
@@ -189,6 +198,7 @@ export function fieldCell(key, value) {
   if (f?.type === "choice") return f.options?.[value] || String(value);
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "object") return null;
+  if (f?.format === "clock") return formatClock(value);
   if (f && (f.type === "number" || f.type === "scale")) return num(value) ?? String(value);
   return typeof value === "number" ? value : String(value);
 }
@@ -196,16 +206,15 @@ const fieldType = key => {
   const f = FIELD_BY_KEY[key];
   if (key === "bristol") return undefined; // numero se una sola evacuazione, testo se più d'una
   if (!f || f.type === "text") return "long";
-  if (f.type === "choice") return "text";
+  if (f.type === "choice" || f.format === "clock") return "text";
   return "number";
 };
 
 // Ordine delle voci: quello del catalogo, poi le voci sconosciute.
-const ORDER = Object.keys(FIELD_BY_KEY);
-const sortKeys = keys => [...keys].sort((a, b) => {
+const sortKeys = keys => { const ORDER = Object.keys(FIELD_BY_KEY); return [...keys].sort((a, b) => {
   const ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
   return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
-});
+}); };
 
 // Valore settimanale: per le risposte di testo la risposta, per i numeri quello inviato (snapshot) o corretto.
 export function weeklyValue(row, key) {
@@ -402,6 +411,8 @@ export function buildSheets(raw, { sections, multi = false, names = {} } = {}) {
       ...raw.cooking.map(c => [...a(c.athlete_id), c.cooked_on, "Crudo e cotto", c.food_name, `${num(c.raw_g)} g crudo → ${num(c.cooked_g)} g cotto${c.method ? ` (${c.method})` : ""}`]),
       ...raw.preps.map(p => [...a(p.athlete_id), p.cooked_on, "Meal prep", p.title, `${p.days} giorni dal ${p.start_day} · ${(p.items || []).map(i => i?.name || i?.food || "").filter(Boolean).join(", ")}`]),
       ...raw.shopping.map(s => [...a(s.athlete_id), s.start_day, "Spesa", `${s.days} giorni`, (s.items || []).map(i => [i?.name, i?.qty ?? i?.grams].filter(Boolean).join(" ")).filter(Boolean).join(", ")]),
+      ...(raw.fruitRequests || []).map(f => [...a(f.athlete_id), String(f.created_at).slice(0, 10), "Frutta chiesta al coach", f.name,
+        [{ pending: "In attesa", approved: "Sì", declined: "No" }[f.status], f.grams && `${num(f.grams)} g`].filter(Boolean).join(" · ")]),
     ];
     sheets.push({ name: "Cucina", columns: [...A, { header: "Data", type: "date" }, { header: "Tipo" }, { header: "Cosa" }, { header: "Dettagli", type: "long", width: 80 }], rows });
   }

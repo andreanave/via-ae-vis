@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { BRISTOL_TYPES, FIELD_BY_KEY, bristolList } from "../../lib/checkinFields.js";
-import { addDays, aggregateField, dailyValue, formatNumber, groupEntries, resolveWeeklyValue, weekDays, weekEndFor } from "../../lib/checkinMath.js";
+import { addDays, choiceWeek, dailyValue, formatNumber, groupEntries, weekDays, weekEndFor, weeklyFor } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { loadEntries, loadSettings } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
@@ -11,6 +11,7 @@ import WeekCompare from "./WeekCompare.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { ArrowLeftRight, MessageSquarePlus, MessageSquareText, Settings2, StickyNote } from "lucide-react";
 import { CellSheetBody, NoteField, useReportNotes } from "./ReportNotes.jsx";
+import { weekValue } from "../../lib/weekCompare.js";
 import { notesOf } from "../../lib/dayReport.js";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { REPORT_SPANS, reportSpan } from "../coach/CoachViewSettings.jsx";
@@ -104,19 +105,23 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   const currentEnd = weekEndFor(todayIso(), config.weekday);
   const allWeekEnds = Array.from({ length: WEEKS }, (_, i) => addDays(currentEnd, -7 * i));
   const weekEnds = allWeekEnds.filter(end => end === currentEnd || !(hidden.weeks || []).includes(end));
-  const weeklyOf = end => weeklies.find(w => w.week_end === end);
+  const weeklyOf = end => weeklyFor(weeklies, end);
 
   // Valore di una settimana: quello confermato (fotografia al momento dell'invio) o quello calcolato ora.
-  const valueOf = (end, key) => {
-    const w = weeklyOf(end);
-    if (w?.status === "confirmed" && w.snapshot?.[key]) return w.snapshot[key];
-    const agg = aggregateField(key, weekDays(end), byDay);
-    return resolveWeeklyValue(agg, w?.overrides?.[key]);
-  };
+  const valueOf = (end, key) => weekValue(key, end, byDay, weeklyOf(end));
+  // Scelte (sì o no, risposte del coach): quante volte nei giorni o la risposta del settimanale.
+  const choiceOf = (end, key) => choiceWeek(key, weekDays(end), byDay, weeklyOf(end)?.answers?.[key]);
+  const isChoice = key => FIELD_BY_KEY[key]?.type === "choice";
+  const answerText = (key, v) => (isChoice(key) ? FIELD_BY_KEY[key].options?.[v] || String(v) : v);
 
-  const allNumeric = config.weekly.map(w => w.key).filter(k => !["text", "choice"].includes(FIELD_BY_KEY[k].type));
+  const asked = [...new Set([...config.weekly.map(w => w.key), ...config.morning, ...config.evening])];
+  const inUse = [...config.weekly.map(w => w.key).filter(k => !["text", "choice"].includes(FIELD_BY_KEY[k].type)), ...asked.filter(isChoice)];
+  // Voci che non si chiedono più ma hanno risposte nelle settimane mostrate (Nave 24/12: lo storico resta sempre).
+  const oldKeys = Object.keys(FIELD_BY_KEY).filter(k => !asked.includes(k) && FIELD_BY_KEY[k].type !== "text" && !["workouts_done", "bowel_frequency"].includes(k)
+    && allWeekEnds.some(end => (isChoice(k) ? choiceOf(end, k) : ![null, undefined, ""].includes(valueOf(end, k).value))));
+  const allNumeric = [...inUse, ...oldKeys];
   const numericKeys = allNumeric.filter(k => !(hidden.keys || []).includes(k));
-  const textKeys = config.weekly.map(w => w.key).filter(k => ["text", "choice"].includes(FIELD_BY_KEY[k].type));
+  const textKeys = config.weekly.map(w => w.key).filter(k => FIELD_BY_KEY[k].type === "text");
   const sel = weeklyOf(selected);
 
   // Note scritte dall'atleta per settimana e voce (Nave 21/12: «vedo solo i valori, perdo delle informazioni»):
@@ -139,7 +144,9 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   const writtenLabel = key => (key === "" ? "Note per il coach" : FIELD_BY_KEY[key].label);
   const replyItems = [
     ...numericKeys.map(key => {
-      const f = FIELD_BY_KEY[key], v = valueOf(selected, key).value;
+      const f = FIELD_BY_KEY[key];
+      if (isChoice(key)) { const text = choiceOf(selected, key); return text ? { key, short: `${f.label}: ${text}`, value: text } : null; }
+      const v = valueOf(selected, key).value;
       if (v === null || v === undefined || v === "") return null;
       const val = `${formatNumber(v, f)}${f.unit && f.format !== "duration" ? ` ${f.unit}` : ""}`;
       return { key, short: `${f.label} ${val}`, value: val };
@@ -151,6 +158,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   const cellValue = (end, key) => {
     const f = FIELD_BY_KEY[key];
     if (!f) return "";
+    if (isChoice(key)) return choiceOf(end, key);
     const v = valueOf(end, key).value;
     return v === null || v === undefined || v === "" ? "" : `${formatNumber(v, f)}${f.unit && f.format !== "duration" ? ` ${f.unit}` : ""}`;
   };
@@ -197,7 +205,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
           <ul className="ios-group">
             {allNumeric.map(key => (
               <li key={key} className="ios-row">
-                <label className="ios-label" htmlFor={`rk-${key}`}>{FIELD_BY_KEY[key].label}</label>
+                <label className="ios-label" htmlFor={`rk-${key}`}>{FIELD_BY_KEY[key].label}{oldKeys.includes(key) && <small>Non più chiesta</small>}</label>
                 <input id={`rk-${key}`} type="checkbox" role="switch" className="ios-switch" checked={!(hidden.keys || []).includes(key)}
                   onChange={e => setHidden({ keys: e.target.checked ? (hidden.keys || []).filter(x => x !== key) : [...(hidden.keys || []), key] })} />
               </li>
@@ -224,18 +232,20 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
             </tr>
           </thead>
           <tbody>
-            {numericKeys.map(key => {
+            {numericKeys.flatMap((key, i) => {
               const f = FIELD_BY_KEY[key];
-              return (
+              const firstOld = oldKeys.includes(key) && !oldKeys.includes(numericKeys[i - 1]);
+              return [firstOld && <tr key="old" className="rn-sep"><th scope="rowgroup" colSpan={weekEnds.length + 1}>Non più chieste</th></tr>, (
                 <tr key={key}>
-                  <th scope="row">{f.label}{f.unit ? ` (${f.unit})` : ""}</th>
+                  <th scope="row">{f.label}{f.unit && f.format !== "duration" ? ` (${f.unit})` : ""}</th>
                   {weekEnds.map(end => {
-                    const r = valueOf(end, key);
+                    const choice = isChoice(key) ? choiceOf(end, key) || "—" : null;
+                    const r = choice ? {} : valueOf(end, key);
                     return (
                       <td key={end} className={`n${selected === end ? " sel" : ""}${professionalId ? " rn-td" : ""}`}
                         title={r.origin === "override" ? `Corretto dall'atleta (calcolato ${formatNumber(r.computed, f)})` : r.count ? `Da ${r.count} rilevazioni` : ""}>
                         {(() => {
-                          const content = <>
+                          const content = choice ? <span className={`rn-choice${choice === "—" ? " muted" : ""}`}>{choice}</span> : <>
                             {formatNumber(r.value, f)}
                             {r.origin === "override" && <span aria-label="corretto dall'atleta"> *</span>}
                             {r.origin === "computed" && r.count > 0 && <span className="muted count"> /{r.count}</span>}
@@ -245,7 +255,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
                           const nComments = commentsOf(end, key).length;
                           return (
                             <button type="button" className="rn-cell-btn" onClick={() => setCell({ end, key })}
-                              aria-label={`${f.label}, settimana al ${formatDay(end)}: ${formatNumber(r.value, f)}${hasNote ? ", con appunto" : ""}${nComments ? `, ${nComments} commenti` : ""}`}>
+                              aria-label={`${f.label}, settimana al ${formatDay(end)}: ${choice || formatNumber(r.value, f)}${hasNote ? ", con appunto" : ""}${nComments ? `, ${nComments} commenti` : ""}`}>
                               <span className="rn-cell-val">{content}</span>
                               {nComments > 0 && <span className="rn-bubble num" aria-hidden="true">{nComments}</span>}
                               {hasNote && <span className="rn-flag" aria-hidden="true" />}
@@ -256,7 +266,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
                     );
                   })}
                 </tr>
-              );
+              )];
             })}
             {writtenKeys.length > 0 && (
               <tr className="rn-sep"><th scope="rowgroup" colSpan={weekEnds.length + 1}>Note scritte dall'atleta</th></tr>
@@ -381,7 +391,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
         {showPart("values") && (() => {
           const days = weekDays(selected);
           const keys = [...new Set(days.flatMap(d => ["morning", "evening"].flatMap(m => Object.keys(byDay[d]?.[m]?.values || {}))))]
-            .filter(k => FIELD_BY_KEY[k] && ["number", "scale"].includes(FIELD_BY_KEY[k].type))
+            .filter(k => FIELD_BY_KEY[k] && ["number", "scale", "choice"].includes(FIELD_BY_KEY[k].type))
             .sort((a, b) => Object.keys(FIELD_BY_KEY).indexOf(a) - Object.keys(FIELD_BY_KEY).indexOf(b));
           if (!keys.length) return null;
           return (
@@ -396,7 +406,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
                         <th scope="row">{FIELD_BY_KEY[k].label}</th>
                         {days.map(d => {
                           const c = dailyValue(byDay[d], k);
-                          return <td key={d} className="n">{c && c.v !== null && c.v !== undefined && c.v !== "" ? formatNumber(c.v, FIELD_BY_KEY[k]) : <span className="muted">—</span>}</td>;
+                          return <td key={d} className="n">{c && c.v !== null && c.v !== undefined && c.v !== "" ? isChoice(k) ? <span className="rn-choice">{answerText(k, c.v)}</span> : formatNumber(c.v, FIELD_BY_KEY[k]) : <span className="muted">—</span>}</td>;
                         })}
                       </tr>
                     ))}

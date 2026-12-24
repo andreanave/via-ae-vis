@@ -57,41 +57,54 @@ export function useVoiceRecorder() {
   return { state, elapsed, start, stop, cancel, limitReached: elapsed >= VOICE_MAX_SECONDS };
 }
 
-// Lettore del vocale nella bolla: tasto play/pausa, barra di avanzamento, durata.
-// Il file si scarica solo al primo ascolto (link firmato, bucket privato).
-export function VoicePlayer({ path, localUrl, seconds, mine }) {
+// Lettore del vocale: play/pausa, barra su cui ci si sposta, durata e velocità (1×, 1,5×, 2×).
+// Il file si scarica solo al primo ascolto (link firmato, bucket privato). Parte un vocale alla volta.
+const RATES = [1, 1.5, 2];
+export function VoicePlayer({ path, localUrl, seconds }) {
   const audio = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
+  const [rate, setRate] = useState(1);
   const [state, setState] = useState(""); // "" | loading | error
 
-  const toggle = async e => {
-    e.stopPropagation();
+  const prepare = async () => {
     const el = audio.current;
-    if (!el) return;
-    if (playing) { el.pause(); return; }
-    if (!el.src) {
-      if (localUrl) el.src = localUrl;
-      else {
-        setState("loading");
-        const { data, error } = await supabase.storage.from(VOICE_BUCKET).createSignedUrl(path, 3600);
-        if (error || !data?.signedUrl) { setState("error"); return; }
-        el.src = data.signedUrl;
-      }
-    }
-    try { await el.play(); setState(""); } catch { setState("error"); }
+    if (!el) return false;
+    if (el.src) return true;
+    if (localUrl) { el.src = localUrl; return true; }
+    setState("loading");
+    const { data, error } = await supabase.storage.from(VOICE_BUCKET).createSignedUrl(path, 3600);
+    if (error || !data?.signedUrl) { setState("error"); return false; }
+    el.src = data.signedUrl;
+    return true;
   };
+  const toggle = async () => {
+    const el = audio.current;
+    if (playing) { el.pause(); return; }
+    if (!await prepare()) return;
+    document.querySelectorAll("audio[data-voice]").forEach(a => { if (a !== el) a.pause(); });
+    el.playbackRate = rate;
+    try { await el.play(); setState(""); } catch { el.removeAttribute("src"); setState("error"); }
+  };
+  const seek = async v => {
+    setPos(v);
+    if (!await prepare()) return;
+    setState("");
+    audio.current.currentTime = v;
+  };
+  const faster = () => { const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; setRate(next); if (audio.current) audio.current.playbackRate = next; };
 
-  const total = seconds || audio.current?.duration || 0;
-  const pct = total ? Math.min(100, (pos / total) * 100) : 0;
+  const total = seconds || 0;
   return (
-    <span className={`voice${mine ? " mine" : ""}`}>
+    <span className="voice" onClick={e => e.stopPropagation()}>
       <button type="button" className="voice-play" onClick={toggle} aria-label={playing ? "Metti in pausa il vocale" : `Ascolta il vocale di ${clock(seconds)}`}>
         {playing ? <Pause size={20} strokeWidth={2} fill="currentColor" aria-hidden="true" /> : <Play size={20} strokeWidth={2} fill="currentColor" aria-hidden="true" />}
       </button>
-      <span className="voice-track" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
+      <input type="range" className="voice-seek" min="0" max={total || 1} step="0.1" value={Math.min(pos, total || 1)} aria-label="Punto del vocale" aria-valuetext={`${clock(pos)} di ${clock(total)}`}
+        style={{ "--p": `${total ? Math.min(100, (pos / total) * 100) : 0}%` }} onChange={e => seek(Number(e.target.value))} />
       <span className="voice-time num">{state === "loading" ? "…" : state === "error" ? "Non disponibile" : clock(playing || pos ? pos : seconds)}</span>
-      <audio ref={audio} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+      {(playing || rate !== 1) && <button type="button" className="voice-rate num" onClick={faster} aria-label={`Velocità ${String(rate).replace(".", ",")}`}>{String(rate).replace(".", ",")}×</button>}
+      <audio ref={audio} data-voice="" preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); setPos(0); }} onTimeUpdate={e => setPos(e.currentTarget.currentTime)} />
     </span>
   );

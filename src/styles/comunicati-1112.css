@@ -16,14 +16,6 @@
 .ann-meter { flex: none; font-size: 0.85rem; color: var(--text-2); padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--surface-2); }
 .ann-quote { margin: 0 0.5rem; padding: 0.75rem 0.9rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--radius-sm); }
 
-/* Il comunicato nella chat: stessa bolla, con il bordo del colore del marchio e l'etichetta in alto. */
-.chat-v3 .msg.announcement { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.chat-v3 .msg.announcement.mine { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bubble-mine-text, #fff) 45%, transparent); }
-.msg-tag {
-  display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.2rem;
-  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.8;
-}
-
 /* ---------- Fissati dal coach in cima alla Home dell'atleta */
 .coach-pinned { display: grid; gap: 0.6rem; }
 .coach-pinned-card { display: flex; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; min-height: 56px; }
@@ -86,7 +78,6 @@
 /* ---------- «Rispondi in chat» da un dato */
 .reply-about-quote { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0 0.25rem; padding: 0.7rem 0.85rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--radius-sm); }
 .reply-about-quote svg { flex: none; margin-top: 0.2rem; color: var(--text-2); }
-.chat-v3 .msg-data { display: block; }
 .reply-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
 .reply-chips .chip { min-height: 40px; display: inline-flex; align-items: center; gap: 0.35rem; }
 .reply-chips .chip svg { color: var(--text-2); }
@@ -220,12 +211,12 @@
 .poll { display: grid; gap: 0.5rem; }
 .poll-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 .poll-options li { display: grid; gap: 0.2rem; }
-.community-post .poll-option { position: relative; overflow: hidden; display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 48px;
+.poll-option { position: relative; overflow: hidden; display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 48px;
   padding: 0.6rem 0.9rem; border-radius: var(--radius-sm); border: 1px solid var(--border, var(--surface-2)); background: var(--surface);
   color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.community-post .poll-option:disabled { cursor: default; color: inherit; opacity: 1; }
+.poll-option:disabled { cursor: default; color: inherit; opacity: 1; }
 .poll-bar { position: absolute; inset: 0 auto 0 0; background: var(--surface-2); transition: width 0.3s ease; }
-.community-post .poll-option.mine { border-color: var(--accent); }
+.poll-option.mine { border-color: var(--accent); }
 .poll-option.mine .poll-bar { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 .poll-label, .poll-pct { position: relative; }
 .poll-label { flex: 1; display: inline-flex; align-items: center; gap: 0.35rem; }
@@ -235,4 +226,3 @@
 .poll-who { padding-left: 0.9rem; }
 .poll-foot { margin: 0; font-size: 0.88rem; display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
 .poll-foot .btn.link { min-height: 32px; padding: 0; font-size: 0.88rem; }
-.community-result.poll-tag svg { color: var(--accent); }

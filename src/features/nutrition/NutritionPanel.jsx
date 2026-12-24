@@ -5,6 +5,7 @@ import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { formatDay } from "../../lib/format.js";
 import { useDesk } from "../../ui/desk/useDesk.js";
 import DietNotes from "./DietNotes.jsx";
+import FruitRequests from "./FruitRequests.jsx";
 import MealDiary from "./MealDiary.jsx";
 import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
@@ -150,6 +151,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   return (
     <div className="np-layout">
       <div className="stack np-side">
+      <FruitRequests athleteId={athleteId} actorId={actorId} readOnly={readOnly} />
       <DietNotes athleteId={athleteId} actorId={actorId} readOnly={readOnly} onChange={setDiet} />
       {activeNow && <SupplementsEditor supplements={activeNow.content?.supplements || []} readOnly={readOnly || busy} onSave={saveSupplements} />}
       <MealDiary athleteId={athleteId} />

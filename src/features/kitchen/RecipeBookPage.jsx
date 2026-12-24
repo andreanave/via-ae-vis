@@ -19,6 +19,7 @@ import { pieceHint } from "../../lib/recipeBook/foods.js";
 import { useKitchen } from "./useKitchen.js";
 import { deleteCollection, deleteRecipe, loadCollections, loadRecipes, proposeRecipe, recipeHome, saveCollection, shareRecipe } from "./recipeApi.js";
 import RecipeEditor from "./RecipeEditor.jsx";
+import { fitNote } from "../../lib/recipeBook/fitNote.js";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import DataTable from "../../ui/desk/DataTable.jsx";
@@ -29,15 +30,6 @@ import Stepper from "../../ui/Stepper.jsx";
 const r0 = v => Math.round(v || 0);
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const MACROS = [["carbs_g", "carbo g"], ["protein_g", "prot g"], ["fat_g", "grassi g"], ["kcal", "kcal"]];
-const NAMES = { carbs_g: "carboidrati", protein_g: "proteine", fat_g: "grassi", kcal: "kcal" };
-
-// Lo scostamento più grande, in parole: "proteine −12 g".
-export function fitNote(fit) {
-  if (!fit.diff) return "Porzione base";
-  if (fit.level === "ok") return "Sul tuo pasto";
-  const [k, v] = ["carbs_g", "protein_g", "fat_g"].map(x => [x, fit.diff[x]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
-  return `${NAMES[k]} ${v > 0 ? "+" : "−"}${Math.abs(r0(v))} g`;
-}
 
 // Badge di una ricetta (Nave 7/12): chi l'ha caricata, chi l'ha suggerita, se è ancora da condividere.
 export function recipeBadges(recipe, viewerId, isCoach = false) {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, Calculator, CalendarCheck, Check, ChefHat, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
@@ -15,7 +15,9 @@ import { visibleRecipes } from "../../lib/recipeBook/limits.js";
 import { usePractice } from "../../lib/practice.js";
 import { RECIPES } from "../../lib/recipeBook/recipes.js";
 import { loadRecipes } from "../kitchen/recipeApi.js";
-import { RecipeDetail, fitNote } from "../kitchen/RecipeBookPage.jsx";
+import { fitNote } from "../../lib/recipeBook/fitNote.js";
+// Resta nel CSS principale a questo punto della cascata anche se il ricettario si carica a richiesta.
+import "../../styles/contenuti-1212.css";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog } from "./mealLogApi.js";
 import { equalKcalGrams, swapGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
@@ -29,8 +31,10 @@ import Stepper from "../../ui/Stepper.jsx";
 import { recipeIdeas, scaleMacros, scaleQty } from "../../lib/recipes.js";
 import { freeTextGroup, fruitBase, groupTitle, textOf } from "../../lib/mealChecklist.js";
 import ProducePicker from "./ProducePicker.jsx";
+import useFruits from "./useFruits.js";
 import OffPlanSheet from "./OffPlanSheet.jsx";
 import { CONFIDENCE_LABEL, SOURCE_LABEL, newExtraKey, offPlanOf } from "../../lib/offPlan.js";
+const RecipeDetail = lazy(() => import("../kitchen/RecipeBookPage.jsx").then(m => ({ default: m.RecipeDetail })));
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -96,6 +100,8 @@ export default function MealPage() {
   // Pasto di domani deciso in anticipo (Nave 19/12): si salva negli orari dell'atleta e domani si ritrova già pronto.
   const [ahead, setAhead] = useState(false);
   const [error, setError] = useState("");
+  // Porzioni di frutta del nutrizionista, con i frutti aggiunti dal coach.
+  const fruits = useFruits(actor.id, (data?.plan?.content.portionTables || []).find(t => /frutt/i.test(t.key) || /frutt/i.test(t.title || "")), actor.assisting);
 
   useEffect(() => {
     let active = true;
@@ -158,9 +164,6 @@ export default function MealPage() {
     const sw = customOf(choices[g.key]);
     return sw ? customOption(sw) : withParts(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);
   };
-  // Tabella delle porzioni di frutta (o verdura) del nutrizionista per quel gruppo.
-  const produceTable = g => (data.plan.content.portionTables || []).find(t => t.key === g.options[0].components[0]?.portionRef)
-    || (data.plan.content.portionTables || []).find(t => /frutt/i.test(t.key));
   // L'opzione del piano da cui parte la sostituzione: quella scelta prima, o la prima.
   const planOption = g => g.options.find(o => o.key === (customOf(choices[g.key])?.optionKey || choices[g.key])) || g.options[0];
   // Sostituzioni usate di recente per questo gruppo (dal diario della settimana), da riproporre.
@@ -406,7 +409,7 @@ export default function MealPage() {
                   </div>
                 ) : (
                   <ProducePicker kind={fruit ? "fruit" : "veg"} value={choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key] : null}
-                    table={produceTable(g)}
+                    fruits={fruits}
                     portions={g.options[0].components[0]?.unit === "porzione" ? Number(g.options[0].components[0].qty) || 1 : 1}
                     planned={g.options[0].components[0]?.unit === "g" ? Number(g.options[0].components[0].qty) || null : null}
                     disabled={locked} onSave={v => setChoice(g.key, v)} />
@@ -527,7 +530,7 @@ export default function MealPage() {
 
       <Sheet open={Boolean(group)} onClose={() => { setOpen(null); setPart(null); }} title={group ? `Cambia ${(part !== null ? planOption(group).components[part]?.name || "" : optionLabel(chosen(group))).toLowerCase()}` : ""}>
         {group && freeTextGroup(group) && (() => {
-          const base = fruitBase(group, choices[group.key], produceTable(group));
+          const base = fruitBase(group, choices[group.key], fruits.table);
           const sw = customOf(choices[group.key]);
           return (
             <div className="stack food-sheet">
@@ -637,7 +640,7 @@ export default function MealPage() {
       </Sheet>
 
       <Sheet open={Boolean(bookRecipe)} onClose={() => setBookRecipe(null)} title={bookRecipe?.title || ""}>
-        {bookRecipe && <RecipeDetail recipe={bookRecipe} target={mealTarget} mealName={meal.name} avoid={avoid} />}
+        {bookRecipe && <Suspense fallback={<p className="muted">Caricamento…</p>}><RecipeDetail recipe={bookRecipe} target={mealTarget} mealName={meal.name} avoid={avoid} /></Suspense>}
       </Sheet>
 
       <Sheet open={Boolean(recipe)} onClose={() => setRecipe(null)} title={recipe?.title || ""}>

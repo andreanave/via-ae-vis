@@ -124,6 +124,33 @@ describe("coda offline di check-in, pasti e messaggi", () => {
     const s = mem();
     enqueue({ key: "message:x", kind: "message", args: { row: { id: "x" } } }, s);
     for (let i = 0; i < 6; i++) await flushOutbox(fakeClient([], () => ({ message: "violates row-level security", code: "42501" })), s);
+    // Non insiste più a ogni giro, ma il dato resta sul telefono e si riprova il giorno dopo.
     expect(pendingCount(s)).toBe(0);
+    expect(JSON.parse(s.getItem("app.outbox.v1"))).toHaveLength(1);
+    enqueue({ key: "message:y", kind: "message", args: { row: { id: "y" } } }, s);
+    const log = [];
+    expect(await flushOutbox(fakeClient(log), s)).toBe(1);
+    expect(log[0][2].id).toBe("y");
+  });
+  it("server fermo o accesso scaduto: riprova quante volte serve, senza perdere niente", async () => {
+    for (const error of [{ message: "<html>502 Bad Gateway</html>" }, { message: "JWT expired", code: "PGRST303" }, { message: "mfa_required", code: "42501" }, { message: "canceling statement due to statement timeout", code: "57014" }]) {
+      const s = mem();
+      enqueue({ key: "message:z", kind: "message", args: { row: { id: "z" } } }, s);
+      for (let i = 0; i < 20; i++) await flushOutbox(fakeClient([], () => error), s);
+      expect(pendingCount(s)).toBe(1);
+      expect(await flushOutbox(fakeClient([]), s)).toBe(1);
+    }
+  });
+  it("due persone sullo stesso telefono: ognuna spedisce solo le sue cose, chi è uscito le ritrova al rientro", async () => {
+    const s = mem();
+    enqueue({ key: "entry:a:d:morning", kind: "entry", args: { athleteId: "a", day: "d", moment: "morning", values: {}, status: "done" } }, s);
+    enqueue({ key: "message:b1", kind: "message", args: { row: { id: "b1", sender_id: "b" } } }, s);
+    const user = (id, log) => ({ ...fakeClient(log), auth: { getSession: async () => ({ data: { session: id ? { user: { id } } : null } }) } });
+    const log = [];
+    expect(await flushOutbox(user(null, log), s)).toBe(0);
+    expect(await flushOutbox(user("b", log), s)).toBe(1);
+    expect(log.map(l => l[0])).toEqual(["messages"]);
+    expect(await flushOutbox(user("a", log), s)).toBe(1);
+    expect(log.map(l => l[0])).toEqual(["messages", "daily_entries"]);
   });
 });

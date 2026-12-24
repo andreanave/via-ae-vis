@@ -28,6 +28,7 @@ export function useMasterData() {
     const more = {
       activity: supabase.rpc("master_activity"),
       usage: supabase.rpc("master_usage"),
+      checks: supabase.rpc("master_checks"),
       fees: supabase.from("athlete_fees").select("*").order("due_on"),
       profiles: supabase.from("profiles").select("*"),
       gyms: supabase.from("gyms").select("id, owner_id, name, city"),
@@ -62,6 +63,7 @@ export function useMasterData() {
       links: list("links"), invites: list("invites"), studios: list("studios"), members: list("members"),
       connections: Object.fromEntries(list("connections").map(c => [c.user_id, c])),
       system: res.system.error ? null : res.system.data, usage: res.usage.error ? null : res.usage.data,
+      checks: res.checks.error ? null : res.checks.data || [],
       groups: list("groups"), workouts: list("workouts"), weeklies: list("weeklies"), messages: list("messages"), fees: list("fees"),
       x: { gyms: list("gyms"), intakes: list("intakes"), programs: list("programs"), plans: list("plans"), exercises: list("exercises"),
         recipes: list("recipes"), posts: list("posts"), gymMarks: list("gymMarks"), groups: list("coachGroups"), groupMembers: list("groupMembers"),
@@ -69,6 +71,13 @@ export function useMasterData() {
     });
   }, []);
   useEffect(() => { reload(); }, [reload]);
+  // Tornando sulla finestra dopo un po' i dati si rileggono: intanto qualcuno può aver accettato un invito.
+  useEffect(() => {
+    let left = 0;
+    const seen = () => { if (document.hidden) left = Date.now(); else if (left && Date.now() - left > 30_000) { left = 0; reload(); } };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [reload]);
   return { data, error, reload };
 }
 
@@ -81,18 +90,31 @@ export const setModules = (id, modules) => supabase.from("care_links").update({ 
 export const endLink = id => supabase.from("care_links").update({ status: "ended", ended_at: new Date().toISOString() }).eq("id", id).then(must);
 export const renewInvite = id => supabase.rpc("master_invite_renew", { invite: id }).then(must);
 export const revokeInvite = id => supabase.from("invites").delete().eq("id", id).then(must);
-export const addMember = (studio_id, profile_id) => supabase.from("studio_members").upsert({ studio_id, profile_id, role: "member" }).then(must);
-export const removeMember = (studio_id, profile_id) => supabase.from("studio_members").delete().eq("studio_id", studio_id).eq("profile_id", profile_id).then(must);
+// Il coach sta in uno studio solo (o in nessuno, con null) e porta con sé i suoi atleti. Restituisce quanti sono passati con lui.
+export const setCoachStudio = (coach, studio, owner = false) => supabase.rpc("master_set_studio", { p_coach: coach, p_studio: studio, p_owner: owner }).then(must);
+export const suspendStudio = (studio, suspend, athletes = false, reason = "") =>
+  supabase.rpc("master_suspend_studio", { p_studio: studio, p_suspend: suspend, p_athletes: athletes, p_reason: reason }).then(must);
+export const createStudio = (name, created_by) => supabase.from("studios").insert({ name, created_by }).select("id").single().then(must).then(r => r.id);
 export const deleteStudio = id => supabase.from("studios").delete().eq("id", id).then(must);
 
 // Restituisce il codice del link: se c'era già un invito aperto uguale è lo stesso, rinnovato.
-export const createInvite = ({ kind, email, name, coach = null, modules = ["training", "checkin"], studio = null, demo = false }) =>
-  supabase.rpc("master_invite", { p_kind: kind, p_email: email, p_name: name, p_coach: coach, p_modules: modules, p_studio: studio, p_demo: demo }).then(must);
+export const createInvite = ({ kind, email, name, coach = null, modules = ["training", "checkin"], studio = null, demo = false, owner = false }) =>
+  supabase.rpc("master_invite", { p_kind: kind, p_email: email, p_name: name, p_coach: coach, p_modules: modules, p_studio: studio, p_demo: demo, p_owner: owner }).then(must);
 export const suspendPerson = (target, suspend, reason = "") => supabase.rpc("master_suspend", { target, suspend, reason }).then(must);
 export const signOutPerson = target => supabase.rpc("master_sign_out", { target }).then(must);
 // La password provvisoria torna una volta sola: si mostra e non si salva da nessuna parte.
 export const tempPassword = target => supabase.rpc("master_temp_password", { target }).then(must);
 export const setEmail = (target, email) => supabase.rpc("master_set_email", { target, new_email: email }).then(must);
+// Il codice del link torna una volta sola: nel database resta solo l'impronta.
+export const createClaim = (target, email) => supabase.rpc("master_claim_link", { target, new_email: email }).then(must);
+export const resetMfa = target => supabase.rpc("master_reset_mfa", { target }).then(must);
+// Controlli e correzioni.
+export const fixCheck = (kind, id) => supabase.rpc("master_fix", { p_kind: kind, p_id: id }).then(must);
+export const loadPerson = target => supabase.rpc("master_person", { target }).then(must);
+export const closeAccess = (kind, id) => supabase.rpc("master_close_access", { p_kind: kind, p_id: id }).then(must);
+export const loadRecords = target => supabase.rpc("master_records", { target }).then(must);
+export const fixRecord = (kind, id, action, day = null) => supabase.rpc("master_record_fix", { p_kind: kind, p_id: id, p_action: action, p_day: day }).then(must);
+export const mergeAccounts = (keep, dup) => supabase.rpc("master_merge_access", { keep, dup }).then(must);
 export const createDemo = coach => supabase.rpc("demo_athlete_create", { coach }).then(must);
 export const removeDemo = athlete => supabase.rpc("demo_athlete_remove", { athlete }).then(must);
 export const logViewAs = target => supabase.rpc("master_view_as", { target }).then(must);

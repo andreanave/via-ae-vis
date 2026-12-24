@@ -13,6 +13,8 @@ export const HEALTH_ENABLED = false;
 export const healthUrl = token => `${FUNCTIONS_URL}/salute?t=${token}`;
 
 export const telegramStartUrl = (bot, code) => `https://t.me/${bot}?start=${code}`;
+// Apre la scelta del gruppo, aggiunge il bot come amministratore (serve per leggere i messaggi) e manda il codice da solo.
+export const telegramGroupUrl = (bot, code) => `https://t.me/${bot}?startgroup=${code}&admin=pin_messages`;
 
 export const HEALTH_LABELS = {
   steps: { label: "Passi", unit: "" },

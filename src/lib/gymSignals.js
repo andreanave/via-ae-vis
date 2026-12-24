@@ -137,7 +137,7 @@ export async function showLocalNotification(title, { body = "", tag, silent = fa
   if (notificationPermission() !== "granted") return false;
   try {
     const reg = await navigator.serviceWorker.getRegistration();
-    const options = { body, tag, renotify, silent, icon: "brand/icona-512.png", badge: "brand/icona-512.png", data: { url } };
+    const options = { body, tag, renotify, silent, icon: "brand/icona-192.png", badge: "brand/notifica-96.png", data: { url } };
     if (!silent) options.vibrate = [300, 120, 300, 120, 300];
     if (reg) await reg.showNotification(title, options);
     else new Notification(title, options);

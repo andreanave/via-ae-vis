@@ -6,12 +6,14 @@ import { authErrorMessage } from "../auth/authErrors.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { inviteLink } from "../../lib/format.js";
 import BrandMark from "../../ui/BrandMark.jsx";
-import { loadInviteBrand } from "../../lib/brand.jsx";
+import { loadInviteBrand, useBrand } from "../../lib/brand.jsx";
+import { useStudioLook } from "../../ui/studio/useStudioLook.js";
 
 // Link d'invito: l'atleta crea l'account (o entra con quello che ha) e accetta il collegamento.
 export default function InvitePage() {
   const { token } = useParams();
   const { session, user, signOut, refreshProfile } = useAuth();
+  const { refresh } = useBrand();
   const navigate = useNavigate();
   const [invite, setInvite] = useState(undefined);
   const [mode, setMode] = useState("signup"); // "signup" | "login"
@@ -35,6 +37,7 @@ export default function InvitePage() {
   // Marchio dello studio di chi invita (null = marchio della piattaforma).
   const [studioBrand, setStudioBrand] = useState(null);
   useEffect(() => { loadInviteBrand(token).then(setStudioBrand).catch(() => {}); }, [token]);
+  useStudioLook(studioBrand);
 
   useEffect(() => {
     supabase.rpc("invite_preview", { invite_token: token }).then(({ data, error: err }) => {
@@ -50,6 +53,7 @@ export default function InvitePage() {
     setBusy(false);
     if (err) { setError(rpcErrorMessage(err)); return; }
     await refreshProfile?.();
+    refresh(); // da adesso vale il marchio del suo studio
     navigate("/", { replace: true });
   };
 
@@ -147,6 +151,7 @@ export default function InvitePage() {
                   onClick={() => { setMode("login"); setError(""); }}>
                   Ho già un account
                 </button>
+                <p className="muted auth-foot">Usi già l'app con un altro indirizzo? Non crearne uno nuovo: chiedi al tuo coach il link di attivazione, così ritrovi i tuoi dati.</p>
               </form>
             )}
 

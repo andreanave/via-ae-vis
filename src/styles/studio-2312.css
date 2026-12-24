@@ -1,0 +1,52 @@
+/* Colore, loghi e anteprima di uno studio (Nave 23/12): usati in «Il mio metodo» e nella Gestione. Solo classi sc-*. */
+.sc-colors { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem 0.6rem; margin-bottom: 0.9rem; }
+.sc-color { position: relative; display: grid; gap: 0.3rem; justify-items: center; cursor: pointer; }
+.sc-color input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sc-swatch { width: 100%; height: 52px; border-radius: 14px; color: #f8f7f4; display: grid; place-items: center; padding-bottom: 14px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+.sc-color input:checked + .sc-swatch { outline: 2px solid var(--text); outline-offset: 2px; }
+.sc-color input:focus-visible + .sc-swatch { outline: 3px solid var(--accent); outline-offset: 3px; }
+.sc-color input:disabled, .sc-color input:disabled ~ * { cursor: default; }
+.sc-name { font-size: 0.75rem; color: var(--text-2); }
+.sc-color input:checked ~ .sc-name { color: var(--text); font-weight: 600; }
+.sc-old { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.9rem; font-size: 0.85rem; color: var(--text-2); }
+.sc-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border-strong); }
+
+.sc-logos { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.sc-logo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.85rem; padding: 0.75rem 1rem; }
+.sc-logo + .sc-logo { border-top: 1px solid var(--border); }
+.sc-ground { flex: none; width: 92px; height: 60px; padding: 8px; border-radius: 12px; border: 1px solid var(--border); display: grid; place-items: center; overflow: hidden; background: #f8f7f4; color: #6e6d68; }
+.sc-ground.dark { background: #141413; color: #a3a199; }
+.sc-ground.icon { width: 60px; margin-inline: 16px; padding: 0; }
+.sc-ground img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+.sc-ground.icon img { width: 100%; height: 100%; object-fit: cover; }
+.sc-ground small { font-size: 0.7rem; }
+.sc-text { flex: 1 1 9rem; min-width: 0; }
+.sc-text small { display: block; margin-top: 0.1rem; color: var(--text-2); font-size: 0.8rem; line-height: 1.35; }
+.sc-actions { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.sc-actions .btn, .sc-actions .icon-btn { min-height: 48px; min-width: 48px; }
+.sc-file { position: relative; }
+.sc-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sc-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.sc-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem; }
+.sc-preview { --line: #e6e4dd; --card: #fff; --ink: #141413; --mute: #6e6d68; overflow: hidden; border-radius: 20px; border: 1px solid var(--border); background: #f8f7f4; color: var(--ink); font-size: 0.8rem; }
+.sc-preview.dark { --line: #2e2d2a; --card: #1c1c1a; --ink: #f1efea; --mute: #a3a199; background: #141413; }
+.sc-band { display: grid; gap: 0.6rem; justify-items: start; padding: 0.8rem; background: var(--sc-accent); color: var(--sc-on); }
+.sc-preview.dark .sc-band { background: var(--brand-deep); color: #eef1ec; }
+.sc-band .brand { max-width: 100%; font-size: 0.8rem; gap: 0.45rem; color: inherit; }
+.sc-band .brand > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-band .brand-mark { flex: none; width: 26px; height: 26px; font-size: 0.65rem; background: #eef1ec; color: var(--brand-deep); }
+.sc-band strong { font-size: 1rem; }
+.sc-pill { padding: 0.4rem 0.7rem; border-radius: 999px; background: #eef1ec; color: var(--brand-deep); font-weight: 600; font-size: 0.75rem; }
+.sc-body { display: grid; gap: 0.55rem; padding: 0.8rem; }
+.sc-card { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.3rem; padding: 0.6rem 0.7rem; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.sc-link { color: var(--sc-accent); font-weight: 600; }
+.sc-bubble { justify-self: end; padding: 0.45rem 0.7rem; border-radius: 14px 14px 4px; background: var(--brand-pale); }
+.sc-preview.dark .sc-bubble { background: var(--brand-deep); color: #eeede9; }
+.sc-btn { padding: 0.5rem; border-radius: 999px; text-align: center; font-weight: 600; background: var(--sc-accent); color: var(--sc-on); }
+.sc-preview > small { display: block; padding: 0 0.8rem 0.7rem; color: var(--mute); }
+.sc-logo-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+/* Studio con un solo logo: nel tema in cui non si leggerebbe sta su un riquadro del colore giusto. */
+.brand-logo img.on-paper, .brand-logo img.on-ink { padding: 0.9rem 1rem; border-radius: 14px; background: #f8f7f4; }
+.brand-logo img.on-ink { background: #141413; }

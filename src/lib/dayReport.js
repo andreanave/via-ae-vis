@@ -4,7 +4,7 @@
 // - Voci a parole (note): si aggiungono più volte, ognuna con la sua ora.
 // I dati restano nelle righe di daily_entries (mattino/sera), così medie, settimanale e coach non cambiano:
 // ogni voce si salva nella riga del momento in cui il coach l'ha messa.
-import { FIELD_BY_KEY, askedOn, bristolList, formatDuration } from "./checkinFields.js";
+import { FIELD_BY_KEY, askedOn, bristolList, formatClock, formatDuration } from "./checkinFields.js";
 import { dailyKeys } from "./reportWeek.js";
 
 export const isMulti = field => field?.type === "text";
@@ -20,14 +20,20 @@ export const dayFields = (config, day = {}) => {
   return keys
     .filter(key => !(key === "bowel_frequency" && keys.includes("bristol")))
     .filter(key => askedOn(FIELD_BY_KEY[key], day.training) || rows.some(r => present(r.values?.[key]?.v) || isSkipped(r.values?.[key])))
-    .map(key => ({
-      key,
-      field: FIELD_BY_KEY[key],
-      moment: (config?.morning || []).includes(key) ? "morning" : "evening",
-      // Le voci a parole (note, attività non sportiva, disturbi) sono facoltative (revisione 6/12):
-      // vuote non lasciano il check-in incompleto e non tornano tra le cose da fare.
-      optional: isMulti(FIELD_BY_KEY[key]),
-    }));
+    .map(key => {
+      const moment = (config?.morning || []).includes(key) ? "morning" : "evening";
+      const required = Boolean(config?.requiredDaily?.[moment]?.includes(key));
+      return {
+        key,
+        field: FIELD_BY_KEY[key],
+        moment,
+        required,
+        // Le voci a parole (note, attività non sportiva, disturbi) sono facoltative (revisione 6/12):
+        // vuote non lasciano il check-in incompleto e non tornano tra le cose da fare. Se però il coach le ha
+        // rese obbligatorie contano come le altre, come già fanno i promemoria.
+        optional: isMulti(FIELD_BY_KEY[key]) && !required,
+      };
+    });
 };
 
 // Voci del flusso di un momento (Mattino o Fine giornata), comprese le facoltative, nell'ordine dell'elenco.
@@ -114,6 +120,7 @@ export const shortValue = (field, cell, format) => {
   if (field.type === "bristol") { const l = bristolList(cell.v); return l.length ? `${l.length} · tipo ${l.join(", ")}` : "Nessuna"; }
   if (field.type === "scale") return `${String(cell.v).replace(".", ",")} / ${field.max}`;
   if (field.format === "duration") return formatDuration(cell.v);
+  if (field.format === "clock") return formatClock(cell.v);
   const text = format ? format(cell.v, field) : String(cell.v);
   return field.unit ? `${text} ${field.unit}` : text;
 };

@@ -1,0 +1,201 @@
+/* Coach e master sul computer, secondo giro (Nave 23/12: «rimangono troppo strette e sembrano le finestre di un cellulare
+   su uno schermo grande»). Solo da 1200px in su; telefono, tablet e app dell'atleta non cambiano. Colori solo dai token. */
+
+/* ================================================= Schermi grandi: tutto cresce in proporzione, niente fascia vuota a destra */
+@media (min-width: 1800px) { html.pro-desk { font-size: 17px; } }
+@media (min-width: 2300px) { html.pro-desk { font-size: 19px; } }
+
+@media (min-width: 1200px) {
+  .shell.pro .content.content { max-width: none; padding: 1.1rem 1.5rem 2.5rem; }
+  .shell.pro:not(:has(.pro-side.rail)) { --pro-side: 13.25rem; }
+
+  /* Pulsanti e selettori larghi quanto serve, non quanto lo schermo. */
+  .shell.pro .content .btn.block.block { width: auto; justify-self: end; padding-inline: 1.5rem; }
+  .shell.pro .content :is(.hf-card, .conn-card, .panel) > .seg, .shell.pro .content .export-period { width: 100%; max-width: 40rem; }
+
+  /* ================================================= Testata dell'atleta: una riga sola, poi le sezioni */
+  .shell.pro .hf-band.hf-band.hf-band.hf-band.hf-band.athlete-band { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 0 0.75rem; min-height: 44px; padding: 0; }
+  .shell.pro .athlete-band .hf-back.hf-back.hf-back.hf-back { grid-column: 1; grid-row: 1; margin: 0; }
+  .shell.pro .athlete-band .avatar.xl.xl { grid-column: 2; grid-row: 1; width: 40px; height: 40px; font-size: 0.85rem; }
+  .shell.pro .athlete-band .page-head.page-head { grid-column: 3; grid-row: 1; align-items: baseline; gap: 0 1rem; }
+  .shell.pro .athlete-band .page-head.page-head { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .shell.pro .hf-band.hf-band.hf-band.athlete-band .page-head h1 { flex: 0 0 auto; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.35rem !important; line-height: 1.3; } /* !important: hubfit.css e grafica-coach-1012.css lo usano sul nome */
+  .shell.pro .athlete-band .page-head :is(.hf-date, .plan-age-pill) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; }
+  .shell.pro .athlete-band .head-tools.head-tools { grid-column: 4; grid-row: 1; }
+  .shell.pro .athlete-open > .coach-main { gap: 0.85rem !important; }
+  .shell.pro .athlete-open .hf-band { order: -3; }
+  .shell.pro .athlete-open .subnav.ad-nav.ad-nav { order: -2; margin-top: -0.35rem; }
+
+  /* ================================================= Scheda di allenamento: gli esercizi sono una tabella */
+  .shell.pro .pe.pe-embedded { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.85rem; align-items: center; }
+  .shell.pro .pe.pe-embedded > * { grid-column: 1 / -1; }
+  .shell.pro .pe.pe-embedded > .pe-head { grid-column: 1; grid-row: 1; }
+  .shell.pro .pe.pe-embedded > .pe-tabs { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; }
+  .shell.pro .pe-head .hf-date { display: none; }
+  .shell.pro .pe-head h2 { margin: 0; font-size: 1.15rem; }
+  .shell.pro .pe-layout { grid-template-columns: minmax(270px, 19rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+  .shell.pro .pe-work { container: pe-work / inline-size; }
+  .shell.pro .pe-session { --pe-grid: minmax(0, 1fr) 3rem 5rem 3.2rem 4.4rem 3.8rem; gap: 0.5rem; }
+  .shell.pro .pe-list.pe-list { display: block; margin: 0; padding: 0; border-radius: var(--desk-r); background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); overflow: clip; }
+  .shell.pro .pe-item.pe-item { margin: 0; border-radius: 0; background: none; box-shadow: none; }
+  .shell.pro .pe-item.pe-item + .pe-item { border-top: 1px solid var(--desk-line); }
+  .shell.pro .pe-item.pe-item[data-dragging] { background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line), 0 18px 32px -16px rgb(0 0 0 / 0.4); }
+  .shell.pro .pe-item.pe-item > .swipe-row { border-radius: 0; }
+  .shell.pro .pe-row { padding: 0 0.4rem 0 0.2rem; }
+  .shell.pro .pe-row:hover { background: color-mix(in srgb, var(--text) 2.5%, var(--surface)); }
+  .shell.pro .pe-cols-head { display: grid; grid-template-columns: var(--pe-grid); gap: 0.75rem; align-items: end; padding: 0 3.6rem 0.1rem 2.9rem; font-size: 0.78rem; font-weight: 600; color: var(--text-2); }
+  .shell.pro .pe-cols-head.no-grip { padding-left: 0.5rem; }
+  .shell.pro .pe-main { display: grid; grid-template-columns: var(--pe-grid); gap: 0.75rem; align-items: center; min-height: 50px; padding: 0.45rem 0.25rem; }
+  .shell.pro .pe-main:has(> .pe-group) .pe-text { padding-left: 2.6rem; }
+  .shell.pro .pe-main > .pe-group { position: absolute; }
+  .shell.pro .pe-text { grid-column: 1; grid-row: 1; }
+  .shell.pro .pe-text strong { font-size: 0.94rem; }
+  .shell.pro .pe-text small:empty { display: none; }
+  .shell.pro .pe-cell { grid-row: 1; display: grid; gap: 0.1rem; min-width: 0; font-size: 0.92rem; overflow-wrap: anywhere; }
+  .shell.pro .pe-cell i { font-style: normal; color: var(--text-2); opacity: 0.6; }
+  .shell.pro :is(.pe-cell, .pe-cols-head > span):is(.c-load, .c-note) { display: none; }
+  .shell.pro .pe-cell.c-note { font-size: 0.85rem; color: var(--text-2); }
+  /* Esercizio aperto accanto su un portatile: restano nome, serie, ripetizioni e recupero; il resto è nel riquadro. */
+  @container pe-work (max-width: 619px) {
+    .shell.pro .pe-session > :is(.pe-cols-head, .pe-list) { --pe-grid: minmax(0, 1fr) 2.6rem 4.4rem 3.8rem; }
+    .shell.pro .pe-cols-head > :is(:nth-child(5), :nth-child(6)), .shell.pro .pe-main > :is(.c-rir, .c-tut) { display: none; }
+  }
+  @container pe-work (min-width: 720px) {
+    .shell.pro .pe-session > :is(.pe-cols-head, .pe-list) { --pe-grid: minmax(0, 1fr) 3rem 5rem 5rem 3.4rem 4.6rem 4.2rem; }
+    .shell.pro :is(.pe-cell, .pe-cols-head > span).c-load { display: grid; }
+  }
+  @container pe-work (min-width: 900px) {
+    .shell.pro .pe-session > :is(.pe-cols-head, .pe-list) { --pe-grid: minmax(0, 1.1fr) 3.2rem 5.5rem 5.5rem 3.8rem 5rem 4.6rem minmax(0, 1fr); }
+    .shell.pro :is(.pe-cell, .pe-cols-head > span).c-note { display: grid; }
+    .shell.pro .pe-text .pe-extra { display: none; }
+  }
+
+  /* ================================================= Dieta: i pasti uno accanto all'altro */
+  .shell.pro .np-layout { grid-template-columns: minmax(0, 1fr) minmax(300px, 22rem); gap: 1.25rem; }
+  .shell.pro .np-main > .stack:has(> .card) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 23rem), 1fr)); gap: 0.85rem !important; align-items: start; }
+  .shell.pro .np-main > .stack > :not(.card) { grid-column: 1 / -1; }
+  .shell.pro .np-main .plan-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 23rem), 1fr)); }
+
+  /* In cima al piano una fascia sola: piano attivo a sinistra, importa e archivio a destra. */
+  .shell.pro .np-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 1rem; align-items: start; }
+  .shell.pro .np-main > * { grid-column: 1 / -1; min-width: 0; }
+  .shell.pro .np-main:has(> .plan-cards) > .plan-cards { grid-column: 1; grid-row: 1; }
+  .shell.pro .np-main:has(> .plan-cards) > div:has(> input[type="file"]) { grid-column: 2; grid-row: 1; display: grid; gap: 0.4rem; justify-items: end; }
+  .shell.pro .np-main > .plan-cards ~ .btn.link { justify-self: start; min-height: 32px; }
+  .shell.pro .np-main > .plan-suggestions { margin: 0; padding-block: 0.25rem; }
+  .shell.pro .np-main > .quick-edit:not(.has-changes) { margin: 0; padding: 0; background: none; box-shadow: none; border: 0; color: var(--text-2); font-size: 0.86rem; }
+  .shell.pro .np-side .seg-btn { padding-inline: 0.55rem; font-size: 0.82rem; }
+
+  /* ================================================= Report: prima i numeri */
+  .shell.pro .report-tools.report-tools { margin: 0; }
+  .shell.pro .summary:has(> .report-tools) { gap: 1rem; }
+  .shell.pro .report-caption.report-caption { margin: 0; }
+  .shell.pro .week-detail textarea.input { max-width: none; }
+
+  /* ================================================= Home */
+  .shell.pro .home-desk { grid-template-columns: minmax(0, 1fr) clamp(220px, 17vw, 22rem); gap: 1.25rem; }
+  .shell.pro .today-panel { padding-left: 1.25rem; }
+
+  /* ================================================= Agenda: la griglia riempie la pagina e scorre dentro */
+  .shell.pro .agenda-split { grid-template-columns: minmax(0, 1fr) clamp(260px, 19vw, 24rem); gap: 1rem; }
+  .shell.pro .agenda-side { top: 1.1rem; max-height: calc(100dvh - 2.2rem); overflow-y: auto; scrollbar-width: thin; padding: 1rem; }
+
+  /* ================================================= Messaggi, comunicati, bacheca */
+  .shell.pro .messenger { grid-template-columns: clamp(280px, 20vw, 25rem) minmax(0, 1fr); }
+  .shell.pro .messenger.chat-open { grid-template-columns: clamp(280px, 20vw, 25rem) minmax(0, 1fr) clamp(280px, 20vw, 25rem); }
+  .shell.pro .messenger .chat-page.chat-v3 { max-width: none; }
+  .shell.pro .ann-layout.ann-layout { grid-template-columns: minmax(360px, 32rem) minmax(0, 1fr); gap: 1.25rem; }
+  .shell.pro .community-feed { grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 32rem); gap: 1.25rem; }
+  .shell.pro .community-feed .community-posts { display: block; columns: 26rem; column-gap: var(--desk-gap); }
+  .shell.pro .community-feed .community-posts > * { break-inside: avoid; margin-bottom: var(--desk-gap); }
+
+  /* ================================================= Impostazioni: più colonne, campi di misura umana */
+  .shell.pro .conn-page > .hf-cards.hf-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); align-items: start; }
+  .shell.pro .content .conn-card .btn.block.block { width: auto; justify-self: start; }
+  .shell.pro .hf-card.stack:has(> .field #acc-now) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; max-width: 72rem; }
+  .shell.pro .hf-card.stack:has(> .field #acc-now) > :not(.field) { grid-column: 1 / -1; }
+  .shell.pro .export-page .hf-cards.hf-cards { display: grid; grid-template-columns: minmax(320px, 26rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; max-width: none; }
+  .shell.pro .export-page .hf-cards > .notice { grid-column: 1 / -1; }
+  .shell.pro .export-page .export-pick { max-height: 55dvh; overflow-y: auto; scrollbar-width: thin; }
+  .shell.pro .export-page .export-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.75rem; }
+  .shell.pro .pm-page .pm-seg.seg { width: max-content; min-width: 0; max-width: 100%; }
+  .shell.pro .pm-page .pm-seg .seg-btn { min-height: 38px; padding-inline: 1.25rem; }
+}
+@media (min-width: 1200px) and (max-width: 1559px) { .shell.pro .pe-layout { grid-template-columns: 15.5rem minmax(0, 1fr); gap: 1rem; } }
+@media (min-width: 1200px) and (max-width: 1439px) {
+  .shell.pro .athlete-band .page-head.page-head .hf-date { display: none; }
+  .shell.pro .agenda-split { grid-template-columns: minmax(0, 1fr) 232px; }
+  .shell.pro .ag-row { grid-template-columns: 40px repeat(var(--ag-days), minmax(0, 1fr)); }
+  .shell.pro .ag-task { gap: 0.25rem; padding: 0.25rem; font-size: 0.74rem; }
+  .shell.pro .ag-task span { -webkit-line-clamp: 3; }
+  .shell.pro .home-desk .dt :is(th, td) { padding-inline: 0.45rem; }
+  .shell.pro .home-desk .dt :is(th, td):first-child { padding-left: 0.85rem; }
+  .shell.pro .home-desk .dt td:has(> .dt-person) { min-width: 170px; }
+  .shell.pro .home-desk .desk-tabs button { padding-inline: 0.5rem; font-size: 0.84rem; }
+}
+@media (min-width: 1500px) {
+  .shell.pro .pm-page .pm-cols:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .shell.pro .pm-page .pm-cols > :nth-child(2) { columns: 2; column-gap: 1.25rem; }
+  .shell.pro .pm-page .pm-cols > :nth-child(2) > .pm-block { break-inside: avoid; margin-top: 0; padding-top: 0.75rem; }
+}
+@media (min-width: 1800px) {
+  .shell.pro .export-page .ios-group:not(.export-pick) { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ================================================= Finestre: al centro e larghe, non più una colonna da telefono sul bordo */
+@media (min-width: 1200px) {
+  html.pro-desk .sheet {
+    inset: 0; margin: auto; width: min(40rem, 92vw); height: fit-content; max-height: min(90dvh, 62rem); overflow: hidden;
+    border: 0; border-radius: 22px; transform: none; background: var(--sheet-bg, var(--bg)); box-shadow: 0 0 0 1px var(--desk-line), 0 32px 80px -24px rgb(0 0 0 / 0.5);
+    -webkit-backdrop-filter: none; backdrop-filter: none; animation: desk-dialog 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  html.pro-desk .sheet.wide { width: min(74rem, 94vw); }
+  html.pro-desk .sheet-backdrop { background: rgb(0 0 0 / 0.38); }
+  html.pro-desk .sheet-head { padding: 1rem 1rem 0.75rem 1.5rem; border-bottom: 1px solid var(--desk-line); }
+  html.pro-desk .sheet-head h2 { text-align: left; font-size: 1.15rem; }
+  html.pro-desk .sheet-body { min-height: 0; padding: 1.1rem 1.5rem 1.5rem; overflow-x: clip; scrollbar-width: thin; }
+
+  /* Pulsanti in fondo a destra, larghi quanto il testo. */
+  html.pro-desk .sheet .sheet-cta { margin-inline: -1.5rem; padding-inline: 1.5rem; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  html.pro-desk .sheet .sheet-cta > p { flex: 1; }
+  html.pro-desk .sheet .btn.block { width: auto; min-width: 11rem; justify-self: end; }
+  html.pro-desk .sheet .sheet-cta .btn.block { min-height: 44px; }
+
+  /* Le finestre con tanti campi si allargano e li mettono uno accanto all'altro, così non si scorre. */
+  html.pro-desk .sheet:has(> .sheet-body > .appt-form) { width: min(50rem, 92vw); }
+  html.pro-desk .sheet .appt-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem 1rem !important; align-items: start; }
+  html.pro-desk .sheet .appt-form > * { grid-column: 1 / -1; }
+  html.pro-desk .sheet .appt-form > .field:not(:has(textarea)) { grid-column: auto; }
+  html.pro-desk .sheet .appt-form > .appt-when { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  html.pro-desk .sheet .appt-form .field { margin: 0; }
+  html.pro-desk .sheet .appt-form textarea { min-height: 4rem; }
+  html.pro-desk .sheet .appt-form > .btn.block { grid-column: 2; order: 2; }
+  html.pro-desk .sheet .appt-form > .btn.ghost.block { grid-column: 1; order: 1; justify-self: start; }
+  html.pro-desk .sheet .appt-form > .appt-when > :first-child { grid-column: auto; }
+  html.pro-desk .sheet .dual-big { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 0.85rem 1.25rem; align-items: start; }
+  html.pro-desk .sheet .dual-big > :not(.dual, .dual-table) { grid-column: 1 / -1; }
+  html.pro-desk .sheet .dual-big > .dual { grid-column: 1; }
+  html.pro-desk .sheet .dual-big > .dual-table { grid-column: 2; max-height: 56dvh; margin: 0; }
+  html.pro-desk .sheet:has(> .sheet-body > .export-panel), html.pro-desk .sheet:has(> .sheet-body > .ios-form > .ios-header ~ .ios-group ~ .ios-header ~ .ios-group) { width: min(58rem, 92vw); }
+  html.pro-desk .sheet .export-panel > .ios-group { display: grid; grid-template-columns: 1fr 1fr; }
+  html.pro-desk .sheet-body > .ios-form:has(> .ios-header ~ .ios-group ~ .ios-header ~ .ios-group):not(:has(textarea, .sheet-cta)) { display: block; columns: 2; column-gap: 1.25rem; }
+  html.pro-desk .sheet-body > .ios-form > .ios-header { break-after: avoid; margin-top: 0; padding-top: 0.6rem; }
+  html.pro-desk .sheet-body > .ios-form:has(> .ios-header ~ .ios-group ~ .ios-header ~ .ios-group) > .btn.block { column-span: all; display: flex; margin: 0.75rem 0 0 auto; }
+  html.pro-desk .sheet .picker { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  html.pro-desk .sheet .picker > :not(div:has(> .ios-header)) { grid-column: 1 / -1; }
+  html.pro-desk .sheet .checkin-builder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+  html.pro-desk .sheet .checkin-builder > :not(.cb-section) { grid-column: 1 / -1; }
+  html.pro-desk .sheet .sheet-body > .stack:has(> .supp-edit) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  html.pro-desk .sheet .sheet-body > .stack:has(> .supp-edit) > :not(.supp-edit) { grid-column: 1 / -1; justify-self: start; }
+}
+@keyframes desk-dialog { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { html.pro-desk .sheet { animation: none; } }
+
+/* Col mouse le azioni stanno nel menu «…»: quelle da scorrere col dito non devono spuntare sotto la riga. */
+@media (min-width: 1200px) and (hover: hover) and (pointer: fine) { .shell.pro .pe-list .swipe-actions { visibility: hidden; } }
+
+/* Riquadro dell'esercizio, su ogni misura: «RIR per serie» finiva in verticale, una lettera per riga. */
+.ios-row.rir-cells { flex-wrap: wrap; }
+.ios-row.rir-cells > .ios-label { flex: 1 0 auto; white-space: nowrap; }
+/* Un nome lungo in fondo al menu non deve spingere fuori il numero delle notifiche. */
+@media (min-width: 1200px) { .shell.pro .pro-side .side-bottom { grid-template-columns: minmax(0, 1fr); min-width: 0; } .shell.pro .pro-side .side-user { min-width: 0; max-width: 100%; } .shell.pro .pro-side .side-user :is(strong, small, span) { overflow: hidden; text-overflow: ellipsis; } }

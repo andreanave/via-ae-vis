@@ -8,6 +8,13 @@
 - Lo storico degli atleti non si cancella mai.
 - I dati stimati si dichiarano tali; se un dato manca si chiede, non si inventa.
 - Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
+- Bot Telegram (Nave 23/12): gli avvisi personali arrivano solo in privato. Nel gruppo coach-atleta il bot copia la chat (con il
+  consenso dell'atleta), segnala nell'app i video dell'atleta con il link al messaggio (il file resta su Telegram) e ricorda video
+  da mandare, appuntamenti (solo giorno e ora) e scheda nuova. Le foto non escono mai dal gruppo.
+- La guida del primo accesso si vede una volta; chiusa con la X torna al massimo una seconda. Chi usava già l'app vede solo la parte sulle notifiche.
+- Il permesso delle notifiche si chiede sempre dopo un tocco e una spiegazione, mai all'apertura.
+- «Non disturbare» ritarda gli avvisi, non li cancella. Appuntamenti, promemoria, integratori e fine recupero arrivano all'ora scelta.
+- La configurazione passo passo dello studio parte da ciò che c'è già e non azzera niente.
 - I dati importati dal telefono non sovrascrivono quelli scritti a mano.
 - Una seduta non fatta è persa: nessun recupero forzato. L'atleta può scegliere di recuperarla o far slittare tutto.
 - Un allenamento fatto e non segnato si registra dopo, nel suo giorno e ai suoi orari (`exercise_notes._late`, senza timer).
@@ -20,10 +27,18 @@
 - Stile: palette invariata, aspetto da app Apple, niente effetto «fatto con l'IA», testi che non vanno a capo a caso,
   pulsante principale fermo in basso, sezioni dei menu chiuse all'apertura.
 - «Vis Æ Vis» oggi è sia il marchio di uno studio sia il nome provvisorio della piattaforma. Ogni studio ha marchio proprio.
+- Il colore di uno studio si sceglie fra dieci tinte provate (`src/config/studioColors.js`), non liberamente: la stessa lista
+  è nel database (`studio_accent_ok`). Mancano rosso e arancio perché si confondono con errori e avvisi. Il verde di Vis Æ Vis non cambia.
 
 - L'app di Vis Æ Vis è la base comune (`PRACTICE_BASE` in `src/lib/practice.js`); studio e coach salvano solo le differenze.
 - Le quote degli atleti si segnano a mano, senza pagamenti nell'app; gli atleti non le vedono.
 - Il master gestisce la piattaforma e non allena: ha un menu suo (`/gestione`) e apre le schermate altrui con «Vedi come».
+- **Campi del report (Nave 24/12)**: il coach crea e modifica i campi di ogni atleta e le risposte già date restano sempre
+  leggibili, anche dei campi tolti («Non più chieste»). Il tipo di dato delle voci dell'app è fisso.
+- Un frutto fuori dall'elenco del piano si stima (stessi carboidrati di una porzione dell'elenco), si dice che non è tra la frutta
+  consigliata e l'atleta può chiedere l'ok al coach: per quell'atleta o per tutti (Nave 23/12). Ogni coach può scegliere «Solo l'elenco».
+- La verdura di stagione aiuta a scegliere cosa comprare: i grammi restano quelli del piano, le porzioni standard si dichiarano tali.
+- Il master corregge le anomalie ma non cancella lo storico: unire due account ne chiude uno, sospendere uno studio conserva i dati.
 
 ## Idee già valutate e scartate
 
@@ -37,6 +52,8 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 ## Licenze dei contenuti
 
 - **CREA**: riproducibile citando la fonte. **Ciqual**: Licence Ouverte. **Open Food Facts**: ODbL, attribuzione.
+  `public/prodotti-it.json` è un estratto di Open Food Facts: resta un file separato con fonte e licenza dentro. Si rifà ogni qualche mese
+  con `scripts/prodotti_it.py`.
 - **BDA IEO**: niente importazione in blocco senza autorizzazione.
 - Ricettari in PDF e opuscoli: protetti. Si prende lo spunto, testi e dosi si riscrivono.
 
@@ -60,10 +77,28 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - I lavori pg_cron che chiamano le functions leggono l'indirizzo del progetto da `service_config` (dalla PR 250): vedi [MIGRAZIONE.md](MIGRAZIONE.md).
 - Regole RLS veloci: `(select auth.uid())`, `my_athletes()` e `my_links()`, non una ricerca ripetuta per ogni riga.
 
+**Notifiche web**
+- Su iPhone esistono solo nell'app aggiunta alla schermata Home, che ha una memoria separata da Safari: lì si rifà l'accesso.
+- Su iPhone il tocco sulla notifica può non portare alla pagina giusta: per questo `sw-notifiche.js` usa due strade (messaggio e `navigate`).
+- `freshReload` toglie il service worker e con lui l'iscrizione alle push.
+- I test della CSP e delle intestazioni si fanno sulla build (`npm run build`), non con `npm run dev`.
+
 **Test**
 - PGlite: `set session authorization` non si annulla; i test con tutte le migrazioni vogliono tempi lunghi.
 - Nei finti server Playwright `athlete_id=eq.` contiene anche `id=eq.`; `.single()` vuole un oggetto, non una lista.
 - Il seed è rieseguibile: ogni blocco deve poter girare due volte.
+- **Orari storti su iPhone** (24/12): Safari centra il testo di `date` e `time` con `display: inline-flex`. Con `display: block` il testo
+  resta in alto. Su Chrome non si vede: ogni regola su questi campi va provata su un iPhone vero.
+
+## Chat, post e commenti (24/12/2026)
+
+- Un messaggio si modifica entro 15 minuti (resta «modificato») e si elimina entro 24 ore (resta «Messaggio eliminato»). Limiti nel database
+  (`edit_message`, `delete_message`), ripetuti in `src/lib/chatTools.js` solo per mostrare o no i comandi: si cambiano insieme.
+- Una copia già arrivata nel gruppo Telegram non cambia: chi modifica o elimina nell'app viene avvisato. Le foto della chat non vanno su Telegram, solo il testo.
+- Foto rimpicciolite sul telefono prima dell'invio, fino a 6 per messaggio o post. Il testo di un messaggio con foto comincia con 📷.
+- Bacheca: sondaggi, messa in evidenza e gestione restano del coach; gli atleti pubblicano solo se abilitati. Nessuna chat privata tra atleti.
+- Un post programmato lo vede solo chi l'ha scritto finché non esce; l'avviso parte a quell'ora.
+- Foto di chat e bacheca possono essere dati personali: mai a servizi esterni né all'IA (regola 5 di CLAUDE.md).
 
 ## IA
 

@@ -9,6 +9,7 @@ import { useDesk } from "../../ui/desk/useDesk.js";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import GroupsSheet from "./GroupsSheet.jsx";
+import SetupCard from "../guide/SetupCard.jsx";
 import { loadGroups } from "./announcementsApi.js";
 
 // All'apertura: l'elenco degli atleti, con il numero di cose che aspettano il coach.
@@ -28,9 +29,11 @@ export default function CoachConsole() {
   const links = (athletes || []).map(a => ({ linkId: a.linkId, id: a.id, full_name: a.full_name, nickname: a.nickname }))
     .sort((a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it"));
 
+  const setup = <SetupCard userId={actor.id} enabled={!actor.assisting} />;
   const empty = athletes?.length === 0 && !error;
   return (
     <section className="coach-home">
+      {!phone && setup}
       {phone ? (
         <Band eyebrow={athletes ? `${athletes.length} ${athletes.length === 1 ? "atleta" : "atleti"}` : "Atleti"} title="I tuoi atleti"
           actions={<>
@@ -41,6 +44,7 @@ export default function CoachConsole() {
       ) : (
         <AthletesDesk athletes={athletes} error={error} onInvite={canInvite ? () => setInviting(true) : undefined} {...groupProps} />
       )}
+      {phone && setup}
       <Sheet open={inviting} onClose={() => setInviting(false)} title="Invita un atleta">
         <InviteForm onDone={() => setInviting(false)} />
       </Sheet>

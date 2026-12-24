@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import Avatar from "../../ui/Avatar.jsx";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
@@ -24,8 +24,11 @@ export function useAction(after) {
 }
 
 export function Notice({ notice }) {
+  const box = useRef(null);
+  // Il pulsante può stare in fondo a una scheda lunga: la risposta deve comunque vedersi.
+  useEffect(() => { if (notice) box.current?.scrollIntoView({ block: "nearest" }); }, [notice]);
   if (!notice) return null;
-  return <div className={`notice ${notice.tone || ""}`} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</div>;
+  return <div ref={box} className={`notice ${notice.tone || ""}`} role={notice.tone === "error" ? "alert" : "status"}>{notice.text}</div>;
 }
 
 // Riquadro con titolo e, a destra, un'azione o un conteggio.

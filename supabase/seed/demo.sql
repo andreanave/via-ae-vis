@@ -1,7 +1,17 @@
 -- Dati di prova per l'app (solo account finti @test.it, nessun dato reale).
--- Li applica .github/workflows/seed.yml quando questo file cambia su main.
+-- Li applica .github/workflows/seed.yml, solo a mano (Actions > «Carica i dati di prova»).
 -- Si può rieseguire: gli identificativi sono fissi e ogni inserimento salta le righe già presenti.
 -- Le date sono relative al giorno in cui gira lo script.
+
+-- Da quando un account è passato a una persona vera (link di attivazione, claimed_at) questo script non gira più:
+-- riscriverebbe schede, diete e nomi di chi usa l'app davvero.
+do $veri$
+begin
+  if exists (select 1 from auth.users where raw_app_meta_data ? 'claimed_at') then
+    raise exception 'Alcuni account sono già di persone vere: i dati di prova non si caricano più su questo progetto.';
+  end if;
+end;
+$veri$;
 
 -- Account di prova spostati su altri indirizzi dalla Gestione («Cambia e-mail», 22/12). I blocchi sotto li cercano con
 -- l'indirizzo di partenza: qui lo riprendono per la durata dello script e in fondo ($indirizzi$) torna quello vero.
@@ -30,6 +40,7 @@ do $seed$
 declare
   coach uuid := (select id from auth.users where email = 'rugge@test.it');
   studio uuid;
+  own uuid; -- il coach di quell'atleta
   src_program uuid;
   ath record;
   a uuid;
@@ -83,16 +94,20 @@ begin
       update public.profiles set full_name = ath.full_name, role = 'athlete' where id = a;
     end if;
 
-    if studio is not null then
-      insert into public.studio_members (studio_id, profile_id, role) values (studio, a, 'member') on conflict do nothing;
+    -- Chi ha già un coach resta con lui: dal 23/12 gli atleti inventati stanno nello Studio Nova (migrazione studio_nova) e
+    -- dalla Gestione si possono spostare. Il collegamento con Ruggero si crea solo la prima volta.
+    if not exists (select 1 from public.care_links where athlete_id = a) then
+      if studio is not null then
+        insert into public.studio_members (studio_id, profile_id, role) values (studio, a, 'member') on conflict do nothing;
+      end if;
+      insert into public.care_links (athlete_id, professional_id, studio_id, modules, started_at)
+      values (a, coach, studio, ath.modules, now() - interval '60 days');
     end if;
-    insert into public.care_links (athlete_id, professional_id, studio_id, modules, started_at)
-    values (a, coach, studio, ath.modules, now() - interval '60 days')
-    on conflict (athlete_id, professional_id) do nothing;
-    select id into link from public.care_links where athlete_id = a and professional_id = coach;
+    select id, professional_id into link, own from public.care_links where athlete_id = a
+      order by status = 'active' desc, started_at limit 1;
 
     insert into public.coach_notes (athlete_id, professional_id, body, updated_at)
-    values (a, coach, ath.note, now() - interval '3 days') on conflict do nothing;
+    values (a, own, ath.note, now() - interval '3 days') on conflict do nothing;
 
     -- Check-in: configurazione di partenza (come il modulo Google del coach), consegna la domenica.
     insert into public.checkin_settings (athlete_id, config, updated_by) values (a,
@@ -102,7 +117,7 @@ begin
         {"key":"workouts_done","required":true,"locked":false},{"key":"workouts_comment","required":false,"locked":false},
         {"key":"diet_adherence","required":true,"locked":false},{"key":"nutrition_notes","required":false,"locked":false},
         {"key":"stress","required":true,"locked":false},{"key":"fatigue","required":true,"locked":false},
-        {"key":"hunger","required":true,"locked":false}]}'::jsonb, coach)
+        {"key":"hunger","required":true,"locked":false}]}'::jsonb, own)
     on conflict (athlete_id) do nothing;
     -- Report del 4/12 (vocali): mattino sonno → energia → peso → Bristol; sera con food focus e piacere di allenarsi.
     -- Solo se la configurazione è ancora quella vecchia di partenza: le scelte del coach restano.
@@ -159,7 +174,7 @@ begin
         if src_program is not null then
           prog := md5('seed:program:' || a)::uuid;
           insert into public.programs (id, athlete_id, professional_id, name, notes, training_weekdays, status, starts_on, created_at)
-          select prog, a, coach, 'Forza base · blocco 1', notes, training_weekdays, 'active', current_date - 35, now() - interval '36 days'
+          select prog, a, own, 'Forza base · blocco 1', notes, training_weekdays, 'active', current_date - 35, now() - interval '36 days'
           from public.programs where id = src_program on conflict do nothing;
           insert into public.program_sessions (id, program_id, position, name, notes)
           select md5('seed:session:' || a || ps.id)::uuid, prog, ps.position, ps.name, ps.notes
@@ -248,7 +263,7 @@ begin
 
     -- Chat: qualche scambio recente. L'ultimo messaggio dell'atleta resta da leggere per Giulia e Luca.
     insert into public.messages (id, care_link_id, sender_id, body, created_at, read_at)
-    select md5('seed:msg:' || a || m.n)::uuid, link, case when m.from_coach then coach else a end, m.body,
+    select md5('seed:msg:' || a || m.n)::uuid, link, case when m.from_coach then own else a end, m.body,
       now() - m.ago, case when m.unread then null else now() - m.ago + interval '5 minutes' end
     from (values
       (1, true,  'Ciao! Ho visto il check-in di domenica, come va il recupero tra le sedute?', interval '6 days', false),
@@ -270,7 +285,8 @@ begin
   where u.email = 'nave@test.it' and w.week_end = cur_end - 7
   on conflict do nothing;
   insert into public.checkin_comments (id, weekly_checkin_id, author_id, field_key, kind, body, created_at)
-  select md5('seed:question:' || w.id)::uuid, w.id, coach, 'sleep_hours', 'question',
+  select md5('seed:question:' || w.id)::uuid, w.id, coalesce((select l.professional_id from public.care_links l
+      where l.athlete_id = w.athlete_id and l.status = 'active' order by l.started_at limit 1), coach), 'sleep_hours', 'question',
     'Dormi meno di 7 ore quasi ogni notte: riesci ad anticipare di mezz''ora?', w.confirmed_at + interval '15 hours'
   from public.weekly_checkins w join auth.users u on u.id = w.athlete_id
   where u.email = 'giulia.bassi@test.it' and w.week_end = cur_end - 7
@@ -688,12 +704,14 @@ begin
       update public.profiles set full_name = r.full_name, role = 'athlete' where id = a;
     end if;
     select id into a from auth.users where email = r.email;
-    if s is not null then
-      insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
+    -- Chi ha già un coach resta con lui (Avvio sta nello Studio Nova, gli altri si possono spostare dalla Gestione).
+    if not exists (select 1 from public.care_links where athlete_id = a) then
+      if s is not null then
+        insert into public.studio_members (studio_id, profile_id, role) values (s, a, 'member') on conflict do nothing;
+      end if;
+      insert into public.care_links (athlete_id, professional_id, studio_id, modules)
+      values (a, coach, s, array['training', 'nutrition', 'checkin']);
     end if;
-    insert into public.care_links (athlete_id, professional_id, studio_id, modules)
-    values (a, coach, s, array['training', 'nutrition', 'checkin'])
-    on conflict (athlete_id, professional_id) do nothing;
     -- Report come gli altri atleti di Ruggero con tutti i moduli (stessa configurazione di Marco Riva).
     if r.report then
       insert into public.checkin_settings (athlete_id, config, updated_by)

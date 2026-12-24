@@ -30,6 +30,7 @@ import { usePinnedNotes } from "./usePinnedNotes.js";
 import EndCheck, { useVideosSent } from "./EndCheck.jsx";
 import { closingTime, isLate, lateDoneAt, missingItems } from "../../lib/lateWorkout.js";
 import { limbAdvice, limbCheck, repsText } from "../../lib/unilateral.js";
+import PickerInput from "../../ui/PickerInput.jsx";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 // Ora "hh:mm" di un istante salvato, e lo stesso giorno con un'altra ora (per correggere inizio e fine).
@@ -508,7 +509,7 @@ export default function GymSession() {
                 {ex.film && (
                   <div className="film-cue" role="note">
                     <span className="film-dot" aria-hidden="true"><Video size={20} strokeWidth={2} /></span>
-                    <div><strong>Da filmare: {ex.film}</strong><span>Gira il video durante la serie, mandalo nel gruppo Telegram e poi tocca «Ho mandato il video» qui sotto.</span></div>
+                    <div><strong>Da filmare: {ex.film}</strong><span>Gira il video durante la serie, mandalo nel gruppo Telegram: il bot lo segnala al coach. Se il gruppo non è collegato, tocca «Ho mandato il video» qui sotto.</span></div>
                   </div>
                 )}
                 {ex.notes && (
@@ -818,13 +819,13 @@ export default function GymSession() {
           <div className="gym-times" role="group" aria-label="Orari della seduta">
             <label className="field">
               <span className="eyebrow">Inizio</span>
-              <input type="time" className="input num" readOnly={readOnly} value={hhmm(w.started_at)}
-                onChange={e => e.target.value && saveTimes({ started_at: withTime(w.started_at, w.performed_on, e.target.value) })} />
+              <PickerInput className="input num" readOnly={readOnly} value={hhmm(w.started_at)}
+                onCommit={v => saveTimes({ started_at: withTime(w.started_at, w.performed_on, v) })} />
             </label>
             <label className="field">
               <span className="eyebrow">Fine</span>
-              <input type="time" className="input num" readOnly={readOnly} value={hhmm(w.finished_at)} placeholder="quando termini"
-                onChange={e => e.target.value && saveTimes({ finished_at: withTime(w.finished_at || w.started_at, w.performed_on, e.target.value) })} />
+              <PickerInput className="input num" readOnly={readOnly} value={hhmm(w.finished_at)}
+                onCommit={v => saveTimes({ finished_at: withTime(w.finished_at || w.started_at, w.performed_on, v) })} />
             </label>
             {!readOnly && !late && <p className="muted hint">L'inizio è quando hai avviato la seduta, la fine si segna da sola quando la termini. Se te ne sei dimenticato, correggile qui.</p>}
           </div>

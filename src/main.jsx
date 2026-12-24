@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import "./styles/fonts.css";
 import "./styles/base.css";
 import "./styles/giornata.css";
-import "./styles/chat.css";
 import "./styles/cucina.css";
 import "./styles/v2.css";
 import "./styles/hubfit.css";
@@ -49,15 +48,21 @@ import "./styles/storico-1412.css";
 import "./styles/correzioni-1912.css";
 import "./styles/pasto-fatto-2012.css";
 // Chat in stile WhatsApp/Telegram (Nave 19/12).
-import "./styles/chat-1912.css";
+import "./styles/conversazioni.css";
 import "./styles/dashboard-1912.css";
 import "./styles/report-2012.css";
 import "./styles/correzioni-2112.css";
 import "./styles/atleta-2212.css";
 import "./styles/seduta-2212.css";
+// Base comune del 23/12: finestre, campi, date e orari, menu. Prima della console da computer.
+import "./styles/base-2312.css";
+import "./styles/notifiche-2412.css";
+import "./styles/diario-2412.css";
 // Console del coach e del master per computer e tablet (21/12): da tenere per ultimo.
 import "./styles/desk.css";
+import "./styles/desk-2312.css";
 import "./styles/master-desk.css";
+import "./styles/studio-2312.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
@@ -65,8 +70,11 @@ import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
 import { sharedImport } from "./lib/recipeImport.js";
 import { tintStatusBar } from "./lib/statusTint.js";
-import { noAutofillOnTextareas, watchKeyboard } from "./lib/keyboard.js";
+import { watchKeyboard } from "./lib/keyboard.js";
+import { watchFields } from "./lib/fieldHints.js";
 import { setupInnerScroll } from "./lib/scroller.js";
+import { watchInstall } from "./lib/install.js";
+import { syncBadgePref } from "./lib/appBadge.js";
 
 document.title = BRAND.name;
 
@@ -76,6 +84,9 @@ const inviteToken = new URLSearchParams(window.location.search).get("invito");
 if (inviteToken && !window.location.hash.startsWith("#/invito/")) {
   window.location.hash = `#/invito/${inviteToken}`;
 }
+// Link di attivazione (?attiva=CODICE): apre la pagina e toglie il codice dall'indirizzo e dalla cronologia.
+const claimToken = new URLSearchParams(window.location.search).get("attiva");
+if (claimToken) window.history.replaceState(null, "", `${window.location.pathname}#/attiva/${encodeURIComponent(claimToken)}`);
 // Ricetta condivisa da un'altra app (Android, menu Condividi): apro Ricette con il testo da leggere.
 const sharedRecipe = sharedImport(window.location.search);
 if (sharedRecipe) {
@@ -83,9 +94,11 @@ if (sharedRecipe) {
 }
 applyTheme(loadThemePreference());
 setupInnerScroll();
-noAutofillOnTextareas();
+watchFields();
 watchKeyboard();
 tintStatusBar();
+watchInstall();
+syncBadgePref();
 
 // Aggiornamenti: sul telefono l'app installata riprende da dove era e non ricarica mai la pagina,
 // quindi la nuova versione si cerca anche al ritorno in primo piano e ogni 30 minuti.

@@ -1,12 +1,14 @@
 import { freshReload } from "../lib/freshReload.js";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { BellDot, Camera, ChevronRight, LogOut, RefreshCw, Trash2 } from "lucide-react";
-import { SETTINGS_PAGES } from "../app/sections.js";
+import { Camera, ChevronRight, CircleHelp, Download, LogOut, RefreshCw, Trash2 } from "lucide-react";
+import { settingsGroups } from "../app/sections.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor } from "../lib/assist.jsx";
 import { removeAvatar, uploadAvatar } from "../lib/avatar.js";
-import { badgeEnabled, setBadgeEnabled } from "../lib/appBadge.js";
+import { useInstall } from "../lib/install.js";
+import InstallHelp from "../features/notifications/InstallHelp.jsx";
+import { openGuide } from "../features/guide/WelcomeGuide.jsx";
 import { supabase } from "../lib/supabase.js";
 import Avatar from "./Avatar.jsx";
 import ThemePicker from "./ThemePicker.jsx";
@@ -28,9 +30,6 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
   const { signOut, refreshProfile } = useAuth();
   const actor = useActor();
   const [open, setOpen] = useState(false);
-  // Numero dei non letti sull'icona (Nave 12/12): acceso di serie, si spegne qui. Solo dove il telefono lo sa fare.
-  const canBadge = typeof navigator !== "undefined" && "setAppBadge" in navigator;
-  const [badgeOn, setBadgeOn] = useState(badgeEnabled);
   // Soprannome: il nome con cui l'app ti saluta («Nave» al posto di Andrea). Vuoto = il primo nome.
   const [nick, setNick] = useState(actor.nickname || "");
   const [nickState, setNickState] = useState("");
@@ -67,8 +66,10 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
     setUpdating(true);
     await freshReload();
   };
+  const { standalone, installed } = useInstall();
+  const [installing, setInstalling] = useState(false);
   const close = () => setOpen(false);
-  const settings = SETTINGS_PAGES.filter(pg => (athlete || !pg.athleteOnly) && (pg.module !== "training" || training));
+  const groups = settingsGroups({ athlete, training, master: actor.isMaster });
   const firstName = (actor.fullName || "").split(" ")[0];
 
   return (
@@ -121,32 +122,36 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
             {nickState === "error" && <p className="error" role="alert">Non sono riuscito a salvarlo. Riprova.</p>}
           </form>
         )}
-        <section className="menu-section">
-          <h3>Impostazioni</h3>
-          <ul className="menu-list">
-            {settings.map(pg => (
-              <li key={pg.to}><Link to={pg.to} onClick={close}><pg.icon strokeWidth={1.5} aria-hidden="true" /><span>{pg.label}{pg.hint && <small>{pg.hint}</small>}</span></Link></li>
-            ))}
-            <li><ThemePicker /></li>
-            {canBadge && !actor.assisting && (
-              <li>
-                <label className="menu-switch">
-                  <BellDot strokeWidth={1.5} aria-hidden="true" />
-                  <span>Numero sull'icona<small>Messaggi e avvisi da leggere</small></span>
-                  <input type="checkbox" role="switch" className="ios-switch" checked={badgeOn}
-                    onChange={e => { setBadgeOn(e.target.checked); setBadgeEnabled(e.target.checked); }} />
-                </label>
-              </li>
-            )}
-          </ul>
-        </section>
-        <section className="menu-section">
+        {groups.map(g => (
+          <section className="menu-section set-group" key={g.id}>
+            <h3>{g.label}</h3>
+            <ul className="menu-list">
+              {g.pages.map(pg => (
+                <li key={pg.to}><Link to={pg.to} onClick={close}><pg.icon strokeWidth={1.6} aria-hidden="true" /><span>{pg.label}{pg.hint && <small>{pg.hint}</small>}</span>
+                  <ChevronRight className="set-chev" strokeWidth={2} aria-hidden="true" /></Link></li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <section className="menu-section set-group">
           <h3>App</h3>
           <ul className="menu-list">
-            <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.5} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
-            <li><button type="button" onClick={signOut}><LogOut strokeWidth={1.5} aria-hidden="true" /><span>Esci</span></button></li>
+            <li><ThemePicker /></li>
+            {!standalone && !installed && !actor.assisting && (
+              <li><button type="button" onClick={() => { close(); setInstalling(true); }}><Download strokeWidth={1.6} aria-hidden="true" /><span>Installa l'app<small>Sulla schermata Home, a tutto schermo</small></span></button></li>
+            )}
+            {!actor.assisting && <li><button type="button" onClick={() => { close(); openGuide(); }}><CircleHelp strokeWidth={1.6} aria-hidden="true" /><span>Guida all'app<small>Come funziona, notifiche e installazione</small></span></button></li>}
+            <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.6} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
           </ul>
         </section>
+        <section className="menu-section set-group">
+          <ul className="menu-list">
+            <li><button type="button" className="set-exit" onClick={signOut}><LogOut strokeWidth={1.6} aria-hidden="true" /><span>Esci</span></button></li>
+          </ul>
+        </section>
+      </Sheet>
+      <Sheet open={installing} onClose={() => setInstalling(false)} title="Installa l'app">
+        <div className="stack" style={{ gap: "1rem" }}><p style={{ margin: 0 }}>Si apre a tutto schermo, come le altre app. Si fa una volta sola.</p><InstallHelp /></div>
       </Sheet>
     </div>
   );

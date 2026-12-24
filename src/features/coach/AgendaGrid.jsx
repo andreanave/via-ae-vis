@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Repeat } from "lucide-react";
 import { agendaLanes, timeOf } from "../../lib/agenda.js";
 
-const HOUR = 48; // altezza di un'ora in px
+// Altezza di un'ora in px: su uno schermo alto le ore si allungano e la giornata riempie la pagina.
+const HOUR_MIN = 48, HOUR_MAX = 84, AROUND = 330;
+export const hourHeight = (viewport, hours) => Math.round(Math.min(HOUR_MAX, Math.max(HOUR_MIN, (viewport - AROUND) / Math.max(1, hours))));
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const weekday = d => new Date(`${d}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short" });
 const longDay = d => new Date(`${d}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
@@ -13,10 +15,13 @@ const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.ge
 export default function AgendaGrid({ days, on, today, names, readOnly, onSlot, onAppt, onDay, renderTasks }) {
   const [now, setNow] = useState(nowMinutes);
   useEffect(() => { const t = setInterval(() => setNow(nowMinutes()), 60000); return () => clearInterval(t); }, []);
+  const [viewport, setViewport] = useState(() => window.innerHeight);
+  useEffect(() => { const f = () => setViewport(window.innerHeight); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   const cols = days.map(d => ({ d, lanes: agendaLanes(on(d).appts), tasks: on(d).tasks }));
   const all = cols.flatMap(c => c.lanes);
   const first = Math.floor(Math.min(7 * 60, ...all.map(x => x.from)) / 60);
   const last = Math.ceil(Math.max(21 * 60, ...all.map(x => x.to)) / 60);
+  const HOUR = hourHeight(viewport, last - first);
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const top = m => ((m - first * 60) / 60) * HOUR;
   const anyTasks = cols.some(c => c.tasks.length);

@@ -31,3 +31,4 @@ export const appUrl = (params = {}) => {
   return `${window.location.origin}${import.meta.env.BASE_URL}${q ? `?${q}` : ""}`;
 };
 export const inviteLink = token => appUrl({ invito: token });
+export const claimLink = token => appUrl({ attiva: token });
