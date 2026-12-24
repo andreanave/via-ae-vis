@@ -120,3 +120,36 @@ describe("testo dell'andamento", () => {
     expect(r2.body).toBe("Bene anche a tavola");
   });
 });
+
+describe("avvisi delle variazioni di oggi (Nave 24/12)", () => {
+  const custom = (name, x) => JSON.stringify({ g1: { custom: { foodId: null, name, ...x } } });
+  const titles = async () => (await rows("nutri", "select title, body from notifications where kind = 'meal_note' order by created_at")).map(n => `${n.title} | ${n.body}`);
+
+  it("alimento tolto o ridotto: l'avviso non dice «fuori piano»", async () => {
+    const before = (await titles()).length;
+    await rows("athlete", `insert into meal_logs (athlete_id, day, item_key, item_name, choices) values ($1, current_date - 3, 'cena', 'Cena', $2)`,
+      [ids.athlete, custom("Grissini", { grams: 0, skipped: true, replaces: { grams: 60 } })]);
+    await rows("athlete", `insert into meal_logs (athlete_id, day, item_key, item_name, choices) values ($1, current_date - 4, 'cena', 'Cena', $2)`,
+      [ids.athlete, custom("Olio", { foodId: "x", grams: 5, by: "quantita", replaces: { grams: 10 } })]);
+    const got = (await titles()).slice(before);
+    expect(got).toHaveLength(2);
+    expect(got.join("\n")).toContain("Quantità: non mangiato grissini");
+    expect(got.join("\n")).toContain("Quantità: olio 5 g invece di 10 g");
+    expect(got.join("\n")).not.toMatch(/fuori piano|Al posto/);
+  });
+
+  it("giornata variata: un avviso solo, quello del riassunto; un cambio più tardi avvisa di nuovo", async () => {
+    const before = (await titles()).length;
+    const at = "2026-12-24T12:00:00Z", later = "2026-12-24T12:00:05Z", evening = "2026-12-24T18:00:00Z";
+    await rows("athlete", `insert into meal_logs (athlete_id, day, item_key, item_name, note, updated_at) values ($1, current_date - 5, 'giornata', 'Variazioni della giornata', 'Rispetto al piano: −45 kcal', $2)`, [ids.athlete, at]);
+    await rows("athlete", `insert into meal_logs (athlete_id, day, item_key, item_name, choices, updated_at) values ($1, current_date - 5, 'pranzo', 'Pranzo', $2, $3)`,
+      [ids.athlete, custom("Olio", { grams: 5, by: "quantita", replaces: { grams: 10 } }), later]);
+    expect((await titles()).slice(before)).toHaveLength(1);
+    await rows("athlete", `insert into meal_logs (athlete_id, day, item_key, item_name, choices, updated_at) values ($1, current_date - 5, 'cena', 'Cena', $2, $3)`,
+      [ids.athlete, custom("Pizza", { foodId: "p", grams: 300 }), evening]);
+    const got = (await titles()).slice(before);
+    expect(got).toHaveLength(2);
+    expect(got.join("\n")).toContain("fuori piano | Al posto del piano: Pizza");
+    expect(await rows("other", "select id from notifications where kind = 'meal_note'")).toHaveLength(0);
+  });
+});

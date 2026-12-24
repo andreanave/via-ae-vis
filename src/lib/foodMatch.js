@@ -35,6 +35,8 @@ export function contentWords(name) {
 export const ALIASES = [
   [/frutti di bosco|frutti rossi/i, ["frutti di bosco", "mirtilli freschi", "mirtilli"]],
   [/^uov[ao](\s+(intere|intero|di gallina|fresche|medie))?$/i, ["uova gallina intero", "uova"]],
+  [/^grissini\b/i, ["grissini"]],
+  [/^gallette(\s*\(generic[oa]\))?$/i, ["gallette di riso", "gallette"]],
   [/^mel[ae]$/i, ["mele fresche golden", "mele fresche"]],
   [/^per[ae]$/i, ["pere fresche", "pera cruda"]],
   [/^banan[ae]$/i, ["banane fresche"]],
