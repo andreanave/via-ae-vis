@@ -55,7 +55,8 @@ Telefono / PC ── GitHub Pages (file statici)
 - **Preferenze**: `profiles.day_times` (orari, integratori, varianti di giornata) e `coach_prefs` (colonne, grafici, legende).
 - **Regole di studio e coach**: `practice_settings`, lette con `practice_for()`; pagina «Il mio metodo» (`/metodo`).
 - **Gestione**: `master_log` (registro), `platform_notices` (avvisi), `athlete_fees` (quote), `profiles.suspended_at` e `is_demo`.
-- **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`.
+- **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`. File in bucket privati: `chat-audio` (vocali), `chat-photos` (foto della chat), foto della bacheca nel bucket della community.
+  Schermate: `messages/useChat.js` (dati), `Bubble`, `MessageMenu`, `Composer`, `ChatPosts`; `community/PostCard`, `PostComposer`; stile unico in `src/styles/conversazioni.css`.
 
 ## Calcoli da conoscere
 

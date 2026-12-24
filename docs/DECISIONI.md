@@ -65,6 +65,16 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - Nei finti server Playwright `athlete_id=eq.` contiene anche `id=eq.`; `.single()` vuole un oggetto, non una lista.
 - Il seed è rieseguibile: ogni blocco deve poter girare due volte.
 
+## Chat, post e commenti (24/12/2026)
+
+- Un messaggio si modifica entro 15 minuti (resta «modificato») e si elimina entro 24 ore (resta «Messaggio eliminato»). Limiti nel database
+  (`edit_message`, `delete_message`), ripetuti in `src/lib/chatTools.js` solo per mostrare o no i comandi: si cambiano insieme.
+- Una copia già arrivata nel gruppo Telegram non cambia: chi modifica o elimina nell'app viene avvisato. Le foto della chat non vanno su Telegram, solo il testo.
+- Foto rimpicciolite sul telefono prima dell'invio, fino a 6 per messaggio o post. Il testo di un messaggio con foto comincia con 📷.
+- Bacheca: sondaggi, messa in evidenza e gestione restano del coach; gli atleti pubblicano solo se abilitati. Nessuna chat privata tra atleti.
+- Un post programmato lo vede solo chi l'ha scritto finché non esce; l'avviso parte a quell'ora.
+- Foto di chat e bacheca possono essere dati personali: mai a servizi esterni né all'IA (regola 5 di CLAUDE.md).
+
 ## IA
 
 Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 11-14. Il fornitore si cambia in
