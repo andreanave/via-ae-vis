@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { FileUp, MessageSquareText } from "lucide-react";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
@@ -21,6 +22,7 @@ const STATUS = { draft: "Bozza", active: "Attivo", archived: "Archiviato" };
 
 // Piano alimentare nella scheda atleta: import del PDF Fiber, revisione, attivazione e storico delle versioni.
 export default function NutritionPanel({ athleteId, actorId, readOnly }) {
+  const [params, setParams] = useSearchParams(); // ?giorno=AAAA-MM-GG: un avviso apre i pasti di quel giorno
   const [plans, setPlans] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -154,7 +156,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
       <FruitRequests athleteId={athleteId} actorId={actorId} readOnly={readOnly} />
       <DietNotes athleteId={athleteId} actorId={actorId} readOnly={readOnly} onChange={setDiet} />
       {activeNow && <SupplementsEditor supplements={activeNow.content?.supplements || []} readOnly={readOnly || busy} onSave={saveSupplements} />}
-      <MealDiary athleteId={athleteId} />
+      <MealDiary athleteId={athleteId} day={params.get("giorno")} onDayClose={() => params.has("giorno") && setParams(prev => { const n = new URLSearchParams(prev); n.delete("giorno"); return n; }, { replace: true })} />
       </div>
       <div className="stack np-main">
       {!readOnly && (
