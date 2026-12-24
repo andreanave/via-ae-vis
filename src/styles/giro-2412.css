@@ -197,3 +197,12 @@
 .ck-extra-group .ios-header { margin: 0 0 0.4rem 0.25rem; }
 .plan-or .num, .plan-or-more { white-space: nowrap; }
 @media (max-width: 699px) { .dash-kpis > :last-child:nth-child(odd), .pv .stat-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+/* Condimento a scelta sotto l'alimento spuntato (olio, avocado, olive) e note del piano a paragrafi. */
+.oil-choice { display: grid; gap: 0.4rem; padding: 0.1rem 1rem 0.8rem 3.1rem; }
+.oil-choice small { color: var(--text-2); }
+.oil-choice > div { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.oil-choice .chip { min-height: 48px; }
+.plan-notes h3 { margin: 0 0 0.2rem; font-size: 0.95rem; }
+.plan-notes .note-text p { margin: 0; }
+.plan-notes .plan-note-item { padding-left: 0.75rem; margin-top: -0.4rem; }

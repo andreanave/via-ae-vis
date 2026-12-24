@@ -25,7 +25,9 @@ export const groupTitle = group => {
     if (role) count[role] = (count[role] || 0) + 1;
   }
   const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-  return best ? best[0] : "Alimenti";
+  if (best) return best[0];
+  const first = names(group?.options?.[0])[0] || "";
+  return /^maionese/i.test(first) ? "Grassi" : /^sale\b/i.test(first) ? "Condimenti" : "Alimenti";
 };
 
 export const textOf = v => (v && typeof v === "object" && typeof v.text === "string" ? v.text : "");

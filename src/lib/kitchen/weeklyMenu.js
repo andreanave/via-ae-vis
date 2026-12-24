@@ -48,7 +48,8 @@ export function weeklyMenu(content, { start, days = 7, picks = new Map(), habits
       const score = o => namesOf(o).reduce((s, n) => s + (freq.get(n) || 0), 0) / Math.max(1, namesOf(o).length);
       const current = g.group.options.find(o => o.key === choice.get(g.group.key));
       if (!current) continue;
-      const best = allowed(g).reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a), current);
+      // Le gemelle dell'olio (tidyPlan.js) si scelgono solo a mano.
+      const best = allowed(g).filter(o => !o.variantOf).reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a), current);
       if (best.key !== current.key) { choice.set(g.group.key, best.key); changed = true; }
     }
     if (!changed) break;

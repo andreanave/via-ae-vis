@@ -4,6 +4,7 @@
 // (ruolo del gruppo, pasto sensato, tolleranze). Niente di cablato su una dieta precisa.
 import { componentGrams, equivalentGrams, macroDistance } from "./substitution.js";
 import { anchorMacro, coversRole, fitsMeal, judgeSwap, slotRole } from "./foodRules.js";
+import { ownComponents } from "./fiber/tidyPlan.js";
 import { practice } from "./practice.js";
 import { freeTextGroup, groupTitle } from "./mealChecklist.js";
 
@@ -17,7 +18,7 @@ export function planSlots(content) {
   for (const d of content?.dayTypes || []) for (const m of d.meals || []) for (const g of m.groups || []) {
     const title = groupTitle(g);
     if (freeTextGroup(g)) { out.push({ day: d.key, meal: m, group: g, title, free: true, component: g.options[0].components[0] }); continue; }
-    for (const o of g.options || []) for (const c of o.components || []) {
+    for (const o of g.options || []) for (const c of ownComponents(o)) {
       const grams = componentGrams(c);
       if (!grams || !c.name) continue;
       out.push({ day: d.key, meal: m, group: g, title: (o.components.length > 1 ? "" : title), groupLabel: title, option: o, component: c, grams });

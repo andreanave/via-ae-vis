@@ -4,6 +4,7 @@ import { todayIso } from "../../lib/format.js";
 import { carryDietAge } from "../../lib/planAge.js";
 import { extractPdfPages } from "../../lib/fiber/pdfLines.js";
 import { parseFiberPlan, splitPairedGroups } from "../../lib/fiber/parseFiber.js";
+import { tidyPlan } from "../../lib/fiber/tidyPlan.js";
 
 const BUCKET = "nutrition-pdfs";
 const COLUMNS = "id, athlete_id, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
@@ -16,7 +17,8 @@ export const readFiberPdf = async file => {
 };
 
 // I piani importati prima del 10/12 tengono "Pane + Marmellata" in un solo gruppo: li separiamo alla lettura.
-const normalized = plan => (plan?.content ? { ...plan, content: splitPairedGroups(plan.content) } : plan);
+// Dal 24/12 anche nomi dei pasti, alternative dell'olio e note si riscrivono qui (tidyPlan), senza toccare i dati.
+const normalized = plan => (plan?.content ? { ...plan, content: tidyPlan(splitPairedGroups(plan.content)) } : plan);
 
 export const listPlans = async athleteId => {
   const { data, error } = await supabase.from("nutrition_plans").select(COLUMNS)

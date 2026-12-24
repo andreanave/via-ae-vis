@@ -22,25 +22,25 @@ describe("piano con un solo tipo di giorno", () => {
   });
 
   it("legge i quattro pasti, anche quello col nome da solo e i totali attaccati alla nota", () => {
-    expect(day.meals.map(m => m.name)).toEqual(["Colazione", "Pranzo / Cena", "Spuntino", "Cena / Pranzo"]);
-    expect(meal("Cena / Pranzo").printed).toEqual({ carbs: 60, protein: 28, fat: 25, kcal: 575 });
-    expect(meal("Cena / Pranzo").notes).toEqual(["Alternative all'olio (equivalenza per 5g): 20g avocado, 30g olive verdi."]);
-    expect(describeGroup(meal("Cena / Pranzo").groups[0])).toEqual(["Patate 300g", "Pane integrale 100g"]);
+    expect(day.meals.map(m => m.name)).toEqual(["Colazione", "Pranzo", "Spuntino", "Cena"]);
+    expect(meal("Cena").printed).toEqual({ carbs: 60, protein: 28, fat: 25, kcal: 575 });
+    expect(meal("Cena").notes).toEqual(["Alternative all'olio (equivalenza per 5g): 20g avocado, 30g olive verdi."]);
+    expect(describeGroup(meal("Cena").groups[0])).toEqual(["Patate 300g", "Pane integrale 100g"]);
     expect(plan.warnings.map(w => w.code)).not.toContain("riga_ignorata");
   });
 
   it("pranzo e cena sanno di potersi scambiare", () => {
-    expect(meal("Pranzo / Cena").swapWith).toBe(meal("Cena / Pranzo").key);
-    expect(meal("Cena / Pranzo").swapWith).toBe(meal("Pranzo / Cena").key);
+    expect(meal("Pranzo").swapWith).toBe(meal("Cena").key);
+    expect(meal("Cena").swapWith).toBe(meal("Pranzo").key);
     expect(meal("Colazione").swapWith).toBeUndefined();
   });
 
   it("frequenza in mezzo alla nota, quantità andata a capo, URL spezzati", () => {
-    expect(option("Pranzo / Cena", "Tonno al naturale")).toMatchObject({ maxPerWeek: 2, notes: ["Peso sgocciolato."] });
-    expect(option("Cena / Pranzo", "Uova").maxPerWeek).toBe(1);
-    expect(option("Cena / Pranzo", "Uova").notes[0]).toBe("Esempio di prodotto da acquistare: https://www.esempio.it/uova - Uova di categoria A.");
-    expect(option("Pranzo / Cena", "Prosciutto crudo magro").maxPerWeek).toBeNull();
-    expect(option("Pranzo / Cena", "Pesce bianco magro (merluzzo, nasello, platessa)").components[0]).toMatchObject({ qty: 150, unit: "g" });
+    expect(option("Pranzo", "Tonno al naturale")).toMatchObject({ maxPerWeek: 2, notes: ["Peso sgocciolato."] });
+    expect(option("Cena", "Uova").maxPerWeek).toBe(1);
+    expect(option("Cena", "Uova").notes[0]).toBe("Esempio di prodotto da acquistare: https://www.esempio.it/uova - Uova di categoria A.");
+    expect(option("Pranzo", "Prosciutto crudo magro").maxPerWeek).toBeNull();
+    expect(option("Pranzo", "Pesce bianco magro (merluzzo, nasello, platessa)").components[0]).toMatchObject({ qty: 150, unit: "g" });
     expect(option("Colazione", "Latte parzialmente scremato").notes).toEqual(["Prodotto consigliato: https://www.esempio.it/prodotti/latte?_pos=1&_ref=prova (gusto a scelta)"]);
     expect(option("Colazione", "Yogurt bianco magro").notes).toEqual(["Esempio: https://www.esempio.it/yogurt#bianco / https://www.esempio.it/skyr-bianco"]);
     expect(plan.warnings.map(w => w.code)).not.toContain("quantita_non_letta");
@@ -48,9 +48,9 @@ describe("piano con un solo tipo di giorno", () => {
 });
 
 describe("orari dei pasti che si scambiano", () => {
-  it("conta la prima parola: Pranzo / Cena a pranzo, Cena / Pranzo a cena", () => {
-    expect(mealTime(meal("Pranzo / Cena"))).toBe("13:00");
-    expect(mealTime(meal("Cena / Pranzo"))).toBe("20:30");
+  it("conta la prima parola del PDF: «Pranzo / Cena» è il pranzo, «Cena / Pranzo» la cena", () => {
+    expect(mealTime(meal("Pranzo"))).toBe("13:00");
+    expect(mealTime(meal("Cena"))).toBe("20:30");
     expect(mealTime({ name: "Spuntino mattutino o pomeridiano" })).toBe("10:30");
   });
 
@@ -61,11 +61,11 @@ describe("orari dei pasti che si scambiano", () => {
     expect(at("Magnesio")).toBe("20:30");
   });
 
-  it("con gli orari scelti dall'atleta lo scambio segue le sue fasce", () => {
-    const times = { "meal:pranzo / cena": "20:00", "meal:cena / pranzo": "12:30" };
+  it("con gli orari scelti dall'atleta lo scambio segue le sue fasce, e così i nomi", () => {
+    const times = { "meal:pranzo": "20:00", "meal:cena": "12:30" };
     const { items } = buildDay({ content: plan, date: new Date("2027-03-03T08:00:00"), times });
     const meals = items.filter(i => i.kind === "meal").map(i => [i.title, i.time]);
-    expect(meals).toEqual([["Colazione", "07:30"], ["Spuntino", "10:30"], ["Cena / Pranzo", "12:30"], ["Pranzo / Cena", "20:00"]]);
+    expect(meals).toEqual([["Colazione", "07:30"], ["Spuntino", "10:30"], ["Pranzo", "12:30"], ["Cena", "20:00"]]);
     expect(items.find(i => i.name === "Magnesio").time).toBe("20:00");
     expect(suggestSplit(3, meals.map(([name, time]) => ({ name, time })))).toEqual(["07:30", "12:30", "20:00"]);
   });

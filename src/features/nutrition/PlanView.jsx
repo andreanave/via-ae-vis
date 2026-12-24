@@ -4,6 +4,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import FoodSearch from "./FoodSearch.jsx";
 import { formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { supplementShop } from "../../lib/fiber/supplementLinks.js";
+import { mainOptions, ownComponents, splitNote, variantsOfOption } from "../../lib/fiber/tidyPlan.js";
 import { linkLabel } from "../../ui/NoteText.jsx";
 import { addAlternative, addGroup, addMeal, addRecipeAlternative, removeGroup, removeMeal, removeOption, setQty } from "../../lib/planEdit.js";
 import { componentGrams } from "../../lib/substitution.js";
@@ -44,7 +45,7 @@ function Group({ group, rules, content, onEdit, recipes }) {
   const canAdd = onEdit && base?.components.length === 1 && componentGrams(base.components[0]) !== null;
   return (
     <li className={`plan-group${onEdit ? " editing" : ""}`}>
-      {group.options.map((option, i) => {
+      {mainOptions(group).map((option, i) => {
         const limit = option.maxPerWeek || rules.get(option.key);
         return (
           <div key={option.key} className="plan-option" style={{ paddingLeft: i ? "1rem" : 0, marginTop: i ? "0.35rem" : 0 }}>
@@ -61,8 +62,13 @@ function Group({ group, rules, content, onEdit, recipes }) {
             ) : <span style={{ fontWeight: i ? 400 : 500 }}>{optionText(option)}</span>}
             {limit && <span className="badge" style={{ marginLeft: "0.5rem" }}>max {limit} a settimana</span>}
             {option.recipeId && <span className="badge" style={{ marginLeft: "0.5rem" }}>ricetta</span>}
+            {variantsOfOption(group, option).length > 0 && (
+              <div className="muted" style={{ fontSize: "0.85rem" }}>
+                Al posto dell'olio: {variantsOfOption(group, option).slice(1).map(v => ownComponents(v).map(c => `${c.name.toLowerCase()} ${formatQty(c)}`).join("")).join(", ")}
+              </div>
+            )}
             {option.notes.map(n => <div key={n} className="muted" style={{ fontSize: "0.85rem" }}>{n}</div>)}
-            {onEdit && group.options.length > 1 && (
+            {onEdit && mainOptions(group).length > 1 && (
               <button type="button" className="btn ghost sm" aria-label={`Togli l'alternativa ${optionText(option)}`}
                 onClick={() => onEdit(removeOption(content, group.key, option.key))}>
                 <X size={16} strokeWidth={1.5} aria-hidden="true" />Togli
@@ -161,6 +167,7 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
             <h3 style={{ margin: 0 }}>{meal.name}</h3>
             <Macros values={meal.printed} />
             {(meal.notes || []).map(n => <p key={n} className="muted" style={{ fontSize: "0.85rem", margin: "0.25rem 0 0" }}>{n}</p>)}
+            {meal.swapWith && day.meals.some(m => m.key === meal.swapWith) && <p className="muted" style={{ fontSize: "0.85rem", margin: "0.25rem 0 0" }}>Si può scambiare con {day.meals.find(m => m.key === meal.swapWith).name.toLowerCase()}.</p>}
           </div>
           <ul className="list" style={{ gap: 0, marginTop: "0.5rem" }}>
             {meal.groups.map(g => <Group key={g.key} group={g} rules={rules} content={content} onEdit={onEdit} recipes={recipes} />)}
@@ -219,7 +226,10 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
           </ul>
         </details>
       ))}
-      {(content.notes || []).map(n => <p key={n} className="muted" style={{ fontSize: "0.9rem" }}>{n}</p>)}
+      {(content.notes || []).map(n => {
+        const { title, text } = splitNote(n);
+        return <p key={n} className="muted" style={{ fontSize: "0.9rem", margin: 0 }}>{title && <strong>{title}. </strong>}{text}</p>;
+      })}
     </div>
   );
 }

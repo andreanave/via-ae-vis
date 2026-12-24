@@ -4,6 +4,7 @@
 // Il calcolo è puro: riceve il piano letto da Fiber e una mappa nome alimento -> valori per 100 g
 // presi dal catalogo (solo abbinamenti sicuri). Così si può provare con dati finti.
 
+import { ownComponents } from "./fiber/tidyPlan.js";
 import { normalize } from "./foodMatch.js";
 
 export const GUIDELINE_SOURCES = {
@@ -110,7 +111,7 @@ export function planSuggestions(content, values = {}, diet = null) {
       if (allergies.size) {
         for (const group of meal.groups || []) {
           for (const option of group.options) {
-            for (const c of option.components || []) {
+            for (const c of ownComponents(option)) {
               const hits = allergensInName(c.name).filter(code => allergies.has(code));
               if (!hits.length) continue;
               const alt = option.isDefault ? "" : " (alternativa)";
