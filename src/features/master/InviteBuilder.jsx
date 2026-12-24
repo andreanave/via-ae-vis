@@ -4,8 +4,10 @@ import { MODULE_LABELS, callName, inviteLink } from "../../lib/format.js";
 import { parseInviteList } from "../../lib/masterConsole.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { CopyButton, Tabs } from "./parts.jsx";
-import { createInvite } from "./masterApi.js";
+import { useAuth } from "../auth/AuthProvider.jsx";
+import { createInvite, createStudio } from "./masterApi.js";
 
+const NEW = "nuovo";
 const MODULES = Object.keys(MODULE_LABELS);
 const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
@@ -14,6 +16,7 @@ const messageFor = (r, from) => `Ciao${callName(r.name) ? ` ${callName(r.name)}`
 // Invito fatto dal super amministratore: un atleta per conto di un coach (anche un elenco intero) o un coach
 // in uno studio, con un atleta di prova già pronto. Alla fine dà il messaggio da mandare a ciascuno.
 export default function InviteBuilder({ kind, data, onChanged, onClose }) {
+  const { user } = useAuth();
   const coachKind = kind === "professional";
   const coaches = data.people.filter(p => p.role === "professional" && !p.is_master && !p.suspended_at);
   const [mode, setMode] = useState("one");
@@ -23,6 +26,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const [coach, setCoach] = useState(coaches.length === 1 ? coaches[0].id : "");
   const [mods, setMods] = useState(["training", "nutrition", "checkin"]);
   const [studio, setStudio] = useState("");
+  const [newStudio, setNewStudio] = useState("");
   const [demo, setDemo] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +36,10 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const good = rows.filter(r => !r.error);
   const bad = rows.filter(r => r.error);
   const studioRow = data.studios.find(s => s.id === (coachKind ? studio : data.members.find(m => m.profile_id === coach)?.studio_id));
-  const from = studioRow ? studioRow.brand_name || studioRow.name : data.people.find(p => p.id === coach)?.full_name || "";
+  const isNew = coachKind && studio === NEW;
+  // Chi entra in uno studio nuovo, o ancora senza titolare, ne diventa il titolare.
+  const owner = isNew || Boolean(coachKind && studioRow && !data.members.some(m => m.studio_id === studio && m.role === "owner"));
+  const from = isNew ? newStudio.trim() : studioRow ? studioRow.brand_name || studioRow.name : data.people.find(p => p.id === coach)?.full_name || "";
 
   const submit = async e => {
     e.preventDefault();
@@ -41,11 +48,21 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
     if (!coachKind && !mods.length) { setError("Scegli almeno un'area da seguire."); return; }
     if (mode === "one" && !validEmail(rows[0].email)) { setError("Controlla l'indirizzo e-mail."); return; }
     if (!good.length) { setError("Scrivi almeno una persona con la sua e-mail."); return; }
+    if (isNew && !newStudio.trim()) { setError("Scrivi il nome dello studio."); return; }
     setBusy(true);
+    let place = coachKind ? studio || null : null;
+    if (isNew) {
+      try {
+        // Se l'invito non riesce lo studio c'è già: riprovando non se ne crea un altro.
+        place = data.studios.find(s => s.name.trim().toLowerCase() === newStudio.trim().toLowerCase())?.id || await createStudio(newStudio.trim(), user.id);
+        await onChanged();
+      } catch (err) { setBusy(false); setError(rpcErrorMessage(err)); return; }
+      setStudio(place);
+    }
     const out = [];
     for (const r of good) {
       try {
-        out.push({ ...r, token: await createInvite({ kind, email: r.email, name: r.name, coach: coachKind ? null : coach, modules: MODULES.filter(m => mods.includes(m)), studio: coachKind ? studio || null : null, demo: coachKind && demo }) });
+        out.push({ ...r, token: await createInvite({ kind, email: r.email, name: r.name, coach: coachKind ? null : coach, modules: MODULES.filter(m => mods.includes(m)), studio: place, demo: coachKind && demo, owner }) });
       } catch (err) { out.push({ ...r, error: rpcErrorMessage(err) }); }
     }
     setBusy(false);
@@ -77,7 +94,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
           ))}
         </ul>
         <div className="actions">
-          <button type="button" className="btn secondary" onClick={() => { setDone(null); setName(""); setEmail(""); setList(""); }}>Invita ancora</button>
+          <button type="button" className="btn secondary" onClick={() => { setDone(null); setStudio(""); setNewStudio(""); setName(""); setEmail(""); setList(""); }}>Invita ancora</button>
           <button type="button" className="btn ghost" onClick={onClose}>Fine</button>
         </div>
       </div>
@@ -106,9 +123,12 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
           <label className="field"><span>Studio</span>
             <select className="input" value={studio} onChange={e => setStudio(e.target.value)}>
               <option value="">Nessuno, per ora</option>
-              {data.studios.map(s => <option key={s.id} value={s.id}>{s.brand_name || s.name}</option>)}
+              <option value={NEW}>Crea uno studio nuovo…</option>
+              {data.studios.filter(s => !s.suspended_at).map(s => <option key={s.id} value={s.id}>{s.brand_name || s.name}</option>)}
             </select>
           </label>
+          {isNew && <label className="field"><span>Nome dello studio nuovo</span><input className="input" value={newStudio} maxLength={60} onChange={e => setNewStudio(e.target.value)} autoComplete="off" /></label>}
+          {owner && <p className="muted gx-tight">Sarà il titolare: logo, colore e regole può sceglierli da solo quando entra.</p>}
           <label className="gx-check"><input type="checkbox" className="check" checked={demo} onChange={e => setDemo(e.target.checked)} />
             <span>Prepara un atleta di prova<small>Un atleta finto con scheda, dieta e check-in, per provare tutto prima di invitare gli atleti veri. Si elimina con un tocco.</small></span>
           </label>

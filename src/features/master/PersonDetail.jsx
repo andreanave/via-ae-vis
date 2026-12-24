@@ -1,13 +1,15 @@
-import { useState } from "react";
-import { ArrowRightLeft, BadgeCheck, ChevronRight, Eye, FlaskConical, KeyRound, Link2Off, Mail, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, ShieldOff, Trash2, UserCog } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRightLeft, BadgeCheck, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, LogOut, Mail, PauseCircle, PlayCircle, Plus, RotateCcw, ShieldOff, Trash2, UserCog } from "lucide-react";
 import { MODULE_LABELS, appUrl, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
 import ClaimLink from "./ClaimLink.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
 import SetupSteps from "./SetupSteps.jsx";
+import { AccessCheck, MergeAccounts, RecordsCheck } from "./PersonTools.jsx";
 import { Confirm, CopyButton, Facts, Notice, Pill, nameMap, useAction } from "./parts.jsx";
-import { createClaim, createDemo, endLink, linkAthlete, moveLink, removeDemo, renamePerson, resetMfa, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
+import { createClaim, createDemo, endLink, linkAthlete, mergeAccounts, moveLink, removeDemo, renamePerson, resetMfa, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
 
 const MODULES = Object.keys(MODULE_LABELS);
 const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
@@ -17,8 +19,13 @@ export const passwordHelp = () => `Per scegliere una nuova password apri ${appUr
 // Scheda di una persona nella Gestione: prima quello che serve per aiutarla, poi con chi lavora, infine l'account.
 export default function PersonDetail({ person, data, selfId, onOpen, onAssist, onChanged, onGo, onClose }) {
   const { busy, notice, setNotice, run } = useAction(onChanged);
+  const navigate = useNavigate();
+  const told = useLocation().state?.done; // esito di un'unione fatta dalla scheda dell'altro account
+  useEffect(() => { if (told) setNotice({ tone: "success", text: told }); }, [told, setNotice]);
   const [confirm, setConfirm] = useState(null); // { text, yes, danger, fn, ok }
-  const [form, setForm] = useState(null); // "suspend" | "password" | "add" | { move: linkId }
+  const [params] = useSearchParams(); // ?unisci=id e ?apri=records: dai Controlli si arriva già al punto giusto
+  const twin = params.get("unisci");
+  const [form, setForm] = useState(twin ? "merge" : null); // "suspend" | "password" | "email" | "add" | "merge" | { move: linkId }
   const names = nameMap(data.people);
   const l = linksOf(person.id, data.links);
   const isAthlete = person.role === "athlete";
@@ -44,6 +51,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       yes: `Rendi ${ROLE_LABEL[other].toLowerCase()}`,
       text: other === "professional" ? `${call} potrà invitare atleti e scrivere schede e diete.` : `${call} non potrà più gestire atleti. I rapporti aperti come coach restano finché non li chiudi.`,
       fn: () => setRole(person.id, other), ok: `Ora è ${ROLE_LABEL[other].toLowerCase()}.` }) },
+    !person.is_demo && !person.suspended_at && { label: "Unisci due account", icon: Combine, onSelect: () => openForm("merge") },
     "-",
     person.suspended_at
       ? { label: "Riattiva l'account", icon: PlayCircle, onSelect: () => act(() => suspendPerson(person.id, false), "Account riattivato: può di nuovo entrare.") }
@@ -69,6 +77,11 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
         onSave={mail => act(() => setEmail(person.id, mail), `Ora ${call} entra con ${mail}.`)} />}
       {form === "claim" && <ClaimLink key={person.id} call={call} name={(person.full_name || "").split(" ")[0]} email={person.email} busy={busy}
         onClose={() => { setNotice(null); setForm(null); }} onCreate={mail => run(() => createClaim(person.id, mail))} />}
+      {form === "merge" && !self && !person.is_master && <MergeAccounts key={person.id} person={person} data={data} twin={twin} busy={busy} onCancel={() => setForm(null)}
+        onSave={async (keep, dup) => { const done = mail => `Account uniti: da adesso si entra con ${mail}.`;
+          const mail = await act(() => mergeAccounts(keep, dup), done);
+          if (mail !== undefined && keep !== person.id) navigate(`/gestione/persone/${keep}`, { state: { done: done(mail) } });
+        }} />}
       {form === "password" && (
         <PasswordHelp key={person.id} call={call} email={person.email} busy={busy} onClose={() => { setNotice(null); setForm(null); }}
           onCreate={() => run(() => tempPassword(person.id))} />
@@ -155,6 +168,8 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
           </ul>
         </details>
       )}
+      {!person.is_demo && <AccessCheck key={`v${person.id}`} person={person} />}
+      {isAthlete && <RecordsCheck key={`r${person.id}`} person={person} startOpen={params.get("apri") === "records"} onChanged={onChanged} />}
       <NameForm person={person} busy={busy} onSave={name => act(() => renamePerson(person.id, name), "Nome aggiornato.")} />
       {onClose && <button type="button" className="btn ghost gx-phone-close" onClick={onClose}>Chiudi la scheda</button>}
     </div>

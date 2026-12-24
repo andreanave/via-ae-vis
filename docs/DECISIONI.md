@@ -35,6 +35,7 @@
 - Un frutto fuori dall'elenco del piano si stima (stessi carboidrati di una porzione dell'elenco), si dice che non è tra la frutta
   consigliata e l'atleta può chiedere l'ok al coach: per quell'atleta o per tutti (Nave 23/12). Ogni coach può scegliere «Solo l'elenco».
 - La verdura di stagione aiuta a scegliere cosa comprare: i grammi restano quelli del piano, le porzioni standard si dichiarano tali.
+- Il master corregge le anomalie ma non cancella lo storico: unire due account ne chiude uno, sospendere uno studio conserva i dati.
 
 ## Idee già valutate e scartate
 

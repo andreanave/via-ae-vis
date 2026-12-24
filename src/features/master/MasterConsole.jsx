@@ -13,6 +13,7 @@ import StudiosPage from "./StudiosPage.jsx";
 import ContentPanel from "./ContentPanel.jsx";
 import AiPanel from "./AiPanel.jsx";
 import NoticesPage from "./NoticesPage.jsx";
+import ChecksPage from "./ChecksPage.jsx";
 import SystemPage from "./SystemPage.jsx";
 import LogPage from "./LogPage.jsx";
 import { logViewAs, useMasterData } from "./masterApi.js";
@@ -27,6 +28,7 @@ const SECTIONS = {
   contenuti: ["Contenuti", "Alimenti da verificare e, per ogni coach, esercizi, ricette e palestre."],
   ia: ["IA", "Chi può usarla, i limiti e i consumi."],
   avvisi: ["Avvisi", "Una comunicazione della piattaforma, per esempio una novità o una manutenzione."],
+  controlli: ["Controlli", "Cose che non tornano tra accessi, coach, studi e registrazioni."],
   sistema: ["Stato del sistema", "Notifiche, collegamenti, spazio usato e lavori automatici."],
   registro: ["Registro", "Tutte le operazioni fatte da qui, con data e ora."],
 };
@@ -65,6 +67,7 @@ export default function MasterConsole() {
     inviti: <InviteButtons onInvite={invite} />,
     quote: <button type="button" className="btn sm on-band primary" onClick={() => go("quote", { item: "nuova" })}><Plus size={18} strokeWidth={1.75} aria-hidden="true" />Nuova quota</button>,
     studi: <button type="button" className="btn sm on-band primary" onClick={() => go("studi", { item: "nuovo" })}><Building2 size={18} strokeWidth={1.5} aria-hidden="true" />Nuovo studio</button>,
+    controlli: <button type="button" className="btn sm on-band" onClick={reload}><RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />Ricontrolla</button>,
     sistema: <button type="button" className="btn sm on-band" onClick={reload}><RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />Aggiorna</button>,
   }[section];
   const props = { data, flags, selfId: user.id, item, onGo: go, onOpen: openPerson, onAssist: assist, onChanged: reload };
@@ -83,6 +86,7 @@ export default function MasterConsole() {
         {data && section === "contenuti" && <ContentPanel {...props} />}
         {data && section === "ia" && <AiPanel data={data} />}
         {data && section === "avvisi" && <NoticesPage {...props} />}
+        {data && section === "controlli" && <ChecksPage {...props} />}
         {data && section === "sistema" && <SystemPage {...props} />}
         {data && section === "registro" && <LogPage {...props} />}
       </div>

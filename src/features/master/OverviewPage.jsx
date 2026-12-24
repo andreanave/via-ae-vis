@@ -13,7 +13,7 @@ export default function OverviewPage({ data, flags, selfId, onGo, onOpen }) {
   const others = data.people.filter(p => p.id !== selfId);
   const real = others.filter(p => !p.is_demo && !p.suspended_at);
   const s = summarize({ profiles: real, links: data.links, invites: data.invites });
-  const todo = attentionItems({ ...data, people: others, flags });
+  const todo = attentionItems({ ...data, checks: data.checks || [], people: others, flags });
   const names = nameMap(data.people);
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
   const active = real.filter(p => p.role === "athlete" && seenAt(p) >= weekAgo).length;

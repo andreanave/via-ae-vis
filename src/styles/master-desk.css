@@ -97,7 +97,8 @@ button.gx-card, .gx-card button { cursor: pointer; }
 :is(.gx-box, .gx-invites) blockquote { margin: 0; padding: 0.7rem 0.85rem; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); font-size: 0.9rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .gx-confirm { display: grid; gap: 0.6rem; }
 .gx-confirm .actions, .gx-detail .actions, .gx-form .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; }
-.btn.gx-danger { background: var(--danger); color: var(--surface); }
+/* !important: la regola dei pulsanti da computer in desk.css (cinque classi) lo riportava al verde. */
+.btn.gx-danger { background: var(--danger) !important; color: var(--surface) !important; }
 .gx-link { display: grid; gap: 0.75rem; padding: 0.35rem 1rem 0.75rem; border-radius: 12px; box-shadow: 0 0 0 1px var(--desk-line); }
 .gx-link-head { display: flex; align-items: center; gap: 0.25rem; }
 .gx-link-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
@@ -178,3 +179,26 @@ textarea.input { padding: 0.7rem 0.9rem; }
 
 /* Avviso della piattaforma letto per intero nelle notifiche */
 .lines .convo .convo-last.convo-last.full { white-space: pre-line; overflow: visible; }
+
+/* Controlli e verifica di una persona (23/12) */
+.gx-check-row { padding: 0.35rem 0; }
+.gx-check-row strong { font-weight: 600; }
+.gx-check-row small { margin-top: 0.1rem; max-width: 68ch; font-size: 0.86rem; line-height: 1.45; }
+.gx-check-row > .gx-confirm { margin: 0.25rem 0 0.6rem; }
+@media (max-width: 699px) {
+  .gx-check-row .gx-row > span:nth-child(2) { flex: 1 0 calc(100% - 3rem); }
+  .gx-check-row .gx-row { flex-wrap: wrap; align-items: flex-start; row-gap: 0.5rem; }
+  .gx-check-row .gx-row > .gx-acts:not(.state-pill) { flex: 1 0 100%; justify-content: flex-start; padding-left: 1.9rem; }
+}
+.gx-row small.gx-bad { color: var(--danger); }
+.gx-box > * { min-width: 0; max-width: 100%; }
+.gx-box { grid-template-columns: minmax(0, 1fr); }
+.gx-box .field { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.gx-box select.input { width: 100%; min-width: 0; }
+.gx-merge { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.gx-merge > label { display: grid; gap: 0.35rem; align-content: start; padding: 0.75rem 0.85rem; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); font-size: 0.9rem; cursor: pointer; }
+.gx-merge > label.on { box-shadow: 0 0 0 2px var(--accent); }
+.gx-merge small { color: var(--text-2); overflow-wrap: anywhere; }
+.gx-merge input[type="radio"] { width: 18px; height: 18px; margin: 0 0.3rem 0 0; vertical-align: -3px; accent-color: var(--accent); }
+.gx-merge .gx-facts > div { gap: 0.4rem; font-size: 0.82rem; padding: 0.3rem 0; }
+.gx-merge .gx-facts dt { flex: 1; max-width: none; }

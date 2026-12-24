@@ -1,4 +1,4 @@
-import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarRange, Dumbbell, FileSpreadsheet, History, LayoutDashboard, Library, ListChecks, Megaphone, MessageCircle, ReceiptEuro, SlidersHorizontal, Sparkles, UserPlus, Users, UsersRound } from "lucide-react";
+import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarRange, Dumbbell, FileSpreadsheet, History, LayoutDashboard, Library, ListChecks, Megaphone, MessageCircle, ReceiptEuro, ShieldCheck, SlidersHorizontal, Sparkles, UserPlus, Users, UsersRound } from "lucide-react";
 
 // Voci della console, divise per lavoro da fare. count: quale contatore mostrare ("chat" | "notifiche").
 // tab: nel telefono la voce sta anche nella barra in basso.
@@ -43,6 +43,7 @@ export const MASTER_NAV = [
     { to: "/gestione/avvisi", label: "Avvisi", icon: BellRing, words: "comunicazione a tutti manutenzione" },
   ] },
   { label: "Sistema", items: [
+    { to: "/gestione/controlli", label: "Controlli", icon: ShieldCheck, words: "anomalie errori problemi sistemare verificare doppioni" },
     { to: "/gestione/sistema", label: "Stato", icon: Activity, words: "collegamenti telegram push spazio lavori programmati" },
     { to: "/gestione/registro", label: "Registro", icon: History, words: "storico operazioni" },
   ] },

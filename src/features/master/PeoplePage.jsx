@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronRight, Search, SlidersHorizontal } from "lucide-react";
+import { Building2, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { PAUSE_LABEL, PEOPLE_FILTERS, ROLE_LABEL, filterPeople, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import FilterMenu from "../../ui/FilterMenu.jsx";
 import DataTable from "../../ui/desk/DataTable.jsx";
@@ -28,22 +28,25 @@ export default function PeoplePage(props) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const [studio, setStudio] = useState(""); // id, oppure "none"
   const asked = params.get("filtro");
   const filter = PEOPLE_FILTERS.some(([k]) => k === asked) ? asked : "all";
   const search = filter === "all" ? "" : `?filtro=${filter}`;
   const setFilter = f => navigate(`/gestione/persone${item ? `/${item}` : ""}${f === "all" ? "" : `?filtro=${f}`}`, { replace: true });
   const names = useMemo(() => nameMap(data.people), [data.people]);
 
-  const count = f => filterPeople(data.people, { filter: f, links: data.links, selfId, flags }).length;
+  const placesOf = p => [...new Set(p.role === "athlete" ? linksOf(p.id, data.links).asAthlete.map(x => x.studio_id) : studiosOf(p.id, data.members).map(m => m.studio_id))].filter(Boolean);
+  const people = studio ? data.people.filter(p => (studio === "none" ? !placesOf(p).length : placesOf(p).includes(studio))) : data.people;
+  const count = f => filterPeople(people, { filter: f, links: data.links, selfId, flags }).length;
   const situations = PEOPLE_FILTERS.filter(([k]) => !ROLES.includes(k)).map(([value, label]) => ({ value, label, count: count(value) }));
   const studioName = id => { const s = data.studios.find(x => x.id === id); return s ? s.brand_name || s.name : ""; };
-  const rows = filterPeople(data.people, { query, filter, links: data.links, selfId, flags }).map(p => {
+  const rows = filterPeople(people, { query, filter, links: data.links, selfId, flags }).map(p => {
     const l = linksOf(p.id, data.links);
     const links = p.role === "athlete" ? l.asAthlete : l.asCoach;
     const row = {
       id: p.id, p, links,
       with: p.role === "athlete" ? links.map(x => names[x.professional_id]).join(", ") : `${links.length} ${links.length === 1 ? "atleta" : "atleti"}`,
-      studio: [...new Set(p.role === "athlete" ? links.map(x => studioName(x.studio_id)) : studiosOf(p.id, data.members).map(m => studioName(m.studio_id)))].filter(Boolean).join(", "),
+      studio: placesOf(p).map(studioName).filter(Boolean).join(", "),
       setup: p.role === "athlete" && links[0] ? setupProgress(links[0], p, data.x) : null,
     };
     row.status = status(p, row);
@@ -63,6 +66,8 @@ export default function PeoplePage(props) {
         </label>
         <FilterMenu label="Situazione" icon={SlidersHorizontal} anyLabel="Qualsiasi situazione"
           value={ROLES.includes(filter) ? "" : filter} onChange={v => setFilter(v || "all")} options={situations} />
+        {data.studios.length > 1 && <FilterMenu label="Studio" icon={Building2} anyLabel="Tutti gli studi" value={studio} onChange={v => setStudio(v || "")}
+          options={[...data.studios.map(s => ({ value: s.id, label: s.brand_name || s.name })), { value: "none", label: "Senza studio" }]} />}
       </div>
       <Tabs label="Ruolo" value={filter} onChange={setFilter} options={[["all", "Tutti", count("all")], ["athlete", "Atleti", count("athlete")], ["professional", "Coach", count("professional")]]} />
       <DataTable label="Persone" rows={rows} activeKey={person?.id} onOpen={r => open(r.id)} defaultSort={{ key: "name", dir: "asc" }}

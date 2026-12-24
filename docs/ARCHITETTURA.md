@@ -70,7 +70,8 @@ Telefono / PC ── GitHub Pages (file statici)
 - **Catalogo**: `foods` + `food_versions` (valori immutabili per 100 g). I pasti registrati tengono i valori usati quel giorno.
 - **Preferenze**: `profiles.day_times` (orari, integratori, varianti di giornata) e `coach_prefs` (colonne, grafici, legende).
 - **Regole di studio e coach**: `practice_settings`, lette con `practice_for()`; pagina «Il mio metodo» (`/metodo`).
-- **Gestione**: `master_log` (registro), `platform_notices` (avvisi), `athlete_fees` (quote), `profiles.suspended_at` e `is_demo`.
+- **Gestione**: `master_log` (registro), `platform_notices` (avvisi), `athlete_fees` (quote), `profiles.suspended_at` e `is_demo`,
+  `studios.suspended_at`; anomalie trovate da `master_checks()` e corrette da `master_fix()` e dalle altre funzioni `master_*`.
 - **Notifiche**: `notifications`, `notification_prefs` (categorie spente, «Non disturbare»), `push_subscriptions`. Cosa parte e quando lo
   decidono `notify_category`, `notify_release` e `notify_due` nel database; `src/lib/notificationKinds.js` ne è la copia per l'app.
 - **Guide**: `app_guides` (`benvenuto`, `notifiche`, `studio` con i passi visti in `progress`). La configurazione dello studio (`/configura`)

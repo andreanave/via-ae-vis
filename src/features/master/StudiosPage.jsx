@@ -3,7 +3,7 @@ import { studioCommunity, studioPeople } from "../../lib/masterConsole.js";
 import DataTable from "../../ui/desk/DataTable.jsx";
 import SplitView from "../../ui/desk/SplitView.jsx";
 import StudioDetail, { StudioForm } from "./StudioDetail.jsx";
-import { nameMap } from "./parts.jsx";
+import { Pill, nameMap } from "./parts.jsx";
 
 function Mark({ studio }) {
   return studio.icon_url || studio.logo_light_url
@@ -32,7 +32,7 @@ export default function StudiosPage(props) {
       <DataTable label="Studi" rows={rows} activeKey={studio?.id} onOpen={r => open(r.id)} defaultSort={{ key: "name", dir: "asc" }}
         empty="Ancora nessuno studio. Creane uno per dare a un coach il suo nome, il logo e i colori."
         columns={[
-          { key: "name", label: "Studio", sort: r => r.name, render: r => <span className="dt-person"><Mark studio={r.s} /><span><strong>{r.name}</strong>{r.s.tagline && <small>{r.s.tagline}</small>}</span></span> },
+          { key: "name", label: "Studio", sort: r => r.name, render: r => <span className="dt-person"><Mark studio={r.s} /><span><strong>{r.name}</strong>{r.s.tagline && <small>{r.s.tagline}</small>}</span>{r.s.suspended_at && <Pill tone="bad">Sospeso</Pill>}</span> },
           { key: "owner", label: "Titolare", sort: r => r.owner, render: r => r.owner || <span className="muted">Nessuno</span> },
           { key: "coaches", label: "Coach", align: "right", first: "desc", sort: r => r.coaches, render: r => r.coaches },
           { key: "athletes", label: "Atleti", align: "right", first: "desc", sort: r => r.athletes, render: r => r.athletes },
@@ -41,6 +41,7 @@ export default function StudiosPage(props) {
         renderCard={r => (
           <button type="button" className="gx-card" onClick={() => open(r.id)}>
             <span className="dt-person"><Mark studio={r.s} /><span><strong>{r.name}</strong><small>{r.owner ? `${r.owner}, ` : ""}{r.coaches} coach, {r.athletes} {r.athletes === 1 ? "atleta" : "atleti"}</small></span></span>
+            {r.s.suspended_at && <Pill tone="bad">Sospeso</Pill>}
             <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
           </button>
         )} />
