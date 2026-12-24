@@ -18,6 +18,7 @@
 
 import { parseFoodText, parseHousehold, parseQuantity, toNumber } from "./quantity.js";
 import { linkFor, parseDiscount } from "./supplementLinks.js";
+import { tidyPlan } from "./tidyPlan.js";
 
 export const PARSER_VERSION = "fiber-1";
 
@@ -302,13 +303,8 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
       }
       const discount = parseDiscount(line);
       if (discount) plan.discounts.push(discount);
-      // Una nota che va a capo ("... 1 pranzo," + "1 spuntino. ...") resta una nota sola.
-      const prevNote = plan.notes[plan.notes.length - 1];
-      // Anche senza virgola, se la riga sopra non chiude la frase e questa comincia in minuscolo ("... tenere" +
-      // "formula pre-workout ...", Pino 13/12).
-      const wraps = prevNote && (/[,;]$/.test(prevNote) || (!/[.!?:)\]]$/.test(prevNote) && /^[a-zà-ù]/.test(line)));
-      if (wraps && !discount) plan.notes[plan.notes.length - 1] = `${prevNote} ${line}`;
-      else plan.notes.push(line);
+      // Le righe andate a capo si riuniscono in paragrafi alla fine (joinNotes in tidyPlan.js).
+      plan.notes.push(line);
     }
   }
 
@@ -322,7 +318,7 @@ export const parseFiberPlan = (input, { fileName = "" } = {}) => {
 
   parseIntro(intro, plan, average);
   finalize(plan, warn);
-  return plan;
+  return tidyPlan(plan);
 };
 
 // "Creatina X3 – Nutraff - 3 capsule, ciascuna con almeno 150mL di acqua"

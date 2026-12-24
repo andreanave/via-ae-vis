@@ -70,7 +70,11 @@ export const formatQty = c => {
   if (c.qty === null || c.qty === undefined) return "";
   const n = String(c.qty).replace(".", ",");
   if (c.unit === "g" || c.unit === "ml") return `${n} ${c.unit}`;
-  if (c.size) return `${n} ${c.qty === 1 ? c.size : SIZE_PLURAL[c.size] || c.size}`;
+  if (c.size) {
+    // "3 uova piccole", ma "1 uovo piccolo": al plurale uova è femminile.
+    if (c.qty !== 1 && /^uov/i.test(c.name || "")) return `${n} ${{ medio: "medie", piccolo: "piccole" }[c.size] || SIZE_PLURAL[c.size] || c.size}`;
+    return `${n} ${c.qty === 1 ? c.size : SIZE_PLURAL[c.size] || c.size}`;
+  }
   return `${n} ${c.qty === 1 ? c.unit : PLURAL[c.unit] || c.unit}`;
 };
 

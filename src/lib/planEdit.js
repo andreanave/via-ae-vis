@@ -51,17 +51,22 @@ export function setQty(content, groupKey, optionKey, index, qty) {
   if (!(n > 0) || n > 5000) return content;
   return mapGroup(content, groupKey, g => ({
     ...g,
-    options: g.options.map(o => (o.key !== optionKey ? o : {
-      ...o,
-      edited: true,
-      components: o.components.map((c, i) => (i !== index || !grammed(c) ? c : { ...c, qty: Math.round(n * 10) / 10, raw: `${c.name} ${Math.round(n * 10) / 10}${c.unit}` })),
-    })),
+    options: g.options.map(o => {
+      if (o.key !== optionKey && o.variantOf !== optionKey) return o;
+      // L'equivalente dell'olio segue i grammi dell'olio in proporzione (tidyPlan.js); il resto è uguale all'originale.
+      const from = Number(g.options.find(x => x.key === optionKey)?.components[index]?.qty);
+      return { ...o, edited: true, components: o.components.map((c, i) => {
+        if (i !== index || !grammed(c)) return c;
+        const value = o.variantOf && i === o.variantPart ? Math.round((Number(c.qty) * n) / from) : Math.round(n * 10) / 10;
+        return { ...c, qty: value, raw: `${c.name} ${value}${c.unit}` };
+      }) };
+    }),
   }));
 }
 
 // Toglie un'alternativa qualsiasi (anche letta dal PDF); la prima scelta resta finché ce n'è almeno un'altra.
 export const removeOption = (content, groupKey, optionKey) =>
-  mapGroup(content, groupKey, g => (g.options.length < 2 ? g : { ...g, options: g.options.filter(o => o.key !== optionKey) }));
+  mapGroup(content, groupKey, g => (g.options.filter(o => !o.variantOf).length < 2 ? g : { ...g, options: g.options.filter(o => o.key !== optionKey && o.variantOf !== optionKey) }));
 
 // Toglie un alimento (gruppo) dal pasto in tutti i tipi di giorno in cui compare con questa chiave.
 export const removeGroup = (content, groupKey) =>

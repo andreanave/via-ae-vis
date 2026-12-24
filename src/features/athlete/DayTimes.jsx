@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronRight, Plus } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
-import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, isWorkoutSupplement, mealTime, mealTimeKey, splitTimes, supplementTime, suppTimeKey, SUPP_MODE_KEY } from "../../lib/dayPlan.js";
+import { CHECKIN_TIMES, DEFAULT_TRAINING_TIME, isWorkoutSupplement, mealsAt, mealTime, mealTimeKey, splitTimes, supplementTime, suppTimeKey, SUPP_MODE_KEY } from "../../lib/dayPlan.js";
 import SupplementModePicker from "./SupplementModePicker.jsx";
 import { dayTypeFor } from "../../lib/fiber/planDay.js";
 import { loadActivePlan } from "../nutrition/nutritionApi.js";
@@ -57,7 +57,7 @@ export default function DayTimes() {
       ]);
       // Integratori presi tutto insieme: l'orario viene dal piano ("dopo cena"), ma si può spostare (Nave 7/12).
       // Quelli divisi in più momenti si regolano da Nutrizione › Integrazione; quelli dell'allenamento stanno nella seduta.
-      const mealTimes = (today?.meals || []).map(m => ({ name: m.name, time: mealTime(m, saved) }));
+      const mealTimes = mealsAt(today?.meals, saved).map(m => ({ name: m.name, time: mealTime(m, saved) }));
       const seen = new Set();
       setSupps((plan?.content.supplements || []).filter(x => x?.name && !isWorkoutSupplement(x) && !seen.has(x.name) && seen.add(x.name))
         .map(x => ({ key: suppTimeKey(x.name), label: x.name, sub: x.moment || "", def: supplementTime(x, mealTimes, saved.training || DEFAULT_TRAINING_TIME), split: Boolean(splitTimes(saved, x.name)) })));

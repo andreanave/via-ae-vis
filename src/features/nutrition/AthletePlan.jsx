@@ -17,10 +17,12 @@ import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { aheadChoices, buildDay, composedMacros, composedOf, dayOnlyTimes, eatenTotals, effectiveMeal, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withAhead, withParts } from "../../lib/dayPlan.js";
+import { aheadChoices, buildDay, composedMacros, composedOf, dayOnlyTimes, eatenTotals, effectiveMeal, isWorkoutSupplement, mealsAt, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withAhead, withParts } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import SupplementShop from "./SupplementShop.jsx";
 import PlanSearch from "./PlanSearch.jsx";
+import { mainOptions, shortFood, splitNote } from "../../lib/fiber/tidyPlan.js";
+import NoteText from "../../ui/NoteText.jsx";
 import { dayShortLabel, dayTypeFor, formatQty, supplementsFor, withAlternation } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
 import { listPlans, pdfUrl } from "./nutritionApi.js";
@@ -39,6 +41,8 @@ import PickerInput from "../../ui/PickerInput.jsx";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
+// Senza l'elenco fra parentesi ("Pesce bianco magro (cernia, merluzzo…)"): sta nella pagina del pasto.
+const shownLabel = o => o.components.map(c => shortFood(c.name).name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 
 // Calorie e macro del giorno, compatte (prove iPhone 5/12 sera): una riga di kcal e tre colonne allineate
@@ -87,7 +91,7 @@ function MealCard({ meal: planned, content, time, to, log, done, next, compact, 
   // Un piatto al posto del pasto (Nave 24/12): si vede quello, non gli alimenti del piano che non si mangiano più.
   const composed = log?.status === "skipped" ? null : composedOf(choices);
   const replaced = composed && replacedMeal(planned, choices);
-  const alts = composed ? 0 : meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
+  const alts = composed ? 0 : meal.groups.reduce((n, g) => n + mainOptions(g).length - 1, 0);
   const p = macros || (composed ? composedMacros(composed) : meal.printed);
   // Alimenti tolti, ridotti o sostituiti: la scheda mostra quello che si mangia davvero (Nave 24/12).
   const swaps = composed ? [] : swapsOf(meal, log?.choices);
@@ -121,13 +125,13 @@ function MealCard({ meal: planned, content, time, to, log, done, next, compact, 
             }
             const option = g.options.find(o => o.key === picked(g)) || g.options[0];
             const chosen = withParts(g, option, log?.choices);
-            const others = next ? g.options.filter(o => o !== option) : [];
+            const others = next ? mainOptions(g).filter(o => o.key !== (option.variantOf || option.key)) : [];
             return [
-              <li key={g.key}><span>{optionLabel(chosen)}</span><span className="qty">{optionQty(chosen)}</span></li>,
+              <li key={g.key}><span>{shownLabel(chosen)}</span><span className="qty">{optionQty(chosen)}</span></li>,
               // Alternative già nel piano in una riga sola: la lista resta quella degli alimenti da mangiare (24/12).
               // Al massimo tre: con dieci alternative diventava un muro di testo. Le altre sono nella pagina del pasto.
               ...(others.length ? [<li key={`${g.key}-or`} className="plan-or">oppure {others.slice(0, others.length > 4 ? 3 : 4).map((o, i) => (
-                <span key={o.key}>{i > 0 ? ", " : ""}{optionLabel(o).replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase())} <span className="num">{optionQty(o)}</span></span>))}{others.length > 4 && <span className="plan-or-more"> e altre {others.length - 3}</span>}</li>] : []),
+                <span key={o.key}>{i > 0 ? ", " : ""}{shownLabel(o).replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase())} <span className="num">{optionQty(o)}</span></span>))}{others.length > 4 && <span className="plan-or-more"> e altre {others.length - 3}</span>}</li>] : []),
             ];
           })}
         </ul>
@@ -257,7 +261,7 @@ export default function AthletePlan() {
   // Orari di oggi: le fasce di sempre più quelli spostati solo per oggi (allenamento spostato, pasti scambiati).
   const todayTimes = timesForDay(data.times, today);
   const shownTimes = view === "tomorrow" ? timesForDay(data.times, tomorrow) : isToday ? todayTimes : data.times;
-  const mealTimesToday = (todayType?.meals || []).map(m => ({ name: m.name, time: mealTime(m, todayTimes) }));
+  const mealTimesToday = mealsAt(todayType?.meals, todayTimes).map(m => ({ name: m.name, time: mealTime(m, todayTimes) }));
   const setSplit = async (x, n) => {
     if (actor.assisting) return;
     const times = { ...data.times };
@@ -319,7 +323,7 @@ export default function AthletePlan() {
   const nearest = isToday ? nearestMeal(todayItems, clock.getHours() * 60 + clock.getMinutes()) : null;
   const featuredKey = nowFirst && nearest ? nearest.item.meal.key : null;
   // Il pasto extra può prendere il posto di un pasto di oggi (Nave 20/12): si propone l'ultimo già passato.
-  const extraMeals = isToday && day ? [...day.meals].sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes)))
+  const extraMeals = isToday && day ? mealsAt(day.meals, shownTimes).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes)))
     .map(m => ({ key: m.key, name: m.name, time: mealTime(m, shownTimes),
       planned: m.printed ? { kcal: Number(m.printed.kcal) || 0, carbs: Number(m.printed.carbs) || 0, protein: Number(m.printed.protein) || 0, fat: Number(m.printed.fat) || 0 } : null })) : [];
   const nowMin = clock.getHours() * 60 + clock.getMinutes();
@@ -403,7 +407,7 @@ export default function AthletePlan() {
       )}
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
-          {[...day.meals].filter(m => m.key !== featuredKey).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
+          {mealsAt(day.meals, shownTimes).filter(m => m.key !== featuredKey).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
             <MealCard key={meal.key} meal={meal} content={content} macros={mealItem(meal.key)?.macros} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} ahead={isToday || view === "tomorrow" ? aheadChoices(data.times, isToday ? today : tomorrow, meal.key) : null} done={isDone(meal)}
               next={!featuredKey && meal.key === nextMeal} badge={isToday && toMinutes(mealTime(meal, shownTimes)) <= nowMin ? "Da segnare" : null}
               compact={isToday && isDone(meal) && (featuredKey || meal.key !== nextMeal)}
@@ -509,7 +513,10 @@ export default function AthletePlan() {
         )}
         {panel === "season" && <SeasonalPortions fruits={fruits} vegTable={vegTable} vegPlan={vegPlan} />}
         {panel === "pdf" && pdfs}
-        {panel === "notes" && <div className="stack">{(content.notes || []).map(n => <p key={n} style={{ margin: 0 }}>{n}</p>)}</div>}
+        {panel === "notes" && <div className="stack plan-notes">{(content.notes || []).map(n => {
+          const { title, text } = splitNote(n);
+          return <section key={n} className={n.startsWith("• ") ? "plan-note-item" : undefined}>{title && <h3>{title}</h3>}<NoteText text={text} /></section>;
+        })}</div>}
         {(content.portionTables || []).filter(t => `table:${t.key}` === panel).map(t => (
           <div key={t.key} className="stack">
             {t.rule && <p className="muted" style={{ margin: 0 }}>{t.rule}</p>}

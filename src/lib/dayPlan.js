@@ -3,6 +3,7 @@
 import { dayTypeFor, formatQty, supplementsFor } from "./fiber/planDay.js";
 import { mealMacros } from "./substitution.js";
 import { usualTimesFor } from "./dayVariants.js";
+import { mealsNamedByTime } from "./fiber/tidyPlan.js";
 
 // [nome del pasto, orario standard, fascia]. La fascia "slot:<nome>" in day_times è l'orario indicato dall'atleta
 // prima di avere il piano (scheda anamnestica, Nave 10/12): vale per tutti i pasti di quella fascia, finché
@@ -111,12 +112,12 @@ export const toMinutes = hhmm => {
 };
 
 // Chiave dell'orario di un pasto: per nome, così "Pranzo" vale per il giorno A e per il giorno B.
-export const mealTimeKey = meal => `meal:${(meal.name || meal.key).trim().toLowerCase()}`;
+export const mealTimeKey = meal => `meal:${(meal.timeName || meal.name || meal.key).trim().toLowerCase()}`;
 
 export const mealTime = (meal, times = {}, trainingTime = DEFAULT_TRAINING_TIME) => {
   if (times[mealTimeKey(meal)]) return times[mealTimeKey(meal)];
   if (isIntra(meal.name)) return times.training || trainingTime;
-  const found = MEAL_DEFAULTS.find(([re]) => re.test(mealRole(meal.name)));
+  const found = MEAL_DEFAULTS.find(([re]) => re.test(mealRole(meal.timeName || meal.name)));
   if (!found) return "12:00";
   const [, def, slot] = found;
   if (slot && HM.test(times[slotKey(slot)] || "")) return times[slotKey(slot)];
@@ -127,6 +128,9 @@ export const mealTime = (meal, times = {}, trainingTime = DEFAULT_TRAINING_TIME)
   }
   return def;
 };
+
+// I pasti di un giorno con il nome che segue l'orario (pranzo e cena scambiati dall'atleta).
+export const mealsAt = (meals, times, trainingTime) => mealsNamedByTime(meals || [], m => toMinutes(mealTime(m, times, trainingTime)));
 
 // Orario di un integratore dal testo del momento ("dopo cena", "prima di dormire"...).
 export const supplementTime = (supplement, mealTimes, trainingTime) => {
@@ -180,10 +184,10 @@ export function effectiveMeal(content, meal, choices) {
   const from = choices?.[OTHER_DAY];
   if (!from || !meal) return meal;
   const day = content?.dayTypes?.find(d => d.key === from);
-  return day?.meals.find(m => m.name === meal.name) || meal;
+  return day?.meals.find(m => m.name === (meal.timeName || meal.name)) || meal;
 }
 // Il pasto di oggi che un pasto dell'altro giorno può sostituire: quello con lo stesso nome.
-export const counterpart = (todayType, meal) => todayType?.meals.find(m => m.name === meal?.name) || null;
+export const counterpart = (todayType, meal) => todayType?.meals.find(m => (m.timeName || m.name) === (meal?.timeName || meal?.name)) || null;
 
 // Un solo alimento di un'opzione composta cambiato dall'atleta ("Olive verdi" → "Mandorle"):
 // in choices["<gruppo>~<posizione>"] = { custom: { ...sostituto, optionKey, part } }. Vale finché resta quell'opzione.
@@ -244,7 +248,7 @@ export function buildDay({ content = null, date = new Date(), now = date, times:
   const dayType = content ? dayTypeFor(content, date, overrides) : null;
   const logFor = (kind, key) => logs.find(l => l.kind === kind && l.item_key === key);
 
-  const meals = (dayType?.meals || []).map(meal => ({ meal, name: meal.name, time: mealTime(meal, times, trainingTime) }));
+  const meals = mealsAt(dayType?.meals, times, trainingTime).map(meal => ({ meal, name: meal.name, time: mealTime(meal, times, trainingTime) }));
   for (const { meal, time } of meals) {
     // L'intra-workout ha senso solo nei giorni con la seduta.
     if (isIntra(meal.name) && training && !["training", "resume", "done"].includes(training.kind)) continue;
@@ -339,8 +343,10 @@ export const pickNow = (items, now = new Date()) => {
 
 // Le scelte già registrate in settimana per un'opzione con frequenza consigliata.
 // logs: meal_logs della settimana (escluso il pasto in corso). Ritorna i giorni in cui è stata scelta.
+// L'opzione con l'avocado al posto dell'olio ("…2.2~avocado") conta come la sua originale.
+const familyKey = key => String(key).split("~")[0];
 export const timesChosen = (optionKey, logs) =>
-  logs.filter(l => l.status === "done" && Object.values(l.choices || {}).includes(optionKey)).map(l => l.day);
+  logs.filter(l => l.status === "done" && Object.values(l.choices || {}).some(v => typeof v === "string" && familyKey(v) === familyKey(optionKey))).map(l => l.day);
 
 // Lunedì della settimana di una data ISO.
 export const weekStart = iso => {

@@ -4,7 +4,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import { referenceOrEqual } from "../../lib/foodReference.js";
-import { aheadChoices, effectiveMeal, isoOf, mealSummary, mealTime, sameFood, skippedLabel, swapQty, timesForDay, toMinutes } from "../../lib/dayPlan.js";
+import { aheadChoices, effectiveMeal, isoOf, mealSummary, mealsAt, mealTime, sameFood, skippedLabel, swapQty, timesForDay, toMinutes } from "../../lib/dayPlan.js";
 import { stepGrams } from "../../lib/substitution.js";
 import { DAY_KEY, DAY_NAME, dayDelta, dayNote, daySummary, foodChange, halfOf, kcalOf, kcalText, lacksValues, mealFoods, ownNote, replacedMeal, signedKcal, withChanges, withinMeal } from "../../lib/dayVariations.js";
 import { deleteMealLog, saveMealLog } from "./mealLogApi.js";
@@ -26,7 +26,7 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const dayTimes = useMemo(() => timesForDay(times || {}, isoOf(new Date())), [times]);
-  const list = useMemo(() => meals.map(meal => {
+  const list = useMemo(() => mealsAt(meals, dayTimes).map(meal => {
     const log = logs.find(l => l.kind === "meal" && l.item_key === meal.key) || null;
     const choices = log ? log.choices : aheadChoices(times, isoOf(new Date()), meal.key);
     const time = mealTime(meal, dayTimes);

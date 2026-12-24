@@ -102,7 +102,7 @@ export function varietySplit(slot, choice = {}, avoid = null) {
     const allowed = g.options.filter(o => !optionAvoided(o, avoid));
     const base = slotChoice(g, choice, avoid).option;
     if (!base || allowed.length < 2 || count < 2) continue;
-    const order = [base, ...allowed.filter(o => o.key !== base.key)];
+    const order = [base, ...allowed.filter(o => !o.variantOf && o.key !== base.key && o.key !== base.variantOf)];
     const split = {};
     for (let i = 0; i < count; i++) {
       const o = order[i % order.length];

@@ -7,6 +7,7 @@ import { addDays } from "./checkinMath.js";
 import { buildDay, composedOf, eatenTotals, effectiveMeal, mealSummary } from "./dayPlan.js";
 import { exerciseHistory, exerciseList } from "./exerciseHistory.js";
 import { formatQty } from "./fiber/planDay.js";
+import { mainOptions, ownComponents } from "./fiber/tidyPlan.js";
 import { formatDay } from "./format.js";
 import { groupTitle } from "./mealChecklist.js";
 import { fold, searchPlan } from "./planSearch.js";
@@ -50,7 +51,7 @@ const mealRows = (content, item, log) => {
   return meal.groups.map(g => {
     const chosen = g.options.find(o => o.key === log?.choices?.[g.key]) || g.options[0];
     const words = o => o.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
-    const others = g.options.filter(o => o !== chosen);
+    const others = mainOptions(g).filter(o => o.key !== (chosen.variantOf || chosen.key));
     return { label: words(chosen), sub: others.length ? `oppure ${others.slice(0, 3).map(words).join(", ")}${others.length > 3 ? ` e altre ${others.length - 3}` : ""}` : "" };
   });
 };
@@ -190,7 +191,7 @@ export function answerExercise(q, ctx) {
 export function findInPlan(content, dayType, { food, meal = null }) {
   const days = [dayType, ...(content?.dayTypes || []).filter(d => d !== dayType)].filter(Boolean);
   const hits = [];
-  for (const d of days) for (const m of d.meals || []) for (const g of m.groups || []) for (const o of g.options || []) for (const c of o.components || []) {
+  for (const d of days) for (const m of d.meals || []) for (const g of m.groups || []) for (const o of g.options || []) for (const c of ownComponents(o)) {
     if (!nameMatches(c.name, food)) continue;
     const single = o.components.length === 1;
     hits.push({ meal: m, group: g, option: o, component: c, grams: swapGrams(c), title: groupTitle(single ? g : { options: [{ components: [c] }] }) });
@@ -200,7 +201,7 @@ export function findInPlan(content, dayType, { food, meal = null }) {
   return list.find(h => h.grams) || list[0] || null;
 }
 // Le alternative già scritte nel piano per quello stesso gruppo («oppure»).
-export const planAlternatives = hit => hit.group.options.filter(o => o !== hit.option)
+export const planAlternatives = hit => mainOptions(hit.group).filter(o => o.key !== (hit.option.variantOf || hit.option.key))
   .map(o => ({ label: o.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + "), sub: "Nel tuo piano" }));
 
 export function foodRows(food, grams) {

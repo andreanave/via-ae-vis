@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, History, RotateCcw, Shuffle, SlidersHorizontal, Sparkles } from "lucide-react";
 import Menu from "../../ui/Menu.jsx";
 import { formatQty } from "../../lib/fiber/planDay.js";
+import { mainOptions } from "../../lib/fiber/tidyPlan.js";
 import { shortDay } from "../../lib/kitchen/planDays.js";
 import { activeDays, habitPicks, moveOne, slotChoice, splitPlan, varietySplit } from "../../lib/kitchen/selection.js";
 import { avoidSummary, optionAvoided } from "../../lib/kitchen/avoid.js";
@@ -129,7 +130,7 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                       )}
                       {choice.count > 0 && (<>
 
-                  {s.meal.groups.filter(g => g.options.length > 1 || slotChoice(g, choice, avoid).blocked).map(g => {
+                  {s.meal.groups.filter(g => mainOptions(g).length > 1 || slotChoice(g, choice, avoid).blocked).map(g => {
                     const c = slotChoice(g, choice, avoid);
                     const grams = c.editable ? Number(c.components[0].qty) : null;
                     const forced = Boolean(choice.allow?.[g.key]);
@@ -147,7 +148,7 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                       <div key={g.key} className="mp-food compact">
                         <label className="mp-select">
                           <select value={c.option.key} onChange={e => setPick(s, g, e.target.value)} aria-label={`Alimento al posto di ${optionLabel(g.options[0])}`}>
-                            {g.options.map(o => {
+                            {g.options.filter(o => !o.variantOf || o.key === c.option.key).map(o => {
                               const bad = optionAvoided(o, avoid);
                               return <option key={o.key} value={o.key} disabled={bad && !forced}>{optionLabel(o)}{bad ? " (da evitare)" : habits?.get(g.key) === o.key ? " (di solito)" : ""}</option>;
                             })}
@@ -166,7 +167,7 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                           const n = key => plan.find(x => x.option.key === key)?.count || 0;
                           // Prima le alternative che stai usando, poi le altre solo se le chiedi:
                           // una fila di "0×" riempiva lo schermo senza dire niente (Nave, 7/12).
-                          const usable = g.options.filter(o => forced || !optionAvoided(o, avoid));
+                          const usable = g.options.filter(o => !o.variantOf || n(o.key) > 0).filter(o => forced || !optionAvoided(o, avoid));
                           const used = usable.filter(o => n(o.key) > 0);
                           const rest = usable.filter(o => !n(o.key));
                           const all = allOpen === `${s.key}:${g.key}`;
@@ -192,7 +193,7 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                   })}
                   {(() => {
                     // Righe senza alternative (verdura, olio...): una riga di riepilogo invece di una riga ciascuna.
-                    const fixed = s.meal.groups.filter(g => g.options.length === 1 && !slotChoice(g, choice, avoid).blocked).map(g => slotChoice(g, choice, avoid));
+                    const fixed = s.meal.groups.filter(g => mainOptions(g).length === 1 && !slotChoice(g, choice, avoid).blocked).map(g => slotChoice(g, choice, avoid));
                     return fixed.length > 0 && <p className="mp-fixed-line">Sempre: {fixed.map(c => `${c.components.map(x => x.name).join(" + ")} ${optionQty({ components: c.components })}`).join(" · ")}</p>;
                   })()}
                                       </>)}
