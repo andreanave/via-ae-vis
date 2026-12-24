@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, BadgeCheck, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, LogOut, Mail, PauseCircle, PlayCircle, Plus, RotateCcw, ShieldOff, Trash2, UserCog } from "lucide-react";
-import { MODULE_LABELS, appUrl, formatDay } from "../../lib/format.js";
+import { MODULE_LABELS, appUrl, callName, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
 import ClaimLink from "./ClaimLink.jsx";
@@ -75,7 +75,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       {form === "suspend" && <SuspendForm call={call} busy={busy} onCancel={() => setForm(null)} onSave={reason => act(() => suspendPerson(person.id, true, reason), "Account sospeso.")} />}
       {form === "email" && <EmailForm key={person.id} call={call} email={person.email} busy={busy} onCancel={() => setForm(null)}
         onSave={mail => act(() => setEmail(person.id, mail), `Ora ${call} entra con ${mail}.`)} />}
-      {form === "claim" && <ClaimLink key={person.id} call={call} name={(person.full_name || "").split(" ")[0]} email={person.email} busy={busy}
+      {form === "claim" && <ClaimLink key={person.id} call={call} name={callName(person.full_name)} email={person.email} busy={busy}
         onClose={() => { setNotice(null); setForm(null); }} onCreate={mail => run(() => createClaim(person.id, mail))} />}
       {form === "merge" && !self && !person.is_master && <MergeAccounts key={person.id} person={person} data={data} twin={twin} busy={busy} onCancel={() => setForm(null)}
         onSave={async (keep, dup) => { const done = mail => `Account uniti: da adesso si entra con ${mail}.`;

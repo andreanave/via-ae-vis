@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { flushOutbox } from "../../lib/outbox.js";
+import { callName } from "../../lib/format.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import BrandMark from "../../ui/BrandMark.jsx";
 
@@ -67,7 +68,7 @@ export default function ClaimPage() {
           </>
         ) : (
           <form onSubmit={submit} noValidate>
-            <h1>{claim.full_name ? `Ciao ${claim.full_name.split(" ")[0]}` : "Attiva il tuo account"}</h1>
+            <h1>{callName(claim.full_name) ? `Ciao ${callName(claim.full_name)}` : "Attiva il tuo account"}</h1>
             <p className="muted">Scegli la tua password. Poi entrerai con <strong>{claim.email}</strong> e ritroverai tutto quello che hai già registrato.</p>
             {error && <div className="notice error" role="alert">{error}</div>}
             <input type="email" name="username" autoComplete="username" value={claim.email} readOnly hidden />

@@ -5,6 +5,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import ThemePicker from "../../ui/ThemePicker.jsx";
 import AccentPicker from "../../ui/studio/AccentPicker.jsx";
 import { useBrand } from "../../lib/brand.jsx";
+import { callName } from "../../lib/format.js";
 import { BRAND } from "../../config/brand.js";
 import { isStandalone, pushState } from "../../lib/push.js";
 import { isPhone, useInstall } from "../../lib/install.js";
@@ -189,7 +190,7 @@ export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled
         )}
         <div className="guide-step" key={key}>
           {guide.kind === "novita" && key === "notifiche" && <p className="guide-lead">Ora scegli tu quali far suonare e quando. Quello che avevi già attivato resta com'era.</p>}
-          {key === "benvenuto" && <Welcome athlete={athlete} modules={modules} brandName={brand?.brand_name || brand?.name || BRAND.name} name={actor.nickname || (actor.fullName || "").split(" ")[0]} />}
+          {key === "benvenuto" && <Welcome athlete={athlete} modules={modules} brandName={brand?.brand_name || brand?.name || BRAND.name} name={callName(actor.fullName, actor.nickname)} />}
           {key === "giornata" && <Daily athlete={athlete} modules={modules} />}
           {key === "installa" && <><p>Si apre a tutto schermo, come le altre app{isPhone() ? ", e può mandarti le notifiche" : ""}. Si fa una volta sola.</p><InstallHelp /></>}
           {key === "notifiche" && <Notifications userId={actor.id} professional={!athlete} master={actor.isMaster} modules={athlete ? modules : null} />}
