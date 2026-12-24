@@ -108,10 +108,11 @@ export default function Conversations() {
         )}
       </Band>
       <div className="hf-cards">
+      <div className={isProfessional ? "convo-quick" : "convo-quick one"}>
       {community && (
         <Link to="/community" className="hf-card tomorrow-card community-entry">
           <span className="hf-head-icon" aria-hidden="true"><UsersRound size={16} strokeWidth={2} /></span>
-          <span className="ios-label"><strong>Community · {community.name}</strong>
+          <span className="ios-label"><strong>Community{isProfessional ? "" : ` · ${community.name}`}</strong>
             <small>{community.level === "staff" ? "Il canale dello studio: pubblica per tutti gli iscritti" : community.level === "poster" ? "Il canale dello studio: pubblica e commenta" : "Il canale dello studio: novità, risultati e commenti"}</small></span>
           {community.unread > 0 && <span className="badge" aria-label={`${community.unread} novità`}>{community.unread}</span>}
           <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
@@ -120,11 +121,12 @@ export default function Conversations() {
       {isProfessional && !actor.isMaster && items?.length > 0 && (
         <Link to="/comunicati" className="hf-card tomorrow-card community-entry">
           <span className="hf-head-icon" aria-hidden="true"><Megaphone size={16} strokeWidth={2} /></span>
-          <span className="ios-label"><strong>Comunicato a tutti</strong>
+          <span className="ios-label"><strong>Comunicato</strong>
             <small>Un messaggio importante nella chat di ogni atleta, o solo di un gruppo</small></span>
           <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
         </Link>
       )}
+      </div>
       {items === null && <p className="muted">Caricamento…</p>}
       {items?.length === 0 && <div className="notice">{isProfessional ? "Nessun atleta collegato." : "Nessun professionista collegato."}</div>}
       {items?.length > 0 && shown.length === 0 && (

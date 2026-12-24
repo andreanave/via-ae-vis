@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Avatar from "../../ui/Avatar.jsx";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, LayoutDashboard, LineChart, MessageCircle, NotebookPen, Salad, MessageSquareText, Send, SlidersHorizontal, Settings2, UsersRound } from "lucide-react";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ChevronLeft, MoreHorizontal, CirclePause, ClipboardList, Dumbbell, FileSpreadsheet, LayoutDashboard, LineChart, MessageCircle, NotebookPen, Salad, Send, SlidersHorizontal, Settings2, UsersRound } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { MODULE_LABELS, initials, nameWithNickname } from "../../lib/format.js";
@@ -11,7 +11,6 @@ import NutritionPanel from "../nutrition/NutritionPanel.jsx";
 import ProgramEditor from "../training/ProgramEditor.jsx";
 import CoachCharts from "../progress/CoachCharts.jsx";
 import GroupVolume from "./GroupVolume.jsx";
-import ToAnswer from "./ToAnswer.jsx";
 import Chat from "../messages/Chat.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import Menu from "../../ui/Menu.jsx";
@@ -53,6 +52,7 @@ const ALIASES = { checkin: "report", andamento: "report", alimentazione: "nutriz
 export default function AthleteCard() {
   const { id } = useParams();
   const actor = useActor();
+  const navigate = useNavigate();
   const [athlete, setAthlete] = useState(undefined);
   const [link, setLink] = useState(null);
   const [note, setNote] = useState("");
@@ -152,6 +152,8 @@ export default function AthleteCard() {
   // Cambiando sezione con una scheda o un modulo non salvati, prima l'avviso (Nave 13/12).
   const open = async key => {
     if (!(await confirmLeave())) return;
+    // Sul telefono la chat è una schermata a sé, a tutta altezza (Nave 24/12); «Indietro» riporta qui.
+    if (key === "chat" && size === "phone") { navigate(`/messaggi/${link.id}`); return; }
     setParams(key === "panoramica" ? {} : { sezione: key }, { replace: true });
     window.scrollTo?.({ top: 0, behavior: "smooth" });
   };
@@ -264,22 +266,12 @@ export default function AthleteCard() {
       {current === "nutrizione" && <NutritionPanel athleteId={id} actorId={actor.id} readOnly={readOnly} />}
 
       {current === "chat" && (
-        <div className="coach-chat single">
-          <div className="coach-chat-side">
-          <button type="button" className="hf-card tomorrow-card" onClick={() => setSheet("answer")}>
-            <span className="hf-head-icon" aria-hidden="true"><MessageSquareText size={16} strokeWidth={2} /></span>
-            <span className="ios-label"><strong>Note su pasti ed esercizi</strong><small>Le note dell'atleta da leggere e a cui rispondere</small></span>
-            <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
-          </button>
-          {size === "desk" && <AthleteAside linkId={link.id} professionalId={actor.id} readOnly={readOnly} inCard />}
+        size === "phone" ? <Navigate to={`/messaggi/${link.id}`} replace /> : (
+          <div className={`coach-chat single${size === "desk" ? "" : " no-side"}`}>
+            {size === "desk" && <div className="coach-chat-side"><AthleteAside linkId={link.id} professionalId={actor.id} readOnly={readOnly} inCard /></div>}
+            <Chat linkId={link.id} embedded />
           </div>
-          <Chat linkId={link.id} embedded />
-        </div>
-      )}
-      {current === "chat" && (
-        <Sheet open={sheet === "answer"} onClose={() => setSheet(null)} title="Note su pasti ed esercizi" wide>
-          <ToAnswer athleteId={id} professionalId={actor.id} chatLinkId={link.id} readOnly={readOnly} />
-        </Sheet>
+        )
       )}
 
       <Sheet open={sheet === "ask"} onClose={() => setSheet(null)} title="Cosa chiedere nei report" wide>

@@ -46,9 +46,9 @@
 .cv-typing { font-size: 0.82rem; margin-left: auto; }
 
 .chat-bar { display: flex; align-items: center; gap: 0.5rem; }
-.chat-page > .chat-bar { justify-content: center; }
-.chat-embedded > .chat-bar .chat-head-btn { margin-left: auto; margin-right: -0.5rem; }
-.chat-embedded > .chat-bar .cv-typing + .chat-head-btn { margin-left: 0; }
+.chat-page .chat-bar { justify-content: center; }
+.chat-embedded .chat-bar .chat-head-btn { margin-left: auto; margin-right: -0.5rem; }
+.chat-embedded .chat-bar .cv-typing + .chat-head-btn { margin-left: 0; }
 .cv-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--cv-soft); }
 .cv-tabs button { min-height: 42px; min-width: 104px; padding: 0 1rem; border: 0; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; background: none; color: var(--text-2); font: inherit; font-size: 0.9rem; font-weight: 550; cursor: pointer; }
 .cv-tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
@@ -78,7 +78,7 @@
 .cv-empty { margin: auto; max-width: 34ch; padding: 2rem 1rem; text-align: center; color: var(--text-2); }
 .cv-empty strong { display: block; margin-bottom: 0.3rem; color: var(--text); font-size: 1.05rem; }
 .cv-empty p { margin: 0; line-height: 1.45; }
-.chat-day { position: sticky; top: 0.35rem; z-index: 2; align-self: center; margin: 0.9rem auto 0.6rem; padding: 0.25rem 0.7rem; border-radius: 999px; background: color-mix(in srgb, var(--bg) 94%, var(--text)); color: var(--text-2); font-size: 0.76rem; font-weight: 550; }
+.chat-day { position: sticky; top: 0.75rem; z-index: 2; align-self: center; margin: 0.9rem auto 0.6rem; padding: 0.25rem 0.7rem; border-radius: 999px; background: color-mix(in srgb, var(--bg) 94%, var(--text)); color: var(--text-2); font-size: 0.76rem; font-weight: 550; }
 .cv-new { align-self: stretch; display: flex; align-items: center; gap: 0.75rem; margin: 0.6rem 0; color: var(--cv-ink); font-size: 0.78rem; font-weight: 600; }
 .cv-new::before, .cv-new::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--cv-ink) 35%, transparent); }
 .cv-older { align-self: center; min-height: 44px; padding: 0 1rem; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 0.85rem; cursor: pointer; }
@@ -338,20 +338,93 @@
 .chat-page.chat-v3 > .cv-stage { flex: 1 1 auto; }
 .chat-page.chat-v3 .cv-stage > .chat-log, .chat-embedded .cv-stage > .chat-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .chat-log > :first-child { margin-top: auto; } /* pochi messaggi: restano in basso, vicino alla casella */
+.chat-top { display: grid; gap: 0.5rem; }
+/* I messaggi sfumano sotto la testata invece di sembrare tagliati a metà (Nave 24/12). */
+.cv-stage > .chat-log { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 0.8rem); mask-image: linear-gradient(to bottom, transparent, #000 0.8rem); }
 @media (max-width: 899px) {
-  .content.with-tabs:has(> .route > .chat-page) { padding-top: calc(0.5rem + env(safe-area-inset-top)); }
-  .chat-page.chat-v3 { height: calc(100dvh - 0.5rem - env(safe-area-inset-top) - 5.6rem - env(safe-area-inset-bottom)); gap: 0.5rem; }
+  /* Tutto lo schermo alla conversazione: testata a tinta piena come le altre schermate, messaggi, casella. */
+  .content.content:has(> .route > .chat-page) { padding: 0; }
+  .content.with-tabs.with-tabs:has(> .route > .chat-page) { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
+  .chat-page.chat-v3 { max-width: none; box-sizing: border-box; height: calc(100dvh - env(safe-area-inset-bottom)); padding-bottom: 0.35rem; gap: 0.5rem; }
+  .with-tabs .chat-page.chat-v3 { height: calc(100dvh - 5.6rem - env(safe-area-inset-bottom)); padding-bottom: 0; }
+  .chat-page.chat-v3 > * { margin-left: 1rem; margin-right: 1rem; }
   .chat-page.chat-v3 > :not(.cv-stage, .posts) { flex: none; }
+  .chat-page.chat-v3 > .chat-top { margin: 0; padding: calc(0.35rem + env(safe-area-inset-top)) 1rem 0.85rem; border-radius: 0 0 24px 24px; background: var(--band); color: var(--on-accent); }
+  :root[data-theme="dark"] .chat-page.chat-v3 > .chat-top { color: #f6f5f1; }
+  .chat-page .chat-head.chat-head-v4 { min-height: 52px; padding: 0; border: 0; }
+  .chat-page :is(.chat-head-btn, .chat-head-btn.on, .chat-head-name, .chat-head-name small, .chat-head-name small.typing) { color: inherit; }
+  .chat-page .chat-head-name small { opacity: 0.8; }
+  .chat-page .chat-head-avatar { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
+  .chat-page .cv-tabs { width: 100%; background: color-mix(in srgb, currentColor 13%, transparent); }
+  .chat-page .cv-tabs button { flex: 1 1 auto; min-width: 0; white-space: nowrap; min-height: 44px; padding: 0 0.4rem; color: inherit; }
+  .chat-page .cv-tabs button .num:not(.cv-tab-n) { color: inherit; opacity: 0.75; }
+  .chat-page .cv-tabs button .dot-new { background: currentColor; }
+  .chat-page .cv-tabs button[aria-selected="true"], :root[data-theme="dark"] .chat-page .cv-tabs button[aria-selected="true"] { background: var(--on-band-pill, #fff); color: #1a1a18; }
+  .chat-page .cv-tabs button .cv-tab-n { background: #fff; color: #1a1a18; }
+  .chat-page .cv-tabs button[aria-selected="true"] .cv-tab-n { background: var(--band); color: #fff; }
+  .shell.pro .mobile-bar:has(~ .content > .route > .chat-page) { display: none; }
+  /* Mentre si scrive contano i messaggi: via le linguette, la testata resta. */
+  .kb-open .chat-page .chat-bar { display: none; }
+  .kb-open.kb-sized .chat-page.chat-v3 { padding: 0 0 0.35rem; }
+}
+/* Tablet in verticale: la chat è una colonna accanto all'elenco, quindi niente fascia piena. */
+@media (min-width: 700px) and (max-width: 899px) {
+  .messenger .chat-page.chat-v3 { height: 100%; }
+  .messenger .chat-page.chat-v3.chat-v3 > * { margin-left: 0; margin-right: 0; }
+  .messenger .chat-page.chat-v3.chat-v3 > .chat-top { padding: 0; border-radius: 0; background: none; color: var(--text); }
+  .messenger .chat-page .cv-tabs button .cv-tab-n { background: var(--cv-mine); color: var(--cv-on-mine); }
 }
 @media (min-width: 900px) {
   .cv-bub { max-width: min(68%, 560px); }
   .cv-bub.voice-b { width: 340px; }
   .chat-log { padding-right: 0.6rem; padding-left: 0.25rem; }
 }
-.chat-embedded { height: clamp(460px, calc(100dvh - 280px), 780px); box-sizing: border-box; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem 1rem 0.6rem; border-radius: 20px; background: var(--bg); box-shadow: 0 0 0 1px var(--cv-line); }
+/* Nella scheda, da tablet e computer: la conversazione arriva in fondo alla finestra. */
+.chat-embedded { height: max(460px, calc(100dvh - 9.5rem)); box-sizing: border-box; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem 1rem 0.6rem; border-radius: 20px; background: var(--bg); box-shadow: 0 0 0 1px var(--cv-line); }
 .chat-embedded > .cv-stage { flex: 1 1 auto; }
 .chat-embedded > .posts { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-left: 1px; padding-right: 1px; }
-.chat-embedded > :not(.cv-stage, .posts) { flex: none; }
+.chat-embedded > :not(.cv-stage, .posts, .cv-notes) { flex: none; }
 
 /* Il campo sta dentro la sua casella: niente fondo, bordo o anello propri (campi-0612.css li mette a ogni textarea) */
 .cc-box textarea, .pc-write textarea { background: none !important; border: 0 !important; box-shadow: none !important; outline: none !important; }
+
+button.chat-head-who { border: 0; padding: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.chat-head-name small svg { vertical-align: -2px; margin-left: 2px; }
+.cv-tab-n { min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; display: inline-grid; place-items: center; background: var(--cv-mine); color: var(--cv-on-mine); font-weight: 700; }
+.cv-tabs .cv-tab-n.num { font-size: 0.72rem; color: var(--cv-on-mine); }
+.cc-saved { flex: none; width: 44px; height: 44px; margin-right: -0.75rem; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--text-2); cursor: pointer; }
+
+/* Note dell'atleta su pasti, serie e sedute */
+.cv-notes { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1px 1px 1rem; }
+.cv-notes[hidden] { display: none; }
+.chat-page.chat-v3 > .cv-notes.cv-notes, .chat-embedded > .cv-notes { flex: 1 1 0; }
+.ta-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.ta-item { display: grid; gap: 0.55rem; padding: 0.5rem 1rem 1rem; border-radius: 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--cv-line); }
+.ta-head { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; color: inherit; text-decoration: none; }
+.ta-head svg { flex: none; color: var(--cv-ink); }
+.ta-head strong { flex: 1; min-width: 0; font-size: 0.92rem; font-weight: 600; line-height: 1.3; }
+.ta-head small { flex: none; color: var(--text-2); font-size: 0.8rem; }
+.ta-body { margin: 0; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ta-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ta-actions.end { justify-content: flex-end; }
+.ta-actions .btn.sm { width: auto; min-height: 48px; padding: 0 1rem; display: inline-flex; align-items: center; gap: 0.4rem; }
+.ta-form { display: grid; gap: 0.5rem; }
+.ta-form .saved-replies-btn { justify-self: start; }
+.ta-form .error { margin: 0; }
+
+/* Dati e scheda dell'atleta, dal nome in cima alla chat */
+.as-places { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 0.5rem; margin-bottom: 1.25rem; }
+.as-places a { min-height: 72px; padding: 0.6rem 0.4rem; display: grid; justify-items: center; align-content: center; gap: 0.35rem; border-radius: 16px; background: var(--cv-soft); color: var(--text); text-decoration: none; font-size: 0.85rem; font-weight: 550; text-align: center; }
+.as-places svg { color: var(--cv-ink); }
+.sheet .athlete-aside { position: static; max-height: none; padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* Elenco del coach sul telefono: due tasti in una riga, così gli atleti si vedono subito. */
+.convo-quick { display: contents; }
+@media (max-width: 899px) {
+  .convo-quick:not(.one) { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.65rem; }
+  .convo-quick:not(.one):empty { display: none; }
+  .convo-quick:not(.one) .community-entry.community-entry { margin: 0; min-height: 56px; padding: 0.5rem 0.9rem; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.6rem; }
+  .convo-quick:not(.one) .community-entry :is(small, .ios-chevron) { display: none; }
+}
+@media (min-width: 700px) and (max-width: 1199px) { .chat-embedded { height: max(460px, calc(100dvh - 17.5rem)); } }
+@media (min-width: 700px) { .shell.pro .coach-chat.single.no-side { grid-template-columns: minmax(0, 1fr) !important; } }

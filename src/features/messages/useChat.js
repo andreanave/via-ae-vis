@@ -150,7 +150,7 @@ export default function useChat(linkId, actor) {
     (async () => {
       const [l, r] = await Promise.all([
         supabase.from("care_links")
-          .select("id, status, athlete_id, professional_id, athlete:profiles!care_links_athlete_id_fkey(id, full_name, nickname), professional:profiles!care_links_professional_id_fkey(id, full_name)")
+          .select("id, status, athlete_id, professional_id, modules, athlete:profiles!care_links_athlete_id_fkey(id, full_name, nickname), professional:profiles!care_links_professional_id_fkey(id, full_name)")
           .eq("id", linkId).maybeSingle(),
         supabase.from("message_reactions").select("message_id, profile_id, emoji").eq("care_link_id", linkId),
         refresh(true).catch(() => active && setError("Non riesco a caricare i messaggi. Controlla la connessione.")),
