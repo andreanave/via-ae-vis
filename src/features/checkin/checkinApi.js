@@ -1,11 +1,22 @@
 import { dropQueued, enqueue, isNetworkError } from "../../lib/outbox.js";
 import { supabase } from "../../lib/supabase.js";
-import { normalizeConfig } from "../../lib/checkinFields.js";
+import { normalizeConfig, shortConfig } from "../../lib/checkinFields.js";
 import { addDays, dueWeekEnd, weekEndFor, withWorkouts } from "../../lib/checkinMath.js";
 
 export const loadSettings = async athleteId => {
-  const { data } = await supabase.from("checkin_settings").select("config, updated_at").eq("athlete_id", athleteId).maybeSingle();
-  return data ? normalizeConfig(data.config) : null;
+  const [{ data }, nutritionOnly] = await Promise.all([
+    supabase.from("checkin_settings").select("config, updated_at").eq("athlete_id", athleteId).maybeSingle(),
+    loadNutritionOnly(athleteId),
+  ]);
+  if (!data) return null;
+  const config = normalizeConfig(data.config);
+  return nutritionOnly ? shortConfig(config) : config;
+};
+
+// Seguito solo per l'alimentazione, senza nessuno per l'allenamento. Lo dice il database: un coach vede solo il
+// proprio collegamento e non saprebbe se un altro segue l'allenamento.
+export const loadNutritionOnly = async athleteId => {
+  try { return (await supabase.rpc("nutrition_only", { athlete: athleteId })).data === true; } catch { return false; }
 };
 
 // Righe dei giorni, con le sedute fatte contate in "workouts_done" (solo in lettura).

@@ -125,8 +125,9 @@ function MealCard({ meal: planned, content, time, to, log, done, next, compact, 
             return [
               <li key={g.key}><span>{optionLabel(chosen)}</span><span className="qty">{optionQty(chosen)}</span></li>,
               // Alternative già nel piano in una riga sola: la lista resta quella degli alimenti da mangiare (24/12).
-              ...(others.length ? [<li key={`${g.key}-or`} className="plan-or">oppure {others.map((o, i) => (
-                <span key={o.key}>{i > 0 ? ", " : ""}{optionLabel(o).replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase())} <span className="num">{optionQty(o)}</span></span>))}</li>] : []),
+              // Al massimo tre: con dieci alternative diventava un muro di testo. Le altre sono nella pagina del pasto.
+              ...(others.length ? [<li key={`${g.key}-or`} className="plan-or">oppure {others.slice(0, others.length > 4 ? 3 : 4).map((o, i) => (
+                <span key={o.key}>{i > 0 ? ", " : ""}{optionLabel(o).replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase())} <span className="num">{optionQty(o)}</span></span>))}{others.length > 4 && <span className="plan-or-more"> e altre {others.length - 3}</span>}</li>] : []),
             ];
           })}
         </ul>

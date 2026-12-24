@@ -5,7 +5,7 @@
 // I dati restano nelle righe di daily_entries (mattino/sera), così medie, settimanale e coach non cambiano:
 // ogni voce si salva nella riga del momento in cui il coach l'ha messa.
 import { FIELD_BY_KEY, askedOn, bristolList, formatClock, formatDuration } from "./checkinFields.js";
-import { dailyKeys } from "./reportWeek.js";
+import { dailyKeys, hasAnswer } from "./reportWeek.js";
 
 export const isMulti = field => field?.type === "text";
 
@@ -17,7 +17,7 @@ export const isMulti = field => field?.type === "text";
 export const dayFields = (config, day = {}) => {
   const keys = dailyKeys(config);
   const rows = day.rows || [];
-  return keys
+  const asked = keys
     .filter(key => !(key === "bowel_frequency" && keys.includes("bristol")))
     .filter(key => askedOn(FIELD_BY_KEY[key], day.training) || rows.some(r => present(r.values?.[key]?.v) || isSkipped(r.values?.[key])))
     .map(key => {
@@ -31,10 +31,16 @@ export const dayFields = (config, day = {}) => {
         // Le voci a parole (note, attività non sportiva, disturbi) sono facoltative (revisione 6/12):
         // vuote non lasciano il check-in incompleto e non tornano tra le cose da fare. Se però il coach le ha
         // rese obbligatorie contano come le altre, come già fanno i promemoria.
-        optional: isMulti(FIELD_BY_KEY[key]) && !required,
+        // Nel check-in breve anche le evacuazioni si segnano solo quando capita.
+        optional: (isMulti(FIELD_BY_KEY[key]) || (Boolean(config?.short) && key === "bristol")) && !required,
       };
     });
+  // Voci aggiunte a mano dall'atleta (chi è seguito solo per l'alimentazione): compaiono nel giorno in cui le ha compilate.
+  return [...asked, ...extraFields(config).filter(f => rows.some(r => hasAnswer(r.values?.[f.key])))];
 };
+
+export const extraFields = config => (config?.extras || [])
+  .map(x => ({ ...x, field: FIELD_BY_KEY[x.key], required: false, optional: true, extra: true }));
 
 // Voci del flusso di un momento (Mattino o Fine giornata), comprese le facoltative, nell'ordine dell'elenco.
 export const flowKeys = (fields, moment) => fields.filter(f => f.moment === moment).map(f => f.key);

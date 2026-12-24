@@ -189,3 +189,11 @@
 /* Con i nomi sotto le icone la barra deve coprire di più: prima il testo della pagina si leggeva dietro. */
 .shell .tabbar { background: color-mix(in srgb, var(--surface) 93%, transparent); }
 @media (max-width: 899px) { .shell.athlete .hf-band .plan-when { margin-top: 0.35rem; } }
+
+/* Chi è seguito solo per l'alimentazione: voci da aggiungere a mano e griglie con un numero dispari di riquadri. */
+.ck-extra { margin-top: 0.9rem; }
+.ck-extra-hint { margin: 0 0 0.75rem; }
+.ck-extra-group + .ck-extra-group { margin-top: 1.1rem; }
+.ck-extra-group .ios-header { margin: 0 0 0.4rem 0.25rem; }
+.plan-or .num, .plan-or-more { white-space: nowrap; }
+@media (max-width: 699px) { .dash-kpis > :last-child:nth-child(odd), .pv .stat-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }

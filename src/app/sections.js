@@ -12,7 +12,7 @@ export const ATHLETE_SECTIONS = [
   ] },
   { tab: "/dashboard", label: "Dashboard", icon: DashboardIcon, pages: [
     { to: "/dashboard", label: "Dashboard", icon: DashboardIcon },
-    { to: "/andamento", label: "Andamento", hint: "Peso, sonno, passi e carichi nel tempo", icon: ChartLine },
+    { to: "/andamento", label: "Andamento", hint: "Come cambiano i tuoi dati nel tempo", icon: ChartLine },
     // Riordino 12/12: i numeri stanno tutti nella Dashboard.
     { to: "/settimana", label: "Valori della settimana", hint: "Medie e totali dei sette giorni", icon: CalendarRange },
     { to: "/anno", label: "Il tuo anno", hint: "Il riepilogo da sfogliare e condividere", icon: PartyPopper },

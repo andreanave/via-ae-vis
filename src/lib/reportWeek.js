@@ -6,10 +6,14 @@ import { aggregateField, choiceCounts, choiceText, dailyValue, groupEntries, wee
 export const dailyKeys = config => [...new Set([...(config?.morning || []), ...(config?.evening || [])])]
   .filter(k => FIELD_BY_KEY[k]);
 
+export const hasAnswer = cell => !(cell?.v === null || cell?.v === undefined || cell.v === "" || (Array.isArray(cell.v) && !cell.v.length));
+
 export function weekTable(config, entries, weekEnd) {
   const days = weekDays(weekEnd);
   const byDay = groupEntries(entries);
-  const rows = dailyKeys(config).map(key => {
+  // In fondo, le voci che l'atleta ha aggiunto a mano in questa settimana.
+  const extra = (config?.extras || []).map(x => x.key).filter(k => days.some(d => hasAnswer(dailyValue(byDay[d], k))));
+  const rows = [...dailyKeys(config), ...extra].map(key => {
     const field = FIELD_BY_KEY[key];
     const values = days.map(d => dailyValue(byDay[d], key)?.v ?? null);
     const agg = aggregateField(key, days, byDay);

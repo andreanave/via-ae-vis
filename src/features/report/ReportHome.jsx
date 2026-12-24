@@ -8,7 +8,7 @@ import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { GROUP_LABELS } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { weekTable } from "../../lib/reportWeek.js";
-import { MOMENT_TITLES, addNote, isSkipped, skipValue, flowKeys, cellOf, dayFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, replaceNote, setValue, shortValue } from "../../lib/dayReport.js";
+import { MOMENT_TITLES, addNote, isSkipped, skipValue, flowKeys, cellOf, dayFields, extraFields, dayProgress, isMulti, nextRowValues, notesOf, nowHm, removeNote, replaceNote, setValue, shortValue } from "../../lib/dayReport.js";
 import { trainingOn } from "../../lib/trainingRotation.js";
 import { loadDueWeekly, loadEntries, loadSettings, saveEntry } from "../checkin/checkinApi.js";
 import FieldInput, { parseNumber } from "../checkin/FieldInput.jsx";
@@ -270,7 +270,10 @@ export default function ReportHome() {
     return { v, when: row.day === addDays(day, -1) ? (day === today ? "Ieri" : "Il giorno prima") : formatDay(row.day).replace(/^./, c => c.toUpperCase()) };
   };
   const days = week ? week.days.map(d => ({ d, ...dayProgress(data.config, rowsOf(d), null, trainingDay(d)) })) : [];
-  const openItem = fields.find(f => f.key === openKey) || null;
+  // Voci che il coach non chiede ma l'atleta può segnare quando vuole (solo alimentazione, Nave 24/12).
+  const extras = weekReady ? extraFields(data.config).filter(x => !fields.some(f => f.key === x.key)) : [];
+  const [adding, setAdding] = useState(false);
+  const openItem = fields.find(f => f.key === openKey) || extras.find(f => f.key === openKey) || null;
   const emptyOf = f => !shortValue(f.field, cellOf(rowsOf(day), f.key, f.moment));
   // Nel flusso ci sono anche le voci facoltative (note), nel loro ordine: si vedono man mano e si possono saltare.
   const startFlow = (moment, from = null) => {
@@ -463,7 +466,7 @@ export default function ReportHome() {
                     <span className="ck-moment-icon" aria-hidden="true"><Icon size={20} strokeWidth={1.75} /></span>
                     <span className="ck-moment-title">
                       <strong>{MOMENT_TITLES[moment]}</strong>
-                      <small>{finished === moment && mp.answered ? "Fatto, grazie!" : mp.done ? "Tutto compilato" : mp.total ? `${mp.answered} di ${mp.total} voci` : "Solo voci facoltative"}{moment === "evening" && !mp.done ? " · anche prima di dormire" : ""}</small>
+                      <small>{finished === moment && mp.answered ? "Fatto, grazie!" : mp.done ? "Tutto compilato" : mp.total ? `${mp.answered} di ${mp.total} ${mp.total === 1 ? "voce" : "voci"}` : "Solo voci facoltative"}{moment === "evening" && !mp.done ? " · anche prima di dormire" : ""}</small>
                     </span>
                     <span className="ck-moment-ring num" style={{ "--p": `${mp.total ? (mp.answered / mp.total) * 100 : 100}%` }} aria-hidden="true">
                       {mp.done ? <Check size={16} strokeWidth={3} /> : mp.total - mp.answered}
@@ -498,6 +501,10 @@ export default function ReportHome() {
                 </section>
               );
             })}
+            {extras.length > 0 && !readOnly && (
+              <button type="button" className="btn secondary block ck-extra" onClick={() => setAdding(true)}>
+                <Plus size={18} strokeWidth={2} aria-hidden="true" />Aggiungi un'altra voce</button>
+            )}
           </section>
         )}
 
@@ -525,7 +532,7 @@ export default function ReportHome() {
               <li>
                 <button type="button" className="ios-row" onClick={() => setChanging(true)}>
                   <ArrowLeftRight size={18} strokeWidth={1.75} aria-hidden="true" />
-                  <span className="day-field-label">Cambia giornata<small>Allenamento e nutrizione di oggi, con il motivo</small></span>
+                  <span className="day-field-label">Cambia giornata<small>{athleteDay.training?.program ? "Allenamento e nutrizione" : "Nutrizione"} di oggi, con il motivo</small></span>
                   <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                 </button>
               </li>
@@ -544,6 +551,20 @@ export default function ReportHome() {
       <ChangeDaySheet open={changing} onClose={() => setChanging(false)} athleteId={actor.id} content={athleteDay.plan?.content || null}
         weekdays={athleteDay.training?.program?.training_weekdays || []} overrides={athleteDay.training?.overrides || []} onChanged={athleteDay.reload} />
 
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Aggiungi un'altra voce">
+        <p className="muted ck-extra-hint">Sono facoltative: segna quello che vuoi, quando vuoi. Il coach le vede nel report.</p>
+        {[...new Set(extras.map(x => x.field.group))].map(g => (
+          <div key={g} className="ck-extra-group">
+            <h3 className="ios-header">{GROUP_LABELS[g]}</h3>
+            <ul className="ios-group">
+              {extras.filter(x => x.field.group === g).map(x => (
+                <li key={x.key}><button type="button" className="ios-row" onClick={() => { setAdding(false); setFlow(null); setOpenKey(x.key); }}>
+                  <span className="ios-label">{splitLabel(x.field.label)[0]}</span><Plus size={18} strokeWidth={2} aria-hidden="true" /></button></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </Sheet>
       {openItem && (
         <FieldSheet item={openItem} last={lastOf(openItem)} current={cellOf(dayRows, openItem.key, openItem.moment)} readOnly={readOnly}
           onSave={(c, close) => save(openItem, c, close)} onClose={closeSheet}

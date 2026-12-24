@@ -235,7 +235,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
             {numericKeys.flatMap((key, i) => {
               const f = FIELD_BY_KEY[key];
               const firstOld = oldKeys.includes(key) && !oldKeys.includes(numericKeys[i - 1]);
-              return [firstOld && <tr key="old" className="rn-sep"><th scope="rowgroup" colSpan={weekEnds.length + 1}>Non più chieste</th></tr>, (
+              return [firstOld && <tr key="old" className="rn-sep"><th scope="rowgroup" colSpan={weekEnds.length + 1}>{config.extras ? "Aggiunte dall'atleta o non più chieste" : "Non più chieste"}</th></tr>, (
                 <tr key={key}>
                   <th scope="row">{f.label}{f.unit && f.format !== "duration" ? ` (${f.unit})` : ""}</th>
                   {weekEnds.map(end => {

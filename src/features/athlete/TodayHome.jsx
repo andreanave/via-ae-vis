@@ -124,8 +124,8 @@ export default function TodayHome() {
   const yEve = a.checkin?.yesterdayEvening;
   const todo = [
     yEve?.enabled && !yEve.done && { key: "ye", done: false, title: "Fine giornata di ieri", detail: `Non completata · ${yEve.answered}/${yEve.total}`, to: `/report?flusso=sera&giorno=${yEve.day}`, late: true },
-    morning?.enabled && { key: "m", done: morning.done, title: "Mattino", detail: morning.done ? morningSummary : `Peso, sonno · ${morning.answered}/${morning.total}`, to: morning.done ? "/report" : "/report?flusso=mattino" },
-    evening?.enabled && { key: "e", done: evening.done, title: "Fine giornata", detail: evening.done ? "Fatto" : `Passi, stress, stanchezza, fame · ${evening.answered}/${evening.total}`, to: evening.done ? "/report" : "/report?flusso=sera" },
+    morning?.enabled && { key: "m", done: morning.done, title: "Mattino", detail: morning.done ? morningSummary : `${a.config?.short ? "Peso" : "Peso, sonno"} · ${morning.answered}/${morning.total}`, to: morning.done ? "/report" : "/report?flusso=mattino" },
+    evening?.enabled && { key: "e", done: evening.done, title: "Fine giornata", detail: evening.done ? "Fatto" : `${a.config?.short ? "Fame, aderenza" : "Passi, stress, stanchezza, fame"} · ${evening.answered}/${evening.total}`, to: evening.done ? "/report" : "/report?flusso=sera" },
     weekly?.enabled && { key: "w", done: weekly.done, title: "Check settimanale",
       detail: weekly.done ? "Inviato al coach" : `${weekly.late ? `Settimana fino a ${weekdayName(weekly.end)} · ` : ""}${weekly.draft ? "bozza iniziata, da inviare" : "le medie sono pronte: controlla e invia"}`.replace(/^./, c => c.toUpperCase()),
       to: weekly.end ? `/settimanale?settimana=${weekly.end}` : "/settimanale" },
@@ -331,7 +331,7 @@ export default function TodayHome() {
             </li>
           </ul>
         </nav>
-        <Link to="/chiedi" className="ask-entry"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /><span>Chiedi di dieta, allenamento, dati…</span></Link>
+        <Link to="/chiedi" className="ask-entry"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /><span>{a.training?.program ? "Chiedi di dieta, allenamento, dati…" : "Chiedi di dieta, peso, dati…"}</span></Link>
         <AiConsentCard />
       </div>
 

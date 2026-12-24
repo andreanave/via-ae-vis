@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookmarkPlus, ChevronRight, History, Layers, Plus, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import { CHECKIN_FIELDS, CUSTOM_KINDS, DAY_KINDS, DEFAULT_CONFIG, FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS, MOMENT_TO, WEEKDAYS, normalizeConfig } from "../../lib/checkinFields.js";
+import { CHECKIN_FIELDS, CUSTOM_KINDS, DAY_KINDS, DEFAULT_CONFIG, FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS, MOMENT_TO, SHORT_DEFAULT, WEEKDAYS, normalizeConfig, shortConfig } from "../../lib/checkinFields.js";
 import { addFromLibrary, applyConfig, archiveQuestion, isAutomatic, isRequired, keysOf, moveIn, placeIn, questionLibrary, resetOverride, restoreQuestion, saveOverride, saveQuestion, setRequired } from "../../lib/checkinEdit.js";
 import { formatDay } from "../../lib/format.js";
 import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
 import { loadMyStudio } from "../practice/practiceApi.js";
 import Sheet from "../../ui/Sheet.jsx";
+import { loadNutritionOnly } from "./checkinApi.js";
 import { BaseFieldForm, QuestionForm } from "./QuestionForms.jsx";
 import CheckinVersions from "./CheckinVersions.jsx";
 
@@ -25,6 +26,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
   const [note, setNote] = useState("");
   const [adding, setAdding] = useState(null); // momento in cui si aggiunge una voce
   const [editing, setEditing] = useState(null); // { key?, moment? }: voce aperta; senza key = domanda nuova
+  const [nutritionOnly, setNutritionOnly] = useState(false);
   const [panel, setPanel] = useState(null); // "templates" | "history"
   const [others, setOthers] = useState([]); // configurazioni degli altri atleti seguiti
   const [templates, setTemplates] = useState([]);
@@ -36,10 +38,16 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
 
   useEffect(() => {
     let active = true;
-    supabase.from("checkin_settings").select("config").eq("athlete_id", athleteId).maybeSingle().then(({ data, error: err }) => {
+    Promise.all([
+      supabase.from("checkin_settings").select("config").eq("athlete_id", athleteId).maybeSingle(),
+      loadNutritionOnly(athleteId),
+    ]).then(([{ data, error: err }, only]) => {
       if (!active) return;
       if (err) { setError("Non riesco a leggere le domande di questo atleta. Chiudi e riprova."); return; }
-      const next = normalizeConfig(data?.config || DEFAULT_CONFIG);
+      // Solo alimentazione: si parte dal check-in breve che l'atleta vede davvero; quello che il coach salva vale com'è.
+      const base = normalizeConfig(data?.config || (only ? SHORT_DEFAULT : DEFAULT_CONFIG));
+      const next = only ? normalizeConfig(shortConfig(base)) : base;
+      setNutritionOnly(only);
       setSaved(data ? next : null);
       setConfig(next);
     });
@@ -84,7 +92,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
 
   const save = async () => {
     setState("saving"); setError("");
-    const row = { athlete_id: athleteId, config, updated_by: user.id, updated_at: new Date().toISOString() };
+    const row = { athlete_id: athleteId, config: nutritionOnly ? { ...config, chosen: true } : config, updated_by: user.id, updated_at: new Date().toISOString() };
     const { error: err } = saved
       ? await supabase.from("checkin_settings").update(row).eq("athlete_id", athleteId)
       : await supabase.from("checkin_settings").insert(row);
@@ -105,6 +113,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
     <div className="settings checkin-builder">
       {error && <div className="notice error" role="alert">{error}</div>}
       {!saved && <div className="notice">Check-in non ancora attivo per questo atleta. Ti propongo una configurazione di partenza: modificala e salva.</div>}
+      {nutritionOnly && <div className="notice">Segui solo l'alimentazione: il check-in parte breve. Le altre voci classiche l'atleta le aggiunge a mano quando vuole; se le vuoi chiedere tu, aggiungile qui.</div>}
       <p className="muted hint" style={{ margin: 0 }}>Tocca una voce per cambiarne nome, risposta o giorni. Le risposte già date dall'atleta restano sempre, anche delle voci che togli.</p>
 
       <div className="cb-bar">
