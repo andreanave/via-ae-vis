@@ -13,6 +13,7 @@
 
 /* ================================================================ Elenco delle chat */
 .convos .convo > .cl.cl { display: flex; align-items: center; gap: 0.85rem; min-height: 76px; padding: 0.6rem 0; text-decoration: none; color: inherit; }
+.messenger .convos .convo > .cl.cl { min-height: 68px; padding: 0.55rem 0.7rem; }
 .cl-main { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
 .cl-top, .cl-sub { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; }
 .cl-sub { align-items: center; }
@@ -73,11 +74,11 @@
 
 /* ================================================================ Messaggi */
 .cv-stage { position: relative; min-height: 0; display: flex; flex-direction: column; }
-.chat-log { position: relative; display: flex; flex-direction: column; padding: 0.25rem 0 0.75rem; overflow-x: clip; }
+.chat-log { position: relative; display: flex; flex-direction: column; padding: 0.25rem 1px 0.75rem; overflow-x: clip; overflow-anchor: none; }
 .cv-empty { margin: auto; max-width: 34ch; padding: 2rem 1rem; text-align: center; color: var(--text-2); }
 .cv-empty strong { display: block; margin-bottom: 0.3rem; color: var(--text); font-size: 1.05rem; }
 .cv-empty p { margin: 0; line-height: 1.45; }
-.chat-day { position: sticky; top: 0.35rem; z-index: 2; align-self: center; margin: 0.9rem auto 0.6rem; padding: 0.25rem 0.7rem; border-radius: 999px; background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--text-2); font-size: 0.76rem; font-weight: 550; }
+.chat-day { position: sticky; top: 0.35rem; z-index: 2; align-self: center; margin: 0.9rem auto 0.6rem; padding: 0.25rem 0.7rem; border-radius: 999px; background: color-mix(in srgb, var(--bg) 94%, var(--text)); color: var(--text-2); font-size: 0.76rem; font-weight: 550; }
 .cv-new { align-self: stretch; display: flex; align-items: center; gap: 0.75rem; margin: 0.6rem 0; color: var(--cv-ink); font-size: 0.78rem; font-weight: 600; }
 .cv-new::before, .cv-new::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--cv-ink) 35%, transparent); }
 .cv-older { align-self: center; min-height: 44px; padding: 0 1rem; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 0.85rem; cursor: pointer; }
@@ -245,7 +246,7 @@
 
 /* ================================================================ Post e commenti */
 .posts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; align-content: start; }
-.chat > .posts { padding-top: 0.25rem; padding-bottom: 1rem; }
+.chat > .posts { padding: 0.25rem 1px 1rem; }
 .community-feed, .community-posts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; min-width: 0; align-content: start; }
 .pc { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; padding: 1rem; border-radius: 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--cv-line); scroll-margin-top: 1rem; }
 .pc.pending { opacity: 0.65; }
@@ -325,6 +326,7 @@
 .pf-when { display: grid; gap: 0.35rem; font-size: 0.88rem; color: var(--text-2); }
 .confirm-sheet { display: grid; gap: 0.6rem; } .confirm-sheet p { margin: 0 0 0.5rem; line-height: 1.5; }
 .confirm-sheet .btn { width: 100%; }
+.confirm-sheet .btn.danger.danger { background: #a63a3a; border-color: #a63a3a; color: #fff; }
 
 @media (hover: hover) and (pointer: fine) {
   .chat-head-btn:hover, .cc-round:not(.send):hover, .pc-menu:hover, .pcc-more:hover, .rb-chip:not(:disabled):hover, .rb-add:hover, .pc-comment:not(:disabled):hover, .bn-kinds button:hover, .pf-kinds button:not([aria-checked="true"], [aria-pressed="true"]):hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
@@ -342,12 +344,14 @@
   .chat-page.chat-v3 > :not(.cv-stage, .posts) { flex: none; }
 }
 @media (min-width: 900px) {
-  .chat-page.chat-v3 > .cv-stage { flex: 1 1 auto; }
   .cv-bub { max-width: min(68%, 560px); }
   .cv-bub.voice-b { width: 340px; }
   .chat-log { padding-right: 0.6rem; padding-left: 0.25rem; }
 }
-.chat-embedded { height: min(74dvh, 780px); min-height: 460px; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem 1rem 0.6rem; border-radius: 20px; background: var(--bg); box-shadow: 0 0 0 1px var(--cv-line); }
+.chat-embedded { height: clamp(460px, calc(100dvh - 280px), 780px); box-sizing: border-box; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem 1rem 0.6rem; border-radius: 20px; background: var(--bg); box-shadow: 0 0 0 1px var(--cv-line); }
 .chat-embedded > .cv-stage { flex: 1 1 auto; }
 .chat-embedded > .posts { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-left: 1px; padding-right: 1px; }
 .chat-embedded > :not(.cv-stage, .posts) { flex: none; }
+
+/* Il campo sta dentro la sua casella: niente fondo, bordo o anello propri (campi-0612.css li mette a ogni textarea) */
+.cc-box textarea, .pc-write textarea { background: none !important; border: 0 !important; box-shadow: none !important; outline: none !important; }

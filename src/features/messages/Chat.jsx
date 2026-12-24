@@ -140,7 +140,13 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
   const edges = useRef({ first: null, last: null, height: 0 });
   const jumping = useRef(false);
   const started = useRef(false);
-  const toBottom = smooth => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" }); };
+  const toBottom = smooth => {
+    const el = log.current;
+    if (!el) return;
+    // Da molto lontano ci va subito: scorrere centinaia di messaggi richiederebbe secondi.
+    const near = el.scrollHeight - el.scrollTop < el.clientHeight * 4;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth && near ? "smooth" : "auto" });
+  };
   useEffect(() => { if (chat.loaded) chat.markRead(view === "chat" ? talk : messages.filter(inPosts)); }); // si ferma da sola: segna solo i non letti
   useLayoutEffect(() => {
     const el = log.current;

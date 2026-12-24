@@ -22,6 +22,8 @@ export default function MessageMenu({ anchor, mine, reactions, myEmoji, onReact,
     const gap = 8;
     const bubble = Math.min(r.height, Math.max(60, vh - bar - list - gap * 2 - 32));
     let top = Math.max(16 + bar + gap, Math.min(r.top, vh - 16 - list - gap - bubble));
+    const above = fine && r.bottom + gap + list > vh - 16 && r.top - list - bar - gap * 3 > 0;
+    if (above) top = r.top - gap * 2 - list - bubble; // col mouse la bolla non si copia: il menu va tutto sopra
     const left = Math.max(12, Math.min(mine ? r.right - w : r.left, vw - w - 12));
     setPos({ w, left, top, bubble, r: { left: r.left, width: r.width } });
     // La copia della bolla resta a fuoco sopra lo sfondo; è solo da guardare.
@@ -64,7 +66,7 @@ export default function MessageMenu({ anchor, mine, reactions, myEmoji, onReact,
   return createPortal(
     <div className={`mm chat-v3${fine ? " fine" : ""}`} ref={box}>
       <div className="mm-back" onClick={onClose} onContextMenu={e => { e.preventDefault(); onClose(); }} aria-hidden="true" />
-      {!fine && <div ref={copy} className={`mm-copy${mine ? " mine" : ""}`} inert="" aria-hidden="true"
+      {!fine && <div ref={copy} className={`mm-copy${mine ? " mine" : ""}`} inert aria-hidden="true"
         style={pos ? { left: pos.r.left, width: pos.r.width, top: pos.top, maxHeight: pos.bubble } : { visibility: "hidden" }} />}
       {reactions && (
         <div className={`mm-react${mine ? " mine" : ""}`} role="group" aria-label="Reazioni rapide"
