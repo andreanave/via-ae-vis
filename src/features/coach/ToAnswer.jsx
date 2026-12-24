@@ -47,7 +47,7 @@ const ICONS = { meal: Salad, workout: Dumbbell, set: ListChecks };
 const SECTION = { meal: "nutrizione", workout: "allenamento", set: "allenamento" };
 
 // Le note dell'atleta, nella linguetta «Da rispondere» della chat del coach: leggi, rispondi alla nota (arriva in chat con la citazione) o segna come vista.
-export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOnly = false, onCount, onSent }) {
+export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOnly = false, active: shown = true, onCount, onSent }) {
   const actor = useActor();
   const [items, setItems] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -57,9 +57,9 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
   const athleteName = useCallName(athleteId, !readOnly);
   useEffect(() => {
     let active = true;
-    loadToAnswer(athleteId, professionalId).then(r => active && setItems(r)).catch(() => active && setItems([]));
+    loadToAnswer(athleteId, professionalId).then(r => active && setItems(r)).catch(() => active && setItems(cur => cur || []));
     return () => { active = false; };
-  }, [athleteId, professionalId]);
+  }, [athleteId, professionalId, shown]); // aprendo la linguetta si rileggono: l'atleta può aver scritto nel frattempo
 
   useEffect(() => { if (items) onCount?.(items.length); }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 

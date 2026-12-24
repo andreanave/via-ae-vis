@@ -376,7 +376,7 @@ export default function Chat({ linkId: fixedLinkId, embedded = false }) {
       {/* Quello che l'atleta ha scritto su pasti, serie e sedute: stava in un riquadro sopra la chat (Nave 24/12). */}
       {iAmCoach && (
         <div className="cv-notes" hidden={view !== "note"}>
-          <ToAnswer athleteId={link.athlete_id} professionalId={link.professional_id} chatLinkId={canWrite ? linkId : null} readOnly={readOnly} onCount={setToAnswer} onSent={() => setView("chat")} />
+          <ToAnswer athleteId={link.athlete_id} professionalId={link.professional_id} chatLinkId={canWrite ? linkId : null} readOnly={readOnly} active={view === "note"} onCount={setToAnswer} onSent={() => setView("chat")} />
         </div>
       )}
 
