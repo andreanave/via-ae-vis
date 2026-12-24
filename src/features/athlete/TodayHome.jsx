@@ -23,6 +23,7 @@ import ChangeDaySheet from "./ChangeDaySheet.jsx";
 import TodayTimesSheet from "./TodayTimesSheet.jsx";
 import NextAppointment from "../report/NextAppointment.jsx";
 import { AiConsentCard } from "./AiConsent.jsx";
+import YearBanner from "../recap/YearBanner.jsx";
 import CoachPinned from "./CoachPinned.jsx";
 import { MissedYesterday } from "../training/PastWorkoutSheet.jsx";
 
@@ -234,6 +235,7 @@ export default function TodayHome() {
           {a.loading && <p className="muted" style={{ margin: 0 }}>Caricamento…</p>}
         </section>
 
+        {!readOnly && <YearBanner athleteId={actor.id} />}
         <CoachPinned athleteId={actor.id} />
         {!readOnly && !a.training?.loading && <MissedYesterday athleteId={actor.id} training={a.training} />}
         <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />

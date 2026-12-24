@@ -102,6 +102,13 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - Un post programmato lo vede solo chi l'ha scritto finché non esce; l'avviso parte a quell'ora.
 - Foto di chat e bacheca possono essere dati personali: mai a servizi esterni né all'IA (regola 5 di CLAUDE.md).
 
+## Riepilogo dell'anno e immagini per le storie (Nave 24/12)
+
+- `/anno` (Dashboard › Il tuo anno), con invito in Oggi dal 26 dicembre al 15 gennaio. Conti in `src/lib/yearRecap.js`, disegno in `src/lib/storyCard.js`.
+- Esce solo ciò che premia: una pagina senza dati, o con un dato che non va bene, non c'è. Il peso compare solo se va verso
+  l'obiettivo dell'anamnesi e mai nell'immagine finale. Giorno «nel piano» = aderenza da 8 a 10.
+- Le immagini si disegnano sul telefono, con nome e colore dello studio: nessun dato va a servizi esterni. Condividere è sempre una scelta dell'atleta.
+
 ## IA
 
 Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 11-14. Il fornitore si cambia in
@@ -125,7 +132,7 @@ Google, account personale nuovo: test chiuso con 12 persone per 14 giorni. Apple
 informativa e consenso esplicito per i dati di salute, accordi con i fornitori, accessi rafforzati (dettagli nel pacchetto riservato),
 avviso degli errori, copia dei file dello storage, repository privata (leggere prima MIGRAZIONE.md, sezione B).
 
-**Più avanti**: foto (ed eventualmente video degli esercizi) su Cloudflare R2, riepilogo di fine anno, Apple Watch, Apple Salute e Health Connect.
+**Più avanti**: foto (ed eventualmente video degli esercizi) su Cloudflare R2, Apple Watch, Apple Salute e Health Connect.
 
 **Uniti il 22/12/2026**: schermate atleta, console del coach per computer, gestionale del master, database più veloce,
 regole e colori per ogni coach, IA estesa. Le prove ancora da fare a mano sono nel to-do del proprietario.

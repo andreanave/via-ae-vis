@@ -250,6 +250,11 @@ export async function saveFile(bytes, filename, type = XLSX_TYPE) {
     try { await navigator.share({ files: [file], title: filename }); return "shared"; }
     catch (e) { if (e?.name === "AbortError") return "cancelled"; }
   }
+  return downloadFile(blob, filename);
+}
+
+// Scarica e basta, senza passare dal menu Condividi.
+export function downloadFile(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = filename; a.rel = "noopener";

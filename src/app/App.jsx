@@ -34,6 +34,7 @@ const PracticePage = lazy(() => import("../features/practice/PracticePage.jsx"))
 const DigestPage = lazy(() => import("../features/coach/DigestPage.jsx"));
 const AnnouncementsPage = lazy(() => import("../features/coach/AnnouncementsPage.jsx"));
 const WeekGridPage = lazy(() => import("../features/coach/WeekGridPage.jsx"));
+const YearRecap = lazy(() => import("../features/recap/YearRecap.jsx"));
 const WorkoutRecap = lazy(() => import("../features/training/WorkoutRecap.jsx"));
 const WorkoutLog = lazy(() => import("../features/training/WorkoutLog.jsx"));
 const ProgramEditor = lazy(() => import("../features/training/ProgramEditor.jsx"));
@@ -94,6 +95,8 @@ function Routed() {
     <Routes>
       <Route path="/nuova-password" element={<NewPasswordPage />} />
       <Route path="/invito/:token" element={<InvitePage />} />
+      {/* A tutto schermo, senza barra e testata, come le storie. */}
+      {!isProfessional && <Route path="/anno" element={<Suspense fallback={waiting}><YearRecap /></Suspense>} />}
       <Route element={<AppShell />}>
         <Route index element={<Home />} />
         {/* Indirizzo dei vecchi check-in: oggi si compila dal Report. */}
