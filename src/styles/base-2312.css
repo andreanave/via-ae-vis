@@ -1,0 +1,134 @@
+/* Base comune del 23/12 (Nave: «le finestre pop up vanno corrette in tutta l'app», «i campi con orari sembrano storti»).
+   Finestre, campi, date e orari. Vale per tutta l'app; desk.css, che viene dopo, può cambiare misura e posizione
+   delle finestre del coach su computer. Nessuna classe rinominata. */
+
+:root {
+  --sheet-bg: var(--bg);
+  --sheet-pb: calc(1.25rem + env(safe-area-inset-bottom));
+  /* Usati da tempo in ia-pasti e avvio ma mai definiti: i testi secondari uscivano neri come gli altri. */
+  --muted: var(--text-2);
+  --line: var(--border);
+}
+/* Un pulsante senza .btn (schede toccabili, righe) prendeva il carattere del browser invece di quello dell'app. */
+:where(button, input, select, textarea) { font-family: inherit; }
+
+/* ================================================= Finestre */
+/* Fondo pieno: col vetro il contenuto diventava grigio sporco e la fascia dei pulsanti, chiara, faceva uno stacco. */
+.sheet { background: var(--sheet-bg); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 -10px 50px -20px rgb(0 0 0 / 0.45); }
+.sheet-backdrop { background: rgb(0 0 0 / 0.4); }
+.sheet-top { flex: none; touch-action: none; }
+.sheet-grip { padding: 0.55rem 0 0.35rem; }
+.sheet-grip span { width: 36px; height: 5px; border-radius: 3px; }
+.sheet-head { min-height: 44px; padding: 0 1rem 0.5rem 3.75rem; }
+.sheet-head h2 { font-size: 1.08rem; line-height: 1.25; }
+.sheet-head .icon-btn { flex: none; width: 34px; height: 34px; min-width: 34px; min-height: 34px; border: 0; border-radius: 50%; background: var(--glass-fill); color: var(--text-2); box-shadow: none; }
+.sheet-head .icon-btn::after { content: ""; position: absolute; inset: -8px; }
+.sheet-body { flex: 0 1 auto; min-height: 0; padding: 0.5rem 1.25rem var(--sheet-pb); -webkit-overflow-scrolling: touch; }
+.sheet-body > :first-child { margin-top: 0; }
+.sheet .sheet-body .stack { min-width: 0; }
+
+/* Pulsante principale fermo in fondo, sullo stesso fondo della finestra. */
+.sheet .sheet-cta, .sheet .variant-actions {
+  bottom: calc(-1 * var(--sheet-pb)); margin: 0 -1.25rem calc(-1 * var(--sheet-pb));
+  padding: 1.25rem 1.25rem calc(0.9rem + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--sheet-bg) 1.1rem);
+}
+.sheet .sheet-cta:not(:last-child) { bottom: calc(-1 * var(--sheet-pb)); margin-bottom: 0; }
+.sheet .sheet-cta > .btn:not(.link) { min-height: 52px; justify-content: center; }
+.sheet .sheet-cta > small { text-align: center; }
+
+/* Con la tastiera aperta (misure in src/lib/keyboard.js) la finestra sta nella parte visibile, a ogni larghezza. */
+.kb-open .sheet-layer { top: var(--vv-top, 0px); bottom: auto; height: var(--vvh, 100dvh); }
+.kb-open .sheet { bottom: 0; max-height: calc(100% - 0.5rem); }
+.kb-open .sheet .sheet-cta, .kb-open .sheet .variant-actions { position: static; margin-bottom: 0; padding: 0.75rem 1.25rem 0; background: none; }
+
+/* Da tablet in su: finestra al centro, larga quanto serve, non una striscia di telefono sul lato. */
+@media (min-width: 700px) {
+  .sheet, .sheet.wide {
+    inset: 0; margin: auto; width: min(560px, calc(100% - 3rem)); height: fit-content; max-height: min(880px, calc(100% - 3rem));
+    border: 0; border-radius: 28px; animation-name: sheet-pop; box-shadow: 0 0 0 0.5px var(--border), 0 40px 90px -30px rgb(0 0 0 / 0.5);
+  }
+  .sheet.wide { width: min(860px, calc(100% - 3rem)); }
+  .sheet-grip { display: none; }
+  .sheet-top { touch-action: auto; }
+  .sheet-head { padding: 1.1rem 1.1rem 0.6rem 1.75rem; }
+  .sheet-head h2 { text-align: left; font-size: 1.2rem; }
+  .sheet-body { padding-inline: 1.75rem; --sheet-pb: 1.5rem; scrollbar-width: thin; }
+  .sheet .sheet-cta, .sheet .variant-actions { margin-inline: -1.75rem; padding-inline: 1.75rem; padding-bottom: 1.25rem; }
+}
+@keyframes sheet-pop { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+/* ================================================= Campi */
+/* Un campo grigio su fondo grigio sembra spento: bianco col bordo sottile, uguale per testo, tendine, date e note. */
+.input, textarea:not(.input), select { background-color: var(--surface); border-color: var(--border-strong); }
+.input:disabled, .input:read-only:not(select), select:disabled { background-color: var(--surface-2); }
+.sheet .input, .sheet textarea:not(.ios-area) { box-shadow: none; }
+.sheet .input:focus, .sheet textarea:not(.ios-area):focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+/* Le note crescono da sole mentre si scrive; col dito la maniglia per allargarle non serve. */
+@media (pointer: coarse) { textarea { resize: none; } }
+@supports (field-sizing: content) {
+  .sheet-body textarea { field-sizing: content; min-height: 6.5rem; max-height: 45dvh; }
+}
+/* Etichette sopra ai campi: stesso stile ovunque, anche dove erano in maiuscoletto. */
+.field > .eyebrow:first-child { font-size: 0.95rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+
+/* ================================================= Date e orari */
+/* Il perché degli orari «storti»: su iPhone il testo di questi campi si centra in altezza con display flex, ma dal
+   12/12 erano display: block, quindi l'ora restava appoggiata in alto. Qui tornano flex, con una sola regola per tutti. */
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) {
+  display: flex; align-items: center; line-height: normal; font-variant-numeric: tabular-nums; letter-spacing: 0; text-align: start; cursor: pointer;
+}
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"])::-webkit-date-and-time-value {
+  flex: 1 1 auto; margin: 0; min-height: 0; line-height: normal; text-align: inherit;
+}
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"])::-webkit-datetime-edit { padding: 0; line-height: normal; }
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"])::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+
+/* Campo a tutta larghezza: icona dell'app a destra. L'indicatore del browser resta toccabile sopra l'icona, invisibile. */
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]):is(.input):not(.move-time, .supp-time) {
+  position: relative; min-height: 48px; padding: 0 2.6rem 0 0.9rem; background-repeat: no-repeat; background-position: right 0.85rem center; background-size: 18px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='3'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+}
+input[type="time"].input:not(.move-time, .supp-time) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]).input::-webkit-calendar-picker-indicator {
+  position: absolute; right: 0; top: 0; width: 2.75rem; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer;
+}
+/* Orari in fondo a una riga: pastiglia stretta, ora al centro, niente icona. Larga quanto basta anche per «06:00 PM». */
+input[type="time"]:is(.move-time, .supp-time) { justify-content: center; text-align: center; padding: 0 0.5rem; }
+input[type="time"]:is(.move-time, .supp-time)::-webkit-calendar-picker-indicator { display: none; }
+input[type="time"]:is(.move-time, .supp-time)::-webkit-datetime-edit { flex: none; }
+.ios-date { text-align: center; }
+.ios-date::-webkit-datetime-edit { flex: none; }
+.ios-date::-webkit-calendar-picker-indicator { display: none; }
+input.ios-date { justify-content: center; }
+input.ios-input[type="date"] { justify-content: flex-end; text-align: right; width: auto; }
+
+/* iPhone mostra i campi data e ora vuoti come una casella bianca senza niente: qui dicono cosa fare. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]):is(:not([value]), [value=""]):not(:focus)::before { content: "Scegli"; color: var(--text-2); }
+}
+/* Inizio e fine: due campi uguali affiancati. */
+.gym-times { align-items: end; }
+.gym-times .input { height: 52px; font-weight: 600; }
+.gym-times .hint { font-size: 0.85rem; }
+
+/* ================================================= Selettore + e − */
+.stepper-ios input { min-height: 40px; }
+
+/* ================================================= Domani mangio altro */
+.offplan-other { margin: 0; }
+.offplan-other .ios-row { width: 100%; min-height: 52px; text-align: left; }
+.offplan-other .ios-row svg { flex: none; color: var(--accent); }
+.offplan-other .ios-row:disabled { opacity: 0.45; }
+
+/* ================================================= Righe */
+/* Foto o iniziali in un elenco a menu: tonde, non allargate come il testo. */
+.menu-list :is(a, button) > .avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; }
+/* RIR per serie: titolo sopra e caselle sotto (il titolo finiva in verticale, una lettera per riga). */
+.ios-row.rir-cells { flex-wrap: wrap; row-gap: 0.5rem; }
+.ios-row.rir-cells > .ios-label { flex: 1 0 100%; }
+.ios-row.rir-cells > .rir-cells-list { justify-content: flex-start; }
+.sheet .ios-search-input { width: 100%; }
+.dot-label { display: inline-flex; align-items: center; gap: 0.5rem; }

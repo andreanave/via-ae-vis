@@ -5,6 +5,7 @@ import { DEFAULTS, loadReminders, reminderTimes, saveReminders } from "./reminde
 import { loadDayTimes } from "../nutrition/mealLogApi.js";
 import { timesForDay } from "../../lib/dayPlan.js";
 import { todayIso } from "../../lib/format.js";
+import PickerInput from "../../ui/PickerInput.jsx";
 
 export const WEEKDAYS = [[1, "Lun"], [2, "Mar"], [3, "Mer"], [4, "Gio"], [5, "Ven"], [6, "Sab"], [0, "Dom"]];
 const DAY_NAMES = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
@@ -49,7 +50,7 @@ export default function ReminderCard({ userId, professional, readOnly = false })
           {s.digest_weekday != null && (
             <label className="field inline-field">
               <span>Dalle ore</span>
-              <input type="time" className="input" value={s.digest_at} disabled={readOnly} onChange={e => e.target.value && change({ digest_at: e.target.value })} />
+              <PickerInput className="input" value={s.digest_at} disabled={readOnly} onCommit={v => change({ digest_at: v })} />
             </label>
           )}
         </>

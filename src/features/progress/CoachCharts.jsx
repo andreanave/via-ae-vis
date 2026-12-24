@@ -368,7 +368,7 @@ function CustomPicker({ keys, readOnly, onChange }) {
           const blocked = !on && (keys.length >= 4 || (scales.length >= 2 && !scales.includes(v.scale)));
           return (
             <li key={k}>
-              <label className="ios-row"><span className="ios-label"><i className="line-dot" style={{ background: v.color }} aria-hidden="true" />{v.label}{blocked && <small>Già due unità di misura o 4 dati</small>}</span>
+              <label className="ios-row"><span className="ios-label"><span className="dot-label"><i className="line-dot" style={{ background: v.color }} aria-hidden="true" />{v.label}</span>{blocked && <small>Già due unità di misura o 4 dati</small>}</span>
                 <input type="checkbox" role="switch" className="ios-switch" disabled={readOnly || blocked} checked={on}
                   onChange={e => onChange(e.target.checked ? [...keys, k] : keys.filter(x => x !== k))} />
               </label>

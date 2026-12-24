@@ -401,8 +401,10 @@ export default function Agenda() {
               <button key={label} type="button" className="chip" onClick={() => moveTask(postpone.id, d)}>{label} · {formatDay(d)}</button>
             ))}</div>
             <label className="field"><span>Oppure scegli il giorno</span>
-              <input className="input num" type="date" min={shiftDay(today, 1)} onChange={e => e.target.value && moveTask(postpone.id, e.target.value)} />
+              <input className="input num" type="date" min={shiftDay(today, 1)} value={postpone.to || ""} onChange={e => setPostpone({ ...postpone, to: e.target.value })} />
             </label>
+            {/* La rotella di iPhone manda un valore a ogni scatto: si sposta solo col pulsante. */}
+            <button type="button" className="btn block" disabled={!postpone.to || postpone.to <= today} onClick={() => moveTask(postpone.id, postpone.to)}>{postpone.to > today ? `Sposta a ${formatDay(postpone.to)}` : "Sposta"}</button>
           </div>
         )}
       </Sheet>

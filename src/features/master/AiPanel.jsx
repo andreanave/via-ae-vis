@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { FREE_NEURONS, KIND_LABEL, USD_PER_1000_NEURONS, freeLeft, usageByDay } from "../../lib/aiUsage.js";
+import NumberField from "../../ui/NumberField.jsx";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const dayText = d => new Date(`${d}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
@@ -108,8 +109,8 @@ export default function AiPanel({ data }) {
             {LIMITS.map(([key, label, max]) => (
               <label key={key} className="ios-row">
                 <span className="ios-label">{label}</span>
-                <input className="input num ai-limit" type="number" min={0} max={max} inputMode="numeric" value={config[key]}
-                  onChange={e => setConfig(c => ({ ...c, [key]: e.target.value }))}
+                <NumberField className="input num ai-limit" max={max} value={config[key]}
+                  onChange={v => setConfig(c => ({ ...c, [key]: v ?? "" }))}
                   onBlur={e => { const v = Math.max(0, Math.min(max, Math.round(Number(e.target.value) || 0))); saveConfig({ [key]: v }); }} />
               </label>
             ))}

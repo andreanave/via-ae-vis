@@ -6,6 +6,7 @@ import { shortDay } from "../../lib/kitchen/planDays.js";
 import { activeDays, habitPicks, moveOne, slotChoice, splitPlan, varietySplit } from "../../lib/kitchen/selection.js";
 import { avoidSummary, optionAvoided } from "../../lib/kitchen/avoid.js";
 import { weeklyMenu } from "../../lib/kitchen/weeklyMenu.js";
+import NumberField from "../../ui/NumberField.jsx";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -155,8 +156,8 @@ export default function MealPicker({ content, start, days, slots, selection, onC
                         </label>
                         {c.editable ? (
                           <label className="mp-grams">
-                            <input type="number" inputMode="numeric" min={5} max={2000} step={5} value={grams} aria-label={`Grammi di ${c.components[0].name}`}
-                              onChange={e => { const v = Number(e.target.value); if (v > 0) setGrams(s, g, v); }} />
+                            <NumberField className="num" max={2000} value={grams} aria-label={`Grammi di ${c.components[0].name}`}
+                              onChange={v => { if (v > 0) setGrams(s, g, v); }} />
                             <span>g</span>
                           </label>
                         ) : <span className="qty num">{optionQty({ components: c.components })}</span>}

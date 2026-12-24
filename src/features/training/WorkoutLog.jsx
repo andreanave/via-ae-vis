@@ -12,6 +12,7 @@ import { deleteWorkout } from "./trainingApi.js";
 import SyncNotice from "./SyncNotice.jsx";
 import Band from "../../ui/Band.jsx";
 import { backIsParent, previousPath } from "../../lib/backNav.js";
+import PickerInput from "../../ui/PickerInput.jsx";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 const hhmm = iso => { if (!iso) return ""; const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -136,14 +137,14 @@ export default function WorkoutLog() {
         <div className="hf-card wlog-card">
           <dl className="wlog-head">
             <div><dt>Giorno</dt><dd>{readOnly ? <span className="num">{formatDay(w.performed_on)}</span>
-              : <input type="date" className="wlog-time num" aria-label="Giorno della seduta" max={todayIso()} value={w.performed_on}
-                onChange={e => changeDay(e.target.value)} />}</dd></div>
+              : <PickerInput type="date" className="wlog-time num" aria-label="Giorno della seduta" max={todayIso()} value={w.performed_on}
+                onCommit={changeDay} />}</dd></div>
             <div><dt>Inizio</dt><dd>{readOnly ? <span className="num">{hhmm(w.started_at) || "—"}</span>
-              : <input type="time" className="wlog-time num" aria-label="Ora di inizio" value={hhmm(w.started_at)}
-                onChange={e => e.target.value && writeWorkout({ started_at: withTime(w.started_at, w.performed_on, e.target.value) })} />}</dd></div>
+              : <PickerInput className="wlog-time num" aria-label="Ora di inizio" value={hhmm(w.started_at)}
+                onCommit={v => writeWorkout({ started_at: withTime(w.started_at, w.performed_on, v) })} />}</dd></div>
             <div><dt>Fine</dt><dd>{readOnly ? <span className="num">{hhmm(w.finished_at) || "—"}</span>
-              : <input type="time" className="wlog-time num" aria-label="Ora di fine" value={hhmm(w.finished_at)}
-                onChange={e => e.target.value && writeWorkout({ finished_at: withTime(w.finished_at, w.performed_on, e.target.value) })} />}</dd></div>
+              : <PickerInput className="wlog-time num" aria-label="Ora di fine" value={hhmm(w.finished_at)}
+                onCommit={v => writeWorkout({ finished_at: withTime(w.finished_at, w.performed_on, v) })} />}</dd></div>
             <div><dt>Durata</dt><dd className="num">{mins ? `${mins} min` : "—"}</dd></div>
             <div><dt>Serie</dt><dd className="num">{work.length}</dd></div>
             {volume > 0 && <div><dt>Volume</dt><dd className="num">{Math.round(volume).toLocaleString("it-IT", { useGrouping: "always" })} kg</dd></div>}
