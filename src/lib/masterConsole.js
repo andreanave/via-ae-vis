@@ -371,13 +371,16 @@ export function logText({ action, target_name: who = "", detail: d = {} }) {
     case "sign_out": return `${n}: uscita da tutti i dispositivi`;
     case "email": return `E-mail di accesso cambiata per ${n}`;
     case "temp_password": return `Password provvisoria creata per ${n}`;
+    case "claim_link": return `Link di attivazione creato per ${n}`;
+    case "claim_done": return `${n} ha attivato il suo account con la sua e-mail`;
+    case "mfa_reset": return `Codice dal telefono tolto a ${n}`;
     case "notice": return `Avviso a ${audienceText(d.audience)}: ${n} (${d.recipients ?? 0} ${d.recipients === 1 ? "persona" : "persone"})`;
     default: return `${action} ${who}`.trim();
   }
 }
 export const LOG_GROUPS = [
   ["all", "Tutto", null],
-  ["people", "Persone", ["role", "rename", "link", "unlink", "modules", "suspend", "unsuspend", "sign_out", "temp_password", "email"]],
+  ["people", "Persone", ["role", "rename", "link", "unlink", "modules", "suspend", "unsuspend", "sign_out", "temp_password", "email", "claim_link", "claim_done", "mfa_reset"]],
   ["invites", "Inviti", ["invite", "invite_renew", "invite_remove"]],
   ["studios", "Studi", ["studio_new", "studio_edit", "studio_remove", "member_add", "member_remove"]],
   ["views", "Vedi come", ["view_as"]],

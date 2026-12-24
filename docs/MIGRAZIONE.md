@@ -90,7 +90,8 @@ riattivare le notifiche; ciò che non era sincronizzato resta sul vecchio indiri
    - Supabase › Authentication › URL Configuration, Redirect URLs `https://<dominio>/**`;
    - segreto delle edge functions `APP_URL=https://<dominio>/`.
 5. Provare sul nuovo indirizzo: accesso, invito vero, recupero password, installazione su iPhone e Android, notifica di prova, link di Telegram, Google Calendar.
-6. Cambiare la Site URL. Lasciare sul vecchio indirizzo una pagina che spiega dove andare.
+6. Cambiare la Site URL. Sul vecchio indirizzo ripubblicare la stessa app con `VITE_MOVED_TO=https://<dominio>/` nell'ambiente della build
+   (`src/app/MovedPage.jsx`): prima spedisce i dati rimasti sul telefono, poi manda al nuovo; inviti e link di attivazione vecchi passano da soli.
 7. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
 8. Dopo qualche settimana togliere il vecchio indirizzo dai Redirect URLs.
 

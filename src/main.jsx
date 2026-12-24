@@ -84,6 +84,9 @@ const inviteToken = new URLSearchParams(window.location.search).get("invito");
 if (inviteToken && !window.location.hash.startsWith("#/invito/")) {
   window.location.hash = `#/invito/${inviteToken}`;
 }
+// Link di attivazione (?attiva=CODICE): apre la pagina e toglie il codice dall'indirizzo e dalla cronologia.
+const claimToken = new URLSearchParams(window.location.search).get("attiva");
+if (claimToken) window.history.replaceState(null, "", `${window.location.pathname}#/attiva/${encodeURIComponent(claimToken)}`);
 // Ricetta condivisa da un'altra app (Android, menu Condividi): apro Ricette con il testo da leggere.
 const sharedRecipe = sharedImport(window.location.search);
 if (sharedRecipe) {

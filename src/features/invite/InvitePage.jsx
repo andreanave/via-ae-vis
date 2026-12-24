@@ -149,6 +149,7 @@ export default function InvitePage() {
                   onClick={() => { setMode("login"); setError(""); }}>
                   Ho già un account
                 </button>
+                <p className="muted auth-foot">Usi già l'app con un altro indirizzo? Non crearne uno nuovo: chiedi al tuo coach il link di attivazione, così ritrovi i tuoi dati.</p>
               </form>
             )}
 

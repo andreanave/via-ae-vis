@@ -2,6 +2,8 @@
 export const authErrorMessage = error => {
   const msg = (error?.message || "").toLowerCase();
   if (msg.includes("invalid login")) return "E-mail o password non corrette.";
+  if (error?.code === "mfa_verification_failed" || msg.includes("invalid totp")) return "Codice non corretto o scaduto. Scrivi quello che vedi adesso.";
+  if (error?.code === "mfa_totp_enroll_not_enabled" || error?.code === "mfa_totp_verify_not_enabled") return "Il codice dal telefono non è acceso su questo progetto.";
   if (error?.code === "user_banned" || msg.includes("banned")) return "Questo account è sospeso. Scrivi al tuo coach o a chi gestisce l'app.";
   if (msg.includes("email not confirmed")) return "Conferma prima la tua e-mail: trovi il link nella posta.";
   if (error?.code === "same_password" || msg.includes("different from the old")) return "Scegli una password diversa da quella attuale.";

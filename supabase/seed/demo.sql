@@ -1,7 +1,17 @@
 -- Dati di prova per l'app (solo account finti @test.it, nessun dato reale).
--- Li applica .github/workflows/seed.yml quando questo file cambia su main.
+-- Li applica .github/workflows/seed.yml, solo a mano (Actions > «Carica i dati di prova»).
 -- Si può rieseguire: gli identificativi sono fissi e ogni inserimento salta le righe già presenti.
 -- Le date sono relative al giorno in cui gira lo script.
+
+-- Da quando un account è passato a una persona vera (link di attivazione, claimed_at) questo script non gira più:
+-- riscriverebbe schede, diete e nomi di chi usa l'app davvero.
+do $veri$
+begin
+  if exists (select 1 from auth.users where raw_app_meta_data ? 'claimed_at') then
+    raise exception 'Alcuni account sono già di persone vere: i dati di prova non si caricano più su questo progetto.';
+  end if;
+end;
+$veri$;
 
 -- Account di prova spostati su altri indirizzi dalla Gestione («Cambia e-mail», 22/12). I blocchi sotto li cercano con
 -- l'indirizzo di partenza: qui lo riprendono per la durata dello script e in fondo ($indirizzi$) torna quello vero.

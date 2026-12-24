@@ -93,6 +93,9 @@ export const signOutPerson = target => supabase.rpc("master_sign_out", { target 
 // La password provvisoria torna una volta sola: si mostra e non si salva da nessuna parte.
 export const tempPassword = target => supabase.rpc("master_temp_password", { target }).then(must);
 export const setEmail = (target, email) => supabase.rpc("master_set_email", { target, new_email: email }).then(must);
+// Il codice del link torna una volta sola: nel database resta solo l'impronta.
+export const createClaim = (target, email) => supabase.rpc("master_claim_link", { target, new_email: email }).then(must);
+export const resetMfa = target => supabase.rpc("master_reset_mfa", { target }).then(must);
 export const createDemo = coach => supabase.rpc("demo_athlete_create", { coach }).then(must);
 export const removeDemo = athlete => supabase.rpc("demo_athlete_remove", { athlete }).then(must);
 export const logViewAs = target => supabase.rpc("master_view_as", { target }).then(must);

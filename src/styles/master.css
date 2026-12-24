@@ -18,3 +18,5 @@
 .master-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .logo-thumb { flex: none; height: 36px; max-width: 96px; object-fit: contain; padding: 4px; border-radius: 8px; background: #f8f7f4; }
 .logo-thumb.on-dark { background: #141413; }
+/* Codice dal telefono: sempre su bianco, altrimenti con il tema scuro l'app dei codici non lo legge. */
+.mfa-qr { align-self: center; width: 200px; height: 200px; padding: 12px; background: #fff; border-radius: 12px; }

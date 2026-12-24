@@ -77,6 +77,7 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - Su iPhone esistono solo nell'app aggiunta alla schermata Home, che ha una memoria separata da Safari: lì si rifà l'accesso.
 - Su iPhone il tocco sulla notifica può non portare alla pagina giusta: per questo `sw-notifiche.js` usa due strade (messaggio e `navigate`).
 - `freshReload` toglie il service worker e con lui l'iscrizione alle push.
+- I test della CSP e delle intestazioni si fanno sulla build (`npm run build`), non con `npm run dev`.
 
 **Test**
 - PGlite: `set session authorization` non si annulla; i test con tutte le migrazioni vogliono tempi lunghi.

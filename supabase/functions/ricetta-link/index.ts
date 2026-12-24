@@ -28,7 +28,7 @@ async function signedIn(req: Request): Promise<boolean> {
 }
 
 // Niente indirizzi interni: solo https, nomi pubblici, porta standard.
-const PRIVATE = [/^10\./, /^127\./, /^169\.254\./, /^172\.(1[6-9]|2\d|3[01])\./, /^192\.168\./, /^0\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, /^::1$/, /^f[cd]/i, /^fe80/i];
+const PRIVATE = [/^10\./, /^127\./, /^169\.254\./, /^172\.(1[6-9]|2\d|3[01])\./, /^192\.168\./, /^0\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, /^::1?$/, /^::ffff:/i, /^f[cd]/i, /^fe80/i];
 async function safeUrl(raw: string): Promise<URL | null> {
   let u: URL;
   try { u = new URL(raw); } catch { return null; }

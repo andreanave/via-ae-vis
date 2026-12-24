@@ -4,6 +4,9 @@
 // così dieci modifiche allo stesso check-in fatte offline diventano un invio solo.
 const KEY = "app.outbox.v1";
 const MAX_FAILS = 5;
+// Dopo cinque rifiuti veri un'operazione aspetta un giorno per volta; si butta solo dopo un mese (Nave 23/12: niente dati persi).
+const PARK_MS = 24 * 3600 * 1000;
+const DROP_MS = 30 * PARK_MS;
 
 const read = storage => { try { return JSON.parse(storage.getItem(KEY) || "[]"); } catch { return []; } };
 const write = (storage, list) => { try { storage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; } };
@@ -17,8 +20,20 @@ export function isNetworkError(error, nav = globalThis.navigator) {
     || (error.status === 0 && !error.code);
 }
 
+// Rifiuto vero: il database ha letto i dati e ha detto di no (regola di accesso, valore non valido). Tutto il resto
+// (server fermo, accesso scaduto, codice dal telefono da scrivere, troppe richieste) passa da solo: non conta come rifiuto.
+export function isRefusal(error) {
+  if (/mfa_required|account_suspended/.test(error?.message || "")) return false;
+  return /^(22|23|42|44|P0)...$|^PGRST[12]\d\d$/.test(error?.code || "");
+}
+
+// Di chi è l'operazione: sullo stesso telefono possono entrare due persone, e ognuna spedisce solo le sue cose.
+const ownerOf = op => op.args?.athleteId || op.args?.row?.sender_id || null;
+const isMine = (op, userId) => !userId || !ownerOf(op) || ownerOf(op) === userId;
+const isParked = (op, now = Date.now()) => (op.retryAt || 0) > now;
+
 const listeners = new Set();
-const notify = storage => { const n = read(storage).length; listeners.forEach(f => f(n)); };
+const notify = storage => { const n = pendingCount(storage); listeners.forEach(f => f(n)); };
 export const onOutboxChange = f => { listeners.add(f); return () => listeners.delete(f); };
 export const queuedMessages = (linkId, storage = globalThis.localStorage) =>
   read(storage).filter(o => o.kind === "message" && o.args?.row?.care_link_id === linkId).map(o => ({ ...o.args.row, created_at: o.args.row.created_at || o.at }));
@@ -30,7 +45,7 @@ export const queuedMeals = (athleteId, fromDay, toDay = fromDay, storage = globa
       return kind === "mealDelete" ? { ...key, removed: true }
         : { id: null, queued: true, ...key, item_name: a.name, plan_id: a.planId, status: a.status, choices: a.choices, choice_names: a.choiceNames, note: a.note, updated_at: a.updatedAt, created_at: a.updatedAt };
     });
-export const pendingCount = (storage = globalThis.localStorage) => read(storage).length;
+export const pendingCount = (storage = globalThis.localStorage) => read(storage).filter(o => !isParked(o)).length;
 
 export function enqueue(op, storage = globalThis.localStorage) {
   const list = read(storage).filter(o => o.key !== op.key);
@@ -74,27 +89,34 @@ const runners = {
 };
 
 let running = null;
-// Invia la coda in ordine. Si ferma al primo errore di rete; un rifiuto del server riprova qualche volta e poi
-// lascia perdere quell'operazione (non deve bloccare le altre per sempre).
+// Invia la coda in ordine, solo le operazioni di chi è collegato. Si ferma al primo problema passeggero (rete, server,
+// accesso scaduto) e tiene tutto; un rifiuto vero non blocca le altre operazioni e non fa sparire il dato.
 export function flushOutbox(client, storage = globalThis.localStorage) {
   if (running) return running;
   running = (async () => {
     let sent = 0;
+    if (!read(storage).length) return sent;
+    let userId = null;
+    if (client.auth?.getSession) {
+      userId = (await client.auth.getSession()).data?.session?.user?.id || null;
+      if (!userId) return sent;
+    }
+    const tried = new Set();
+    const same = (a, b) => a.key === b.key && a.at === b.at;
     for (;;) {
-      const list = read(storage);
-      const op = list[0];
+      const op = read(storage).find(o => isMine(o, userId) && !isParked(o) && !tried.has(`${o.key} ${o.at}`));
       if (!op) break;
+      tried.add(`${op.key} ${op.at}`);
       try {
         await runners[op.kind]?.(client, op.args);
         sent += 1;
-        write(storage, read(storage).filter(o => !(o.key === op.key && o.at === op.at)));
+        write(storage, read(storage).filter(o => !same(o, op)));
       } catch (e) {
-        if (isNetworkError(e)) break;
-        const now = read(storage);
-        const i = now.findIndex(o => o.key === op.key && o.at === op.at);
-        if (i >= 0) { now[i] = { ...now[i], fails: (now[i].fails || 0) + 1 }; if (now[i].fails >= MAX_FAILS) now.splice(i, 1); else now.push(now.splice(i, 1)[0]); }
-        write(storage, now);
-        if (now.every(o => (o.fails || 0) > 0)) break;
+        if (isNetworkError(e) || !isRefusal(e)) break;
+        const fails = (op.fails || 0) + 1;
+        const old = Date.now() - Date.parse(op.at) > DROP_MS;
+        const next = { ...op, fails, ...(fails >= MAX_FAILS ? { retryAt: Date.now() + PARK_MS } : {}) };
+        write(storage, read(storage).flatMap(o => (!same(o, op) ? [o] : fails >= MAX_FAILS && old ? [] : [next])));
       }
     }
     notify(storage);
