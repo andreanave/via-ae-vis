@@ -91,3 +91,11 @@ Carta calda `#F8F7F4`, testo `#141413`, accento verde `#1C3D32` (scuro `#A9C7B6`
 Testi in Plus Jakarta Sans. Stile vicino alle app Apple: fogli dal basso, menu, trascinamenti, poche azioni in vista.
 Atleta pensato per il telefono, coach soprattutto per il computer. L'ordine degli `import` dei CSS conta: vedi le trappole in
 [DECISIONI.md](DECISIONI.md).
+
+**Finestre, campi e menu (24/12)**. Stili comuni in `src/styles/base-2312.css`, importato subito prima di `desk.css`.
+- `src/ui/Sheet.jsx`: unica finestra dell'app. Sfondo e fascia dei pulsanti usano `--sheet-bg`: non dare sfondi propri a `.sheet` e `.sheet-cta`.
+  Da 700px in su sta al centro. Si chiude anche trascinando la testata (telefono) e con Indietro di Android (`CloseWatcher`).
+- `src/ui/PickerInput.jsx`: date e orari che salvano da soli. Su iPhone la rotella manda un valore a ogni scatto: qui si conferma da ferma.
+- `src/ui/NumberField.jsx`: numeri con la virgola. Non usare `type="number"`: su iPhone la virgola italiana si perde.
+- `src/lib/fieldHints.js`: tastiera e suggerimenti giusti per tipo di campo, messi da soli dove il campo non li dichiara.
+- Impostazioni: voci in `SETTINGS_PAGES` con `group` (`giornata`, `avvisi`, `account`), in `src/app/sections.js`.

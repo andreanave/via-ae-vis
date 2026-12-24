@@ -38,15 +38,29 @@ export const ATHLETE_SECTIONS = [
 // Menu del cerchio = solo configurazione (Nave 12/12: "più la parte di configurazione, non un menu di
 // scorrimento tra le pagine"). Orari e giorni di allenamento stanno solo qui, non più anche tra le sezioni.
 export const SETTINGS_PAGES = [
-  { to: "/orari", label: "Orari della giornata", hint: "Sveglia, pasti, allenamento e orari diversi", icon: Clock, athleteOnly: true },
-  { to: "/collegamenti", label: "Collegamenti", hint: "Notifiche, Telegram, calendario", icon: Link2 },
+  { to: "/orari", group: "giornata", label: "Orari della giornata", hint: "Sveglia, pasti, allenamento e orari diversi", icon: Clock, athleteOnly: true },
+  { to: "/collegamenti", group: "avvisi", label: "Collegamenti", hint: "Notifiche, Telegram, calendario", icon: Link2 },
   // Nave 11/12: anche dalle impostazioni, se il coach ha sbagliato i giorni.
-  { to: "/allenamento/giorni", label: "Giorni di allenamento", hint: "Correggi i giorni della settimana", icon: CalendarCog, module: "training" },
+  { to: "/allenamento/giorni", group: "giornata", label: "Giorni di allenamento", hint: "Correggi i giorni della settimana", icon: CalendarCog, module: "training" },
   // Nave 11/12: GDPR prima degli atleti veri, ed export in Excel di sedute, check-in e piani.
-  { to: "/esporta", label: "Esporta i tuoi dati", hint: "Sedute, check-in e piani in Excel", icon: Download },
-  { to: "/accesso", label: "E-mail e password", hint: "Con cosa entri e cambio della password", icon: KeyRound },
-  { to: "/ia", label: "Intelligenza artificiale", hint: "Scegli se il coach può farsi riassumere la settimana", icon: Sparkles },
+  { to: "/esporta", group: "account", label: "Esporta i tuoi dati", hint: "Sedute, check-in e piani in Excel", icon: Download },
+  { to: "/accesso", group: "account", label: "E-mail e password", hint: "Con cosa entri e cambio della password", icon: KeyRound },
+  { to: "/ia", group: "account", label: "Intelligenza artificiale", hint: "Scegli se il coach può farsi riassumere la settimana", icon: Sparkles },
 ];
+
+// Impostazioni a gruppi (24/12): prima erano un elenco solo di otto voci. Una voce senza group finisce in «Account e dati».
+export const SETTINGS_GROUPS = [
+  { id: "giornata", label: "La tua giornata" },
+  { id: "avvisi", label: "Avvisi e collegamenti" },
+  { id: "account", label: "Account e dati" },
+];
+export function settingsGroups({ athlete = true, training = false } = {}) {
+  const known = new Set(SETTINGS_GROUPS.map(g => g.id));
+  const pages = SETTINGS_PAGES.filter(pg => (athlete || !pg.athleteOnly) && (pg.module !== "training" || training));
+  return SETTINGS_GROUPS
+    .map(g => ({ ...g, pages: pages.filter(pg => (known.has(pg.group) ? pg.group : "account") === g.id) }))
+    .filter(g => g.pages.length);
+}
 
 export const sectionsFor = modules => ATHLETE_SECTIONS.filter(s => !s.module || !modules || modules.has(s.module));
 
