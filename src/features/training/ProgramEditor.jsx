@@ -295,7 +295,7 @@ export default function ProgramEditor({ embedded = false }) {
 
       {tab === "exercises" && <div className="hf-card"><ExerciseHistory athleteId={athleteId} /></div>}
 
-      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} hideWarmups deletable={!readOnly} onReply={readOnly ? undefined : setReplyAbout} coachId={readOnly ? null : actor.id} /></div>}
+      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} hideWarmups checkReps deletable={!readOnly} onReply={readOnly ? undefined : setReplyAbout} coachId={readOnly ? null : actor.id} /></div>}
 
       {tab === "program" && programs === undefined && <p className="muted">Caricamento…</p>}
       {tab === "program" && programs?.length === 0 && !draft && (
