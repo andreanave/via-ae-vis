@@ -69,15 +69,20 @@ label.nt-row { cursor: pointer; }
 @keyframes guide-in { from { opacity: 0; transform: translateX(12px); } }
 
 /* Configurazione dello studio */
-.setup-nav { display: flex; gap: 0.25rem; margin-bottom: 0.75rem; max-width: 30rem; }
-.setup-tab { flex: 1; min-height: 48px; display: grid; place-items: center; border: 0; background: none; padding: 0; cursor: pointer; }
-.setup-tab span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); font-weight: 600; font-size: 0.9rem; }
+.setup-nav { display: flex; margin-bottom: 1rem; }
+.setup-tab { position: relative; flex: 1; min-width: 0; min-height: 56px; display: grid; justify-items: center; align-content: start; gap: 0.35rem; border: 0; background: none; padding: 0.25rem 0 0; color: var(--text-2); font: inherit; cursor: pointer; }
+.setup-tab + .setup-tab::before { content: ""; position: absolute; top: calc(0.25rem + 14px); right: calc(50% + 20px); left: calc(-50% + 20px); height: 2px; border-radius: 1px; background: var(--border-strong); }
+.setup-tab span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); font-weight: 600; font-size: 0.85rem; }
+.setup-tab small { font-size: 0.8rem; font-weight: 500; white-space: nowrap; margin-inline: -2rem; }
+.setup-tab.here { color: var(--text); }
+.setup-tab.here small { font-weight: 600; }
 .setup-tab.here span { background: var(--accent); color: var(--on-accent); }
-.setup-note { margin: 0 0 0.75rem; }
-.setup-page > .setup-cta { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 0.6rem; margin-top: 1.25rem; padding: 0.75rem 0 calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+@media (max-width: 699px) { .setup-tab:not(.here) small { display: none; } }
+.setup-cta { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 0.6rem; margin-top: 0.75rem; padding: 0.75rem 0 calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
   background: linear-gradient(to top, var(--bg) 75%, transparent); }
-/* Con modifiche da salvare ferma in basso resta solo la barra «Salva» del passo. */
-.setup-page:has(.setup-body .sticky-actions) > .setup-cta { position: static; }
+.setup-page > .setup-cta { position: sticky; }
+.setup-invite { max-width: 36rem; }
+@media (min-width: 900px) { .setup-tools { display: grid; grid-template-columns: 1fr 1fr; } }
 .setup-body, .setup-body .intake-editor { min-width: 0; }
 .setup-body .intake-editor { grid-template-columns: minmax(0, 1fr); }
 /* Il questionario è lungo: con modifiche in corso il suo «Salva» resta in vista al posto di «avanti». */
@@ -89,7 +94,7 @@ label.nt-row { cursor: pointer; }
 .setup-cta .btn:last-child { flex: 2; }
 .setup-card { display: flex; flex-direction: row; align-items: center; gap: 0.25rem; margin-bottom: 0.9rem; }
 .setup-card .nt-row { flex: 1; min-width: 0; }
-@media (min-width: 900px) { .setup-cta { max-width: 30rem; } }
+@media (min-width: 900px) { .setup-cta { justify-content: flex-end; } .setup-cta .btn, .setup-cta .btn:last-child { flex: none; min-width: 9rem; } .setup-cta .btn:last-child { min-width: 14rem; } }
 @media (prefers-reduced-motion: reduce) { .nt-banner, .guide-step { animation: none; } }
 /* Titolo della sezione e frecce: sul telefono uscivano dallo schermo. */
 .intake-edit-section { min-width: 0; }

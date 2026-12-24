@@ -4,7 +4,7 @@ import { useAuth } from "../auth/AuthProvider.jsx";
 import { MODULE_LABELS, inviteLink } from "../../lib/format.js";
 
 // Crea un invito e mostra il link da mandare (WhatsApp, Telegram, e-mail).
-export default function InviteForm({ kind = "athlete", onDone }) {
+export default function InviteForm({ kind = "athlete", onDone, cancel = true }) {
   const { user } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -78,7 +78,7 @@ export default function InviteForm({ kind = "athlete", onDone }) {
       )}
       <div className="actions">
         <button className="btn" type="submit" disabled={busy || !email}>{busy ? "Attendi…" : "Crea l'invito"}</button>
-        <button className="btn ghost" type="button" onClick={onDone}>Annulla</button>
+        {cancel && <button className="btn ghost" type="button" onClick={onDone}>Annulla</button>}
       </div>
     </form>
   );

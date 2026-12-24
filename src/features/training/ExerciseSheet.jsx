@@ -9,6 +9,8 @@ import { APPROACHES, approachNames } from "../../lib/trainingMethods.js";
 import { usePractice } from "../../lib/practice.js";
 import { applyRows, exerciseRows, restLabel } from "../../lib/programEdit.js";
 
+// Recuperi a portata di tocco: ogni altro valore si scrive nel campo Secondi (Nave 24/12: niente elenco da configurare).
+const REST_PRESETS = [45, 60, 90, 120, 150, 180, 240];
 const RANGE = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/;
 // Ripetizioni come minimo e massimo; restano salvate come "6-8" (o "10" se uguali).
 const rangeText = (a, b) => (a === "" && b === "" ? "" : b === "" || a === b ? String(a === "" ? b : a) : a === "" ? String(b) : `${a}-${b}`);
@@ -309,7 +311,7 @@ export default function ExerciseSheet({ open, exercise: ex, catalog, readOnly, o
         <h3 className="ios-header">Recupero{ex.rest_seconds !== "" && ex.rest_seconds != null ? ` · ${restLabel(ex.rest_seconds)}` : ""}</h3>
         {/* Una riga sola in minuti:secondi (Nave 10/12); il valore esatto resta nel campo Secondi. */}
         <div className="seg ex-rest-seg" role="group" aria-label="Recupero">
-          {training.restPresets.map(s => (
+          {REST_PRESETS.map(s => (
             <button key={s} type="button" className="seg-btn num" aria-pressed={Number(ex.rest_seconds) === s} aria-selected={Number(ex.rest_seconds) === s}
               aria-label={restLabel(s)} disabled={readOnly} onClick={() => set({ rest_seconds: s })}>{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`}</button>
           ))}
