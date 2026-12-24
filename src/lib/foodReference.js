@@ -4,6 +4,7 @@ import { getFoodLite, searchFoods } from "./foodApi.js";
 import { matchFood } from "./foodMatch.js";
 import { sourceRank } from "./foodRules.js";
 import { swapGrams } from "./substitution.js";
+import { typicalValues } from "./foodTypical.js";
 
 export const per100Of = f => ({ kcal: f.kcal, carbs_g: f.carbs_g, protein_g: f.protein_g, fat_g: f.fat_g });
 
@@ -31,11 +32,14 @@ export function reference(name) {
   return refCache.get(name);
 }
 
-// Valori di un alimento del piano, con una stima se il catalogo non lo riconosce (Nave 24/12: i grissini): le altre scelte
-// dello stesso gruppo sono equivalenti per il nutrizionista, quindi 60 g di questo valgono quanto 50 g dell'altra.
+// Valori di un alimento del piano, con una stima se il catalogo non lo riconosce (Nave 24/12): prima i valori tipici
+// dell'alimento generico (la crema di frutta secca), poi le altre scelte dello stesso gruppo sono equivalenti per il nutrizionista, quindi 60 g di questo valgono quanto 50 g dell'altra.
 export async function referenceOrEqual(name, grams, equals = []) {
   const own = await reference(name);
-  if (own || !(grams > 0)) return own;
+  if (own) return own;
+  const typical = typicalValues(name);
+  if (typical) return { food: { id: null, name: typical.name, source: null }, category: "", per100: typical.per100, estimated: true };
+  if (!(grams > 0)) return null;
   for (const c of equals) {
     const ref = await reference(c.name);
     const g = swapGrams(c);

@@ -6,7 +6,7 @@ import SubstitutePanel from "./SubstitutePanel.jsx";
 import { referenceOrEqual } from "../../lib/foodReference.js";
 import { composedOf, effectiveMeal, isoOf, mealSummary, mealTime, sameFood, skippedLabel, swapQty, timesForDay, toMinutes } from "../../lib/dayPlan.js";
 import { stepGrams } from "../../lib/substitution.js";
-import { DAY_KEY, DAY_NAME, changesDelta, dayNote, daySummary, foodChange, halfOf, kcalOf, mealFoods, ownNote, signedKcal, withChanges } from "../../lib/dayVariations.js";
+import { DAY_KEY, DAY_NAME, changesDelta, dayNote, daySummary, foodChange, halfOf, kcalOf, kcalText, lacksValues, mealFoods, ownNote, signedKcal, withChanges, withinMeal } from "../../lib/dayVariations.js";
 import { deleteMealLog, saveMealLog } from "./mealLogApi.js";
 
 const id = (meal, food) => `${meal.key}|${food.key}`;
@@ -47,25 +47,25 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
   useEffect(() => { first.current?.scrollIntoView?.({ block: "start" }); }, []);
 
   // Valori degli alimenti del pasto aperto, per dire subito quante calorie cambiano.
+  // Anche quelli delle variazioni già salvate senza valori: si completano da sole.
   const openMeal = list.find(m => m.key === shown);
   useEffect(() => {
-    if (!openMeal) return undefined;
     let active = true;
-    for (const f of openMeal.foods) {
+    for (const f of [...(openMeal?.foods || []), ...list.flatMap(m => m.foods.filter(x => lacksValues(x.sw)))]) {
       if (f.noValues || refs[f.name] !== undefined) continue;
       referenceOrEqual(f.name, f.grams, f.equals).catch(() => null).then(r => active && setRefs(prev => ({ ...prev, [f.name]: r })));
     }
     return () => { active = false; };
-  }, [openMeal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openMeal, list]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const result = (from = refs) => list.map(m => {
     const changes = m.foods.map(f => [f, foodChange(f, edits[id(m, f)], from[f.name])]);
-    return { ...m, changes, swaps: changes.map(([, sw]) => sw).filter(Boolean), touched: m.foods.some(f => edits[id(m, f)] !== undefined) };
+    return { ...m, changes, swaps: changes.map(([, sw]) => sw).filter(Boolean), touched: changes.some(([f, sw]) => edits[id(m, f)] !== undefined || sw !== (f.sw || null)) };
   });
   const varied = result();
   const delta = changesDelta(varied.flatMap(m => m.swaps));
   const count = varied.reduce((n, m) => n + m.swaps.length, 0);
-  const dirty = Object.keys(edits).length > 0 || note.trim() !== ownNote(dayLog?.note);
+  const dirty = Object.keys(edits).length > 0 || varied.some(m => m.touched) || note.trim() !== ownNote(dayLog?.note);
   const edit = (m, f, value) => { setError(""); setEdits(prev => ({ ...prev, [id(m, f)]: value })); };
 
   const save = async () => {
@@ -115,8 +115,7 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
       <p className="muted day-var-intro">Cambia solo oggi: domani il piano torna com'è.</p>
       {varied.map(m => {
         const isOpen = m.key === shown;
-        const d = changesDelta(m.swaps);
-        const state = m.skipped ? "Saltato" : m.composed ? "Fuori piano" : m.swaps.length ? `${m.swaps.length} ${m.swaps.length === 1 ? "variazione" : "variazioni"} · ${signedKcal(d.kcal)}` : "Come da piano";
+        const state = m.skipped ? "Saltato" : m.composed ? "Fuori piano" : m.swaps.length ? `${m.swaps.length} ${m.swaps.length === 1 ? "variazione" : "variazioni"} · ${kcalText(m.swaps)}` : "Come da piano";
         return (
           <section key={m.key} ref={isOpen && !first.current ? first : undefined} className="ios-group day-var-meal" aria-label={m.name}>
             <button type="button" className="ios-row day-var-head" aria-expanded={isOpen} disabled={!m.foods.length} onClick={() => setShown(isOpen ? null : m.key)}>
@@ -127,7 +126,6 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
             {isOpen && m.changes.map(([f, sw]) => {
               const other = sw && !sw.skipped && !sameFood(sw);
               const grams = sw && !sw.skipped ? sw.grams : f.grams;
-              const cut = sw ? changesDelta([sw]) : null;
               const name = other ? sw.name : f.name;
               const ref = refs[f.name];
               return (
@@ -136,8 +134,8 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
                     <span className="meal-food">
                       <strong>{sw?.skipped ? skippedLabel(sw) : name}</strong>
                       <small className="muted num">
-                        {!sw ? [f.qty, ref && f.grams ? `${kcalOf(ref.per100, f.grams)} kcal` : ""].filter(Boolean).join(" · ")
-                          : [other ? `Al posto di ${f.name} ${swapQty(sw)}` : `Nel piano ${swapQty(sw)}`, cut.missing ? "calorie non calcolate" : signedKcal(cut.kcal)].join(" · ")}
+                        {!sw ? [f.qty, ref && f.grams ? `${ref.estimated ? "circa " : ""}${kcalOf(withinMeal(ref.per100, f.grams, f.printed), f.grams)} kcal` : ""].filter(Boolean).join(" · ")
+                          : [other ? `Al posto di ${f.name} ${swapQty(sw)}` : `Nel piano ${swapQty(sw)}`, kcalText([sw])].join(" · ")}
                       </small>
                     </span>
                     {!sw?.skipped && f.grams && !f.noValues && (
@@ -172,7 +170,7 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
       {error && <div className="notice error" role="alert">{error}</div>}
       <div className="sheet-cta">
         <small className="num" role="status">
-          {count ? <><strong>{signedKcal(delta.kcal)}</strong> sul piano di oggi · C {gr(delta.carbs_g)} · P {gr(delta.protein_g)} · G {gr(delta.fat_g)}</> : "Nessuna variazione: oggi segui il piano."}
+          {count ? <><strong>{delta.missing === count ? "Calorie non calcolate" : signedKcal(delta.kcal)}</strong> sul piano di oggi · C {gr(delta.carbs_g)} · P {gr(delta.protein_g)} · G {gr(delta.fat_g)}</> : "Nessuna variazione: oggi segui il piano."}
         </small>
         <button type="button" className="btn" disabled={busy || !dirty} onClick={save}>{busy ? "Salvo…" : "Salva le variazioni"}</button>
       </div>

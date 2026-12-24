@@ -15,6 +15,8 @@
 /* ================================================= Finestre */
 /* Fondo pieno: col vetro il contenuto diventava grigio sporco e la fascia dei pulsanti, chiara, faceva uno stacco. */
 .sheet { background: var(--sheet-bg); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 -10px 50px -20px rgb(0 0 0 / 0.45); }
+/* Lo spazio della barra dell'iPhone è già dentro .sheet-body: contato due volte lasciava un vuoto sotto il pulsante (24/12). */
+.sheet { padding-bottom: 0; }
 .sheet-backdrop { background: rgb(0 0 0 / 0.4); }
 .sheet-top { flex: none; touch-action: none; }
 .sheet-grip { padding: 0.55rem 0 0.35rem; }

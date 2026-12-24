@@ -69,7 +69,7 @@ export function macroDelta(original, grams, replacement, newGrams) {
 export function mealMacros(printed, swaps) {
   const map = { kcal: "kcal", carbs: "carbs_g", protein: "protein_g", fat: "fat_g" };
   const out = {};
-  let changed = false;
+  let changed = false, extra = 0;
   for (const [k, key] of Object.entries(map)) {
     const base = n(printed?.[k]);
     if (base === null) { out[k] = null; continue; }
@@ -78,8 +78,15 @@ export function mealMacros(printed, swaps) {
       const d = macroDelta(s.replaces.per100, s.replaces.grams, s.per100, s.grams)[key];
       if (d !== null) { v += d; changed = true; }
     }
+    // Il catalogo può dare a un alimento più grassi di quanti il piano ne conti in tutto il pasto (i grissini all'acqua,
+    // Nave 24/12: restavano 41 kcal con 25 g di carboidrati). Quello che va sotto zero non c'era: la sua energia torna.
+    if (v < 0 && k !== "kcal") extra += -v * (k === "fat" ? 9 : 4);
     out[k] = Math.max(0, Math.round(v));
+    if (k === "kcal") out.raw = v;
   }
+  const { raw = null } = out;
+  delete out.raw;
+  if (raw !== null && extra > 0) out.kcal = Math.max(0, Math.round(raw + extra));
   return { ...out, changed };
 }
 

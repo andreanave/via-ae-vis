@@ -15,6 +15,7 @@ const customOf = v => (v && typeof v === "object" ? v.custom : null);
 // Gli alimenti di un pasto, uno per riga, con la variazione già registrata (sw).
 export function mealFoods(meal, choices = {}, fruitTable = null) {
   if (!meal || composedOf(choices)) return [];
+  const printed = meal.printed || null;
   return meal.groups.flatMap(g => {
     const sw = customOf(choices[g.key]);
     const option = g.options.find(o => o.key === (sw?.optionKey || choices[g.key])) || g.options[0];
@@ -38,19 +39,40 @@ export function mealFoods(meal, choices = {}, fruitTable = null) {
         // Le altre scelte del gruppo valgono quanto questa: servono a stimare i valori se il catalogo non ce l'ha.
         equals: many ? [] : g.options.filter(o => o !== option && o.components.length === 1 && swapGrams(o.components[0])).map(o => o.components[0]) };
     }).filter(Boolean);
-  }).filter(f => !noSwap(f.name));
+  }).filter(f => !noSwap(f.name)).map(f => ({ ...f, printed }));
+}
+
+// Tolto o ridotto senza sapere quanto vale.
+export const lacksValues = sw => Boolean(sw && (sw.skipped || sameFood(sw)) && (sw.replaces?.per100?.kcal ?? null) === null);
+
+// Un alimento non può portare più di quello che il piano conta per tutto il pasto: il catalogo dà 8 g di grassi ai grissini
+// di uno spuntino che ne ha 1. L'eccesso si toglie, con la sua energia, così le calorie in meno sono quelle vere.
+export function withinMeal(per100, grams, printed) {
+  if (!per100 || !(grams > 0) || !printed) return per100 || null;
+  const out = { ...per100 };
+  for (const [key, k, energy] of [["carbs_g", "carbs", 4], ["protein_g", "protein", 4], ["fat_g", "fat", 9]]) {
+    const has = per100[key], max = printed[k];
+    if (has === null || has === undefined || max === null || max === undefined || max === "") continue;
+    const top = (Number(max) * 100) / grams;
+    if (!(Number(has) > top)) continue;
+    out[key] = Math.round(top * 100) / 100;
+    if (out.kcal !== null && out.kcal !== undefined) out.kcal = Math.max(0, Math.round((Number(out.kcal) - (Number(has) - top) * energy) * 10) / 10);
+  }
+  return out;
 }
 
 // La variazione da registrare. edit: null = come da piano, { skipped }, { grams }, { swap } (un altro alimento).
 export function foodChange(food, edit, ref = null) {
+  // Una variazione salvata quando i valori non c'erano li prende adesso (Nave 24/12: la crema di frutta secca tolta a colazione).
+  if (edit === undefined && ref && lacksValues(food.sw)) return foodChange(food, food.sw.skipped ? { skipped: true } : { grams: food.sw.grams }, ref);
   if (edit === undefined) return food.sw || null;
   if (!edit) return null;
   const at = { optionKey: food.optionKey, ...(food.part === undefined ? {} : { part: food.part }) };
   if (edit.swap) return { ...edit.swap, ...at };
   // Grammi di un alimento già sostituito: resta la sostituzione, con l'altra quantità.
   if (edit.grams && food.sw && !food.sw.skipped && !sameFood(food.sw)) return { ...food.sw, grams: edit.grams, by: edit.grams === food.sw.grams ? food.sw.by : "manual" };
-  const per100 = ref?.per100 || (food.sw && (food.sw.skipped || sameFood(food.sw)) ? food.sw.replaces.per100 : null) || NO_VALUES;
-  const replaces = { name: food.name, grams: food.grams, per100, refName: ref?.food?.name || "", ...(food.grams ? {} : { label: food.qty }) };
+  const per100 = withinMeal(ref?.per100, food.grams, food.printed) || (food.sw && (food.sw.skipped || sameFood(food.sw)) ? food.sw.replaces.per100 : null) || NO_VALUES;
+  const replaces = { name: food.name, grams: food.grams, per100, refName: ref?.food?.name || "", ...(ref?.estimated ? { estimated: true } : {}), ...(food.grams ? {} : { label: food.qty }) };
   if (edit.skipped) return { foodId: null, versionId: null, source: null, name: food.name, grams: 0, unit: "g", by: "non-mangiato", skipped: true, per100, replaces, ...at };
   if (!edit.grams || !food.grams || edit.grams === food.grams) return null;
   return { foodId: ref?.food?.id || null, versionId: ref?.food?.version_id || null, source: ref?.food?.source || null, name: food.name, grams: edit.grams,
@@ -120,4 +142,11 @@ export function refreshedNote(content, meals, logs) {
 
 // «Metà»: arrotondata come si pesa in cucina.
 export const halfOf = grams => Math.max(1, grams < 40 ? Math.round(grams / 2) : Math.round(grams / 10) * 5);
+// Le calorie di una o più variazioni, dicendo quando sono una stima o mancano: mai «±0 kcal» per un alimento senza valori.
+export function kcalText(swaps) {
+  const d = changesDelta(swaps);
+  if (d.missing && d.missing === swaps.length) return "calorie non calcolate";
+  const about = swaps.some(sw => sw.replaces?.estimated) ? "circa " : "";
+  return `${about}${signedKcal(d.kcal)}${d.missing ? ` (${d.missing} senza valori)` : ""}`;
+}
 export const kcalOf = (per100, grams) => { const v = portion(per100, grams).kcal; return v === null ? null : Math.round(v); };

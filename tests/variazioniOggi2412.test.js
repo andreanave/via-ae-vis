@@ -1,6 +1,8 @@
 // «Variazioni di oggi» (Nave 24/12): ridurre, togliere o sostituire solo per un giorno, con il riassunto al coach.
 import { describe, expect, it } from "vitest";
-import { DAY_KEY, SUMMARY_PREFIX, changesDelta, dayChanges, dayNote, daySummary, daySwaps, foodChange, halfOf, mealFoods, ownNote, refreshedNote, withChanges } from "../src/lib/dayVariations.js";
+import { typicalValues } from "../src/lib/foodTypical.js";
+import { mealMacros } from "../src/lib/substitution.js";
+import { DAY_KEY, SUMMARY_PREFIX, changesDelta, dayChanges, dayNote, daySummary, daySwaps, foodChange, halfOf, kcalText, mealFoods, ownNote, refreshedNote, withChanges } from "../src/lib/dayVariations.js";
 import { buildDay } from "../src/lib/dayPlan.js";
 import { mealVariations, mealsToReport } from "../src/lib/mealVariations.js";
 import { habitChoices } from "../src/lib/kitchen/planDays.js";
@@ -87,5 +89,34 @@ describe("variazioni di oggi", () => {
   it("grissini e gallette si cercano con il nome del catalogo", () => {
     expect(aliasOf("Grissini all'acqua")).toEqual(["grissini"]);
     expect(aliasOf("Gallette (generico)")?.[0]).toBe("gallette di riso");
+  });
+});
+
+describe("correzioni della sera del 24/12", () => {
+  it("un alimento generico ha un valore tipico, dichiarato come stima", () => {
+    for (const n of ["Crema di frutta secca 100%", "Crema di mandorle 100%", "Burro di mandorle"]) expect(typicalValues(n).per100.kcal).toBe(620);
+    expect(typicalValues("Latte di riso e cocco").name).toBe("Bevanda di riso e cocco");
+    expect(typicalValues("Crema di nocciole e cacao")).toBeNull();
+    expect(typicalValues("Latte scremato UHT")).toBeNull();
+    const cream = { key: "c", optionKey: "o", first: true, name: "Crema di frutta secca 100%", grams: 20, qty: "20 g", printed: { kcal: 500, carbs: 80, protein: 20, fat: 15 } };
+    const ref = { food: { id: null, name: "Crema di frutta secca" }, per100: typicalValues(cream.name).per100, estimated: true };
+    const sw = foodChange(cream, { skipped: true }, ref);
+    expect(kcalText([sw])).toBe("circa −124 kcal");
+    // Già salvata senza valori: si completa appena ci sono, senza toccare niente.
+    const old = foodChange(cream, { skipped: true }, null);
+    expect(kcalText([old])).toBe("calorie non calcolate");
+    expect(foodChange({ ...cream, sw: old }, undefined, ref)).toEqual(sw);
+    expect(foodChange({ ...cream, sw: old }, undefined, null)).toBe(old);
+  });
+
+  it("spuntino senza i grissini: le calorie rimaste tornano con i carboidrati rimasti", () => {
+    const printed = { kcal: 294, carbs: 64, protein: 7, fat: 1 };
+    const per100 = { kcal: 421, carbs_g: 65.1, protein_g: 11.3, fat_g: 13.9 };
+    const before = { name: "Grissini all'acqua", grams: 0, skipped: true, per100, replaces: { name: "Grissini all'acqua", grams: 60, per100 } };
+    expect(mealMacros(printed, [before])).toMatchObject({ kcal: 107, carbs: 25, protein: 0, fat: 0 });
+    const f = { key: "g", optionKey: "o", name: "Grissini all'acqua", grams: 60, qty: "60 g", printed };
+    const sw = foodChange(f, { skipped: true }, { food: { name: "Grissini" }, per100 });
+    expect(mealMacros(printed, [sw])).toMatchObject({ kcal: 107, carbs: 25 });
+    expect(changesDelta([sw]).kcal).toBe(-187);
   });
 });
