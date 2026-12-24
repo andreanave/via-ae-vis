@@ -10,7 +10,7 @@ import { closeAccess, fixRecord, loadPerson, loadRecords } from "./masterApi.js"
 
 // Strumenti di verifica nella scheda di una persona: accessi, registrazioni e due account della stessa persona.
 // Si vedono giorni, stati e quantità, mai quello che la persona ha scritto o misurato.
-const COUNT_LABEL = { daily: "Check-in giornalieri", weekly: "Settimanali", workout: "Sedute", meal: "Pasti segnati", plan: "Diete", program: "Schede", message: "Messaggi scritti" };
+const COUNT_LABEL = { daily: "Check-in", weekly: "Settimanali", workout: "Sedute", meal: "Pasti segnati", plan: "Diete", program: "Schede", message: "Messaggi scritti" };
 const RECORD_LABEL = { daily: "Check-in", weekly: "Settimanale", workout: "Seduta" };
 const MOMENT = { morning: "mattino", evening: "sera" };
 const STATUS = { draft: "Bozza", done: "Fatto", confirmed: "Inviato", in_progress: "In corso", skipped: "Saltata" };
@@ -25,7 +25,7 @@ function useLoad(fn, on) {
   return { data, error, load };
 }
 
-const countRows = p => (p.counts || []).filter(c => c.n > 0).map(c => ({ label: COUNT_LABEL[c.key], value: `${c.n}, ultimo il ${day(c.last)}` }));
+const countRows = (p, short = false) => (p.counts || []).filter(c => c.n > 0).map(c => ({ label: COUNT_LABEL[c.key], value: short ? c.n : `${c.n}, ultimo il ${day(c.last)}` }));
 
 export function AccessCheck({ person }) {
   const [open, setOpen] = useState(false);
@@ -159,7 +159,7 @@ export function MergeAccounts({ person, data, twin, busy, onSave, onCancel }) {
                 <span><input type="radio" name="keep" checked={keep === id} onChange={() => { setKeep(id); setSure(false); }} /> <strong>Tieni questo</strong></span>
                 <small>{info[id].email}</small>
                 <small>Iscritto il {day(info[id].created_at)}, entrato {since(info[id].last_sign_in_at)}</small>
-                {countRows(info[id]).length ? <Facts rows={countRows(info[id])} /> : <small>Nessuna registrazione</small>}
+                {countRows(info[id]).length ? <Facts rows={countRows(info[id], true)} /> : <small>Nessuna registrazione</small>}
               </label>
             ))}
           </div>

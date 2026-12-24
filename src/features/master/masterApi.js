@@ -71,6 +71,13 @@ export function useMasterData() {
     });
   }, []);
   useEffect(() => { reload(); }, [reload]);
+  // Tornando sulla finestra dopo un po' i dati si rileggono: intanto qualcuno può aver accettato un invito.
+  useEffect(() => {
+    let left = 0;
+    const seen = () => { if (document.hidden) left = Date.now(); else if (left && Date.now() - left > 30_000) { left = 0; reload(); } };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [reload]);
   return { data, error, reload };
 }
 

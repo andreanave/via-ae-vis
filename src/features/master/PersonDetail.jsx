@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, Mail, LogOut, PauseCircle, PlayCircle, Plus, RotateCcw, Trash2, UserCog } from "lucide-react";
 import { MODULE_LABELS, appUrl, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
@@ -18,6 +18,9 @@ export const passwordHelp = () => `Per scegliere una nuova password apri ${appUr
 // Scheda di una persona nella Gestione: prima quello che serve per aiutarla, poi con chi lavora, infine l'account.
 export default function PersonDetail({ person, data, selfId, onOpen, onAssist, onChanged, onGo, onClose }) {
   const { busy, notice, setNotice, run } = useAction(onChanged);
+  const navigate = useNavigate();
+  const told = useLocation().state?.done; // esito di un'unione fatta dalla scheda dell'altro account
+  useEffect(() => { if (told) setNotice({ tone: "success", text: told }); }, [told, setNotice]);
   const [confirm, setConfirm] = useState(null); // { text, yes, danger, fn, ok }
   const [params] = useSearchParams(); // ?unisci=id e ?apri=records: dai Controlli si arriva già al punto giusto
   const twin = params.get("unisci");
@@ -68,7 +71,10 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       {form === "email" && <EmailForm key={person.id} call={call} email={person.email} busy={busy} onCancel={() => setForm(null)}
         onSave={mail => act(() => setEmail(person.id, mail), `Ora ${call} entra con ${mail}.`)} />}
       {form === "merge" && !self && !person.is_master && <MergeAccounts key={person.id} person={person} data={data} twin={twin} busy={busy} onCancel={() => setForm(null)}
-        onSave={async (keep, dup) => { const mail = await act(() => mergeAccounts(keep, dup), out => `Account uniti: da adesso si entra con ${out}.`); if (mail !== undefined && keep !== person.id) onOpen(keep); }} />}
+        onSave={async (keep, dup) => { const done = mail => `Account uniti: da adesso si entra con ${mail}.`;
+          const mail = await act(() => mergeAccounts(keep, dup), done);
+          if (mail !== undefined && keep !== person.id) navigate(`/gestione/persone/${keep}`, { state: { done: done(mail) } });
+        }} />}
       {form === "password" && (
         <PasswordHelp key={person.id} call={call} email={person.email} busy={busy} onClose={() => { setNotice(null); setForm(null); }}
           onCreate={() => run(() => tempPassword(person.id))} />

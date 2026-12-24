@@ -11,6 +11,7 @@
 alter table public.studios add column if not exists suspended_at timestamptz;
 -- Chi è stato fermato insieme al suo studio: alla riattivazione tornano solo loro, non chi era già sospeso per altro.
 alter table public.profiles add column if not exists suspended_studio uuid references public.studios (id) on delete set null;
+create index if not exists profiles_suspended_studio_idx on public.profiles (suspended_studio) where suspended_studio is not null;
 alter table public.invites add column if not exists studio_role text not null default 'member' check (studio_role in ('owner', 'member'));
 
 -- Il titolare può cambiare il marchio dello studio, non la sospensione.

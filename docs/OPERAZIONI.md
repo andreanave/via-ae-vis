@@ -93,6 +93,10 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
 
 - Nuovo atleta o professionista: invito dall'app, non dal pannello Supabase.
 - Ruoli, disattivazioni, studi: Gestione del master.
+- Studio nuovo: Gestione › Inviti › Invita un coach › Studio «Crea un nuovo studio». Chi accetta ne diventa titolare.
+- Qualcosa non torna (accesso bloccato, atleta nello studio sbagliato, date future, account doppi): Gestione › Controlli. Le correzioni passano
+  dalle funzioni `master_*` e restano nel registro; non correggere i dati a mano dal pannello Supabase.
+- Studio di prova: «Studio Nova» (Dott. Stefano Franchino) con gli atleti inventati. Vis Æ Vis tiene solo gli account usati da persone vere.
 - Account di prova e dati finti: `supabase/seed/demo.sql`, senza password (nemmeno cifrate): si danno da Gestione › Persone › Aiuta con la password.
   L'e-mail di accesso si cambia da lì con «Cambia e-mail»; il seed ritrova gli account spostati da `seed_email` nei metadati. Gli account usati davvero dal
   proprietario non ricevono dati finti.

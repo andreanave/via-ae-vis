@@ -35,22 +35,23 @@ export default function PeoplePage(props) {
   const setFilter = f => navigate(`/gestione/persone${item ? `/${item}` : ""}${f === "all" ? "" : `?filtro=${f}`}`, { replace: true });
   const names = useMemo(() => nameMap(data.people), [data.people]);
 
-  const count = f => filterPeople(data.people, { filter: f, links: data.links, selfId, flags }).length;
+  const placesOf = p => [...new Set(p.role === "athlete" ? linksOf(p.id, data.links).asAthlete.map(x => x.studio_id) : studiosOf(p.id, data.members).map(m => m.studio_id))].filter(Boolean);
+  const people = studio ? data.people.filter(p => (studio === "none" ? !placesOf(p).length : placesOf(p).includes(studio))) : data.people;
+  const count = f => filterPeople(people, { filter: f, links: data.links, selfId, flags }).length;
   const situations = PEOPLE_FILTERS.filter(([k]) => !ROLES.includes(k)).map(([value, label]) => ({ value, label, count: count(value) }));
   const studioName = id => { const s = data.studios.find(x => x.id === id); return s ? s.brand_name || s.name : ""; };
-  const rows = filterPeople(data.people, { query, filter, links: data.links, selfId, flags }).map(p => {
+  const rows = filterPeople(people, { query, filter, links: data.links, selfId, flags }).map(p => {
     const l = linksOf(p.id, data.links);
     const links = p.role === "athlete" ? l.asAthlete : l.asCoach;
-    const studios = [...new Set(p.role === "athlete" ? links.map(x => x.studio_id) : studiosOf(p.id, data.members).map(m => m.studio_id))].filter(Boolean);
     const row = {
-      id: p.id, p, links, studios,
+      id: p.id, p, links,
       with: p.role === "athlete" ? links.map(x => names[x.professional_id]).join(", ") : `${links.length} ${links.length === 1 ? "atleta" : "atleti"}`,
-      studio: studios.map(studioName).filter(Boolean).join(", "),
+      studio: placesOf(p).map(studioName).filter(Boolean).join(", "),
       setup: p.role === "athlete" && links[0] ? setupProgress(links[0], p, data.x) : null,
     };
     row.status = status(p, row);
     return row;
-  }).filter(r => !studio || (studio === "none" ? !r.studios.length : r.studios.includes(studio)));
+  });
   const person = item ? data.people.find(p => p.id === item) : null;
   const close = () => navigate(`/gestione/persone${search}`);
   const open = id => navigate(`/gestione/persone/${id}${search}`);

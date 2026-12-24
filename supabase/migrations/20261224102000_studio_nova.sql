@@ -21,7 +21,8 @@ begin
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
       email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
     values ('00000000-0000-0000-0000-000000000000', new_coach, 'authenticated', 'authenticated', 'franchino@test.it',
-      crypt(gen_random_uuid()::text, gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb,
+      '', now(), -- senza password non si entra: la crea il master da Persone > Azioni > Aiuta con la password
+      '{"provider":"email","providers":["email"]}'::jsonb,
       jsonb_build_object('full_name', 'Dott. Stefano Franchino'), now(), now(), '', '', '', '', '', '', '', '');
     insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
     values (new_coach::text, new_coach, jsonb_build_object('sub', new_coach::text, 'email', 'franchino@test.it', 'email_verified', true), 'email', now(), now(), now());

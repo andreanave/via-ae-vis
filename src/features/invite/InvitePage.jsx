@@ -6,12 +6,13 @@ import { authErrorMessage } from "../auth/authErrors.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { inviteLink } from "../../lib/format.js";
 import BrandMark from "../../ui/BrandMark.jsx";
-import { loadInviteBrand } from "../../lib/brand.jsx";
+import { loadInviteBrand, useBrand } from "../../lib/brand.jsx";
 
 // Link d'invito: l'atleta crea l'account (o entra con quello che ha) e accetta il collegamento.
 export default function InvitePage() {
   const { token } = useParams();
   const { session, user, signOut, refreshProfile } = useAuth();
+  const { refresh } = useBrand();
   const navigate = useNavigate();
   const [invite, setInvite] = useState(undefined);
   const [mode, setMode] = useState("signup"); // "signup" | "login"
@@ -50,6 +51,7 @@ export default function InvitePage() {
     setBusy(false);
     if (err) { setError(rpcErrorMessage(err)); return; }
     await refreshProfile?.();
+    refresh(); // da adesso vale il marchio del suo studio
     navigate("/", { replace: true });
   };
 

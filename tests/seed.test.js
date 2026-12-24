@@ -261,7 +261,8 @@ describe("seed dei dati di prova", () => {
     expect(by["pino@test.it"]).toMatchObject({ full_name: "Daniele Franco", nickname: "Pino", role: "athlete" });
     for (const r of people) {
       expect(r.studio, r.email).toBe(NOVA.includes(r.email) ? 0 : 1); // gli inventati stanno nello Studio Nova dal 23/12
-      if (!["rugge@test.it", "nave@test.it"].includes(r.email)) expect(r.pw, r.email).toBeTruthy(); // questi due esistevano già
+      if (r.email === "franchino@test.it") expect(r.pw).toBe(""); // nasce senza password: la crea il master
+      else if (!["rugge@test.it", "nave@test.it"].includes(r.email)) expect(r.pw, r.email).toBeTruthy(); // questi due esistevano già
     }
     for (const e of ["nave@test.it", "vals@test.it", "pino@test.it"]) expect(by[e].ids, e).toBe(1);
     const [pino] = (await db.query(`select cl.modules from care_links cl join auth.users u on u.id = cl.athlete_id where u.email = 'pino@test.it'`)).rows;

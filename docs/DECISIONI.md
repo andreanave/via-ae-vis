@@ -24,6 +24,7 @@
 - L'app di Vis Æ Vis è la base comune (`PRACTICE_BASE` in `src/lib/practice.js`); studio e coach salvano solo le differenze.
 - Le quote degli atleti si segnano a mano, senza pagamenti nell'app; gli atleti non le vedono.
 - Il master gestisce la piattaforma e non allena: ha un menu suo (`/gestione`) e apre le schermate altrui con «Vedi come».
+- Il master corregge le anomalie ma non cancella lo storico: unire due account ne chiude uno, sospendere uno studio conserva i dati.
 
 ## Idee già valutate e scartate
 
