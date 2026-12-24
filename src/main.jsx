@@ -58,6 +58,7 @@ import "./styles/seduta-2212.css";
 import "./styles/notifiche-2412.css";
 // Console del coach e del master per computer e tablet (21/12): da tenere per ultimo.
 import "./styles/desk.css";
+import "./styles/desk-2312.css";
 import "./styles/master-desk.css";
 import "./styles/studio-2312.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";

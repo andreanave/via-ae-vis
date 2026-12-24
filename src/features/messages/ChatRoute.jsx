@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Megaphone, MessageCircle, Search } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { useDesk } from "../../ui/desk/useDesk.js";
@@ -24,6 +24,10 @@ function Messenger({ actor, linkId, size }) {
   const [query, setQuery] = useState("");
   const shown = filterConversations(items, { filter, query });
   const unread = (items || []).filter(c => c.unread > 0).length;
+  // Sul computer niente pagina vuota: si apre da sola la prima chat già letta (quelle da leggere restano da leggere).
+  const navigate = useNavigate();
+  const first = !linkId && size === "desk" ? (items || []).find(c => !c.unread && c.person)?.id : null;
+  useEffect(() => { if (first) navigate(`/messaggi/${first}`, { replace: true }); }, [first, navigate]);
   return (
     <div className={`messenger${linkId ? " chat-open" : ""}`}>
       <aside className="messenger-list" aria-label="Conversazioni">

@@ -87,6 +87,11 @@ export default function AppShell() {
   }, [actor.assisting]);
   useStudioLook(brand);
   const isProfessional = actor.role === "professional" || actor.isMaster;
+  // I fogli stanno fuori da .shell (portale su body): questa classe dice al CSS che sono del coach o del master.
+  useEffect(() => {
+    document.documentElement.classList.toggle("pro-desk", isProfessional);
+    return () => document.documentElement.classList.remove("pro-desk");
+  }, [isProfessional]);
   const exitAssist = () => { stop(); navigate("/gestione"); };
   const modules = useAthleteModules(actor.id, !isProfessional);
   const location = useLocation();

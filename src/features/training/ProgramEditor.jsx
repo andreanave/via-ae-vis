@@ -10,7 +10,7 @@ import { newId } from "../../lib/trainingOutbox.js";
 import { WEEKDAYS } from "../../lib/checkinFields.js";
 import { todayIso } from "../../lib/format.js";
 import { rotationSlots } from "../../lib/trainingRotation.js";
-import { exerciseSummary, moveExercise, moveItem, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
+import { exerciseCells, exerciseSummary, moveExercise, moveItem, relabel, supersetLinks, toggleSuperset } from "../../lib/programEdit.js";
 import { cloneProgram, emptyExercise, loadCatalog, loadProgram, saveProgram } from "./trainingApi.js";
 import WorkoutHistory from "./WorkoutHistory.jsx";
 import ExerciseHistory from "./ExerciseHistory.jsx";
@@ -413,6 +413,11 @@ export default function ProgramEditor({ embedded = false }) {
               </div>
               {session.notes && <button type="button" className="pe-session-notes" onClick={() => setSheet("session-notes")}>{session.notes}</button>}
 
+              {dock && exList.length > 0 && (
+                <div className={`pe-cols-head${readOnly ? " no-grip" : ""}`} aria-hidden="true">
+                  <span>Esercizio</span><span>Serie</span><span>Rip.</span><span className="c-load">Carico</span><span>RIR</span><span>TUT</span><span>Rec.</span><span className="c-note">Note</span>
+                </div>
+              )}
               <ol className={`pe-list${reorder.dragging ? " sorting" : ""}`}>
                 {exList.map((ex, i) => (
                   <li key={ex.id} {...reorder.itemProps(i)} className={`pe-item${dock && ex.id === editing ? " on" : ""}${links[i] ? " linked" : ""}${links[i + 1] ? " link-next" : ""}`}>
@@ -430,10 +435,11 @@ export default function ProgramEditor({ embedded = false }) {
                           {ex.group_label && <span className="pe-group">{ex.group_label}</span>}
                           <span className="pe-text">
                             <strong>{ex.name || "Esercizio senza nome"}</strong>
-                            <small>{keepTogether(exerciseSummary(ex))}</small>
+                            {dock ? <small className="pe-method">{exerciseCells(ex).method}</small> : <small>{keepTogether(exerciseSummary(ex))}</small>}
                             {missing(ex) && <small className="pe-gym-miss"><TriangleAlert size={13} strokeWidth={2} aria-hidden="true" />Non c'è a {gym.name}</small>}
-                            {(ex.notes || ex.film) && <small className="pe-extra">{[ex.notes, ex.film && `Filmare: ${ex.film}`].filter(Boolean).join(" · ")}</small>}
+                            {(ex.notes || ex.film) && <small className="pe-extra" title={ex.notes || undefined}>{[ex.notes, ex.film && `Filmare: ${ex.film}`].filter(Boolean).join(" · ")}</small>}
                           </span>
+                          {dock && <ExerciseCells ex={ex} />}
                         </button>
                         {!readOnly && <Menu items={exMenu(ex, i)} label={`Azioni per ${ex.name || "l'esercizio"}`} />}
                       </div>
@@ -447,7 +453,7 @@ export default function ProgramEditor({ embedded = false }) {
                   <Plus size={20} strokeWidth={2} aria-hidden="true" />Aggiungi esercizio
                 </button>
               )}
-              {!readOnly && exList.length > 1 && <p className="pe-hint">Tieni premuta la maniglia per riordinare, scorri una riga a sinistra per duplicarla o eliminarla.</p>}
+              {!readOnly && exList.length > 1 && <p className="pe-hint">{dock ? "Trascina la maniglia per riordinare; le altre azioni sono nel menu «…» della riga." : "Tieni premuta la maniglia per riordinare, scorri una riga a sinistra per duplicarla o eliminarla."}</p>}
             </div>
           )}
           </div>
@@ -509,5 +515,22 @@ export default function ProgramEditor({ embedded = false }) {
         </ul>
       </Sheet>
     </section>
+  );
+}
+
+// Computer: i numeri dell'esercizio in colonne, come in un foglio (23/12). Più righe di serie = più righe nella cella.
+function ExerciseCells({ ex }) {
+  const { rows, rest } = exerciseCells(ex);
+  const col = (key, name, cls) => (
+    <span className={`pe-cell num${cls ? ` ${cls}` : ""}`}>
+      {rows.map((r, i) => <span key={i}><span className="sr-only">{name} </span>{r[key] || <i aria-label="non indicato">–</i>}</span>)}
+    </span>
+  );
+  return (
+    <>
+      {col("sets", "Serie")}{col("reps", "Ripetizioni")}{col("load", "Carico", "c-load")}{col("rir", "RIR", "c-rir")}{col("tempo", "TUT", "c-tut")}
+      <span className="pe-cell num"><span className="sr-only">Recupero </span>{rest || <i aria-label="non indicato">–</i>}</span>
+      <span className="pe-cell c-note">{[ex.notes, ex.film && `Filmare: ${ex.film}`].filter(Boolean).join(" · ")}</span>
+    </>
   );
 }
