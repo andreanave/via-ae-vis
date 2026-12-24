@@ -3,7 +3,7 @@ import Avatar from "../../ui/Avatar.jsx";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlarmClock, CalendarClock, CalendarDays, CalendarPlus, ChartColumn, ChevronLeft, ChevronRight, ListPlus, ListTodo,
-  MessageCircle, NotebookPen, Repeat, Search, StickyNote, UserRound, UtensilsCrossed, Video, Wallet,
+  MessageCircle, NotebookPen, Plus, Repeat, Search, StickyNote, UserRound, UtensilsCrossed, Video, Wallet,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
@@ -16,6 +16,7 @@ import TaskList from "./TaskList.jsx";
 import AgendaGrid from "./AgendaGrid.jsx";
 import Band from "../../ui/Band.jsx";
 import { useDesk } from "../../ui/desk/useDesk.js";
+import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 
 const REMIND = [["", "Nessun promemoria"], ["15", "15 minuti prima"], ["60", "1 ora prima"], ["1440", "Il giorno prima"]];
@@ -29,6 +30,7 @@ const ORIGIN = {
   note: { icon: NotebookPen, to: id => `/atleti/${id}`, text: n => `${n} ${n === 1 ? "nota" : "note"} da leggere` },
   report: { icon: ChartColumn, to: id => `/atleti/${id}`, text: () => "report completo" },
 };
+const openTasks = n => `${n} ${n === 1 ? "attività aperta" : "attività aperte"}`;
 const dayTitle = day => new Date(`${day}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const monthTitle = day => new Date(`${day}T12:00:00`).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
 const weekdayShort = day => new Date(`${day}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short" });
@@ -189,14 +191,18 @@ export default function Agenda() {
                 const Icon = KIND_ICON[t.kind] || ListTodo;
                 return (
                   <li key={t.id} className="task agenda-task">
+                    {!readOnly && !phone && <input type="checkbox" className="check" checked={false} aria-label={`Completa: ${t.title}`} title="Completa" onChange={() => complete(t.id)} />}
                     <span className={`kind-icon ${t.kind || "task"}`} aria-hidden="true"><Icon size={16} strokeWidth={1.75} /></span>
                     <span className="task-text"><span>{t.title}</span>
                       <small className="muted">{[t.athlete_id && (names[t.athlete_id] || "Atleta"), KIND_LABEL[t.kind] !== "Attività" && KIND_LABEL[t.kind]].filter(Boolean).join(" · ")}</small></span>
                     <span className="num due late">{formatDay(t.due_on)}</span>
-                    {!readOnly && <>
+                    {!readOnly && phone && <>
                       <button type="button" className="btn secondary sm" onClick={() => complete(t.id)}>Completa</button>
                       <button type="button" className="btn ghost sm" onClick={() => setPostpone(t)}>Posticipa</button>
                     </>}
+                    {!readOnly && !phone && (
+                      <button type="button" className="icon-btn" aria-label={`Posticipa: ${t.title}`} title="Posticipa" onClick={() => setPostpone(t)}><CalendarClock size={18} strokeWidth={1.6} aria-hidden="true" /></button>
+                    )}
                   </li>
                 );
               })}</ul>
@@ -246,10 +252,12 @@ export default function Agenda() {
       </>) : (
         <Band eyebrow={dayTitle(today)} title="Agenda"
           sub={next ? <>Prossimo: <button type="button" className="btn link inline" onClick={() => openEdit(next)}>{next.title}</button>, {localDay(next.start) === today ? "oggi" : dayTitle(localDay(next.start))} alle {timeOf(next.start)}{next.athlete_id && <> con <Link to={`/atleti/${next.athlete_id}`}>{names[next.athlete_id] || "Atleta"}</Link></>}</> : "Nessun appuntamento in arrivo."}
-          actions={!readOnly && <>
-            <button type="button" className="btn" onClick={() => openTask()}><ListPlus strokeWidth={1.75} aria-hidden="true" />Nuova attività</button>
-            <button type="button" className="btn primary" onClick={() => openNew()}><CalendarPlus strokeWidth={1.75} aria-hidden="true" />Nuovo appuntamento</button>
-          </>} />
+          actions={!readOnly && (
+            <Menu label="Nuovo" buttonClass="btn primary" items={[
+              { label: "Appuntamento", hint: "Con giorno e ora", icon: CalendarPlus, onSelect: () => openNew() },
+              { label: "Attività", hint: "Una cosa da fare, anche senza scadenza", icon: ListPlus, onSelect: () => openTask() },
+            ]}><Plus strokeWidth={1.75} aria-hidden="true" />Nuovo</Menu>
+          )} />
       )}
       {error && <div className="notice error" role="alert">{error}</div>}
 
@@ -360,16 +368,20 @@ export default function Agenda() {
             {follow.map(a => (
               <li key={a.id}>
                 <Link to={`/atleti/${a.id}`} className="follow-name">
-                  <Avatar id={a.id} name={a.full_name} className="avatar sm" />{a.full_name || "Atleta"}
+                  <Avatar id={a.id} name={a.full_name} className="avatar sm" /><span>{a.full_name || "Atleta"}</span>
                 </Link>
                 <div className="follow-reasons">
                   {(a.attention?.origins || []).map(o => {
                     const O = ORIGIN[o.key]; if (!O) return null; const Icon = O.icon;
-                    return <Link key={o.key} to={O.to(a.id)} className={`reason ${o.key}`}><Icon size={14} strokeWidth={1.75} aria-hidden="true" />{O.text(o.count)}</Link>;
+                    return (
+                      <Link key={o.key} to={O.to(a.id)} className={`reason ${o.key}`} title={O.text(o.count)} aria-label={O.text(o.count)}>
+                        <Icon size={14} strokeWidth={1.75} aria-hidden="true" />{phone ? O.text(o.count) : o.key !== "report" && <span className="num">{o.count > 99 ? "99+" : o.count}</span>}
+                      </Link>
+                    );
                   })}
                   {a.pending > 0 && (
-                    <Link to={`/atleti/${a.id}?apri=note`} className="reason task"><ListTodo size={14} strokeWidth={1.75} aria-hidden="true" />
-                      {a.pending} {a.pending === 1 ? "attività aperta" : "attività aperte"}</Link>
+                    <Link to={`/atleti/${a.id}?apri=note`} className="reason task" title={openTasks(a.pending)} aria-label={openTasks(a.pending)}>
+                      <ListTodo size={14} strokeWidth={1.75} aria-hidden="true" />{phone ? openTasks(a.pending) : <span className="num">{a.pending}</span>}</Link>
                   )}
                 </div>
               </li>

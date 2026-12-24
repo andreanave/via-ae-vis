@@ -13,6 +13,7 @@ import { gymStatus, nextMark } from "../../lib/gyms.js";
 import { EQUIPMENT_GROUPS, availability, equipmentLabel, missingText, needsOf } from "../../lib/gymEquipment.js";
 import Band from "../../ui/Band.jsx";
 import FilterMenu from "../../ui/FilterMenu.jsx";
+import Filters from "../../ui/desk/Filters.jsx";
 import "../../styles/contenuti-1212.css";
 import SplitView from "../../ui/desk/SplitView.jsx";
 import DataTable from "../../ui/desk/DataTable.jsx";
@@ -315,18 +316,19 @@ export default function ExerciseCatalog() {
         {/* Nave 13/12: «troppe cose che si aprono e si spostano». Palestra e zona del corpo sono menu come gli altri
             filtri, sulla stessa riga; sotto compare solo quello che serve per la palestra scelta. */}
         <div className="ex-toolbar wrap">
-          <FilterMenu label="Palestra" icon={Building2} anyLabel="Nessuna palestra" value={gymId || ""}
-            onChange={v => (v === "__gestisci" ? setGymSheet(true) : pickGym(v))}
-            options={[...gyms.map(g => ({ value: g.id, label: g.name })), ...(!readOnly ? ["-", { value: "__gestisci", label: gyms.length ? "Gestisci le palestre…" : "Aggiungi una palestra…" }] : [])]} />
-          <FilterMenu label="Zona" icon={PersonStanding} anyLabel={`Tutto il corpo · ${all.length}`} value={group ? `g:${group}` : area ? `a:${area}` : ""}
-            onChange={v => { if (!v) { setArea(""); setGroup(""); } else if (v.startsWith("a:")) { setArea(v.slice(2)); setGroup(""); } else { const g = v.slice(2); setArea(AREAS.find(x => x.groups.includes(g))?.name || ""); setGroup(g); } }}
-            options={[...AREAS.map(x => ({ label: `${x.name} · ${countIn(x.name)}`, children: [{ value: `a:${x.name}`, label: `Tutto ${x.name.toLowerCase()}`, count: countIn(x.name) }, ...x.groups.map(g => ({ value: `g:${g}`, label: g }))] })),
-              ...(countIn(NO_GROUP) > 0 ? [{ value: `a:${NO_GROUP}`, label: "Senza gruppo", count: countIn(NO_GROUP) }] : [])]} />
-          <FilterMenu label="Attrezzatura" icon={SlidersHorizontal} anyLabel="Qualsiasi attrezzatura" value={equipment} onChange={setEquipmentFilter}
-            options={EQUIPMENT_MENU.map(o => (o === "-" ? o : o.children ? { ...o, children: o.children.map(eqOption) } : eqOption(o)))} />
-          {/* «Senza video» serve al coach per completare il catalogo (Nave 24/12). */}
-          <FilterMenu label="Video" icon={PlayCircle} anyLabel="Con e senza video" value={video} onChange={setVideo}
-            options={[{ value: "si", label: "Con video", count: all.filter(e => e.video_url).length }, { value: "no", label: "Senza video", count: all.filter(e => !e.video_url).length }]} />
+          <Filters items={[
+            { label: "Palestra", icon: Building2, anyLabel: "Nessuna palestra", value: gymId || "", onChange: v => (v === "__gestisci" ? setGymSheet(true) : pickGym(v)),
+              options: [...gyms.map(g => ({ value: g.id, label: g.name })), ...(!readOnly ? ["-", { value: "__gestisci", label: gyms.length ? "Gestisci le palestre…" : "Aggiungi una palestra…", action: true }] : [])] },
+            { label: "Zona", icon: PersonStanding, anyLabel: `Tutto il corpo · ${all.length}`, value: group ? `g:${group}` : area ? `a:${area}` : "",
+              onChange: v => { if (!v) { setArea(""); setGroup(""); } else if (v.startsWith("a:")) { setArea(v.slice(2)); setGroup(""); } else { const g = v.slice(2); setArea(AREAS.find(x => x.groups.includes(g))?.name || ""); setGroup(g); } },
+              options: [...AREAS.map(x => ({ label: `${x.name} · ${countIn(x.name)}`, children: [{ value: `a:${x.name}`, label: `Tutto ${x.name.toLowerCase()}`, count: countIn(x.name) }, ...x.groups.map(g => ({ value: `g:${g}`, label: g }))] })),
+                ...(countIn(NO_GROUP) > 0 ? [{ value: `a:${NO_GROUP}`, label: "Senza gruppo", count: countIn(NO_GROUP) }] : [])] },
+            { label: "Attrezzatura", icon: SlidersHorizontal, anyLabel: "Qualsiasi attrezzatura", value: equipment, onChange: setEquipmentFilter,
+              options: EQUIPMENT_MENU.map(o => (o === "-" ? o : o.children ? { ...o, children: o.children.map(eqOption) } : eqOption(o))) },
+            // «Senza video» serve al coach per completare il catalogo (Nave 24/12).
+            { label: "Video", icon: PlayCircle, anyLabel: "Con e senza video", value: video, onChange: setVideo,
+              options: [{ value: "si", label: "Con video", count: all.filter(e => e.video_url).length }, { value: "no", label: "Senza video", count: all.filter(e => !e.video_url).length }] },
+          ]} />
           {!table && <FilterMenu compact label="Ordina" icon={ArrowUpDown} value={sort} onChange={setSort} options={SORTS.map(([value, label]) => ({ value, label }))} />}
         </div>
         {gymOn && (

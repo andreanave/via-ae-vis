@@ -243,12 +243,14 @@ export default function AthleteCard() {
             <section className="panel" id="coach-report" aria-labelledby="p-report">
               <div className="section-head">
                 <h2 id="p-report" className="panel-title">Storico report</h2>
-                <button type="button" className="btn ghost sm" onClick={() => setSheet("ask")}>
-                  <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />Cosa chiedere
-                </button>
+                {size === "phone" && (
+                  <button type="button" className="btn ghost sm" onClick={() => setSheet("ask")}>
+                    <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />Cosa chiedere
+                  </button>
+                )}
               </div>
               <WeekSummary athlete={athlete} readOnly={readOnly} />
-              <CheckinSummary athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} initialWeek={params.get("settimana") || undefined} initialKey={params.get("voce") || undefined} />
+              <CheckinSummary onAsk={() => setSheet("ask")} athleteId={id} refreshKey={checkinVersion} professionalId={actor.id} readOnly={readOnly} initialWeek={params.get("settimana") || undefined} initialKey={params.get("voce") || undefined} />
             </section>
           )}
           <section className="panel" aria-labelledby="p-charts">

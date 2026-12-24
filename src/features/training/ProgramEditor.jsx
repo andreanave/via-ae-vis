@@ -112,7 +112,11 @@ export default function ProgramEditor({ embedded = false }) {
   useUnsavedGuard(!readOnly && state === "dirty", "la scheda");
   // Nota sul cambio di scheda solo se il coach usa i cambi di scheda (Nave 13/12: Rugge non li usa).
   const [prefs] = useCoachPrefs(actor.id);
-  const dock = useDesk() === "desk";
+  const size = useDesk();
+  const dock = size === "desk";
+  // Su computer e tablet le impostazioni della scheda stanno in una riga e si aprono quando servono (Nave 24/12):
+  // gli esercizi, che si guardano sempre, prendono tutta la larghezza. Una scheda nuova parte con le impostazioni aperte.
+  const [settings, setSettings] = useState(null); // null = come serve, poi quello che sceglie il coach
   const update = fn => { setDraft(d => { const next = structuredClone(d); fn(next); return next; }); setState("dirty"); };
   const session = draft?.sessions[Math.min(si, (draft?.sessions.length || 1) - 1)];
   const sIndex = draft ? Math.min(si, draft.sessions.length - 1) : 0;
@@ -261,6 +265,8 @@ export default function ProgramEditor({ embedded = false }) {
     return { slots, days: slots.length === week.length ? week : [], repeats: slots.length > draft.sessions.length };
   }, [draft]);
 
+  const settingsOpen = settings ?? Boolean(draft && !original);
+
   // Sul computer l'esercizio si modifica nella colonna accanto: si passa al successivo con un clic, senza chiudere.
   const exerciseSheet = (
     <ExerciseSheet key={editing || "none"} dock={dock} open={Boolean(editingEx) && picker === null} exercise={editingEx} catalog={catalog} readOnly={readOnly}
@@ -311,9 +317,21 @@ export default function ProgramEditor({ embedded = false }) {
           {message && <div className={`notice${state === "error" ? " error" : ""}`} role="status">{message}</div>}
           <p className="sr-only" aria-live="polite">{moved}</p>
 
-          {/* Su computer due colonne (Nave 13/12: «troppo vuota»): impostazioni della scheda a sinistra, sedute ed esercizi a destra. */}
+          {size !== "phone" && (
+            <div className="pe-summary">
+              <dl>
+                <div><dt>Giorni</dt><dd>{WEEK_ORDER.filter(d => draft.training_weekdays.includes(d)).map(d => WEEKDAYS[d].slice(0, 3)).join(", ") || "da scegliere"}</dd></div>
+                <div><dt>Ordine</dt><dd>{rotation.slots.map(x => x.name).join(", ")}</dd></div>
+                {gymLink && <div><dt>Palestra</dt><dd>{gym ? gym.name : "nessuna"}</dd></div>}
+                {draft.notes && <div className="notes"><dt>Note</dt><dd>{draft.notes}</dd></div>}
+              </dl>
+              <button type="button" className="btn ghost sm" aria-expanded={settingsOpen} aria-controls="pe-settings" onClick={() => setSettings(!settingsOpen)}>
+                <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />{settingsOpen ? "Chiudi" : "Impostazioni"}
+              </button>
+            </div>
+          )}
           <div className={`pe-layout${dock && editingEx && picker === null ? " docked" : ""}`}>
-          <div className="pe-side">
+          {(size === "phone" || settingsOpen) && <div className="pe-side" id="pe-settings">
           <ul className="ios-group">
             <li className="ios-row">
               <label className="ios-label" htmlFor="p-name">Nome</label>
@@ -388,7 +406,7 @@ export default function ProgramEditor({ embedded = false }) {
               </button>
             </li>
           </ul>
-          </div>
+          </div>}
 
           <div className="pe-work">
           <div className="pe-sessions">

@@ -27,10 +27,29 @@ function NavItem({ item, counts }) {
 export function ProNavList({ groups, counts }) {
   return groups.map(g => (
     <div className="side-section" key={g.label} role="group" aria-label={g.label}>
-      <span className="side-section-title" aria-hidden="true">{g.label}</span>
+      {!g.bare && <span className="side-section-title" aria-hidden="true">{g.label}</span>}
       {g.items.map(i => <NavItem key={i.to} item={i} counts={counts} />)}
     </div>
   ));
+}
+
+// Schermate della stessa voce, come linguette in cima alla pagina (computer e tablet).
+export function PageTabs({ label, tabs, counts }) {
+  const { pathname } = useLocation();
+  return (
+    <nav className="page-tabs desk-tabs" aria-label={label}>
+      {tabs.map(t => {
+        const on = navActive(t, pathname);
+        const n = t.count ? counts[t.count] || 0 : 0;
+        return (
+          <Link key={t.to} to={t.to} aria-current={on ? "page" : undefined}>
+            <t.icon size={16} strokeWidth={1.75} aria-hidden="true" />{t.label}
+            {n > 0 && <span className="num hot" aria-label={`${n} da leggere`}>{badge(n)}</span>}
+          </Link>
+        );
+      })}
+    </nav>
+  );
 }
 
 const NOTIFICHE = { to: "/notifiche", label: "Notifiche", icon: Bell, count: "notifiche" };

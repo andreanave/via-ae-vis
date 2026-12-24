@@ -23,7 +23,7 @@ describe("tabella della console", () => {
 
 describe("ricerca rapida", () => {
   const people = [{ id: "1", full_name: "Giulia Rossi", nickname: "Giuli", modules: ["training"] }, { id: "2", full_name: "Niccolò Rossi", modules: ["training", "nutrition"] }];
-  const pages = flatNav(COACH_NAV);
+  const pages = flatPages(COACH_NAV);
   const to = q => searchPalette(q, { people, pages }).map(x => x.to);
   it("trova per nome e cognome senza accenti", () => {
     expect(to("rossi")).toEqual(["/atleti/1", "/atleti/2"]);
