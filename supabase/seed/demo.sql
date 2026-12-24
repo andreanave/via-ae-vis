@@ -361,7 +361,7 @@ select cl.athlete_id, cl.professional_id, 'Piano alimentare (prova)', 1, current
 from public.care_links cl
 join auth.users u on u.id = cl.athlete_id
 where cl.status = 'active' and 'nutrition' = any(cl.modules)
-  and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it', 'ruggeatleta@test.it')
+  and u.email in ('giulia.bassi@test.it', 'marco.riva@test.it', 'sara.lodi@test.it', 'luca.ferri@test.it')
   and not exists (select 1 from public.nutrition_plans np where np.athlete_id = cl.athlete_id);
 
 
@@ -374,7 +374,7 @@ alter table public.meal_logs disable trigger meal_note_notify;
 with ath as (
   select np.athlete_id, np.id plan_id, np.content
   from public.nutrition_plans np join auth.users u on u.id = np.athlete_id
-  where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it', 'ruggeatleta@test.it')
+  where np.status = 'active' and u.email in ('giulia.bassi@test.it', 'marco.riva@test.it', 'sara.lodi@test.it', 'luca.ferri@test.it')
 ), days as (
   select a.*, d::date as day,
     coalesce(
@@ -416,7 +416,7 @@ from public.nutrition_plans np
 join auth.users u on u.id = np.athlete_id
 cross join generate_series(current_date - 6, current_date - 1, interval '1 day') d
 cross join lateral jsonb_array_elements(coalesce(np.content->'supplements', '[]')) s
-where np.status = 'active' and u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it', 'ruggeatleta@test.it')
+where np.status = 'active' and u.email in ('giulia.bassi@test.it', 'marco.riva@test.it', 'sara.lodi@test.it', 'luca.ferri@test.it')
   and abs(hashtext(np.athlete_id::text || d::text || (s->>'name'))) % 6 <> 0
 on conflict (athlete_id, day, kind, item_key) do nothing;
 
@@ -432,7 +432,7 @@ begin
     select u.id, y.food_key, y.method, y.factor, y.samples, y.raw, y.cooked, now() - interval '3 days'
     from auth.users u
     cross join (values ('riso basmati', 'bollito', 2.65, 2, 270, 715), ('petto pollo', 'piastra', 0.72, 3, 450, 324)) y(food_key, method, factor, samples, raw, cooked)
-    where u.email like '%@test.it' and u.email not in ('nave@test.it', 'vals@test.it', 'pino@test.it', 'toty@test.it', 'avvio@test.it', 'ruggeatleta@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
+    where u.email in ('giulia.bassi@test.it', 'marco.riva@test.it', 'sara.lodi@test.it', 'luca.ferri@test.it') and exists (select 1 from public.nutrition_plans np where np.athlete_id = u.id and np.status = 'active')
     on conflict (athlete_id, food_key, method) do nothing
   $q$;
 end;
