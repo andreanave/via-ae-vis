@@ -109,3 +109,18 @@ describe("Letture lunghe", () => {
     expect(db.calls).toBe(3);
   });
 });
+
+describe("Salva su Android", () => {
+  it("nell'app installata scarica il file, senza aprire il menu Condividi", async () => {
+    const share = vi.fn(), a = { click: vi.fn(), remove: vi.fn() };
+    vi.stubGlobal("window", { navigator: {}, matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("navigator", { userAgent: "Android", canShare: () => true, share });
+    vi.stubGlobal("document", { createElement: () => a, body: { appendChild() {} } });
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL() {} });
+    const { saveImage } = await import("../src/lib/shareImage.js");
+    expect(await saveImage(new Blob(["x"]), "seduta.png")).toBe("downloaded");
+    expect(a.download).toBe("seduta.png");
+    expect(share).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
