@@ -3,6 +3,7 @@
 import { getFoodLite, searchFoods } from "./foodApi.js";
 import { matchFood } from "./foodMatch.js";
 import { sourceRank } from "./foodRules.js";
+import { swapGrams } from "./substitution.js";
 
 export const per100Of = f => ({ kcal: f.kcal, carbs_g: f.carbs_g, protein_g: f.protein_g, fat_g: f.fat_g });
 
@@ -28,6 +29,21 @@ export function reference(name) {
     })().catch(() => null));
   }
   return refCache.get(name);
+}
+
+// Valori di un alimento del piano, con una stima se il catalogo non lo riconosce (Nave 24/12: i grissini): le altre scelte
+// dello stesso gruppo sono equivalenti per il nutrizionista, quindi 60 g di questo valgono quanto 50 g dell'altra.
+export async function referenceOrEqual(name, grams, equals = []) {
+  const own = await reference(name);
+  if (own || !(grams > 0)) return own;
+  for (const c of equals) {
+    const ref = await reference(c.name);
+    const g = swapGrams(c);
+    if (!ref || !g) continue;
+    const per100 = Object.fromEntries(Object.entries(ref.per100).map(([k, v]) => [k, v === null || v === undefined ? null : Math.round((v * g * 10) / grams) / 10]));
+    return { food: { id: null, name, source: null }, category: "", per100, estimated: true };
+  }
+  return null;
 }
 
 // L'atleta ha scelto a mano la voce giusta per un alimento del piano: vale per il resto della sessione.

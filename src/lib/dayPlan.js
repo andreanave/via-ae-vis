@@ -178,6 +178,9 @@ export const counterpart = (todayType, meal) => todayType?.meals.find(m => m.nam
 export const partKey = (groupKey, index) => `${groupKey}~${index}`;
 // «Non l'ho mangiato» (Nave 21/12): un alimento del piano tolto dal pasto è una sostituzione con 0 g
 // (skipped: true, per100 = quelli dell'originale). I conti esistenti tolgono così proprio i suoi valori.
+// Stesso alimento del piano in un'altra quantità (Nave 24/12): non è un alimento fuori piano.
+export const sameFood = sw => Boolean(sw) && !sw.skipped && sw.by === "quantita";
+export const swapQty = sw => sw?.replaces?.label || (sw?.replaces?.grams ? `${sw.replaces.grams} g` : "");
 export const skippedLabel = sw => `Non mangiato: ${sw?.replaces?.name || sw?.name || "alimento"}`;
 export const swapComponent = sw => (sw?.skipped ? { name: skippedLabel(sw), qty: null, unit: "", swap: sw } : { name: sw.name, qty: sw.grams, unit: "g", swap: sw });
 const customAt = (choices, key) => (choices?.[key] && typeof choices[key] === "object" ? choices[key].custom : null);
@@ -185,6 +188,11 @@ export function partSwaps(group, option, choices) {
   if (!option || option.custom || (option.components || []).length < 2) return [];
   return option.components.map((_, i) => customAt(choices, partKey(group.key, i))).filter(sw => sw && sw.optionKey === option.key);
 }
+// Le sostituzioni che valgono in un pasto: quelle dei gruppi e quelle dei singoli alimenti dell'opzione scelta.
+export const swapsOf = (meal, choices = {}) => (meal?.groups || []).flatMap(g => {
+  const own = customAt(choices, g.key);
+  return own ? [own] : partSwaps(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);
+});
 // L'opzione con dentro i sostituti dei singoli alimenti (parts = sostituzioni usate).
 export function withParts(group, option, choices) {
   const parts = partSwaps(group, option, choices);

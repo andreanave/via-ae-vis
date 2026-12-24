@@ -17,7 +17,7 @@ import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, dayOnlyTimes, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay } from "../../lib/dayPlan.js";
+import { buildDay, dayOnlyTimes, eatenTotals, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withParts } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import SupplementShop from "./SupplementShop.jsx";
 import PlanSearch from "./PlanSearch.jsx";
@@ -27,10 +27,12 @@ import { listPlans, pdfUrl } from "./nutritionApi.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
 import { supabase } from "../../lib/supabase.js";
 import { inLabel, nearestMeal, readMealNowFirst, writeMealNowFirst } from "../../lib/nearestMeal.js";
-import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, setSupplementTaken } from "./mealLogApi.js";
+import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, setSupplementTaken, syncDaySummary } from "./mealLogApi.js";
 import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 import OffPlanSheet from "./OffPlanSheet.jsx";
 import ExtraMeals from "./ExtraMeals.jsx";
+import DayVariationSheet from "./DayVariationSheet.jsx";
+import { dayChanges } from "../../lib/dayVariations.js";
 import { newExtraKey } from "../../lib/offPlan.js";
 import { offPlanNote, withEstimateNote } from "../../lib/mealVariations.js";
 import PickerInput from "../../ui/PickerInput.jsx";
@@ -77,9 +79,12 @@ function DayMacros({ values, eaten }) {
 // Un pasto come scheda: orario, nome, alimenti con grammature in colonna, e si apre sulla pagina del pasto.
 // compact: pasto già fatto, solo la riga del titolo. next: il prossimo, con le alternative già nel piano
 // ("oppure") e la frutta o verdura scelta (revisione 6/12).
-function MealCard({ meal, time, to, log, done, next, compact, badge, when }) {
+function MealCard({ meal, time, to, log, done, next, compact, badge, when, macros = null }) {
   const alts = meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
-  const p = meal.printed;
+  const p = macros || meal.printed;
+  // Alimenti tolti, ridotti o sostituiti: la scheda mostra quello che si mangia davvero (Nave 24/12).
+  const swaps = swapsOf(meal, log?.choices);
+  const onlyLess = swaps.length > 0 && !log.note && swaps.every(sw => sw.skipped || sameFood(sw));
   const picked = g => log?.choices?.[g.key];
   return (
     <li>
@@ -88,19 +93,22 @@ function MealCard({ meal, time, to, log, done, next, compact, badge, when }) {
           <span className="time">{time}</span>
           <strong>{meal.name}</strong>
           {next && <span className="badge plan-next">{badge || "Prossimo"}</span>}
-          {log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">Fuori piano</span>}
+          {log && log.status !== "skipped" && (log.note || Object.values(log.choices || {}).some(v => v && typeof v === "object" && v.custom)) && <span className="badge soft">{onlyLess ? "Variato" : "Fuori piano"}</span>}
           {done && <span className="plan-meal-tick" aria-label="Fatto"><Check size={14} strokeWidth={2} aria-hidden="true" /></span>}
           {log?.status === "skipped" && <span className="badge">Saltato</span>}
           <ChevronRight size={18} strokeWidth={1.5} className="plan-meal-go" aria-hidden="true" />
         </div>
         <ul className="plan-meal-foods">
           {meal.groups.map(g => {
+            const sw = picked(g)?.custom;
+            if (sw) return <li key={g.key} className="varied"><span>{sw.name}<small>{sw.skipped ? "Tolto oggi" : `${sameFood(sw) ? "Nel piano" : `Al posto di ${sw.replaces?.name}`} ${swapQty(sw)}`}</small></span><span className="qty">{sw.skipped ? "—" : `${sw.grams} g`}</span></li>;
             if (freeTextGroup(g)) {
               const text = textOf(picked(g));
               return <li key={g.key}><span>{groupTitle(g)} · {optionQty(g.options[0])}</span><span className="plan-produce">{text || (next ? "Scegli" : "")}</span></li>;
             }
-            const chosen = g.options.find(o => o.key === picked(g)) || g.options[0];
-            const others = next ? g.options.filter(o => o !== chosen) : [];
+            const option = g.options.find(o => o.key === picked(g)) || g.options[0];
+            const chosen = withParts(g, option, log?.choices);
+            const others = next ? g.options.filter(o => o !== option) : [];
             return [
               <li key={g.key}><span>{optionLabel(chosen)}</span><span className="qty">{optionQty(chosen)}</span></li>,
               // Alternative già nel piano in una riga sola: la lista resta quella degli alimenti da mangiare (24/12).
@@ -142,6 +150,7 @@ export default function AthletePlan() {
   const setDayKey = k => setParam("guarda", k);
   const [busy, setBusy] = useState(null);
   const [version, setVersion] = useState(0);
+  const [varying, setVarying] = useState(false);
   const [extraOpen, setExtraOpen] = useState(null); // {} nuovo pasto extra, { log } per correggerne uno
   // Pasto dell'ora in cima (Nave 10/12): si accende e si spegne, e il telefono se lo ricorda.
   const [nowFirst, setNowFirst] = useState(readMealNowFirst);
@@ -340,7 +349,7 @@ export default function AthletePlan() {
           </label>
           {featuredKey && (
             <ol className="plan-meals meal-now-card">
-              <MealCard meal={nearest.item.meal} time={nearest.item.time} log={logFor(featuredKey)} done={false} next
+              <MealCard meal={nearest.item.meal} macros={nearest.item.macros} time={nearest.item.time} log={logFor(featuredKey)} done={false} next
                 badge={nearest.when === "now" ? "Adesso" : "Prossimo"}
                 when={nearest.when === "next" ? inLabel(nearest.in) : null} to={mealLink(nearest.item.meal)} />
             </ol>
@@ -380,7 +389,7 @@ export default function AthletePlan() {
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
           {[...day.meals].filter(m => m.key !== featuredKey).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
-            <MealCard key={meal.key} meal={meal} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
+            <MealCard key={meal.key} meal={meal} macros={mealItem(meal.key)?.macros} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
               next={!featuredKey && meal.key === nextMeal} badge={isToday && toMinutes(mealTime(meal, shownTimes)) <= nowMin ? "Da segnare" : null}
               compact={isToday && isDone(meal) && (featuredKey || meal.key !== nextMeal)}
               to={mealLink(meal)} />
@@ -389,7 +398,7 @@ export default function AthletePlan() {
       )}
       {view === "tomorrow" && <TomorrowSupplements data={tomorrowSupplements({ content, times: data.times, overrides, today, tomorrow, todayType, tomorrowType })} />}
       {isToday && view === "today" && (extras.length > 0 || !actor.assisting) && (
-        <ExtraMeals extras={extras} disabled={actor.assisting} onAdd={() => setExtraOpen({})} onOpen={x => setExtraOpen(x)}
+        <ExtraMeals extras={extras} disabled={actor.assisting} changes={dayChanges(content, day.meals, data.logs)} onVary={() => setVarying(true)} onAdd={() => setExtraOpen({})} onOpen={x => setExtraOpen(x)}
           onRemove={async x => { await deleteMealLog(x.log); setVersion(v => v + 1); }} />
       )}
       {kitchen}
@@ -407,9 +416,10 @@ export default function AthletePlan() {
               const prev = logFor(meal.key);
               const c = { ...composed, offPlan: { ...composed.offPlan, from: "extra" } };
               const other = prev?.choices?.["@giorno"] ? { "@giorno": prev.choices["@giorno"] } : {};
-              await saveMealLog({ athleteId: actor.id, day: today, key: meal.key, name: meal.name, planId: data.plan?.id || null, status: "done",
+              const saved = await saveMealLog({ athleteId: actor.id, day: today, key: meal.key, name: meal.name, planId: data.plan?.id || null, status: "done",
                 choices: { ...other, "@composto": c }, choiceNames: names, note: withEstimateNote(prev?.note, offPlanNote(c, { mealName: meal.name })) });
               if (extraOpen?.log) await deleteMealLog(extraOpen.log);
+              await syncDaySummary({ athleteId: actor.id, day: today, plan: data.plan, meals: todayType?.meals || [], logs: [...data.logs.filter(l => l.day === today && l !== prev), saved] }).catch(() => {});
             } else {
               const key = extraOpen?.log?.item_key || newExtraKey();
               await saveMealLog({ athleteId: actor.id, day: today, key, name: extraOpen?.log?.item_name || "Pasto extra", planId: data.plan?.id || null,
@@ -497,6 +507,10 @@ export default function AthletePlan() {
           </div>
         ))}
       </Sheet>
+      {isToday && !actor.assisting && (
+        <DayVariationSheet open={varying} onClose={() => setVarying(false)} athleteId={actor.id} plan={data.plan} meals={day.meals}
+          logs={data.logs.filter(l => l.day === today)} times={data.times} fruitTable={fruits.table} onSaved={() => setVersion(v => v + 1)} />
+      )}
       {isToday && !actor.assisting && (
         <TodayTimesSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={data.times || {}}
           meals={todayType?.meals || []} items={todayItems} content={content} training={todayType?.training !== false}

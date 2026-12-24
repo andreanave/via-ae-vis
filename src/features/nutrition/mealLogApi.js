@@ -1,6 +1,7 @@
 import { dropQueued, enqueue, isNetworkError, queuedMeals } from "../../lib/outbox.js";
 import { supabase } from "../../lib/supabase.js";
 import { saveRow } from "../../lib/saveRow.js";
+import { DAY_KEY, DAY_NAME, refreshedNote } from "../../lib/dayVariations.js";
 
 const COLUMNS = "id, athlete_id, day, kind, item_key, item_name, plan_id, status, choices, choice_names, note, created_at, updated_at";
 
@@ -73,6 +74,16 @@ export const deleteMealLog = async idOrLog => {
   if (error) throw error;
   if (k) dropQueued(k);
 };
+
+// Tiene d'accordo il riassunto «Variazioni della giornata» quando un pasto si cambia fuori da quella finestra.
+// logs: diario del giorno già aggiornato. Ritorna i log con la riga nuova.
+export async function syncDaySummary({ athleteId, day, plan, meals, logs }) {
+  const note = refreshedNote(plan.content, meals, logs);
+  if (note === null) return logs;
+  const row = logs.find(l => l.item_key === DAY_KEY), rest = logs.filter(l => l !== row);
+  if (!note) { await deleteMealLog(row); return rest; }
+  return [...rest, await saveMealLog({ athleteId, day, key: DAY_KEY, name: DAY_NAME, planId: plan.id, note })];
+}
 
 // Spunta o toglie un integratore del giorno (item da buildDay). Con gli integratori segnati in automatico,
 // togliere la spunta dopo l'orario vuol dire "non l'ho preso": resta una riga "skipped", altrimenti tornerebbe spuntato.

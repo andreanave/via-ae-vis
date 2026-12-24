@@ -12,6 +12,7 @@ export const VARIATION_TYPES = {
   "off-plan": "Pasti fuori piano",
   extra: "Pasti extra",
   swap: "Alimenti fuori piano",
+  quantity: "Quantità cambiate",
   composed: "Composti dall'atleta",
   "other-day": "Pasto di un altro giorno",
   recalibrated: "Ricalibrati",
@@ -92,7 +93,7 @@ export default function MealDiary({ athleteId }) {
             {shown.filter(x => x.log.day === day).map(({ log: l, variations }) => (
               <li key={l.id} style={{ display: "grid", gap: 2 }}>
                 <strong style={{ fontWeight: 500 }}>{l.item_name}</strong>
-                {variations.map((v, i) => <small key={i} className={v.kind === "recalibrated" || v.kind === "other-day" ? "muted" : "freq-warn"}>{v.text}</small>)}
+                {variations.map((v, i) => <small key={i} className={["recalibrated", "quantity"].includes(v.kind) || v.kind === "other-day" ? "muted" : "freq-warn"}>{v.text}</small>)}
                 {l.note && <small>«{l.note}»</small>}
               </li>
             ))}
