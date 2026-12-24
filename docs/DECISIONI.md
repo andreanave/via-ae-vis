@@ -20,6 +20,8 @@
 - Stile: palette invariata, aspetto da app Apple, niente effetto «fatto con l'IA», testi che non vanno a capo a caso,
   pulsante principale fermo in basso, sezioni dei menu chiuse all'apertura.
 - «Vis Æ Vis» oggi è sia il marchio di uno studio sia il nome provvisorio della piattaforma. Ogni studio ha marchio proprio.
+- Il colore di uno studio si sceglie fra dieci tinte provate (`src/config/studioColors.js`), non liberamente: la stessa lista
+  è nel database (`studio_accent_ok`). Mancano rosso e arancio perché si confondono con errori e avvisi. Il verde di Vis Æ Vis non cambia.
 
 - L'app di Vis Æ Vis è la base comune (`PRACTICE_BASE` in `src/lib/practice.js`); studio e coach salvano solo le differenze.
 - Le quote degli atleti si segnano a mano, senza pagamenti nell'app; gli atleti non le vedono.

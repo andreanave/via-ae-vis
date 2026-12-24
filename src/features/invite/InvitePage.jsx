@@ -7,6 +7,7 @@ import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { inviteLink } from "../../lib/format.js";
 import BrandMark from "../../ui/BrandMark.jsx";
 import { loadInviteBrand } from "../../lib/brand.jsx";
+import { useStudioLook } from "../../ui/studio/useStudioLook.js";
 
 // Link d'invito: l'atleta crea l'account (o entra con quello che ha) e accetta il collegamento.
 export default function InvitePage() {
@@ -35,6 +36,7 @@ export default function InvitePage() {
   // Marchio dello studio di chi invita (null = marchio della piattaforma).
   const [studioBrand, setStudioBrand] = useState(null);
   useEffect(() => { loadInviteBrand(token).then(setStudioBrand).catch(() => {}); }, [token]);
+  useStudioLook(studioBrand);
 
   useEffect(() => {
     supabase.rpc("invite_preview", { invite_token: token }).then(({ data, error: err }) => {

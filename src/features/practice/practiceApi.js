@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase.js";
+import { prepareLogo } from "../../lib/studioLogo.js";
 
 // Studio di un professionista: quello di cui è titolare, altrimenti il primo di cui è membro (come studio_of nel database).
 export async function loadMyStudio(profileId) {
@@ -32,18 +33,18 @@ export async function savePracticeRow({ studioId, coachId }, settings) {
   if (err) throw err;
 }
 
-const LOGO_MAX = 2 * 1024 * 1024;
 export async function saveStudioBrand(id, patch) {
   const { data, error } = await supabase.from("studios").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).select("id");
   if (error || !data?.length) throw error || new Error("not_allowed");
 }
+// Carica il logo e lo assegna allo studio; restituisce un consiglio da mostrare, se serve.
 export async function uploadStudioLogo(id, field, file) {
-  if (file.size > LOGO_MAX) throw new Error("too_big");
-  const ext = (file.name.split(".").pop() || "png").toLowerCase();
+  const { blob, type, ext, advice } = await prepareLogo(file, field);
   const path = `${id}/${field.replace("_url", "")}-${Date.now()}.${ext}`;
-  const up = await supabase.storage.from("brand-assets").upload(path, file, { contentType: file.type, upsert: true });
+  const up = await supabase.storage.from("brand-assets").upload(path, blob, { contentType: type, upsert: true });
   if (up.error) throw up.error;
-  const url = supabase.storage.from("brand-assets").getPublicUrl(path).data.publicUrl;
-  await saveStudioBrand(id, { [field]: url });
-  return url;
+  await saveStudioBrand(id, { [field]: supabase.storage.from("brand-assets").getPublicUrl(path).data.publicUrl });
+  return advice;
 }
+// Il file resta nello spazio dello studio: chi ha l'app aperta con il marchio di prima continua a vederlo.
+export const removeStudioLogo = (id, field) => saveStudioBrand(id, { [field]: null });

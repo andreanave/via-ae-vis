@@ -5,11 +5,10 @@ import { useAuth } from "../auth/AuthProvider.jsx";
 import { useBrand } from "../../lib/brand.jsx";
 import { since, studioCommunity, studioPeople } from "../../lib/masterConsole.js";
 import { Confirm, Facts, Notice, nameMap, useAction } from "./parts.jsx";
+import ColorChoice from "../../ui/studio/ColorChoice.jsx";
+import LogoFields from "../../ui/studio/LogoFields.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
 import { addMember, deleteStudio, removeMember } from "./masterApi.js";
-
-const HEX = /^#[0-9a-fA-F]{6}$/;
-const LOGOS = [["logo_light_url", "Logo per il tema chiaro"], ["logo_dark_url", "Logo per il tema scuro"], ["icon_url", "Icona quadrata"]];
 
 // Nome, marchio, colore e titolare.
 export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }) {
@@ -24,7 +23,6 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
   const submit = async e => {
     e.preventDefault();
     if (!form.name.trim()) { setNotice({ tone: "error", text: "Scrivi il nome dello studio." }); return; }
-    if (form.accent && !HEX.test(form.accent)) { setNotice({ tone: "error", text: "Il colore va scritto come #1C3D32." }); return; }
     const row = { name: form.name.trim(), brand_name: form.brand_name.trim() || null, tagline: form.tagline.trim() || null, accent: form.accent || null, updated_at: new Date().toISOString() };
     const must = ({ data: d, error }) => { if (error) throw error; return d; };
     const id = await run(async () => {
@@ -46,13 +44,8 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
       <label className="field"><span>Nome dello studio</span><input className="input" value={form.name} onChange={e => set({ name: e.target.value })} /></label>
       <label className="field"><span>Nome mostrato nell'app (se diverso)</span><input className="input" value={form.brand_name} onChange={e => set({ brand_name: e.target.value })} /></label>
       <label className="field"><span>Frase sotto il nome (facoltativa)</span><input className="input" value={form.tagline} onChange={e => set({ tagline: e.target.value })} /></label>
+      <div className="field"><span>Colore dello studio</span><ColorChoice value={form.accent} onChange={accent => set({ accent })} /></div>
       <div className="gx-pair">
-        <div className="field"><label htmlFor="st-accent">Colore principale</label>
-          <span className="gx-color">
-            <input type="color" aria-label="Scegli il colore" value={HEX.test(form.accent) ? form.accent : "#1c3d32"} onChange={e => set({ accent: e.target.value })} />
-            <input id="st-accent" className="input num" placeholder="#1C3D32" value={form.accent} onChange={e => set({ accent: e.target.value.trim() })} />
-          </span>
-        </div>
         <label className="field"><span>Titolare</span>
           <select className="input" value={form.owner} onChange={e => set({ owner: e.target.value })}>
             <option value="">Nessuno, per ora</option>
@@ -78,37 +71,13 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
   const outside = data.people.filter(p => p.role === "professional" && !p.is_master && !coaches.some(m => m.profile_id === p.id));
   const c = studioCommunity(studio.id, data, data.x.posts);
 
-  const upload = (field, file) => {
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { setNotice({ tone: "error", text: "Il file supera 2 MB." }); return; }
-    run(async () => {
-      const ext = (file.name.split(".").pop() || "png").toLowerCase();
-      const path = `${studio.id}/${field.replace("_url", "")}-${Date.now()}.${ext}`;
-      const up = await supabase.storage.from("brand-assets").upload(path, file, { contentType: file.type, upsert: true });
-      if (up.error) throw up.error;
-      const url = supabase.storage.from("brand-assets").getPublicUrl(path).data.publicUrl;
-      const { error } = await supabase.from("studios").update({ [field]: url, updated_at: new Date().toISOString() }).eq("id", studio.id);
-      if (error) throw error;
-    }, "Immagine aggiornata.");
-  };
-
   return (
     <div className="gx-detail">
       <Notice notice={notice} />
       <StudioForm studio={studio} data={data} onChanged={onChanged} />
 
       <h3>Loghi</h3>
-      <ul className="gx-list">
-        {LOGOS.map(([field, label]) => (
-          <li key={field} className="gx-row still">
-            <span>{label}</span>
-            {studio[field] && <img src={studio[field]} alt="" className={`logo-thumb${field === "logo_dark_url" ? " on-dark" : ""}`} />}
-            <label className="btn ghost sm master-file">{studio[field] ? "Cambia" : "Carica"}
-              <input type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" disabled={busy} aria-label={label} onChange={e => upload(field, e.target.files?.[0])} />
-            </label>
-          </li>
-        ))}
-      </ul>
+      <LogoFields studio={studio} onSaved={async () => { await onChanged(); refresh(); }} />
 
       <h3>Coach <span className="muted num">{coaches.length}</span></h3>
       <ul className="gx-list">
