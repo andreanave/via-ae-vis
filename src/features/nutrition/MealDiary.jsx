@@ -3,6 +3,7 @@ import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { mealsToReport, offPlanDay } from "../../lib/mealVariations.js";
 import { loadMealLogs } from "./mealLogApi.js";
+import PickerInput from "../../ui/PickerInput.jsx";
 
 const PERIODS = [{ days: 7, label: "7 giorni" }, { days: 14, label: "14 giorni" }, { days: 30, label: "30 giorni" }, { days: 90, label: "3 mesi" }];
 // Tipi di variazione (Nave 13/12: «filtri sulla tipologia di variazioni»).
@@ -55,8 +56,8 @@ export default function MealDiary({ athleteId }) {
       </div>
       {period === 0 && (
         <div className="md-dates">
-          <label>Dal <input type="date" className="input" value={from} max={to} onChange={e => e.target.value && setFrom(e.target.value)} /></label>
-          <label>al <input type="date" className="input" value={to} min={from} max={today} onChange={e => e.target.value && setTo(e.target.value)} /></label>
+          <label>Dal <PickerInput type="date" className="input" value={from} max={to} onCommit={setFrom} /></label>
+          <label>al <PickerInput type="date" className="input" value={to} min={from} max={today} onCommit={setTo} /></label>
         </div>
       )}
       {all.length > 0 && (

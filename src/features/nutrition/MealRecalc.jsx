@@ -8,6 +8,7 @@ import { sourceLabel } from "../../lib/foodSources.js";
 import { composeMeal, recalibrate } from "../../lib/mealRecalc.js";
 import { componentGrams, macroDelta, noSwap } from "../../lib/substitution.js";
 import { freeTextGroup, groupTitle } from "../../lib/mealChecklist.js";
+import NumberField from "../../ui/NumberField.jsx";
 
 const fmt = v => (Math.abs(v) < 10 ? (Math.round(v * 10) / 10).toLocaleString("it-IT") : Math.round(v).toLocaleString("it-IT"));
 const signed = v => { const r = Math.abs(v) < 10 ? Math.round(v * 10) / 10 : Math.round(v); return r === 0 ? "0" : `${r > 0 ? "+" : "−"}${fmt(Math.abs(r))}`; };
@@ -193,8 +194,8 @@ export function MealComposer({ target, initial, onSave, busy, seed = null }) {
                   {i.source && <>{" · "}{sourceLabel(i.source)}</>}
                 </small>
               </span>
-              <input className="input grams-input num" type="number" inputMode="numeric" min="0" max="1000" aria-label={`Grammi di ${i.name}`}
-                value={gramsOf(i)} onChange={e => update(i, { grams: Number(e.target.value) || 0, fixed: true })} />
+              <NumberField className="input grams-input num" max={1000} aria-label={`Grammi di ${i.name}`}
+                value={gramsOf(i)} onChange={v => update(i, { grams: v || 0, fixed: true })} />
               <button type="button" className={`icon-btn${i.fixed ? " locked" : ""}`} aria-pressed={Boolean(i.fixed)} aria-label={i.fixed ? `Sblocca ${i.name}: la calcola l'app` : `Blocca ${i.name} a questa quantità`}
                 onClick={() => update(i, i.fixed ? { fixed: false, grams: undefined } : { fixed: true, grams: gramsOf(i) })}>
                 {i.fixed ? <Lock size={16} strokeWidth={2} /> : <Unlock size={16} strokeWidth={2} />}

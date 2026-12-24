@@ -29,6 +29,7 @@ import OffPlanSheet from "./OffPlanSheet.jsx";
 import ExtraMeals from "./ExtraMeals.jsx";
 import { newExtraKey } from "../../lib/offPlan.js";
 import { offPlanNote, withEstimateNote } from "../../lib/mealVariations.js";
+import PickerInput from "../../ui/PickerInput.jsx";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -446,9 +447,9 @@ export default function AthletePlan() {
                   {rows.map((r, i) => (
                     <div key={r.supplementKey} className="ios-row supp-row">
                       {split && !actor.assisting ? (
-                        <input type="time" className="supp-time num" value={r.time} aria-label={`Orario ${i + 1} di ${split.length}`} onChange={e => e.target.value && setSplitTime(x, i, e.target.value)} />
+                        <PickerInput className="supp-time num" value={r.time} aria-label={`Orario ${i + 1} di ${split.length}`} onCommit={v => setSplitTime(x, i, v)} />
                       ) : !actor.assisting && !r.workout ? (
-                        <input type="time" className="supp-time num" value={r.time} aria-label={`Orario di ${x.name}`} onChange={e => e.target.value && setSuppTime(x, e.target.value)} />
+                        <PickerInput className="supp-time num" value={r.time} aria-label={`Orario di ${x.name}`} onCommit={v => setSuppTime(x, v)} />
                       ) : r.workout ? <span className="supp-time supp-seduta">Seduta</span> : <span className="supp-time num">{r.time}</span>}
                       <span className="ios-label">{r.dose || x.name}{r.part ? <small>{r.part} di {r.parts}</small> : null}</span>
                       {r.done ? (

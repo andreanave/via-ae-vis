@@ -55,6 +55,8 @@ import "./styles/report-2012.css";
 import "./styles/correzioni-2112.css";
 import "./styles/atleta-2212.css";
 import "./styles/seduta-2212.css";
+// Base comune del 23/12: finestre, campi, date e orari, menu. Prima della console da computer.
+import "./styles/base-2312.css";
 // Console del coach e del master per computer e tablet (21/12): da tenere per ultimo.
 import "./styles/desk.css";
 import "./styles/master-desk.css";
@@ -65,7 +67,8 @@ import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
 import { sharedImport } from "./lib/recipeImport.js";
 import { tintStatusBar } from "./lib/statusTint.js";
-import { noAutofillOnTextareas, watchKeyboard } from "./lib/keyboard.js";
+import { watchKeyboard } from "./lib/keyboard.js";
+import { watchFields } from "./lib/fieldHints.js";
 import { setupInnerScroll } from "./lib/scroller.js";
 
 document.title = BRAND.name;
@@ -83,7 +86,7 @@ if (sharedRecipe) {
 }
 applyTheme(loadThemePreference());
 setupInnerScroll();
-noAutofillOnTextareas();
+watchFields();
 watchKeyboard();
 tintStatusBar();
 

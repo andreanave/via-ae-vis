@@ -8,8 +8,10 @@
 // e la classe kb-open finché la tastiera è aperta: la barra delle schede si nasconde,
 // i fogli e la chat si appoggiano sopra la tastiera (impaginazione-1212.css).
 
-const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
-const NOT_TEXT = /^(checkbox|radio|range|button|submit|reset|file|color|image)$/;
+// Solo i campi che aprono davvero la tastiera. Tendine, date e orari aprono una rotella o un calendario sopra la pagina:
+// contandoli come tastiera il foglio cambiava altezza e scorreva sotto la rotella (Nave 23/12: «si sballa tutto»).
+const TYPING = /^(INPUT|TEXTAREA)$/;
+const NOT_TEXT = /^(checkbox|radio|range|button|submit|reset|file|color|image|date|time|datetime-local|month|week)$/;
 export const isTypingField = el => Boolean(el && (el.isContentEditable || (TYPING.test(el.tagName) && !NOT_TEXT.test(el.type || ""))));
 
 let started = false;
@@ -112,21 +114,4 @@ export function revealField(el) {
     return;
   }
   el.scrollIntoView?.({ block: "center" });
-}
-
-// Note e campi di testo libero: niente barra «Inserisci info» (compilazione automatica di iPhone) sopra la
-// tastiera (Nave 19/12). I campi che la vogliono davvero (e-mail, password) hanno già il loro autocomplete.
-export function noAutofillOnTextareas(root = document) {
-  const SEL = 'textarea, input[type="text"], input:not([type])';
-  const fix = el => { if (el.matches?.(SEL) && !el.hasAttribute("autocomplete")) el.setAttribute("autocomplete", "off"); };
-  root.querySelectorAll?.(SEL).forEach(fix);
-  const obs = new MutationObserver(list => {
-    for (const m of list) for (const n of m.addedNodes) {
-      if (n.nodeType !== 1) continue;
-      fix(n);
-      n.querySelectorAll?.(SEL).forEach(fix);
-    }
-  });
-  obs.observe(root.body || root, { childList: true, subtree: true });
-  return () => obs.disconnect();
 }

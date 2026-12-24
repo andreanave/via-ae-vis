@@ -11,6 +11,7 @@ import { MEALS, baseMacros, mealsFromCat, titleCore } from "../../lib/recipeBook
 import { saveRecipe } from "./recipeApi.js";
 import RecipeImport from "./RecipeImport.jsx";
 import "../../styles/contenuti-1212.css";
+import NumberField from "../../ui/NumberField.jsx";
 
 const START = { carbs: 80, protein: 120, fat: 10, veg: 150, fruit: 120, sweet: 10 };
 const r0 = v => Math.round(v || 0);
@@ -193,8 +194,8 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
               <button type="button" className={`icon-btn book-core-btn${f.core ? " on" : ""}`} aria-pressed={Boolean(f.core)} aria-label={`${f.name}: cuore della ricetta`} onClick={() => toggleCore(i)}>
                 <Heart size={16} strokeWidth={2} aria-hidden="true" />
               </button>
-              <input className="input grams-input num" type="number" inputMode="numeric" min="1" max="1000" aria-label={`Grammi di ${f.name}`}
-                value={f.grams} onChange={e => setGrams(i, Number(e.target.value) || 0)} />
+              <NumberField className="input grams-input num" max={1000} aria-label={`Grammi di ${f.name}`}
+                value={f.grams} onChange={v => setGrams(i, v || 0)} />
               <button type="button" className="icon-btn" aria-label={`Togli ${f.name}`} onClick={() => remove(i)}><Trash2 size={16} strokeWidth={2} /></button>
             </div>
           ))}
