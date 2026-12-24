@@ -158,6 +158,16 @@ export function composedMacros(composed) {
 }
 // Pasti extra (Nave 13/12): righe del diario con chiave "extra:…", fuori dai pasti del piano, sempre sommati al giorno.
 export const EXTRA_PREFIX = "extra:";
+// Pasto deciso il giorno prima («Domani mangio altro», 19/12): sta negli orari dell'atleta finché non c'è una riga del diario.
+export const aheadKey = (iso, mealKey) => `ahead:${iso}:${mealKey}`;
+export const aheadChoices = (times, iso, mealKey) => {
+  const planned = times?.[aheadKey(iso, mealKey)];
+  return planned?.items?.length ? { [COMPOSED]: planned } : null;
+};
+// Il diario del giorno con dentro anche i pasti decisi prima, solo per leggerli: queste righe non si salvano.
+export const withAhead = (logs = [], times, iso, meals = []) => [...logs, ...meals
+  .filter(m => aheadChoices(times, iso, m.key) && !logs.some(l => l.kind === "meal" && l.item_key === m.key))
+  .map(m => ({ kind: "meal", day: iso, item_key: m.key, item_name: m.name, status: "open", choices: aheadChoices(times, iso, m.key), note: "" }))];
 // I piatti di un pasto composto, come si leggono: quelli con i soli valori totali non hanno i grammi.
 export const composedNames = composed => (composed?.items || []).map(i => (i.grams ? `${i.name} ${i.grams} g` : i.name));
 export function extraMeals(logs = []) {
@@ -239,14 +249,15 @@ export function buildDay({ content = null, date = new Date(), now = date, times:
     // L'intra-workout ha senso solo nei giorni con la seduta.
     if (isIntra(meal.name) && training && !["training", "resume", "done"].includes(training.kind)) continue;
     const log = logFor("meal", meal.key);
-    const eaten = effectiveMeal(content, meal, log?.choices);
+    const choices = log ? log.choices : aheadChoices(baseTimes, isoOf(date), meal.key);
+    const eaten = effectiveMeal(content, meal, choices);
     // Con le sostituzioni dell'atleta i valori del pasto vanno ricalcolati.
-    const swaps = Object.values(log?.choices || {}).map(v => (v && typeof v === "object" ? v.custom : null)).filter(Boolean);
-    const composed = composedOf(log?.choices);
+    const swaps = Object.values(choices || {}).map(v => (v && typeof v === "object" ? v.custom : null)).filter(Boolean);
+    const composed = composedOf(choices);
     const macros = composed ? composedMacros(composed) : swaps.length ? mealMacros(eaten.printed || {}, swaps) : eaten.printed || null;
     items.push({
       id: `meal:${meal.key}`, kind: "meal", time, title: meal.name,
-      detail: (eaten !== meal ? `Dal giorno ${log.choices[OTHER_DAY]}: ` : "") + mealSummary(eaten, log?.choices), macros,
+      detail: (eaten !== meal ? `Dal giorno ${log.choices[OTHER_DAY]}: ` : "") + mealSummary(eaten, choices || {}), macros,
       // Il pasto si dà per fatto: passato il suo orario conta come mangiato, a meno che l'atleta lo segni saltato
       // o tolga la spunta («open», non ancora fatto: Nave 20/12). Con una riga del diario vale la riga.
       done: log ? log.status === "done" : toMinutes(time) <= nowMin, skipped: log?.status === "skipped", open: log?.status === "open",

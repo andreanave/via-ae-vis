@@ -2,6 +2,7 @@ import { dropQueued, enqueue, isNetworkError, queuedMeals } from "../../lib/outb
 import { supabase } from "../../lib/supabase.js";
 import { saveRow } from "../../lib/saveRow.js";
 import { DAY_KEY, DAY_NAME, refreshedNote } from "../../lib/dayVariations.js";
+import { withAhead } from "../../lib/dayPlan.js";
 
 const COLUMNS = "id, athlete_id, day, kind, item_key, item_name, plan_id, status, choices, choice_names, note, created_at, updated_at";
 
@@ -76,9 +77,9 @@ export const deleteMealLog = async idOrLog => {
 };
 
 // Tiene d'accordo il riassunto «Variazioni della giornata» quando un pasto si cambia fuori da quella finestra.
-// logs: diario del giorno già aggiornato. Ritorna i log con la riga nuova.
-export async function syncDaySummary({ athleteId, day, plan, meals, logs }) {
-  const note = refreshedNote(plan.content, meals, logs);
+// logs: diario del giorno già aggiornato; times: orari dell'atleta, con i pasti decisi il giorno prima. Ritorna i log con la riga nuova.
+export async function syncDaySummary({ athleteId, day, plan, meals, logs, times = null }) {
+  const note = refreshedNote(plan.content, meals, withAhead(logs, times, day, meals));
   if (note === null) return logs;
   const row = logs.find(l => l.item_key === DAY_KEY), rest = logs.filter(l => l !== row);
   if (!note) { await deleteMealLog(row); return rest; }
