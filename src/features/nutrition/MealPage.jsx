@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, Calculator, CalendarCheck, Check, ChefHat, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, SlidersHorizontal, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
-import { COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, sameFood, skippedLabel, swapComponent, swapQty, toMinutes, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
+import { aheadKey, COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealTime, partKey, sameFood, skippedLabel, swapComponent, swapQty, toMinutes, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
 import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
@@ -60,7 +60,6 @@ const partTitle = c => groupTitle({ options: [{ components: [c] }] });
 
 // Un pasto del giorno. Si dà per fatto: l'atleta tocca solo se cambia qualcosa (alternativa, altro alimento,
 // nota o pasto saltato) e ogni modifica si salva da sola.
-const aheadKey = (day, mealKey) => `ahead:${day}:${mealKey}`;
 const tomorrowIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // Tiene solo i pasti decisi per oggi o dopo: quelli passati non servono più.
 const dropOldAhead = (times, today) => Object.fromEntries(Object.entries(times || {}).filter(([k]) => !k.startsWith("ahead:") || k.slice(6, 16) >= today));
@@ -196,12 +195,19 @@ export default function MealPage() {
     if (actor.assisting || base.readOnly || !base.target) return;
     setBusy(true); setError("");
     // Il riassunto «Variazioni di oggi» segue anche le modifiche fatte dal pasto; se non riesce, il pasto resta salvato.
-    const sync = saved => syncDaySummary({ athleteId: actor.id, day: today, plan: base.plan, meals: base.todayType?.meals || [], logs: [...(base.dayLogs || []), ...(saved ? [saved] : [])] })
+    const sync = saved => syncDaySummary({ athleteId: actor.id, day: today, plan: base.plan, meals: base.todayType?.meals || [], times: base.times, logs: [...(base.dayLogs || []), ...(saved ? [saved] : [])] })
       .then(list => list.filter(l => l !== saved)).catch(() => base.dayLogs);
     try {
       const plain = !keep && status === "done" && !Object.keys(nextChoices).length && !nextNote.trim();
       if (plain) {
         if (base.log) await deleteMealLog(base.log);
+        // Tornando al piano anche il piatto deciso il giorno prima se ne va, altrimenti ricomparirebbe.
+        const key = aheadKey(today, base.target.key);
+        if (base.times?.[key]) {
+          const { [key]: _gone, ...times } = base.times;
+          await saveDayTimes(actor.id, times);
+          base = { ...base, times };
+        }
         setData({ ...base, log: null, dayLogs: await sync(null) });
       } else {
         const m = effectiveMeal(base.plan.content, base.target, nextChoices);

@@ -17,7 +17,7 @@ import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { buildDay, composedOf, dayOnlyTimes, eatenTotals, effectiveMeal, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withParts } from "../../lib/dayPlan.js";
+import { aheadChoices, buildDay, composedMacros, composedOf, dayOnlyTimes, eatenTotals, effectiveMeal, isWorkoutSupplement, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withAhead, withParts } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import SupplementShop from "./SupplementShop.jsx";
 import PlanSearch from "./PlanSearch.jsx";
@@ -79,14 +79,16 @@ function DayMacros({ values, eaten }) {
 // Un pasto come scheda: orario, nome, alimenti con grammature in colonna, e si apre sulla pagina del pasto.
 // compact: pasto già fatto, solo la riga del titolo. next: il prossimo, con le alternative già nel piano
 // ("oppure") e la frutta o verdura scelta (revisione 6/12).
+// ahead: il piatto deciso il giorno prima, finché il pasto non è registrato.
 // content: serve quando oggi si fa il pasto dell'altro giorno, che ha altri alimenti.
-function MealCard({ meal: planned, content, time, to, log, done, next, compact, badge, when, macros = null }) {
-  const meal = effectiveMeal(content, planned, log?.choices);
+function MealCard({ meal: planned, content, time, to, log, done, next, compact, badge, when, macros = null, ahead = null }) {
+  const choices = log ? log.choices : ahead;
+  const meal = effectiveMeal(content, planned, choices);
   // Un piatto al posto del pasto (Nave 24/12): si vede quello, non gli alimenti del piano che non si mangiano più.
-  const composed = log?.status === "skipped" ? null : composedOf(log?.choices);
-  const replaced = composed && replacedMeal(planned, log.choices);
+  const composed = log?.status === "skipped" ? null : composedOf(choices);
+  const replaced = composed && replacedMeal(planned, choices);
   const alts = composed ? 0 : meal.groups.reduce((n, g) => n + g.options.length - 1, 0);
-  const p = macros || meal.printed;
+  const p = macros || (composed ? composedMacros(composed) : meal.printed);
   // Alimenti tolti, ridotti o sostituiti: la scheda mostra quello che si mangia davvero (Nave 24/12).
   const swaps = composed ? [] : swapsOf(meal, log?.choices);
   const onlyLess = swaps.length > 0 && !log.note && swaps.every(sw => sw.skipped || sameFood(sw));
@@ -361,7 +363,7 @@ export default function AthletePlan() {
           </label>
           {featuredKey && (
             <ol className="plan-meals meal-now-card">
-              <MealCard meal={nearest.item.meal} content={content} macros={nearest.item.macros} time={nearest.item.time} log={logFor(featuredKey)} done={false} next
+              <MealCard meal={nearest.item.meal} content={content} macros={nearest.item.macros} time={nearest.item.time} log={logFor(featuredKey)} ahead={aheadChoices(data.times, today, featuredKey)} done={false} next
                 badge={nearest.when === "now" ? "Adesso" : "Prossimo"}
                 when={nearest.when === "next" ? inLabel(nearest.in) : null} to={mealLink(nearest.item.meal)} />
             </ol>
@@ -401,7 +403,7 @@ export default function AthletePlan() {
       {day && (
         <ol className="plan-meals" aria-label={`Pasti del giorno ${dayShortLabel(day).toLowerCase()}`}>
           {[...day.meals].filter(m => m.key !== featuredKey).sort((a, b) => toMinutes(mealTime(a, shownTimes)) - toMinutes(mealTime(b, shownTimes))).map(meal => (
-            <MealCard key={meal.key} meal={meal} content={content} macros={mealItem(meal.key)?.macros} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} done={isDone(meal)}
+            <MealCard key={meal.key} meal={meal} content={content} macros={mealItem(meal.key)?.macros} time={mealTime(meal, shownTimes)} log={isToday ? logFor(meal.key) : null} ahead={isToday || view === "tomorrow" ? aheadChoices(data.times, isToday ? today : tomorrow, meal.key) : null} done={isDone(meal)}
               next={!featuredKey && meal.key === nextMeal} badge={isToday && toMinutes(mealTime(meal, shownTimes)) <= nowMin ? "Da segnare" : null}
               compact={isToday && isDone(meal) && (featuredKey || meal.key !== nextMeal)}
               to={mealLink(meal)} />
@@ -410,7 +412,7 @@ export default function AthletePlan() {
       )}
       {view === "tomorrow" && <TomorrowSupplements data={tomorrowSupplements({ content, times: data.times, overrides, today, tomorrow, todayType, tomorrowType })} />}
       {isToday && view === "today" && (extras.length > 0 || !actor.assisting) && (
-        <ExtraMeals extras={extras} disabled={actor.assisting} changes={dayChanges(content, day.meals, data.logs)} onVary={() => setVarying(true)} onAdd={() => setExtraOpen({})} onOpen={x => setExtraOpen(x)}
+        <ExtraMeals extras={extras} disabled={actor.assisting} changes={dayChanges(content, day.meals, withAhead(data.logs.filter(l => l.day === today), data.times, today, day.meals))} onVary={() => setVarying(true)} onAdd={() => setExtraOpen({})} onOpen={x => setExtraOpen(x)}
           onRemove={async x => { await deleteMealLog(x.log); setVersion(v => v + 1); }} />
       )}
       {kitchen}
@@ -431,7 +433,7 @@ export default function AthletePlan() {
               const saved = await saveMealLog({ athleteId: actor.id, day: today, key: meal.key, name: meal.name, planId: data.plan?.id || null, status: "done",
                 choices: { ...other, "@composto": c }, choiceNames: names, note: withEstimateNote(prev?.note, offPlanNote(c, { mealName: meal.name })) });
               if (extraOpen?.log) await deleteMealLog(extraOpen.log);
-              await syncDaySummary({ athleteId: actor.id, day: today, plan: data.plan, meals: todayType?.meals || [], logs: [...data.logs.filter(l => l.day === today && l !== prev), saved] }).catch(() => {});
+              await syncDaySummary({ athleteId: actor.id, day: today, plan: data.plan, meals: todayType?.meals || [], times: data.times, logs: [...data.logs.filter(l => l.day === today && l !== prev), saved] }).catch(() => {});
             } else {
               const key = extraOpen?.log?.item_key || newExtraKey();
               await saveMealLog({ athleteId: actor.id, day: today, key, name: extraOpen?.log?.item_name || "Pasto extra", planId: data.plan?.id || null,

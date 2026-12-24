@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { typicalValues } from "../src/lib/foodTypical.js";
 import { mealMacros } from "../src/lib/substitution.js";
 import { DAY_KEY, SUMMARY_PREFIX, changesDelta, changesLabel, dayChanges, dayNote, daySummary, daySwaps, foodChange, halfOf, kcalText, mealFoods, ownNote, refreshedNote, withChanges } from "../src/lib/dayVariations.js";
-import { buildDay, eatenTotals } from "../src/lib/dayPlan.js";
+import { aheadKey, buildDay, eatenTotals, withAhead } from "../src/lib/dayPlan.js";
 import { mealVariations, mealsToReport } from "../src/lib/mealVariations.js";
 import { habitChoices } from "../src/lib/kitchen/planDays.js";
 import { aliasOf } from "../src/lib/foodMatch.js";
@@ -140,5 +140,22 @@ describe("un piatto al posto del pasto (Nave 24/12, la lasagna a cena)", () => {
     expect(daySummary(daySwaps(content, [meal], [both]))).toBe(`${SUMMARY_PREFIX} −120 kcal. Pranzo: Lasagna 300 g, Antipasto al posto del pasto del piano`);
     expect(dayChanges(content, [meal], [{ ...only, status: "skipped" }])).toMatchObject({ count: 0, replaced: [] });
     expect(changesLabel({ count: 2, replaced: ["Cena"] })).toBe("Cena: altro al posto del piano · 2 alimenti cambiati");
+  });
+});
+
+describe("il pasto deciso il giorno prima", () => {
+  const times = { [aheadKey("2026-12-24", "p")]: { items: [{ name: "Pinsa", grams: 200, per100: { kcal: 250, carbs_g: 45, protein_g: 8, fat_g: 4 } }], offPlan: { mode: "replace" } } };
+  const at = (day, logs = []) => buildDay({ content, times, logs, date: new Date(`${day}T14:00:00`) }).items.find(i => i.kind === "meal");
+
+  it("si vede e si conta al posto del pasto, solo nel suo giorno", () => {
+    expect(at("2026-12-24")).toMatchObject({ detail: "Pinsa 200 g", macros: { kcal: 500 }, logged: false, done: true });
+    expect(at("2026-12-25").macros.kcal).toBe(800);
+    expect(dayChanges(content, [meal], withAhead([], times, "2026-12-24", [meal]))).toMatchObject({ replaced: ["Pranzo"], delta: { kcal: -300 } });
+  });
+
+  it("quello che si registra nel diario vince", () => {
+    const log = { kind: "meal", day: "2026-12-24", item_key: "p", item_name: "Pranzo", status: "done", choices: {}, note: "" };
+    expect(at("2026-12-24", [log]).macros.kcal).toBe(800);
+    expect(withAhead([log], times, "2026-12-24", [meal])).toEqual([log]);
   });
 });

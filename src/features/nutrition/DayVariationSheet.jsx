@@ -4,7 +4,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import { referenceOrEqual } from "../../lib/foodReference.js";
-import { effectiveMeal, isoOf, mealSummary, mealTime, sameFood, skippedLabel, swapQty, timesForDay, toMinutes } from "../../lib/dayPlan.js";
+import { aheadChoices, effectiveMeal, isoOf, mealSummary, mealTime, sameFood, skippedLabel, swapQty, timesForDay, toMinutes } from "../../lib/dayPlan.js";
 import { stepGrams } from "../../lib/substitution.js";
 import { DAY_KEY, DAY_NAME, dayDelta, dayNote, daySummary, foodChange, halfOf, kcalOf, kcalText, lacksValues, mealFoods, ownNote, replacedMeal, signedKcal, withChanges, withinMeal } from "../../lib/dayVariations.js";
 import { deleteMealLog, saveMealLog } from "./mealLogApi.js";
@@ -28,10 +28,11 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
   const dayTimes = useMemo(() => timesForDay(times || {}, isoOf(new Date())), [times]);
   const list = useMemo(() => meals.map(meal => {
     const log = logs.find(l => l.kind === "meal" && l.item_key === meal.key) || null;
+    const choices = log ? log.choices : aheadChoices(times, isoOf(new Date()), meal.key);
     const time = mealTime(meal, dayTimes);
     return { key: meal.key, name: meal.name, meal, log, time, reached: toMinutes(time) <= nowMin,
-      skipped: log?.status === "skipped", replaced: log?.status === "skipped" ? null : replacedMeal(meal, log?.choices),
-      foods: log?.status === "skipped" ? [] : mealFoods(effectiveMeal(plan.content, meal, log?.choices), log?.choices || {}, fruitTable) };
+      skipped: log?.status === "skipped", replaced: log?.status === "skipped" ? null : replacedMeal(meal, choices),
+      foods: log?.status === "skipped" ? [] : mealFoods(effectiveMeal(plan.content, meal, choices), choices || {}, fruitTable) };
   }).sort((a, b) => toMinutes(a.time) - toMinutes(b.time)), [meals, logs, dayTimes, plan, fruitTable]); // eslint-disable-line react-hooks/exhaustive-deps
   const [shown, setShown] = useState(() => focus || (list.find(m => !m.reached && m.foods.length) || list.find(m => m.foods.length))?.key || null);
   const [edits, setEdits] = useState({}); // "pasto|alimento" → null (come da piano) | { skipped } | { grams } | { swap }
