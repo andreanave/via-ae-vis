@@ -136,6 +136,16 @@ describe("configurazione dello studio", () => {
     expect(await rows("athlete", "select * from app_guides where guide = 'studio'")).toHaveLength(0);
     await fails("coach", `update app_guides set user_id = '${ids.stranger}'`);
   });
+  it("le novità dell'app già viste sono personali e possono essere tante", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => `2026-12-24-${i}`);
+    await rows("athlete", "insert into app_guides (user_id, guide, progress) values ($1, 'novita', $2)", [ids.athlete, many]);
+    expect(await rows("athlete", "update app_guides set progress = '{a}' where guide = 'novita' returning progress")).toEqual([{ progress: ["a"] }]);
+    expect(await rows("coach", "select * from app_guides where guide = 'novita'")).toHaveLength(0);
+    expect(await rows("coach", "update app_guides set progress = '{}' where guide = 'novita' returning guide")).toHaveLength(0);
+    await fails("coach", `insert into app_guides (user_id, guide) values ('${ids.stranger}', 'novita')`);
+    await expect(rows("coach", "update app_guides set progress = $1 where guide = 'studio'", [many])).rejects.toThrow();
+    await db.exec("delete from app_guides where guide = 'novita'");
+  });
   it("il super amministratore vede solo le guide dello studio", async () => {
     await db.query("update profiles set is_master = true where id = $1", [ids.stranger]);
     const seen = await rows("stranger", "select guide from app_guides");

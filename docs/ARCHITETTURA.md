@@ -74,6 +74,8 @@ Telefono / PC ── GitHub Pages (file statici)
   `studios.suspended_at`; anomalie trovate da `master_checks()` e corrette da `master_fix()` e dalle altre funzioni `master_*`.
 - **Notifiche**: `notifications`, `notification_prefs` (categorie spente, «Non disturbare»), `push_subscriptions`. Cosa parte e quando lo
   decidono `notify_category`, `notify_release` e `notify_due` nel database; `src/lib/notificationKinds.js` ne è la copia per l'app.
+- **Novità dell'app**: un file per aggiornamento in `src/novita/` (vedi il suo LEGGIMI), regole in `src/lib/appNews.js`; cosa ha visto
+  ognuno sta in `app_guides`, guida `novita`. Finestre all'apertura, una sola per avvio: guida, novità del coach, novità dell'app.
 - **Guide**: `app_guides` (`benvenuto`, `notifiche`, `studio` con i passi visti in `progress`). La configurazione dello studio (`/configura`)
   non ha dati suoi: mostra in fila gli stessi editor di «Il mio metodo».
 - **Messaggi**: `messages`, `announcements`, `community_*`, specchio Telegram in `telegram_outbox`. File in bucket privati: `chat-audio` (vocali), `chat-photos` (foto della chat), foto della bacheca nel bucket della community.

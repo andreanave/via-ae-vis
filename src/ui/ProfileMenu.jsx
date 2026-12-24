@@ -1,7 +1,7 @@
 import { freshReload } from "../lib/freshReload.js";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, ChevronRight, CircleHelp, Download, LogOut, RefreshCw, Trash2 } from "lucide-react";
+import { Camera, ChevronRight, CircleHelp, Download, LogOut, PartyPopper, RefreshCw, Trash2 } from "lucide-react";
 import { settingsGroups } from "../app/sections.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor } from "../lib/assist.jsx";
@@ -9,6 +9,7 @@ import { removeAvatar, uploadAvatar } from "../lib/avatar.js";
 import { useInstall } from "../lib/install.js";
 import InstallHelp from "../features/notifications/InstallHelp.jsx";
 import { openGuide } from "../features/guide/WelcomeGuide.jsx";
+import { openNews } from "../features/news/AppNews.jsx";
 import { supabase } from "../lib/supabase.js";
 import Avatar from "./Avatar.jsx";
 import ThemePicker from "./ThemePicker.jsx";
@@ -145,6 +146,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
               <li><button type="button" onClick={() => { close(); setInstalling(true); }}><Download strokeWidth={1.6} aria-hidden="true" /><span>Installa l'app<small>Sulla schermata Home, a tutto schermo</small></span></button></li>
             )}
             {!actor.assisting && <li><button type="button" onClick={() => { close(); openGuide(); }}><CircleHelp strokeWidth={1.6} aria-hidden="true" /><span>Guida all'app<small>Come funziona, notifiche e installazione</small></span></button></li>}
+            {!actor.assisting && <li><button type="button" onClick={() => { close(); openNews(); }}><PartyPopper strokeWidth={1.6} aria-hidden="true" /><span>Novità dell'app<small>Cosa è cambiato negli ultimi aggiornamenti</small></span></button></li>}
             <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.6} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
           </ul>
         </section>
