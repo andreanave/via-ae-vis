@@ -152,6 +152,9 @@ export default function Composer({ linkId, iAmCoach, athleteName, replyTo, reply
               if (e.key === "Escape" && (editing || replyTo)) { e.stopPropagation(); if (editing) onEditDone(); else onClearReply(); }
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) submit(e);
             }} />
+          {iAmCoach && !editing && !text && !photos.picks.length && (
+            <button type="button" className="cc-saved" aria-label="Risposte salvate" title="Risposte salvate" onClick={() => setSavedOpen(true)}><MessageSquareText size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+          )}
         </div>
         {/* Campo vuoto: al posto dell'invio c'è il microfono. */}
         {!ready && !editing && schedule === null && canRecord() ? (
