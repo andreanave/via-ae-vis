@@ -18,6 +18,7 @@ export const PREF_DEFAULTS = {
   digestRules: null, // cosa fa arrivare una variazione nel Riepilogo { meal, workout, move, weight, weightKg }
   digestSeen: null, // { atleta: giorno } variazioni viste fino a quel giorno
   reportHidden: {}, // { atleta: { weeks: [fine settimana], keys: [voci] } } colonne e righe nascoste dello storico report
+  exerciseDistinct: [], // coppie di esercizi simili che il coach ha detto essere diversi (id|id)
   markLegend: null, // legenda dei colori sugli storici (null = quella di partenza, MARK_LEGEND)
 };
 
