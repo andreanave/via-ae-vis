@@ -87,8 +87,8 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 **Prima**
 
 1. OVH: sostituire i nameserver con i due indicati da Cloudflare e aspettare che il dominio risulti attivo.
-2. Cloudflare › Workers e Pages: progetto Pages vuoto con caricamento diretto (Direct Upload), ramo di produzione `main`; poi, in Custom domains,
-   `coaching.navelab.it` e un indirizzo per ogni studio. Pubblica la Action dopo i test, Cloudflare non costruisce niente.
+2. Cloudflare: solo il token e l'id dell'account (punto 4). Il progetto Pages lo crea la prima pubblicazione, con `main` come ramo di produzione:
+   dal pannello non si può scegliere. Pubblica la Action dopo i test, Cloudflare non costruisce niente.
    L'indirizzo `*.pages.dev` del progetto resta raggiungibile: non darlo a nessuno.
 3. Brevo: dominio `navelab.it` verificato con i record DNS richiesti (DKIM e DMARC), mittente `noreply@navelab.it`, chiave SMTP.
    **Spegnere il tracciamento dei clic**: riscrive i link delle e-mail e li farebbe passare da un altro sito.
@@ -100,7 +100,8 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 
 **Accendere il nuovo senza spegnere il vecchio**
 
-6. Actions › Pubblica su GitHub Pages (`deploy.yml`) › Run workflow: pubblica anche sul dominio.
+6. Actions › Pubblica su GitHub Pages (`deploy.yml`) › Run workflow: crea il progetto e pubblica anche lì. Poi, in Cloudflare › Workers e Pages ›
+   progetto › Custom domains: `coaching.navelab.it`, `visaevis.navelab.it`, `nova.navelab.it` (il record DNS lo aggiunge il pannello).
 7. Actions › **Configura l'accesso**, prima senza spunte: dice cosa cambierebbe. Poi con «Salva le modifiche»: aggiunge gli indirizzi ammessi
    (non ne toglie), collega la posta e carica le e-mail in italiano (`scripts/email-accesso.mjs`).
    Da qui le e-mail partono davvero: `test.it` è un dominio di altri, l'app non manda recuperi a quegli indirizzi.

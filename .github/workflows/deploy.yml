@@ -65,6 +65,21 @@ jobs:
         env:
           # Vuota finché gli indirizzi degli studi non sono accesi su Cloudflare: i link restano su quello principale.
           VITE_STUDIO_DOMAIN: ${{ vars.STUDIO_DOMAIN }}
+      # Dal pannello non si sceglie il ramo di produzione: il progetto lo crea la prima pubblicazione.
+      - name: Crea il progetto Pages se non c'è
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$api/$PROJECT")
+          if [ "$code" = 404 ]; then
+            curl -sS --fail-with-body -o /dev/null -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+              -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" "$api"
+          elif [ "$code" != 200 ]; then
+            echo "::error::Cloudflare risponde $code: controllare CLOUDFLARE_PAGES_TOKEN e CLOUDFLARE_ACCOUNT_ID"; exit 1
+          fi
       - uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
