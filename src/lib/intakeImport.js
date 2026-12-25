@@ -1,7 +1,7 @@
 // Domande del questionario lette da un file o da appunti (Nave 24/12). Tutto nel browser e senza IA: un file di anamnesi può
 // essere già compilato, e dati di salute non devono uscire da qui. Le regole sono semplici apposta: il coach controlla e
 // corregge ogni riga prima di usarla. Risultato: elenco piatto { kind: "section" | "question", ... }, nell'ordine del file.
-import { BASE_FORM, QUESTION_TYPES, newQuestionKey, questionsOf } from "./intake.js";
+import { FULL_FORM, QUESTION_TYPES, newQuestionKey, questionsOf } from "./intake.js";
 import { cleanForm, hasOptions, mapFits } from "./intakeEdit.js";
 
 export const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -298,7 +298,7 @@ export function pdfLines(pages) {
 // Una domanda che c'è già (stesso testo) tiene chiave e collegamenti; una uguale a quelle di partenza dell'app prende i suoi.
 export function markKnown(items, form) {
   const mine = new Map(questionsOf(form).map(x => [norm(x.label), x]));
-  const base = new Map(questionsOf(BASE_FORM).map(x => [norm(x.label), x]));
+  const base = new Map(questionsOf(FULL_FORM).map(x => [norm(x.label), x]));
   let n = 0;
   return items.map(it => {
     const id = `r${n++}`;
@@ -314,7 +314,7 @@ export function markKnown(items, form) {
 /** items scelti → questionario nuovo. mode "add" aggiunge in coda (sezioni con lo stesso titolo si uniscono), "replace" sostituisce. */
 export function buildForm(form, items, { mode = "add", name = "" } = {}) {
   const mine = new Map(questionsOf(form).map(x => [norm(x.label), x]));
-  const base = new Map(questionsOf(BASE_FORM).map(x => [norm(x.label), x]));
+  const base = new Map(questionsOf(FULL_FORM).map(x => [norm(x.label), x]));
   const out = mode === "replace" ? { ...form, name: name || form.name, sections: [] } : { ...form, sections: form.sections.map(s => ({ ...s, questions: [...s.questions] })) };
   const free = m => m && !questionsOf(out).some(x => x.maps_to === m);
   let current = null, prev = null, added = 0;

@@ -108,7 +108,7 @@ export function questionSummary(q) {
   const parts = [QUESTION_TYPES[q.type] || q.type];
   if (q.unit) parts[0] += ` in ${q.unit}`;
   const options = (q.options || []).filter(Boolean);
-  if (hasOptions(q.type)) parts.push(options.length ? options.slice(0, 4).join(", ") + (options.length > 4 ? ` e altre ${options.length - 4}` : "") : "nessuna scelta");
+  if (hasOptions(q.type)) parts.push(options.length ? options.slice(0, options.length > 5 ? 4 : 5).join(", ") + (options.length > 5 ? ` e altre ${options.length - 4}` : "") : "nessuna scelta");
   return parts.join(" · ");
 }
 export function conditionText(form, q) {

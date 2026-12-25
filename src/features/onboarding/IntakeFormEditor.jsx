@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Eye, FileDown, FileUp, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, FileDown, FileUp, ListChecks, Plus, RotateCcw, Trash2 } from "lucide-react";
 import "../../styles/questionario-2412.css";
 import ConfirmSheet from "../../ui/ConfirmSheet.jsx";
 import Menu from "../../ui/Menu.jsx";
 import useReorder from "../../ui/useReorder.js";
-import { BASE_FORM, questionsOf } from "../../lib/intake.js";
+import { BASE_FORM, FULL_FORM, questionsOf } from "../../lib/intake.js";
 import { addQuestion, cleanForm, duplicateQuestion, moveItem, moveQuestion, moveToSection, removeQuestion, removeSection, updateQuestion } from "../../lib/intakeEdit.js";
 import { formSheet } from "../../lib/intakeImport.js";
 import { useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
@@ -24,7 +24,7 @@ export default function IntakeFormEditor({ professionalId, readOnly, onSaved }) 
   const [section, setSection] = useState(0);
   const [openKey, setOpenKey] = useState(null);
   const [undo, setUndo] = useState(null);     // { form, text }: l'ultima cosa tolta o caricata si può rimettere
-  const [sheet, setSheet] = useState(null);   // import | preview | base
+  const [sheet, setSheet] = useState(null);   // import | preview | base | full
   const [problem, setProblem] = useState(null);
   const tabs = useRef(null);
 
@@ -78,7 +78,9 @@ export default function IntakeFormEditor({ professionalId, readOnly, onSaved }) 
           <button type="button" className="btn ghost" onClick={() => setSheet("preview")}><Eye size={18} strokeWidth={1.75} aria-hidden="true" />Anteprima</button>
           <Menu label="Altre azioni sul questionario" items={[
             { label: "Scarica in Excel", icon: FileDown, onSelect: download },
-            !readOnly && { label: "Torna alle domande di partenza", icon: RotateCcw, onSelect: () => setSheet("base") },
+            !readOnly && "-",
+            !readOnly && { label: "Usa la scheda ridotta", hint: `${count(questionsOf(BASE_FORM).length)}, quella di partenza`, icon: RotateCcw, onSelect: () => setSheet("base") },
+            !readOnly && { label: "Usa la scheda completa", hint: count(questionsOf(FULL_FORM).length), icon: ListChecks, onSelect: () => setSheet("full") },
           ]} />
         </div>
       </header>
@@ -138,9 +140,9 @@ export default function IntakeFormEditor({ professionalId, readOnly, onSaved }) 
       <IntakePreview open={sheet === "preview"} onClose={() => setSheet(null)} form={form} />
       <IntakeImportSheet open={sheet === "import"} onClose={() => setSheet(null)} form={form}
         onUse={(next, added, mode) => { change(next, mode === "add" ? `${count(added)} in più` : `Questionario sostituito: ${count(added)}`); go(0); setSheet(null); }} />
-      <ConfirmSheet open={sheet === "base"} onClose={() => setSheet(null)} title="Torna alle domande di partenza" action="Rimetti quelle di partenza"
-        text="Le domande che vedi adesso vengono sostituite con quelle di base dell'app. Cambia davvero solo quando salvi."
-        onConfirm={async () => { change({ ...form, sections: BASE_FORM.sections }, "Domande di partenza rimesse"); go(0); }} />
+      <ConfirmSheet open={sheet === "base" || sheet === "full"} onClose={() => setSheet(null)} title={sheet === "full" ? "Usa la scheda completa" : "Usa la scheda ridotta"} action="Sostituisci le domande"
+        text="Le domande che vedi adesso vengono sostituite con quelle dell'app. Cambia davvero solo quando salvi, e chi ha già ricevuto il questionario tiene il suo."
+        onConfirm={async () => { change({ ...form, sections: (sheet === "full" ? FULL_FORM : BASE_FORM).sections }, sheet === "full" ? "Scheda completa" : "Scheda ridotta"); go(0); }} />
     </div>
   );
 }

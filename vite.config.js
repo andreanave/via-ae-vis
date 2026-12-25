@@ -38,6 +38,8 @@ const VENDOR = [["react", /node_modules\/(react|react-dom|react-router|react-rou
 
 export default defineConfig({
   base,
+  // I test del database rifanno tutte le migrazioni prima di partire: su GitHub, con la macchina carica, possono volerci più di 10 secondi.
+  test: { hookTimeout: 60_000 },
   build: { rollupOptions: { output: { manualChunks: id => VENDOR.find(([, re]) => re.test(id))?.[0] } } },
   // Data della versione, mostrata nel menu del profilo: serve a capire se il telefono ha l'ultima.
   define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },

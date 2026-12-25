@@ -1,7 +1,7 @@
 // Editor del questionario e importazione da file (24/12): solo domande finte, mai anamnesi vere.
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { BASE_FORM, isShown, questionsOf } from "../src/lib/intake.js";
+import { FULL_FORM, isShown, questionsOf } from "../src/lib/intake.js";
 import { addQuestion, cleanForm, conditionText, duplicateQuestion, mapsFor, moveToSection, removeQuestion, updateQuestion } from "../src/lib/intakeEdit.js";
 import { buildForm, formSheet, guessType, lostLinks, markKnown, parseSheets, parseText, pdfLines, parseLines, questionFrom, readIntakeFile } from "../src/lib/intakeImport.js";
 import { csvRows, docxLines, unzip, xlsxSheets } from "../src/lib/officeText.js";
@@ -12,32 +12,32 @@ const brief = r => r.items.map(x => (x.kind === "section" ? `# ${x.title}` : `${
 
 describe("editor del questionario", () => {
   it("cambiando tipo restano solo i dati che servono", () => {
-    let f = updateQuestion(BASE_FORM, "weight", { type: "text" });
+    let f = updateQuestion(FULL_FORM, "weight", { type: "text" });
     expect(get(f, "weight")).not.toHaveProperty("unit");
     expect(get(f, "weight")).not.toHaveProperty("maps_to");
-    f = updateQuestion(BASE_FORM, "city", { type: "choice" });
+    f = updateQuestion(FULL_FORM, "city", { type: "choice" });
     expect(get(f, "city").options).toEqual(["", ""]);
     expect(cleanForm(f).problem).toMatchObject({ key: "city" });
   });
   it("tolta la domanda da cui dipendono, le altre si vedono sempre", () => {
-    const f = removeQuestion(BASE_FORM, "smoke");
+    const f = removeQuestion(FULL_FORM, "smoke");
     expect(isShown(get(f, "smoke_what"), {})).toBe(true);
     expect(get(f, "alcohol_what").show_if).toEqual({ key: "teetotal", is: "no" });
   });
   it("una scelta riscritta porta con sé le domande che dipendono da lei", () => {
-    const f = updateQuestion(BASE_FORM, "occupation", { options: ["Studio", "Lavoro", "Altro ancora"] });
+    const f = updateQuestion(FULL_FORM, "occupation", { options: ["Studio", "Lavoro", "Altro ancora"] });
     expect(get(f, "occupation_other").show_if.is).toBe("Altro ancora");
     expect(conditionText(f, get(f, "smoke_what"))).toBe("Solo se «Fumi?»: Sì");
   });
   it("una copia non porta il collegamento all'app; ogni collegamento si usa una volta", () => {
-    const { form, key } = duplicateQuestion(BASE_FORM, "weight");
+    const { form, key } = duplicateQuestion(FULL_FORM, "weight");
     expect(get(form, key)).not.toHaveProperty("maps_to");
     expect(mapsFor(form, get(form, key))).not.toContain("weight");
   });
   it("sposta in un'altra sezione e pulisce prima di salvare, senza toccare il resto", () => {
-    const f = moveToSection(BASE_FORM, "city", 1);
+    const f = moveToSection(FULL_FORM, "city", 1);
     expect(f.sections[1].questions.at(-1).key).toBe("city");
-    expect(cleanForm(addQuestion(BASE_FORM, 0).form).form).toEqual(BASE_FORM);
+    expect(cleanForm(addQuestion(FULL_FORM, 0).form).form).toEqual(FULL_FORM);
   });
 });
 
@@ -95,12 +95,12 @@ ______________`);
 
 describe("tabelle ed Excel", () => {
   it("il questionario scaricato in Excel e ricaricato torna uguale", async () => {
-    const sheets = await xlsxSheets(buildXlsx([formSheet(BASE_FORM)]));
+    const sheets = await xlsxSheets(buildXlsx([formSheet(FULL_FORM)]));
     const { items } = parseSheets(sheets);
-    const { form } = buildForm(BASE_FORM, markKnown(items, BASE_FORM), { mode: "replace" });
-    expect(questionsOf(form)).toEqual(questionsOf(BASE_FORM));
-    expect(form.sections.map(s => s.title)).toEqual(BASE_FORM.sections.map(s => s.title));
-    expect(lostLinks(BASE_FORM, form)).toEqual([]);
+    const { form } = buildForm(FULL_FORM, markKnown(items, FULL_FORM), { mode: "replace" });
+    expect(questionsOf(form)).toEqual(questionsOf(FULL_FORM));
+    expect(form.sections.map(s => s.title)).toEqual(FULL_FORM.sections.map(s => s.title));
+    expect(lostLinks(FULL_FORM, form)).toEqual([]);
   });
   it("senza intestazioni: scelte, unità e risposte accanto", () => {
     const r = parseSheets([{ name: "Foglio1", rows: [["Generali"], ["Peso", "kg"], ["Sesso", "Maschio/Femmina"], ["Città", "Paperopoli"], [], ["Lavoro", "Sedentario", "In piedi", "Pesante"]] }]);
@@ -113,22 +113,22 @@ describe("tabelle ed Excel", () => {
 });
 
 describe("aggiungere o sostituire", () => {
-  const items = markKnown(parseText("Sfera personale\nFumi?\nHai animali?\n\nAltro da sapere\nPassioni\nViaggi").items, BASE_FORM);
+  const items = markKnown(parseText("Sfera personale\nFumi?\nHai animali?\n\nAltro da sapere\nPassioni\nViaggi").items, FULL_FORM);
   it("aggiunge in coda senza cambiare quello che c'è; segnala i doppioni", () => {
     expect(items.filter(x => x.exists).map(x => x.label)).toEqual(["Fumi?"]);
-    const { form, added } = buildForm(BASE_FORM, items.map(x => ({ ...x, keep: !x.exists })), { mode: "add" });
+    const { form, added } = buildForm(FULL_FORM, items.map(x => ({ ...x, keep: !x.exists })), { mode: "add" });
     expect(added).toBe(3);
     expect(form.sections[1].questions.at(-1)).toMatchObject({ label: "Hai animali?", type: "yesno" });
-    expect(questionsOf(form).filter(q => get(BASE_FORM, q.key))).toEqual(questionsOf(BASE_FORM));
+    expect(questionsOf(form).filter(q => get(FULL_FORM, q.key))).toEqual(questionsOf(FULL_FORM));
   });
   it("«Se sì» si lega alla domanda che c'è già", () => {
-    const found = markKnown(parseText("Fumi?\nSe sì, quante sigarette?").items, BASE_FORM).map(x => ({ ...x, keep: !x.exists }));
-    expect(questionsOf(buildForm(BASE_FORM, found).form).at(-1).show_if).toEqual({ key: "smoke", is: "yes" });
+    const found = markKnown(parseText("Fumi?\nSe sì, quante sigarette?").items, FULL_FORM).map(x => ({ ...x, keep: !x.exists }));
+    expect(questionsOf(buildForm(FULL_FORM, found).form).at(-1).show_if).toEqual({ key: "smoke", is: "yes" });
   });
   it("sostituendo, la domanda uguale tiene la chiave e si dice quali collegamenti si perdono", () => {
-    const { form } = buildForm(BASE_FORM, items, { mode: "replace" });
+    const { form } = buildForm(FULL_FORM, items, { mode: "replace" });
     expect(questionsOf(form)[0].key).toBe("smoke");
-    expect(lostLinks(BASE_FORM, form)).toContain("Peso");
+    expect(lostLinks(FULL_FORM, form)).toContain("Peso");
   });
 });
 
