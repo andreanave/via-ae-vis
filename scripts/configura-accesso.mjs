@@ -6,9 +6,11 @@ import { BRAND } from "../src/config/brand.js";
 import { mailSettings } from "./email-accesso.mjs";
 
 const list = text => (text || "").split(",").map(s => s.trim()).filter(Boolean);
-const base = url => { const u = new URL(url); if (u.protocol !== "https:") throw new Error(`Serve un indirizzo https: ${url}`); return `${u.origin}/`; };
+// Tiene anche la cartella: l'indirizzo di GitHub Pages è https://…github.io/via-ae-vis/ e serve per tornare indietro.
+const base = url => { const u = new URL(url); if (u.protocol !== "https:") throw new Error(`Serve un indirizzo https: ${url}`); return `${u.origin}${u.pathname.replace(/\/*$/, "/")}`; };
 
-export function wanted(env, now) {
+// testAccounts: quanti account hanno ancora un indirizzo @test.it, dominio di altri.
+export function wanted(env, now, testAccounts = 0) {
   const out = {};
   const main = env.APP_URL ? base(env.APP_URL) : null;
   const studios = env.STUDIO_DOMAIN ? list(env.STUDIO_ADDRESSES).map(a => base(`https://${a}.${env.STUDIO_DOMAIN}`)) : [];
@@ -34,7 +36,7 @@ export function wanted(env, now) {
       smtp_user: env.SMTP_USER,
       smtp_pass: env.SMTP_PASS,
       rate_limit_email_sent: 60,
-    }, mailSettings(env.MAIL_NAME || BRAND.name));
+    }, mailSettings(env.MAIL_NAME || BRAND.name, { notices: !testAccounts }));
   }
   return out;
 }
@@ -46,15 +48,17 @@ export const describe = (k, next, now) => (SECRET.has(k) || k.startsWith("mailer
 async function main() {
   const { SUPABASE_ACCESS_TOKEN: token, PROJECT_REF: ref } = process.env;
   if (!token || !ref) throw new Error("Mancano SUPABASE_ACCESS_TOKEN o PROJECT_REF");
-  const call = async (method, body) => {
-    const r = await fetch(`https://api.supabase.com/v1/projects/${ref}/config/auth`, {
+  const call = async (method, body, path = "config/auth") => {
+    const r = await fetch(`https://api.supabase.com/v1/projects/${ref}/${path}`, {
       method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     // Il corpo dell'errore può ripetere quello che si è mandato: si stampa solo il codice.
     if (!r.ok) throw new Error(`Supabase ha risposto ${r.status} a ${method}`);
     return r.json();
   };
   const now = await call("GET");
-  const next = wanted(process.env, now);
+  const [{ n: testAccounts }] = await call("POST", { query: "select count(*)::int as n from auth.users where email ilike '%@test.it'" }, "database/query");
+  if (testAccounts) console.log(`Account ancora su test.it: ${testAccounts}. Gli avvisi «password cambiata» ed «e-mail cambiata» restano spenti: test.it è di altri.`);
+  const next = wanted(process.env, now, testAccounts);
   const keys = changes(next, now);
   if (!process.env.SMTP_PASS) console.log("SMTP_PASS manca: posta ed e-mail in italiano restano come sono.");
   console.log(keys.length ? keys.map(k => describe(k, next, now)).join("\n") : "Niente da cambiare.");

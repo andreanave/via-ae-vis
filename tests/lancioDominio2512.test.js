@@ -51,6 +51,19 @@ describe("configurazione dell'accesso", () => {
     expect(wanted({ ...env, PRINCIPALE: "true" }, now).site_url).toBe("https://coaching.navelab.it/");
     expect(() => wanted({ APP_URL: "http://coaching.navelab.it" }, now)).toThrow(/https/);
   });
+  it("si torna indietro a un indirizzo con la cartella", () => {
+    const old = "https://andreanave.github.io/via-ae-vis";
+    for (const APP_URL of [old, `${old}/`]) {
+      expect(wanted({ APP_URL, PRINCIPALE: "true" }, { uri_allow_list: `${old}/**` })).toEqual({ site_url: `${old}/` });
+    }
+  });
+  it("finché ci sono account su test.it gli avvisi automatici restano spenti", () => {
+    const mail = { SMTP_USER: "u", SMTP_PASS: "p" };
+    for (const k of ["password_changed", "email_changed"]) {
+      expect(wanted(mail, {}, 3)[`mailer_notifications_${k}_enabled`]).toBe(false);
+      expect(wanted(mail, {}, 0)[`mailer_notifications_${k}_enabled`]).toBe(true);
+    }
+  });
   it("con la posta carica i testi in italiano e non mostra mai i segreti", () => {
     const next = wanted({ ...env, SMTP_USER: "utente-segreto", SMTP_PASS: "chiave-segreta" }, now);
     expect(next.smtp_admin_email).toBe("noreply@navelab.it");

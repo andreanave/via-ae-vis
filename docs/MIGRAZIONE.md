@@ -106,6 +106,8 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 7. Actions › **Configura l'accesso**, prima senza spunte: dice cosa cambierebbe. Poi con «Salva le modifiche»: aggiunge gli indirizzi ammessi
    (non ne toglie), collega la posta e carica le e-mail in italiano (`scripts/email-accesso.mjs`).
    Da qui le e-mail partono davvero: `test.it` è un dominio di altri, l'app non manda recuperi a quegli indirizzi.
+   Gli avvisi «password cambiata» ed «e-mail cambiata» li manda Supabase da solo: la Action li tiene spenti finché resta un account su `test.it`.
+   Spostati tutti (link di attivazione, o Gestione › Cambia e-mail per quelli di prova), rilanciarla per accenderli.
 8. Prima e-mail vera, a una casella propria: il pulsante, riscritto da Brevo, deve arrivare all'app con `token_hash`, `type` e, negli inviti, `invito`
    intatti; l'indirizzo per esteso deve essere ancora quello di `navelab.it` e funzionare copiato. Se il pulsante perde pezzi, cambiare fornitore di posta.
    Poi provare sul nuovo indirizzo: accesso, invito vero, recupero password, cambio e-mail, installazione su iPhone e Android, notifica di prova.
@@ -123,7 +125,7 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 **Studio nuovo**: indirizzo in Custom domains su Cloudflare, aggiunto a `STUDIO_ADDRESSES`, «Configura l'accesso», poi Gestione › Studi › «Indirizzo dello studio».
 Ogni indirizzo è un'app installata a sé: cambiarlo obbliga a reinstallarla. Nome e icona dell'app installata sono ancora quelli generali.
 
-Ritorno indietro: rimettere Site URL e `APP_URL` precedenti. Il vecchio sito resta online fino al punto 13: basta svuotare `MOVED_TO` e ripubblicare.
+Ritorno indietro: variabile `APP_URL` con il vecchio indirizzo completo di cartella (`https://<utente>.github.io/<repository>/`), poi «Configura l'accesso» con entrambe le spunte. Il vecchio sito resta online fino al punto 13: basta svuotare `MOVED_TO` e ripubblicare.
 
 ## D. Altro progetto Supabase
 
