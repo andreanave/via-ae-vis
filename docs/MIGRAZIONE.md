@@ -91,7 +91,8 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
    dal pannello non si può scegliere. Pubblica la Action dopo i test, Cloudflare non costruisce niente.
    L'indirizzo `*.pages.dev` del progetto resta raggiungibile: non darlo a nessuno.
 3. Brevo: dominio `navelab.it` verificato con i record DNS richiesti (DKIM e DMARC), mittente `noreply@navelab.it`, chiave SMTP.
-   **Spegnere il tracciamento dei clic**: riscrive i link delle e-mail e li farebbe passare da un altro sito.
+   Il tracciamento dei clic non si spegne sul piano gratuito: Brevo riscrive il link del pulsante e lo fa passare da un suo sito. Scegliere
+   «Tracciamento anonimo: Sì». L'indirizzo scritto per esteso sotto il pulsante è solo testo e serve se il pulsante non funziona.
 4. GitHub › Settings › Secrets and variables › Actions, **variabili della repository** (non dell'ambiente): `APP_URL=https://coaching.navelab.it`,
    `CLOUDFLARE_PAGES_PROJECT`, `STUDIO_DOMAIN=navelab.it`, `STUDIO_ADDRESSES=visaevis,nova`. Segreti nell'ambiente `produzione`:
    `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_TOKEN` (solo permesso Account › Cloudflare Pages › Edit), `SMTP_USER`, `SMTP_PASS`.
@@ -105,7 +106,9 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 7. Actions › **Configura l'accesso**, prima senza spunte: dice cosa cambierebbe. Poi con «Salva le modifiche»: aggiunge gli indirizzi ammessi
    (non ne toglie), collega la posta e carica le e-mail in italiano (`scripts/email-accesso.mjs`).
    Da qui le e-mail partono davvero: `test.it` è un dominio di altri, l'app non manda recuperi a quegli indirizzi.
-8. Provare sul nuovo indirizzo: accesso, invito vero, recupero password, cambio e-mail, installazione su iPhone e Android, notifica di prova.
+8. Prima e-mail vera, a una casella propria: il pulsante, riscritto da Brevo, deve arrivare all'app con `token_hash`, `type` e, negli inviti, `invito`
+   intatti; l'indirizzo per esteso deve essere ancora quello di `navelab.it` e funzionare copiato. Se il pulsante perde pezzi, cambiare fornitore di posta.
+   Poi provare sul nuovo indirizzo: accesso, invito vero, recupero password, cambio e-mail, installazione su iPhone e Android, notifica di prova.
 
 **Passare**
 
