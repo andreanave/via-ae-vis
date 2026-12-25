@@ -10,6 +10,9 @@
 - Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
 - Video delle esecuzioni (Nave 24/12): solo link esterni scelti dal coach (YouTube, Vimeo, Drive, altri), nessun file caricato.
   Il video parte dentro l'esercizio quando il sito lo permette; il sito si contatta solo quando si apre il video.
+- Catalogo esercizi (24/12): un esercizio usato in una scheda si archivia, non si elimina (`exercises.archived_at`). Unendo due
+  doppioni (`merge_exercises`) le schede tengono il nome scritto, perché lo storico dei carichi va per nome. Negli elenchi c'è
+  la figura del muscolo (`src/ui/MuscleFigure.jsx`), non l'anteprima di YouTube, per la regola sui video qui sopra.
 - Bot Telegram (Nave 23/12): gli avvisi personali arrivano solo in privato. Nel gruppo coach-atleta il bot copia la chat (con il
   consenso dell'atleta), segnala nell'app i video dell'atleta con il link al messaggio (il file resta su Telegram) e ricorda video
   da mandare, appuntamenti (solo giorno e ora) e scheda nuova. Le foto non escono mai dal gruppo.

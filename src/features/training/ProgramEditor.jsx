@@ -495,6 +495,7 @@ export default function ProgramEditor({ embedded = false }) {
       )}
 
       <ExercisePicker open={picker !== null} catalog={catalog} gym={gym && { name: gym.name, marks }} multi={picker === "add"} title={picker === "replace" ? "Cambia esercizio" : "Aggiungi esercizi"}
+        startGroup={picker === "replace" ? catalog.find(c => c.id === editingEx?.exercise_id)?.muscle_group : null}
         onClose={() => setPicker(null)} onPick={(items, ss) => (picker === "replace" ? replaceWith(items) : addPicked(items, ss))} />
 
       {!dock && exerciseSheet}

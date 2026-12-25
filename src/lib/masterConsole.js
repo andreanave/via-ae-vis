@@ -249,7 +249,7 @@ export function studioCommunity(studioId, { links = [], members = [] } = {}, pos
 // Doppioni nel catalogo esercizi di un coach: stesso nome a meno di maiuscole, accenti e spazi.
 export const normName = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 export function exerciseStats(exercises = [], coachId) {
-  const mine = exercises.filter(e => e.owner_id === coachId);
+  const mine = exercises.filter(e => e.owner_id === coachId && !e.archived_at);
   const by = {};
   for (const e of mine) (by[normName(e.name)] ||= []).push(e);
   const dups = Object.values(by).filter(g => g.length > 1).map(g => g[0].name).sort((a, b) => a.localeCompare(b, "it"));

@@ -18,7 +18,7 @@ export function redactProgramText(text, fullName = "") {
 
 // Esercizio della libreria con lo stesso nome a meno di desinenze e parole corte. In dubbio nessun abbinamento.
 export function matchExercise(name, catalog) {
-  const scored = catalog.map(ex => ({ ex, s: similarity(ex.name, name) })).filter(x => x.s >= 0.75).sort((a, b) => b.s - a.s);
+  const scored = catalog.filter(ex => !ex.archived_at).map(ex => ({ ex, s: similarity(ex.name, name) })).filter(x => x.s >= 0.75).sort((a, b) => b.s - a.s);
   if (!scored.length || (scored[1] && scored[1].s === scored[0].s && scored[0].s < 1)) return null;
   return scored[0].ex;
 }

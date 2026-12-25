@@ -1,4 +1,5 @@
 import { practice } from "../../lib/practice.js";
+import { usageMap } from "../../lib/exerciseCatalog.js";
 import { cleanVideoUrl } from "../../lib/exerciseVideo.js";
 import { supabase } from "../../lib/supabase.js";
 import { fetchIn } from "../../lib/fetchPages.js";
@@ -145,4 +146,21 @@ export async function deleteWorkout(workout) {
   const { error } = await supabase.from("workout_logs").delete().eq("id", workout.id);
   if (error) throw error;
   if (workout.athlete_id) createOutbox(workout.athlete_id).forget(workout.id);
+}
+
+// Chi usa ogni esercizio del catalogo (24/12). null = non si sa: l'elenco funziona lo stesso.
+export async function loadExerciseUsage(ownerId) {
+  const { data, error } = await supabase.rpc("exercise_usage", { coach: ownerId });
+  return error ? null : usageMap(data);
+}
+
+export async function mergeExercises(keep, gone) {
+  const { error } = await supabase.rpc("merge_exercises", { keep, gone });
+  if (error) throw error;
+}
+
+// Cambia più esercizi insieme (gruppo, attrezzo, archivio).
+export async function updateExercises(ids, patch) {
+  const { error } = await supabase.from("exercises").update(patch).in("id", ids);
+  if (error) throw error;
 }

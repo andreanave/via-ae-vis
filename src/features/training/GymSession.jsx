@@ -89,7 +89,7 @@ export default function GymSession() {
   const [pickCatalog, setPickCatalog] = useState([]);
   useEffect(() => {
     if (!isBonus) return;
-    supabase.from("exercises").select("id, name, muscle_group, equipment, bodyweight, instructions, video_url").order("name")
+    supabase.from("exercises").select("*").order("name")
       .then(({ data: rows }) => setPickCatalog(rows || []), () => {});
   }, [isBonus]);
   // Bonus appena iniziato: si apre subito la scelta del primo esercizio.
