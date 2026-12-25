@@ -2,19 +2,12 @@ import { saveRow } from "../../lib/saveRow.js";
 import { supabase } from "../../lib/supabase.js";
 import { todayIso } from "../../lib/format.js";
 import { carryDietAge } from "../../lib/planAge.js";
-import { extractPdfPages } from "../../lib/fiber/pdfLines.js";
-import { parseFiberPlan, splitPairedGroups } from "../../lib/fiber/parseFiber.js";
+import { cleanPlan, DIET_VERSION, hasDoubts } from "../../lib/diet/dietPlan.js";
+import { splitPairedGroups } from "../../lib/fiber/parseFiber.js";
 import { tidyPlan } from "../../lib/fiber/tidyPlan.js";
 
 const BUCKET = "nutrition-pdfs";
 const COLUMNS = "id, athlete_id, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
-
-// Legge il PDF nel browser: il file non lascia il dispositivo finché il coach non salva.
-export const readFiberPdf = async file => {
-  const extracted = await extractPdfPages(file);
-  const plan = parseFiberPlan(extracted, { fileName: extracted.fileName });
-  return { plan, file };
-};
 
 // I piani importati prima del 10/12 tengono "Pane + Marmellata" in un solo gruppo: li separiamo alla lettura.
 // Dal 24/12 anche nomi dei pasti, alternative dell'olio e note si riscrivono qui (tidyPlan), senza toccare i dati.
@@ -34,7 +27,9 @@ export const loadActivePlan = async athleteId => {
   return data ? normalized(data) : data;
 };
 
-// Salva la bozza, poi carica il PDF originale nella cartella dell'atleta.
+// Salva la bozza, poi carica il PDF originale nella cartella dell'atleta. Foto, Excel e Word non si conservano:
+// l'archivio accetta solo PDF.
+const isPdf = f => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
 export const saveDraft = async ({ athleteId, actorId, plan, file, title, validFrom, existing = [] }) => {
   const used = new Set(existing.map(p => p.version));
   let version = plan.version && !used.has(plan.version) ? plan.version : Math.max(0, ...used) + 1;
@@ -50,7 +45,7 @@ export const saveDraft = async ({ athleteId, actorId, plan, file, title, validFr
     parser_version: plan.parserVersion,
   }).select(COLUMNS).single();
   if (error) throw error;
-  if (file) {
+  if (file && isPdf(file)) {
     const path = `${athleteId}/${data.id}.pdf`;
     const upload = await supabase.storage.from(BUCKET).upload(path, file, { contentType: "application/pdf", upsert: true });
     if (!upload.error) {
@@ -72,7 +67,9 @@ export const activatePlan = async planId => {
 // è cambiata li togliamo, così il contatore riparte.
 export const activatePlanKeepingAge = async (plan, active) => {
   const base = active && active.id !== plan.id ? active : null;
-  const next = carryDietAge(base, plan.content || {}, { on: todayIso(), note: plan.content?.editNote || "Integrazione cambiata" });
+  // Una dieta letta da un file (25/12) si attiva solo quando ogni dubbio è stato confermato.
+  if (hasDoubts(plan.content)) throw new Error("Prima conferma i punti dubbi della dieta.");
+  const next = carryDietAge(base, cleanPlan(plan.content || {}), { on: todayIso(), note: plan.content?.editNote || "Integrazione cambiata" });
   if (JSON.stringify(plan.content || {}) !== JSON.stringify(next)) await savePlanContent(plan.id, next);
   await activatePlan(plan.id);
 };
@@ -102,7 +99,9 @@ export const duplicatePlan = async ({ plan, actorId, existing = [] }) => {
 };
 
 export const savePlanContent = async (planId, content) => {
-  const { error } = await supabase.from("nutrition_plans").update({ content, updated_at: new Date().toISOString() }).eq("id", planId);
+  // Nelle diete lette da un file i giorni della settimana si possono assegnare dopo aver salvato la bozza.
+  const week = content?.parserVersion === DIET_VERSION && content.weekPattern?.length === 7 ? { week_pattern: content.weekPattern } : {};
+  const { error } = await supabase.from("nutrition_plans").update({ content, ...week, updated_at: new Date().toISOString() }).eq("id", planId);
   if (error) throw error;
 };
 

@@ -64,6 +64,8 @@ import "./styles/desk.css";
 import "./styles/desk-2312.css";
 import "./styles/master-desk.css";
 import "./styles/studio-2312.css";
+// Console del coach più semplice (24/12): linguette di pagina, filtri raccolti, righe più pulite.
+import "./styles/coach-2412.css";
 import { applyTheme, loadThemePreference } from "./ui/theme.js";
 import App from "./app/App.jsx";
 // Dopo App: AppShell importa altri fogli e questo deve restare l'ultimo.
@@ -71,6 +73,7 @@ import "./styles/giro-2412.css";
 import "./styles/natale-2412.css";
 import "./styles/variazioni-2412.css";
 import "./styles/ripetizioni-2412.css";
+import "./styles/dieta-2512.css";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";

@@ -79,6 +79,18 @@ const MEALS = ["meals_done", "meals_skipped", "meals_extra"];
 const WORKOUT = ["workouts", "workouts_skipped", "last_workout_days"];
 const isCheckin = m => m === "checkin_days" || m === "last_checkin_days" || (METRICS[m].kind === "day");
 
+// «Giorni da»: per chi non ha niente nel periodo letto si cerca l'ultima volta in tutto lo storico, così chi è fermo da
+// mesi mostra i giorni veri e «Mai» vuol dire proprio mai (Nave 24/12: prima era «Oltre 120» per entrambi).
+async function lastBefore(supabase, table, columns, dayColumn, ids, have, before) {
+  const seen = new Set(have.filter(r => r.status === "done").map(r => r.athlete_id));
+  const found = await Promise.all(ids.filter(id => !seen.has(id)).map(async id => {
+    const { data, error } = await supabase.from(table).select(columns).eq("athlete_id", id).eq("status", "done").lt(dayColumn, before).order(dayColumn, { ascending: false }).limit(1);
+    if (error) throw error;
+    return data || [];
+  }));
+  return found.flat();
+}
+
 /** Legge solo le tabelle che servono, per gli atleti e i giorni della richiesta. */
 export async function loadFor(supabase, query, ids, today) {
   const since = query.metrics.some(m => METRICS[m].kind === "since");
@@ -90,6 +102,8 @@ export async function loadFor(supabase, query, ids, today) {
     need(m => TRAINING(m) || WORKOUT.includes(m)) ? allRows(() => supabase.from("workout_logs").select("id, athlete_id, performed_on, status").in("athlete_id", ids).gte("performed_on", from).lte("performed_on", to).order("id")) : [],
     need(m => MEALS.includes(m)) ? allRows(() => supabase.from("meal_logs").select("id, athlete_id, day, item_key, status, offPlan:choices->@composto->offPlan").eq("kind", "meal").in("athlete_id", ids).gte("day", from).lte("day", to).order("id")) : [],
   ]);
+  if (query.metrics.includes("last_checkin_days")) entries.push(...await lastBefore(supabase, "daily_entries", "id, athlete_id, day, moment, values, status", "day", ids, entries, from));
+  if (query.metrics.includes("last_workout_days")) workouts.push(...await lastBefore(supabase, "workout_logs", "id, athlete_id, performed_on, status", "performed_on", ids, workouts, from));
   let sets = [];
   if (need(TRAINING)) {
     const done = workouts.filter(w => w.status === "done").map(w => w.id);
@@ -248,7 +262,7 @@ export function answer(query, athletes, data, { catalog = [], today }) {
 
 export const formatValue = (v, col, query) => {
   const m = METRICS[col.metric];
-  if (v === null || v === undefined) return m.kind === "since" ? "Oltre 120" : "—";
+  if (v === null || v === undefined) return m.kind === "since" ? "Mai" : "—";
   const agg = aggFor(col.metric, query.agg);
   const decimals = m.kind === "count" && agg === "avg" ? 1 : m.decimals;
   const signed = col.change || (agg === "change" && query.by === "athlete");
@@ -268,5 +282,5 @@ export function explain(query, athletes, total) {
   const since = query.metrics.every(k => METRICS[k].kind === "since");
   const when = since ? "" : query.compare ? `${periodText(query.compare)} e ${periodText(query)}` : periodText(query);
   return [m, query.exercise && `esercizio «${query.exercise}»`, query.muscle, who, when,
-    query.filter && `solo ${{ "<": "meno di", "<=": "al massimo", ">": "più di", ">=": "almeno" }[query.filter.op]} ${query.filter.value.toLocaleString("it-IT")}`].filter(Boolean).join(" · ");
+    query.filter && `${{ "<": "meno di", "<=": "al massimo", ">": "più di", ">=": "almeno" }[query.filter.op]} ${query.filter.value.toLocaleString("it-IT")}`].filter(Boolean).join(" · ");
 }

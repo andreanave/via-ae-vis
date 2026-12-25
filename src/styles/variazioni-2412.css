@@ -33,3 +33,24 @@
 .day-var-head.replaced:disabled { opacity: 1; }
 .plan-meal-done { margin: 0; font-size: 0.85rem; line-height: 1.4; color: var(--text-2); }
 .meal-replaced { margin: 0.5rem 0 0; padding-inline: 1rem; }
+/* Variazioni viste dal coach (Nave 24/12): un giorno per riga e il dettaglio in una finestra. */
+.md-days .hf-row { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.md-days .hf-row-text { gap: 2px; }
+.md-days .hf-row-text small { line-height: 1.35; overflow-wrap: anywhere; }
+.md-days .md-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--text); }
+.md-kcal { flex: none; font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
+.dd { gap: 0.75rem; }
+.dd-total, .dd-note, .dd-foot { margin: 0; }
+.dd-total strong { font-size: 1.3rem; }
+.dd-total small, .dd-meal li small, .dd-foot small { display: block; font-size: 0.82rem; }
+.dd-note, .dd-foot { white-space: pre-line; overflow-wrap: anywhere; }
+.dd-meal { padding: 0.8rem 1rem; display: grid; gap: 0.45rem; }
+.dd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; }
+.dd-head h3 { margin: 0; font-size: 1rem; }
+.dd-head .badge { margin: 0; }
+.dd-kcal { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.dd-meal ul { list-style: none; margin: 0; padding: 0; }
+.dd-meal li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; }
+.dd-meal li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.dd-meal li > .num { flex: none; }
+.ta-day { justify-self: start; min-height: 44px; padding: 0; gap: 0.25rem; }

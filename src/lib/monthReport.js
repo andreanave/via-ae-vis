@@ -19,9 +19,10 @@ const isWork = s => s.done_at && (s.kind || "work") === "work";
 const minutes = w => (w.started_at && w.finished_at ? Math.max(0, Math.round((new Date(w.finished_at) - new Date(w.started_at)) / 60000)) : 0);
 export const setVolume = s => (Number(s.load) || 0) * (Number(s.reps) || 0);
 
-// Numeri di un mese: solo le sedute fatte (non saltate, non in corso).
-export function monthStats(workouts, sets, key) {
-  const done = workouts.filter(w => w.status === "done" && String(w.performed_on).startsWith(key));
+// Numeri di un mese: solo le sedute fatte (non saltate, non in corso). untilDay (1-31): conta solo fino a quel giorno,
+// per confrontare il mese in corso con lo stesso tratto del mese prima.
+export function monthStats(workouts, sets, key, untilDay = 31) {
+  const done = workouts.filter(w => w.status === "done" && String(w.performed_on).startsWith(key) && Number(String(w.performed_on).slice(8, 10)) <= untilDay);
   const ids = new Set(done.map(w => w.id));
   const work = sets.filter(s => ids.has(s.workout_id) && isWork(s));
   return {
@@ -66,6 +67,12 @@ export function areaDistribution(workouts, sets, key, catalog) {
     .map(name => ({ name, sets: count.get(name) || 0, share: total ? (count.get(name) || 0) / total : 0 }))
     .filter(r => r.name !== NO_GROUP || r.sets > 0);
 }
+
+// Zone con almeno una serie, dalla più allenata; le altre solo per nome, in una riga.
+export const splitAreas = areas => ({
+  done: areas.filter(a => a.sets > 0).sort((a, b) => b.sets - a.sets),
+  none: areas.filter(a => !a.sets).map(a => a.name),
+});
 
 // Griglia del calendario del mese, settimane da lunedì: celle vuote prima del giorno 1.
 export function monthGrid(key) {

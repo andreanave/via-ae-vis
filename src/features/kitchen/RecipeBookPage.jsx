@@ -13,7 +13,7 @@ import { MEALS, avoidedIn, fitRecipe, mealKind, mealTargetOf, recipeMeals, searc
 import { hiddenReason } from "../../lib/recipeBook/limits.js";
 import { usePractice } from "../../lib/practice.js";
 import { filterRecipes, sourceOptions, toApprove } from "../../lib/recipeBook/filters.js";
-import FilterMenu from "../../ui/FilterMenu.jsx";
+import Filters from "../../ui/desk/Filters.jsx";
 import "../../styles/contenuti-1212.css";
 import { pieceHint } from "../../lib/recipeBook/foods.js";
 import { useKitchen } from "./useKitchen.js";
@@ -300,18 +300,17 @@ export default function RecipeBookPage() {
           value={q} onChange={e => setQ(e.target.value)} />
       </label>
       <div className="ex-toolbar book-filters">
-        <FilterMenu label="Pasto" icon={Utensils} anyLabel="Tutti i pasti" value={mealF === "auto" ? (autoMeal ? "auto" : "") : mealF}
-          onChange={v => setMealF(v || "")}
-          options={[...(autoMeal ? [{ value: "auto", label: `Per ${meal.name.toLowerCase()}` }, "-"] : []), ...MEALS.map(([value, label]) => ({ value, label, count: all.filter(r => recipeMeals(r).includes(value)).length }))]} />
-        <FilterMenu label="Tipo" icon={UtensilsCrossed} anyLabel="Tutti i piatti" value={catF} onChange={setCatF}
-          options={CATEGORIES.map(([value, label]) => ({ value, label, count: all.filter(r => r.cat === value).length }))} />
-        <FilterMenu label="Da chi" icon={User} anyLabel="Tutte le ricette" value={sourceF} onChange={setSourceF} options={sources} />
-        {(collections.length > 0 || isCoach) && (
-          <FilterMenu label="Raccolta" icon={BookMarked} anyLabel="Tutte le raccolte" value={collectionF}
-            onChange={v => (v === "@gestisci" ? setManage(true) : setCollectionF(v))}
-            options={[...collections.map(c => ({ value: c.id, label: c.name, count: all.filter(r => r.collectionId === c.id).length })),
-              ...(isCoach && !actor.assisting ? [...(collections.length ? ["-"] : []), { value: "@gestisci", label: collections.length ? "Gestisci le raccolte" : "Crea una raccolta" }] : [])]} />
-        )}
+        <Filters panel={table} items={[
+          { label: "Pasto", icon: Utensils, anyLabel: "Tutti i pasti", value: mealF === "auto" ? (autoMeal ? "auto" : "") : mealF, onChange: v => setMealF(v || ""),
+            options: [...(autoMeal ? [{ value: "auto", label: `Per ${meal.name.toLowerCase()}` }, "-"] : []), ...MEALS.map(([value, label]) => ({ value, label, count: all.filter(r => recipeMeals(r).includes(value)).length }))] },
+          { label: "Tipo", icon: UtensilsCrossed, anyLabel: "Tutti i piatti", value: catF, onChange: setCatF,
+            options: CATEGORIES.map(([value, label]) => ({ value, label, count: all.filter(r => r.cat === value).length })) },
+          { label: "Da chi", icon: User, anyLabel: "Tutte le ricette", value: sourceF, onChange: setSourceF, options: sources },
+          (collections.length > 0 || isCoach) && { label: "Raccolta", icon: BookMarked, anyLabel: "Tutte le raccolte", value: collectionF,
+            onChange: v => (v === "@gestisci" ? setManage(true) : setCollectionF(v)),
+            options: [...collections.map(c => ({ value: c.id, label: c.name, count: all.filter(r => r.collectionId === c.id).length })),
+              ...(isCoach && !actor.assisting ? [...(collections.length ? ["-"] : []), { value: "@gestisci", label: collections.length ? "Gestisci le raccolte" : "Crea una raccolta", action: true }] : [])] },
+        ]} />
         {pendingApproval.length > 0 && (
           <button type="button" className={`fm-btn${approveF ? " on" : ""}`} aria-pressed={approveF} onClick={() => setApproveF(v => !v)}>
             <Inbox size={16} strokeWidth={1.75} aria-hidden="true" /><span>Da approvare <span className="num">{pendingApproval.length}</span></span>

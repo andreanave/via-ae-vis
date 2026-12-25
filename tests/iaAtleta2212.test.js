@@ -91,7 +91,7 @@ describe("chiedi (atleta): risposte", () => {
   });
   it("pasto per nome, prossimo e tutto il giorno", () => {
     const dinner = answerMeal({ day: today, meal: "cena" }, ctx, []);
-    expect(dinner.rows[0]).toEqual({ label: "Merluzzo 200 g", sub: "oppure Uova 2 pezzi" });
+    expect(dinner.rows[0]).toEqual({ label: "Merluzzo", value: "200 g", sub: "oppure Uova 2 pezzi" });
     expect(dinner.rows.at(-1).value).toContain("600 kcal");
     expect(answerMeal({ day: today, meal: "next" }, ctx, []).how).toMatch(/^Cena di oggi/);
     expect(answerMeal({ day: today, meal: "next" }, { ...ctx, now: new Date("2026-12-22T23:30:00") }, []).how).toMatch(/^Colazione di domani/);
@@ -102,7 +102,7 @@ describe("chiedi (atleta): risposte", () => {
   it("totali: il pranzo saltato non conta e il resto è quello che manca al piano", () => {
     const logs = [{ kind: "meal", item_key: "m2", status: "skipped", choices: {} }];
     const r = answerTotals({ day: today }, ctx, logs);
-    expect(r.rows[2]).toEqual({ label: "Proteine", value: "20 su 105 g", sub: "ne restano 85" });
+    expect(r.rows[2]).toMatchObject({ label: "Proteine", value: "20 su 105 g", sub: "ne restano 85", share: 20 / 105 });
     expect(answerTotals({ day: "2026-12-23" }, ctx, []).rows[0].value).toBe("1700 kcal");
   });
   it("allenamento: oggi, domani, prossimo e per muscolo", () => {
@@ -122,7 +122,7 @@ describe("chiedi (atleta): risposte", () => {
   it("alimento nel piano e alternative già scritte", () => {
     const hit = findInPlan(content, content.dayTypes[0], { food: "pasta" });
     expect(hit).toMatchObject({ grams: 90, meal: { key: "m2" } });
-    expect(planAlternatives(hit)).toEqual([{ label: "Riso basmati 90 g", sub: "Nel tuo piano" }]);
+    expect(planAlternatives(hit)).toEqual([{ label: "Riso basmati", value: "90 g" }]);
     expect(inPlanRows(content, "uovo")).toEqual([{ label: "Cena: Uova", value: "2 pezzi", sub: "alternativa" }]);
     expect(findInPlan(content, null, { food: "pizza" })).toBeNull();
     expect(foodRows({ kcal: 89, carbs_g: 22.8, protein_g: 1.1, fat_g: null }, 150).map(r => r.value)).toEqual(["134 kcal", "34,2 g", "1,7 g", "—"]);

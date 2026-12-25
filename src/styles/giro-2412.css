@@ -22,17 +22,19 @@
 .shell.athlete :is(.hf-back, .avatar-btn, .icon-btn.on-band), .hf-band .seg { box-shadow: none; }
 /* Sulla tinta piena la sfocatura cambiava il verde dei pulsanti: basta un velo chiaro. */
 .shell .hf-band :is(.hf-back, .seg, .icon-btn), .shell .home-profile :is(.avatar-btn, .bell-btn) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-@media (min-width: 900px) { .shell.athlete .hf-band { border-radius: 26px; } }
+@media (min-width: 900px) { .shell.athlete .hf-band { border-radius: 26px; }.shell.athlete .hf-band:has(.hf-back) { padding-bottom: 1.5rem; } }
+/* Schermate interne: il contenuto comincia sotto la fascia, anche su computer. A cavallo ci vanno solo le schede piene
+   delle pagine principali: caselle e messaggi lasciavano vedere il bordo e la neve (Nave 24/12). */
+.shell .hf-band:has(.hf-back) + .hf-cards { margin-top: 1rem; }
+.shell :is(.hf-flow, .form-page) > .hf-band:has(.hf-back):not(.flat), .shell .hf-form > .hf-band:first-child:has(.hf-back) { margin-bottom: 0.5rem; }
 @media (max-width: 899px) {
   .shell.athlete .hf-band { border-radius: 0 0 28px 28px; }
   .shell.athlete .hf-band:not(.flat):not(:has(.hf-back)):not(.wizard-head) { padding-bottom: 3.5rem; }
   .shell.athlete .hf-band.flat { padding-bottom: 1.25rem; }
-  /* Schermate interne: testata bassa, il contenuto comincia sotto e non a cavallo. */
+  /* Schermate interne: testata bassa. */
   .shell.athlete .hf-band:has(.hf-back) { padding-bottom: 1.25rem; border-radius: 0 0 24px 24px; }
   .shell.athlete .hf-band:has(.hf-back) h1 { font-size: 1.5rem; }
   .shell.athlete .hf-band .hf-back { min-height: 44px; margin: 0 0 0.35rem -0.25rem; padding: 0 1rem 0 0.7rem; font-size: 0.92rem; }
-  .hf-band:has(.hf-back) + .hf-cards { margin-top: 1rem; }
-  .hf-flow > .hf-band:has(.hf-back):not(.flat), .hf-form > .hf-band:first-child:has(.hf-back), .form-page > .hf-band:has(.hf-back) { margin-bottom: 0.5rem; }
   .month-report .mr-nav { margin: -2.9rem 0 0; justify-self: end; }
 }
 

@@ -6,7 +6,7 @@ import NumberField from "../../ui/NumberField.jsx";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const dayText = d => new Date(`${d}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
-const TOOLS = [["meal_text", "Pasti a parole"], ["meal_photo", "Pasti da foto"], ["label", "Etichette"], ["recipe", "Ricette"], ["program", "Schede"], ["ask", "Domande"], ["summary", "Riassunti"]];
+const TOOLS = [["meal_text", "Pasti a parole"], ["meal_photo", "Pasti da foto"], ["label", "Etichette"], ["recipe", "Ricette"], ["program", "Schede"], ["diet", "Diete"], ["ask", "Domande"], ["summary", "Riassunti"]];
 const LIMITS = [["per_athlete_daily", "Pasti al giorno per persona", 50], ["tools_daily", "Altre letture e domande al giorno per persona", 200], ["global_daily", "Letture al giorno in tutto", 5000]];
 
 // IA (Nave 13/12): interruttore generale, limiti, consumi degli ultimi 14 giorni e chi può usarla.
@@ -103,7 +103,7 @@ export default function AiPanel({ data }) {
               <input type="checkbox" role="switch" className="ios-switch" checked={config.enabled} onChange={e => saveConfig({ enabled: e.target.checked })} />
             </label>
             <label className="ios-row">
-              <span className="ios-label">Lettura delle foto<small className="muted">Pasti da foto, etichette e screenshot</small></span>
+              <span className="ios-label">Lettura delle foto<small className="muted">Pasti, etichette, screenshot, schede e diete</small></span>
               <input type="checkbox" role="switch" className="ios-switch" checked={config.photo_enabled} onChange={e => saveConfig({ photo_enabled: e.target.checked })} />
             </label>
             {LIMITS.map(([key, label, max]) => (
@@ -144,24 +144,19 @@ export default function AiPanel({ data }) {
       <section className="gx-panel stack" aria-labelledby="ai-people">
         <h2 id="ai-people" className="gx-h">Chi può usarla</h2>
         {access.length === 0 ? <p className="muted">Nessuno: aggiungi una persona qui sotto.</p> : (
-          <div className="table-scroll">
-            <table className="conn-table ai-table">
-              <thead>
-                <tr><th scope="col">Persona</th>{TOOLS.map(([k, l]) => <th key={k} scope="col">{l}</th>)}<th scope="col">Oggi</th><th scope="col"><span className="sr-only">Togli</span></th></tr>
-              </thead>
-              <tbody>
-                {access.map(r => (
-                  <tr key={r.user_id}>
-                    <th scope="row">{r.name}</th>
-                    {TOOLS.map(([k, l]) => (
-                      <td key={k}><input type="checkbox" role="switch" className="ios-switch" checked={r[k]} aria-label={`${l} per ${r.name}`} onChange={() => toggle(r, k)} /></td>
-                    ))}
-                    <td className="num">{r.used_today}</td>
-                    <td><button type="button" className="btn ghost sm" onClick={() => remove(r)}>Togli</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div>
+            {access.map(r => {
+              const on = TOOLS.filter(([k]) => r[k]).length;
+              return (
+                <details key={r.user_id} className="gx-more">
+                  <summary><span>{r.name}<small className="muted num"> {on === TOOLS.length ? "tutto" : on ? `${on} di ${TOOLS.length}` : "niente"}{r.used_today ? `, ${r.used_today} oggi` : ""}</small></span></summary>
+                  <div className="gx-chips" role="group" aria-label={`Cosa può usare ${r.name}`}>
+                    {TOOLS.map(([k, l]) => <button key={k} type="button" className="chip" aria-pressed={Boolean(r[k])} onClick={() => toggle(r, k)}>{l}</button>)}
+                  </div>
+                  <button type="button" className="btn ghost sm gx-start" onClick={() => remove(r)}>Togli dall'elenco</button>
+                </details>
+              );
+            })}
           </div>
         )}
         <div className="search-row">

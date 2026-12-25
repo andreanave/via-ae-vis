@@ -1,0 +1,7 @@
+/* Figura del corpo con il muscolo acceso (src/ui/MuscleFigure.jsx). */
+.muscle-fig { display: block; flex: none; }
+.muscle-fig.zoom { border-radius: 12px; background: var(--surface-2); }
+.muscle-fig .mf-body { fill: color-mix(in srgb, var(--text) 11%, var(--surface)); }
+.muscle-fig .mf-part { fill: color-mix(in srgb, var(--text) 19%, var(--surface)); }
+.muscle-fig .mf-on { fill: var(--accent); }
+.muscle-fig.none { opacity: 0.55; }

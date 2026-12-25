@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRightLeft, BadgeCheck, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, LogOut, Mail, PauseCircle, PlayCircle, Plus, RotateCcw, ShieldOff, Trash2, UserCog } from "lucide-react";
+import { ArrowRightLeft, BadgeCheck, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, LogOut, Mail, PauseCircle, Pencil, PlayCircle, Plus, RotateCcw, ShieldOff, SlidersHorizontal, Trash2, UserCog } from "lucide-react";
 import { MODULE_LABELS, appUrl, callName, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
@@ -13,10 +13,13 @@ import { createClaim, createDemo, endLink, linkAthlete, mergeAccounts, moveLink,
 
 const MODULES = Object.keys(MODULE_LABELS);
 const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
+// Quello che non c'è (nessuna palestra, community spenta, rapporto normale) non occupa una riga.
+const EMPTY = new Set(["Attivo", "Nessuna", "Nessuno", "Spenta"]);
 const day = iso => (iso ? formatDay(String(iso).slice(0, 10)) : "");
 export const passwordHelp = () => `Per scegliere una nuova password apri ${appUrl()}, tocca «Ho dimenticato la password» e scrivi la tua e-mail: ti arriva un link per impostarla. Se non lo vedi, guarda nello spam.`;
 
-// Scheda di una persona nella Gestione: prima quello che serve per aiutarla, poi con chi lavora, infine l'account.
+// Scheda di una persona nella Gestione. In alto due cose soltanto, vedere la sua app e aiutarla a entrare;
+// il resto sta in «…». Sotto: chi è, con chi lavora e, chiuse, le verifiche.
 export default function PersonDetail({ person, data, selfId, onOpen, onAssist, onChanged, onGo, onClose }) {
   const { busy, notice, setNotice, run } = useAction(onChanged);
   const navigate = useNavigate();
@@ -25,7 +28,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
   const [confirm, setConfirm] = useState(null); // { text, yes, danger, fn, ok }
   const [params] = useSearchParams(); // ?unisci=id e ?apri=records: dai Controlli si arriva già al punto giusto
   const twin = params.get("unisci");
-  const [form, setForm] = useState(twin ? "merge" : null); // "suspend" | "password" | "email" | "add" | "merge" | { move: linkId }
+  const [form, setForm] = useState(twin ? "merge" : null); // "claim" | "password" | "email" | "name" | "add" | "merge" | "suspend" | { move: linkId } | { areas: linkId }
   const names = nameMap(data.people);
   const l = linksOf(person.id, data.links);
   const isAthlete = person.role === "athlete";
@@ -39,14 +42,23 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
   const connections = connectionRows(data.connections[person.id]);
   const demo = l.asCoach.map(x => data.people.find(p => p.id === x.athlete_id)).find(p => p?.is_demo);
 
-  const menu = [
-    !person.is_demo && !person.suspended_at && { label: "Link di attivazione", icon: BadgeCheck, onSelect: () => openForm("claim") },
-    !person.is_demo && { label: "Aiuta con la password", icon: KeyRound, onSelect: () => openForm("password") },
+  // Tutto quello che serve a chi non riesce a entrare.
+  const access = [
+    !person.is_demo && { label: "Password dimenticata", icon: KeyRound, onSelect: () => openForm("password") },
+    !person.is_demo && !person.suspended_at && { label: "Link di attivazione", hint: "Passa alla sua e-mail vera", icon: BadgeCheck, onSelect: () => openForm("claim") },
     !person.is_demo && { label: "Cambia e-mail", icon: Mail, onSelect: () => openForm("email") },
     !isAthlete && { label: "Togli il codice dal telefono", icon: ShieldOff, onSelect: () => ask({ yes: "Togli il codice",
       text: `Solo se ${call} ha perso o cambiato telefono: rientra con la password e poi riattiva il codice da «E-mail e password».`,
       fn: async () => { if (!(await resetMfa(person.id))) throw new Error("mfa_not_active"); }, ok: `Codice tolto: ${call} deve rientrare con la password.` }) },
     { label: "Esci da tutti i dispositivi", icon: LogOut, onSelect: () => ask({ yes: "Fai uscire", text: `${call} dovrà rientrare con e-mail e password su ogni telefono e computer.`, fn: () => signOutPerson(person.id), ok: "Uscita fatta da tutti i dispositivi." }) },
+  ].filter(Boolean);
+  const menu = [
+    ...(person.is_demo ? access : []),
+    { label: "Cambia nome", icon: Pencil, onSelect: () => openForm("name") },
+    isAthlete && !person.is_demo && l.asAthlete.length > 0 && { label: "Aggiungi un altro coach", icon: Plus, onSelect: () => openForm("add") },
+    !isAthlete && (demo
+      ? { label: "Elimina l'atleta di prova", icon: Trash2, onSelect: () => ask({ yes: "Elimina", danger: true, text: `Eliminare l'atleta di prova di ${call}? Spariscono i suoi dati finti; gli atleti veri non cambiano.`, fn: () => removeDemo(demo.id), ok: "Atleta di prova eliminato." }) }
+      : { label: "Crea un atleta di prova", icon: FlaskConical, onSelect: () => act(() => createDemo(person.id), `Creato: ${call} ora ha un atleta finto con scheda, dieta e check-in per provare l'app.`) }),
     !person.is_demo && { label: `Rendi ${ROLE_LABEL[other].toLowerCase()}`, icon: UserCog, onSelect: () => ask({
       yes: `Rendi ${ROLE_LABEL[other].toLowerCase()}`,
       text: other === "professional" ? `${call} potrà invitare atleti e scrivere schede e diete.` : `${call} non potrà più gestire atleti. I rapporti aperti come coach restano finché non li chiudi.`,
@@ -57,12 +69,14 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       ? { label: "Riattiva l'account", icon: PlayCircle, onSelect: () => act(() => suspendPerson(person.id, false), "Account riattivato: può di nuovo entrare.") }
       : { label: "Sospendi l'account", icon: PauseCircle, danger: true, onSelect: () => openForm("suspend") },
   ];
+  const canAct = !self && !person.is_master;
 
   return (
     <div className="gx-detail">
       <div className="gx-top">
-        <button type="button" className="btn" onClick={() => onAssist(person)}><Eye size={18} strokeWidth={1.5} aria-hidden="true" />Vedi l'app come {call}</button>
-        {!self && !person.is_master && <Menu label={`Altre azioni per ${call}`} items={menu} buttonClass="btn secondary">Azioni</Menu>}
+        <button type="button" className="btn" onClick={() => onAssist(person)}><Eye size={18} strokeWidth={1.5} aria-hidden="true" />Vedi la sua app</button>
+        {canAct && !person.is_demo && <Menu label={`Aiuta ${call} a entrare`} items={access} buttonClass="btn secondary"><KeyRound size={18} strokeWidth={1.5} aria-hidden="true" />Aiuta a entrare</Menu>}
+        {canAct && <Menu label={`Altre azioni per ${call}`} items={menu} />}
       </div>
       <Notice notice={notice} />
       {person.suspended_at && !confirm && (
@@ -72,6 +86,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
         </div>
       )}
       {confirm && <Confirm yes={confirm.yes} busy={busy} danger={confirm.danger} onYes={() => act(confirm.fn, confirm.ok)} onNo={() => setConfirm(null)}>{confirm.text}</Confirm>}
+      {form === "name" && <NameForm person={person} busy={busy} onCancel={() => setForm(null)} onSave={name => act(() => renamePerson(person.id, name), "Nome aggiornato.")} />}
       {form === "suspend" && <SuspendForm call={call} busy={busy} onCancel={() => setForm(null)} onSave={reason => act(() => suspendPerson(person.id, true, reason), "Account sospeso.")} />}
       {form === "email" && <EmailForm key={person.id} call={call} email={person.email} busy={busy} onCancel={() => setForm(null)}
         onSave={mail => act(() => setEmail(person.id, mail), `Ora ${call} entra con ${mail}.`)} />}
@@ -92,20 +107,17 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
         !person.is_demo && { label: "E-mail", value: person.email || "Non disponibile" },
         !person.is_demo && { label: "Ultima volta nell'app", value: since(seenAt(person)), tone: seenAt(person) ? undefined : "idle" },
         isAthlete && person.active_days_14 !== undefined && { label: "Giorni attivi", value: `${person.active_days_14} negli ultimi 14` },
-        isAthlete && person.last_workout && { label: "Ultimo allenamento", value: day(person.last_workout) },
-        isAthlete && person.last_checkin && { label: "Ultimo check-in", value: day(person.last_checkin) },
-        isAthlete && person.last_meal && { label: "Ultimo pasto segnato", value: day(person.last_meal) },
-        person.created_at && { label: "Iscrizione", value: day(person.created_at) },
+        !isAthlete && { label: "Studio", value: studiosOf(person.id, data.members).map(m => { const s = data.studios.find(x => x.id === m.studio_id); return s && `${s.brand_name || s.name}${m.role === "owner" ? " (titolare)" : ""}`; }).filter(Boolean).join(", ") || "Nessuno" },
       ]} />
 
       {isAthlete && l.asAthlete.map(link => (
-        <AthleteLink key={link.id} link={link} person={person} data={data} names={names} busy={busy} moving={form?.move === link.id}
-          onOpen={onOpen} onGo={onGo} run={act} ask={ask} setNotice={setNotice} onMove={() => openForm({ move: link.id })} onCancel={() => setForm(null)} />
+        <AthleteLink key={link.id} link={link} person={person} data={data} names={names} busy={busy} moving={form?.move === link.id} editing={form?.areas === link.id}
+          onOpen={onOpen} onGo={onGo} save={run} ask={ask} setNotice={setNotice} onMove={() => openForm({ move: link.id })} onAreas={() => openForm({ areas: link.id })} onCancel={() => setForm(null)} />
       ))}
       {isAthlete && !person.is_demo && (form === "add"
         ? <AddCoach person={person} data={data} taken={l.asAthlete.map(x => x.professional_id)} busy={busy} onCancel={() => setForm(null)}
             onSave={(coach, mods) => act(() => linkAthlete(person.id, coach, mods, studiosOf(coach, data.members)[0]?.studio_id || null), `Ora è seguito da ${names[coach]}.`)} />
-        : <button type="button" className="btn secondary sm gx-start" onClick={() => openForm("add")}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />{l.asAthlete.length ? "Aggiungi un altro coach" : "Collega a un coach"}</button>)}
+        : l.asAthlete.length === 0 && <button type="button" className="btn secondary sm gx-start" onClick={() => openForm("add")}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />Collega a un coach</button>)}
 
       {!isAthlete && (
         <>
@@ -125,20 +137,10 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
               })}
             </ul>
           )}
-          {!person.is_master && (demo ? (
-            <button type="button" className="btn ghost sm gx-start" disabled={busy} onClick={() => ask({ yes: "Elimina", danger: true, text: `Eliminare l'atleta di prova di ${call}? Spariscono i suoi dati finti; gli atleti veri non cambiano.`, fn: () => removeDemo(demo.id), ok: "Atleta di prova eliminato." })}>
-              <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Elimina l'atleta di prova
-            </button>
-          ) : (
-            <button type="button" className="btn secondary sm gx-start" disabled={busy} onClick={() => act(() => createDemo(person.id), `Creato: ${call} ora ha un atleta finto con scheda, dieta e check-in per provare l'app.`)}>
-              <FlaskConical size={16} strokeWidth={1.75} aria-hidden="true" />Crea un atleta di prova
-            </button>
-          ))}
-          <h3>Strumenti</h3>
-          <Facts rows={[
-            { label: "Studi", value: studiosOf(person.id, data.members).map(m => { const s = data.studios.find(x => x.id === m.studio_id); return s && `${s.brand_name || s.name}${m.role === "owner" ? " (titolare)" : ""}`; }).filter(Boolean).join(", ") || "Nessuno" },
-            ...coachFacts(person.id, data.links, data.x),
-          ]} />
+          <details className="gx-more">
+            <summary>Strumenti</summary>
+            <Facts rows={coachFacts(person.id, data.links, data.x)} />
+          </details>
           <PracticeBlock studioId={studiosOf(person.id, data.members)[0]?.studio_id || null} coachId={person.id} />
         </>
       )}
@@ -160,24 +162,22 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       )}
 
       {!person.is_demo && (
-        <details className="gx-more">
-          <summary>Notifiche e collegamenti</summary>
+        <AccessCheck key={`v${person.id}`} person={person}>
+          <h3>Notifiche e collegamenti</h3>
           <ul className="gx-list">
             {connections.length === 0 && <li className="muted">Stato non disponibile.</li>}
             {connections.map(r => <li key={r.key} className="gx-row still"><span>{r.label}<small>{r.detail}</small></span><Pill tone={r.state}>{STATE_LABEL[r.state]}</Pill></li>)}
           </ul>
-        </details>
+        </AccessCheck>
       )}
-      {!person.is_demo && <AccessCheck key={`v${person.id}`} person={person} />}
       {isAthlete && <RecordsCheck key={`r${person.id}`} person={person} startOpen={params.get("apri") === "records"} onChanged={onChanged} />}
-      <NameForm person={person} busy={busy} onSave={name => act(() => renamePerson(person.id, name), "Nome aggiornato.")} />
       {onClose && <button type="button" className="btn ghost gx-phone-close" onClick={onClose}>Chiudi la scheda</button>}
     </div>
   );
 }
 
 // Il rapporto con un coach: avvio, moduli, dieta e scheda, quota aperta.
-function AthleteLink({ link, person, data, names, busy, moving, onOpen, onGo, run, ask, setNotice, onMove, onCancel }) {
+function AthleteLink({ link, person, data, names, busy, moving, editing, onOpen, onGo, save, ask, setNotice, onMove, onAreas, onCancel }) {
   const coach = names[link.professional_id] || "Senza nome";
   const setup = setupProgress(link, person, data.x);
   const telegram = data.groups.find(g => g.care_link_id === link.id);
@@ -187,7 +187,7 @@ function AthleteLink({ link, person, data, names, busy, moving, onOpen, onGo, ru
   const toggle = m => {
     const next = MODULES.filter(v => (v === m ? !link.modules.includes(v) : link.modules.includes(v)));
     if (!next.length) { setNotice({ tone: "warning", text: "Serve almeno un'area. Per smettere di seguire l'atleta chiudi il rapporto." }); return; }
-    run(() => setModules(link.id, next), "Aree aggiornate.");
+    save(() => setModules(link.id, next), "Aree aggiornate.");
   };
   return (
     <section className="gx-link">
@@ -198,6 +198,7 @@ function AthleteLink({ link, person, data, names, busy, moving, onOpen, onGo, ru
         </button>
         {!person.is_demo && (
           <Menu label={`Azioni sul rapporto con ${coach}`} items={[
+            { label: "Cambia le aree seguite", icon: SlidersHorizontal, onSelect: onAreas },
             { label: "Passa a un altro coach", icon: ArrowRightLeft, onSelect: onMove },
             "-",
             { label: "Chiudi il rapporto", icon: Link2Off, danger: true, onSelect: () => ask({ yes: "Chiudi il rapporto", danger: true,
@@ -221,12 +222,18 @@ function AthleteLink({ link, person, data, names, busy, moving, onOpen, onGo, ru
         </div>
       )}
       {setup.next && <div className="gx-setup"><SetupSteps progress={setup} /><p>{setup.waiting}.</p></div>}
-      <div className="gx-chips" role="group" aria-label="Aree seguite">
-        {MODULES.map(m => <button key={m} type="button" className="chip" aria-pressed={link.modules.includes(m)} disabled={busy} onClick={() => toggle(m)}>{MODULE_LABELS[m]}</button>)}
-      </div>
+      {(editing || person.is_demo) && (
+        <div className="gx-box">
+          <div className="gx-chips" role="group" aria-label="Aree seguite">
+            {MODULES.map(m => <button key={m} type="button" className="chip" aria-pressed={link.modules.includes(m)} disabled={busy} onClick={() => toggle(m)}>{MODULE_LABELS[m]}</button>)}
+          </div>
+          {!person.is_demo && <button type="button" className="btn ghost sm gx-start" onClick={onCancel}>Fatto</button>}
+        </div>
+      )}
       <Facts rows={[
-        ...athleteFacts(link, data.x).filter(f => f.key !== "setup" || !setup.next),
-        { label: "Gruppo Telegram", value: telegram?.linked_at ? telegram.title || "Collegato" : "Nessuno" },
+        !editing && !person.is_demo && { label: "Aree", value: link.modules.map(m => MODULE_LABELS[m]).join(", ") },
+        ...athleteFacts(link, data.x).filter(f => !(f.key === "setup" && setup.next) && !EMPTY.has(f.value)),
+        telegram?.linked_at && { label: "Gruppo Telegram", value: telegram.title || "Collegato" },
         !person.is_demo && { label: "Quota", tone: fee && feeState(fee) === "late" ? "bad" : undefined,
           value: <button type="button" className="gx-inline" onClick={() => onGo("quote", { item: fee ? fee.id : `nuova-${link.id}` })}>{fee ? `${euro(fee.amount_cents)}, ${feeWhen(fee).toLowerCase()}` : "Segna una quota"}</button> },
       ]} />
@@ -325,13 +332,13 @@ function AddCoach({ data, taken, busy, onSave, onCancel }) {
   );
 }
 
-function NameForm({ person, busy, onSave }) {
+function NameForm({ person, busy, onSave, onCancel }) {
   const [name, setName] = useState(person.full_name || "");
   const changed = name.trim() && name.trim() !== person.full_name;
   return (
-    <form className="gx-name" onSubmit={e => { e.preventDefault(); if (changed) onSave(name.trim()); }}>
-      <label className="field"><span>Nome visibile nell'app</span><input className="input" value={name} onChange={e => setName(e.target.value)} /></label>
-      {changed && <button className="btn sm" disabled={busy}>Salva</button>}
+    <form className="gx-box" onSubmit={e => { e.preventDefault(); if (changed) onSave(name.trim()); }}>
+      <label className="field"><span>Nome visibile nell'app</span><input className="input" value={name} onChange={e => setName(e.target.value)} autoFocus /></label>
+      <div className="actions"><button className="btn sm" disabled={busy || !changed}>Salva</button><button type="button" className="btn ghost sm" onClick={onCancel}>Annulla</button></div>
     </form>
   );
 }

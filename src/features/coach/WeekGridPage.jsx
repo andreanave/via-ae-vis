@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Dumbbell, Eye, Send, UsersRound, X, ListChecks } from "lucide-react";
-import FilterMenu from "../../ui/FilterMenu.jsx";
+import Filters from "../../ui/desk/Filters.jsx";
 import Avatar from "../../ui/Avatar.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
@@ -80,12 +80,12 @@ export default function WeekGridPage() {
               title="Torna a questa settimana"><CalendarDays size={15} strokeWidth={1.75} aria-hidden="true" />{monday === mondayOf(today) ? "Questa settimana" : `${dm(monday)} – ${dm(addDays(monday, 6))}`}</button>
             <button type="button" className="icon-btn" aria-label="Settimana dopo" disabled={monday >= mondayOf(today)} onClick={() => { setMonday(addDays(monday, 7)); setPicked([]); }}><ChevronRight size={18} /></button>
           </div>
-          {groups.length > 0 && (
-            <FilterMenu label="Gruppo" icon={UsersRound} anyLabel="Tutti i gruppi" value={group === "all" ? "" : group} onChange={v => setGroup(v || "all")}
-              options={[...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length }))]} />
-          )}
-          <FilterMenu label="Mostra" icon={Eye} value={show} onChange={setShow}
-            options={[{ value: "both", label: "Sedute e check-in" }, { value: "training", label: "Solo sedute" }, { value: "checkin", label: "Solo check-in" }]} />
+          <Filters items={[
+            groups.length > 0 && { label: "Gruppo", icon: UsersRound, anyLabel: "Tutti i gruppi", value: group === "all" ? "" : group, onChange: v => setGroup(v || "all"),
+              options: groups.map(g => ({ value: g.id, label: g.name, count: g.links.length })) },
+            { label: "Mostra", icon: Eye, value: show, rest: "both", onChange: setShow,
+              options: [{ value: "both", label: "Sedute e check-in" }, { value: "training", label: "Solo sedute" }, { value: "checkin", label: "Solo check-in" }] },
+          ]} />
           <button type="button" className="fm-btn" aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>
             Solo chi è indietro <span className="num">{behind.length}</span>
           </button>

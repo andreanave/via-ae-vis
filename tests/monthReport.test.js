@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaDistribution, monthGrid, monthStats, shiftMonth, weeksInARow } from "../src/lib/monthReport.js";
+import { areaDistribution, monthGrid, monthStats, shiftMonth, splitAreas, weeksInARow } from "../src/lib/monthReport.js";
 
 const w = (id, day, status = "done", start = "10:00", end = "11:05") => ({ id, performed_on: day, status, started_at: `${day}T${start}:00Z`, finished_at: end && `${day}T${end}:00Z` });
 const s = (id, workout_id, exercise_name, load, reps, extra = {}) => ({ id, workout_id, exercise_name, load, reps, done_at: "x", kind: "work", ...extra });
@@ -10,6 +10,15 @@ describe("report del mese", () => {
   it("conta solo sedute fatte e serie di lavoro completate", () => {
     const m = monthStats(workouts, sets, "2026-11");
     expect(m).toMatchObject({ workouts: 2, minutes: 130, volume: 1480, sets: 3, days: ["2026-11-03", "2026-11-10"] });
+  });
+  it("mese in corso: il mese prima conta solo fino allo stesso giorno", () => {
+    expect(monthStats(workouts, sets, "2026-11", 9)).toMatchObject({ workouts: 1, sets: 2, days: ["2026-11-03"] });
+    expect(monthStats(workouts, sets, "2026-11", 10).workouts).toBe(2);
+  });
+  it("zone allenate dalla più alla meno, le altre solo per nome", () => {
+    const z = splitAreas([{ name: "Gambe", sets: 0 }, { name: "Petto", sets: 3 }, { name: "Schiena", sets: 8 }]);
+    expect(z.done.map(a => a.name)).toEqual(["Schiena", "Petto"]);
+    expect(z.none).toEqual(["Gambe"]);
   });
   it("cambia mese anche a cavallo d'anno", () => {
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");

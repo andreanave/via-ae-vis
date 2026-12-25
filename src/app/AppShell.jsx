@@ -2,7 +2,7 @@ import { onPageScroll, scrollToY, scrollY } from "../lib/scroller.js";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ErrorBoundary from "./ErrorBoundary.jsx";
 import { createPortal } from "react-dom";
-import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useSwipe } from "../ui/useSwipe.js";
 // Stili della navigazione (10/12) importati qui e non in main.jsx: meno conflitti con i rami aperti in parallelo.
 import "../styles/navigazione-1012.css";
@@ -14,8 +14,9 @@ import { ATHLETE_SECTIONS, navKind, readActiveWorkout, sectionsFor, tabOf } from
 import BrandMark from "../ui/BrandMark.jsx";
 import ProfileMenu from "../ui/ProfileMenu.jsx";
 import AthleteSideNav from "./AthleteSideNav.jsx";
-import ProSidebar, { ProNavList } from "./ProSidebar.jsx";
-import { flatNav, isProRoot, proNavFor } from "./proNav.js";
+import ProSidebar, { PageTabs, ProNavList } from "./ProSidebar.jsx";
+import { flatNav, flatPages, isProRoot, navActive, pageTabs, phoneNavFor, proNavFor } from "./proNav.js";
+import { useDesk } from "../ui/desk/useDesk.js";
 import CommandPalette, { openPalette } from "../ui/desk/CommandPalette.jsx";
 import { loadLinks } from "../features/coach/announcementsApi.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
@@ -240,12 +241,15 @@ export default function AppShell() {
   }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coach e master: voci a gruppi (src/app/proNav.js), colonna su computer e tablet, barra in basso e menu su telefono.
   const proNav = useMemo(() => proNavFor({ isMaster: Boolean(profile?.is_master), viewAs }), [profile?.is_master, viewAs]);
-  const proPages = useMemo(() => flatNav(proNav), [proNav]);
+  const phoneNav = useMemo(() => phoneNavFor({ isMaster: Boolean(profile?.is_master), viewAs }), [profile?.is_master, viewAs]);
+  const wide = useDesk() !== "phone";
+  const strip = isProfessional && wide ? pageTabs(proNav, pathname) : null;
+  const proPages = useMemo(() => flatPages(proNav), [proNav]);
   const proCounts = { chat: unreadChat, notifiche: unread };
   const loadPeople = useCallback(() => (actor.isMaster
     ? supabase.rpc("master_people").then(({ data }) => (data || []).map(p => ({ ...p, to: `/gestione/persone/${p.id}` })))
     : loadLinks(actor.id)), [actor.id, actor.isMaster]);
-  const proTabs = isProfessional && isProRoot(proNav, pathname) ? proPages.filter(i => i.tab) : [];
+  const proTabs = isProfessional && isProRoot(proNav, pathname) ? flatNav(phoneNav).filter(i => i.tab) : [];
   const training = sections.some(x => x.tab === "/allenamento");
   // Schermata principale: qui una finestra all'apertura non interrompe niente.
   const onRoot = !focused && (isProfessional ? isProRoot(proNav, pathname) : TAB_ROOTS.includes(pathname));
@@ -290,7 +294,7 @@ export default function AppShell() {
       {isProfessional && (
         <>
           <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={actor.fullName || "Menu"}>
-            <nav aria-label="Sezioni" className="side-nav in-sheet"><ProNavList groups={proNav} counts={proCounts} /><hr />{profileRow}</nav>
+            <nav aria-label="Sezioni" className="side-nav in-sheet"><ProNavList groups={phoneNav} counts={proCounts} /><hr />{profileRow}</nav>
           </Sheet>
           <CommandPalette pages={proPages} loadPeople={loadPeople}
             {...(actor.isMaster ? { placeholder: "Cerca una persona o una pagina", hint: "Apre la scheda della persona. Le frecce scelgono, Invio apre." } : {})} />
@@ -325,6 +329,7 @@ export default function AppShell() {
             <RefreshCw size={18} strokeWidth={2} aria-hidden="true" /><span className="sr-only">{pull === "busy" ? "Aggiorno…" : ""}</span>
           </div>
         )}
+        {strip && <PageTabs {...strip} counts={proCounts} />}
         <SectionNavContext.Provider value={isProfessional ? null : sectionNav}>
           <div className="route" key={`${pathname.split("/").slice(0, 2).join("/")}:${refreshed}`} data-nav={navAnim || undefined}>
             <ErrorBoundary resetKey={pathname + location.search}><Suspense fallback={<main className="center muted">Caricamento…</main>}><Outlet /></Suspense></ErrorBoundary>
@@ -348,14 +353,14 @@ export default function AppShell() {
       )}
       {proTabs.length > 0 && (
         <nav aria-label="Navigazione principale" className="tabbar pro-tabbar">
-          {proTabs.map(({ to, label, icon: Icon, end, count }) => (
-            <NavLink key={to} to={to} end={end} onClick={e => { if (pathname === to) { e.preventDefault(); scrollToY(0, "smooth"); } }}>
+          {proTabs.map(item => { const { to, label, icon: Icon, count } = item; const on = navActive(item, pathname); return (
+            <Link key={to} to={to} className={on ? "active" : undefined} aria-current={on ? "page" : undefined} onClick={e => { if (pathname === to) { e.preventDefault(); scrollToY(0, "smooth"); } }}>
               <Icon strokeWidth={1.5} aria-hidden="true" />
               <span className="tab-label">{label}</span>
               <span>{proCounts[count] > 0 ? `, ${proCounts[count]} da leggere` : ""}</span>
               {proCounts[count] > 0 && <i className="tab-badge num" aria-hidden="true">{proCounts[count] > 9 ? "9+" : proCounts[count]}</i>}
-            </NavLink>
-          ))}
+            </Link>
+          ); })}
         </nav>
       )}
       {peek && <TabPeek peek={peek} section={sections.find(x => x.tab === peek.tab)} pathname={pathname} onClose={() => setPeek(null)} />}

@@ -154,7 +154,7 @@ describe("chiedi ai dati: i numeri", () => {
   it("chi manca da giorni: chi non ha mai fatto il check-in c'è", () => {
     const r = run({ metrics: ["last_checkin_days"], filter: { op: ">=", value: 6 }, sort: "desc" });
     expect(r.rows.map(x => [x.label, x.values[0]])).toEqual([["Carla", null], ["Bruno", 6]]);
-    expect(formatValue(null, r.columns[0], q({ metrics: ["last_checkin_days"] }))).toBe("Oltre 120");
+    expect(formatValue(null, r.columns[0], q({ metrics: ["last_checkin_days"] }))).toBe("Mai");
   });
   it("andamento per settimana, da lunedì a domenica", () => {
     const query = q({ metrics: ["weight"], from: "2026-12-07", by: "week" });

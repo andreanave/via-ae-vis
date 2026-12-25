@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CalendarX2, ChevronRight, Dumbbell, Moon, Scale } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { aiReadReason, callAi } from "../../lib/aiRead.js";
@@ -9,13 +9,13 @@ import { callName, nameWithNickname, todayIso } from "../../lib/format.js";
 import { loadCatalog } from "../training/trainingApi.js";
 import { loadGroups, loadLinks } from "./announcementsApi.js";
 import { SECTIONS } from "../../../supabase/functions/_shared/askQuery.js";
-import AskChat, { DataTable } from "../ask/AskChat.jsx";
+import AskChat, { AnswerHead, DataTable } from "../ask/AskChat.jsx";
 
 const EXAMPLES = [
-  "Chi non fa il check-in da almeno 3 giorni?",
-  "Come è cambiato il peso di tutti nell'ultimo mese?",
-  "Confronta sonno e stress di questa settimana con la scorsa",
-  "Serie allenanti per atleta nelle ultime 4 settimane",
+  { q: "Chi non fa il check-in da almeno 3 giorni?", icon: CalendarX2 },
+  { q: "Come è cambiato il peso di tutti nell'ultimo mese?", icon: Scale },
+  { q: "Confronta sonno e stress di questa settimana con la scorsa", icon: Moon },
+  { q: "Serie allenanti per atleta nelle ultime 4 settimane", icon: Dumbbell },
 ];
 const NEXT = { panoramica: "", report: "?sezione=report", allenamento: "?sezione=allenamento", nutrizione: "?sezione=nutrizione", chat: "?sezione=chat" };
 
@@ -23,7 +23,6 @@ const NEXT = { panoramica: "", report: "?sezione=report", allenamento: "?sezione
 // l'app non ha già pronti. L'IA capisce solo la domanda, con i nomi sostituiti da sigle; i numeri li calcola l'app.
 export default function AskPage() {
   const actor = useActor();
-  const navigate = useNavigate();
   const [ctx, setCtx] = useState(null); // { athletes, groups, catalog }
 
   useEffect(() => {
@@ -72,15 +71,15 @@ export default function AskPage() {
   };
 
   return (
-    <AskChat band={{ eyebrow: "Con l'IA", title: "Chiedi ai dati", sub: "Cerca e confronta i dati dei tuoi atleti scrivendo una domanda." }}
-      examples={EXAMPLES} hint="L'IA riceve solo la domanda, con i nomi degli atleti sostituiti da sigle. I numeri li calcola l'app dai dati registrati."
+    <AskChat title="Chiedi ai dati" sub="Cerca e confronta i tuoi atleti" intro="Cosa vuoi sapere dei tuoi atleti?"
+      examples={EXAMPLES} hint="L'IA legge solo la domanda, con sigle al posto dei nomi. I numeri li calcola l'app."
       offText="Le domande ai dati non sono attive per il tuo account." ready={Boolean(ctx)} reply={reply}
       error={ctx?.failed ? "Non riesco a leggere l'elenco degli atleti. Controlla la connessione e riapri la pagina." : ""}
-      placeholder="Scrivi una domanda sui tuoi atleti" next="Continua, ad esempio: e la settimana prima?">
+      placeholder="Scrivi una domanda" next="E la settimana prima?">
       {t => (
         <>
-          {t.open && <button type="button" className="btn" onClick={() => navigate(t.open.to)}>Apri {t.open.label}<ChevronRight size={18} strokeWidth={2} aria-hidden="true" /></button>}
-          {t.result && <><p className="ask-how">{t.how}</p><DataTable query={t.shown} result={t.result} />{t.after && <p className="muted hint">{t.after}</p>}</>}
+          {t.open && <Link to={t.open.to} className="ask-link">Apri {t.open.label}<ChevronRight size={18} strokeWidth={2} aria-hidden="true" /></Link>}
+          {t.result && <><AnswerHead how={t.how} /><DataTable query={t.shown} result={t.result} />{t.after && <p className="muted hint">{t.after}</p>}</>}
         </>
       )}
     </AskChat>

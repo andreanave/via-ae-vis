@@ -64,7 +64,9 @@ export const withAlternation = (times = {}, supplement, iso, on) => {
 
 // Testo leggibile di una quantità: "150 g", "1 porzione", "3 grandi", "5 capsule".
 const PLURAL = { porzione: "porzioni", capsula: "capsule", compressa: "compresse", fetta: "fette", biscotto: "biscotti", pezzo: "pezzi",
-  misurino: "misurini", cucchiaino: "cucchiaini", cucchiaio: "cucchiai" };
+  misurino: "misurini", cucchiaino: "cucchiaini", cucchiaio: "cucchiai",
+  vasetto: "vasetti", bicchiere: "bicchieri", tazza: "tazze", tazzina: "tazzine", scatoletta: "scatolette", bustina: "bustine",
+  manciata: "manciate", pizzico: "pizzichi", quadretto: "quadretti" };
 const SIZE_PLURAL = { grande: "grandi", medio: "medi", piccolo: "piccoli" };
 export const formatQty = c => {
   if (c.qty === null || c.qty === undefined) return "";

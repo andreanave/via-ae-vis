@@ -1,14 +1,12 @@
 import { useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Pencil, Plus } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { APPROACHES, METHODS, methodsIn } from "../../lib/trainingMethods.js";
 import { PROGRESSION_RULES, isChanged } from "../../lib/practice.js";
 import { LADDERS } from "../../lib/warmup.js";
 import { REP_MODES } from "../training/ExerciseSheet.jsx";
-import { Block, Choice, NumberRow, SwitchRow } from "./fields.jsx";
+import { Block, ChoiceRow, NumberRow, SwitchRow } from "./fields.jsx";
 
-const REST_CHOICES = [30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300];
-const restLabel = s => (s < 60 ? `${s}″` : `${Math.floor(s / 60)}′${s % 60 ? ` ${s % 60}″` : ""}`);
 const baseLadder = n => LADDERS[n].map(([pct, reps]) => [Math.round(pct * 1000) / 10, reps]);
 const baseMethod = name => METHODS.find(m => m.id === methodsIn(name)[0]);
 
@@ -18,10 +16,6 @@ export default function TrainingRules({ rules, parent, set, reset, readOnly }) {
   const block = keys => ({ changed: !readOnly && isChanged(rules, parent, "training", keys), onReset: () => reset("training", keys) });
   const put = patch => set("training", patch);
   const toggle = name => put({ hiddenMethods: t.hiddenMethods.includes(name) ? t.hiddenMethods.filter(x => x !== name) : [...t.hiddenMethods, name] });
-  const toggleRest = s => {
-    const next = t.restPresets.includes(s) ? t.restPresets.filter(x => x !== s) : [...t.restPresets, s].sort((a, b) => a - b);
-    if (next.length && next.length <= 7) put({ restPresets: next });
-  };
   const ladder = n => t.warmup[n] || baseLadder(n);
   const setLadder = (n, i, k, raw) => put({ warmup: { ...t.warmup, [n]: ladder(n).map((row, j) => (j === i ? row.map((v, h) => (h === k ? raw : v)) : row)) } });
 
@@ -39,7 +33,7 @@ export default function TrainingRules({ rules, parent, set, reset, readOnly }) {
 
   return (
     <div className="pm-cols">
-      <Block title="Metodiche" foot="Quelle spente non compaiono quando scrivi una scheda né nella guida dell'atleta. Dove le hai già usate restano. Tocca il nome per riscrivere la spiegazione."
+      <Block title="Metodiche" foot="Spegni quelle che non usi: nelle schede già scritte restano. Tocca un nome per riscriverne la spiegazione."
         {...block(["hiddenMethods", "methodTexts", "customMethods"])}>
         <ul className="ios-group">
           {APPROACHES.map(name => {
@@ -47,77 +41,74 @@ export default function TrainingRules({ rules, parent, set, reset, readOnly }) {
             return (
               <li key={name} className="ios-row">
                 <button type="button" className="pm-name" disabled={!m} onClick={() => setEditing({ id: m.id, name, text: t.methodTexts[m.id] || m.text })}>
-                  {name}{m && t.methodTexts[m.id] && <small>Spiegazione tua</small>}
+                  <span>{name}{m && t.methodTexts[m.id] && <small>Spiegazione tua</small>}</span>
+                  {m && <Pencil size={15} strokeWidth={1.75} aria-hidden="true" />}
                 </button>
                 <input type="checkbox" role="switch" className="ios-switch" aria-label={`Usa ${name}`} checked={!t.hiddenMethods.includes(name)} disabled={readOnly} onChange={() => toggle(name)} />
               </li>
             );
           })}
-        </ul>
-        {t.customMethods.length > 0 && (
-          <ul className="ios-group">
-            {t.customMethods.map(m => (
-              <li key={m.id}><button type="button" className="ios-row" onClick={() => setEditing({ ...m, custom: true })}>
-                <span className="ios-label">{m.name}<small>Tua · {PROGRESSION_RULES[m.rule].toLowerCase()}</small></span>
-                <ChevronRight className="ios-chevron" size={18} strokeWidth={1.75} aria-hidden="true" />
-              </button></li>
-            ))}
-          </ul>
-        )}
-        {!readOnly && (
-          <button type="button" className="btn secondary block" onClick={() => setEditing({ id: `x-${Date.now().toString(36)}`, name: "", text: "", rule: "all", custom: true, isNew: true })}>
+          {t.customMethods.map(m => (
+            <li key={m.id}><button type="button" className="ios-row" onClick={() => setEditing({ ...m, custom: true })}>
+              <span className="ios-label">{m.name}<small>Tua · {PROGRESSION_RULES[m.rule].toLowerCase()}</small></span>
+              <ChevronRight className="ios-chevron" size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button></li>
+          ))}
+          {!readOnly && (
+            <li><button type="button" className="ios-row accent" onClick={() => setEditing({ id: `x-${Date.now().toString(36)}`, name: "", text: "", rule: "all", custom: true, isNew: true })}>
             <Plus size={18} strokeWidth={1.75} aria-hidden="true" />Aggiungi una metodica tua
-          </button>
-        )}
+            </button></li>
+          )}
+        </ul>
       </Block>
 
       <div>
-        <Block title="Esercizio nuovo" foot="Da dove parte un esercizio quando lo aggiungi a una scheda." {...block(["repMode", "newSets", "newRest", "restPresets"])}>
-          <Choice label="Ripetizioni" value={t.repMode} disabled={readOnly} onChange={v => put({ repMode: v })} options={["range", "fixed", "rm"].map(k => [k, REP_MODES[k].label])} />
+        <Block title="Esercizio nuovo" foot="Valori di partenza: li cambi quando vuoi nella scheda." {...block(["repMode", "newSets", "newRest"])}>
           <ul className="ios-group">
+            <ChoiceRow label="Ripetizioni" value={t.repMode} disabled={readOnly} onChange={v => put({ repMode: v })} options={["range", "fixed", "rm"].map(k => [k, REP_MODES[k].label])} />
             <NumberRow label="Serie" value={t.newSets} disabled={readOnly} onChange={v => put({ newSets: v })} />
-            <NumberRow label="Recupero" unit="secondi" value={t.newRest} disabled={readOnly} onChange={v => put({ newRest: v })} />
+            <NumberRow label="Recupero" unit="s" value={t.newRest} disabled={readOnly} onChange={v => put({ newRest: v })} />
           </ul>
-          <p className="ios-foot">Recuperi a scelta rapida, fino a sette:</p>
-          <div className="ios-chips pm-wrap" role="group" aria-label="Recuperi a scelta rapida">
-            {REST_CHOICES.map(s => (
-              <button key={s} type="button" className="chip" aria-pressed={t.restPresets.includes(s)} disabled={readOnly || (!t.restPresets.includes(s) && t.restPresets.length >= 7)} onClick={() => toggleRest(s)}>{restLabel(s)}</button>
-            ))}
-          </div>
         </Block>
 
-        <Block title="Aumento del carico" foot="Quando l'atleta raggiunge le ripetizioni richieste, l'app gli propone il carico della volta dopo."
+        <Block title="Aumento del carico" foot="Raggiunte le ripetizioni richieste, l'app propone all'atleta il carico successivo."
           {...block(["progression", "rmBonus", "stepSmall", "stepBig", "stepFrom"])}>
           <ul className="ios-group">
             <SwitchRow label="Proponi l'aumento" checked={t.progression} disabled={readOnly} onChange={v => put({ progression: v })} />
             {t.progression && (
               <>
-                <NumberRow label="Carichi leggeri fino a" unit="kg" value={t.stepFrom} disabled={readOnly} onChange={v => put({ stepFrom: v })} />
-                <NumberRow label="Aumento sui leggeri" unit="kg" value={t.stepSmall} disabled={readOnly} onChange={v => put({ stepSmall: v })} />
-                <NumberRow label="Aumento sugli altri" unit="kg" value={t.stepBig} disabled={readOnly} onChange={v => put({ stepBig: v })} />
-                <NumberRow label="Serie target" hint="Ripetizioni oltre le RM per salire di carico" value={t.rmBonus} disabled={readOnly} onChange={v => put({ rmBonus: v })} />
+                <NumberRow label="Un carico è leggero fino a" unit="kg" value={t.stepFrom} disabled={readOnly} onChange={v => put({ stepFrom: v })} />
+                <NumberRow label="Aumento sui carichi leggeri" unit="kg" value={t.stepSmall} disabled={readOnly} onChange={v => put({ stepSmall: v })} />
+                <NumberRow label="Aumento sugli altri carichi" unit="kg" value={t.stepBig} disabled={readOnly} onChange={v => put({ stepBig: v })} />
+                <NumberRow label="Serie target" hint="Ripetizioni oltre le RM per salire" unit="rip." value={t.rmBonus} disabled={readOnly} onChange={v => put({ rmBonus: v })} />
               </>
             )}
           </ul>
         </Block>
 
-        <Block title="Riscaldamento" foot="Percentuale del carico allenante e ripetizioni, in base a quante serie di riscaldamento metti." {...block(["warmup"])}>
-          {[1, 2, 3].map(n => (
-            <details key={n} className="pm-warm">
-              <summary>{n === 1 ? "1 serie" : `${n} serie`}<span className="muted num">{ladder(n).map(([p, r]) => `${String(p).replace(".", ",")}%×${r}`).join("  ")}</span></summary>
-              <ul className="ios-group">
-                {ladder(n).map(([pct, reps], i) => (
-                  <li key={i} className="ios-row">
-                    <span className="ios-label">Serie {i + 1}</span>
-                    <span className="pm-num"><input className="ios-input num" inputMode="decimal" aria-label={`${n} serie, serie ${i + 1}: percentuale`} disabled={readOnly} value={String(pct).replace(".", ",")}
-                      onChange={e => setLadder(n, i, 0, e.target.value.replace(/[^\d.,]/g, "").replace(",", "."))} /><span className="muted">%</span></span>
-                    <span className="pm-num"><input className="ios-input num" inputMode="numeric" aria-label={`${n} serie, serie ${i + 1}: ripetizioni`} disabled={readOnly} value={reps}
-                      onChange={e => setLadder(n, i, 1, e.target.value.replace(/\D/g, ""))} /><span className="muted">rip.</span></span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ))}
+        <Block title="Riscaldamento" foot="Percentuale del carico e ripetizioni. Tocca una riga per cambiarla." {...block(["warmup"])}>
+          <ul className="ios-group">
+            {[1, 2, 3].map(n => (
+              <li key={n}>
+                <details className="pm-warm">
+                  <summary className="ios-row">
+                    <span className="ios-label">{n === 1 ? "1 serie" : `${n} serie`}</span>
+                    <span className="muted num">{ladder(n).map(([p, r]) => `${String(p).replace(".", ",")}%×${r}`).join("  ")}</span>
+                    <ChevronRight className="ios-chevron" size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </summary>
+                  {ladder(n).map(([pct, reps], i) => (
+                    <div key={i} className="ios-row">
+                      <span className="ios-label">Serie {i + 1}</span>
+                      <span className="pm-num"><input className="ios-input num" inputMode="decimal" aria-label={`${n} serie, serie ${i + 1}: percentuale`} disabled={readOnly} value={String(pct).replace(".", ",")}
+                        onChange={e => setLadder(n, i, 0, e.target.value.replace(/[^\d.,]/g, "").replace(",", "."))} /><span className="muted">%</span></span>
+                      <span className="pm-num"><input className="ios-input num" inputMode="numeric" aria-label={`${n} serie, serie ${i + 1}: ripetizioni`} disabled={readOnly} value={reps}
+                        onChange={e => setLadder(n, i, 1, e.target.value.replace(/\D/g, ""))} /><span className="muted">rip.</span></span>
+                    </div>
+                  ))}
+                </details>
+              </li>
+            ))}
+          </ul>
         </Block>
       </div>
 
