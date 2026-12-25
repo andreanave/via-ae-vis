@@ -27,7 +27,10 @@ Regole:
   grissino 7 g, fetta di pane 30 g, bicchiere di vino 125 g, pizza 320 g. Pranzi di festa e ristorante: porzioni piene, non ridotte.
 - Con una foto il peso si stima da ciò che si vede, non dalla porzione tipica: confronta il cibo con piatto (piano 25 cm, da dolce 20 cm),
   bicchieri e posate, e guarda altezza e spessore. Se il peso resta incerto e sposta almeno 100 kcal, chiedi quanto era grande o quanto pesava.
-- Nella foto conta solo ciò che è servito nel piatto principale: niente sfondo, altri piatti o confezioni. L'acqua non si elenca mai.
+- Nella foto distingui di chi è il cibo con "served": "main" = il piatto in primo piano, più vicino a chi scatta, e ciò che c'è dentro;
+  "nearby" = tutto il resto che si vede (bicchieri di vino, altri piatti, vassoi, bottiglie, pane in tavola): potrebbe essere di altri, lo
+  conferma l'atleta. Di un piatto da portata stima una porzione, non tutto. Se la descrizione nomina un alimento, quello è "main".
+  Senza foto è sempre "main". L'acqua e ciò che non si mangia non si elencano mai.
 - Conta i condimenti del piatto (olio, burro, salse, fondo di cottura) dentro i valori per 100 g del piatto: bagna cauda, fritti,
   arrosti e sughi hanno molti grassi. Un contorno condito non ha i valori della verdura cruda.
 - Per vino, birra e liquori le kcal comprendono l'alcol (vino rosso circa 75-85 kcal per 100 g).
@@ -39,13 +42,14 @@ Regole:
 - clarifications: al massimo 3 domande brevi, ciascuna con 2-4 risposte brevi. Falle tutte adesso: non ci sarà un secondo giro. Solo se la
   risposta sposta almeno 100 kcal (quantità, condimenti, Coca-Cola normale o Zero), mai su cose già scritte o che contano poco
   (fatto in casa o comprato, marca, cottura simile). Se non serve nessuna domanda, lista vuota.
+- "about" in una domanda: il name esatto dell'alimento di cui chiede, o null. Non chiedere di chi è il cibo: lo fa già l'app.
 - Se la foto non mostra cibo o non è leggibile: readable false e items vuoto.
 - Nessuna percentuale di precisione, nessun consiglio, nessun testo fuori dal JSON.
 Rispondi SOLO con un oggetto JSON con questa forma:
 {"readable":true,"items":[{"name":"Pizza margherita","catalog_query":"pizza margherita","grams":320,"quantity_label":"1 pizza intera",
-"quantity_source":"estimated","state":"prepared","confidence":"medium","uncertainties":["olio"],
+"quantity_source":"estimated","served":"main","state":"prepared","confidence":"medium","uncertainties":["olio"],
 "per100":{"kcal":250,"carbs_g":32,"protein_g":10,"fat_g":9}}],
-"clarifications":[{"question":"La Coca-Cola era normale o Zero?","options":["Normale","Zero"]}],"overall_confidence":"medium"}`;
+"clarifications":[{"question":"La Coca-Cola era normale o Zero?","about":"Coca-Cola","options":["Normale","Zero"]}],"overall_confidence":"medium"}`;
 
 // Messaggio per il modello: solo il pasto (testo e/o immagini), niente dati dell'atleta.
 export function buildMessages({ text = "", images = [], answers = [] }) {
@@ -199,13 +203,15 @@ export function validateEstimate(raw, { photos = 0, text = "", answers = [] } = 
       uncertainties: (Array.isArray(it.uncertainties) ? it.uncertainties : []).map(u => str(u, LIMITS.note)).filter(Boolean).slice(0, 3),
       per100,
     };
+    // Nella foto ma forse di altri (Nave 25/12: il bicchiere di vino vicino non è per forza mio): lo conferma l'atleta.
+    if (photos && it.served === "nearby") item.nearby = true;
     if (!photos) {
       const counted = Math.min(countedGrams(item, { text, answers: answers.map(a => a.answer).join(" ") }), LIMITS.grams);
       if (counted !== item.grams) { warnings.push("grams_counted"); item.grams = counted; item.quantity_source = "standard"; }
     }
     if (grams > LIMITS.grams) warnings.push("grams_clamped");
     // Doppioni: con più foto dello stesso pasto vale la quantità più alta, nel testo si sommano.
-    const twin = items.find(x => x.catalog_query.toLowerCase() === item.catalog_query.toLowerCase() && x.state === item.state);
+    const twin = items.find(x => x.catalog_query.toLowerCase() === item.catalog_query.toLowerCase() && x.state === item.state && x.nearby === item.nearby);
     if (twin) {
       twin.grams = Math.min(photos > 1 ? Math.max(twin.grams, item.grams) : twin.grams + item.grams, LIMITS.grams);
       continue;
@@ -214,6 +220,7 @@ export function validateEstimate(raw, { photos = 0, text = "", answers = [] } = 
   }
   const clarifications = (Array.isArray(data.clarifications) ? data.clarifications : []).map(c => ({
     question: str(c?.question, 120),
+    ...(items.some(i => i.name === str(c?.about, LIMITS.name)) ? { about: str(c.about, LIMITS.name) } : {}),
     options: (Array.isArray(c?.options) ? c.options : []).map(o => str(o, 40)).filter(Boolean).slice(0, 4),
   })).filter(c => c.question && c.options.length >= 2).slice(0, LIMITS.clarifications);
   if (!items.length && readable) return { error: "empty" };

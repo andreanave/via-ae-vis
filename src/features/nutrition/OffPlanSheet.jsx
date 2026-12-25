@@ -7,8 +7,8 @@ import { sameCode } from "../../lib/barcodeScan.js";
 import { loadItProducts, mergeHits, searchItProducts } from "../../lib/itProducts.js";
 import { preparePhoto } from "../../lib/mealPhoto.js";
 import {
-  CONFIDENCE_LABEL, EXTRA_VALUES, SOURCE_LABEL, fromCatalog, fromOff, itemMacros, kcalRange, localParse, manualItem, missingValues, overallConfidence,
-  requestId as newRequestId, resolveItems, toComposed, totals,
+  CONFIDENCE_LABEL, EXTRA_VALUES, SOURCE_LABEL, chosenItems, fromCatalog, fromOff, itemMacros, kcalRange, localParse, manualItem, missingValues, openQuestions, overallConfidence,
+  requestId as newRequestId, resolveItems, toChoices, toComposed, totals,
 } from "../../lib/offPlan.js";
 import { NUTRIENTS } from "../../lib/foodMath.js";
 import { aiStatus, estimateMeal, reasonText } from "./offPlanApi.js";
@@ -41,6 +41,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   const [meta, setMeta] = useState({ via: "text", aiUsed: false, modelConfidence: null, readableNote: "" });
   const [clarifications, setClarifications] = useState([]);
   const [answers, setAnswers] = useState({});
+  const [choices, setChoices] = useState([]); // con una foto: cosa è mio e quanto pesa, prima dei valori
   const [mode, setMode] = useState(allowReplace ? defaultMode : "extra");
   const pickMeal = !allowReplace && meals?.length > 0;
   const [mealKey, setMealKey] = useState(defaultMeal);
@@ -70,7 +71,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
       setCorrected(true);
       setStep("review");
     } else {
-      setItems([]); setText(""); setPhoto(null); setClarifications([]); setAnswers({}); setCorrected(false); setStep("start");
+      setItems([]); setText(""); setPhoto(null); setClarifications([]); setAnswers({}); setChoices([]); setCorrected(false); setStep("start");
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -81,6 +82,8 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   const confidence = useMemo(() => overallConfidence(items, meta.modelConfidence), [items, meta.modelConfidence]);
   const range = kcalRange(sum.kcal, confidence);
   const missing = missingValues(items);
+  const questions = openQuestions(clarifications, choices);
+  const pickChoice = (n, patch) => setChoices(list => list.map((i, at) => (at === n ? { ...i, ...patch } : i)));
   const target = pickMeal && mode === "replace" ? meals.find(m => m.key === mealKey) || null : null;
   const plannedNow = pickMeal ? target?.planned || null : planned;
 
@@ -119,12 +122,15 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
           setStep("start");
           return;
         }
-        const questions = est.clarifications || [];
+        // Le risposte costano un'altra analisi: se oggi non ne restano, niente domande.
+        const again = typeof r.used !== "number" || typeof r.limit !== "number" || r.used < r.limit;
+        const questions = again ? est.clarifications || [] : [];
         setClarifications(questions); setAnswers({}); setCorrected(false);
         setMeta({ via: photo ? "photo" : "text", aiUsed: true, modelConfidence: est.overall_confidence, readableNote: r.simulated ? "Risposta simulata (collaudo)." : "" });
-        // Prima le domande, tutte insieme, e i valori solo alla fine (Nave 25/12). Senza analisi rimaste si va dritti ai valori.
+        // Prima le domande, tutte insieme, e i valori solo alla fine (Nave 25/12). Con una foto si conferma sempre cosa è mio e il peso.
         first.current = est;
-        if (questions.length && (typeof r.used !== "number" || typeof r.limit !== "number" || r.used < r.limit)) { setStep("ask"); return; }
+        setChoices(photo ? toChoices(est.items) : []);
+        if (photo || questions.length) { setStep("ask"); return; }
         setItems(await resolveItems(est.items, search));
       } else {
         const parsed = localParse(said);
@@ -143,13 +149,14 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
   // Fine delle domande: con almeno una risposta l'IA ritocca una volta sola gli alimenti interessati, altrimenti vale la prima analisi.
   async function finish() {
-    const est = first.current;
-    const list = clarifications.filter(c => answers[c.question]).map(c => ({ question: c.question, answer: answers[c.question] }));
+    const mine = choices.length ? chosenItems(choices) : first.current.items;
+    if (!mine.length) { setError(`Scegli almeno una cosa che ${ate}, con il suo peso.`); return; }
+    const list = questions.filter(c => answers[c.question]).map(c => ({ question: c.question, answer: answers[c.question] }));
     setError(""); setStep("loading");
-    let found = est.items;
+    let found = mine;
     if (list.length) {
       request.current = newRequestId();
-      const r = await estimateMeal({ requestId: request.current, text: text.trim(), answers: list, items: est.items }).catch(() => ({ error: true }));
+      const r = await estimateMeal({ requestId: request.current, text: text.trim(), answers: list, items: mine }).catch(() => ({ error: true }));
       if (typeof r?.used === "number") setStatus(s => ({ ...s, used: r.used }));
       if (r?.estimate?.items?.length) {
         found = r.estimate.items;
@@ -233,11 +240,12 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
                 </div>
               )
             )}
+            {aiPhoto && !photo && <small className="muted hint">Inquadra da vicino solo ciò che {ate}, con tutto il piatto visibile.</small>}
             {aiPhoto && !photo && <div className="offplan-or" aria-hidden="true"><span>oppure</span></div>}
             <label className="offplan-text">
               <span className="sr-only">Descrivi il pasto</span>
               <textarea className="input ios-area big" rows={4} maxLength={600} value={text} onChange={e => setText(e.target.value)}
-                placeholder="Es. una pizza margherita, una Coca-Cola e una porzione di tiramisù" />
+                placeholder={photo ? "Aggiungi ciò che non si vede: marca, peso, condimenti" : "Es. una pizza margherita, una Coca-Cola e una porzione di tiramisù"} />
             </label>
             <small className="muted hint">Scrivi le quantità se le sai («riso 80 g crudo», «birra media»). Puoi anche dettare con il microfono della tastiera.</small>
             {/* In fondo resta fermo solo il pulsante principale: le altre strade stanno nella pagina (Nave 23/12). */}
@@ -274,9 +282,31 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
 
         {step === "ask" && (
           <>
-            <p className="muted" style={{ margin: 0 }}>Ho riconosciuto: {first.current.items.map(i => i.name).join(", ")}.</p>
-            <section className="offplan-ask" aria-label="Domande prima del calcolo">
-              {clarifications.map(c => (
+            {choices.length === 0 && <p className="muted" style={{ margin: 0 }}>Ho riconosciuto: {first.current.items.map(i => i.name).join(", ")}.</p>}
+            {choices.length > 0 && (
+              <section aria-label={`Cosa ${ate} tu`}>
+                <h3 className="ios-header">Cosa {ate} tu?</h3>
+                <div className="ios-group">
+                  {choices.map((i, n) => (
+                    <div key={n} className="ios-row offplan-mine">
+                      <label>
+                        <input type="checkbox" className="check" checked={i.mine} onChange={e => pickChoice(n, { mine: e.target.checked })} />
+                        <span className="meal-food"><strong>{i.name}</strong>{i.nearby && <small className="muted">Vicino al piatto: è tuo?</small>}</span>
+                      </label>
+                      {i.mine && (
+                        <span className="offplan-num">
+                          <NumberField className="input grams-input num" max={3000} aria-label={`Grammi di ${i.name}`} value={i.grams} onChange={v => pickChoice(n, { grams: v || 0 })} />
+                          <small>g</small>
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <small className="muted hint offplan-mine-hint">Il peso è una stima dalla foto. Se lo sai, correggilo: è ciò che conta di più.</small>
+              </section>
+            )}
+            {questions.length > 0 && <section className="offplan-ask" aria-label="Domande prima del calcolo">
+              {questions.map(c => (
                 <div key={c.question} className="offplan-q">
                   <span>{c.question}</span>
                   <div className="chips" role="group" aria-label={c.question}>
@@ -288,9 +318,9 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
                 </div>
               ))}
               <small className="muted">Se non sai rispondere a una domanda, lasciala vuota.</small>
-            </section>
+            </section>}
             <div className="sheet-cta">
-              <button type="button" className="btn" onClick={finish}>{Object.values(answers).some(Boolean) ? "Calcola i valori" : "Calcola senza rispondere"}</button>
+              <button type="button" className="btn" onClick={finish}>{!questions.length || questions.some(q => answers[q.question]) ? "Calcola i valori" : "Calcola senza rispondere"}</button>
               <button type="button" className="btn link" onClick={() => { setError(""); setStep("start"); }}>Indietro</button>
             </div>
           </>

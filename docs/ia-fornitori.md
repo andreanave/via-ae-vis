@@ -16,7 +16,7 @@ solo i segreti di Supabase (Edge Functions › Secrets): niente codice, niente n
 ### Due modelli, una quota (Nave 25/12)
 
 - **Leggero** (Gemma 4, circa 15-30 neuroni a lettura): tutto il resto dell'IA, i pasti a parole e il ritocco dopo le risposte.
-- **Avanzato** (Qwen 3.8): foto dei pasti, ancora da confrontare con il leggero. A parole consumava 275-350 neuroni a pasto.
+- **Avanzato** (Qwen 3.8): foto dei pasti. Sul pandoro da 135 g e 535 kcal i due sono alla pari (381 e 385 kcal): conta il peso, che l'atleta conferma. A parole consumava 275-350 neuroni a pasto.
 - Confronto con l'IA vera del 25/12 (pranzo di Natale, il coach ne aveva registrate 2.425): leggero 2.515 e 2.524 kcal, avanzato 2.097 e 2.037.
   Un pranzo al ristorante: 1.456 kcal entrambi. Per questo i pasti a parole restano al leggero.
 - Decide l'app (`_shared/aiQuota.js`), non il modello leggero. Sopra i 6.000 neuroni usati nel giorno l'avanzato si ferma.
