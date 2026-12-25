@@ -110,6 +110,7 @@
 .imp-check[aria-checked="true"] .imp-box { border-color: transparent; background: var(--cv-mine); color: var(--cv-on-mine); }
 .imp-same { display: flex; flex-wrap: wrap; gap: 0.45rem; padding: 0.15rem 0 0.5rem 2.4rem; }
 .imp-same .chip { min-height: 48px; height: auto; white-space: normal; text-align: left; }
+.imp-group > span { flex: none; }
 .imp-group { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0 0 0.45rem 2.4rem; color: var(--text-2); font-size: 0.88rem; }
 .imp-group select.input { width: auto; max-width: 78%; min-height: 48px; text-overflow: ellipsis; }
 .imp-same .chip[aria-pressed="true"], :root[data-theme="dark"] .imp-same .chip[aria-pressed="true"] { background: var(--cv-mine); color: var(--cv-on-mine); border-color: transparent; }

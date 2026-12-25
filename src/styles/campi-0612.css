@@ -7,7 +7,7 @@ textarea:not(.input) { display: block; width: 100%; box-sizing: border-box; padd
   border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); resize: vertical; }
 .input { border: 1px solid var(--border-strong); }
 :root[data-theme="dark"] .input, :root[data-theme="dark"] textarea:not(.input) { background-color: rgb(255 255 255 / 0.06); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .input, :root:not([data-theme="light"]) textarea:not(.input) { background: rgb(255 255 255 / 0.06); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .input, :root:not([data-theme="light"]) textarea:not(.input) { background-color: rgb(255 255 255 / 0.06); } }
 input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 0.85; }
 .input:focus, textarea:focus, select:focus, input:not([type="range"]):focus-visible {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
