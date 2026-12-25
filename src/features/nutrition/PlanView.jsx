@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ChefHat, Plus, Trash2, X } from "lucide-react";
+import { ChefHat, ChevronDown, Plus, Trash2, X } from "lucide-react";
+import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import FoodSearch from "./FoodSearch.jsx";
 import { formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { supplementShop } from "../../lib/fiber/supplementLinks.js";
 import { mainOptions, ownComponents, splitNote, variantsOfOption } from "../../lib/fiber/tidyPlan.js";
-import { linkLabel } from "../../ui/NoteText.jsx";
+import NoteText, { linkLabel, noteLinks, noteText } from "../../ui/NoteText.jsx";
 import { addAlternative, addGroup, addMeal, addRecipeAlternative, removeGroup, removeMeal, removeOption, setQty } from "../../lib/planEdit.js";
 import { componentGrams } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
@@ -18,8 +19,23 @@ export function Macros({ values }) {
   if (!values) return null;
   return (
     <span className="muted num" style={{ fontSize: "0.85rem" }}>
-      {values.kcal} kcal · {MACRO_LABELS.map(([k, l]) => `${l} ${values[k]}`).join(" · ")}
+      {[`${values.kcal} kcal`, ...MACRO_LABELS.filter(([k]) => values[k] != null).map(([k, l]) => `${l} ${values[k]}`)].join(" · ")}
     </span>
+  );
+}
+
+// Le note dei piani veri sono lunghe e con un link scritto per esteso (Nave 24/12): qui una riga, il resto si apre.
+function PlanNote({ text }) {
+  const [open, setOpen] = useState(false);
+  const body = noteText(text);
+  if (!noteLinks(text).length && text.length <= 60) return <div className="plan-note">{text}</div>;
+  return (
+    <div className="plan-note">
+      <button type="button" className="plan-note-line" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{open ? "Chiudi la nota" : body || linkLabel(noteLinks(text)[0])}</span><ChevronDown size={15} strokeWidth={2} aria-hidden="true" />
+      </button>
+      {open && <NoteText text={text} />}
+    </div>
   );
 }
 
@@ -43,13 +59,22 @@ function QtyInput({ c, onSave }) {
 function Group({ group, rules, content, onEdit, recipes }) {
   const [adding, setAdding] = useState(null); // "food" | "recipe"
   const base = group.options[0];
-  const canAdd = onEdit && base?.components.length === 1 && componentGrams(base.components[0]) !== null;
+  const first = mainOptions(group)[0];
+  const several = mainOptions(group).length > 1;
+  // Le azioni sull'alimento stanno in un solo menu (Nave 24/12): prima erano tre pulsanti sotto ogni riga.
+  const actions = onEdit ? [
+    base?.components.length === 1 && componentGrams(base.components[0]) !== null && { label: "Aggiungi un'alternativa", icon: Plus, onSelect: () => setAdding("food") },
+    recipes?.length > 0 && { label: "Ricetta come alternativa", icon: ChefHat, onSelect: () => setAdding("recipe") },
+    several && { label: `Togli solo ${first.components.map(c => c.name).join(" + ")}`, hint: "Restano le alternative", icon: X, onSelect: () => onEdit(removeOption(content, group.key, first.key)) },
+    "-",
+    { label: "Togli l'alimento", hint: several ? "Con le sue alternative" : undefined, icon: Trash2, danger: true, onSelect: () => onEdit(removeGroup(content, group.key)) },
+  ] : [];
   return (
     <li className={`plan-group${onEdit ? " editing" : ""}`}>
       {mainOptions(group).map((option, i) => {
         const limit = option.maxPerWeek || rules.get(option.key);
         return (
-          <div key={option.key} className="plan-option" style={{ paddingLeft: i ? "1rem" : 0, marginTop: i ? "0.35rem" : 0 }}>
+          <div key={option.key} className={`plan-option${i ? " alt" : ""}`} style={{ paddingLeft: i ? "1rem" : 0, marginTop: i && !onEdit ? "0.35rem" : 0 }}>
             {i > 0 && <span className="muted" style={{ fontSize: "0.85rem" }}>oppure </span>}
             {onEdit ? (
               <span className="plan-option-edit" style={{ fontWeight: i ? 400 : 500 }}>
@@ -68,26 +93,18 @@ function Group({ group, rules, content, onEdit, recipes }) {
                 Al posto dell'olio: {variantsOfOption(group, option).slice(1).map(v => ownComponents(v).map(c => `${c.name.toLowerCase()} ${formatQty(c)}`).join("")).join(", ")}
               </div>
             )}
-            {option.notes.map(n => <div key={n} className="muted" style={{ fontSize: "0.85rem" }}>{n}</div>)}
-            {onEdit && mainOptions(group).length > 1 && (
-              <button type="button" className="btn ghost sm" aria-label={`Togli l'alternativa ${optionText(option)}`}
-                onClick={() => onEdit(removeOption(content, group.key, option.key))}>
-                <X size={16} strokeWidth={1.5} aria-hidden="true" />Togli
-              </button>
+            {option.notes.map(n => <PlanNote key={n} text={n} />)}
+            {onEdit && i > 0 && (
+              <button type="button" className="icon-btn plan-x" aria-label={`Togli l'alternativa ${optionText(option)}`} title="Togli l'alternativa"
+                onClick={() => onEdit(removeOption(content, group.key, option.key))}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button>
             )}
+            {onEdit && i === 0 && <Menu items={actions} label={`Azioni su ${optionText(option)}`} buttonClass="icon-btn plan-more" />}
           </div>
         );
       })}
-      {onEdit && !adding && (
-        <div className="plan-group-tools">
-          {canAdd && <button type="button" className="btn link" onClick={() => setAdding("food")}><Plus size={16} strokeWidth={1.5} aria-hidden="true" />Alternativa</button>}
-          {recipes?.length > 0 && <button type="button" className="btn link" onClick={() => setAdding("recipe")}><ChefHat size={16} strokeWidth={1.5} aria-hidden="true" />Ricetta come alternativa</button>}
-          <button type="button" className="btn link danger-link" onClick={() => onEdit(removeGroup(content, group.key))}><Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />Togli l'alimento</button>
-        </div>
-      )}
       {adding === "food" && (
         <div style={{ marginTop: "0.5rem" }}>
-          <SubstitutePanel component={base.components[0]} grams={componentGrams(base.components[0])} onClose={() => setAdding(null)}
+          <SubstitutePanel noSkip component={base.components[0]} grams={componentGrams(base.components[0])} onClose={() => setAdding(null)}
             onPick={sw => { onEdit(addAlternative(content, group.key, { name: sw.name, grams: sw.grams, foodId: sw.foodId })); setAdding(null); }} />
         </div>
       )}
@@ -144,23 +161,20 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
 
   return (
     <div className="stack" style={{ gap: "1.25rem" }}>
-      {days.length > 1 && (
-        <div role="tablist" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {days.map(d => (
-            <button key={d.key} type="button" role="tab" aria-selected={d.key === day.key}
-              className={d.key === day.key ? "btn secondary" : "btn ghost"} onClick={() => setDayKey(d.key)}>
-              {d.key} · {d.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <div>
-        <Macros values={day.printed} />
-        {day.totalsCheck === "arrotondamento" && day.delta?.kcal !== 0 && (
-          <div className="muted" style={{ fontSize: "0.8rem" }}>
-            Somma dei pasti {day.mealsSum.kcal} kcal: la differenza viene dagli arrotondamenti di Fiber.
+      {/* Giorni e valori su una riga. La differenza di arrotondamento si legge fermandosi sui valori. */}
+      <div className="plan-days">
+        {days.length > 1 && (
+          <div role="tablist" className="seg" aria-label="Tipo di giorno">
+            {days.map(d => (
+              <button key={d.key} type="button" role="tab" aria-selected={d.key === day.key} className="seg-btn" onClick={() => setDayKey(d.key)}>
+                {d.key} · {d.label}
+              </button>
+            ))}
           </div>
         )}
+        <span title={day.totalsCheck === "arrotondamento" && day.delta?.kcal !== 0 ? `Somma dei pasti ${day.mealsSum.kcal} kcal: la differenza viene dagli arrotondamenti di Fiber.` : undefined}>
+          <Macros values={day.printed} />
+        </span>
       </div>
       {day.meals.map(meal => (
         <div key={meal.key} className="card">
@@ -176,9 +190,9 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
           {onEdit && (
             <div className="plan-group-tools">
               <AddFood onAdd={food => onEdit(addGroup(content, day.key, meal.key, food))} />
-              <button type="button" className="btn link danger-link" onClick={() => onEdit(removeMeal(content, day.key, meal.key))}>
-                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />Togli {meal.name.toLowerCase()}
-              </button>
+              <Menu label={`Azioni su ${meal.name.toLowerCase()}`} buttonClass="icon-btn plan-more" items={[
+                { label: `Togli ${meal.name.toLowerCase()}`, hint: "Tutto il pasto", icon: Trash2, danger: true, onSelect: () => onEdit(removeMeal(content, day.key, meal.key)) },
+              ]} />
             </div>
           )}
         </div>

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUp, ChevronRight, Sparkles, Trash2 } from "lucide-react";
-import Band from "../../ui/Band.jsx";
+import { ArrowUp, ChevronLeft, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { useBack } from "../../lib/backNav.js";
 import { aiToolsStatus } from "../../lib/aiRead.js";
 import { formatValue } from "../../lib/askData.js";
 import { METRICS, QUERY_LIMITS } from "../../../supabase/functions/_shared/askQuery.js";
@@ -40,21 +40,46 @@ export function DataTable({ query, result }) {
   );
 }
 
-// La piccola chat di «Chiedi», uguale per coach (AskPage) e atleta (AskMePage). reply(domanda, turni) prepara la risposta:
-// un oggetto che children sa disegnare, più note (una riga di testo) e query (la richiesta da cui può ripartire la domanda dopo).
-export default function AskChat({ band, examples, hint, offText, error = "", ready, reply, placeholder, next, children }) {
+// Come è stata capita la domanda, in cima alla risposta: prima la voce cercata, sotto periodo, persone e filtri.
+export function AnswerHead({ how }) {
+  if (!how) return null;
+  const [title, ...rest] = how.split(" · ");
+  return <p className="ask-how"><strong>{title}</strong>{rest.length > 0 && <small>{rest.join(" · ")}</small>}</p>;
+}
+
+// La piccola chat di «Chiedi», uguale per coach (AskPage) e atleta (AskMePage), con la stessa cornice della chat vera
+// (conversazioni.css). reply(domanda, turni) prepara la risposta: un oggetto che children sa disegnare, più note (una riga
+// di testo) e query (la richiesta da cui può ripartire la domanda dopo). examples: [{ q, icon }].
+export default function AskChat({ title, sub, intro, examples, hint, offText, error = "", ready, reply, placeholder, next, children }) {
   const [status, setStatus] = useState(null);
   const [turns, setTurns] = useState([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const log = useRef(null);
   const last = useRef(null);
+  const field = useRef(null);
+  const goBack = useBack("/", true);
   useEffect(() => {
     let active = true;
     aiToolsStatus().then(s => active && setStatus(s));
     return () => { active = false; };
   }, []);
-  useEffect(() => { last.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [turns]);
+  // Scorre solo la conversazione: la domanda appena fatta va in cima, così la risposta si legge dall'inizio.
+  useEffect(() => {
+    if (!log.current || !last.current) return;
+    const top = last.current.getBoundingClientRect().top - log.current.getBoundingClientRect().top + log.current.scrollTop - 12;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    log.current.scrollTo({ top, behavior: still ? "auto" : "smooth" });
+  }, [turns]);
+  // Il campo cresce con il testo, fino a circa quattro righe.
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 100)}px`;
+  }, [text]);
 
+  const canAsk = ready && !busy && text.trim().length >= 3;
   const ask = async question => {
     const q = question.trim();
     if (q.length < 3 || busy || !ready) return;
@@ -69,43 +94,53 @@ export default function AskChat({ band, examples, hint, offText, error = "", rea
 
   const off = status && !status.ask_ok;
   return (
-    <section className="hf-page ask-page">
-      <Band {...band} actions={turns.length > 0 && <button type="button" className="btn sm on-band" onClick={() => setTurns([])} disabled={busy}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Svuota</button>} />
-      <div className="hf-cards">
-        {off && <div className="notice">{offText}</div>}
-        {error && <div className="notice error" role="alert">{error}</div>}
-        {turns.length === 0 && !off && (
-          <section className="hf-card" aria-labelledby="ask-ex">
-            <h2 id="ask-ex" className="eyebrow-title">Per esempio</h2>
-            <div className="ios-group ask-examples">
-              {examples.map(e => (
-                <button key={e} type="button" className="ios-row" disabled={busy || !ready} onClick={() => ask(e)}>
-                  <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" /><span className="ios-label">{e}</span>
-                  <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-            <p className="muted hint">{hint}</p>
-          </section>
-        )}
-        <ol className="ask-turns" aria-live="polite">
-          {turns.map((t, i) => (
-            <li key={i} ref={i === turns.length - 1 ? last : null}>
-              <p className="ask-q">{t.q}</p>
-              <div className="hf-card ask-a">
-                {t.waiting ? <p className="muted">Cerco…</p> : <>{t.note && <p>{t.note}</p>}{children(t)}</>}
-              </div>
-            </li>
-          ))}
-        </ol>
-        {!off && (
-          <form className="ask-form" onSubmit={e => { e.preventDefault(); ask(text); }}>
-            <input className="input" value={text} maxLength={QUERY_LIMITS.question} onChange={e => setText(e.target.value)} enterKeyHint="send"
-              aria-label="La tua domanda" placeholder={turns.length ? next : placeholder} />
-            <button type="submit" className="btn ask-send" disabled={busy || !ready || text.trim().length < 3} aria-label="Chiedi"><ArrowUp size={20} strokeWidth={2} aria-hidden="true" /></button>
-          </form>
-        )}
+    <section className="chat chat-v3 hf-page chat-page ask-page">
+      <div className="chat-top">
+        <header className="chat-head chat-head-v4">
+          <Link to="/" className="chat-head-btn chat-head-back" onClick={goBack} aria-label="Indietro"><ChevronLeft size={24} strokeWidth={2} aria-hidden="true" /></Link>
+          <div className="chat-head-who">
+            <span className="chat-head-avatar" aria-hidden="true"><Sparkles size={20} strokeWidth={1.75} /></span>
+            <h1 className="chat-head-name"><span>{title}</span><small>{sub}</small></h1>
+          </div>
+          {turns.length > 0 && <button type="button" className="chat-head-btn" onClick={() => setTurns([])} disabled={busy} aria-label="Svuota la conversazione" title="Svuota"><Trash2 size={20} strokeWidth={1.75} aria-hidden="true" /></button>}
+        </header>
       </div>
+      {off && <div className="notice">{offText}</div>}
+      {error && <div className="notice error" role="alert">{error}</div>}
+      <div className="cv-stage">
+        <div className="chat-log" ref={log}>
+          {turns.length === 0 && !off && (
+            <section className="ask-start" aria-labelledby="ask-ex">
+              <h2 id="ask-ex">{intro}</h2>
+              <ul className="ask-examples">
+                {examples.map(({ q, icon: Icon }) => (
+                  <li key={q}><button type="button" disabled={busy || !ready} onClick={() => ask(q)}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /><span>{q}</span></button></li>
+                ))}
+              </ul>
+              <p className="ask-privacy"><ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" /><span>{hint}</span></p>
+            </section>
+          )}
+          <ol className="ask-turns" aria-live="polite">
+            {turns.map((t, i) => (
+              <li key={i} ref={i === turns.length - 1 ? last : null}>
+                <p className="cv-bub mine ask-q">{t.q}</p>
+                {t.waiting ? <p className="cv-bub ask-wait"><span className="sr-only">Cerco la risposta</span><i /><i /><i /></p>
+                  : <div className="ask-a">{t.note && <p>{t.note}</p>}{children(t)}</div>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+      {!off && (
+        <form className="chat-composer ask-form" onSubmit={e => { e.preventDefault(); ask(text); }}>
+          <div className="cc-box">
+            <textarea ref={field} rows={1} value={text} maxLength={QUERY_LIMITS.question} enterKeyHint="send" aria-label="La tua domanda"
+              placeholder={turns.length ? next : placeholder} onChange={e => setText(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(text); } }} />
+          </div>
+          <button type="submit" className="cc-round send" disabled={!canAsk} aria-label="Chiedi"><ArrowUp strokeWidth={2} aria-hidden="true" /></button>
+        </form>
+      )}
     </section>
   );
 }

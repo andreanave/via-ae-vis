@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ChevronRight, Eye, PauseCircle, Trash2, UserPlus, X } from "lucide-react";
+import { ChevronRight, Eye, Palette, PauseCircle, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { useBrand } from "../../lib/brand.jsx";
 import { formatDay } from "../../lib/format.js";
 import { since, studioCommunity, studioPeople, studiosOf } from "../../lib/masterConsole.js";
+import Menu from "../../ui/Menu.jsx";
 import { Confirm, Facts, Notice, nameMap, useAction } from "./parts.jsx";
 import ColorChoice from "../../ui/studio/ColorChoice.jsx";
 import LogoFields from "../../ui/studio/LogoFields.jsx";
@@ -70,7 +71,8 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
 export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist, onGo, onClose }) {
   const { refresh } = useBrand();
   const { busy, notice, setNotice, run } = useAction(async () => { await onChanged(); refresh(); });
-  const [asking, setAsking] = useState(null); // "delete" | "suspend" | { coach, from }
+  const [asking, setAsking] = useState(null); // "edit" | "delete" | "suspend" | { coach, from }
+  const open = what => { setNotice(null); setAsking(what); };
   const names = nameMap(data.people);
   const { coaches, athletes } = studioPeople(studio.id, data);
   const owner = data.people.find(p => p.id === coaches.find(m => m.role === "owner")?.profile_id);
@@ -92,10 +94,23 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
           <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => run(() => suspendStudio(studio.id, false), n => `Studio riattivato${n === true ? "" : `: ${n === 1 ? "una persona può" : `${n} persone possono`} di nuovo entrare`}.`)}>Riattiva lo studio</button></div>
         </div>
       )}
-      <StudioForm studio={studio} data={data} onChanged={onChanged} />
-
-      <h3>Loghi</h3>
-      <LogoFields studio={studio} onSaved={async () => { await onChanged(); refresh(); }} />
+      <div className="gx-top">
+        <button type="button" className="btn secondary" aria-expanded={asking === "edit"} onClick={() => open(asking === "edit" ? null : "edit")}><Palette size={18} strokeWidth={1.5} aria-hidden="true" />{asking === "edit" ? "Chiudi le modifiche" : "Nome, colore, loghi e titolare"}</button>
+        {!studio.suspended_at && <Menu label={`Altre azioni per ${studio.brand_name || studio.name}`} items={[
+          { label: "Sospendi lo studio", icon: PauseCircle, danger: true, onSelect: () => open("suspend") },
+          { label: "Elimina lo studio", icon: Trash2, danger: true, onSelect: () => open("delete") },
+        ]} />}
+      </div>
+      {asking === "suspend" && <SuspendStudio busy={busy} athletes={athletes.length} onCancel={() => setAsking(null)}
+        onSave={async (withAthletes, reason) => { setAsking(null); await run(() => suspendStudio(studio.id, true, withAthletes, reason), n => `Studio sospeso: ${n === 1 ? "una persona fermata" : `${n === true ? 0 : n} persone fermate`}.`); }} />}
+      {asking === "delete" && <Confirm yes="Elimina lo studio" danger busy={busy} onNo={() => setAsking(null)} onYes={async () => { if (await run(() => deleteStudio(studio.id))) onClose(); }}>Eliminare {studio.brand_name || studio.name}? Coach e atleti restano e tornano a vedere il marchio della piattaforma. Loghi e colore si perdono.</Confirm>}
+      {asking === "edit" && (
+        <div className="gx-box">
+          <StudioForm studio={studio} data={data} onChanged={onChanged} />
+          <h3>Loghi</h3>
+          <LogoFields studio={studio} onSaved={async () => { await onChanged(); refresh(); }} />
+        </div>
+      )}
 
       <h3>Coach <span className="muted num">{coaches.length}</span></h3>
       <ul className="gx-list">
@@ -113,15 +128,12 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
             : `${names[asking.coach]} resta coach e tiene i suoi atleti, ma tutti vedranno il marchio della piattaforma.`}
         </Confirm>
       )}
-      <div className="gx-inline-form">
-        {outside.length > 0 && (
-          <select className="input" value="" disabled={busy} aria-label="Aggiungi un coach allo studio" onChange={e => e.target.value && add(e.target.value)}>
-            <option value="">Aggiungi un coach…</option>
-            {outside.map(p => <option key={p.id} value={p.id}>{p.full_name || "Senza nome"}</option>)}
-          </select>
-        )}
-        <button type="button" className="btn ghost sm" onClick={() => onGo("inviti", { item: "coach" })}><UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />Invitane uno nuovo</button>
-      </div>
+      <select className="input" value="" disabled={busy} aria-label="Aggiungi un coach allo studio"
+        onChange={e => { if (e.target.value === "nuovo") onGo("inviti", { item: "coach" }); else if (e.target.value) add(e.target.value); }}>
+        <option value="">Aggiungi un coach…</option>
+        {outside.map(p => <option key={p.id} value={p.id}>{p.full_name || "Senza nome"}</option>)}
+        <option value="nuovo">Invitane uno nuovo…</option>
+      </select>
 
       <details className="gx-more">
         <summary>Atleti ({athletes.length})</summary>
@@ -142,12 +154,6 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
       </details>
       <PracticeBlock studioId={studio.id} />
 
-      {asking === "suspend" && <SuspendStudio busy={busy} athletes={athletes.length} onCancel={() => setAsking(null)}
-        onSave={async (withAthletes, reason) => { setAsking(null); await run(() => suspendStudio(studio.id, true, withAthletes, reason), n => `Studio sospeso: ${n === 1 ? "una persona fermata" : `${n === true ? 0 : n} persone fermate`}.`); }} />}
-      {!studio.suspended_at && !asking && <button type="button" className="btn ghost sm danger gx-start" onClick={() => { setNotice(null); setAsking("suspend"); }}><PauseCircle size={16} strokeWidth={1.75} aria-hidden="true" />Sospendi lo studio</button>}
-      {asking === "delete"
-        ? <Confirm yes="Elimina lo studio" danger busy={busy} onNo={() => setAsking(null)} onYes={async () => { if (await run(() => deleteStudio(studio.id))) onClose(); }}>Eliminare {studio.brand_name || studio.name}? Coach e atleti restano e tornano a vedere il marchio della piattaforma. Loghi e colore si perdono.</Confirm>
-        : !asking && !studio.suspended_at && <button type="button" className="btn ghost sm danger gx-start" onClick={() => setAsking("delete")}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Elimina lo studio</button>}
     </div>
   );
 }

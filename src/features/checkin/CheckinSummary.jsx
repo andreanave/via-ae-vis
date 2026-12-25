@@ -8,8 +8,10 @@ import WeekComments from "./WeekComments.jsx";
 import { loadComments, namesOf } from "./reportPosts.js";
 import { useCallName } from "../messages/SavedReplies.jsx";
 import WeekCompare from "./WeekCompare.jsx";
+import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
-import { ArrowLeftRight, MessageSquarePlus, MessageSquareText, Settings2, StickyNote } from "lucide-react";
+import { useDesk } from "../../ui/desk/useDesk.js";
+import { ArrowLeftRight, MessageSquarePlus, MessageSquareText, Settings2, SlidersHorizontal, StickyNote } from "lucide-react";
 import { CellSheetBody, NoteField, useReportNotes } from "./ReportNotes.jsx";
 import { weekValue } from "../../lib/weekCompare.js";
 import { notesOf } from "../../lib/dayReport.js";
@@ -36,13 +38,14 @@ const REPORT_PARTS = [
 ];
 
 // initialKey: voce da aprire in quella settimana (dal riquadro «Commento sul report» in chat): apre il foglio della casella.
-export default function CheckinSummary({ athleteId, refreshKey, professionalId, readOnly, initialWeek, initialKey }) {
+export default function CheckinSummary({ athleteId, refreshKey, professionalId, readOnly, initialWeek, initialKey, onAsk }) {
   const [config, setConfig] = useState(undefined);
   const [entries, setEntries] = useState([]);
   const [weeklies, setWeeklies] = useState([]);
   const [selected, setSelected] = useState(null);
   const [comparing, setComparing] = useState(false);
   const [pick, setPick] = useState(null);
+  const phone = useDesk() === "phone";
   // Settimane dello storico (Nave 13/12): 3, 4, 6, 8 o 12, scelte dal coach e ricordate su ogni dispositivo.
   const [prefs, updatePrefs] = useCoachPrefs(professionalId);
   const WEEKS = reportSpan(prefs.reportWeeks).weeks;
@@ -165,6 +168,8 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
   };
   const status = sel?.status === "confirmed" ? "Confermato dall'atleta" : sel ? "Bozza in corso" : "Non ancora iniziato";
 
+  const hiddenCount = (hidden.weeks?.length || 0) + (hidden.keys?.length || 0) + hiddenParts.length;
+
   return (
     <div className="summary">
       {professionalId && (
@@ -174,9 +179,19 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
               <button key={x.weeks} type="button" className="seg-btn" aria-pressed={WEEKS === x.weeks} disabled={readOnly} onClick={() => updatePrefs({ reportWeeks: x.weeks })}>{x.label}</button>
             ))}
           </div>
-          <button type="button" className="btn ghost sm" disabled={readOnly} onClick={() => setChoosing(true)}>
-            <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />Configura il report{(hidden.weeks?.length || hidden.keys?.length || hiddenParts.length) ? ` · ${(hidden.weeks?.length || 0) + (hidden.keys?.length || 0) + hiddenParts.length} nascoste` : ""}
-          </button>
+          {phone ? (
+            <button type="button" className="btn ghost sm" disabled={readOnly} onClick={() => setChoosing(true)}>
+              <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />Configura il report{hiddenCount ? ` · ${hiddenCount} nascoste` : ""}
+            </button>
+          ) : (<>
+            <button type="button" className="btn ghost sm" onClick={() => setComparing(true)}>
+              <ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden="true" />Confronta due settimane
+            </button>
+            <Menu label="Altre azioni del report" items={[
+              onAsk && { label: "Cosa chiedere", hint: "Le domande dei check-in di questo atleta", icon: SlidersHorizontal, onSelect: onAsk },
+              { label: "Configura il report", hint: hiddenCount ? `${hiddenCount} nascoste` : "Righe, settimane e parti da mostrare", icon: Settings2, disabled: readOnly, onSelect: () => setChoosing(true) },
+            ]} />
+          </>)}
         </div>
       )}
       <Sheet open={choosing} onClose={() => setChoosing(false)} title="Configura il report">
@@ -297,9 +312,11 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
           </tbody>
         </table>
         <p className="muted hint">/n = numero di rilevazioni usate · * = valore corretto dall'atleta · ✓ = confermato{professionalId ? <> · <span className="rn-flag inline" aria-hidden="true" /> nota per te · <span className="rn-bubble inline num" aria-hidden="true">1</span> post con l'atleta · tocca una casella per scrivere</> : null}</p>
-        <button type="button" className="btn ghost sm" onClick={() => setComparing(true)}>
-          <ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden="true" />Confronta due settimane
-        </button>
+        {(phone || !professionalId) && (
+          <button type="button" className="btn ghost sm" onClick={() => setComparing(true)}>
+            <ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden="true" />Confronta due settimane
+          </button>
+        )}
       </div>
       <Sheet open={comparing} onClose={() => setComparing(false)} title="Confronta due settimane" wide>
         {comparing && <WeekCompare athleteId={athleteId} config={config} />}
@@ -419,7 +436,8 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
         })()}
 
         {/* Commento come post su un dato (Nave 13/12: non più in chat, dove si perde): resta qui sotto con il suo filo. */}
-        {canReply && showPart("comments") && (
+        {/* Su computer si commenta toccando la casella della tabella o dal riquadro accanto, che ha la scelta della voce. */}
+        {phone && canReply && showPart("comments") && (
           <>
             <span className="eyebrow">Commenta un dato</span>
             <ul className="reply-chips">

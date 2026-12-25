@@ -135,9 +135,9 @@ export function daySummary(meals) {
   const varied = meals.filter(m => m.swaps.length || m.replaced);
   if (!varied.length) return "";
   const d = dayDelta(varied);
-  const kcal = `${signedKcal(d.kcal)}${d.missing ? " (senza gli alimenti di cui non ho i valori)" : ""}`;
-  const text = `${SUMMARY_PREFIX} ${kcal}. ${varied.map(m => `${m.name}: ${m.replaced ? `${m.replaced.names.join(", ")} al posto del pasto del piano` : m.swaps.map(changeText).join(", ")}`).join("; ")}`;
-  return text.length > 640 ? `${text.slice(0, 639)}…` : text;
+  // Solo quanto e quali pasti (Nave 24/12): il dettaglio il coach lo apre pasto per pasto (dayDetail.js).
+  const missing = d.missing ? ` (${d.missing} ${d.missing === 1 ? "alimento" : "alimenti"} senza valori)` : "";
+  return `${SUMMARY_PREFIX} ${signedKcal(d.kcal)}${missing}. Cambiati: ${varied.map(m => m.name).join(", ")}`;
 }
 export const ownNote = note => String(note || "").split("\n").filter(l => !l.startsWith(SUMMARY_PREFIX)).join("\n").trim();
 export const dayNote = (own, summary) => [String(own || "").trim(), summary].filter(Boolean).join("\n").slice(0, 1000);

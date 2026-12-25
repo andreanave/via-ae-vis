@@ -41,11 +41,11 @@ const ALLERGEN_OPTIONS = Object.values(ALLERGENS).map(a => a.label);
 export const WEEKDAY_OPTIONS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
 export const weekdayNumber = label => { const i = WEEKDAY_OPTIONS.indexOf(label); return i < 0 ? null : (i + 1) % 7; };
 
-// Questionario di partenza: la scheda anamnestica di Nave (10/12), più gli orari per preparare la giornata.
+// Questionario completo: la scheda anamnestica di Nave (10/12), più gli orari per preparare la giornata.
 // Nessuna domanda è obbligatoria: l'atleta sceglie cosa condividere. show_if = la domanda compare solo
 // se un'altra ha quella risposta (any: true = se ha una risposta qualsiasi). auto: "today" = data di oggi già scritta.
 // intro di una sezione = testo che l'atleta legge prima delle domande (quello della prima sezione è l'introduzione di Nave).
-export const BASE_FORM = {
+export const FULL_FORM = {
   name: "Anamnesi",
   sections: [
     { title: "Informazioni generali",
@@ -143,6 +143,21 @@ export const BASE_FORM = {
 };
 
 export const questionsOf = form => (form?.sections || []).flatMap(s => s.questions || []);
+
+// Questionario di partenza, ridotto (Nave 24/12: per ora una scheda corta, quella ufficiale la importa lui). Le domande sono
+// quelle del completo, con le stesse chiavi: scheda «Chi è», peso, orari e intolleranze continuano a riempirsi da sole.
+const pick = (title, keys, extra = {}) => ({ title, ...extra, questions: keys.map(k => questionsOf(FULL_FORM).find(x => x.key === k)) });
+export const BASE_FORM = {
+  name: "Anamnesi",
+  sections: [
+    pick("Informazioni generali", ["full_name", "sex", "birth_date", "height", "weight"], { intro: FULL_FORM.sections[0].intro }),
+    pick("Obiettivo e allenamento", ["goal", "goal_words", "training_years", "days_week", "where", "training_time"]),
+    pick("Salute", ["injuries", "conditions", "medicines"]),
+    pick("Alimentazione", ["lactose", "allergens", "diet_other"]),
+    pick("Abitudini", ["job_activity", "sleep_hours", "wake_time", "bed_time"]),
+    pick("Per finire", ["notes"]),
+  ],
+};
 
 const empty = v => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
 

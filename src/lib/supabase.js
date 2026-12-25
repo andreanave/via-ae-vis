@@ -20,7 +20,7 @@ export const isReadOnly = () => readOnly;
 export const READ_RPCS = new Set([
   "search_foods", "catalog_changes", "brand_for", "practice_for", "solo_for", "nutrition_only", "invite_brand", "invite_preview", "claim_preview",
   "master_people", "master_connections", "master_system_status",
-  "community_members", "my_communities",
+  "community_members", "my_communities", "exercise_usage",
 ]);
 
 export const READ_ONLY_ERROR = { code: "read_only", message: "Modalità assistenza: sola lettura." };

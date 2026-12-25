@@ -4,8 +4,9 @@ import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { todayIso } from "../../lib/format.js";
 import { loadWorkouts } from "./trainingApi.js";
-import { areaDistribution, monthGrid, monthKey, monthLabel, monthStats, shiftMonth, weeksInARow } from "../../lib/monthReport.js";
+import { areaDistribution, monthGrid, monthKey, monthLabel, monthStats, shiftMonth, splitAreas, weeksInARow } from "../../lib/monthReport.js";
 import Band from "../../ui/Band.jsx";
+import "../../styles/ritocchi-2512.css";
 
 const DOW = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 const hm = min => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`);
@@ -28,11 +29,14 @@ export default function MonthReport() {
   }, [actor.id]);
 
   const now = useMemo(() => data && monthStats(data.workouts, data.sets, key), [data, key]);
-  const before = useMemo(() => data && monthStats(data.workouts, data.sets, shiftMonth(key, -1)), [data, key]);
+  const isCurrent = key === monthKey(new Date());
+  // Il mese in corso si confronta con lo stesso tratto del mese prima: al 5 del mese non deve sembrare un crollo.
+  const day = isCurrent ? Number(today.slice(8, 10)) : 31;
+  const before = useMemo(() => data && monthStats(data.workouts, data.sets, shiftMonth(key, -1), day), [data, key, day]);
   const areas = useMemo(() => data && areaDistribution(data.workouts, data.sets, key, catalog), [data, key, catalog]);
   const streak = data ? weeksInARow(data.workouts, today) : 0;
-  const isCurrent = key === monthKey(new Date());
   const prevName = monthLabel(shiftMonth(key, -1)).split(" ")[0].toLowerCase();
+  const zones = areas && splitAreas(areas);
 
   const tiles = now && [
     ["Allenamenti", now.workouts, before.workouts, String],
@@ -54,6 +58,7 @@ export default function MonthReport() {
         {!data && <p className="muted">Caricamento…</p>}
         {now && (
           <>
+            {isCurrent && <p className="mr-compare">Mese in corso, confrontato con {prevName} fino allo stesso giorno.</p>}
             <ul className="mr-tiles" aria-label="Riepilogo">
               {tiles.map(([label, v, p, fmt]) => (
                 <li key={label} className="hf-card mr-tile">
@@ -80,9 +85,9 @@ export default function MonthReport() {
 
             <div className="hf-card mr-areas">
               <div className="hf-head"><h2>Distribuzione per zona</h2><span className="hf-meta">serie fatte</span></div>
-              {areas.every(a => !a.sets) ? <p className="muted">Nessuna serie registrata in questo mese.</p> : (
+              {!zones.done.length ? <p className="muted">Nessuna serie registrata in questo mese.</p> : (
                 <ul className="mr-bars">
-                  {areas.map(a => (
+                  {zones.done.map(a => (
                     <li key={a.name}>
                       <span className="mr-bar-name">{a.name}</span>
                       <span className="mr-bar"><span style={{ width: `${(a.sets / max) * 100}%` }} /></span>
@@ -91,6 +96,7 @@ export default function MonthReport() {
                   ))}
                 </ul>
               )}
+              {zones.done.length > 0 && zones.none.length > 0 && <p className="muted mr-none">Ancora nessuna serie: {zones.none.join(", ").toLowerCase()}.</p>}
             </div>
           </>
         )}

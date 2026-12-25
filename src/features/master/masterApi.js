@@ -35,7 +35,7 @@ export function useMasterData() {
       intakes: supabase.from("athlete_intakes").select("athlete_id, professional_id, status, sent_at, submitted_at"),
       programs: supabase.from("programs").select("*").eq("status", "active"),
       plans: supabase.from("nutrition_plans").select("id, athlete_id, status, valid_from, activated_at").eq("status", "active"),
-      exercises: supabase.from("exercises").select("id, owner_id, name, muscle_group"),
+      exercises: supabase.from("exercises").select("*"),
       recipes: supabase.from("recipes").select("id, professional_id, author_id, suggested_by, shared, title, created_at"),
       posts: supabase.from("community_posts").select("id, studio_id, author_id, kind, created_at").gte("created_at", month),
       gymMarks: supabase.from("gym_exercises").select("gym_id, available"),

@@ -23,7 +23,7 @@ export default function SoloStart({ plan, program, loading }) {
     : [
       asked && ["/avvio/questionario", ClipboardList, "Scheda per il tuo coach", "Le informazioni con cui parte a seguirti"],
       modules.includes("training") && !program && ["/allenamento/scheda", Dumbbell, "Prepara la tua scheda", "Scrivila a mano o caricala da una foto"],
-      modules.includes("nutrition") && !plan && ["/alimentazione/piano", UtensilsCrossed, "Carica la tua dieta", "Il PDF che ti ha dato il nutrizionista"],
+      modules.includes("nutrition") && !plan && ["/alimentazione/piano", UtensilsCrossed, "Carica la tua dieta", "Il file che ti ha dato il nutrizionista"],
     ].filter(Boolean);
   if (!rows.length) return null;
   return (

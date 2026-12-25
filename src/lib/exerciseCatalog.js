@@ -45,13 +45,37 @@ export function searchExercises(list, query) {
   return list.filter(ex => { const h = haystack(ex); return words.every(w => h.includes(w)); });
 }
 
-// Filtri e ordinamento del catalogo: zona, gruppo, attrezzo, video ("si" o "no"); "gruppo" (sezioni), "nome" o "recenti".
+// Archiviati (24/12): restano nelle schede dove sono già, ma non si propongono più.
+export const activeOnly = list => list.filter(ex => !ex.archived_at);
+
+// Cosa manca a un esercizio perché l'atleta lo capisca e l'app lo ritrovi.
+export const missingInfo = ex => [!ex.video_url && "video", !String(ex.instructions || "").trim() && "istruzioni", !ex.muscle_group && "gruppo muscolare"].filter(Boolean);
+const INFO = {
+  si: ex => Boolean(ex.video_url), no: ex => !ex.video_url,
+  istruzioni: ex => !String(ex.instructions || "").trim(), gruppo: ex => !ex.muscle_group,
+};
+export const matchesInfo = (ex, info) => !info || Boolean(INFO[info]?.(ex));
+
+// Risposta di exercise_usage → Map id → { athletes: [{ id, name, where: ["Upper 1 · 4×6-8"] }], programs }.
+export function usageMap(rows) {
+  return new Map((rows || []).map(r => {
+    const by = new Map();
+    for (const a of r.athletes || []) {
+      if (!by.has(a.athlete_id)) by.set(a.athlete_id, { id: a.athlete_id, name: a.name, where: [] });
+      by.get(a.athlete_id).where.push([a.session, a.sets && `${a.sets}${a.reps ? `×${a.reps}` : " serie"}`].filter(Boolean).join(" · "));
+    }
+    return [r.exercise_id, { athletes: [...by.values()], programs: r.programs || 0 }];
+  }));
+}
+
+// Filtri e ordinamento del catalogo: zona, gruppo, attrezzo, video ("si", "no", o cosa manca: "istruzioni", "gruppo");
+// "gruppo" (sezioni), "nome" o "recenti".
 export function filterExercises(list, { query = "", area = "", group = "", equipment = "", video = "" } = {}) {
   return searchExercises(list, query).filter(ex =>
     (!area || areaOf(ex.muscle_group) === area)
     && (!group || (ex.muscle_group || NO_GROUP) === group)
     && (!equipment || equipmentOf(ex) === equipment)
-    && (!video || (video === "si") === Boolean(ex.video_url)));
+    && matchesInfo(ex, video));
 }
 
 const groupRank = g => { const i = AREAS.flatMap(a => a.groups).indexOf(g); return i < 0 ? 99 : i; };
@@ -89,11 +113,43 @@ export const similarExercises = (list, name, excludeId = null) => (normalize(nam
   .filter(ex => ex.id !== excludeId && similarity(ex.name, name) >= 0.75)
   .sort((a, b) => similarity(b.name, name) - similarity(a.name, name)));
 
+// Esercizi che potrebbero essere lo stesso scritto in modo diverso («Panca piana» e «Panca piana con manubri»): più larga di
+// similarExercises, serve solo a chiedere. Due parole in comune, oppure un nome tutto contenuto nell'altro.
+export function maybeSame(list, name) {
+  const A = stems(name);
+  if (!A.size) return [];
+  return list.map(ex => {
+    const B = stems(ex.name);
+    const common = [...A].filter(w => B.has(w)).length;
+    const score = common / Math.max(A.size, B.size, 1);
+    return { ex, score, ask: common > 0 && (common === Math.min(A.size, B.size) || score >= 0.6 || (common >= 2 && score >= 0.5)) };
+  }).filter(x => x.ask).sort((a, b) => b.score - a.score).slice(0, 3).map(x => x.ex);
+}
+
+// Gruppo muscolare proposto per un nome nuovo: quello dell'esercizio più vicino, se è abbastanza vicino. In dubbio niente.
+export function guessGroup(name, list) {
+  let best = null, top = 0;
+  for (const ex of list) {
+    const s = ex.muscle_group ? similarity(ex.name, name) : 0;
+    if (s > top) { top = s; best = ex.muscle_group; }
+  }
+  return top >= 0.6 ? best : "";
+}
+
 // Coppie di doppioni nel catalogo, per l'avviso in cima.
-export function duplicatePairs(list) {
+export function duplicatePairs(list, distinct = []) {
   const pairs = [];
+  // Lo stesso nome scritto in un altro modo: una parola in più («su panca», «con manubri», «presa prona») è un altro
+  // esercizio, non un doppione (24/12). distinct: coppie che il coach ha già detto essere diverse.
+  const skip = new Set(distinct);
+  const plain = x => normalize(x.name).replace(/\b(machine|macchina)\b/g, "").trim();
+  const compact = x => plain(x).replace(/ /g, "");
   for (let i = 0; i < list.length; i++) {
-    for (let j = i + 1; j < list.length; j++) if (similarity(list[i].name, list[j].name) >= 0.75) pairs.push([list[i], list[j]]);
+    for (let j = i + 1; j < list.length; j++) {
+      const [a, b] = [list[i], list[j]];
+      if ((similarity(plain(a), plain(b)) === 1 || (compact(a) && compact(a) === compact(b))) && !skip.has(pairKey(a, b))) pairs.push([a, b]);
+    }
   }
   return pairs;
 }
+export const pairKey = (a, b) => [a.id, b.id].sort().join("|");

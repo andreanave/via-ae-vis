@@ -11,7 +11,7 @@ export function SoloDietPage() {
   const actor = useActor();
   return (
     <section className="hf-page hf-flow solo-page">
-      <Band back={{ to: "/alimentazione", label: "Nutrizione" }} eyebrow="Nutrizione" title="La mia dieta" sub="Il piano del tuo nutrizionista, letto dal suo PDF." />
+      <Band back={{ to: "/alimentazione", label: "Nutrizione" }} eyebrow="Nutrizione" title="La mia dieta" sub="Il piano del tuo nutrizionista, da PDF, Excel, Word o testo." />
       <NutritionPanel athleteId={actor.id} actorId={actor.id} readOnly={actor.assisting} />
     </section>
   );

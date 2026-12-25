@@ -10,6 +10,9 @@
 - Telegram e notifiche push portano solo titolo e link, mai valori di check-in o di salute.
 - Video delle esecuzioni (Nave 24/12): solo link esterni scelti dal coach (YouTube, Vimeo, Drive, altri), nessun file caricato.
   Il video parte dentro l'esercizio quando il sito lo permette; il sito si contatta solo quando si apre il video.
+- Catalogo esercizi (24/12): un esercizio usato in una scheda si archivia, non si elimina (`exercises.archived_at`). Unendo due
+  doppioni (`merge_exercises`) le schede tengono il nome scritto, perché lo storico dei carichi va per nome. Negli elenchi c'è
+  la figura del muscolo (`src/ui/MuscleFigure.jsx`), non l'anteprima di YouTube, per la regola sui video qui sopra.
 - Bot Telegram (Nave 23/12): gli avvisi personali arrivano solo in privato. Nel gruppo coach-atleta il bot copia la chat (con il
   consenso dell'atleta), segnala nell'app i video dell'atleta con il link al messaggio (il file resta su Telegram) e ricorda video
   da mandare, appuntamenti (solo giorno e ora) e scheda nuova. Le foto non escono mai dal gruppo.
@@ -103,6 +106,9 @@ Gemini gratuito (non ammesso per utenti europei, usa i dati); server o VPS nostr
 - Chat del coach (Nave 24/12): sul telefono è sempre a tutto schermo, anche aprendola dalla scheda dell'atleta (`?sezione=chat` porta a
   `/messaggi/ID`, «Indietro» riporta da dove si è venuti). Il nome in alto apre dati e sezioni della scheda (`AthleteSheet.jsx`). Le note
   dell'atleta su pasti e sedute stanno nella linguetta «Da rispondere», accanto a Chat e Post.
+- Altezza della chat sul telefono (Nave 24/12): riempie lo spazio libero con flex, senza sottrarre a mano la zona sicura di iPhone.
+  Nel browser sotto la casella resta un filo (c'è già la barra dell'indirizzo), nell'app installata il posto della lineetta,
+  con la tastiera niente. La tastiera si riconosce anche quando Safari accorcia insieme finestra e parte visibile (`src/lib/keyboard.js`).
 - Foto di chat e bacheca possono essere dati personali: mai a servizi esterni né all'IA (regola 5 di CLAUDE.md).
 
 ## Riepilogo dell'anno e immagini per le storie (Nave 24/12)
@@ -120,8 +126,18 @@ Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 
 consenso dell'atleta (`ai_consents`). «Chiedi ai dati» manda solo la domanda con sigle al posto dei nomi: i numeri li calcola l'app.
 Dal 22/12 anche l'atleta ha «Chiedi» (`/chiedi`): l'IA capisce la domanda (`_shared/askMe.js`), l'app risponde con piano, catalogo e
 registro (`src/lib/askMe.js`); consigli e pareri vanno al coach. La trascrizione dei vocali è stata tolta (Nave: non serve in chat).
+«Chiedi» usa la stessa cornice della chat (`conversazioni.css`), sia per l'atleta sia per il coach (Nave 24/12). «Giorni da» guarda tutto lo
+storico: «Mai» vuol dire che non c'è nessun check-in. Scheda da foto: gli esercizi che mancano si aggiungono alla libreria di chi è
+collegato solo se scelti, e con un nome simile già presente si chiede se è lo stesso (`src/lib/programImport.js`).
 Cosa può uscire dall'app è scritto nella regola 5 di CLAUDE.md. Ragionamento del modello spento,
 altrimenti consuma tutti i token della risposta. Prima di usarla con atleti veri: fornitore a pagamento e accordo sui dati.
+
+**Dieta da qualsiasi file (25/12)**: `src/lib/diet/` legge sul dispositivo Excel, Word, CSV, PDF con testo e testo incollato; il PDF di
+Fiber si riconosce da solo e passa dal suo lettore. Nulla si inventa: quantità mancanti, intervalli, numeri strani, righe senza
+posto e giorni della settimana incerti restano segnati nel piano (`doubt`, `unplaced`, `weekDoubt`) e si confermano prima di attivarlo.
+Foto, scritture a mano e scansioni hanno bisogno dell'IA (`ai-read`, tipo `diet`): è pronta ma **spenta per tutti**
+(`ai_access.diet` = false) finché il proprietario non dà l'ok a mandare le diete al fornitore (regola 5 di CLAUDE.md).
+Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 ## Atleti autonomi, senza coach né studio (Nave 25/12)
 

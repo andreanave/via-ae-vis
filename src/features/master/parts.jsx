@@ -105,3 +105,9 @@ export function Tabs({ label, value, onChange, options }) {
 }
 
 export const nameMap = people => Object.fromEntries(people.map(p => [p.id, p.full_name || "Senza nome"]));
+
+// Le linguette di Persone: gli inviti da accettare stanno accanto a chi c'è già.
+export function PeopleTabs({ value, counts, onChange }) {
+  return <Tabs label="Chi mostrare" value={value} onChange={onChange}
+    options={[["all", "Tutti", counts.all], ["athlete", "Atleti", counts.athlete], ["professional", "Coach", counts.professional], ["invites", "Inviti", counts.invites]]} />;
+}

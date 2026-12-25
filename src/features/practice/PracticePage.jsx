@@ -31,14 +31,16 @@ export default function PracticePage() {
     <section className="hf-page hf-flow pm-page">
       <Band eyebrow={studio?.brand_name || studio?.name || "Impostazioni"} title="Il mio metodo"
         sub="Parti dalla base dell'app e cambia solo quello che fai in modo diverso. Vale per i tuoi atleti, non per quelli degli altri studi." />
-      <div className="pm-tabs"><Choice label="Sezione" value={section} options={SECTIONS} onChange={go} /></div>
+      <div className="pm-bar">
+        <div className="pm-tabs"><Choice label="Sezione" value={section} options={SECTIONS} onChange={go} /></div>
+        {area && studio?.owner && (
+          <div className="pm-scope">
+            <Choice label="Per chi valgono" value={scope} onChange={changeScope} options={[["studio", "Tutto lo studio"], ["coach", "Solo i miei atleti"]]} />
+          </div>
+        )}
+      </div>
       {studio === undefined ? <p className="muted">Caricamento…</p> : (
         <>
-          {area && studio?.owner && (
-            <div className="pm-scope">
-              <Choice label="Per chi valgono" value={scope} onChange={changeScope} options={[["studio", "Tutto lo studio"], ["coach", "Solo i miei atleti"]]} />
-            </div>
-          )}
           {area && (scope === "studio"
             ? <PracticeEditor key={`studio-${area}`} studioId={studio.id} area={area} readOnly={readOnly} />
             : <PracticeEditor key={`coach-${area}`} studioId={studio?.id} coachId={actor.id} area={area} readOnly={readOnly} />)}

@@ -24,6 +24,9 @@ export function watchKeyboard() {
   // Solo telefoni e tablet: con mouse e tastiera vera non c'è nulla da spostare.
   const touch = window.matchMedia?.("(pointer: coarse)").matches;
   let raf = 0;
+  // Parte visibile più alta vista senza tastiera, per ogni larghezza: con la tastiera Safari a volte accorcia insieme
+  // finestra e parte visibile, la differenza resta zero e la tastiera non si riconosceva (Nave 24/12, chat).
+  const tallest = {};
 
   const measure = () => {
     raf = 0;
@@ -38,7 +41,9 @@ export function watchKeyboard() {
     // delle schede (Nave 19/12: la barra restava tra la casella della chat e la tastiera). kb-sized solo quando
     // l'altezza della tastiera si misura davvero: lì la chat si aggancia alla parte visibile.
     const open = touch && isTypingField(document.activeElement);
-    const sized = open && (!vv || kb > 80 || h < window.innerHeight - 80);
+    const w = window.innerWidth;
+    if (!open && h > (tallest[w] || 0)) tallest[w] = h;
+    const sized = open && (!vv || kb > 80 || h < Math.max(window.innerHeight, tallest[w] || 0) - 120);
     root.classList.toggle("kb-open", Boolean(open));
     root.classList.toggle("kb-sized", Boolean(sized));
   };
@@ -82,14 +87,17 @@ export function watchKeyboard() {
   vv?.addEventListener("resize", later);
   vv?.addEventListener("scroll", later);
   window.addEventListener("resize", later);
-  document.addEventListener("focusin", () => { later(); setTimeout(later, 350); });
+  // L'avviso di Safari può arrivare prima della misura giusta: si ricontrolla finché la tastiera ha finito di muoversi.
+  const settle = () => [350, 700, 1200].forEach(ms => setTimeout(later, ms));
+  document.addEventListener("focusin", () => { later(); settle(); });
   document.addEventListener("focusout", () => {
     // Il fuoco può passare subito a un altro campo (frecce della tastiera): si guarda dopo un attimo.
-    setTimeout(() => {
+    // Due volte: la tastiera ci mette circa mezzo secondo a scendere e Safari può spostare la pagina anche dopo.
+    for (const ms of [120, 600]) setTimeout(() => {
       measure();
       // iPhone: chiusa la tastiera la pagina a volte resta spostata in su ("la schermata rimane storta").
       if (touch && !isTypingField(document.activeElement) && root.classList.contains("page-locked")) window.scrollTo(0, 0);
-    }, 120);
+    }, ms);
     if (standalone && touch) setTimeout(() => heal(), 450);
   });
   measure();

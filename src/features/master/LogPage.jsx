@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import { LOG_GROUPS, logText } from "../../lib/masterConsole.js";
-import { Panel, Tabs } from "./parts.jsx";
+import FilterMenu from "../../ui/FilterMenu.jsx";
+import { Panel } from "./parts.jsx";
 import { LOG_PAGE, loadLog } from "./masterApi.js";
 
 const dayOf = iso => new Date(iso).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
@@ -34,7 +35,10 @@ export default function LogPage({ onOpen, data }) {
   }
   return (
     <>
-      <Tabs label="Quali operazioni" value={group} onChange={setGroup} options={LOG_GROUPS.map(([k, t]) => [k, t])} />
+      <div className="desk-tools">
+        <FilterMenu label="Quali operazioni" icon={SlidersHorizontal} anyLabel="Tutte le operazioni" value={group === "all" ? "" : group} onChange={v => setGroup(v || "all")}
+          options={LOG_GROUPS.filter(([k]) => k !== "all").map(([value, label]) => ({ value, label }))} />
+      </div>
       {error && <div className="notice error" role="alert">{error}</div>}
       {rows === null && <p className="muted">Caricamento…</p>}
       {rows?.length === 0 && !error && <p className="muted dt-empty">Nessuna operazione{group === "all" ? " ancora registrata" : " di questo tipo"}.</p>}

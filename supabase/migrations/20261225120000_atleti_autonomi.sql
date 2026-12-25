@@ -321,7 +321,7 @@ begin
   if (select role from profiles where id = auth.uid()) <> 'athlete' then raise exception 'solo_not_athlete'; end if;
   perform solo_start(version);
   -- Finché l'accordo sui dati con il fornitore dell'IA non c'è, un autonomo parte senza IA: la accende il master, persona per persona.
-  update ai_access set meal_text = false, meal_photo = false, label = false, recipe = false, program = false, ask = false, voice = false, summary = false,
+  update ai_access set meal_text = false, meal_photo = false, label = false, recipe = false, program = false, ask = false, voice = false, summary = false, diet = false,
     updated_at = now() where athlete_id = auth.uid();
   perform set_config('app.solo_invite', inv.token::text, true);
   update invites set accepted_at = now(), accepted_by = auth.uid() where id = inv.id;
@@ -548,23 +548,23 @@ language sql stable security definer set search_path = public as $$
     and not exists (select 1 from care_links where athlete_id = who and status = 'active');
 $$;
 revoke all on function public.is_alone(uuid) from public, anon, authenticated;
--- Come in 20261222080000, con i limiti di solo_config per chi non ha un coach e un tetto comune a tutti loro.
+-- Come in 20261225110000, con i limiti di solo_config per chi non ha un coach e un tetto comune a tutti loro.
 create or replace function public.ai_meal_begin(p_athlete uuid, p_kind text, p_request text, p_subject uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare c ai_config; own solo_config; alone boolean; a ai_access; mine int; everyone int; lim int; today date := (now() at time zone 'Europe/Rome')::date; new_id uuid;
 begin
-  if p_kind is null or p_kind not in ('text', 'photo', 'label', 'recipe', 'video', 'program', 'query', 'voice', 'summary') then
+  if p_kind is null or p_kind not in ('text', 'photo', 'label', 'recipe', 'video', 'program', 'query', 'voice', 'summary', 'diet') then
     return jsonb_build_object('ok', false, 'reason', 'bad_kind');
   end if;
   select * into c from ai_config where id;
   select * into a from ai_access where athlete_id = p_athlete;
   if not c.enabled or a.athlete_id is null then return jsonb_build_object('ok', false, 'reason', 'disabled'); end if;
   if p_kind = 'photo' and not (a.meal_photo and c.photo_enabled) then return jsonb_build_object('ok', false, 'reason', 'photo_disabled'); end if;
-  if not (case p_kind when 'text' then a.meal_text when 'photo' then a.meal_photo when 'label' then a.label when 'program' then a.program
+  if not (case p_kind when 'text' then a.meal_text when 'photo' then a.meal_photo when 'label' then a.label when 'program' then a.program when 'diet' then a.diet
     when 'query' then a.ask when 'voice' then a.voice when 'summary' then a.summary else a.recipe end) then
     return jsonb_build_object('ok', false, 'reason', 'disabled');
   end if;
-  if p_kind in ('label', 'recipe', 'video', 'program') and not c.photo_enabled then return jsonb_build_object('ok', false, 'reason', 'photo_disabled'); end if;
+  if p_kind in ('label', 'recipe', 'video', 'program', 'diet') and not c.photo_enabled then return jsonb_build_object('ok', false, 'reason', 'photo_disabled'); end if;
   if p_kind in ('voice', 'summary') then
     if p_subject is null or not (p_subject = p_athlete or exists (select 1 from care_links l
       where l.athlete_id = p_subject and l.professional_id = p_athlete and l.status = 'active'
@@ -580,7 +580,7 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'duplicate');
   end if;
   if exists (select 1 from ai_usage where athlete_id = p_athlete and status = 'pending'
-    and created_at > now() - case when kind in ('video', 'program') then interval '150 seconds' else interval '60 seconds' end) then
+    and created_at > now() - case when kind in ('video', 'program', 'diet') then interval '150 seconds' else interval '60 seconds' end) then
     return jsonb_build_object('ok', false, 'reason', 'busy');
   end if;
   lim := case when public.ai_bucket(p_kind) = 'meal' then c.per_athlete_daily else c.tools_daily end;
@@ -588,8 +588,8 @@ begin
   if alone then
     select * into own from solo_config;
     lim := least(lim, case public.ai_bucket(p_kind) when 'meal' then own.ai_meals_daily when 'query' then own.ai_questions_daily else own.ai_tools_daily end);
-    if p_kind = 'program' then
-      select count(*) into mine from ai_usage where athlete_id = p_athlete and day = today and status <> 'error' and kind = 'program';
+    if p_kind in ('program', 'diet') then
+      select count(*) into mine from ai_usage where athlete_id = p_athlete and day = today and status <> 'error' and kind in ('program', 'diet');
       if mine >= own.ai_programs_daily then return jsonb_build_object('ok', false, 'reason', 'quota', 'used', mine, 'limit', own.ai_programs_daily); end if;
     end if;
   end if;
@@ -608,12 +608,13 @@ begin
 end;
 $$;
 create or replace function public.ai_tools_status()
-returns table (label_ok boolean, recipe_ok boolean, program_ok boolean, ask_ok boolean, voice_ok boolean, summary_ok boolean, used int, daily_limit int)
+returns table (label_ok boolean, recipe_ok boolean, program_ok boolean, ask_ok boolean, voice_ok boolean, summary_ok boolean, diet_ok boolean, used int, daily_limit int)
 language sql stable security definer set search_path = public as $$
   select coalesce(c.enabled and c.photo_enabled and a.label, false),
     coalesce(c.enabled and c.photo_enabled and a.recipe, false),
     coalesce(c.enabled and c.photo_enabled and a.program, false),
     coalesce(c.enabled and a.ask, false), coalesce(c.enabled and a.voice, false), coalesce(c.enabled and a.summary, false),
+    coalesce(c.enabled and c.photo_enabled and a.diet, false),
     (select count(*)::int from ai_usage u where u.athlete_id = auth.uid()
       and u.day = (now() at time zone 'Europe/Rome')::date and u.status <> 'error' and public.ai_bucket(u.kind) = 'tool'),
     case when public.is_alone(auth.uid()) then least(c.tools_daily, (select ai_tools_daily from solo_config)) else c.tools_daily end

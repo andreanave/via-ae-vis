@@ -7,35 +7,63 @@
 .pm-tabs .pm-seg.seg, .pm-scope .pm-seg.seg { margin-bottom: 0; }
 .pm-seg .seg-btn { min-height: 48px; }
 @media (max-width: 480px) { .pm-tabs .pm-seg .seg-btn { padding: 0 0.45rem; font-size: 0.8rem; } }
-.pm-cols { display: grid; gap: 0 1.5rem; align-items: start; }
+.pm-cols { display: grid; gap: 1.25rem 1.5rem; align-items: start; }
 .pm-cols > * { min-width: 0; }
 @media (min-width: 1000px) { .pm-page .pm-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pm-page .pm-tabs .pm-seg { min-width: 0; } }
 .pm-area { margin: 1.25rem 0 0; font-size: 1.15rem; }
-.pm-block { margin-top: 0.75rem; }
-.pm-block .ios-group { margin-bottom: 0.75rem; }
+.pm-block { margin-top: 1.25rem; }
+.pm-cols > .pm-block:first-child, .pm-cols > div > .pm-block:first-child { margin-top: 0; }
+.pm-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.25rem; }
+.pm-head .ios-header { margin-block: 0; font-size: 1rem; font-weight: 600; color: var(--text); text-transform: none; }
+.pm-head .btn { min-height: 48px; margin-block: -0.4rem; white-space: nowrap; }
 .pm-block .ios-foot { margin: 0 1rem 0.6rem; }
-.pm-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 48px; }
-.pm-head .ios-header { margin-block: 0; }
-.pm-head .btn { min-height: 48px; white-space: nowrap; }
-.pm-block .ios-row { min-height: 52px; gap: 0.75rem; }
+.pm-block .ios-group { margin-bottom: 0; }
+.pm-lock { margin-top: 1.5rem; }
+.ios-form > .pm-lock { margin-bottom: 1rem; }
+/* Righe: una sola altezza, che ci sia un interruttore, un numero o una scelta. */
+.pm-block .ios-row { min-height: 56px; padding-block: 0.25rem; gap: 0.75rem; }
+.pm-block .ios-row.accent { gap: 0.5rem; font-weight: 500; }
 .pm-block .ios-label { flex: 1 1 auto; min-width: 0; overflow-wrap: normal; }
-.pm-block .ios-row > .ios-input { flex: 0 1 50%; min-width: 0; }
 .pm-block .ios-row.stacked > .ios-input { flex: none; }
 .pm-block .ios-label small, .pm-name small { display: block; color: var(--text-2); font-size: 0.8rem; font-weight: 400; line-height: 1.35; }
-.pm-name { flex: 1; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.pm-num { display: inline-flex; align-items: baseline; gap: 0.35rem; flex: none; }
-.pm-num .ios-input { flex: none; width: 4.6rem; min-height: 48px; text-align: right; }
+.pm-block .ios-row:has(small) { padding-block: 0.5rem; }
+.pm-name { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pm-name svg { flex: none; margin-right: 0.25rem; color: var(--text-2); opacity: 0.6; }
+.pm-name:hover svg { opacity: 1; }
+.pm-name:disabled { cursor: default; }
+/* Testi: stesso riquadro dei numeri. */
+.pm-block .ios-row:not(.pm-add) > .ios-input { flex: 0 1 60%; padding: 0 0.75rem; min-height: 48px; border-radius: 10px; background: var(--surface-2); text-align: left; }
+.pm-block .ios-row > .ios-input:focus-visible { box-shadow: 0 0 0 2px var(--accent); outline: 0; }
+/* Numeri: un riquadro che si vede che si può scrivere, sempre largo uguale, con l'unità dentro. */
+.pm-num { display: inline-flex; align-items: baseline; gap: 0.3rem; flex: none; width: 6.75rem; padding: 0 0.75rem; border-radius: 10px; background: var(--surface-2); }
+.pm-num:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.pm-num .ios-input { flex: 1 1 0; width: 0; min-width: 0; min-height: 48px; margin-block: -4px; padding: 0; text-align: right; }
+.pm-num .ios-input:focus-visible { box-shadow: none; }
 .pm-num .muted { font-size: 0.82rem; }
-.pm-wrap.ios-chips { flex-wrap: wrap; overflow: visible; margin-bottom: 0.75rem; }
+.pm-choice .pm-seg.seg { width: auto; margin: 0; flex: none; }
+.pm-choice .pm-seg .seg-btn { padding-inline: 0.9rem; }
+.pm-choice.wide { flex-direction: column; align-items: stretch; gap: 0.6rem; padding-bottom: 0.75rem; }
+.pm-choice.wide .pm-seg.seg.seg { width: 100%; }
+.pm-wrap.ios-chips { flex-wrap: wrap; overflow: visible; margin: 0; padding-block: 0.35rem; }
 .pm-wrap .chip { min-height: 48px; gap: 0.35rem; }
-.pm-wrap .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.pm-add { display: flex; gap: 0.5rem; }
-.pm-add .input { flex: 1; min-width: 0; }
-.pm-warm { margin-bottom: 0.5rem; }
-.pm-warm > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 48px; padding: 0 1rem; border-radius: 14px; background: var(--surface); cursor: pointer; list-style: none; }
+.pm-add .ios-input { text-align: left; }
+.pm-block .pm-add > .ios-input { flex: 1 1 0; min-height: 48px; }
+.pm-add .pm-num { width: 5rem; }
+.pm-add .pm-num .ios-input { text-align: right; }
+.pm-add .btn { flex: none; min-height: 48px; padding-inline: 0.25rem; }
+.pm-warm > summary { cursor: pointer; list-style: none; }
 .pm-warm > summary::-webkit-details-marker { display: none; }
-.pm-warm > summary span { font-size: 0.8rem; text-align: right; white-space: pre-wrap; }
-.pm-warm[open] > .ios-group { margin-top: 0.5rem; }
-.pm-warm .pm-num .ios-input { width: 3.2rem; }
-.pm-fruit .input.num { flex: 0 0 5.2rem; text-align: right; }
-@media (max-width: 480px) { .pm-fruit { flex-wrap: wrap; } .pm-fruit .input:first-child { flex: 1 1 100%; } .pm-fruit .input.num { flex: 1; } }
+.pm-warm > summary .num { font-size: 0.85rem; white-space: pre-wrap; text-align: right; }
+.pm-warm > summary .ios-chevron { transition: transform 200ms var(--spring); }
+.pm-warm[open] > summary .ios-chevron { transform: rotate(90deg); }
+.pm-warm > div.ios-row .ios-label { color: var(--text-2); }
+.pm-warm > .ios-row:last-child { padding-bottom: 0.75rem; }
+.pm-warm .pm-num { width: 5.5rem; }
+@media (max-width: 480px) {
+  .pm-choice .pm-seg .seg-btn { padding-inline: 0.8rem; }
+}
+@media (min-width: 1000px) and (pointer: fine) {
+  .pm-block .ios-row { min-height: 48px; }
+  .pm-block .ios-row:not(.pm-add) > .ios-input, .pm-num .ios-input, .pm-name, .pm-block .pm-add > .ios-input, .pm-add .btn { min-height: 38px; }
+  .pm-wrap .chip { min-height: 38px; }
+}

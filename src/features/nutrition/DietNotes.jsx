@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
 import { ALLERGENS } from "../../lib/planSuggestions.js";
 import { loadDietNotes, saveDietNotes } from "./nutritionApi.js";
 import { isSolo } from "../../lib/soloState.js";
@@ -57,10 +58,10 @@ export default function DietNotes({ athleteId, actorId, readOnly, onChange }) {
         </div>
         {error && <p className="notice error" role="alert">{error}</p>}
         {!readOnly && (
-          <button type="button" className="btn ghost sm" aria-label="Modifica intolleranze e allergie" onClick={() => {
+          <button type="button" className="icon-btn" title="Modifica" aria-label="Modifica intolleranze e allergie" onClick={() => {
             setForm({ lactose_intolerant: !!notes.lactose_intolerant, intolerances: notes.intolerances || [], allergens: notes.allergens || [], other: notes.other || "" });
             setEditing(true);
-          }}>Modifica</button>
+          }}><Pencil size={17} strokeWidth={1.75} aria-hidden="true" /></button>
         )}
       </div>
     );

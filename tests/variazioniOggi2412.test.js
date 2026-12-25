@@ -5,6 +5,7 @@ import { mealMacros } from "../src/lib/substitution.js";
 import { DAY_KEY, SUMMARY_PREFIX, changesDelta, changesLabel, dayChanges, dayNote, daySummary, daySwaps, foodChange, halfOf, kcalText, mealFoods, ownNote, refreshedNote, withChanges } from "../src/lib/dayVariations.js";
 import { aheadKey, buildDay, eatenTotals, withAhead } from "../src/lib/dayPlan.js";
 import { mealVariations, mealsToReport } from "../src/lib/mealVariations.js";
+import { dayDetail, mealNames, shortNote } from "../src/lib/dayDetail.js";
 import { habitChoices } from "../src/lib/kitchen/planDays.js";
 import { aliasOf } from "../src/lib/foodMatch.js";
 
@@ -70,7 +71,7 @@ describe("variazioni di oggi", () => {
     const sw = foodChange(food("g2~1"), { grams: 5 }, oil);
     const log = { kind: "meal", day: "2026-12-24", item_key: "p", item_name: "Pranzo", status: "open", choices: { "g2~1": { custom: sw } }, note: "" };
     const note = dayNote("Stasera cena della vigilia", daySummary(daySwaps(content, [meal], [log])));
-    expect(note).toBe(`Stasera cena della vigilia\n${SUMMARY_PREFIX} −45 kcal. Pranzo: Olio extravergine 5 g invece di 10 g`);
+    expect(note).toBe(`Stasera cena della vigilia\n${SUMMARY_PREFIX} −45 kcal. Cambiati: Pranzo`);
     expect(ownNote(note)).toBe("Stasera cena della vigilia");
     const row = { kind: "meal", day: "2026-12-24", item_key: DAY_KEY, item_name: "Variazioni della giornata", status: "done", choices: {}, note };
     expect(mealsToReport([row])).toHaveLength(1);
@@ -137,7 +138,7 @@ describe("un piatto al posto del pasto (Nave 24/12, la lasagna a cena)", () => {
   });
 
   it("il riassunto del giorno dice il piatto e la differenza; un pasto saltato non conta", () => {
-    expect(daySummary(daySwaps(content, [meal], [both]))).toBe(`${SUMMARY_PREFIX} −120 kcal. Pranzo: Lasagna 300 g, Antipasto al posto del pasto del piano`);
+    expect(daySummary(daySwaps(content, [meal], [both]))).toBe(`${SUMMARY_PREFIX} −120 kcal. Cambiati: Pranzo`);
     expect(dayChanges(content, [meal], [{ ...only, status: "skipped" }])).toMatchObject({ count: 0, replaced: [] });
     expect(changesLabel({ count: 2, replaced: ["Cena"] })).toBe("Cena: altro al posto del piano · 2 alimenti cambiati");
   });
@@ -157,5 +158,30 @@ describe("il pasto deciso il giorno prima", () => {
     const log = { kind: "meal", day: "2026-12-24", item_key: "p", item_name: "Pranzo", status: "done", choices: {}, note: "" };
     expect(at("2026-12-24", [log]).macros.kcal).toBe(800);
     expect(withAhead([log], times, "2026-12-24", [meal])).toEqual([log]);
+  });
+});
+
+describe("la giornata vista dal coach (Nave 24/12: troppe righe)", () => {
+  const row = (item_key, item_name, x = {}) => ({ kind: "meal", day: "2026-12-24", item_key, item_name, status: "done", choices: {}, note: "", ...x });
+  const dinner = { "@composto": { items: [{ name: "Lasagna", grams: 400, per100: { kcal: 200 } }], offPlan: { mode: "replace", aiUsed: true, planned: { kcal: 900 } } } };
+
+  it("totale, pasti toccati e dettaglio; un pasto come da piano non compare", () => {
+    const d = dayDetail([
+      row(DAY_KEY, "Variazioni della giornata", { note: `Cena della vigilia\n${SUMMARY_PREFIX} −145 kcal. Cambiati: Pranzo, Cena` }),
+      row("c", "Colazione"), row("s", "Spuntino", { status: "skipped" }),
+      row("p", "Pranzo", { choices: { "g2~1": { custom: foodChange(food("g2~1"), { grams: 5 }, oil) }, g1: { custom: foodChange(food("g1"), { skipped: true }, null) } } }),
+      row("s2", "Cena", { status: "open", choices: dinner, note: "Stima del pasto: al posto di «Cena». Lasagna 400 g ≈ 800 kcal" })]);
+    expect(d).toMatchObject({ note: "Cena della vigilia", kcal: -145, missing: 1 });
+    expect(mealNames(d.meals)).toBe("Spuntino (saltato), Pranzo, Cena");
+    expect(d.meals[1].lines).toEqual([{ name: "Olio extravergine", qty: "5 g", was: "Nel piano 10 g" }, { name: "Grissini all'acqua", qty: "tolto", was: "Nel piano 60 g" }]);
+    expect(d.meals[2]).toMatchObject({ tag: "Fuori piano", kcal: -100, open: true, ai: true, note: "" });
+  });
+
+  it("le note lunghe già salvate si leggono corte", () => {
+    expect(shortNote(`Stasera cena\n${SUMMARY_PREFIX} −284 kcal (senza gli alimenti di cui non ho i valori). Colazione: senza Crema 100% (20 g); Pranzo: Pasta 100 g invece di 160 g, senza Burro (5 g); Cena: Lasagna 400 g al posto del pasto del piano`))
+      .toEqual({ own: "Stasera cena", summary: "−284 kcal sul piano · Colazione, Pranzo, Cena" });
+    expect(shortNote(`${SUMMARY_PREFIX} −45 kcal (1 alimento senza valori). Cambiati: Pranzo`).summary).toBe("−45 kcal sul piano · Pranzo");
+    expect(shortNote("Stima del pasto: al posto di «Cena». Lasagna 400 g ≈ 1146 kcal (piano 947 kcal, +199 kcal) · stima con l'IA").summary).toBe("Lasagna 400 g ≈ 1146 kcal (piano 947 kcal, +199 kcal)");
+    expect(shortNote("Ho mangiato fuori")).toEqual({ own: "Ho mangiato fuori", summary: "" });
   });
 });

@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Dumbbell, Plus, Search } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { groupCatalog } from "../../lib/programEdit.js";
-import { AREAS, NO_GROUP, areaOf, equipmentOf, searchExercises } from "../../lib/exerciseCatalog.js";
+import MuscleFigure from "../../ui/MuscleFigure.jsx";
+import { AREAS, NO_GROUP, activeOnly, areaOf, equipmentOf, searchExercises } from "../../lib/exerciseCatalog.js";
 import { availableOnly, countMarks, gymStatus } from "../../lib/gyms.js";
 
 // Scelta degli esercizi dalla libreria del coach (5/12, come le app che usa Nave):
@@ -10,7 +11,9 @@ import { availableOnly, countMarks, gymStatus } from "../../lib/gyms.js";
 // "multi": si spuntano più esercizi e si aggiungono insieme, da soli o in superset.
 // Senza "multi" (per cambiare esercizio) il tocco sceglie subito.
 // gym ({ name, marks }): palestra dell'atleta (10/12). Ogni riga dice se c'è; quelli che mancano si nascondono di base.
-export default function ExercisePicker({ open, onClose, catalog: full, gym = null, multi = true, onPick, title = "Aggiungi esercizi" }) {
+// startGroup (24/12): per cambiare un esercizio si parte dal suo gruppo muscolare, dove stanno le alternative.
+export default function ExercisePicker({ open, onClose, catalog: everything, gym = null, multi = true, onPick, title = "Aggiungi esercizi", startGroup = null }) {
+  const full = useMemo(() => activeOnly(everything), [everything]);
   const [onlyGym, setOnlyGym] = useState(true);
   const marks = gym?.marks || null;
   const hidden = marks ? countMarks(full, marks).no : 0;
@@ -26,6 +29,8 @@ export default function ExercisePicker({ open, onClose, catalog: full, gym = nul
   const list = q
     ? searchExercises(catalog, query)
     : group ? (groups.find(([g]) => g === group)?.[1] || []) : null;
+
+  useEffect(() => { if (open) setGroup(startGroup || null); }, [open, startGroup]);
 
   const close = () => { setQuery(""); setGroup(null); setPicked([]); setSuperset(false); onClose(); };
   const choose = item => {
@@ -68,6 +73,7 @@ export default function ExercisePicker({ open, onClose, catalog: full, gym = nul
                 {inArea.map(([g, items]) => (
                   <li key={g}>
                     <button type="button" className="ios-row" onClick={() => setGroup(g)}>
+                      <MuscleFigure group={g === NO_GROUP ? "" : g} zoom size={40} />
                       <span className="ios-label">{g}</span>
                       <span className="ios-value">{items.length}</span>
                       <ChevronRight size={18} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
@@ -87,6 +93,7 @@ export default function ExercisePicker({ open, onClose, catalog: full, gym = nul
               return (
                 <li key={c.id}>
                   <button type="button" className="ios-row" aria-pressed={multi ? isPicked(it.key) : undefined} onClick={() => choose(it)}>
+                    <MuscleFigure group={c.muscle_group} zoom size={40} />
                     <span className="ios-label">{c.name}<small>{[q && c.muscle_group, equipmentOf(c)].filter(Boolean).join(" · ")}</small></span>
                     {here && <span className={`gym-badge ${here}`}>{here === "si" ? "C'è" : "Non c'è"}</span>}
                     {multi && <span className={`ios-tick${isPicked(it.key) ? " on" : ""}`} aria-hidden="true">{isPicked(it.key) && <Check size={14} strokeWidth={3} />}</span>}

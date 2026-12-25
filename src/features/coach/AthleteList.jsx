@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import Avatar from "../../ui/Avatar.jsx";
 import { Link } from "react-router-dom";
-import { ArrowDownUp, ChartColumn, Layers, MessageCircle, NotebookPen, Search, UsersRound, Video } from "lucide-react";
+import { ArrowDownUp, ChartColumn, CirclePause, Layers, MessageCircle, NotebookPen, Search, UsersRound, Video } from "lucide-react";
 import FilterMenu from "../../ui/FilterMenu.jsx";
+import Filters from "../../ui/desk/Filters.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { initials, nameWithNickname } from "../../lib/format.js";
 import { supabase } from "../../lib/supabase.js";
@@ -123,18 +124,22 @@ export function useAthleteFilters({ athletes, groups = [], onGroups }) {
   return { query, setQuery, q, filter, pickFilter, sort, pickSort, module, pickModule, group: inGroup ? group : "all", pickGroup, tabs, visible, narrowed, reset };
 }
 
+// Linguette dell'elenco da computer: solo quelle che si guardano ogni giorno. Gli altri stati stanno nei filtri.
+export const DAILY_TABS = ["all", "unread", "waiting"];
+
 // I menu «Segui» e «Gruppo». La scelta vuota porta il nome del menu, così si capisce cosa filtra.
-export function AthleteFilterMenus({ f, athletes, groups, onGroups }) {
+// states: anche lo stato dell'atleta (in avvio, in pausa, archiviati), per chi non lo mostra tra le linguette.
+export function AthleteFilterMenus({ f, athletes, groups, onGroups, states = false }) {
   return (
-    <>
-      <FilterMenu label="Cosa segui" icon={Layers} value={f.module === "all" ? "" : f.module} anyLabel="Tutto" onChange={v => f.pickModule(v || "all")}
-        options={Object.entries(MODULES).filter(([k]) => k !== "all").map(([k, x]) => ({ value: k, label: x.label, count: (athletes || []).filter(x.test).length }))} />
-      {(groups.length > 0 || onGroups) && (
-        <FilterMenu label="Gruppo" icon={UsersRound} value={f.group === "all" ? "" : f.group} anyLabel="Tutti i gruppi" onChange={v => f.pickGroup(v || "all")}
-          options={[...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length })),
-            ...(onGroups ? [...(groups.length ? ["-"] : []), { value: "manage", label: groups.length ? "Modifica i gruppi…" : "Crea un gruppo…" }] : [])]} />
-      )}
-    </>
+    <Filters onReset={f.reset} items={[
+      states && { label: "Stato", icon: CirclePause, value: DAILY_TABS.includes(f.filter) ? "" : f.filter, anyLabel: "Tutti quelli attivi", onChange: v => f.pickFilter(v || "all"),
+        options: f.tabs.filter(t => !DAILY_TABS.includes(t.key)).map(t => ({ value: t.key, label: t.label, count: t.count })) },
+      { label: "Cosa segui", icon: Layers, value: f.module === "all" ? "" : f.module, anyLabel: "Tutto", onChange: v => f.pickModule(v || "all"),
+        options: Object.entries(MODULES).filter(([k]) => k !== "all").map(([k, x]) => ({ value: k, label: x.label, count: (athletes || []).filter(x.test).length })) },
+      (groups.length > 0 || onGroups) && { label: "Gruppo", icon: UsersRound, value: f.group === "all" ? "" : f.group, anyLabel: "Tutti i gruppi", onChange: v => f.pickGroup(v || "all"),
+        options: [...groups.map(g => ({ value: g.id, label: g.name, count: g.links.length })),
+          ...(onGroups ? [...(groups.length ? ["-"] : []), { value: "manage", label: groups.length ? "Modifica i gruppi…" : "Crea un gruppo…", action: true }] : [])] },
+    ]} />
   );
 }
 

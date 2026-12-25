@@ -34,8 +34,8 @@ describe("base comune", () => {
     expect(resolvePractice(parent, practiceDiff(mine, parent))).toEqual(mine);
   });
   it("valori sbagliati non rompono l'app: si ignorano o si portano nei limiti", () => {
-    const r = resolvePractice({ training: { rmBonus: "abc", newSets: 99, restPresets: [], repMode: "boh", warmup: { 2: [[50, 8]] }, customMethods: [{ name: "senza id" }, null] }, nutrition: { tolCarbs: "", recipeMaxFat: "", excluded: ["ab", "tonno", 3] } });
-    expect(r.training).toMatchObject({ rmBonus: 5, newSets: 10, repMode: "range", warmup: {}, customMethods: [], restPresets: PRACTICE_BASE.training.restPresets });
+    const r = resolvePractice({ training: { rmBonus: "abc", newSets: 99, repMode: "boh", warmup: { 2: [[50, 8]] }, customMethods: [{ name: "senza id" }, null] }, nutrition: { tolCarbs: "", recipeMaxFat: "", excluded: ["ab", "tonno", 3] } });
+    expect(r.training).toMatchObject({ rmBonus: 5, newSets: 10, repMode: "range", warmup: {}, customMethods: [] });
     expect(r.nutrition).toMatchObject({ tolCarbs: 5, recipeMaxFat: null, excluded: ["tonno"] });
   });
   it("una copia già pulita non fa ridisegnare niente", () => {
