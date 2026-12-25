@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Check, ChevronDown, ChevronRight, History, RotateCcw, Shuffle, SlidersHorizontal, Sparkles } from "lucide-react";
 import Menu from "../../ui/Menu.jsx";
 import { formatQty } from "../../lib/fiber/planDay.js";
@@ -8,6 +8,7 @@ import { activeDays, habitPicks, moveOne, slotChoice, splitPlan, varietySplit } 
 import { avoidSummary, optionAvoided } from "../../lib/kitchen/avoid.js";
 import { weeklyMenu } from "../../lib/kitchen/weeklyMenu.js";
 import NumberField from "../../ui/NumberField.jsx";
+import "../../styles/ritocchi-2512.css";
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
 const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
@@ -15,7 +16,7 @@ const optionQty = o => o.components.map(formatQty).filter(Boolean).join(" + ");
 // Scelta dei pasti per meal prep e spesa: prima quali pasti (chip), poi per ognuno i giorni e, aprendolo,
 // l'alimento di ogni riga dal menu a tendina con la quantità. La proposta è quello che l'atleta mangia di solito
 // (diario); dal menu: meno alimenti (spesa corta), più varietà (alternative a rotazione), oppure si riparte dal piano.
-export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null, habits = null, title = "Quali pasti", note = null }) {
+export default function MealPicker({ content, start, days, slots, selection, onChange, avoid = null, habits = null, title = "Quali pasti", note = null, compact = false }) {
   const [open, setOpen] = useState(null);
   const [allOpen, setAllOpen] = useState(null); // riga di cui mostrare anche le alternative non usate
   const set = (key, patch) => onChange({ ...selection, [key]: { ...selection[key], ...patch } });
@@ -72,6 +73,10 @@ export default function MealPicker({ content, start, days, slots, selection, onC
     set(s.key, { count: active.size, off: s.days.filter(d => !active.has(d)) });
   };
   const chosen = meals.filter(m => countOf(m) > 0);
+  // Nella spesa (compact) giorni e alimenti stanno chiusi: la proposta va quasi sempre bene. Se però una riga non ha
+  // alternative compatibili con quello che eviti, si apre da sola: non deve passare inosservata.
+  const blocked = compact && slots.some(s => (selection[s.key]?.count || 0) > 0 && s.meal.groups.some(g => slotChoice(g, selection[s.key], avoid).blocked));
+  const Wrap = compact && chosen.length ? "details" : Fragment;
 
   return (
     <div className="mp">
@@ -101,6 +106,8 @@ export default function MealPicker({ content, start, days, slots, selection, onC
         })}
       </div>
       {chosen.length === 0 && <p className="mp-empty">Tocca i pasti che vuoi preparare.</p>}
+      <Wrap {...(Wrap === "details" && { className: "mp-more-box", open: blocked || undefined })}>
+      {Wrap === "details" && <summary><span>Giorni e alimenti<small>Proposti dal tuo piano, cambiali se vuoi</small></span><ChevronDown size={18} strokeWidth={2} aria-hidden="true" /></summary>}
       {chosen.map(m => (
         <section key={m.id} aria-label={m.name}>
           <div className="mp-meal-head"><h4>{m.name}</h4><span className="num">{countOf(m)} {countOf(m) === 1 ? "porzione" : "porzioni"}</span></div>
@@ -205,6 +212,7 @@ export default function MealPicker({ content, start, days, slots, selection, onC
           </div>
         </section>
       ))}
+      </Wrap>
     </div>
   );
 }

@@ -10,7 +10,9 @@ import useOnline from "../../ui/useOnline.js";
 import FoodRow from "./FoodRow.jsx";
 import BarcodeScanner from "./BarcodeScanner.jsx";
 import FoodHint from "./FoodHint.jsx";
+import { planSlots } from "../../lib/whereToUse.js";
 import "../../styles/contenuti-1212.css";
+import "../../styles/ritocchi-2512.css";
 
 // Ultimi alimenti scelti su questo telefono: compaiono a ricerca vuota e salgono nei risultati.
 const RECENT_KEY = "vav-alimenti-recenti";
@@ -161,6 +163,8 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
   const recentFoods = useMemo(() => (local.ready ? recent.map(id => catalog.get(id)).filter(Boolean).slice(0, 8) : []), [recent, local.ready, local.count]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = q.trim();
   const showHints = hints && plan?.content;
+  // A ricerca vuota l'atleta parte dagli alimenti del suo piano, senza dover scrivere.
+  const planNames = useMemo(() => (showHints ? [...new Set(planSlots(plan.content).filter(s => !s.free).map(s => s.component.name))].slice(0, 12) : []), [showHints, plan]);
   const row = (f, i) => (
     <FoodRow key={f.id} food={f} active={f.id === selectedId} onClick={onPick ? () => pick(f) : undefined}
       extra={showHints && i < 10 ? <FoodHint food={f} content={plan.content} /> : null} />
@@ -203,6 +207,13 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
         <div className="stack" style={{ gap: "0.25rem" }}>
           <span className="eyebrow">Usati di recente</span>
           <ul className="lines">{recentFoods.map(row)}</ul>
+        </div>
+      )}
+
+      {text.length < 2 && !scanning && planNames.length > 0 && (
+        <div className="food-from-plan" role="group" aria-label="Alimenti del tuo piano">
+          <span className="eyebrow">Dal tuo piano</span>
+          <div>{planNames.map(n => <button key={n} type="button" className="food-chip" onClick={() => setQ(n)}>{n}</button>)}</div>
         </div>
       )}
 
