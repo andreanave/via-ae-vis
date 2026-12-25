@@ -10,9 +10,11 @@
 // Privacy: al fornitore vanno solo il testo del pasto e le foto, mai nome, e-mail, id, peso o piano.
 // Nei log niente testo, foto, risposte del modello o chiavi: solo esiti e codici. Le foto non si salvano.
 // Permessi e limiti li decide il database (ai_meal_begin): il modello non tocca mai il database.
-import { rpc } from "../_shared/rpc.ts";
+import { rows, rpc } from "../_shared/rpc.ts";
 import { LIMITS, applyRefine, buildMessages, buildRefineMessages, checkImage, cleanItems, mockEstimate, validateEstimate } from "../_shared/mealAi.js";
 import { aiFromEnv } from "../_shared/aiProviders.js";
+import { estimateWith } from "../_shared/mealRun.js";
+import { isHardMeal, roomForAdvanced } from "../_shared/aiQuota.js";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
 const MAX_IMAGES = 3;
@@ -35,6 +37,9 @@ async function userId(req: Request): Promise<string | null> {
   const u = await res.json().catch(() => null);
   return typeof u?.id === "string" ? u.id : null;
 }
+
+// Consumi di oggi (giorno UTC, come la quota di Cloudflare): solo conteggi, per capire se resta spazio per il modello avanzato.
+const usedToday = () => rows(`ai_usage?select=provider,tokens_in,tokens_out&created_at=gte.${new Date().toISOString().slice(0, 10)}T00:00:00Z&limit=2000`).catch(() => null);
 
 const provider = () => aiFromEnv((k: string) => Deno.env.get(k), mockEstimate);
 
@@ -73,12 +78,18 @@ Deno.serve(async req => {
   }
 
   const started = Date.now();
-  let status = "error", tokensIn = 0, tokensOut = 0;
+  let status = "error", tokensIn = 0, tokensOut = 0, model = ai.model;
   try {
-    const out = await ai.complete({ messages: before ? buildRefineMessages({ text, items: before, answers }) : buildMessages({ text, images, answers }), maxTokens: 2200, timeoutMs: 70000, request: { text, images, answers } });
-    tokensIn = out.tokensIn ?? 0; tokensOut = out.tokensOut ?? 0;
-    // Risposte simulate: il collaudo rifà l'elenco intero, quello vero corregge l'elenco di prima.
-    const estimate = before && ai.name !== "mock" ? applyRefine(before, out.text) : validateEstimate(out.text, { photos: images.length, text, answers });
+    // Pasto difficile e quota ancora ampia: modello avanzato, con il leggero di riserva. Il ritocco dopo le risposte resta al leggero.
+    const better = !before && ai.advanced && isHardMeal({ text, photos: images.length }) && roomForAdvanced(await usedToday()) ? ai.advanced : null;
+    const run = await estimateWith({ light: ai, advanced: better,
+      messages: before ? buildRefineMessages({ text, items: before, answers }) : buildMessages({ text, images, answers }),
+      request: { text, images, answers },
+      // Risposte simulate: il collaudo rifà l'elenco intero, quello vero corregge l'elenco di prima.
+      read: (raw: string) => (before && ai.name !== "mock" ? applyRefine(before, raw) : validateEstimate(raw, { photos: images.length, text, answers })) });
+    if (run.fallback) console.error("estimate-meal advanced", run.fallback);
+    const { out, estimate } = run;
+    model = run.model; tokensIn = run.tokensIn; tokensOut = run.tokensOut;
     if ("error" in estimate) {
       status = "invalid";
       // Solo codici: perché la risposta non va (troncata o no) e quanto era lunga, mai il testo.
@@ -93,7 +104,7 @@ Deno.serve(async req => {
     status = "error";
     return fail(code === 429 ? 429 : 502, code === 429 ? "provider_quota" : "provider");
   } finally {
-    await rpc("ai_meal_finish", { p_id: slot.id, p_status: status, p_provider: `${ai.name}:${ai.model}`.slice(0, 40), p_tokens_in: tokensIn, p_tokens_out: tokensOut, p_ms: Date.now() - started })
+    await rpc("ai_meal_finish", { p_id: slot.id, p_status: status, p_provider: `${ai.name}:${model}`.slice(0, 40), p_tokens_in: tokensIn, p_tokens_out: tokensOut, p_ms: Date.now() - started })
       .catch(e => console.error("estimate-meal finish", (e as Error).message));
   }
 });
