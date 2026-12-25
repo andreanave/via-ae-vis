@@ -89,6 +89,29 @@ export const similarExercises = (list, name, excludeId = null) => (normalize(nam
   .filter(ex => ex.id !== excludeId && similarity(ex.name, name) >= 0.75)
   .sort((a, b) => similarity(b.name, name) - similarity(a.name, name)));
 
+// Esercizi che potrebbero essere lo stesso scritto in modo diverso («Panca piana» e «Panca piana con manubri»): più larga di
+// similarExercises, serve solo a chiedere. Due parole in comune, oppure un nome tutto contenuto nell'altro.
+export function maybeSame(list, name) {
+  const A = stems(name);
+  if (!A.size) return [];
+  return list.map(ex => {
+    const B = stems(ex.name);
+    const common = [...A].filter(w => B.has(w)).length;
+    const score = common / Math.max(A.size, B.size, 1);
+    return { ex, score, ask: common > 0 && (common === Math.min(A.size, B.size) || score >= 0.6 || (common >= 2 && score >= 0.5)) };
+  }).filter(x => x.ask).sort((a, b) => b.score - a.score).slice(0, 3).map(x => x.ex);
+}
+
+// Gruppo muscolare proposto per un nome nuovo: quello dell'esercizio più vicino, se è abbastanza vicino. In dubbio niente.
+export function guessGroup(name, list) {
+  let best = null, top = 0;
+  for (const ex of list) {
+    const s = ex.muscle_group ? similarity(ex.name, name) : 0;
+    if (s > top) { top = s; best = ex.muscle_group; }
+  }
+  return top >= 0.6 ? best : "";
+}
+
 // Coppie di doppioni nel catalogo, per l'avviso in cima.
 export function duplicatePairs(list) {
   const pairs = [];

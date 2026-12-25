@@ -120,6 +120,9 @@ Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 
 consenso dell'atleta (`ai_consents`). «Chiedi ai dati» manda solo la domanda con sigle al posto dei nomi: i numeri li calcola l'app.
 Dal 22/12 anche l'atleta ha «Chiedi» (`/chiedi`): l'IA capisce la domanda (`_shared/askMe.js`), l'app risponde con piano, catalogo e
 registro (`src/lib/askMe.js`); consigli e pareri vanno al coach. La trascrizione dei vocali è stata tolta (Nave: non serve in chat).
+«Chiedi» usa la stessa cornice della chat (`conversazioni.css`), sia per l'atleta sia per il coach (Nave 24/12). «Giorni da» guarda tutto lo
+storico: «Mai» vuol dire che non c'è nessun check-in. Scheda da foto: gli esercizi che mancano si aggiungono alla libreria di chi è
+collegato solo se scelti, e con un nome simile già presente si chiede se è lo stesso (`src/lib/programImport.js`).
 Cosa può uscire dall'app è scritto nella regola 5 di CLAUDE.md. Ragionamento del modello spento,
 altrimenti consuma tutti i token della risposta. Prima di usarla con atleti veri: fornitore a pagamento e accordo sui dati.
 

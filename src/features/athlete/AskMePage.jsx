@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, MessageCircle } from "lucide-react";
+import { ArrowLeftRight, ChartNoAxesColumn, ChevronRight, Dumbbell, ListChecks, MessageCircle, Scale, Utensils } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { aiReadReason, callAi } from "../../lib/aiRead.js";
 import { answer, explain, loadFor } from "../../lib/askData.js";
-import { answerExercise, answerMeal, answerSupplements, answerTodo, answerTotals, answerTraining, dayFor, findInPlan, foodRows, inPlanRows, nameMatches, ownRows, planAlternatives } from "../../lib/askMe.js";
+import { answerExercise, answerMeal, answerSupplements, answerTodo, answerTotals, answerTraining, dayFor, findInPlan, foodRows, inPlanRows, nameMatches, ownRows, planAlternatives, titled } from "../../lib/askMe.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { loadAlternatives } from "../../lib/foodAlternatives.js";
 import { searchFoods } from "../../lib/foodApi.js";
@@ -18,18 +18,18 @@ import { MACRO_LABEL, noSwap } from "../../lib/substitution.js";
 import { foodLabel, suggestSwaps, swapOption } from "../../lib/swapOptions.js";
 import { readDraft, writeDraft } from "../../lib/useDraft.js";
 import { ASK_PAGES } from "../../../supabase/functions/_shared/askMe.js";
-import AskChat, { DataTable } from "../ask/AskChat.jsx";
+import AskChat, { AnswerHead, DataTable } from "../ask/AskChat.jsx";
 import { loadMealLogs } from "../nutrition/mealLogApi.js";
 import { loadOverrides } from "../training/trainingApi.js";
 import { useAthleteDay } from "./useAthleteDay.js";
 
 const EXAMPLES = [
-  { q: "Cosa mangio a cena?", module: "nutrition" },
-  { q: "Con cosa posso sostituire la pasta?", module: "nutrition" },
-  { q: "Quante proteine mi mancano oggi?", module: "nutrition" },
-  { q: "Che allenamento ho domani?", module: "training" },
-  { q: "Confronta peso e sonno di questa settimana con la scorsa" },
-  { q: "Cosa mi manca da fare oggi?" },
+  { q: "Cosa mangio a cena?", icon: Utensils, module: "nutrition" },
+  { q: "Con cosa posso sostituire la pasta?", icon: ArrowLeftRight, module: "nutrition" },
+  { q: "Quante proteine mi mancano oggi?", icon: ChartNoAxesColumn, module: "nutrition" },
+  { q: "Che allenamento ho domani?", icon: Dumbbell, module: "training" },
+  { q: "Confronta peso e sonno con la settimana scorsa", icon: Scale },
+  { q: "Cosa mi manca da fare oggi?", icon: ListChecks },
 ];
 const PATHS = { oggi: "/", report: "/report", andamento: "/andamento", dashboard: "/dashboard", allenamento: "/allenamento", sedute: "/allenamento/storico",
   esercizi: "/allenamento/storico?vista=esercizi", dieta: "/alimentazione", spesa: "/cucina", ricette: "/cucina/ricette", alimenti: "/catalogo", chat: "/messaggi", orari: "/orari", giorni: "/allenamento/giorni" };
@@ -54,25 +54,28 @@ async function answerSwap(q, ctx, { athleteId, agreedOnly }) {
   const how = `Al posto di ${component.name}${grams ? ` ${grams} g` : ""} · ${meal.name}`;
   const links = [{ to: `/alimentazione/pasto/${encodeURIComponent(meal.key)}`, label: `Apri ${meal.name.toLowerCase()}` }];
   if (noSwap(component.name)) return { how, text: "È un condimento: non serve sostituirlo.", links };
-  const own = planAlternatives(hit);
+  const own = planAlternatives(hit), ownTitled = titled("Nel tuo piano", own);
   const agreed = agreedOnly && title !== "Frutta";
   const ref = grams ? await reference(component.name) : null;
   const slot = { grams, groupTitle: title, name: component.name, mealName: meal.name };
   const linked = ref ? (await loadAlternatives(athleteId, component.name).catch(() => [])).filter(r => !agreed || r.createdBy !== athleteId)
     .map(r => swapOption(ref, r.food, slot)).filter(o => o.food) : [];
   if (q.wanted) {
-    if (!ref) return { how, text: "Per questo alimento non riesco a calcolare la quantità: scegli l'alternativa dal pasto.", rows: own, links };
+    if (!ref) return { how, text: "Per questo alimento non riesco a calcolare la quantità: scegli l'alternativa dal pasto.", rows: ownTitled, links };
     const food = await bestFood(q.wanted);
-    if (!food) return { how, text: `Non trovo «${q.wanted}» nel catalogo.`, rows: own, links: [{ to: "/catalogo", label: "Cerca negli alimenti" }], coach: true };
+    if (!food) return { how, text: `Non trovo «${q.wanted}» nel catalogo.`, rows: ownTitled, links: [{ to: "/catalogo", label: "Cerca negli alimenti" }], coach: true };
     const known = linked.find(o => o.food.id === food.id);
-    if (agreed && !known) return { how, text: `${foodLabel(food)}: il tuo coach vuole concordare le alternative prima.`, rows: own, links, coach: true };
+    if (agreed && !known) return { how, text: `${foodLabel(food)}: il tuo coach vuole concordare le alternative prima.`, rows: ownTitled, links, coach: true };
     const o = known || swapOption(ref, food, slot);
-    if (!o.food) return { how, text: `${foodLabel(food)} non può prendere il posto di ${component.name}: non porta gli stessi nutrienti.`, rows: own, links, coach: true };
-    if (!known && !o.judge.ok) return { how, text: `${foodLabel(food)} qui non va bene. ${o.judge.reason}`, rows: own, links, coach: true };
+    if (!o.food) return { how, text: `${foodLabel(food)} non può prendere il posto di ${component.name}: non porta gli stessi nutrienti.`, rows: ownTitled, links, coach: true };
+    if (!known && !o.judge.ok) return { how, text: `${foodLabel(food)} qui non va bene. ${o.judge.reason}`, rows: ownTitled, links, coach: true };
     return { how, text: "Sì, con questa quantità.", rows: [optionRow(o)], links };
   }
   const suggested = ref && !agreed ? (await suggestSwaps(ref, slot)).filter(o => !linked.some(l => l.food.id === o.food.id)) : [];
-  const rows = [...own, ...linked.map(o => ({ ...optionRow(o), sub: ["Tua alternativa", optionRow(o).sub].join(" · ") })), ...suggested.filter(o => !own.some(x => nameMatches(x.label, o.food.name))).map(optionRow)].slice(0, 8);
+  // Al massimo otto proposte in tutto, divise per provenienza: prima il piano, poi le proprie, poi quelle calcolate.
+  const mine = linked.map(optionRow).slice(0, Math.max(0, 8 - own.length));
+  const others = suggested.filter(o => !own.some(x => nameMatches(x.label, o.food.name))).map(optionRow).slice(0, Math.max(0, 8 - own.length - mine.length));
+  const rows = [...ownTitled, ...titled("Le tue alternative", mine), ...titled("Altre possibilità", others)];
   return rows.length ? { how, rows, links } : { how, text: agreed ? "Il coach non ha messo alternative per questo alimento." : "Non trovo alternative adatte.", links, coach: true };
 }
 
@@ -83,7 +86,7 @@ async function answerFood(q, ctx) {
   if (!food && !plan.length) return { how: q.food, text: "Non lo trovo né nel catalogo né nel tuo piano.", links };
   const grams = q.grams || 100;
   return { how: food ? `${foodLabel(food)}, ${grams} g · ${sourceLabel(food.source)}` : q.food,
-    rows: [...(food ? foodRows(food, grams) : []), ...(plan.length ? [{ label: "Nel tuo piano", head: true }, ...plan] : [])],
+    rows: [...(food ? foodRows(food, grams) : []), ...titled("Nel tuo piano", plan)],
     text: plan.length || !ctx.plan ? "" : "Nel tuo piano non c'è.", links };
 }
 
@@ -93,21 +96,21 @@ const openPage = q => ({ how: "", links: [{ to: PATHS[q.page], label: `Apri ${AS
 function Reply({ turn, onCoach }) {
   return (
     <>
-      {turn.how && <p className="ask-how">{turn.how}</p>}
+      <AnswerHead how={turn.how} />
       {turn.text && <p>{turn.text}</p>}
       {turn.result && <DataTable query={turn.query} result={turn.result} />}
       {turn.rows?.length > 0 && (
         <ul className="ask-rows">
           {turn.rows.map((r, i) => {
-            const body = <><span className="ask-row-text"><span>{r.label}</span>{r.sub && <small className="muted">{r.sub}</small>}</span>{r.value && <span className="num ask-row-value">{r.value}</span>}</>;
-            return <li key={i} className={r.head ? "head" : r.total ? "total" : undefined}>{r.to ? <Link to={r.to}>{body}<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></Link> : <div>{body}</div>}</li>;
+            const body = <><span className="ask-row-text"><span>{r.label}</span>{r.sub && <small>{r.sub}</small>}{r.share !== undefined && <span className="ask-bar" aria-hidden="true"><span style={{ width: `${Math.min(1, r.share) * 100}%` }} /></span>}</span>{r.value && <span className="num ask-row-value">{r.value}</span>}</>;
+            return <li key={i} className={[r.head && "head", r.total && "total"].filter(Boolean).join(" ") || undefined}>{r.to ? <Link to={r.to}>{body}<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></Link> : <div>{body}</div>}</li>;
           })}
         </ul>
       )}
       {(turn.links?.length > 0 || turn.coach) && (
         <div className="ask-links">
           {turn.coach && onCoach && <button type="button" className="btn" onClick={() => onCoach(turn.q)}><MessageCircle size={18} strokeWidth={1.75} aria-hidden="true" />Chiedi al coach</button>}
-          {turn.links?.map(l => <Link key={l.to} to={l.to} className="btn secondary">{l.label}</Link>)}
+          {turn.links?.map(l => <Link key={l.to} to={l.to} className="ask-link">{l.label}<ChevronRight size={18} strokeWidth={2} aria-hidden="true" /></Link>)}
         </div>
       )}
     </>
@@ -184,12 +187,12 @@ export default function AskMePage() {
     navigate(links.length > 1 ? "/messaggi" : `/messaggi/${link.id}`);
   };
 
-  const examples = EXAMPLES.filter(e => !e.module || a.modules?.has(e.module)).map(e => e.q);
+  const examples = EXAMPLES.filter(e => !e.module || a.modules?.has(e.module));
   return (
-    <AskChat band={{ back: { to: "/", label: "Indietro", fromAnywhere: true }, eyebrow: "Con l'IA", title: "Chiedi", sub: "Dieta, alimenti, allenamenti e i tuoi dati, con parole tue." }}
-      examples={examples} hint="L'IA riceve solo la domanda che scrivi. La risposta la prepara l'app con il tuo piano e i tuoi dati, che non escono da qui."
+    <AskChat title="Chiedi" sub="Dieta, allenamenti e i tuoi dati" intro="Cosa vuoi sapere?"
+      examples={examples} hint="L'IA legge solo la domanda. La risposta la prepara l'app: piano e dati restano qui."
       offText="Le domande non sono attive per il tuo account." ready={!loading} reply={reply}
-      placeholder="Cosa vuoi sapere?" next="Continua, ad esempio: e domani?">
+      placeholder="Scrivi una domanda" next="Continua: e domani?">
       {t => <Reply turn={t} onCoach={actor.assisting ? null : toCoach} />}
     </AskChat>
   );

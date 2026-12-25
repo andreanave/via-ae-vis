@@ -138,6 +138,14 @@ export async function loadCatalog(ownerId) {
   return data || [];
 }
 
+/** Aggiunge più esercizi alla libreria in una volta sola: o entrano tutti o nessuno. */
+export async function addExercises(rows) {
+  if (!rows.length) return [];
+  const { data, error } = await supabase.from("exercises").insert(rows).select("*");
+  if (error) throw error;
+  return data || [];
+}
+
 // Elimina una seduta registrata con le sue serie (Nave 10/12): l'atleta le sue, il coach dell'allenamento quelle
 // dei suoi atleti. Esce anche dalla coda e dalla copia del registro su questo telefono; se un altro telefono la
 // reinvia, il server la ignora (migrazione 20261210000100).
