@@ -36,6 +36,11 @@
 .offplan-q { display: grid; gap: 0.4rem; font-size: 0.92rem; }
 .offplan-q .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .offplan-q .chip { min-height: 44px; }
+/* Foto: cosa è mio e quanto pesa */
+.offplan-mine { display: flex; align-items: center; gap: 0.75rem; min-height: 60px; }
+.offplan-mine label { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 auto; min-width: 0; min-height: 48px; cursor: pointer; }
+.offplan-mine .meal-food { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.offplan-mine-hint { display: block; margin-top: 0.5rem; }
 
 .offplan-item { display: grid; align-items: center; gap: 0.5rem; }
 .offplan-item .meal-food { min-width: 0; display: grid; gap: 2px; }

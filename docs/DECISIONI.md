@@ -128,6 +128,8 @@ consenso dell'atleta (`ai_consents`). «Chiedi ai dati» manda solo la domanda c
 Due modelli gratuiti (Nave 25/12, niente IA a pagamento): leggero per tutto, avanzato per le foto dei pasti ([ia-fornitori.md](ia-fornitori.md)).
 Stima del pasto (Nave 25/12): prima le domande, tutte insieme, poi i valori una volta sola. Al massimo due chiamate: la prima analisi e, solo se
 l'atleta risponde, un ritocco degli alimenti interessati (`applyRefine` in `_shared/mealAi.js`), senza rimandare le foto.
+Foto con più cose (Nave 25/12): l'IA separa il piatto davanti (`main`) da ciò che è vicino (`nearby`); l'atleta spunta cosa è suo e conferma
+il peso prima dei valori. Ciò che è vicino parte non scelto: un bicchiere di vino in tavola può essere di altri.
 
 Dal 22/12 anche l'atleta ha «Chiedi» (`/chiedi`): l'IA capisce la domanda (`_shared/askMe.js`), l'app risponde con piano, catalogo e
 registro (`src/lib/askMe.js`); consigli e pareri vanno al coach. La trascrizione dei vocali è stata tolta (Nave: non serve in chat).

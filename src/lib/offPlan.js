@@ -74,6 +74,15 @@ export function localParse(text) {
   return out;
 }
 
+// ── Cosa è mio nella foto (Nave 25/12) ──────────────────────────────────────────────────────────────
+// Dalla prima analisi all'elenco da confermare: ciò che sta nel piatto davanti è già scelto, il resto della tavola no.
+export const toChoices = items => items.map(i => ({ ...i, mine: !i.nearby, seen: i.grams }));
+// Solo gli alimenti scelti; un peso corretto dall'atleta vale come detto da lui.
+export const chosenItems = choices => choices.filter(i => i.mine && i.grams > 0).map(({ mine, seen, nearby, ...i }) =>
+  (i.grams === seen ? i : { ...i, quantity_label: `${i.grams} g`, quantity_source: "stated", confidence: i.per100 ? "medium" : i.confidence }));
+// Le domande su un alimento non scelto non servono più.
+export const openQuestions = (questions, choices) => questions.filter(q => !q.about || choices.some(i => i.mine && i.name === q.about));
+
 // ── Valori dal catalogo, altrimenti dall'IA ─────────────────────────────────────────────────────────
 // Gli altri valori dell'etichetta (zuccheri, saturi, fibre, sale) si tengono quando ci sono (Nave 21/12).
 export const EXTRA_VALUES = [["sugars_g", "zuccheri", "sugars"], ["sat_fat_g", "saturi", "satFat"], ["fiber_g", "fibre", "fiber"], ["salt_g", "sale", "salt"]];
