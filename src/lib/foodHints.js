@@ -29,7 +29,7 @@ const samePlanFood = (name, r) => {
 };
 
 export function summarize(rows, role, name = "") {
-  const fit = rows.filter(r => !r.free).map(r => (name && samePlanFood(name, r) ? { ...r, same: true } : r));
+  const fit = rows.filter(r => !r.free).map(r => (r.same || (name && samePlanFood(name, r)) ? { ...r, same: true } : r));
   const ok = fit.filter(r => r.level === "ok");
   return {
     role,
