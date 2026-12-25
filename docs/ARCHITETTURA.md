@@ -2,11 +2,11 @@
 
 ## In breve
 
-React 19 + Vite 7, PWA statica pubblicata su GitHub Pages. Tutto il resto è Supabase: accesso, Postgres 17 con
+React 19 + Vite 7, PWA statica pubblicata su Cloudflare Pages. Tutto il resto è Supabase: accesso, Postgres 17 con
 Row Level Security (RLS), file privati, tempo reale, edge functions e lavori programmati. Non c'è un nostro server.
 
 ```text
-Telefono / PC ── GitHub Pages (file statici)
+Telefono / PC ── Cloudflare Pages (file statici)
       │
       ├── Supabase Auth, PostgREST (RLS), Storage, Realtime
       └── Edge functions ── Telegram, Google Calendar, Web Push, Cloudflare AI, siti di ricette

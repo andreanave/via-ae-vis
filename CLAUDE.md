@@ -15,9 +15,9 @@ un servizio esterno o una decisione aggiorna quei documenti nella stessa pull re
 
 ## Stack e comandi
 
-- React 19 + Vite 7, PWA con `vite-plugin-pwa`, `HashRouter` (GitHub Pages non gestisce le rotte).
+- React 19 + Vite 7, PWA con `vite-plugin-pwa`, `HashRouter` (scelto con GitHub Pages, che non gestiva le rotte; i link già in giro lo usano).
 - Supabase: accesso, Postgres con Row Level Security, storage privato, realtime, edge functions.
-- Pubblicazione: GitHub Pages a ogni push su `main` (`.github/workflows/deploy.yml`).
+- Pubblicazione: Cloudflare Pages (`coaching.navelab.it` e indirizzi degli studi) a ogni push su `main` (`.github/workflows/deploy.yml`).
 - Migrazioni: `supabase/migrations/`, applicate da `.github/workflows/database.yml` quando cambiano su `main`.
 
 ```bash

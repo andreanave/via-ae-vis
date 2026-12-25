@@ -2,9 +2,9 @@ name: Copia di sicurezza
 
 # Ogni 6 ore salva database e file dello storage, cifrati, su Cloudflare R2. La domenica (e a mano) prova anche il ripristino
 # completo in un Supabase temporaneo dentro la Action. Istruzioni, segreti e ripristino vero: docs/COPIE.md.
-# Segreti dell'ambiente "produzione": oltre a quelli di database.yml, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+# Segreti della repository: oltre a quelli di database.yml, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 # e BACKUP_PASSWORD. Finché mancano tutti e quattro la Action avvisa e non fa niente.
-# I registri sono pubblici: niente artifact e niente messaggi che possano contenere dati.
+# I registri li può leggere chi vede la repository: niente artifact e niente messaggi che possano contenere dati.
 on:
   schedule:
     - cron: "17 7,13,19 * * *"
@@ -27,7 +27,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: produzione
     outputs:
       pronto: ${{ steps.segreti.outputs.pronto }}
     env:
@@ -88,7 +87,6 @@ jobs:
     if: needs.copia.outputs.pronto && (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 1 * * 0')
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: produzione
     env:
       S3_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

@@ -163,6 +163,8 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
   che l'ha chiesto, e su iPhone l'app installata e Safari sono separati; inoltre gli antivirus della posta lo aprono e lo consumano.
 - Niente password in chiaro per e-mail: si manda un link per sceglierla. La password provvisoria resta solo nella Gestione, da dare a voce.
 
+- Repository privata restando su GitHub gratuito (Nave 25/12): segreti della repository al posto dell'ambiente, niente protezioni dei rami, minuti delle Action contati.
+
 ## Traguardo e cosa manca
 
 Obiettivo approvato il 21/12/2026: App Store e Play Store a metà gennaio 2027 con circa 20 atleti veri.
@@ -173,7 +175,7 @@ Google, account personale nuovo: test chiuso con 12 persone per 14 giorni. Apple
 
 **Prima degli atleti veri**: Supabase Pro (niente pausa, backup giornalieri), SMTP vero (Brevo) con dominio verificato,
 informativa e consenso esplicito per i dati di salute, accordi con i fornitori, accessi rafforzati (dettagli nel pacchetto riservato),
-avviso degli errori, copia dei file dello storage, repository privata (leggere prima MIGRAZIONE.md, sezione B).
+avviso degli errori, copia dei file dello storage.
 
 **Più avanti**: foto (ed eventualmente video degli esercizi) su Cloudflare R2, Apple Watch, Apple Salute e Health Connect.
 

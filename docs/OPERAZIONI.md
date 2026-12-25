@@ -22,21 +22,29 @@ VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=<chiav
 
 | Workflow | Quando | Fa |
 |---|---|---|
-| `ci.yml` | PR verso `main` o `ai/review` | test e build, senza segreti |
-| `deploy.yml` | push su `main` | test, build con `PAGES_BASE=/<nome repository>/`, GitHub Pages; con `CLOUDFLARE_PAGES_PROJECT` anche il dominio su Cloudflare |
+| `ci.yml` | PR verso `main` o `ai/review`, se non cambia solo documenti | test e build, senza segreti |
+| `deploy.yml` | push su `main` | test, build e pubblicazione su Cloudflare Pages |
 | `accesso.yml` | solo a mano | indirizzi ammessi, posta in uscita ed e-mail di Supabase Auth; senza spunte dice solo cosa cambierebbe ([MIGRAZIONE.md](MIGRAZIONE.md), C) |
 | `database.yml` | cambia `supabase/migrations/**` | test, poi `supabase db push` |
 | `functions.yml` | cambia `supabase/functions/**` | pubblica le functions, crea le chiavi VAPID se mancano, collega il bot |
 | `seed.yml` | solo a mano | si ferma se un account è già di una persona vera; altrimenti carica i dati di prova sul progetto scritto nel file (non segue `SUPABASE_PROJECT_REF`) |
 | `solo-documenti.yml` | PR verso `ai/review` | accetta solo documenti |
 
-Tutti tranne CI usano l'ambiente GitHub `produzione`, che accetta solo `main`. Si rilanciano a mano da **Actions › Run workflow**.
+Tutti tranne CI e `solo-documenti.yml` usano i segreti della repository e partono solo da `main`. Si rilanciano a mano da **Actions › Run workflow**.
+
+**Minuti**: con la repository privata sul piano gratuito sono 2.000 al mese, in comune con le altre repository private; ogni lavoro si arrotonda
+al minuto intero. Finiti i minuti si fermano pubblicazioni **e copie di sicurezza** fino al mese dopo. Indicativamente: PR 3-4 minuti a invio,
+pubblicazione 3-4, migrazioni 3, copie circa 370 al mese. Si controllano in GitHub › Settings (account) › Billing and licensing › Usage.
+Per stare larghi: raccogliere le modifiche in poche PR e pubblicarle insieme.
 
 ## Servizi e segreti
 
 Qui ci sono solo i nomi. I valori non vanno mai scritti in repository, chat o documenti.
 
-**GitHub › Settings › Environments › `produzione`**
+**GitHub › Settings › Secrets and variables › Actions › Repository secrets**
+
+Fino al 25/12/2026 stavano nell'ambiente `produzione`, che sul piano gratuito vale solo per le repository pubbliche.
+Senza ambiente li può usare ogni workflow, da qualunque ramo: può scrivere sulla repository solo chi ha bisogno di pubblicare.
 
 | Nome | A cosa serve | Come si rifà |
 |---|---|---|
@@ -53,11 +61,10 @@ Variabili GitHub, non segrete, della repository (non dell'ambiente):
 | Nome | A cosa serve | Se manca |
 |---|---|---|
 | `SUPABASE_PROJECT_REF` | progetto su cui lavorano le Action, dalla PR 250 | quello di origine |
-| `CLOUDFLARE_PAGES_PROJECT` | nome del progetto Pages | niente pubblicazione sul dominio |
+| `CLOUDFLARE_PAGES_PROJECT` | nome del progetto Pages | `deploy.yml` si ferma |
 | `APP_URL` | indirizzo principale nuovo | `accesso.yml` si ferma |
 | `STUDIO_DOMAIN`, `STUDIO_ADDRESSES` | `navelab.it` e gli indirizzi degli studi, separati da virgole | link sull'indirizzo principale |
 | `MAIL_FROM`, `MAIL_NAME` | mittente delle e-mail | `noreply@navelab.it` e «NaveLab» |
-| `MOVED_TO` | sul vecchio indirizzo manda le persone al nuovo | resta l'app |
 
 **Supabase › Edge Functions › Secrets**
 
@@ -80,7 +87,7 @@ per natura: protegge la RLS. Il gettone `x-avvisi` sta nella tabella `service_to
 - Supabase › Authentication › URL Configuration: Site URL = indirizzo dell'app; Redirect URLs = `<indirizzo app>**`.
 - Supabase › Authentication › Email: conferma e-mail, modelli e SMTP. Oggi c'è l'SMTP di prova, circa 2 e-mail l'ora.
 - Google Cloud › client OAuth: redirect `https://<ref>.supabase.co/functions/v1/google`; permesso `calendar.app.created`.
-- GitHub: Pages con sorgente «GitHub Actions»; ruleset su `main` e `ai/review`; ambiente `produzione` limitato a `main`.
+- GitHub: segreti e variabili della repository. Le protezioni dei rami non valgono nelle repository private del piano gratuito: `main` si cambia solo con una PR per regola nostra.
 - Telegram: i gruppi si collegano dall'app (Collegamenti › Collega › Apri Telegram), che aggiunge il bot come amministratore; in alternativa
   `/collega CODICE`. Comandi, descrizione e webhook del bot li imposta `functions.yml`; nome e foto si cambiano solo da @BotFather
   (`/setname`, `/setuserpic`). I testi del bot stanno in `supabase/functions/_shared/telegramText.js`.
@@ -89,7 +96,7 @@ per natura: protegge la RLS. Il gettone `x-avvisi` sta nella tabella `service_to
 
 1. PR in bozza, CI verde, OK del proprietario.
 2. Unire. Se ci sono più PR: prima quelle con migrazioni dal numero più basso.
-3. Controllare le Action: Pages, e se toccati database, functions, seed.
+3. Controllare le Action: «Pubblica l'app», e se toccati database, functions, seed.
 4. Aprire l'app: menu del cerchio, data della versione. Sul telefono: «Cerca aggiornamenti», oppure uscire e rientrare.
 
 Tornare indietro: `git revert` della PR per il codice. Una migrazione applicata non si toglie: si scrive quella che corregge.

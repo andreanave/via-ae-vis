@@ -44,8 +44,7 @@ Repository e servizi non cambiano. Si perdono chat, memoria, documenti e file le
    **GitHub Pages non reindirizza**: l'indirizzo diventa `https://<nuovo owner>.github.io/via-ae-vis/`, quindi va fatta anche la sezione C.
    ([guida](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository))
 2. Non creare più una repository con il vecchio nome nel vecchio account: cancellerebbe i reindirizzamenti.
-3. Ricontrollare a mano: ambiente `produzione` limitato a `main` con i suoi segreti, ruleset su `main` e `ai/review`,
-   Pages con sorgente «GitHub Actions», app GitHub di Claude installata.
+3. Ricontrollare a mano: segreti e variabili della repository, app GitHub di Claude installata; se è pubblica, anche i ruleset.
 4. `git remote set-url origin https://github.com/<nuovo owner>/via-ae-vis.git`
 5. Rilanciare a mano `deploy.yml`, poi `database.yml` (non deve trovare niente da applicare).
 
@@ -58,22 +57,33 @@ git clone --mirror https://github.com/<owner>/via-ae-vis.git && cd via-ae-vis.gi
 git push https://github.com/<nuovo owner>/via-ae-vis.git 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
 ```
 
-Poi vanno ricreati segreti, ambiente, ruleset e Pages come in [OPERAZIONI.md](OPERAZIONI.md#servizi-e-segreti).
+Poi vanno ricreati segreti e variabili come in [OPERAZIONI.md](OPERAZIONI.md#servizi-e-segreti).
 Il primo push su `main` fa partire le Action: caricare i segreti dopo aver deciso se è quello il momento.
 
-### Renderla privata: attenzione
+### Renderla privata
 
-Con GitHub **Free** una repository privata perde quattro cose che il progetto usa:
+Scelta fatta (Nave 25/12/2026): privata restando su GitHub **Free**. Rispetto a una pubblica si perde:
 
-- ambiente `produzione` e i suoi segreti, che vengono ignorati: **database, functions e seed smettono di pubblicare**;
-- protezioni dei rami;
-- GitHub Pages: **l'app va offline**;
-- minuti illimitati delle Action (compresi quelli macOS per le build iPhone).
+- l'ambiente `produzione`: i suoi segreti vengono ignorati, quindi vanno prima ricreati come segreti della repository;
+- la protezione dei rami;
+- GitHub Pages: il vecchio indirizzo `github.io`, con l'avviso di passaggio ai nuovi, si spegne;
+- i minuti illimitati delle Action ([OPERAZIONI.md](OPERAZIONI.md#cosa-parte-da-solo)).
 
-([ambienti](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments))
+L'app su `navelab.it` sta su Cloudflare e non si ferma. ([ambienti](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments),
+[visibilità](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility))
 
-Ordine sicuro: prima sezione C su Cloudflare, poi GitHub Pro (o Team) sull'account, poi il cambio di visibilità.
+Ordine sicuro:
+
+1. Chi usa ancora il vecchio indirizzo apre quello nuovo con la rete, così ciò che è rimasto sul telefono arriva.
+2. Creare gli undici segreti in Settings › Secrets and variables › Actions › **Repository secrets**, con gli stessi nomi
+   ([elenco](OPERAZIONI.md#servizi-e-segreti)). GitHub non fa rileggere quelli vecchi: quelli non conservati si rifanno.
+   `BACKUP_PASSWORD` deve essere **la stessa di prima**, altrimenti le copie e i file già caricati non si aprono con quella nuova.
+3. Unire la PR che toglie `environment: produzione` dai workflow. Lanciare a mano «Copia di sicurezza» e controllare «Pubblica l'app».
+4. Solo con le Action verdi: Settings › General › Danger Zone › Change visibility › Private.
+5. Rilanciare a mano le stesse due Action, poi togliere l'ambiente `produzione` se GitHub lo mostra ancora.
+
 Rendere privata la repository non cancella le copie già fatte da altri: segreti finiti nella storia vanno rifatti.
+Tornando pubblica, GitHub rende di nuovo disponibili ambiente e protezioni di prima.
 
 ## C. Altro indirizzo dell'app (dominio o Cloudflare)
 
@@ -94,14 +104,14 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
    Il tracciamento dei clic non si spegne sul piano gratuito: Brevo riscrive il link del pulsante e lo fa passare da un suo sito. Scegliere
    «Tracciamento anonimo: Sì». L'indirizzo scritto per esteso sotto il pulsante è solo testo e serve se il pulsante non funziona.
 4. GitHub › Settings › Secrets and variables › Actions, **variabili della repository** (non dell'ambiente): `APP_URL=https://coaching.navelab.it`,
-   `CLOUDFLARE_PAGES_PROJECT`, `STUDIO_DOMAIN=navelab.it`, `STUDIO_ADDRESSES=visaevis,nova`. Segreti nell'ambiente `produzione`:
+   `CLOUDFLARE_PAGES_PROJECT`, `STUDIO_DOMAIN=navelab.it`, `STUDIO_ADDRESSES=visaevis,nova`. Segreti della repository:
    `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_TOKEN` (solo permesso Account › Cloudflare Pages › Edit), `SMTP_USER`, `SMTP_PASS`.
    `STUDIO_DOMAIN` va messa solo quando gli indirizzi degli studi si aprono: da quel momento gli inviti li usano.
 5. Copia di sicurezza ([COPIE.md](COPIE.md)) e conteggio dei dati ([OPERAZIONI.md](OPERAZIONI.md#letture-utili-sul-database)), da rifare alla fine.
 
 **Accendere il nuovo senza spegnere il vecchio**
 
-6. Actions › Pubblica su GitHub Pages (`deploy.yml`) › Run workflow: crea il progetto e pubblica anche lì. Poi, in Cloudflare › Workers e Pages ›
+6. Actions › Pubblica l'app (`deploy.yml`) › Run workflow: crea il progetto e pubblica anche lì. Poi, in Cloudflare › Workers e Pages ›
    progetto › Custom domains: `coaching.navelab.it`, `visaevis.navelab.it`, `nova.navelab.it` (il record DNS lo aggiunge il pannello).
 7. Actions › **Configura l'accesso**, prima senza spunte: dice cosa cambierebbe. Poi con «Salva le modifiche»: aggiunge gli indirizzi ammessi
    (non ne toglie), collega la posta e carica le e-mail in italiano (`scripts/email-accesso.mjs`).
@@ -117,7 +127,7 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 9. Account usati da persone vere: link di attivazione uno alla volta ([OPERAZIONI.md](OPERAZIONI.md#utenti)). Stesso account, quindi stesso storico.
    Comincia il proprietario con il suo e controlla i conteggi, poi gli altri.
 10. **Configura l'accesso** con entrambe le spunte: il nuovo indirizzo diventa la Site URL e `APP_URL` delle functions (link di Telegram e Google Calendar).
-11. Variabile `MOVED_TO=https://coaching.navelab.it/` e di nuovo `deploy.yml`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
+11. Fatto il 25/12/2026, quando `deploy.yml` pubblicava anche su GitHub Pages, con la variabile `MOVED_TO=https://coaching.navelab.it/`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
     sul telefono, poi manda ciascuno al suo studio (`moved_address`) o a `coaching`; inviti e link di attivazione vecchi passano da soli.
 12. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
 13. Dopo qualche settimana togliere a mano il vecchio indirizzo dai Redirect URLs di Supabase.
@@ -130,7 +140,7 @@ Controllo: `curl -I https://visaevis.navelab.it/sw.js` deve dire `cache-control:
 **Studio nuovo**: indirizzo in Custom domains su Cloudflare, aggiunto a `STUDIO_ADDRESSES`, «Configura l'accesso», poi Gestione › Studi › «Indirizzo dello studio».
 Ogni indirizzo è un'app installata a sé: cambiarlo obbliga a reinstallarla. Nome e icona dell'app installata sono ancora quelli generali.
 
-Ritorno indietro: variabile `APP_URL` con il vecchio indirizzo completo di cartella (`https://<utente>.github.io/<repository>/`), poi «Configura l'accesso» con entrambe le spunte. Il vecchio sito resta online fino al punto 13: basta svuotare `MOVED_TO` e ripubblicare.
+Ritorno indietro: variabile `APP_URL` con il vecchio indirizzo completo di cartella (`https://<utente>.github.io/<repository>/`), poi «Configura l'accesso» con entrambe le spunte. Il vecchio sito non si aggiorna più e si spegne con la repository privata (sezione B): per riaverlo servono la repository pubblica e il `deploy.yml` precedente.
 
 ## D. Altro progetto Supabase
 
@@ -247,7 +257,7 @@ union all select 'file', count(*) from storage.objects order by 1;
 - **Segreti delle functions**: tutti quelli in [OPERAZIONI.md](OPERAZIONI.md#servizi-e-segreti). VAPID: senza la chiave privata originale la Action ne crea di
   nuove e ognuno riattiva le notifiche. In quel caso svuotare le iscrizioni vecchie: `truncate public.push_subscriptions;`
 - **Google Cloud**: aggiungere `https://<ref nuovo>.supabase.co/functions/v1/google`. Con lo stesso client OAuth i collegamenti restano validi.
-- **GitHub**: variabile `SUPABASE_PROJECT_REF=<ref nuovo>` e, nell'ambiente `produzione`, `SUPABASE_ACCESS_TOKEN` e `SUPABASE_DB_PASSWORD` nuovi.
+- **GitHub**: variabile `SUPABASE_PROJECT_REF=<ref nuovo>` e, tra i segreti della repository, `SUPABASE_ACCESS_TOKEN` e `SUPABASE_DB_PASSWORD` nuovi.
   Da qui in poi le Action lavorano sul progetto nuovo.
 
 ### D5. Codice

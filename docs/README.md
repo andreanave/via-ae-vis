@@ -13,7 +13,7 @@ Claude aperto da un altro account, senza le chat e senza la memoria di oggi. Agg
 | [DECISIONI.md](DECISIONI.md) | Scelte già prese, idee scartate, trappole tecniche, cosa manca |
 | [`../CLAUDE.md`](../CLAUDE.md) | Regole di lavoro obbligatorie |
 
-**Questa repository è pubblica.** Qui non ci sono password, chiavi, dati personali né vulnerabilità aperte.
+**Questa repository diventa privata (scelta del 25/12/2026), ma va trattata come pubblica.** Qui non ci sono password, chiavi, dati personali né vulnerabilità aperte.
 Esiste un pacchetto riservato, `guida-migrazione`, che il proprietario conserva fuori da GitHub: mappa degli
 account, documenti di progetto esportati, storico delle decisioni, script di controllo grafico.
 Se stai ripartendo da zero, chiediglielo.

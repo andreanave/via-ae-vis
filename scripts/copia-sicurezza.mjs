@@ -9,7 +9,7 @@
 // Variabili: S3_ENDPOINT, S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, BACKUP_PASSWORD;
 // per "crea" anche SUPABASE_URL e SUPABASE_SECRET_KEY.
 //
-// I registri delle Action sono pubblici: qui si stampano solo numeri e codici, mai nomi di file, righe o messaggi del server.
+// I registri delle Action li legge chi vede la repository: qui si stampano solo numeri e codici, mai nomi di file, righe o messaggi del server.
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";

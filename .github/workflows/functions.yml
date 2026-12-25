@@ -2,7 +2,7 @@ name: Pubblica le edge functions
 
 # Pubblica supabase/functions (telegram, calendario, salute, avvisi, google, ricetta-link, estimate-meal, ai-read) sul progetto Supabase.
 # Le chiavi VAPID delle notifiche push le crea la action la prima volta e restano solo tra i segreti di Supabase.
-# Usa il segreto SUPABASE_ACCESS_TOKEN dell'ambiente "produzione" (solo dal branch main).
+# Usa il segreto SUPABASE_ACCESS_TOKEN della repository; parte solo dal branch main.
 # Facoltativo, per le ricette da YouTube: YOUTUBE_API_KEY (chiave gratuita della YouTube Data API v3), da mettere tra i segreti di Supabase.
 # Facoltativo, per il bot: TELEGRAM_BOT_TOKEN (il token che dà @BotFather). Se c'è, la action lo passa
 # alle functions, crea un segreto nuovo per il webhook e dice a Telegram dove mandare i messaggi.
@@ -21,7 +21,6 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: produzione
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
