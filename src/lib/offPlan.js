@@ -101,6 +101,8 @@ const CATALOG_FIRST = [
   [/^pane(?: bianco| comune)?$/i, "Pane bianco"],
   [/^salsiccia(?: di (?:suino|maiale))?$/i, "Salsiccia di suino fresca cotta"],
 ];
+// L'acqua da bere vale zero: la ricerca trovava il «Crescione d'acqua» (Nave 25/12, foto del pandoro).
+const WATER = /^acqua(?: (?:naturale|frizzante|gassata|gasata|minerale|liscia|potabile|del rubinetto|effervescente naturale))*$/i;
 const firstName = name => CATALOG_FIRST.find(([re]) => re.test(String(name || "").trim()))?.[1];
 // Ingredienti e derivati che portano il nome dell'alimento ma non sono quello che si mangia o si beve.
 const DERIVED = ["aceto", "lievito", "in polvere", "tostato", "dadi da", "disidratat"];
@@ -116,6 +118,10 @@ const catalogName = name => CATALOG_NAMES.find(([re]) => re.test(String(name || 
 export async function resolveItems(items, search) {
   const out = [];
   for (const it of items) {
+    if (WATER.test(String(it.catalog_query || it.name).trim())) {
+      out.push({ ...base(it), confidence: "high", foodId: null, versionId: null, per100: { kcal: 0, carbs_g: 0, protein_g: 0, fat_g: 0 }, source: "standard", alternatives: [] });
+      continue;
+    }
     let ranked = [];
     try {
       const query = it.catalog_query || it.name;

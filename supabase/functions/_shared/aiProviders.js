@@ -18,7 +18,7 @@ async function post(fetchImpl, url, init, timeoutMs) {
 }
 
 export const CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
-// Modello avanzato, stessa quota gratuita: legge anche le foto. Solo per i pasti difficili (aiQuota.js).
+// Modello avanzato, stessa quota gratuita: legge anche le foto. Solo per le foto dei pasti (aiQuota.js).
 export const CLOUDFLARE_ADVANCED = "@cf/qwen/qwen3.8-27b";
 export const CLOUDFLARE_WHISPER = "@cf/openai/whisper-large-v3-turbo";
 
@@ -103,7 +103,7 @@ export function mockProvider(estimate) {
 //   AI_MEAL_ENABLED  false | mock | true: interruttore generale di tutta l'IA (il nome è rimasto quello dei pasti)
 //   AI_PROVIDER      cloudflare (predefinito) | openai (qualunque servizio in formato OpenAI)
 //   cloudflare: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN, facoltativi AI_MEAL_MODEL e AI_TRANSCRIBE_MODEL
-//               AI_ADVANCED_MODEL: modello dei pasti difficili (ai.advanced), «off» per usare solo il leggero
+//               AI_ADVANCED_MODEL: modello per le foto dei pasti (ai.advanced), «off» per usare solo il leggero
 //   openai:     AI_API_URL, AI_API_KEY, AI_MODEL, facoltativo AI_TRANSCRIBE_MODEL
 // Se il fornitore scelto non sa trascrivere e i segreti di Cloudflare ci sono ancora, l'audio resta a Cloudflare.
 // Configurazione incompleta o nome sbagliato: null, cioè IA spenta. Mai un ripiego silenzioso su un altro fornitore.

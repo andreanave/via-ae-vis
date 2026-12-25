@@ -10,13 +10,15 @@ solo i segreti di Supabase (Edge Functions › Secrets): niente codice, niente n
 | `AI_MEAL_ENABLED` | `true` (interruttore generale di tutta l'IA; `false` spegne, `mock` risponde per finta) |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | già impostati |
 | `AI_MEAL_MODEL` | facoltativo, modello leggero, predefinito Gemma 4 |
-| `AI_ADVANCED_MODEL` | facoltativo, modello avanzato per i pasti difficili, predefinito Qwen 3.8 27B; `off` per usare solo il leggero |
+| `AI_ADVANCED_MODEL` | facoltativo, modello avanzato per le foto dei pasti, predefinito Qwen 3.8 27B; `off` per usare solo il leggero |
 | `AI_TRANSCRIBE_MODEL` | facoltativo, predefinito Whisper large v3 turbo |
 
 ### Due modelli, una quota (Nave 25/12)
 
-- **Leggero** (Gemma 4, circa 15-30 neuroni a lettura): tutto il resto dell'IA, i pasti semplici e il ritocco dopo le risposte.
-- **Avanzato** (Qwen 3.8, circa 250-300 neuroni a pasto, stima da verificare con l'uso): pasti da foto o con almeno tre alimenti non tutti pesati.
+- **Leggero** (Gemma 4, circa 15-30 neuroni a lettura): tutto il resto dell'IA, i pasti a parole e il ritocco dopo le risposte.
+- **Avanzato** (Qwen 3.8): foto dei pasti, ancora da confrontare con il leggero. A parole consumava 275-350 neuroni a pasto.
+- Confronto con l'IA vera del 25/12 (pranzo di Natale, il coach ne aveva registrate 2.425): leggero 2.515 e 2.524 kcal, avanzato 2.097 e 2.037.
+  Un pranzo al ristorante: 1.456 kcal entrambi. Per questo i pasti a parole restano al leggero.
 - Decide l'app (`_shared/aiQuota.js`), non il modello leggero. Sopra i 6.000 neuroni usati nel giorno l'avanzato si ferma.
 - Errore, attesa o risposta non valida dell'avanzato: risponde il leggero, nella stessa analisi (`_shared/mealRun.js`).
 - Scartati: Gemini gratuito (vietato dai termini per app con utenti nello SEE), abbonamento ChatGPT personale (i termini di «Accedi con ChatGPT»

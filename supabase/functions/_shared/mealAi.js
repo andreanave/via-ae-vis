@@ -25,6 +25,9 @@ Regole:
 - Pesi realistici di ciò che si serve in Italia, cotto e condito, non porzioni da dieta: piatto di pasta o risotto 280 g, di pasta ripiena
   (anche in brodo) 250 g, lasagne 300 g, zuppa 300 g, secondo di carne 160 g, fetta di torta 100 g, fetta di panettone o pandoro 90 g,
   grissino 7 g, fetta di pane 30 g, bicchiere di vino 125 g, pizza 320 g. Pranzi di festa e ristorante: porzioni piene, non ridotte.
+- Con una foto il peso si stima da ciò che si vede, non dalla porzione tipica: confronta il cibo con piatto (piano 25 cm, da dolce 20 cm),
+  bicchieri e posate, e guarda altezza e spessore. Se il peso resta incerto e sposta almeno 100 kcal, chiedi quanto era grande o quanto pesava.
+- Nella foto conta solo ciò che è servito nel piatto principale: niente sfondo, altri piatti o confezioni. L'acqua non si elenca mai.
 - Conta i condimenti del piatto (olio, burro, salse, fondo di cottura) dentro i valori per 100 g del piatto: bagna cauda, fritti,
   arrosti e sughi hanno molti grassi. Un contorno condito non ha i valori della verdura cruda.
 - Per vino, birra e liquori le kcal comprendono l'alcol (vino rosso circa 75-85 kcal per 100 g).

@@ -1,5 +1,6 @@
 // Stima di un pasto fuori piano (Nave 13/12). POST con l'accesso dell'atleta:
-//   { request_id, text?, images?: [dataURL jpeg/png/webp], answers?: [{ question, answer }], items?: [...] }
+//   { request_id, text?, images?: [dataURL jpeg/png/webp], answers?: [{ question, answer }], items?: [...], model?: "light" }
+// model "light" salta il modello avanzato: serve a confrontare i due sulla stessa foto (consuma meno, mai di più).
 // Con answers e items (l'elenco della prima analisi) si ritoccano solo gli alimenti che le risposte cambiano, senza rimandare le foto.
 // Risponde { estimate, used, limit, provider } oppure { error, reason } con lo stato HTTP adatto.
 //
@@ -14,7 +15,7 @@ import { rows, rpc } from "../_shared/rpc.ts";
 import { LIMITS, applyRefine, buildMessages, buildRefineMessages, checkImage, cleanItems, mockEstimate, validateEstimate } from "../_shared/mealAi.js";
 import { aiFromEnv } from "../_shared/aiProviders.js";
 import { estimateWith } from "../_shared/mealRun.js";
-import { isHardMeal, roomForAdvanced } from "../_shared/aiQuota.js";
+import { roomForAdvanced, useAdvanced } from "../_shared/aiQuota.js";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
 const MAX_IMAGES = 3;
@@ -80,8 +81,8 @@ Deno.serve(async req => {
   const started = Date.now();
   let status = "error", tokensIn = 0, tokensOut = 0, model = ai.model;
   try {
-    // Pasto difficile e quota ancora ampia: modello avanzato, con il leggero di riserva. Il ritocco dopo le risposte resta al leggero.
-    const better = !before && ai.advanced && isHardMeal({ text, photos: images.length }) && roomForAdvanced(await usedToday()) ? ai.advanced : null;
+    // Foto e quota ancora ampia: modello avanzato, con il leggero di riserva. Il ritocco dopo le risposte resta al leggero.
+    const better = !before && body.model !== "light" && ai.advanced && useAdvanced({ photos: images.length }) && roomForAdvanced(await usedToday()) ? ai.advanced : null;
     const run = await estimateWith({ light: ai, advanced: better,
       messages: before ? buildRefineMessages({ text, items: before, answers }) : buildMessages({ text, images, answers }),
       request: { text, images, answers },

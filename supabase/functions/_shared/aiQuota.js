@@ -1,5 +1,5 @@
 // Quota gratuita di Cloudflare e scelta fra i due modelli (Nave 25/12: due IA gratuite, lavori diversi).
-// Il leggero (Gemma 4) fa tutto; l'avanzato (Qwen 3.8) solo i pasti difficili, perché costa circa dieci volte tanto
+// Il leggero (Gemma 4) fa tutto; l'avanzato (Qwen 3.8) solo le foto dei pasti, perché costa circa dieci volte tanto
 // e la quota gratuita è una sola per tutta l'app. Decide l'app, non il modello leggero: non si accorge di sbagliare.
 // Niente dipendenze: lo usano la edge function estimate-meal, la console del master e i test.
 export const FREE_NEURONS = 10000; // al giorno, si azzerano alle 00:00 UTC
@@ -19,10 +19,6 @@ export const neurons = (tokensIn, tokensOut, provider = "") => {
 export const roomForAdvanced = rows =>
   Array.isArray(rows) && rows.reduce((s, r) => s + neurons(r.tokens_in, r.tokens_out, r.provider), 0) < ADVANCED_UNTIL;
 
-// Un pasto è difficile se c'è una foto o se ha almeno tre cose e non sono tutte pesate.
-const WEIGHED = /\d\s*(?:kg|gr|grammi|g|etti|etto|ml|cl|litri|litro|l)(?![a-zà-ù])/i;
-export function isHardMeal({ text = "", photos = 0 } = {}) {
-  if (photos > 0) return true;
-  const parts = String(text).split(/(?<!\d),(?!\d)|[;\n+]|\s(?:e|con|più|poi)\s/i).map(s => s.trim()).filter(s => s.length > 1);
-  return parts.length >= 3 && parts.some(p => !WEIGHED.test(p));
-}
+// Solo le foto. Per i pasti a parole il confronto del 25/12 con l'IA vera l'ha vinto il leggero: pranzo di Natale 2.515 e 2.524 kcal
+// contro 2.097 e 2.037 dell'avanzato (il coach ne aveva registrate 2.425), un altro pranzo alla pari, a un decimo della quota.
+export const useAdvanced = ({ photos = 0 } = {}) => photos > 0;
