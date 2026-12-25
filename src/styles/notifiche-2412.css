@@ -84,8 +84,6 @@ label.nt-row { cursor: pointer; }
 .setup-invite { max-width: 36rem; }
 @media (min-width: 900px) { .setup-tools { display: grid; grid-template-columns: 1fr 1fr; } }
 .setup-body { min-width: 0; }
-/* Il questionario è lungo: con modifiche in corso resta ferma in basso la sua barra «Salva» al posto di «Continua». */
-.setup-page:has(.iq-save) > .setup-cta { position: static; }
 .setup-cta .btn { flex: 1; min-height: 52px; justify-content: center; }
 .setup-cta .btn:last-child { flex: 2; }
 .setup-card { display: flex; flex-direction: row; align-items: center; gap: 0.25rem; margin-bottom: 0.9rem; }
