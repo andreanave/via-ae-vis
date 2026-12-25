@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, FileText, FileUp, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Archive, Copy, FileText, FileUp, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { formatDay } from "../../lib/format.js";
@@ -147,9 +147,12 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
     );
   }
 
+  const archived = plans?.filter(p => p.status === "archived").length || 0;
+  const archiveLabel = `Archivio · ${archived} ${archived === 1 ? "piano" : "piani"}`;
   const planMenu = p => [
     p.source_path && { label: "Apri il PDF", icon: FileText, onSelect: () => openPdf(p.source_path) },
     !readOnly && prefs.planChangesDiet && p.status === "active" && { label: "Nota sul cambio", hint: "L'atleta la legge con il piano nuovo", icon: MessageSquareText, onSelect: () => setNoteFor(p.id) },
+    p.status === "active" && archived > 0 && { label: showArchive ? "Nascondi l'archivio" : archiveLabel, hint: "Le versioni di prima", icon: Archive, onSelect: () => setShowArchive(v => !v) },
     !readOnly && p.status !== "active" && { label: "Elimina", icon: Trash2, danger: true, disabled: busy, onSelect: () => setConfirmDel(p.id) },
   ];
   const open = plans?.find(p => p.id === openId);
@@ -200,10 +203,9 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
               </li>
             ))}
           </ul>
-          {plans.some(p => p.status === "archived") && (
-            <button type="button" className="btn link" onClick={() => setShowArchive(v => !v)}>
-              {showArchive ? "Nascondi l'archivio" : `Archivio · ${plans.filter(p => p.status === "archived").length} ${plans.filter(p => p.status === "archived").length === 1 ? "piano" : "piani"}`}
-            </button>
+          {/* L'archivio si apre dal menu del piano attivo; senza un piano attivo resta il pulsante. */}
+          {archived > 0 && (showArchive || !activeNow) && (
+            <button type="button" className="btn link" onClick={() => setShowArchive(v => !v)}>{showArchive ? "Nascondi l'archivio" : archiveLabel}</button>
           )}
         </>
       )}

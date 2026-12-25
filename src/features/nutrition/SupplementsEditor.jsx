@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pill, Plus, Trash2 } from "lucide-react";
+import { Pencil, Pill, Plus, Trash2 } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
 import { formatQty } from "../../lib/fiber/planDay.js";
 import { WEEKDAY_SHORT } from "./PlanView.jsx";
@@ -25,7 +25,7 @@ export default function SupplementsEditor({ supplements = [], readOnly, onSave }
       <div className="hf-head">
         <span className="hf-head-icon" aria-hidden="true"><Pill size={16} strokeWidth={2} /></span>
         <h2 id="supp-ed-title">Integrazione</h2>
-        {!readOnly && <button type="button" className="btn ghost sm" onClick={start}>Modifica</button>}
+        {!readOnly && <button type="button" className="icon-btn" title="Modifica" aria-label="Modifica l'integrazione" onClick={start}><Pencil size={17} strokeWidth={1.75} aria-hidden="true" /></button>}
       </div>
       {supplements.length === 0 ? <p className="muted" style={{ margin: 0 }}>Nessun integratore nel piano attivo.</p> : (
         <ul className="supp-list">

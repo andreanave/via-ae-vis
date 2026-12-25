@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { ChefHat, Plus, Trash2, X } from "lucide-react";
+import { ChefHat, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import FoodSearch from "./FoodSearch.jsx";
 import { formatQty, supplementsFor } from "../../lib/fiber/planDay.js";
 import { supplementShop } from "../../lib/fiber/supplementLinks.js";
 import { mainOptions, ownComponents, splitNote, variantsOfOption } from "../../lib/fiber/tidyPlan.js";
-import { linkLabel } from "../../ui/NoteText.jsx";
+import NoteText, { linkLabel, noteLinks, noteText } from "../../ui/NoteText.jsx";
 import { addAlternative, addGroup, addMeal, addRecipeAlternative, removeGroup, removeMeal, removeOption, setQty } from "../../lib/planEdit.js";
 import { componentGrams } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
@@ -20,6 +20,21 @@ export function Macros({ values }) {
     <span className="muted num" style={{ fontSize: "0.85rem" }}>
       {[`${values.kcal} kcal`, ...MACRO_LABELS.filter(([k]) => values[k] != null).map(([k, l]) => `${l} ${values[k]}`)].join(" · ")}
     </span>
+  );
+}
+
+// Le note dei piani veri sono lunghe e con un link scritto per esteso (Nave 24/12): qui una riga, il resto si apre.
+function PlanNote({ text }) {
+  const [open, setOpen] = useState(false);
+  const body = noteText(text);
+  if (!noteLinks(text).length && text.length <= 60) return <div className="plan-note">{text}</div>;
+  return (
+    <div className="plan-note">
+      <button type="button" className="plan-note-line" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{open ? "Chiudi la nota" : body || linkLabel(noteLinks(text)[0])}</span><ChevronDown size={15} strokeWidth={2} aria-hidden="true" />
+      </button>
+      {open && <NoteText text={text} />}
+    </div>
   );
 }
 
@@ -77,7 +92,7 @@ function Group({ group, rules, content, onEdit, recipes }) {
                 Al posto dell'olio: {variantsOfOption(group, option).slice(1).map(v => ownComponents(v).map(c => `${c.name.toLowerCase()} ${formatQty(c)}`).join("")).join(", ")}
               </div>
             )}
-            {option.notes.map(n => <div key={n} className="muted" style={{ fontSize: "0.85rem" }}>{n}</div>)}
+            {option.notes.map(n => <PlanNote key={n} text={n} />)}
             {onEdit && i > 0 && (
               <button type="button" className="icon-btn plan-x" aria-label={`Togli l'alternativa ${optionText(option)}`} title="Togli l'alternativa"
                 onClick={() => onEdit(removeOption(content, group.key, option.key))}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button>
@@ -145,23 +160,20 @@ export default function PlanView({ content, initialDay, date = null, onEdit = nu
 
   return (
     <div className="stack" style={{ gap: "1.25rem" }}>
-      {days.length > 1 && (
-        <div role="tablist" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {days.map(d => (
-            <button key={d.key} type="button" role="tab" aria-selected={d.key === day.key}
-              className={d.key === day.key ? "btn secondary" : "btn ghost"} onClick={() => setDayKey(d.key)}>
-              {d.key} · {d.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <div>
-        <Macros values={day.printed} />
-        {day.totalsCheck === "arrotondamento" && day.delta?.kcal !== 0 && (
-          <div className="muted" style={{ fontSize: "0.8rem" }}>
-            Somma dei pasti {day.mealsSum.kcal} kcal: la differenza viene dagli arrotondamenti di Fiber.
+      {/* Giorni e valori su una riga. La differenza di arrotondamento si legge fermandosi sui valori. */}
+      <div className="plan-days">
+        {days.length > 1 && (
+          <div role="tablist" className="seg" aria-label="Tipo di giorno">
+            {days.map(d => (
+              <button key={d.key} type="button" role="tab" aria-selected={d.key === day.key} className="seg-btn" onClick={() => setDayKey(d.key)}>
+                {d.key} · {d.label}
+              </button>
+            ))}
           </div>
         )}
+        <span title={day.totalsCheck === "arrotondamento" && day.delta?.kcal !== 0 ? `Somma dei pasti ${day.mealsSum.kcal} kcal: la differenza viene dagli arrotondamenti di Fiber.` : undefined}>
+          <Macros values={day.printed} />
+        </span>
       </div>
       {day.meals.map(meal => (
         <div key={meal.key} className="card">
