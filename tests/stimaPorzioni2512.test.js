@@ -1,6 +1,6 @@
 // Pranzo di Natale scritto a parole (Nave 25/12): piatti, fette e pezzi si moltiplicano, il vino resta vino.
 import { describe, expect, it } from "vitest";
-import { cleanPer100, validateEstimate } from "../supabase/functions/_shared/mealAi.js";
+import { applyRefine, buildRefineMessages, cleanItems, cleanPer100, validateEstimate } from "../supabase/functions/_shared/mealAi.js";
 import { readCount } from "../supabase/functions/_shared/portions.js";
 import { itemMacros, localParse, resolveItems, totals } from "../src/lib/offPlan.js";
 
@@ -80,5 +80,37 @@ describe("alcol e catalogo", () => {
     expect(r[2]).toMatchObject({ source: "ai" });
     expect(itemMacros(r[4]).kcal).toBe(160);
     expect(r[4].alternatives.map(f => f.id)).toEqual(["8"]);
+  });
+});
+
+describe("domande prima, valori alla fine", () => {
+  const first = validateEstimate({ items: [
+    row("Coca-Cola", "cola", 330, "1 lattina", null, 42, 10.6, 0, 0), row("Brasato", "brasato", 150, "mezzo piatto", "cooked", 220, 4, 22, 13),
+    row("Pane", "pane", 60, "2 fette", null, 270, 55, 9, 1),
+  ] }).items;
+  const answers = [{ question: "Normale o Zero?", answer: "Zero" }];
+
+  it("al fornitore vanno l'elenco e le risposte, senza foto", () => {
+    const m = buildRefineMessages({ text: "coca e brasato", items: cleanItems(first), answers });
+    expect(typeof m[1].content).toBe("string");
+    expect(m[1].content).toContain("1. {\"name\":\"Coca-Cola\"");
+    expect(m[1].content).toContain("- Normale o Zero?: Zero");
+  });
+
+  it("cambia, toglie e aggiunge solo ciò che le risposte toccano; il resto è identico", () => {
+    const r = applyRefine(first, JSON.stringify({ items: [
+      { n: 1, name: "Cola zero", catalog_query: "cola zero", grams: 330, per100: { kcal: 0, carbs_g: 0, protein_g: 0, fat_g: 0 } },
+      { n: 3, grams: 0 }, { name: "Polenta", catalog_query: "polenta", grams: 150, state: "cooked", per100: { kcal: 70, carbs_g: 15, protein_g: 2, fat_g: 0.3 } }, { n: 9, grams: 500 },
+    ] }));
+    expect(r.items.map(i => [i.name, i.grams, i.per100.kcal])).toEqual([["Cola zero", 330, 0], ["Brasato", 150, 220], ["Polenta", 150, 70]]);
+    expect(r.items[1]).toEqual(first[1]);
+    expect(r.clarifications).toEqual([]);
+  });
+
+  it("valori impossibili non rovinano la prima stima, risposta rotta è un errore, niente da cambiare va bene", () => {
+    expect(applyRefine(first, { items: [{ n: 2, grams: -4, per100: { kcal: 900, carbs_g: 1, protein_g: 1, fat_g: 1 } }] }).items[1]).toMatchObject({ grams: 150, per100: { kcal: 220 } });
+    expect(applyRefine(first, "non so").error).toBe("malformed");
+    expect(applyRefine(first, { items: [] }).items).toEqual(first);
+    expect(cleanItems("x")).toBeNull();
   });
 });

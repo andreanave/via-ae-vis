@@ -1,5 +1,6 @@
 // Stima di un pasto fuori piano (Nave 13/12). POST con l'accesso dell'atleta:
-//   { request_id, text?, images?: [dataURL jpeg/png/webp], answers?: [{ question, answer }] }
+//   { request_id, text?, images?: [dataURL jpeg/png/webp], answers?: [{ question, answer }], items?: [...] }
+// Con answers e items (l'elenco della prima analisi) si ritoccano solo gli alimenti che le risposte cambiano, senza rimandare le foto.
 // Risponde { estimate, used, limit, provider } oppure { error, reason } con lo stato HTTP adatto.
 //
 // Segreti (Supabase › Edge Functions › Secrets, mai nel browser né nella repository):
@@ -10,7 +11,7 @@
 // Nei log niente testo, foto, risposte del modello o chiavi: solo esiti e codici. Le foto non si salvano.
 // Permessi e limiti li decide il database (ai_meal_begin): il modello non tocca mai il database.
 import { rpc } from "../_shared/rpc.ts";
-import { LIMITS, buildMessages, checkImage, mockEstimate, validateEstimate } from "../_shared/mealAi.js";
+import { LIMITS, applyRefine, buildMessages, buildRefineMessages, checkImage, cleanItems, mockEstimate, validateEstimate } from "../_shared/mealAi.js";
 import { aiFromEnv } from "../_shared/aiProviders.js";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
@@ -54,7 +55,9 @@ Deno.serve(async req => {
   const answers = (Array.isArray(body.answers) ? body.answers : []).slice(0, LIMITS.clarifications)
     .map((a: { question?: unknown; answer?: unknown }) => ({ question: String(a?.question ?? "").slice(0, 120), answer: String(a?.answer ?? "").slice(0, 60) }))
     .filter(a => a.question && a.answer);
-  if (requestId.length < 8 || (!text && !images.length)) return fail(400, "bad_request");
+  const before = answers.length ? cleanItems(body.items) : null;
+  if (before) images.length = 0;
+  if (requestId.length < 8 || (!text && !images.length && !before)) return fail(400, "bad_request");
   for (const img of images) {
     const c = checkImage(img);
     if (!c.ok) return fail(c.reason === "too_big" ? 413 : 415, c.reason);
@@ -72,9 +75,10 @@ Deno.serve(async req => {
   const started = Date.now();
   let status = "error", tokensIn = 0, tokensOut = 0;
   try {
-    const out = await ai.complete({ messages: buildMessages({ text, images, answers }), maxTokens: 2200, timeoutMs: 70000, request: { text, images, answers } });
+    const out = await ai.complete({ messages: before ? buildRefineMessages({ text, items: before, answers }) : buildMessages({ text, images, answers }), maxTokens: 2200, timeoutMs: 70000, request: { text, images, answers } });
     tokensIn = out.tokensIn ?? 0; tokensOut = out.tokensOut ?? 0;
-    const estimate = validateEstimate(out.text, { photos: images.length, text, answers });
+    // Risposte simulate: il collaudo rifà l'elenco intero, quello vero corregge l'elenco di prima.
+    const estimate = before && ai.name !== "mock" ? applyRefine(before, out.text) : validateEstimate(out.text, { photos: images.length, text, answers });
     if ("error" in estimate) {
       status = "invalid";
       // Solo codici: perché la risposta non va (troncata o no) e quanto era lunga, mai il testo.

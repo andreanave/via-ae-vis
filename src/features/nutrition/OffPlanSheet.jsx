@@ -33,7 +33,7 @@ const AteText = createContext("hai mangiato");
 // prendere il posto di uno di questi. defaultMeal: quello proposto. onConfirm riceve allora anche mealKey.
 export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", planned = null, allowReplace = true, defaultMode = "replace", initial = null, meals = null, defaultMeal = null, initialMode = "extra", future = false, onConfirm }) {
   const ate = future ? "mangerai" : "hai mangiato";
-  const [step, setStep] = useState("start"); // start | loading | review | manual
+  const [step, setStep] = useState("start"); // start | loading | ask | review | manual
   const [status, setStatus] = useState(null);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState(null);
@@ -52,6 +52,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   const [manualFor, setManualFor] = useState(null);
   const [corrected, setCorrected] = useState(false);
   const request = useRef(null);
+  const first = useRef(null); // prima analisi, in attesa delle risposte: { estimate, used, meta }
   const confirming = useRef(false);
   const camera = useRef(null);
   const gallery = useRef(null);
@@ -90,7 +91,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
   }
 
   // Con l'IA: testo e/o foto. Senza: lettura locale del testo e ricerca nel catalogo (funziona offline).
-  async function analyze({ withAi = aiText || (photo && aiPhoto), keepAnswers = false } = {}) {
+  async function analyze({ withAi = aiText || (photo && aiPhoto) } = {}) {
     setError("");
     const said = text.trim();
     if (!said && !photo) { setError(`Scrivi cosa ${ate} o scatta una foto.`); return; }
@@ -99,8 +100,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
       if (withAi) {
         // Lo stesso tentativo (doppio tocco) riusa l'id; un'analisi nuova ne prende uno nuovo.
         request.current = newRequestId();
-        const list = clarifications.filter(c => answers[c.question]).map(c => ({ question: c.question, answer: answers[c.question] }));
-        const r = await estimateMeal({ requestId: request.current, text: said, images: photo ? [photo] : [], answers: keepAnswers ? list : [] });
+        const r = await estimateMeal({ requestId: request.current, text: said, images: photo ? [photo] : [], answers: [] });
         if (r?.error) {
           // Niente IA (quota, rete, servizio): si prosegue con la ricerca locale se c'è un testo.
           if (said) {
@@ -119,10 +119,13 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
           setStep("start");
           return;
         }
-        setItems(await resolveItems(est.items, search));
-        setClarifications(est.clarifications || []);
-        if (!keepAnswers) setAnswers({});
+        const questions = est.clarifications || [];
+        setClarifications(questions); setAnswers({}); setCorrected(false);
         setMeta({ via: photo ? "photo" : "text", aiUsed: true, modelConfidence: est.overall_confidence, readableNote: r.simulated ? "Risposta simulata (collaudo)." : "" });
+        // Prima le domande, tutte insieme, e i valori solo alla fine (Nave 25/12). Senza analisi rimaste si va dritti ai valori.
+        first.current = est;
+        if (questions.length && (typeof r.used !== "number" || typeof r.limit !== "number" || r.used < r.limit)) { setStep("ask"); return; }
+        setItems(await resolveItems(est.items, search));
       } else {
         const parsed = localParse(said);
         if (!parsed.length) { setError("Scrivi gli alimenti separati da virgole, per esempio: pizza margherita, coca cola, tiramisù."); setStep("start"); return; }
@@ -136,6 +139,25 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
       setError("Qualcosa non ha funzionato. Riprova, oppure scrivi i valori a mano.");
       setStep("start");
     }
+  }
+
+  // Fine delle domande: con almeno una risposta l'IA ritocca una volta sola gli alimenti interessati, altrimenti vale la prima analisi.
+  async function finish() {
+    const est = first.current;
+    const list = clarifications.filter(c => answers[c.question]).map(c => ({ question: c.question, answer: answers[c.question] }));
+    setError(""); setStep("loading");
+    let found = est.items;
+    if (list.length) {
+      request.current = newRequestId();
+      const r = await estimateMeal({ requestId: request.current, text: text.trim(), answers: list, items: est.items }).catch(() => ({ error: true }));
+      if (typeof r?.used === "number") setStatus(s => ({ ...s, used: r.used }));
+      if (r?.estimate?.items?.length) {
+        found = r.estimate.items;
+        setMeta(m => ({ ...m, modelConfidence: r.estimate.overall_confidence }));
+      } else setError("Non sono riuscito a tenere conto delle risposte: controlla tu alimenti e quantità.");
+    }
+    try { setItems(await resolveItems(found, search)); setStep("review"); }
+    catch { setError("Qualcosa non ha funzionato. Riprova, oppure scrivi i valori a mano."); setStep("start"); }
   }
 
   const update = (key, patch) => { setItems(list => list.map(i => (i.key === key ? { ...i, ...patch } : i))); setCorrected(true); };
@@ -184,7 +206,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
     setBusy(false);
   }
 
-  const title = step === "review" ? "Stima del pasto" : step === "manual" ? "Valori a mano" : !allowReplace ? "Pasto extra" : future ? "Domani mangio altro" : "Pasto fuori piano";
+  const title = step === "review" ? "Stima del pasto" : step === "ask" ? "Prima di calcolare" : step === "manual" ? "Valori a mano" : !allowReplace ? "Pasto extra" : future ? "Domani mangio altro" : "Pasto fuori piano";
   return (
     <AteText.Provider value={ate}>
     <Sheet open={open} onClose={onClose} title={title}>
@@ -250,6 +272,30 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
           </div>
         )}
 
+        {step === "ask" && (
+          <>
+            <p className="muted" style={{ margin: 0 }}>Ho riconosciuto: {first.current.items.map(i => i.name).join(", ")}.</p>
+            <section className="offplan-ask" aria-label="Domande prima del calcolo">
+              {clarifications.map(c => (
+                <div key={c.question} className="offplan-q">
+                  <span>{c.question}</span>
+                  <div className="chips" role="group" aria-label={c.question}>
+                    {c.options.map(o => (
+                      <button key={o} type="button" className="chip" aria-pressed={answers[c.question] === o}
+                        onClick={() => setAnswers(a => ({ ...a, [c.question]: a[c.question] === o ? undefined : o }))}>{o}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <small className="muted">Se non sai rispondere a una domanda, lasciala vuota.</small>
+            </section>
+            <div className="sheet-cta">
+              <button type="button" className="btn" onClick={finish}>{Object.values(answers).some(Boolean) ? "Calcola i valori" : "Calcola senza rispondere"}</button>
+              <button type="button" className="btn link" onClick={() => { setError(""); setStep("start"); }}>Indietro</button>
+            </div>
+          </>
+        )}
+
         {step === "manual" && (
           <ManualValues value={manual} onChange={setManual} single={Boolean(manualFor)} onSave={saveManual}
             onBack={() => { setError(""); setStep(manualFor ? "review" : "start"); setManualFor(null); }} />
@@ -273,28 +319,6 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
               )}
               {meta.readableNote && <small className="muted">{meta.readableNote}</small>}
             </section>
-
-            {clarifications.length > 0 && (
-              <section className="offplan-ask" aria-label="Domande per una stima migliore">
-                <h3 className="ios-header">Per una stima migliore<span className="meal-check-hint">Facoltativo</span></h3>
-                {clarifications.map(c => (
-                  <div key={c.question} className="offplan-q">
-                    <span>{c.question}</span>
-                    <div className="chips" role="group" aria-label={c.question}>
-                      {c.options.map(o => (
-                        <button key={o} type="button" className="chip" aria-pressed={answers[c.question] === o}
-                          onClick={() => setAnswers(a => ({ ...a, [c.question]: a[c.question] === o ? undefined : o }))}>{o}</button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-                {Object.values(answers).some(Boolean) && (
-                  <button type="button" className="btn secondary" disabled={left === 0} onClick={() => analyze({ withAi: true, keepAnswers: true })}>
-                    <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />Ricalcola con le risposte
-                  </button>
-                )}
-              </section>
-            )}
 
             <section aria-label="Alimenti del pasto">
               <h3 className="ios-header">Alimenti<span className="meal-check-hint">Tocca i grammi per correggerli</span></h3>
