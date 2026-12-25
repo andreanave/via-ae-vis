@@ -14,7 +14,7 @@ import IntakeField from "./IntakeField.jsx";
 export default function IntakePage() {
   const actor = useActor();
   const navigate = useNavigate();
-  const readOnly = actor.assisting;
+  const readOnly = actor.remote;
   const [intake, setIntake] = useState(undefined);
   const [answers, setAnswers] = useState({});
   const [section, setSection] = useState(0);
@@ -46,7 +46,7 @@ export default function IntakePage() {
       setIntake(first);
       // Domande con la data di oggi già scritta (la "Data" della scheda di Nave).
       const given = first?.answers || {};
-      const auto = first && first.status !== "done" && !actor.assisting
+      const auto = first && first.status !== "done" && !actor.remote
         ? Object.fromEntries(questionsOf(first.form).filter(x => x.auto === "today" && !given[x.key]).map(x => [x.key, todayIso()])) : {};
       setAnswers({ ...given, ...auto });
     }).catch(() => active && setIntake("error"));

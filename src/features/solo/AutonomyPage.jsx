@@ -25,7 +25,7 @@ export default function AutonomyPage() {
   const [leaving, setLeaving] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [word, setWord] = useState("");
-  const readOnly = actor.assisting;
+  const readOnly = actor.remote;
   useEffect(() => { loadCoaches(actor.id).then(setCoaches).catch(() => { setCoaches([]); setError("Non riesco a leggere chi ti segue. Riprova con la rete."); }); }, [actor.id]);
 
   const run = async fn => {

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabase.js";
-import { useAuth } from "../auth/AuthProvider.jsx";
+import { useActor } from "../../lib/assist.jsx";
 import { cleanEmail, isEmail } from "../../lib/address.js";
 import { MODULE_LABELS, appUrl, inviteLink } from "../../lib/format.js";
 
 // Crea un invito e mostra il link da mandare (WhatsApp, Telegram, e-mail).
 export default function InviteForm({ kind = "athlete", onDone, cancel = true }) {
-  const { user } = useAuth();
+  const actor = useActor();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [modules, setModules] = useState(["training", "checkin"]);
@@ -25,7 +25,7 @@ export default function InviteForm({ kind = "athlete", onDone, cancel = true }) 
     setBusy(true); setError("");
     const { data, error: err } = await supabase
       .from("invites")
-      .insert({ email: address, full_name: fullName.trim(), invited_by: user.id, kind, modules })
+      .insert({ email: address, full_name: fullName.trim(), invited_by: actor.id, kind, modules })
       .select("token")
       .single();
     setBusy(false);

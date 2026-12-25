@@ -30,7 +30,7 @@ export default function SetupPage() {
   const [studio, setStudio] = useState(undefined); // undefined = lettura, false = non riuscita, null = nessuno studio
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState(false);
-  const readOnly = actor.assisting;
+  const readOnly = actor.remote;
   const loadStudio = useCallback(() => loadMyStudio(actor.id).then(setStudio).catch(() => setStudio(false)), [actor.id]);
   useEffect(() => {
     loadStudio();

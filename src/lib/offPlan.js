@@ -3,6 +3,7 @@
 // catalogo interno, stima provvisoria dell'IA. Le stime non entrano mai nel catalogo condiviso.
 import { matchFood } from "./foodMatch.js";
 import { sourceRank } from "./foodRules.js";
+import { readCount, servedGrams } from "../../supabase/functions/_shared/portions.js";
 import { COMPOSED, EXTRA_PREFIX } from "./dayPlan.js";
 
 export const OFF_PLAN_VERSION = 1;
@@ -25,16 +26,17 @@ const UNITS = [
   [/\bcucchia[io]\b|\bcucchiai\b/i, 10, "1 cucchiaio"],
   [/\bvasett[oi]\b/i, 125, "1 vasetto"],
   [/\bporzion[ei]\b/i, null, "1 porzione"],
+  [/\bpiatt[oi]\b/i, null, "1 piatto"],
+  [/\bpugn(?:ett)?[oi]\b|\bmanciat[ae]\b/i, 40, "1 manciata"],
 ];
-const PLURAL = { lattina: "lattine", bottiglietta: "bottigliette", bicchiere: "bicchieri", fetta: "fette", cucchiaino: "cucchiaini", cucchiaio: "cucchiai", vasetto: "vasetti", porzione: "porzioni" };
+const PLURAL = { lattina: "lattine", bottiglietta: "bottigliette", bicchiere: "bicchieri", fetta: "fette", cucchiaino: "cucchiaini", cucchiaio: "cucchiai", vasetto: "vasetti", porzione: "porzioni", piatto: "piatti", manciata: "manciate" };
 // Porzioni tipiche dei piatti che si mangiano più spesso fuori (grammi, indicativi).
 export const STANDARD_PORTIONS = [
   [/pizza/i, 320], [/tiramis/i, 120], [/\bcoca\b|\bcola\b|aranciata|bibita|chinotto/i, 330], [/birr[ae]/i, 400], [/vin[oi]/i, 150],
   [/gelato/i, 150], [/cornetto|brioche|croissant/i, 60], [/panino|hamburger|piadina/i, 220], [/patatine|fritte/i, 150],
-  [/biscott[oi]/i, 10], [/cracker/i, 8], [/fett[ae] biscottat[ae]/i, 9], [/merendin[ae]|snack/i, 35], [/barrett[ae]/i, 40],
+  [/biscott[oi]/i, 10], [/grissin/i, 7], [/cracker/i, 8], [/fett[ae] biscottat[ae]/i, 9], [/merendin[ae]|snack/i, 35], [/barrett[ae]/i, 40],
   [/lasagn/i, 300], [/pasta|spaghetti|penne|risotto/i, 300], [/sushi/i, 250], [/kebab/i, 350], [/torta|dolce/i, 100],
 ];
-const NUMBERS = { un: 1, uno: 1, una: 1, "un'": 1, due: 2, tre: 3, quattro: 4, cinque: 5, mezza: 0.5, mezzo: 0.5 };
 const FILLER = /\b(oggi|stasera|questa sera|ieri|a pranzo|a cena|ho mangiato|ho bevuto|mangiato|bevuto|al ristorante|in pizzeria|fuori|poi|anche|circa|più o meno|di|del|della|dei|delle|un|uno|una|un'|il|lo|la|i|gli|le)\b/gi;
 
 export function localParse(text) {
@@ -53,18 +55,18 @@ export function localParse(text) {
       label = grams[0]; source = "manual";
     }
     const lead = raw.replace(/^(?:(?:oggi|stasera|ieri|a colazione|a pranzo|a cena|ho mangiato|ho bevuto|mangiato|bevuto|circa)\s+)+/i, "");
-    const countWord = lead.match(/^(\d+|un'|un|uno|una|due|tre|quattro|cinque|mezza|mezzo)\b/i)?.[1]?.toLowerCase();
-    const count = countWord ? Number(countWord) || NUMBERS[countWord] || 1 : 1;
+    const read = readCount(lead);
+    const count = read?.count || 1;
     const unit = UNITS.find(([re]) => re.test(raw));
-    let query = (grams ? lead.replace(grams[0], " ") : lead).trim().replace(/^(\d+|due|tre|quattro|cinque|mezz[ao])\s+/i, " ");
+    let query = grams ? lead.replace(grams[0], " ") : read?.rest || lead;
     for (const [re] of UNITS) query = query.replace(re, " ");
     query = query.replace(FILLER, " ").replace(/[.!?]/g, " ").replace(/\s+/g, " ").trim();
     if (query.length < 2) continue;
     if (g === null) {
-      const per = unit?.[1] ?? STANDARD_PORTIONS.find(([re]) => re.test(query))?.[1] ?? 100;
+      const per = servedGrams(query, read?.rest || raw) ?? unit?.[1] ?? STANDARD_PORTIONS.find(([re]) => re.test(query))?.[1] ?? 100;
       g = Math.round(per * count);
       const piece = !unit && STANDARD_PORTIONS.find(([re]) => re.test(query))?.[1] <= 40;
-      label = unit ? (count === 1 ? unit[2] : `${count} ${PLURAL[unit[2].slice(2)] || unit[2].slice(2)}`) : count !== 1 ? `${count} ${piece ? "pezzi" : "porzioni"}` : "porzione tipica";
+      label = unit ? (count === 1 ? unit[2] : count === 0.5 ? unit[2].replace("1", "metà") : `${count} ${PLURAL[unit[2].slice(2)] || unit[2].slice(2)}`) : count !== 1 ? `${count} ${piece ? "pezzi" : "porzioni"}` : "porzione tipica";
     }
     out.push({ name: query.charAt(0).toUpperCase() + query.slice(1), catalog_query: query, grams: g, quantity_label: label,
       quantity_source: source === "manual" ? "stated" : "standard", confidence: source === "manual" ? "high" : "low", uncertainties: [], per100: null, state: null });
@@ -91,6 +93,24 @@ const CATALOG_NAMES = [
   [/^(?:pizza )?margherita$/i, "Pizza con pomodoro e mozzarella"],
   [/^(?:coca|cola|coca[ -]?cola|pepsi)$/i, "Bevanda tipo cola"],
 ];
+// Nomi per cui la ricerca trova prima un altro alimento («vino rosso» dava l'aceto, «birra» il lievito): si cerca subito la voce giusta.
+const CATALOG_FIRST = [
+  [/^vino$|^vino rosso\b/i, "Vino da pasto rosso"],
+  [/^vino bianco\b/i, "Vino da pasto bianco"],
+  [/^birra(?: chiara| bionda| media| piccola)?$/i, "Birra chiara"],
+  [/^pane(?: bianco| comune)?$/i, "Pane bianco"],
+  [/^salsiccia(?: di (?:suino|maiale))?$/i, "Salsiccia di suino fresca cotta"],
+];
+const firstName = name => CATALOG_FIRST.find(([re]) => re.test(String(name || "").trim()))?.[1];
+// Ingredienti e derivati che portano il nome dell'alimento ma non sono quello che si mangia o si beve.
+const DERIVED = ["aceto", "lievito", "in polvere", "tostato", "dadi da", "disidratat"];
+const derived = (query, food) => { const q = query.toLowerCase(), n = String(food.name).toLowerCase(); return DERIVED.some(w => n.includes(w) && !q.includes(w)); };
+// Voce del catalogo e stima dell'IA troppo lontane = non è lo stesso alimento. Le etichette valgono sempre.
+const farFrom = (food, ai) => {
+  if (!ai || food.source === "label" || food.source === "manufacturer") return false;
+  const [lo, hi] = [Number(food.kcal), Number(ai.kcal)].sort((a, b) => a - b);
+  return hi - lo > 30 && hi > lo * 1.6;
+};
 const catalogName = name => CATALOG_NAMES.find(([re]) => re.test(String(name || "").trim()))?.[1];
 
 export async function resolveItems(items, search) {
@@ -99,16 +119,18 @@ export async function resolveItems(items, search) {
     let ranked = [];
     try {
       const query = it.catalog_query || it.name;
-      let [m] = await matchFood(query, search);
+      const first = firstName(query);
+      let [m] = await matchFood(first || query, search);
+      if (first && !((m?.candidates?.[0]?.score || 0) >= 0.6)) [m] = await matchFood(query, search);
       const other = catalogName(query);
       if (other && !((m?.candidates?.[0]?.score || 0) >= 0.6)) [m] = await matchFood(other, search);
-      ranked = (m?.candidates || []).filter(c => c.food.kcal !== null && c.food.kcal !== undefined)
+      ranked = (m?.candidates || []).filter(c => c.food.kcal !== null && c.food.kcal !== undefined && !derived(query, c.food))
         .sort((a, b) => (b.score - a.score > 0.05 ? 1 : a.score - b.score > 0.05 ? -1 : 0) || sourceRank(a.food.source) - sourceRank(b.food.source));
     } catch { ranked = []; }
     const top = ranked[0];
     // Stato coerente: riso crudo e riso cotto non sono lo stesso alimento.
     const stateOk = f => !it.state || !f.state || f.state === it.state || (it.state === "prepared" && f.state !== "raw");
-    const good = top && top.score >= 0.6 && stateOk(top.food) ? top.food : null;
+    const good = top && top.score >= 0.6 && stateOk(top.food) && !farFrom(top.food, it.per100) ? top.food : null;
     const alternatives = ranked.filter(c => c.score >= 0.35 && c.food !== good).slice(0, 3).map(c => c.food);
     out.push(good
       ? { ...base(it), foodId: good.id, versionId: good.version_id || null, catalogName: [good.name, good.brand].filter(Boolean).join(" · "),

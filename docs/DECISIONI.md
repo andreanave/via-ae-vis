@@ -38,6 +38,7 @@
 - L'app di Vis Æ Vis è la base comune (`PRACTICE_BASE` in `src/lib/practice.js`); studio e coach salvano solo le differenze.
 - Le quote degli atleti si segnano a mano, senza pagamenti nell'app; gli atleti non le vedono.
 - Il master gestisce la piattaforma e non allena: ha un menu suo (`/gestione`) e apre le schermate altrui con «Vedi come».
+  Dal 26/12 (Nave: «se qualcuno fa casino devo poter intervenire») può anche modificare al loro posto, con «Modifica»; tutto resta nel registro.
 - **Campi del report (Nave 24/12)**: il coach crea e modifica i campi di ogni atleta e le risposte già date restano sempre
   leggibili, anche dei campi tolti («Non più chieste»). Il tipo di dato delle voci dell'app è fisso.
 - Un frutto fuori dall'elenco del piano si stima (stessi carboidrati di una porzione dell'elenco), si dice che non è tra la frutta
@@ -124,6 +125,10 @@ Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 
 `supabase/functions/_shared/aiProviders.js`. Come cambiare fornitore: [ia-fornitori.md](ia-fornitori.md). Dal 22/12 l'IA è accesa per tutti in base al ruolo
 (`ai_access`, una riga a persona), limiti in `ai_config`, consumi in `ai_usage`. Riassunto della settimana solo con il
 consenso dell'atleta (`ai_consents`). «Chiedi ai dati» manda solo la domanda con sigle al posto dei nomi: i numeri li calcola l'app.
+Due modelli gratuiti (Nave 25/12, niente IA a pagamento): leggero per tutto, avanzato per i pasti difficili ([ia-fornitori.md](ia-fornitori.md)).
+Stima del pasto (Nave 25/12): prima le domande, tutte insieme, poi i valori una volta sola. Al massimo due chiamate: la prima analisi e, solo se
+l'atleta risponde, un ritocco degli alimenti interessati (`applyRefine` in `_shared/mealAi.js`), senza rimandare le foto.
+
 Dal 22/12 anche l'atleta ha «Chiedi» (`/chiedi`): l'IA capisce la domanda (`_shared/askMe.js`), l'app risponde con piano, catalogo e
 registro (`src/lib/askMe.js`); consigli e pareri vanno al coach. La trascrizione dei vocali è stata tolta (Nave: non serve in chat).
 «Chiedi» usa la stessa cornice della chat (`conversazioni.css`), sia per l'atleta sia per il coach (Nave 24/12). «Giorni da» guarda tutto lo

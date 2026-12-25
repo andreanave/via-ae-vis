@@ -308,7 +308,7 @@ export default function ConnectionsPage() {
     if (kind === "health") setHealthToken(null);
   });
 
-  if (actor.assisting) return <AssistConnections id={actor.id} />;
+  if (actor.remote) return <AssistConnections id={actor.id} />;
 
   const tg = conns?.telegram;
   const tgLinked = Boolean(tg?.linked_at);
@@ -360,7 +360,7 @@ export default function ConnectionsPage() {
           </section>
 
           {isPro && <GroupsCard coachId={actor.id} bot={bot} tgLinked={tgLinked} />}
-          {!isPro && !actor.assisting && <MyGroupsCard athleteId={actor.id} />}
+          {!isPro && !actor.remote && <MyGroupsCard athleteId={actor.id} />}
 
           <GoogleCard isPro={isPro} />
 

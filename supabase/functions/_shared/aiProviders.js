@@ -18,6 +18,8 @@ async function post(fetchImpl, url, init, timeoutMs) {
 }
 
 export const CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+// Modello avanzato, stessa quota gratuita: legge anche le foto. Solo per i pasti difficili (aiQuota.js).
+export const CLOUDFLARE_ADVANCED = "@cf/qwen/qwen3.8-27b";
 export const CLOUDFLARE_WHISPER = "@cf/openai/whisper-large-v3-turbo";
 
 export function cloudflareProvider({ accountId, token, model = CLOUDFLARE_MODEL, whisper = CLOUDFLARE_WHISPER, fetchImpl = fetch, timeoutMs: base = 45000 }) {
@@ -101,6 +103,7 @@ export function mockProvider(estimate) {
 //   AI_MEAL_ENABLED  false | mock | true: interruttore generale di tutta l'IA (il nome è rimasto quello dei pasti)
 //   AI_PROVIDER      cloudflare (predefinito) | openai (qualunque servizio in formato OpenAI)
 //   cloudflare: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN, facoltativi AI_MEAL_MODEL e AI_TRANSCRIBE_MODEL
+//               AI_ADVANCED_MODEL: modello dei pasti difficili (ai.advanced), «off» per usare solo il leggero
 //   openai:     AI_API_URL, AI_API_KEY, AI_MODEL, facoltativo AI_TRANSCRIBE_MODEL
 // Se il fornitore scelto non sa trascrivere e i segreti di Cloudflare ci sono ancora, l'audio resta a Cloudflare.
 // Configurazione incompleta o nome sbagliato: null, cioè IA spenta. Mai un ripiego silenzioso su un altro fornitore.
@@ -111,9 +114,14 @@ export function aiFromEnv(get, mock, fetchImpl = fetch) {
   if (mode !== "true") return null;
   const which = (v("AI_PROVIDER") || "cloudflare").toLowerCase();
   const accountId = v("CLOUDFLARE_ACCOUNT_ID"), token = v("CLOUDFLARE_AI_TOKEN");
-  const cloudflare = whisper => (accountId && token
-    ? cloudflareProvider({ accountId, token, model: v("AI_MEAL_MODEL") || CLOUDFLARE_MODEL, whisper: whisper || CLOUDFLARE_WHISPER, fetchImpl }) : null);
-  if (which === "cloudflare") return cloudflare(v("AI_TRANSCRIBE_MODEL"));
+  const cloudflare = (whisper, model = v("AI_MEAL_MODEL") || CLOUDFLARE_MODEL) => (accountId && token
+    ? cloudflareProvider({ accountId, token, model, whisper: whisper || CLOUDFLARE_WHISPER, fetchImpl }) : null);
+  if (which === "cloudflare") {
+    const ai = cloudflare(v("AI_TRANSCRIBE_MODEL"));
+    const better = v("AI_ADVANCED_MODEL") || CLOUDFLARE_ADVANCED;
+    if (ai && better.toLowerCase() !== "off" && better !== ai.model) ai.advanced = cloudflare("", better);
+    return ai;
+  }
   if (which === "openai") {
     const baseUrl = v("AI_API_URL"), key = v("AI_API_KEY"), model = v("AI_MODEL");
     if (!/^https:\/\//i.test(baseUrl) || !key || !model) return null;

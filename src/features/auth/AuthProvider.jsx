@@ -1,6 +1,6 @@
 import { freshReload } from "../../lib/freshReload.js";
 import { createContext, useContext, useEffect, useState } from "react";
-import { supabase } from "../../lib/supabase.js";
+import { AS_SELF, supabase } from "../../lib/supabase.js";
 import { releasePush } from "../../lib/push.js";
 import { needsCode } from "../../lib/mfa.js";
 import { flushOutbox } from "../../lib/outbox.js";
@@ -30,6 +30,7 @@ export function AuthProvider({ children }) {
       .from("profiles")
       .select("*")
       .eq("id", session.user.id)
+      .setHeader(AS_SELF, "1")
       .maybeSingle()
       .then(({ data, error }) => {
         if (!active) return;

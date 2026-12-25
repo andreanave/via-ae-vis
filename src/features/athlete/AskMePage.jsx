@@ -194,7 +194,7 @@ export default function AskMePage() {
       examples={examples} hint="L'IA legge solo la domanda. La risposta la prepara l'app: piano e dati restano qui."
       offText="Le domande non sono attive per il tuo account." ready={!loading} reply={reply}
       placeholder="Scrivi una domanda" next="Continua: e domani?">
-      {t => <Reply turn={t} onCoach={actor.assisting || isAlone() ? null : toCoach} />}
+      {t => <Reply turn={t} onCoach={actor.remote || isAlone() ? null : toCoach} />}
     </AskChat>
   );
 }

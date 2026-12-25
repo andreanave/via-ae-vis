@@ -241,7 +241,7 @@ export default function TodayHome() {
         <SoloStart plan={a.plan} program={program} loading={a.loading || a.training?.loading} />
         {!isAlone() && <CoachPinned athleteId={actor.id} />}
         {!readOnly && !a.training?.loading && <MissedYesterday athleteId={actor.id} training={a.training} />}
-        {!isAlone() && <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />}
+        {!isAlone() && <NextAppointment athleteId={actor.id} hero readOnly={actor.remote} />}
 
         {(todoTotal > 0 || videos.list.length > 0) && (
           <section className="hf-card today-todo" aria-labelledby="td-todo">

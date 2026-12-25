@@ -1,7 +1,23 @@
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../config/supabase.js";
 
+// «Modifica al suo posto» del master: ogni richiesta al database porta la persona, e il database applica i permessi di lei
+// (20261226100000_master_interviene.sql). Solo dati: accesso, file e funzioni esterne restano del master.
+let actId = null;
+export const setActAs = id => { actId = id || null; };
+export const actingFor = () => actId;
+export const AS_SELF = "x-as-self"; // da mettere sulle richieste che riguardano sempre chi è entrato davvero
+export function actHeaders(url, headers) {
+  const h = new Headers(headers);
+  const self = h.has(AS_SELF);
+  h.delete(AS_SELF);
+  if (actId && !self && String(url).startsWith(`${SUPABASE_URL}/rest/v1/`)) h.set("x-act-as", actId);
+  return h;
+}
+const actFetch = (input, init = {}) => fetch(input, { ...init, headers: actHeaders(input?.url || input, init.headers) });
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  global: { fetch: actFetch },
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
 });
 
@@ -23,6 +39,7 @@ export const READ_RPCS = new Set([
   "community_members", "my_communities", "exercise_usage",
 ]);
 
+export const ACT_ERROR = { code: "act_personal", message: "act_personal" };
 export const READ_ONLY_ERROR = { code: "read_only", message: "Modalità assistenza: sola lettura." };
 
 // Risposta finta e concatenabile: .eq().select().single() ecc. restituiscono sempre lei, e alla fine dà l'errore.
@@ -54,13 +71,13 @@ export function guardClient(client) {
   const storageFrom = client.storage.from.bind(client.storage);
   client.storage.from = bucket => {
     const api = storageFrom(bucket);
-    if (!readOnly) return api;
-    for (const m of ["upload", "update", "remove", "move", "copy"]) api[m] = async () => ({ data: null, error: READ_ONLY_ERROR });
+    if (!readOnly && !actId) return api;
+    for (const m of ["upload", "update", "remove", "move", "copy"]) api[m] = async () => ({ data: null, error: readOnly ? READ_ONLY_ERROR : ACT_ERROR });
     return api;
   };
   if (client.functions) {
     const invoke = client.functions.invoke.bind(client.functions);
-    client.functions.invoke = (...args) => (readOnly ? Promise.resolve({ data: null, error: READ_ONLY_ERROR }) : invoke(...args));
+    client.functions.invoke = (...args) => (readOnly || actId ? Promise.resolve({ data: null, error: readOnly ? READ_ONLY_ERROR : ACT_ERROR }) : invoke(...args));
   }
   return client;
 }

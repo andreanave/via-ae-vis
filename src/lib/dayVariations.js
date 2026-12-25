@@ -2,7 +2,7 @@
 // Ogni variazione è una sostituzione nel diario del pasto (stessi conti di sempre): stesso alimento con altri grammi
 // (by: "quantita"), 0 g se non mangiato (skipped), oppure un altro alimento. Il riassunto del giorno per il coach
 // sta in una riga del diario a parte (DAY_KEY), solo come nota: non è un pasto e non entra in nessun conteggio.
-import { composedMacros, composedNames, composedOf, effectiveMeal, partKey, sameFood, swapQty, swapsOf } from "./dayPlan.js";
+import { composedMacros, composedNames, composedOf, effectiveMeal, isAdded, partKey, sameFood, settleCompensation, swapQty, swapsOf } from "./dayPlan.js";
 import { formatQty } from "./fiber/planDay.js";
 import { macroDelta, noSwap, portion, swapGrams } from "./substitution.js";
 import { freeTextGroup, fruitBase, groupTitle, textOf } from "./mealChecklist.js";
@@ -70,7 +70,7 @@ export function foodChange(food, edit, ref = null) {
   const at = { optionKey: food.optionKey, ...(food.part === undefined ? {} : { part: food.part }) };
   if (edit.swap) return { ...edit.swap, ...at };
   // Grammi di un alimento già sostituito: resta la sostituzione, con l'altra quantità.
-  if (edit.grams && food.sw && !food.sw.skipped && !sameFood(food.sw)) return { ...food.sw, grams: edit.grams, by: edit.grams === food.sw.grams ? food.sw.by : "manual" };
+  if (edit.grams && food.sw && !food.sw.skipped && !sameFood(food.sw)) return { ...food.sw, grams: edit.grams, by: edit.grams === food.sw.grams ? food.sw.by : food.sw.by === "ricalibra" ? "quantita" : "manual" };
   const per100 = withinMeal(ref?.per100, food.grams, food.printed) || (food.sw && (food.sw.skipped || sameFood(food.sw)) ? food.sw.replaces.per100 : null) || NO_VALUES;
   const replaces = { name: food.name, grams: food.grams, per100, refName: ref?.food?.name || "", ...(ref?.estimated ? { estimated: true } : {}), ...(food.grams ? {} : { label: food.qty }) };
   if (edit.skipped) return { foodId: null, versionId: null, source: null, name: food.name, grams: 0, unit: "g", by: "non-mangiato", skipped: true, per100, replaces, ...at };
@@ -87,7 +87,7 @@ export function withChanges(choices = {}, changes = []) {
     // Tornando al piano resta l'alternativa del piano che si era scelta, non la prima.
     else if (customOf(out[food.key])) { if (food.part === undefined && !food.first) out[food.key] = food.optionKey; else delete out[food.key]; }
   }
-  return out;
+  return settleCompensation(choices, out);
 }
 
 const MACROS = ["kcal", "carbs_g", "protein_g", "fat_g"];
@@ -103,7 +103,8 @@ export function changesDelta(swaps) {
 }
 
 export const changeText = sw => (sw.skipped ? `senza ${sw.name} (${swapQty(sw)})`
-  : sameFood(sw) ? `${sw.name} ${sw.grams} g invece di ${swapQty(sw)}`
+  : isAdded(sw) ? `${sw.name} ${sw.grams} g in più`
+  : sameFood(sw) || sw.by === "ricalibra" ? `${sw.name} ${sw.grams} g invece di ${swapQty(sw)}`
   : `${sw.name} ${sw.grams} g al posto di ${sw.replaces?.name} ${swapQty(sw)}`);
 export const signedKcal = v => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v)} kcal`;
 

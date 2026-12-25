@@ -21,7 +21,7 @@ function useConsent() {
     setConsent({ granted }); setError("");
     try { await saveConsent(actor.id, granted); } catch { setConsent(before); setError("Scelta non salvata. Riprova."); }
   };
-  return { consent, error, save, readOnly: actor.assisting };
+  return { consent, error, save, readOnly: actor.remote };
 }
 
 // Riquadro in Oggi, una volta sola: dopo la risposta sparisce e la scelta si cambia dalle impostazioni.

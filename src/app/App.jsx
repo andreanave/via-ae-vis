@@ -166,7 +166,7 @@ function Routed() {
         <Route path="/rivedi-checkin" element={<Navigate to="/" replace />} />
         {isProfessional && <Route path="/quote" element={actor.isMaster ? <Navigate to="/gestione/quote" replace /> : <FeesPage />} />}
         {isProfessional && <Route path="/ricettario" element={<RecipeBookPage />} />}
-        {profile?.is_master && <Route path="/gestione/*" element={<MasterConsole />} />}
+        {profile?.is_master && !actor.acting && <Route path="/gestione/*" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

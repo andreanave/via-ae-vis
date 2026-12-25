@@ -54,3 +54,9 @@
 .dd-meal li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .dd-meal li > .num { flex: none; }
 .ta-day { justify-self: start; min-height: 44px; padding: 0; gap: 0.25rem; }
+/* Compensare dopo una sostituzione (Nave 25/12): ogni modo può avere più di una riga. */
+.recalc-lines { display: grid; gap: 0.3rem; flex: 1; min-width: 0; text-align: left; }
+.recalc-line { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.recalc-line .qty { flex: none; white-space: nowrap; }
+.recalc-card > .btn.link { justify-self: start; min-height: 48px; padding: 0; }
+.sub-list .swap-way { color: var(--accent); font-weight: 600; }

@@ -17,14 +17,14 @@ export function usePersonalAccent(actor) {
   const own = profile?.id === actor.id ? profile.accent : undefined;
   useEffect(() => { if (own !== undefined) writeCopy(actor.id, own); }, [actor.id, own]);
   useEffect(() => {
-    if (!actor.assisting || !athlete) return undefined;
+    if (!actor.remote || !athlete) return undefined;
     let active = true;
     supabase.from("profiles").select("accent").eq("id", actor.id).maybeSingle()
       .then(({ data }) => { if (active) setSeen({ id: actor.id, accent: data?.accent || null }); });
     return () => { active = false; };
-  }, [actor.assisting, actor.id, athlete]);
+  }, [actor.remote, actor.id, athlete]);
   if (!athlete) return null;
-  if (actor.assisting) return seen?.id === actor.id ? seen.accent : null;
+  if (actor.remote) return seen?.id === actor.id ? seen.accent : null;
   return own === undefined ? readCopy(actor.id) : own;
 }
 

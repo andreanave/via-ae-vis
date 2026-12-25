@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageSquarePlus, MessagesSquare } from "lucide-react";
 import { loadComments, namesOf, publishReportPost } from "./reportPosts.js";
-import { useAuth } from "../auth/AuthProvider.jsx";
 import { useActor } from "../../lib/assist.jsx";
 import { FIELD_BY_KEY } from "../../lib/checkinFields.js";
 import { SavedRepliesButton, mergeReply, useCallName } from "../messages/SavedReplies.jsx";
@@ -15,7 +14,6 @@ const fieldName = k => (k ? FIELD_BY_KEY[k]?.label || "Dato" : "Tutta la settima
 // pick: { key, value, n } dal riquadro dei dati: prepara un post su quel dato con il valore citato.
 // Legati ad atleta e settimana (Nave 20/12): ci sono anche prima che l'atleta inizi il resoconto.
 export default function WeekComments({ weekEnd, athleteId, fieldKeys = [], pick, onPosted, version = 0 }) {
-  const { user } = useAuth();
   const actor = useActor();
   const [items, setItems] = useState([]);
   const [names, setNames] = useState({});
@@ -30,7 +28,7 @@ export default function WeekComments({ weekEnd, athleteId, fieldKeys = [], pick,
   // Il commento va anche in chat come riquadro che apre questo filo (Nave 19/12), così l'atleta lo vede subito.
   const [toChat, setToChat] = useState(true);
   const isAthlete = actor.id === athleteId;
-  const canWrite = !actor.assisting;
+  const canWrite = !actor.remote;
   const athleteName = useCallName(athleteId, !isAthlete && canWrite);
   const composer = useRef(null);
 
@@ -51,7 +49,7 @@ export default function WeekComments({ weekEnd, athleteId, fieldKeys = [], pick,
   }, [pick]);
 
   const post = async (row, done, chat = false) => {
-    const r = await publishReportPost({ userId: user.id, athleteId, weekEnd, fieldKey: row.field_key || "", kind: row.kind, body: row.body, replyTo: row.reply_to || null, toChat: chat });
+    const r = await publishReportPost({ userId: actor.id, athleteId, weekEnd, fieldKey: row.field_key || "", kind: row.kind, body: row.body, replyTo: row.reply_to || null, toChat: chat });
     if (!r.ok) { setError("Non riesco a inviare. Riprova."); return; }
     setError(r.chatFailed ? "Commento pubblicato nel report, ma non sono riuscito a mandarlo in chat." : "");
     done(); load(); onPosted?.();

@@ -40,6 +40,7 @@ const MESSAGES = {
   account_suspended: "Questo account è sospeso.",
   studio_forbidden: "Puoi invitare solo per uno studio di cui fai parte.",
   link_reopen_forbidden: "Per ricominciare serve un nuovo invito, che l'atleta accetta.",
+  act_personal: "Questo resta della persona: dal suo posto non si può fare.",
   mfa_required: "Per continuare serve il codice dell'app sul telefono.",
   mfa_not_active: "Questa persona non ha attivato il codice: può già entrare con la sola password.",
   invalid_fix: "Questa anomalia si sistema a mano: apri la scheda.",

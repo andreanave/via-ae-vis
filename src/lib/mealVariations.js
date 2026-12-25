@@ -2,7 +2,7 @@
 // Scegliere un'alternativa già prevista (la seconda opzione al posto della prima) o dire quale frutto o verdura
 // si è mangiato non è una variazione. Lo sono: pasto saltato, alimento fuori piano, pasto composto da sé,
 // pasto dell'altro tipo di giorno.
-import { COMPOSED, EXTRA_PREFIX, OTHER_DAY, composedMacros, sameFood, swapQty } from "./dayPlan.js";
+import { COMPOSED, EXTRA_PREFIX, OTHER_DAY, composedMacros, isAdded, sameFood, swapQty } from "./dayPlan.js";
 
 const customOf = v => (v && typeof v === "object" ? v.custom : null);
 const VIA = { text: "descritto", photo: "da foto", manual: "valori a mano", search: "dal catalogo" };
@@ -41,6 +41,7 @@ export function mealVariations(log) {
     if (!c) continue;
     if (c.skipped) { out.push({ kind: "swap", text: `Non mangiato: ${c.replaces?.name || c.name}${c.replaces?.label ? ` ${c.replaces.label}` : grams(c.replaces?.grams)}` }); continue; }
     if (sameFood(c)) { out.push({ kind: "quantity", text: `${c.name}: ${c.grams} g invece di ${swapQty(c)}` }); continue; }
+    if (isAdded(c)) { out.push({ kind: "recalibrated", text: `Aggiunto per compensare: ${c.name}${grams(c.grams)}` }); continue; }
     out.push(c.by === "ricalibra"
       ? { kind: "recalibrated", text: `Ricalibrato: ${c.name}${grams(c.grams)} al posto di${grams(c.replaces?.grams)}` }
       : { kind: "swap", text: `Fuori piano: ${c.name}${grams(c.grams)} al posto di ${c.replaces?.name || "quanto previsto"}${grams(c.replaces?.grams)}` });

@@ -17,7 +17,7 @@ export default function SoloStart({ plan, program, loading }) {
     loadOpenSetups(actor.id).then(list => active && setAsked(list.length > 0)).catch(() => {});
     return () => { active = false; };
   }, [solo, followed, actor.id]);
-  if (actor.assisting || loading) return null;
+  if (actor.remote || loading) return null;
   const rows = canStart
     ? [["/autonomia", UserRound, "Continua da solo", "Non hai più un coach: tieni il tuo storico e gestisci tu scheda e dieta"]]
     : [

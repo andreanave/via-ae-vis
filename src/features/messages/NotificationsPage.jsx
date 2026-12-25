@@ -24,7 +24,7 @@ export default function NotificationsPage() {
   useEffect(() => { load(); }, [actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = async n => {
-    if (!n.read_at && !actor.assisting) await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id);
+    if (!n.read_at && !actor.remote) await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id);
     // Gli avvisi della piattaforma si leggono qui per intero: non portano a un'altra pagina.
     if (n.kind === "notice") { load(); return; }
     navigate(n.link || "/");
@@ -52,7 +52,7 @@ export default function NotificationsPage() {
               <button key={label} type="button" role="radio" className="seg-btn" aria-checked={only === v} aria-selected={only === v} onClick={() => setOnly(v)}>{label}</button>
             ))}
           </div>
-          {unread > 0 && !actor.assisting && <button type="button" className="btn link" onClick={readAll}><CheckCheck size={18} strokeWidth={1.75} aria-hidden="true" />Segna tutte lette</button>}
+          {unread > 0 && !actor.remote && <button type="button" className="btn link" onClick={readAll}><CheckCheck size={18} strokeWidth={1.75} aria-hidden="true" />Segna tutte lette</button>}
         </div>
       )}
       {items === null && <p className="muted">Caricamento…</p>}
@@ -68,7 +68,7 @@ export default function NotificationsPage() {
               const Icon = CATEGORY_ICONS[cat] || CATEGORY_ICONS.altro;
               return (
                 <li key={n.id} className={`convo swipe-li${n.read_at ? "" : " unread"}`}>
-                  <SwipeRow disabled={actor.assisting} menuLabel={`Azioni per ${n.title}`} actions={[
+                  <SwipeRow disabled={actor.remote} menuLabel={`Azioni per ${n.title}`} actions={[
                     { label: n.read_at ? "Da leggere" : "Letta", icon: n.read_at ? MailOpen : MailCheck, tone: "accent", onSelect: () => toggleRead(n) },
                   ]}>
                     <button type="button" className="nt-item" onClick={() => open(n)}>
