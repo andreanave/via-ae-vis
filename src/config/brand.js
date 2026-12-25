@@ -1,6 +1,6 @@
 // Identità del prodotto in un solo punto: nome, logo e colori.
-// Per il marchio definitivo (es. "Via ae Vis") basta cambiare questi valori e public/icon.svg.
-export const BRAND = {
+// Vis Æ Vis è il marchio di uno studio: sul dominio (navelab.it) lo mostra solo il suo indirizzo, dal database.
+const STUDIO = {
   name: "Vis Æ Vis",
   shortName: "Vis Æ Vis",
   tagline: "Il tuo percorso di allenamento e alimentazione",
@@ -12,3 +12,9 @@ export const BRAND = {
   // Provvisorio, ricavato dal JPG del logo; sostituire con la versione vettoriale quando arriva.
   logo: { onLight: "brand/logo-scuro.png", onDark: "brand/logo-chiaro.png", alt: "Vis Æ Vis, Ruggero Fattore Studio" },
 };
+
+// Sul dominio, dove non c'è uno studio: il nome di chi pubblica l'app e nessun logo, finché Nave non sceglie quelli definitivi.
+// Vite sostituisce la variabile nella build del dominio (deploy.yml). Su GitHub Pages, e in Node, resta com'era.
+export const PLATFORM = { ...STUDIO, name: "NaveLab", shortName: "NaveLab", logoText: "NL", logo: null };
+
+export const BRAND = import.meta.env?.VITE_STUDIO_DOMAIN ? PLATFORM : STUDIO;

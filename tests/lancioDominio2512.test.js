@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { isTestEmail, linkBase, studioAddress, toAddress } from "../src/lib/address.js";
+import { isPlatformHost, isTestEmail, linkBase, studioAddress, toAddress } from "../src/lib/address.js";
 import { readEmailLink } from "../src/lib/emailLink.js";
 import { addressOf, inviteAddress } from "../src/lib/masterConsole.js";
 import { changes, describe as say, wanted } from "../scripts/configura-accesso.mjs";
@@ -15,6 +15,8 @@ describe("indirizzi", () => {
       expect(studioAddress(h, "navelab.it")).toBe(null);
     }
     expect(studioAddress("visaevis.navelab.it", "")).toBe(null);
+    expect(isPlatformHost("coaching.navelab.it", "navelab.it")).toBe(true);
+    for (const h of ["visaevis.navelab.it", "andreanave.github.io"]) expect(isPlatformHost(h, "navelab.it")).toBe(false);
   });
   it("i link vanno all'indirizzo dello studio solo se il dominio è acceso", () => {
     const here = "https://andreanave.github.io/via-ae-vis/";

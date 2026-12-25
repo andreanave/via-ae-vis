@@ -56,7 +56,7 @@ Variabili GitHub, non segrete, della repository (non dell'ambiente):
 | `CLOUDFLARE_PAGES_PROJECT` | nome del progetto Pages | niente pubblicazione sul dominio |
 | `APP_URL` | indirizzo principale nuovo | `accesso.yml` si ferma |
 | `STUDIO_DOMAIN`, `STUDIO_ADDRESSES` | `navelab.it` e gli indirizzi degli studi, separati da virgole | link sull'indirizzo principale |
-| `MAIL_FROM`, `MAIL_NAME` | mittente delle e-mail | `noreply@navelab.it` e nome del marchio |
+| `MAIL_FROM`, `MAIL_NAME` | mittente delle e-mail | `noreply@navelab.it` e «NaveLab» |
 | `MOVED_TO` | sul vecchio indirizzo manda le persone al nuovo | resta l'app |
 
 **Supabase › Edge Functions › Secrets**

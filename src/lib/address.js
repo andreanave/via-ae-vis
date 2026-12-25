@@ -13,6 +13,9 @@ export const studioAddress = (host, domain = STUDIO_DOMAIN) => {
   return LABEL.test(label) ? label : null;
 };
 
+// Indirizzo della piattaforma, senza studio: nessuno studio può prenderlo (vincolo studios_address_format).
+export const isPlatformHost = (host, domain = STUDIO_DOMAIN) => studioAddress(host, domain) === "coaching";
+
 // Inizio dei link da mandare a una persona: l'indirizzo del suo studio, se c'è, altrimenti quello aperto adesso.
 // Conta perché l'app si installa dall'indirizzo del link e ogni indirizzo è un'app a sé sul telefono.
 export const linkBase = (address, { domain = STUDIO_DOMAIN, here } = {}) =>
