@@ -125,7 +125,7 @@ Cloudflare Workers AI gratuito, 10.000 neuroni al giorno, un pasto ne usa circa 
 `supabase/functions/_shared/aiProviders.js`. Come cambiare fornitore: [ia-fornitori.md](ia-fornitori.md). Dal 22/12 l'IA è accesa per tutti in base al ruolo
 (`ai_access`, una riga a persona), limiti in `ai_config`, consumi in `ai_usage`. Riassunto della settimana solo con il
 consenso dell'atleta (`ai_consents`). «Chiedi ai dati» manda solo la domanda con sigle al posto dei nomi: i numeri li calcola l'app.
-Due modelli gratuiti (Nave 25/12, niente IA a pagamento): leggero per tutto, avanzato per i pasti difficili ([ia-fornitori.md](ia-fornitori.md)).
+Due modelli gratuiti (Nave 25/12, niente IA a pagamento): leggero per tutto, avanzato per le foto dei pasti ([ia-fornitori.md](ia-fornitori.md)).
 Stima del pasto (Nave 25/12): prima le domande, tutte insieme, poi i valori una volta sola. Al massimo due chiamate: la prima analisi e, solo se
 l'atleta risponde, un ritocco degli alimenti interessati (`applyRefine` in `_shared/mealAi.js`), senza rimandare le foto.
 

@@ -1,6 +1,6 @@
 // Due IA gratuite (Nave 25/12): l'app sceglie il modello, il leggero è la riserva, i consumi si contano ai prezzi giusti.
 import { describe, expect, it } from "vitest";
-import { ADVANCED_UNTIL, isHardMeal, neurons, roomForAdvanced } from "../supabase/functions/_shared/aiQuota.js";
+import { ADVANCED_UNTIL, neurons, roomForAdvanced, useAdvanced } from "../supabase/functions/_shared/aiQuota.js";
 import { CLOUDFLARE_ADVANCED, CLOUDFLARE_MODEL, aiFromEnv } from "../supabase/functions/_shared/aiProviders.js";
 import { estimateWith } from "../supabase/functions/_shared/mealRun.js";
 import { usageByDay } from "../src/lib/aiUsage.js";
@@ -11,12 +11,10 @@ const model = (name, result) => { const m = { model: name, calls: 0, complete: a
 const read = raw => (raw === "buona" ? { readable: true, items: [1] } : { error: "malformed" });
 
 describe("quale modello", () => {
-  it("avanzato per foto e pasti con più cose, leggero per i pasti semplici o tutti pesati", () => {
-    expect(isHardMeal({ text: "due peperoni in bagna cauda, un pugnetto di funghi, due piatti di agnolotti in brodo e mezzo piatto di brasato" })).toBe(true);
-    expect(isHardMeal({ photos: 1 })).toBe(true);
-    expect(isHardMeal({ text: "una pizza margherita e una birra" })).toBe(false);
-    expect(isHardMeal({ text: "150 g di pollo, 80 g di riso, 10 g di olio" })).toBe(false);
-    expect(isHardMeal({ text: "1,5 litri di acqua" })).toBe(false);
+  it("avanzato solo per le foto: a parole il confronto con l'IA vera l'ha vinto il leggero", () => {
+    expect(useAdvanced({ photos: 1 })).toBe(true);
+    expect(useAdvanced({ photos: 0 })).toBe(false);
+    expect(useAdvanced()).toBe(false);
   });
 
   it("si ferma quando la quota gratuita è quasi finita o non si riesce a leggerla", () => {
