@@ -42,7 +42,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const owner = isNew || Boolean(coachKind && studioRow && !data.members.some(m => m.studio_id === studio && m.role === "owner"));
   const from = solo ? "" : isNew ? newStudio.trim() : studioRow ? studioRow.brand_name || studioRow.name : data.people.find(p => p.id === coach)?.full_name || "";
 
-  const address = studioRow?.address;
+  const address = solo ? null : studioRow?.address;
 
   const submit = async e => {
     e.preventDefault();
