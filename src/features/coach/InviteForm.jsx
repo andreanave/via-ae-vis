@@ -2,7 +2,7 @@ import { useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { cleanEmail, isEmail } from "../../lib/address.js";
-import { MODULE_LABELS, inviteLink } from "../../lib/format.js";
+import { MODULE_LABELS, appUrl, inviteLink } from "../../lib/format.js";
 
 // Crea un invito e mostra il link da mandare (WhatsApp, Telegram, e-mail).
 export default function InviteForm({ kind = "athlete", onDone, cancel = true }) {
@@ -36,7 +36,7 @@ export default function InviteForm({ kind = "athlete", onDone, cancel = true }) 
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setCopied(false); }
   };
-  const share = () => navigator.share?.({ title: "Invito", text: `Ciao ${fullName}, ecco il tuo invito:`, url: link });
+  const share = () => navigator.share?.({ title: "Invito", text: `Ciao ${fullName}, dopo la registrazione l'app è sempre su ${appUrl()}\nEcco il tuo invito:`, url: link });
 
   if (link) {
     return (

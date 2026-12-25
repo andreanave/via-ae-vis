@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
 import { flushOutbox } from "../../lib/outbox.js";
+import { studioAddress } from "../../lib/address.js";
 import { callName } from "../../lib/format.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import BrandMark from "../../ui/BrandMark.jsx";
@@ -57,7 +58,9 @@ export default function ClaimPage() {
           <>
             <h1>Account attivo</h1>
             <p>Da ora entri con <strong>{done.email}</strong> e la password che hai scelto. Tutti i tuoi dati sono al loro posto.</p>
-            <p className="muted">Se usi l'app dall'icona sul telefono, aprila da lì ed entra di nuovo: quello che non aveva ancora spedito parte da solo.</p>
+            {studioAddress(window.location.hostname)
+              ? <p>L'app è sempre su <strong>{window.location.host}</strong>: salva questo indirizzo. Dopo l'accesso ti mostriamo come togliere la vecchia icona e mettere quella nuova.</p>
+              : <p className="muted">Se usi l'app dall'icona sul telefono, aprila da lì ed entra di nuovo: quello che non aveva ancora spedito parte da solo.</p>}
             <button type="button" className="btn lg block" onClick={() => navigate("/", { replace: true })}>{done.signedIn ? "Vai all'app" : "Entra"}</button>
           </>
         ) : problem ? (

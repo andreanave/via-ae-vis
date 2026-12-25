@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Share2 } from "lucide-react";
 import { cleanEmail, isEmail } from "../../lib/address.js";
-import { MODULE_LABELS, callName, inviteLink } from "../../lib/format.js";
+import { MODULE_LABELS, appUrl, callName, inviteLink } from "../../lib/format.js";
 import { parseInviteList } from "../../lib/masterConsole.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { CopyButton, Tabs } from "./parts.jsx";
@@ -11,7 +11,7 @@ import { createInvite, createStudio } from "./masterApi.js";
 const NEW = "nuovo";
 const MODULES = Object.keys(MODULE_LABELS);
 
-const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.`;
+const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.\nDopo la registrazione l'app è sempre qui: ${appUrl({}, address)}`;
 
 // Invito fatto dal super amministratore: un atleta per conto di un coach (anche un elenco intero) o un coach
 // in uno studio, con un atleta di prova già pronto. Alla fine dà il messaggio da mandare a ciascuno.

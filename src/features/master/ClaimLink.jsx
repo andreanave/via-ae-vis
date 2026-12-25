@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { claimLink } from "../../lib/format.js";
+import { appUrl, claimLink } from "../../lib/format.js";
 import { cleanEmail, isEmail, isTestEmail } from "../../lib/address.js";
 import { CopyButton } from "./parts.jsx";
 
-export const claimMessage = (name, email, link) => `Ciao${name ? ` ${name}` : ""}, da oggi nell'app entri con la tua e-mail (${email}).
+export const claimMessage = (name, email, link, home) => `Ciao${name ? ` ${name}` : ""}, da oggi nell'app entri con la tua e-mail (${email}).
 Apri questo link e scegli la tua password: ${link}
-Ritrovi tutto quello che hai già registrato. Il link vale 7 giorni ed è solo tuo: non girarlo ad altri.`;
+Ritrovi tutto quello che hai già registrato. Il link vale 7 giorni ed è solo tuo: non girarlo ad altri.
+
+Dopo l'attivazione l'app è sempre qui: ${home}
+Salva questo indirizzo. Al primo accesso una guida ti mostra come togliere la vecchia icona e mettere quella nuova sulla schermata Home.`;
 
 // Link con cui chi usa già l'app passa alla sua e-mail vera senza creare un secondo account. Il link si vede solo adesso.
 export default function ClaimLink({ call, name, email, address, busy, onCreate, onClose }) {
@@ -28,7 +31,7 @@ export default function ClaimLink({ call, name, email, address, busy, onCreate, 
           <input className="input num" readOnly value={made.link} onFocus={e => e.target.select()} />
         </label>
         <div className="actions">
-          <CopyButton text={claimMessage(name, made.email, made.link)} className="btn sm">Copia il messaggio</CopyButton>
+          <CopyButton text={claimMessage(name, made.email, made.link, appUrl({}, address))} className="btn sm">Copia il messaggio</CopyButton>
           <CopyButton text={made.link} className="btn secondary sm">Copia solo il link</CopyButton>
           <button type="button" className="btn ghost sm" onClick={onClose}>Chiudi</button>
         </div>
