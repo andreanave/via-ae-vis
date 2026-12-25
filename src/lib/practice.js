@@ -12,7 +12,6 @@ export const PRACTICE_BASE = {
     repMode: "range", // ripetizioni di un esercizio nuovo: range | fixed | rm
     newSets: 3, // serie di un esercizio nuovo
     newRest: 90, // recupero di un esercizio nuovo (secondi)
-    restPresets: [45, 60, 90, 120, 150, 180, 240],
     progression: true, // proposta di aumento del carico all'atleta
     rmBonus: 5, // serie target: si sale a RM + tante ripetizioni
     stepSmall: 1, // aumento sotto la soglia (kg)
@@ -72,10 +71,6 @@ const READ = {
     repMode: (v, d) => (["range", "fixed", "rm"].includes(v) ? v : d),
     newSets: (v, d) => Math.round(number(v, 1, 10, d)),
     newRest: (v, d) => Math.round(number(v, 0, 600, d)),
-    restPresets: (v, d) => {
-      const list = [...new Set((Array.isArray(v) ? v : []).map(Number).filter(n => Number.isFinite(n) && n >= 5 && n <= 600))].sort((a, b) => a - b).slice(0, 7);
-      return list.length ? list : d;
-    },
     progression: (v, d) => (typeof v === "boolean" ? v : d),
     rmBonus: (v, d) => Math.round(number(v, 1, 15, d)),
     stepSmall: (v, d) => number(v, 0.25, 10, d),

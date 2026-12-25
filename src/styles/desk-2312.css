@@ -118,8 +118,9 @@
   .shell.pro .export-page .hf-cards > .notice { grid-column: 1 / -1; }
   .shell.pro .export-page .export-pick { max-height: 55dvh; overflow-y: auto; scrollbar-width: thin; }
   .shell.pro .export-page .export-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.75rem; }
-  .shell.pro .pm-page .pm-seg.seg { width: max-content; min-width: 0; max-width: 100%; }
+  .shell.pro .pm-page :not(.wide) > .pm-seg.seg { width: max-content; min-width: 0; max-width: 100%; }
   .shell.pro .pm-page .pm-seg .seg-btn { min-height: 38px; padding-inline: 1.25rem; }
+  .shell.pro .pm-page .pm-choice .seg-btn { min-height: 32px; padding-inline: 0.9rem; }
 }
 @media (min-width: 1200px) and (max-width: 1559px) { .shell.pro .pe-layout { grid-template-columns: 15.5rem minmax(0, 1fr); gap: 1rem; } }
 @media (min-width: 1200px) and (max-width: 1439px) {
@@ -136,7 +137,7 @@
 @media (min-width: 1500px) {
   .shell.pro .pm-page .pm-cols:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .shell.pro .pm-page .pm-cols > :nth-child(2) { columns: 2; column-gap: 1.25rem; }
-  .shell.pro .pm-page .pm-cols > :nth-child(2) > .pm-block { break-inside: avoid; margin-top: 0; padding-top: 0.75rem; }
+  .shell.pro .pm-page .pm-cols > :nth-child(2) > .pm-block { break-inside: avoid; margin-top: 0; padding-bottom: 1.25rem; }
 }
 @media (min-width: 1800px) {
   .shell.pro .export-page .ios-group:not(.export-pick) { grid-template-columns: repeat(3, 1fr); }
