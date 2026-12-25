@@ -90,7 +90,9 @@ Telefono / PC ── GitHub Pages (file statici)
 - Sostituzioni: `src/lib/foodRules.js`. Conta il ruolo dell'alimento nel gruppo del piano, il momento del pasto e la tolleranza
   (±5 g carboidrati, ±3 proteine, ±3 grassi, ±40 kcal, oppure 15%). Le alternative del nutrizionista non si bloccano mai.
 - Fonti dei valori, in ordine: etichetta, produttore, CREA, BDA IEO, istituzionali, Ciqual, Open Food Facts, a mano.
-- Ricalcolo del pasto: `mealRecalc.js`. Giornata: `dayPlan.js`. Prossima seduta: `trainingRotation.js`. Andamento e pareggi: `workoutTrend.js`.
+- Ricalcolo del pasto: `mealRecalc.js`. Dopo una sostituzione `compensate` propone fino a tre modi per tornare in pari: ritoccare ingredienti
+  del piano o aggiungere un alimento (`EXTRAS`), con tetti piccoli (10 g di grassi, 30 di carboidrati). In `choices` stanno come `by: "ricalibra"`
+  e come chiave `+id` con `by: "aggiunta"`; spariscono se cambia la sostituzione (`settleCompensation`). Giornata: `dayPlan.js`. Prossima seduta: `trainingRotation.js`. Andamento e pareggi: `workoutTrend.js`.
 
 - Ricerca alimenti: `catalogSearch.js` (parole che non contano, sinonimi, errori di battitura) sul catalogo, poi `prodotti-it.json`,
   poi Open Food Facts in rete (`openFoodFacts.js`: una richiesta sola, prima l'Italia, poi la marca). Un prodotto entra nel catalogo

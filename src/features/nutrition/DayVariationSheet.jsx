@@ -4,7 +4,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import SubstitutePanel from "./SubstitutePanel.jsx";
 import { referenceOrEqual } from "../../lib/foodReference.js";
-import { aheadChoices, effectiveMeal, isoOf, mealSummary, mealsAt, mealTime, sameFood, skippedLabel, swapQty, timesForDay, toMinutes } from "../../lib/dayPlan.js";
+import { aheadChoices, effectiveMeal, isoOf, mealSummary, mealsAt, mealTime, sameFood, skippedLabel, swapQty, swapsOf, timesForDay, toMinutes } from "../../lib/dayPlan.js";
 import { stepGrams } from "../../lib/substitution.js";
 import { DAY_KEY, DAY_NAME, dayDelta, dayNote, daySummary, foodChange, halfOf, kcalOf, kcalText, lacksValues, mealFoods, ownNote, replacedMeal, signedKcal, withChanges, withinMeal } from "../../lib/dayVariations.js";
 import { deleteMealLog, saveMealLog } from "./mealLogApi.js";
@@ -61,7 +61,9 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
 
   const result = (from = refs) => list.map(m => {
     const changes = m.foods.map(f => [f, foodChange(f, edits[id(m, f)], from[f.name])]);
-    return { ...m, changes, swaps: changes.map(([, sw]) => sw).filter(Boolean), touched: changes.some(([f, sw]) => edits[id(m, f)] !== undefined || sw !== (f.sw || null)) };
+    // Dalle scelte finali, non dalle righe: ci sono anche gli alimenti aggiunti per compensare una sostituzione.
+    const choices = m.foods.length ? withChanges(m.log?.choices || {}, changes) : {};
+    return { ...m, changes, swaps: swapsOf(effectiveMeal(plan.content, m.meal, choices), choices), touched: changes.some(([f, sw]) => edits[id(m, f)] !== undefined || sw !== (f.sw || null)) };
   });
   const varied = result();
   const delta = dayDelta(varied);

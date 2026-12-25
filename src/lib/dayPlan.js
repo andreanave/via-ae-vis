@@ -196,9 +196,29 @@ export const partKey = (groupKey, index) => `${groupKey}~${index}`;
 // (skipped: true, per100 = quelli dell'originale). I conti esistenti tolgono così proprio i suoi valori.
 // Stesso alimento del piano in un'altra quantità (Nave 24/12): non è un alimento fuori piano.
 export const sameFood = sw => Boolean(sw) && !sw.skipped && sw.by === "quantita";
+// Compensazione dopo una sostituzione (Nave 25/12): "ricalibra" = un alimento del piano in un'altra quantità,
+// "aggiunta" = un alimento in più, in choices["+<id>"] con 0 g di partenza. Seguono la sostituzione che le ha chieste.
+export const isAdded = sw => sw?.by === "aggiunta";
+export const isCompensation = sw => sw?.by === "ricalibra" || isAdded(sw);
 export const swapQty = sw => sw?.replaces?.label || (sw?.replaces?.grams ? `${sw.replaces.grams} g` : "");
 export const skippedLabel = sw => `Non mangiato: ${sw?.replaces?.name || sw?.name || "alimento"}`;
 export const swapComponent = sw => (sw?.skipped ? { name: skippedLabel(sw), qty: null, unit: "", swap: sw } : { name: sw.name, qty: sw.grams, unit: "g", swap: sw });
+export const addedSwaps = choices => Object.values(choices || {}).map(v => (v && typeof v === "object" ? v.custom : null)).filter(isAdded);
+// Toglie le compensazioni: gli alimenti ritoccati tornano alla quantità del piano, con l'alternativa che si era scelta.
+export function dropCompensation(choices = {}) {
+  const out = {};
+  for (const [key, value] of Object.entries(choices || {})) {
+    const sw = value && typeof value === "object" ? value.custom : null;
+    if (!isCompensation(sw)) out[key] = value;
+    else if (!isAdded(sw) && !key.includes("~") && !sw.first && sw.optionKey) out[key] = sw.optionKey;
+  }
+  return out;
+}
+// Cambiando la sostituzione, la compensazione calcolata su quella di prima non vale più: l'app ne propone un'altra.
+const realSwaps = choices => JSON.stringify(Object.entries(choices || {})
+  .filter(([, v]) => v && typeof v === "object" && v.custom && !v.custom.skipped && !sameFood(v.custom) && !isCompensation(v.custom))
+  .map(([k, v]) => [k, v.custom.foodId, v.custom.name, v.custom.grams]).sort());
+export const settleCompensation = (before, after) => (realSwaps(before) === realSwaps(after) ? after : dropCompensation(after));
 const customAt = (choices, key) => (choices?.[key] && typeof choices[key] === "object" ? choices[key].custom : null);
 export function partSwaps(group, option, choices) {
   if (!option || option.custom || (option.components || []).length < 2) return [];
@@ -208,7 +228,7 @@ export function partSwaps(group, option, choices) {
 export const swapsOf = (meal, choices = {}) => (meal?.groups || []).flatMap(g => {
   const own = customAt(choices, g.key);
   return own ? [own] : partSwaps(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);
-});
+}).concat(addedSwaps(choices));
 // L'opzione con dentro i sostituti dei singoli alimenti (parts = sostituzioni usate).
 export function withParts(group, option, choices) {
   const parts = partSwaps(group, option, choices);
@@ -224,14 +244,14 @@ export function withParts(group, option, choices) {
 
 export const mealSummary = (meal, choices = {}) => composedOf(choices)
   ? composedNames(composedOf(choices)).join(", ")
-  : (meal?.groups || []).map(g => {
+  : [...(meal?.groups || []).map(g => {
     const sw = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].custom : null;
     if (sw) return sw.skipped ? skippedLabel(sw) : `${sw.name} ${sw.grams} g`;
     const text = choices[g.key] && typeof choices[g.key] === "object" ? choices[g.key].text : null;
     if (text) return text;
     const option = withParts(g, g.options.find(o => o.key === choices[g.key]) || g.options[0], choices);
     return option?.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
-  }).filter(Boolean).join(", ");
+  }), ...addedSwaps(choices).map(sw => `${sw.name} ${sw.grams} g`)].filter(Boolean).join(", ");
 
 /**
  * Elenco ordinato delle cose della giornata.

@@ -138,6 +138,16 @@ describe("avvisi delle variazioni di oggi (Nave 24/12)", () => {
     expect(got.join("\n")).not.toMatch(/fuori piano|Al posto/);
   });
 
+  it("compensare un cambio non manda un secondo avviso, né entra nel primo (Nave 25/12)", async () => {
+    const before = (await titles()).length;
+    const swap = { foodId: "t", name: "Tacchino", grams: 150 }, oil = { foodId: "o", name: "Olio", grams: 15, by: "ricalibra", replaces: { grams: 10 } }, nuts = { foodId: null, name: "Mandorle", grams: 10, by: "aggiunta" };
+    await rows("athlete", `insert into meal_logs (athlete_id, day, item_key, item_name, choices) values ($1, current_date - 9, 'pranzo', 'Pranzo', $2)`, [ids.athlete, JSON.stringify({ g1: { custom: swap } })]);
+    await rows("athlete", "update meal_logs set choices = $1 where day = current_date - 9 and item_key = 'pranzo'", [JSON.stringify({ g1: { custom: swap }, g3: { custom: oil }, "+mandorle": { custom: nuts } })]);
+    const got = (await titles()).slice(before);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toContain("Al posto del piano: Tacchino");
+  });
+
   it("giornata variata: un avviso solo, quello del riassunto; un cambio più tardi avvisa di nuovo", async () => {
     const before = (await titles()).length;
     const at = "2026-12-24T12:00:00Z", later = "2026-12-24T12:00:05Z", evening = "2026-12-24T18:00:00Z";

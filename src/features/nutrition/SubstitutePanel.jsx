@@ -9,6 +9,7 @@ import { CircleSlash } from "lucide-react";
 import { MACRO_LABEL, portion } from "../../lib/substitution.js";
 import { foodLabel, suggestSwaps, swapOption, swapRole } from "../../lib/swapOptions.js";
 import { ROLE_LABEL, anchorMacro, isGenericSource, sourceRank } from "../../lib/foodRules.js";
+import { waysText } from "./MealRecalc.jsx";
 import { sourceLabel } from "../../lib/foodSources.js";
 
 // Differenza di calorie e degli altri macronutrienti (solo se almeno 1 g).
@@ -26,7 +27,7 @@ const signed = v => (v === null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${M
 
 // Pannello "Sostituisci con un altro alimento": suggerimenti dello stesso gruppo e ricerca nel catalogo,
 // con la grammatura che dà lo stesso macronutriente principale dell'alimento del piano.
-export default function SubstitutePanel({ component, grams, onPick, onClose, inSheet = false, mealName = "", groupTitle = "", athleteId = null, equals = [], noSkip = false }) {
+export default function SubstitutePanel({ component, grams, onPick, onClose, inSheet = false, mealName = "", groupTitle = "", athleteId = null, equals = [], noSkip = false, waysFor = null }) {
   const actor = useActor();
   const { nutrition } = usePractice();
   // Solo alternative concordate (scelta del coach): niente ricerca né suggerimenti. La frutta libera del piano resta libera.
@@ -44,7 +45,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
       if (!active) return;
       setRef(r);
       if (!r) { setSuggestions([]); return; }
-      const list = await suggestSwaps(r, { grams, groupTitle, name: component.name, mealName });
+      const list = await suggestSwaps(r, { grams, groupTitle, name: component.name, mealName }, o => o.judge.ok || Boolean(o.judge.off?.length));
       if (active) setSuggestions(list);
     });
     return () => { active = false; };
@@ -96,6 +97,16 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
     per100: per100Of(o.food), replaces: { name: component.name, grams, per100: ref.per100, refName: ref.food.name },
   });
 
+  // Come si riporta in pari il pasto con questo alimento (Nave 25/12). Uno scambio con gli altri valori troppo lontani si
+  // può fare lo stesso, se con un ritocco piccolo il pasto torna dentro la tolleranza.
+  const withWay = o => {
+    if (!waysFor || !o.judge || o.judge.level === "ok" || (!o.judge.ok && !o.judge.off?.length)) return o;
+    const way = waysFor(o.delta, foodLabel(o.food)).find(w => w.level === "ok");
+    return way ? { ...o, way, judge: { ...o.judge, ok: true, level: "warn", reason: "" } } : o;
+  };
+  const fits = o => (!o.judge.ok ? 3 : o.judge.level === "ok" ? 0 : o.judge.off?.length ? 2 : 1);
+  const proposed = suggestions?.map(withWay).filter(o => o.judge.ok).sort((a, b) => fits(a) - fits(b));
+
   const row = o => (
     <li key={o.food.id}>
       <button type="button" onClick={() => pick(o)} disabled={o.judge && !o.judge.ok}>
@@ -105,7 +116,8 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
         </span>
         <small className="muted">{deltaText(o)}</small>
         <small className="muted">{sourceText(o.food)}</small>
-        {o.judge && o.judge.level !== "ok" && (
+        {o.way && <small className="swap-way">Per compensare: {waysText(o.way)}</small>}
+        {o.judge && o.judge.level !== "ok" && !o.way && (
           <small className={o.judge.ok ? "freq-warn" : "swap-off"}>
             {o.judge.reason || `Fuori tolleranza su ${o.judge.warn.map(k => MACRO_LABEL[k]).join(" e ")}.`}
           </small>
@@ -130,7 +142,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
         <>
           <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
             Al posto di {component.name} {grams} g, gruppo {ROLE_LABEL[roleOf(ref)]}. La grammatura tiene uguali
-            {" "}{MACRO_LABEL[anchorMacro(roleOf(ref))]} e gli altri valori restano entro la tolleranza; accanto vedi quanto cambiano.
+            {" "}{MACRO_LABEL[anchorMacro(roleOf(ref))]} e gli altri valori restano vicini; accanto vedi quanto cambiano e, se serve, come compensare nel pasto.
           </p>
           <p className="muted" style={{ margin: 0, fontSize: "0.8rem" }}>
             Valori di riferimento: {ref.food.name} · {sourceText(ref.food)}.
@@ -141,7 +153,7 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
             value={q} onChange={e => setQ(e.target.value)} />}
           {results !== null && (
             <ul className="sub-list" aria-label="Risultati">
-              {results.filter(o => o.food).length ? results.filter(o => o.food).map(row) : <li className="muted">Nessun alimento adatto: prova un altro nome.</li>}
+              {results.filter(o => o.food).length ? results.filter(o => o.food).map(withWay).map(row) : <li className="muted">Nessun alimento adatto: prova un altro nome.</li>}
             </ul>
           )}
           {results === null && (
@@ -149,12 +161,12 @@ export default function SubstitutePanel({ component, grams, onPick, onClose, inS
               {linked.length > 0 && (
                 <>
                   <h3 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>{agreed ? "Alternative del coach" : "Le tue alternative"}</h3>
-                  <ul className="sub-list">{linked.map(row)}</ul>
+                  <ul className="sub-list">{linked.map(withWay).map(row)}</ul>
                 </>
               )}
               {!agreed && <h3 className="eyebrow" style={{ margin: "0.5rem 0 0" }}>Suggeriti</h3>}
               {agreed ? null : suggestions === null ? <p className="muted">Calcolo…</p> : (
-                <ul className="sub-list">{suggestions.length ? suggestions.map(row) : <li className="muted">Nessun suggerimento: cerca un alimento.</li>}</ul>
+                <ul className="sub-list">{proposed.length ? proposed.map(row) : <li className="muted">Nessun suggerimento: cerca un alimento.</li>}</ul>
               )}
             </>
           )}
