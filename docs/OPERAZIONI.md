@@ -23,7 +23,8 @@ VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=<chiav
 | Workflow | Quando | Fa |
 |---|---|---|
 | `ci.yml` | PR verso `main` o `ai/review` | test e build, senza segreti |
-| `deploy.yml` | push su `main` | test, build con `PAGES_BASE=/<nome repository>/`, GitHub Pages |
+| `deploy.yml` | push su `main` | test, build con `PAGES_BASE=/<nome repository>/`, GitHub Pages; con `CLOUDFLARE_PAGES_PROJECT` anche il dominio su Cloudflare |
+| `accesso.yml` | solo a mano | indirizzi ammessi, posta in uscita ed e-mail di Supabase Auth; senza spunte dice solo cosa cambierebbe ([MIGRAZIONE.md](MIGRAZIONE.md), C) |
 | `database.yml` | cambia `supabase/migrations/**` | test, poi `supabase db push` |
 | `functions.yml` | cambia `supabase/functions/**` | pubblica le functions, crea le chiavi VAPID se mancano, collega il bot |
 | `seed.yml` | solo a mano | si ferma se un account è già di una persona vera; altrimenti carica i dati di prova sul progetto scritto nel file (non segue `SUPABASE_PROJECT_REF`) |
@@ -44,8 +45,19 @@ Qui ci sono solo i nomi. I valori non vanno mai scritti in repository, chat o do
 | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Copie di sicurezza | Cloudflare › R2 › API Tokens ([COPIE.md](COPIE.md)) |
 | `BACKUP_PASSWORD` | Apre le copie di sicurezza | **Non si rifà**: la conserva il proprietario fuori da GitHub |
 | `TELEGRAM_BOT_TOKEN` | Bot | @BotFather › `/token` o `/revoke` |
+| `SMTP_USER`, `SMTP_PASS` | Posta in uscita | Brevo › SMTP e API › chiave SMTP nuova, poi `accesso.yml` |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_TOKEN` | Pubblicare sul dominio | Cloudflare › API Tokens, solo Account › Cloudflare Pages › Edit |
 
-Variabile GitHub (non segreta) `SUPABASE_PROJECT_REF`: progetto su cui lavorano le Action, dalla PR 250. Se manca, quello di origine.
+Variabili GitHub, non segrete, della repository (non dell'ambiente):
+
+| Nome | A cosa serve | Se manca |
+|---|---|---|
+| `SUPABASE_PROJECT_REF` | progetto su cui lavorano le Action, dalla PR 250 | quello di origine |
+| `CLOUDFLARE_PAGES_PROJECT` | nome del progetto Pages | niente pubblicazione sul dominio |
+| `APP_URL` | indirizzo principale nuovo | `accesso.yml` si ferma |
+| `STUDIO_DOMAIN`, `STUDIO_ADDRESSES` | `navelab.it` e gli indirizzi degli studi, separati da virgole | link sull'indirizzo principale |
+| `MAIL_FROM`, `MAIL_NAME` | mittente delle e-mail | `noreply@navelab.it` e nome del marchio |
+| `MOVED_TO` | sul vecchio indirizzo manda le persone al nuovo | resta l'app |
 
 **Supabase › Edge Functions › Secrets**
 
@@ -98,6 +110,7 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
 - Nuovo atleta o professionista: invito dall'app, non dal pannello Supabase.
 - **Chi usa già l'app con un indirizzo di prova**: non un invito nuovo (nascerebbe un secondo account vuoto) ma
   Gestione › Persone › Aiuta a entrare › **Link di attivazione**. Sceglie la password e ritrova tutto. Il link vale 7 giorni e una volta sola.
+- Chi ha già un indirizzo vero lo cambia da solo in «E-mail e password»: conferma dalla vecchia e dalla nuova casella, account e storico restano.
 - Telefono dei codici perso: un coach, Gestione › Persone › Aiuta a entrare › «Togli il codice dal telefono». Il master, dall'SQL Editor di Supabase:
   `delete from auth.mfa_factors where user_id = (select id from public.profiles where is_master);`
 - Se dopo un cambio l'app rispondesse a tutti con un errore di accesso, il controllo prima delle richieste si spegne con
@@ -126,6 +139,16 @@ select tablename from pg_publication_tables where pubname = 'supabase_realtime';
 ```
 
 Per gli avvisi di sicurezza e prestazioni: Supabase › Advisors.
+
+Conteggio dei dati, da fare prima e dopo uno spostamento o un cambio di account e confrontare (sola lettura). Con l'id di un atleta al posto
+di `<id>` conta solo i suoi; togliendo `where athlete_id = %L` e il valore, conta tutto:
+
+```sql
+select c.table_name, (xpath('/row/n/text()', query_to_xml(
+  format('select count(*) n from public.%I where athlete_id = %L', c.table_name, '<id>'), false, true, '')))[1]::text::int as righe
+from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
+where c.table_schema = 'public' and c.column_name = 'athlete_id' and t.table_type = 'BASE TABLE' order by 1;
+```
 
 ## Copie di sicurezza
 

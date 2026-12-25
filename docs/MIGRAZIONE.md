@@ -80,22 +80,46 @@ Rendere privata la repository non cancella le copie già fatte da altri: segreti
 L'indirizzo è l'identità dell'app installata. Cambiandolo ognuno deve riaprire, accedere, aggiungere di nuovo l'app alla Home e
 riattivare le notifiche; ciò che non era sincronizzato resta sul vecchio indirizzo. **Conviene farlo prima degli atleti veri.**
 
-1. Scegliere: dominio proprio su GitHub Pages, oppure Cloudflare Pages (gratis anche con repository privata, permette le intestazioni di sicurezza).
-2. Base della build: su un dominio l'app sta alla radice. In `deploy.yml` mettere `PAGES_BASE: /`; su Cloudflare non impostarla (vale già `/`).
-3. Cloudflare Pages: comando `npm run build`, cartella `dist`, `NODE_VERSION=22`. Cloudflare non esegue i test:
-   tenere `ci.yml` obbligatorio su `main`, oppure pubblicare dalla Action dopo i test.
-   La protezione delle anteprime con Access **non copre** l'indirizzo principale `*.pages.dev`: va chiuso a parte
-   ([guida](https://developers.cloudflare.com/pages/configuration/preview-deployments/)).
-4. Aggiungere il nuovo indirizzo **senza togliere il vecchio**:
-   - Supabase › Authentication › URL Configuration, Redirect URLs `https://<dominio>/**`;
-   - segreto delle edge functions `APP_URL=https://<dominio>/`.
-5. Provare sul nuovo indirizzo: accesso, invito vero, recupero password, installazione su iPhone e Android, notifica di prova, link di Telegram, Google Calendar.
-6. Cambiare la Site URL. Sul vecchio indirizzo ripubblicare la stessa app con `VITE_MOVED_TO=https://<dominio>/` nell'ambiente della build
-   (`src/app/MovedPage.jsx`): prima spedisce i dati rimasti sul telefono, poi manda al nuovo; inviti e link di attivazione vecchi passano da soli.
-7. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
-8. Dopo qualche settimana togliere il vecchio indirizzo dai Redirect URLs.
+Scelta fatta (Nave 23-25/12/2026): Cloudflare Pages, dominio `navelab.it`, indirizzi a un solo livello perché il certificato gratuito
+non copre `x.coaching.navelab.it`. Una sola app e un solo database: `coaching.navelab.it` è l'indirizzo principale, `visaevis.navelab.it`
+e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios.address`). Il nome dell'app non serve per partire.
 
-Ritorno indietro: rimettere Site URL e `APP_URL` precedenti. Il vecchio sito resta online fino al punto 8.
+**Prima**
+
+1. OVH: sostituire i nameserver con i due indicati da Cloudflare e aspettare che il dominio risulti attivo.
+2. Cloudflare › Workers e Pages: progetto Pages vuoto con caricamento diretto (Direct Upload), ramo di produzione `main`; poi, in Custom domains,
+   `coaching.navelab.it` e un indirizzo per ogni studio. Pubblica la Action dopo i test, Cloudflare non costruisce niente.
+   L'indirizzo `*.pages.dev` del progetto resta raggiungibile: non darlo a nessuno.
+3. Brevo: dominio `navelab.it` verificato con i record DNS richiesti (DKIM e DMARC), mittente `noreply@navelab.it`, chiave SMTP.
+   **Spegnere il tracciamento dei clic**: riscrive i link delle e-mail e li farebbe passare da un altro sito.
+4. GitHub › Settings › Secrets and variables › Actions, **variabili della repository** (non dell'ambiente): `APP_URL=https://coaching.navelab.it`,
+   `CLOUDFLARE_PAGES_PROJECT`, `STUDIO_DOMAIN=navelab.it`, `STUDIO_ADDRESSES=visaevis,nova`. Segreti nell'ambiente `produzione`:
+   `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_TOKEN` (solo permesso Account › Cloudflare Pages › Edit), `SMTP_USER`, `SMTP_PASS`.
+   `STUDIO_DOMAIN` va messa solo quando gli indirizzi degli studi si aprono: da quel momento gli inviti li usano.
+5. Copia di sicurezza ([COPIE.md](COPIE.md)) e conteggio dei dati ([OPERAZIONI.md](OPERAZIONI.md#letture-utili-sul-database)), da rifare alla fine.
+
+**Accendere il nuovo senza spegnere il vecchio**
+
+6. Actions › Pubblica su GitHub Pages (`deploy.yml`) › Run workflow: pubblica anche sul dominio.
+7. Actions › **Configura l'accesso**, prima senza spunte: dice cosa cambierebbe. Poi con «Salva le modifiche»: aggiunge gli indirizzi ammessi
+   (non ne toglie), collega la posta e carica le e-mail in italiano (`scripts/email-accesso.mjs`).
+   Da qui le e-mail partono davvero: `test.it` è un dominio di altri, l'app non manda recuperi a quegli indirizzi.
+8. Provare sul nuovo indirizzo: accesso, invito vero, recupero password, cambio e-mail, installazione su iPhone e Android, notifica di prova.
+
+**Passare**
+
+9. Account usati da persone vere: link di attivazione uno alla volta ([OPERAZIONI.md](OPERAZIONI.md#utenti)). Stesso account, quindi stesso storico.
+   Comincia il proprietario con il suo e controlla i conteggi, poi gli altri.
+10. **Configura l'accesso** con entrambe le spunte: il nuovo indirizzo diventa la Site URL e `APP_URL` delle functions (link di Telegram e Google Calendar).
+11. Variabile `MOVED_TO=https://coaching.navelab.it/` e di nuovo `deploy.yml`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
+    sul telefono, poi manda al nuovo; inviti e link di attivazione vecchi passano da soli.
+12. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
+13. Dopo qualche settimana togliere a mano il vecchio indirizzo dai Redirect URLs di Supabase.
+
+**Studio nuovo**: indirizzo in Custom domains su Cloudflare, aggiunto a `STUDIO_ADDRESSES`, «Configura l'accesso», poi Gestione › Studi › «Indirizzo dello studio».
+Ogni indirizzo è un'app installata a sé: cambiarlo obbliga a reinstallarla. Nome e icona dell'app installata sono ancora quelli generali.
+
+Ritorno indietro: rimettere Site URL e `APP_URL` precedenti. Il vecchio sito resta online fino al punto 13: basta svuotare `MOVED_TO` e ripubblicare.
 
 ## D. Altro progetto Supabase
 

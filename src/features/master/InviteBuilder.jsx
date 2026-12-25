@@ -11,7 +11,7 @@ const NEW = "nuovo";
 const MODULES = Object.keys(MODULE_LABELS);
 const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
-const messageFor = (r, from) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.`;
+const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.`;
 
 // Invito fatto dal super amministratore: un atleta per conto di un coach (anche un elenco intero) o un coach
 // in uno studio, con un atleta di prova già pronto. Alla fine dà il messaggio da mandare a ciascuno.
@@ -40,6 +40,8 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   // Chi entra in uno studio nuovo, o ancora senza titolare, ne diventa il titolare.
   const owner = isNew || Boolean(coachKind && studioRow && !data.members.some(m => m.studio_id === studio && m.role === "owner"));
   const from = isNew ? newStudio.trim() : studioRow ? studioRow.brand_name || studioRow.name : data.people.find(p => p.id === coach)?.full_name || "";
+
+  const address = studioRow?.address;
 
   const submit = async e => {
     e.preventDefault();
@@ -82,11 +84,11 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
               <span className="gx-cell"><strong>{r.name || r.email}</strong>{r.name && <small>{r.email}</small>}</span>
               {r.token ? (
                 <>
-                  {done.length === 1 && <blockquote>{messageFor(r, from)}</blockquote>}
+                  {done.length === 1 && <blockquote>{messageFor(r, from, address)}</blockquote>}
                   <span className="gx-acts start">
-                    <CopyButton text={messageFor(r, from)} className="btn sm">Copia il messaggio</CopyButton>
-                    <CopyButton text={inviteLink(r.token)}>Solo il link</CopyButton>
-                    {navigator.share && <button type="button" className="btn ghost sm" onClick={() => navigator.share({ text: messageFor(r, from) }).catch(() => {})}><Share2 size={16} strokeWidth={1.75} aria-hidden="true" />Condividi</button>}
+                    <CopyButton text={messageFor(r, from, address)} className="btn sm">Copia il messaggio</CopyButton>
+                    <CopyButton text={inviteLink(r.token, address)}>Solo il link</CopyButton>
+                    {navigator.share && <button type="button" className="btn ghost sm" onClick={() => navigator.share({ text: messageFor(r, from, address) }).catch(() => {})}><Share2 size={16} strokeWidth={1.75} aria-hidden="true" />Condividi</button>}
                   </span>
                 </>
               ) : <span className="error">{r.error}</span>}

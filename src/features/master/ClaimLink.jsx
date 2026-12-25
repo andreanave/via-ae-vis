@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { claimLink } from "../../lib/format.js";
+import { isTestEmail } from "../../lib/address.js";
 import { CopyButton } from "./parts.jsx";
 
 export const claimMessage = (name, email, link) => `Ciao${name ? ` ${name}` : ""}, da oggi nell'app entri con la tua e-mail (${email}).
@@ -7,8 +8,8 @@ Apri questo link e scegli la tua password: ${link}
 Ritrovi tutto quello che hai già registrato. Il link vale 7 giorni ed è solo tuo: non girarlo ad altri.`;
 
 // Link con cui chi usa già l'app passa alla sua e-mail vera senza creare un secondo account. Il link si vede solo adesso.
-export default function ClaimLink({ call, name, email, busy, onCreate, onClose }) {
-  const testAddress = /@test\.it$/i.test(email || "");
+export default function ClaimLink({ call, name, email, address, busy, onCreate, onClose }) {
+  const testAddress = isTestEmail(email);
   const [mail, setMail] = useState(testAddress ? "" : email || "");
   const [made, setMade] = useState(null); // { email, link }
   const next = mail.trim().toLowerCase();
@@ -17,7 +18,7 @@ export default function ClaimLink({ call, name, email, busy, onCreate, onClose }
     event.preventDefault();
     if (!ok) return;
     const token = await onCreate(next);
-    if (typeof token === "string") setMade({ email: next, link: claimLink(token) });
+    if (typeof token === "string") setMade({ email: next, link: claimLink(token, address) });
   };
   if (made) {
     return (

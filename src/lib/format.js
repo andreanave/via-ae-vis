@@ -1,3 +1,5 @@
+import { linkBase } from "./address.js";
+
 // Titoli davanti al nome ("Dott. Ruggero Fattore"): non contano per le iniziali né per il nome con cui salutare.
 const TITLE = /^(dott|dott\.ssa|dottssa|dr|dr\.ssa|prof|prof\.ssa|ing|avv|sig|sig\.ra)\.?$/i;
 const nameParts = name => (name || "").trim().split(/\s+/).filter(Boolean);
@@ -26,9 +28,10 @@ export const todayIso = () => {
 export const MODULE_LABELS = { training: "Allenamento", nutrition: "Alimentazione", checkin: "Check-in" };
 
 // Link senza "#": i client di posta e i redirect di Supabase a volte perdono la parte dopo il cancelletto.
-export const appUrl = (params = {}) => {
+// `address`: indirizzo dello studio della persona a cui va il link (src/lib/address.js).
+export const appUrl = (params = {}, address) => {
   const q = new URLSearchParams(params).toString();
-  return `${window.location.origin}${import.meta.env.BASE_URL}${q ? `?${q}` : ""}`;
+  return `${linkBase(address, { here: `${window.location.origin}${import.meta.env.BASE_URL}` })}${q ? `?${q}` : ""}`;
 };
-export const inviteLink = token => appUrl({ invito: token });
-export const claimLink = token => appUrl({ attiva: token });
+export const inviteLink = (token, address) => appUrl({ invito: token }, address);
+export const claimLink = (token, address) => appUrl({ attiva: token }, address);

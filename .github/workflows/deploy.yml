@@ -30,6 +30,9 @@ jobs:
       - run: npm run build
         env:
           PAGES_BASE: /${{ github.event.repository.name }}/
+          # Vuota finché si usa questo indirizzo. Con il nuovo (https://coaching.navelab.it/) questa copia spedisce
+          # i dati rimasti sul telefono e manda là le persone (docs/MIGRAZIONE.md, parte C).
+          VITE_MOVED_TO: ${{ vars.MOVED_TO }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -42,3 +45,28 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Stessa app sul dominio, con Cloudflare Pages. Parte solo quando c'è la variabile CLOUDFLARE_PAGES_PROJECT.
+  dominio:
+    needs: build
+    if: github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    environment: produzione
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          # Vuota finché gli indirizzi degli studi non sono accesi su Cloudflare: i link restano su quello principale.
+          VITE_STUDIO_DOMAIN: ${{ vars.STUDIO_DOMAIN }}
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main
