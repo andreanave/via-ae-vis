@@ -54,7 +54,7 @@ function ListSetup({ k, list, onCreate, busy }) {
           <input type="checkbox" className="ios-switch" checked={supps} onChange={e => setSupps(e.target.checked)} />
         </label>
       </div>
-      <MealPicker title="Pasti da comprare" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} habits={k.habits} />
+      <MealPicker compact title="Pasti da comprare" note={<AvoidNote k={k} />} content={k.content} start={start} days={days} slots={slots} selection={selection} onChange={setSelection} avoid={k.avoid} habits={k.habits} />
       <button type="button" className="btn lg" disabled={busy || !portions.length} onClick={create}>
         {list ? "Rifai la lista" : "Crea la lista"} · {portions.length} {portions.length === 1 ? "pasto" : "pasti"}
       </button>

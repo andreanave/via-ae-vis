@@ -13,6 +13,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import StoryCanvas from "../../ui/StoryCanvas.jsx";
 import ShareBar from "../recap/ShareBar.jsx";
 import "../../styles/anno-2412.css";
+import "../../styles/ritocchi-2512.css";
 
 const longDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const durationText = mins => (mins == null ? "" : mins >= 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, "0")} min` : `${mins} min`);

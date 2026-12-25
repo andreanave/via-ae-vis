@@ -6,7 +6,9 @@ import { FIELD_BY_KEY, formatClock, formatDuration } from "../../lib/checkinFiel
 import { formatDay, todayIso } from "../../lib/format.js";
 import { dailySeries, liftHistory, liftProgress, progressText, rangeStats, weeklySeries, weeksInRange, workoutWeeksInRange, workoutsPerWeek } from "../../lib/progress.js";
 import { loadEntries, loadSettings } from "../checkin/checkinApi.js";
+import { ChevronDown } from "lucide-react";
 import { TrendChart } from "./Charts.jsx";
+import "../../styles/ritocchi-2512.css";
 
 // Periodi tra cui scegliere; i dati si caricano una volta per l'anno intero.
 export const PERIODS = [
@@ -191,7 +193,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
             <span className={`delta${wDiff < 0 ? " good" : ""}`}>
               {tw.weight.mean === null ? "nessuna pesata"
                 : wDiff === null ? `${tw.weight.days} ${tw.weight.days === 1 ? "pesata" : "pesate"}`
-                  : wDiff === 0 ? "stabile sulla settimana prima" : `${wDiff > 0 ? "+" : "−"}${fmt(Math.abs(wDiff))} kg sulla settimana prima`}
+                  : wDiff === 0 ? "come la scorsa" : `${wDiff > 0 ? "+" : "−"}${fmt(Math.abs(wDiff))} kg sulla scorsa`}
             </span></div>
           <div><span className="muted" style={{ fontSize: "0.85rem" }}>Passi</span>
             <span className="num-lg">{tw.steps.mean === null ? "—" : int(tw.steps.mean)}</span>
@@ -231,7 +233,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
 
       <section className="card pv-filters" aria-label="Filtri dei grafici">
         <div className="pv-filter-row">
-          <span className="pv-filter-label">Periodo</span>
+          <span className="pv-filter-label">Periodo dei grafici</span>
           <div className="seg pv-seg" role="tablist" aria-label="Periodo dei grafici">
             {PERIODS.map(p => (
               <button key={p.key} type="button" role="tab" className="seg-btn" aria-selected={p.key === period} onClick={() => setPeriod(p.key)}>{p.label}</button>
@@ -252,11 +254,13 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
             </label>
           </div>
         )}
+        <details className="pv-more" open={chosen.length === 0 || undefined}>
+          <summary><span>Cosa mostrare<small>{chosen.length} {chosen.length === 1 ? "voce" : "voci"} · {view.step === "day" ? "giorno per giorno" : "media per settimana"}</small></span><ChevronDown size={18} strokeWidth={2} aria-hidden="true" /></summary>
         <div className="pv-filter-row">
           <span className="pv-filter-label">Dettaglio</span>
           <div className="seg pv-seg" role="radiogroup" aria-label="Dettaglio dei grafici">
             <button type="button" role="radio" className="seg-btn" aria-checked={view.step === "day"} aria-pressed={view.step === "day"} onClick={() => setRes("day")}>Giorno per giorno</button>
-            <button type="button" role="radio" className="seg-btn" aria-checked={view.step === "week"} aria-pressed={view.step === "week"} onClick={() => setRes("week")}>Media per settimana</button>
+            <button type="button" role="radio" className="seg-btn" aria-checked={view.step === "week"} aria-pressed={view.step === "week"} onClick={() => setRes("week")}>Per settimana</button>
           </div>
         </div>
         <div className="pv-filter-row wrap">
@@ -267,7 +271,8 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
             ))}
           </div>
         </div>
-        <p className="muted pv-hint">{periodTitle}: {formatDay(view.from)} – {formatDay(view.to)}. Tocca un grafico per leggere il valore preciso di ogni punto.</p>
+        </details>
+        <p className="muted pv-hint">{periodTitle}: {formatDay(view.from)} – {formatDay(view.to)}. Tocca un grafico per leggere ogni punto.</p>
       </section>
 
       {chosen.length === 0 && <p className="muted" style={{ margin: 0 }}>Scegli almeno una voce da vedere.</p>}
