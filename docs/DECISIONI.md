@@ -135,8 +135,8 @@ altrimenti consuma tutti i token della risposta. Prima di usarla con atleti veri
 **Dieta da qualsiasi file (25/12)**: `src/lib/diet/` legge sul dispositivo Excel, Word, CSV, PDF con testo e testo incollato; il PDF di
 Fiber si riconosce da solo e passa dal suo lettore. Nulla si inventa: quantità mancanti, intervalli, numeri strani, righe senza
 posto e giorni della settimana incerti restano segnati nel piano (`doubt`, `unplaced`, `weekDoubt`) e si confermano prima di attivarlo.
-Foto, scritture a mano e scansioni hanno bisogno dell'IA (`ai-read`, tipo `diet`): è pronta ma **spenta per tutti**
-(`ai_access.diet` = false) finché il proprietario non dà l'ok a mandare le diete al fornitore (regola 5 di CLAUDE.md).
+Foto, scritture a mano, scansioni e testi che le regole non capiscono li legge l'IA (`ai-read`, tipo `diet`), accesa per tutti dal
+25/12 con l'ok del proprietario (`ai_access.diet`). Dal testo escono nome, contatti e righe sulla salute; anche qui i dubbi si confermano.
 Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 ## Atleti autonomi, senza coach né studio (Nave 25/12)

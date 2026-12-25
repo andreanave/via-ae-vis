@@ -161,8 +161,9 @@ describe("ia per etichette e ricette (13/12)", () => {
     await rows("master", "update ai_config set photo_enabled = true");
   });
 
-  it("la lettura delle diete nasce spenta e la accende solo il master (25/12)", async () => {
-    expect((await begin("coach", "diet", "req-diet-01")).reason).toBe("disabled");
+  it("la lettura delle diete nasce accesa e la spegne solo il master (25/12)", async () => {
+    expect((await rows("coach", "select * from ai_tools_status()"))[0].diet_ok).toBe(true);
+    await rows("master", `update ai_access set diet = false where athlete_id = '${ids.coach}'`);
     expect((await rows("coach", "select * from ai_tools_status()"))[0].diet_ok).toBe(false);
     await rows("coach", `update ai_access set diet = true where athlete_id = '${ids.coach}'`);
     expect((await begin("coach", "diet", "req-diet-02")).reason).toBe("disabled");
