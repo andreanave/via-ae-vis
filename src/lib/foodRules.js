@@ -33,9 +33,9 @@ const TITLE_ROLE = [[/protein/i, "protein"], [/carboidr|cereal|amid/i, "carbs"],
 
 const NAME_ROLE = [
   ["veg", /verdur|ortagg|zucchin|insalat|broccol|spinac|melanzan|peperon|pomodor|carot|cavol|asparag|funghi|fagiolini|finocchi|lattuga|rucola|passata di pomodoro/i],
-  ["fruit", /\bfrutta\b|frutti di bosco|banana|\bmela\b|\bpera\b|mirtill|fragol|\bkiwi\b|arancia|ananas|pesca\b|albicocc|uva\b/i],
+  ["fruit", /\bfrutta\b(?! secca| a guscio)|frutti di bosco|banana|\bmela\b|\bpera\b|mirtill|fragol|\bkiwi\b|arancia|ananas|pesca\b|albicocc|uva\b/i],
   ["sweet", /miele|marmellata|confettura|cioccolat|zucchero|sciroppo|cacao\b/i],
-  ["fat", /\bolio\b|\bburro\b|avocado|\bnoci\b|mandorl|nocciol|arachid|anacard|pistacch|semi di|olive\b|crema di (mandorl|nocciol|arachid)/i],
+  ["fat", /\bolio\b|frutta (secca|a guscio)|\bburro\b|avocado|\bnoci\b|mandorl|nocciol|arachid|anacard|pistacch|semi di|olive\b|crema di (mandorl|nocciol|arachid)/i],
   ["protein", /pollo|tacchino|manzo|vitello|bovino|maiale|lonza|bresaola|prosciutto|speck|macinat|hamburger|carne|merluzzo|salmone|tonno|sgombro|pesce|orata|branzino|spigola|gamber|seppi|polpo|calamar|platessa|nasello|spada|sardin|alici|acciugh|\buov|albume|yogurt|skyr|ricotta|fiocchi di latte|kefir|\blatte\b|mozzarell|formaggi|parmigian|grana\b|feta|scamorza|quark|legum|\bceci\b|lenticch|fagioli|piselli|\bfave\b|edamame|\bsoia\b|tofu|tempeh|whey|proteine in polvere|isolat/i],
   ["carbs", /pasta|\briso\b|pane\b|piadin|gallett|fette biscottat|tortill|crackers?|grissin|patat|farro|orzo|quinoa|cous ?cous|gnocchi|polenta|bulgur|grano saraceno|amaranto|miglio|avena|porridge|corn ?flakes|muesli|granola|cereali|farina/i],
 ];

@@ -5,6 +5,7 @@
 import { componentGrams, equivalentGrams, macroDistance } from "./substitution.js";
 import { anchorMacro, coversRole, fitsMeal, judgeSwap, slotRole } from "./foodRules.js";
 import { ownComponents } from "./fiber/tidyPlan.js";
+import { anyNutCream, pureNutCream } from "./nutCreams.js";
 import { practice } from "./practice.js";
 import { freeTextGroup, groupTitle } from "./mealChecklist.js";
 
@@ -64,6 +65,12 @@ export function whereToUse({ food, content, refs = {} }) {
     }
     // Con le sole alternative concordate l'app non propone scambi: li mette il coach nel piano.
     if (practice().nutrition.swaps === "agreed") continue;
+    // «Crema di frutta secca» nel piano = una qualunque: quella di mandorle è già l'alimento previsto, stessi grammi.
+    if (anyNutCream(s.component.name) && pureNutCream({ name: food.name, ...food.per100 })) {
+      keep(`${s.meal.name}`, { day: s.day, mealName: s.meal.name, mealKey: s.meal.key, groupLabel: s.groupLabel, role: "fat", same: true,
+        replaces: s.component.name, planGrams: s.grams, grams: s.grams, by: "fat_g", level: "ok", warn: [], deltas: {}, score: -1 });
+      continue;
+    }
     const original = refs[s.component.name];
     if (!original) continue;
     const role = slotRole({ groupTitle: s.title, name: s.component.name, per100: original });

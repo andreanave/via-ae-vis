@@ -66,10 +66,11 @@ export default function FoodUse({ foodId }) {
                 <strong>{r.mealName}<span className="muted food-use-days"> · {daysText(r.days)}</span></strong>
                 {r.free
                   ? <small>Fra la {r.groupLabel.toLowerCase()} del pasto{r.qty ? `, ${r.qty}` : ""}</small>
+                  : r.same ? <small>È già nel tuo piano: <strong className="num">{r.grams} g</strong></small>
                   : <small>Al posto di {r.replaces} <span className="num">{r.planGrams} g</span>: ne usi <strong className="num">{r.grams} g</strong></small>}
                 {!r.free && deltaText(r) && <small className={r.level === "ok" ? "muted" : "freq-warn"}>{deltaText(r)}</small>}
               </span>
-              {r.free ? (
+              {r.free || r.same ? (
                 <Link className="icon-btn" to={`/alimentazione/pasto/${encodeURIComponent(r.mealKey)}`} aria-label={`Apri ${r.mealName}`}><ChevronRight size={18} strokeWidth={2} /></Link>
               ) : linked[r.mealName] ? (
                 <span className="badge ok"><Check size={12} strokeWidth={3} aria-hidden="true" />Collegato</span>
@@ -82,7 +83,7 @@ export default function FoodUse({ foodId }) {
         </ul>
       )}
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
-      {rows.some(r => !r.free) && (
+      {rows.some(r => !r.free && !r.same) && (
         <p className="muted hint" style={{ margin: 0 }}>Grammatura calcolata sul nutriente principale del gruppo. "Usalo qui" lo aggiunge alle alternative del pasto, e lo vede anche il nutrizionista.</p>
       )}
     </section>
