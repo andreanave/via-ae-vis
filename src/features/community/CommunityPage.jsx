@@ -41,7 +41,7 @@ export default function CommunityPage() {
         <Band back={{ to: "/messaggi", label: "Chat" }} eyebrow="Community" title="Community dello studio" />
         <div className="hf-cards">
           <div className="notice">
-            {actor.assisting
+            {actor.remote
               ? "La community non si apre in modalità assistenza."
               : "La community non è attiva per te. Ti iscrive il tuo coach: chiediglielo se vuoi entrare."}
           </div>
@@ -83,7 +83,7 @@ function Feed({ community, focusPost }) {
   const actor = useActor();
   const me = actor.id;
   const studioId = community.studio_id;
-  const readOnly = actor.assisting;
+  const readOnly = actor.remote;
   const isStaff = community.level === "staff";
   const canPost = !readOnly && (isStaff || community.level === "poster");
   const members = useMembers(studioId);

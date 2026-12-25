@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookmarkPlus, ChevronRight, History, Layers, Plus, RotateCcw, Share2, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
-import { useAuth } from "../auth/AuthProvider.jsx";
+import { useActor } from "../../lib/assist.jsx";
 import { CHECKIN_FIELDS, CUSTOM_KINDS, DAY_KINDS, DEFAULT_CONFIG, FIELD_BY_KEY, GROUP_LABELS, MOMENT_LABELS, MOMENT_TO, SHORT_DEFAULT, WEEKDAYS, normalizeConfig, shortConfig } from "../../lib/checkinFields.js";
 import { addFromLibrary, applyConfig, archiveQuestion, isAutomatic, isRequired, keysOf, moveIn, placeIn, questionLibrary, resetOverride, restoreQuestion, saveOverride, saveQuestion, setRequired } from "../../lib/checkinEdit.js";
 import { formatDay } from "../../lib/format.js";
@@ -18,7 +18,7 @@ const MOMENTS = ["morning", "evening", "weekly"];
 // tocca una voce per cambiarne nome, risposta e giorni, crea domande del tipo che gli serve, riprende quelle scritte per
 // altri atleti. Le risposte già date non si perdono: una domanda tolta si archivia (regole in lib/checkinEdit.js e nel database).
 export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) {
-  const { user } = useAuth();
+  const actor = useActor();
   const [config, setConfig] = useState(null);
   const [saved, setSaved] = useState(null); // ultima configurazione salvata nel database, null = mai attivata
   const [state, setState] = useState("idle");
@@ -92,7 +92,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
 
   const save = async () => {
     setState("saving"); setError("");
-    const row = { athlete_id: athleteId, config: nutritionOnly ? { ...config, chosen: true } : config, updated_by: user.id, updated_at: new Date().toISOString() };
+    const row = { athlete_id: athleteId, config: nutritionOnly ? { ...config, chosen: true } : config, updated_by: actor.id, updated_at: new Date().toISOString() };
     const { error: err } = saved
       ? await supabase.from("checkin_settings").update(row).eq("athlete_id", athleteId)
       : await supabase.from("checkin_settings").insert(row);
@@ -218,7 +218,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
       </Sheet>
 
       <Sheet open={panel === "templates"} onClose={() => setPanel(null)} title="Modelli di domande">
-        {panel === "templates" && <Templates templates={templates} userId={user.id} config={config} readOnly={readOnly} onReload={loadTemplates}
+        {panel === "templates" && <Templates templates={templates} userId={actor.id} config={config} readOnly={readOnly} onReload={loadTemplates}
           onUse={t => apply(t.config, `Modello «${t.name}» applicato. Controlla e salva.`)} />}
       </Sheet>
       <Sheet open={panel === "history"} onClose={() => setPanel(null)} title="Storico modifiche" wide>

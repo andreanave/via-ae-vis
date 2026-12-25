@@ -2,6 +2,8 @@
 // resta sul telefono e parte appena la connessione torna. Le sedute hanno già la loro coda (trainingOutbox.js).
 // Ogni operazione ha una chiave: una nuova operazione con la stessa chiave sostituisce quella vecchia (vale l'ultima),
 // così dieci modifiche allo stesso check-in fatte offline diventano un invio solo.
+import { actingFor } from "./supabase.js";
+
 const KEY = "app.outbox.v1";
 const MAX_FAILS = 5;
 // Dopo cinque rifiuti veri un'operazione aspetta un giorno per volta; si butta solo dopo un mese (Nave 23/12: niente dati persi).
@@ -48,6 +50,7 @@ export const queuedMeals = (athleteId, fromDay, toDay = fromDay, storage = globa
 export const pendingCount = (storage = globalThis.localStorage) => read(storage).filter(o => !isParked(o)).length;
 
 export function enqueue(op, storage = globalThis.localStorage) {
+  if (actingFor()) return false; // il master al posto di un altro: niente resta in coda sul suo dispositivo
   const list = read(storage).filter(o => o.key !== op.key);
   list.push({ ...op, at: new Date().toISOString(), fails: 0 });
   const ok = write(storage, list);
@@ -93,6 +96,7 @@ let running = null;
 // accesso scaduto) e tiene tutto; un rifiuto vero non blocca le altre operazioni e non fa sparire il dato.
 export function flushOutbox(client, storage = globalThis.localStorage) {
   if (running) return running;
+  if (actingFor()) return Promise.resolve(0); // le cose in coda sono di chi è entrato, non della persona aperta
   running = (async () => {
     let sent = 0;
     if (!read(storage).length) return sent;

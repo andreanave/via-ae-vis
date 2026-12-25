@@ -39,11 +39,11 @@ export default function TrainingHome() {
   const data = useTrainingData(actor.id);
   // Seduta aperta o no: l'icona Allenamento della barra riporta nella seduta solo se è ancora aperta.
   useEffect(() => {
-    if (data.loading || actor.assisting || !data.workouts) return;
+    if (data.loading || actor.remote || !data.workouts) return;
     const o = data.workouts.find(w => w.status === "in_progress");
     const b = (data.bonusWorkouts || []).find(w => w.status === "in_progress");
     writeActiveWorkout(actor.id, o ? `/allenamento/seduta/${o.id}` : b ? `/allenamento/bonus/${b.id}` : null);
-  }, [data.loading, data.workouts, data.bonusWorkouts, actor.id, actor.assisting]);
+  }, [data.loading, data.workouts, data.bonusWorkouts, actor.id, actor.remote]);
   // Gruppo Telegram per i video al coach (Nave 10/12: per ora i video passano dal gruppo di ogni atleta).
   const [videoGroup, setVideoGroup] = useState(null);
   useEffect(() => {

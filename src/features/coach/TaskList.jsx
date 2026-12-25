@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
-import { useAuth } from "../auth/AuthProvider.jsx";
+import { useActor } from "../../lib/assist.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { CalendarClock, Check } from "lucide-react";
@@ -23,7 +23,7 @@ const groupTasks = (tasks, today) => {
 // Promemoria del coach. Con athleteId: quelli di un atleta (e se ne possono aggiungere).
 // Senza: l'agenda completa del coach.
 export default function TaskList({ professionalId, athleteId, athleteNames = {}, readOnly = false }) {
-  const { user } = useAuth();
+  const actor = useActor();
   const [tasks, setTasks] = useState(null);
   const [title, setTitle] = useState("");
   // La scadenza parte da domani, così si vede subito che è un campo data (si può cambiare o togliere).
@@ -55,7 +55,7 @@ export default function TaskList({ professionalId, athleteId, athleteNames = {},
     event.preventDefault();
     if (!title.trim()) return;
     const { error: err } = await supabase.from("coach_tasks")
-      .insert({ professional_id: user.id, athlete_id: athleteId || null, title: title.trim(), due_on: due || null, next_check: Boolean(athleteId && nextCheck) });
+      .insert({ professional_id: actor.id, athlete_id: athleteId || null, title: title.trim(), due_on: due || null, next_check: Boolean(athleteId && nextCheck) });
     if (err) { setError("Non riesco a salvare il promemoria."); return; }
     setTitle(""); setDue(addDays(todayIso(), 1)); setNextCheck(false); setError(""); load();
   };

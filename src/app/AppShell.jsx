@@ -42,7 +42,7 @@ import NotificationBanner from "../features/notifications/NotificationBanner.jsx
 import { usePushUpkeep } from "../features/notifications/usePushUpkeep.js";
 import { useAthleteModules } from "../lib/useAthleteModules.js";
 import { Snowfall } from "../ui/Winter.jsx";
-import { UnsavedGuardHost } from "../lib/unsavedGuard.jsx";
+import { UnsavedGuardHost, confirmLeave } from "../lib/unsavedGuard.jsx";
 
 // Le cinque schede (la Dashboard aggiunta il 6/12 su richiesta di Nave) vengono dallo stesso elenco del menu
 // (ATHLETE_SECTIONS), così barra, menu e pressione lunga non possono divergere (revisione ChatGPT 12/12).
@@ -53,12 +53,12 @@ const REFRESHABLE = [...TAB_ROOTS, "/dashboard", "/andamento", "/settimana", "/a
 
 export default function AppShell() {
   const { profile } = useAuth();
-  const { viewAs, stop } = useAssist();
+  const { viewAs, edit, stop } = useAssist();
   const actor = useActor();
   const { brand } = useBrand();
-  const unread = useUnreadCount(actor.id, !actor.assisting);
+  const unread = useUnreadCount(actor.id, !actor.remote);
   // Sulla Chat solo i messaggi da leggere; tutte le notifiche hanno la loro campanella (Nave 19/12).
-  const unreadChat = useUnreadCount(actor.id, !actor.assisting, "/messaggi");
+  const unreadChat = useUnreadCount(actor.id, !actor.remote, "/messaggi");
   const navigate = useNavigate();
   // Numero dei non letti sull'icona dell'app, come le app vere (Nave 12/12). Su iPhone serve l'app aggiunta
   // alla Home con le notifiche permesse; dove non c'è l'API non succede niente.
@@ -70,12 +70,12 @@ export default function AppShell() {
     return () => window.removeEventListener(BADGE_EVENT, sync);
   }, []);
   useEffect(() => {
-    if (actor.assisting || !("setAppBadge" in navigator)) return;
+    if (actor.remote || !("setAppBadge" in navigator)) return;
     const n = badgeCount(unread, badgeOn);
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge?.())?.catch?.(() => {});
-  }, [unread, actor.assisting, badgeOn]);
+  }, [unread, actor.remote, badgeOn]);
   useCatalogSync(Boolean(profile));
-  usePushUpkeep(actor.id, !actor.assisting);
+  usePushUpkeep(actor.id, !actor.remote);
   // Finestre all'apertura: guida del primo accesso, poi novità del coach, poi novità dell'app. Quelle dell'app
   // si mostrano solo se non se n'è aperta un'altra: una alla volta, il resto alla prossima apertura.
   const [guideDone, setGuideDone] = useState(false);
@@ -83,7 +83,7 @@ export default function AppShell() {
   const [windowShown, setWindowShown] = useState(false);
   // Coda di check-in, pasti e messaggi salvati senza rete: parte all'avvio, al ritorno della rete e in primo piano.
   useEffect(() => {
-    if (actor.assisting) return undefined;
+    if (actor.remote) return undefined;
     const go = () => { if (navigator.onLine !== false) flushOutbox(supabase).catch(() => {}); };
     go();
     const vis = () => document.visibilityState === "visible" && go();
@@ -91,7 +91,7 @@ export default function AppShell() {
     document.addEventListener("visibilitychange", vis);
     const t = setInterval(go, 60000);
     return () => { window.removeEventListener("online", go); document.removeEventListener("visibilitychange", vis); clearInterval(t); };
-  }, [actor.assisting]);
+  }, [actor.remote]);
   useStudioLook(brand, usePersonalAccent(actor));
   const isProfessional = actor.role === "professional" || actor.isMaster;
   // I fogli stanno fuori da .shell (portale su body): questa classe dice al CSS che sono del coach o del master.
@@ -99,7 +99,8 @@ export default function AppShell() {
     document.documentElement.classList.toggle("pro-desk", isProfessional);
     return () => document.documentElement.classList.remove("pro-desk");
   }, [isProfessional]);
-  const exitAssist = () => { stop(); navigate("/gestione"); };
+  const exitAssist = async () => { if (await confirmLeave()) { stop(); navigate("/gestione"); } };
+  const switchAssist = async () => { if (await confirmLeave()) edit(!actor.acting); };
   const modules = useAthleteModules(actor.id, !isProfessional);
   const location = useLocation();
   const { pathname } = location;
@@ -109,7 +110,7 @@ export default function AppShell() {
   const showTabs = !isProfessional && !focused;
   const tabs = TABS.filter(t => !t.module || !modules || modules.has(t.module));
   // Pallino sulla scheda Nutrizione quando c'è un integratore da prendere.
-  const suppsDue = useSupplementDue(actor.id, !isProfessional && !actor.assisting, pathname);
+  const suppsDue = useSupplementDue(actor.id, !isProfessional && !actor.remote, pathname);
 
   // Scorrimento col dito: sulle schede dell'atleta si passa alla scheda accanto; dal bordo sinistro si torna indietro.
   const mainRef = useRef(null);
@@ -132,7 +133,7 @@ export default function AppShell() {
   // Solo dove non si sta scrivendo niente: ricaricare rimonta la schermata.
   const [refreshed, setRefreshed] = useState(0);
   const pull = usePullRefresh(!isProfessional && REFRESHABLE.includes(pathname), async () => {
-    if (!actor.assisting) await flushOutbox(supabase).catch(() => {});
+    if (!actor.remote) await flushOutbox(supabase).catch(() => {});
     setRefreshed(n => n + 1);
   });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -203,7 +204,7 @@ export default function AppShell() {
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
-    if (actor.assisting || pathname !== "/" || location.search) return;
+    if (actor.remote || pathname !== "/" || location.search) return;
     const saved = readLastScreen(actor.id);
     if (saved && saved.path !== "/") {
       pendingScroll.current = saved.y || 0;
@@ -211,7 +212,7 @@ export default function AppShell() {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (actor.assisting) return;
+    if (actor.remote) return;
     const save = () => writeLastScreen(actor.id, pathname + location.search, scrollY());
     save();
     let t = null;
@@ -220,7 +221,7 @@ export default function AppShell() {
     const stop = onPageScroll(onScroll);
     document.addEventListener("visibilitychange", onHide);
     return () => { clearTimeout(t); stop(); document.removeEventListener("visibilitychange", onHide); };
-  }, [pathname, location.search, actor.id, actor.assisting]);
+  }, [pathname, location.search, actor.id, actor.remote]);
 
   // Dove porta ogni posizione della cronologia: serve a «Indietro» per capire se la schermata prima è quella di sopra.
   useLayoutEffect(() => { recordHistory(historyIdx(), pathname + location.search); }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -258,9 +259,14 @@ export default function AppShell() {
   return (
     <div className={`shell${isProfessional ? " pro" : " athlete"}${focused ? " focused" : ""}`}>
       {profile?.is_master && viewAs && (
-        <div className="assist-banner" role="status">
-          <span>Modalità assistenza: stai vedendo l'app come {viewAs.full_name || "utente"} (sola lettura)</span>
-          <button className="btn secondary" type="button" onClick={exitAssist}>Esci dall'assistenza</button>
+        <div className={`assist-banner${actor.acting ? " acting" : ""}`} role="status">
+          <span>{actor.acting
+            ? <><strong>Stai modificando al posto di {viewAs.full_name || "un'altra persona"}.</strong> Ogni modifica vale davvero e resta nel registro.</>
+            : <>Stai guardando l'app di {viewAs.full_name || "un'altra persona"}, senza modificare.</>}</span>
+          <span className="assist-acts">
+            <button className="btn secondary sm" type="button" onClick={switchAssist}>{actor.acting ? "Torna a guardare" : "Modifica"}</button>
+            <button className="btn secondary sm" type="button" onClick={exitAssist}>Esci</button>
+          </span>
         </div>
       )}
       {isProfessional ? <ProSidebar brand={brand} groups={proNav} counts={proCounts} /> : (
@@ -303,12 +309,12 @@ export default function AppShell() {
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
       <UnsavedGuardHost />
       <Snowfall ready={!focused} />
-      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused && guideDone}
+      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.remote && !focused && guideDone}
         onSettled={opened => { setCoachNewsDone(true); if (opened) setWindowShown(true); }} />}
-      {!actor.assisting && <NotificationBanner userId={actor.id} enabled={!focused} />}
+      {!actor.remote && <NotificationBanner userId={actor.id} enabled={!focused} />}
       <WelcomeGuide actor={actor} athlete={!isProfessional} modules={modules} onSettled={opened => { setGuideDone(true); if (opened) setWindowShown(true); }} ready={onRoot} />
       <AppNews key={actor.id} actor={actor} modules={isProfessional ? null : modules} joined={profile?.created_at}
-        ready={onRoot && !actor.assisting && guideDone && !windowShown && (isProfessional || coachNewsDone)} />
+        ready={onRoot && !actor.remote && guideDone && !windowShown && (isProfessional || coachNewsDone)} />
       <main ref={mainRef} className={`content${showTabs || proTabs.length ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}

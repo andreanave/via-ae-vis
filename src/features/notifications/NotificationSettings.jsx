@@ -14,7 +14,7 @@ import { usePrefs } from "./usePrefs.js";
 export default function NotificationSettings() {
   const actor = useActor();
   const isPro = actor.role === "professional" || actor.isMaster;
-  const readOnly = actor.assisting;
+  const readOnly = actor.remote;
   const { prefs, state, change } = usePrefs(actor.id);
   const modules = useAthleteModules(actor.id, !isPro);
   const canBadge = "setAppBadge" in navigator;

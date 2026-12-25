@@ -41,7 +41,7 @@ export default function AccentPicker() {
       </button>
       {open && (
         <div className="accent-body">
-          <ColorChoice value={value} onChange={choose} disabled={actor.assisting} label="Colore dell'app"
+          <ColorChoice value={value} onChange={choose} disabled={actor.remote} label="Colore dell'app"
             inherit={{ label: "Dello studio", accent: studio || DEFAULT_STUDIO_COLOR }} />
           <p className="muted small">Lo vedi solo tu, su tutti i tuoi dispositivi.</p>
           {failed && <p className="error" role="alert">Colore non salvato. Controlla la rete e riprova.</p>}

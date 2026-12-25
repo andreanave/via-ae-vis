@@ -127,7 +127,7 @@ export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled
   const settled = useRef(onSettled);
   settled.current = onSettled;
   useEffect(() => {
-    if (actor.assisting || !actor.id) { settled.current?.(); return undefined; }
+    if (actor.remote || !actor.id) { settled.current?.(); return undefined; }
     let active = true;
     (async () => {
       const [guides, push] = await Promise.all([loadGuides(actor.id), pushState()]);
@@ -140,7 +140,7 @@ export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled
       if (g) setGuide(g); else settled.current?.();
     })().catch(() => active && settled.current?.());
     return () => { active = false; };
-  }, [actor.id, actor.assisting, actor.isMaster, isCoach]);
+  }, [actor.id, actor.remote, actor.isMaster, isCoach]);
 
   // Si apre alla prima schermata principale, una volta sola.
   const shown = useRef(false);

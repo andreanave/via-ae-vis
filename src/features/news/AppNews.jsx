@@ -48,7 +48,7 @@ export default function AppNews({ actor, modules, joined, ready }) {
   const waiting = audience === "atleta" && !modules; // moduli non ancora letti
 
   useEffect(() => {
-    if (actor.assisting || !actor.id || !joined || waiting) return undefined;
+    if (actor.remote || !actor.id || !joined || waiting) return undefined;
     let active = true;
     const today = todayIso();
     const local = readLocalSeen(actor.id);
@@ -61,7 +61,7 @@ export default function AppNews({ actor, modules, joined, ready }) {
       setFresh(pendingReleases({ audience, modules, seen: seen.current, joined, today }));
     }).catch(() => {}); // senza rete niente finestra: si riprova alla prossima apertura
     return () => { active = false; };
-  }, [actor.id, actor.assisting, audience, joined, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [actor.id, actor.remote, audience, joined, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!ready || !fresh?.length || shown.current) return;

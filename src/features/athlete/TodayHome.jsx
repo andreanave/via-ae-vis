@@ -238,7 +238,7 @@ export default function TodayHome() {
         {!readOnly && <YearBanner athleteId={actor.id} />}
         <CoachPinned athleteId={actor.id} />
         {!readOnly && !a.training?.loading && <MissedYesterday athleteId={actor.id} training={a.training} />}
-        <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />
+        <NextAppointment athleteId={actor.id} hero readOnly={actor.remote} />
 
         {(todoTotal > 0 || videos.list.length > 0) && (
           <section className="hf-card today-todo" aria-labelledby="td-todo">

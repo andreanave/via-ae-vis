@@ -373,9 +373,24 @@ const MOD = { training: "allenamento", nutrition: "alimentazione", checkin: "che
 const mods = list => (list || []).map(m => MOD[m] || m).join(", ");
 const AUDIENCE = { all: "tutti", athlete: "gli atleti", professional: "i coach" };
 export const audienceText = a => AUDIENCE[a] || a;
+// Modifiche fatte dal master al posto di un altro: la tabella o la funzione, in parole.
+const ACT_WHAT = [
+  [/^nutrition_plans$|nutrition_plan/, "dieta"], [/^programs$|^program_|^session_exercises$|_program/, "scheda"],
+  [/^workout_logs$|^set_logs$/, "sedute"], [/^daily_entries$/, "check-in"], [/^weekly_checkins$|coach_reviews/, "settimanale"],
+  [/^meal_|^food_yields$|cooking|shopping/, "pasti e cucina"], [/recipe/, "ricette"], [/food/, "alimenti"], [/exercise/, "esercizi"],
+  [/appointment/, "agenda"], [/checkin/, "impostazioni del check-in"], [/^care_links$/, "rapporto coach e atleta"], [/^invites$/, "inviti"],
+  [/^athlete_fees$|^fee_/, "quote"], [/^practice_|^studio/, "metodo e studio"], [/^profiles$/, "profilo"], [/message|community|announcement/, "messaggi e post"],
+  [/^coach_/, "appunti del coach"], [/gym/, "palestra"], [/^schedule_|reminder|weekday/, "orari e giorni"],
+];
+function actText(who, items = {}) {
+  const label = key => ACT_WHAT.find(([re]) => re.test(key))?.[1] || key;
+  const of = removed => [...new Set(Object.keys(items).filter(k => k.startsWith("-") === removed).map(k => label(k.replace("-", ""))))].join(", ");
+  return `Al posto di ${who}: ${[of(false) && `modifiche a ${of(false)}`, of(true) && `eliminazioni in ${of(true)}`].filter(Boolean).join("; ")}`;
+}
 export function logText({ action, target_name: who = "", detail: d = {} }) {
   const n = who || "Una persona";
   switch (action) {
+    case "act": return actText(n, d.items);
     case "view_as": return `Hai aperto l'app come ${n}`;
     case "role": return `${n} ora è ${d.to === "professional" ? "coach" : "atleta"}`;
     case "rename": return d.from ? `${d.from} ora si chiama ${n}` : `Nome impostato: ${n}`;
@@ -417,6 +432,7 @@ export const LOG_GROUPS = [
   ["invites", "Inviti", ["invite", "invite_renew", "invite_remove"]],
   ["studios", "Studi", ["studio_new", "studio_edit", "studio_remove", "studio_suspend", "studio_unsuspend", "member_add", "member_remove"]],
   ["fixes", "Correzioni", ["fix", "record"]],
+  ["acts", "Al posto di altri", ["act"]],
   ["views", "Vedi come", ["view_as"]],
   ["notices", "Avvisi", ["notice"]],
 ];

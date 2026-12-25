@@ -77,7 +77,7 @@ export default function GymSession() {
     return next;
   });
   const timer = useRef(null);
-  const readOnly = actor.assisting || entry?.workout?.status === "done";
+  const readOnly = actor.remote || entry?.workout?.status === "done";
   // Allenamento bonus (Nave 19/12 sera): la stessa seduta, ma gli esercizi li sceglie l'atleta man mano.
   const isBonus = Boolean(entry?.workout?.bonus);
   const pins = usePinnedNotes(actor.id, readOnly);
@@ -94,17 +94,17 @@ export default function GymSession() {
   }, [isBonus]);
   // Bonus appena iniziato: si apre subito la scelta del primo esercizio.
   const askedFirst = useRef(false);
-  const bonusEmpty = isBonus && entry?.workout?.status === "in_progress" && !actor.assisting
+  const bonusEmpty = isBonus && entry?.workout?.status === "in_progress" && !actor.remote
     && bonusItems(entry.workout, entry.sets).length === 0;
   useEffect(() => { if (bonusEmpty && !askedFirst.current) { askedFirst.current = true; setPicker(true); } }, [bonusEmpty]);
   // La scheda Allenamento della barra riporta qui finché la seduta è aperta (Nave 10/12).
   const wStatus = entry?.workout?.status;
   useEffect(() => {
-    if (actor.assisting || !wStatus) return;
+    if (actor.remote || !wStatus) return;
     const here = `/allenamento/${isBonus ? "bonus" : "seduta"}/${workoutId}`;
     if (wStatus === "in_progress") writeActiveWorkout(actor.id, here);
     else if (readActiveWorkout(actor.id) === here) writeActiveWorkout(actor.id, null);
-  }, [wStatus, workoutId, actor.id, actor.assisting, isBonus]);
+  }, [wStatus, workoutId, actor.id, actor.remote, isBonus]);
 
   // Seduta aperta su un altro dispositivo: la scarica e la mette nella coda locale.
   useEffect(() => {
@@ -113,7 +113,7 @@ export default function GymSession() {
       const { data: w } = await supabase.from("workout_logs").select("*").eq("id", workoutId).maybeSingle();
       if (!w) { setEntry(null); return; }
       const { data: sets } = await supabase.from("set_logs").select("*").eq("workout_id", workoutId);
-      if (actor.assisting || w.status !== "in_progress") {
+      if (actor.remote || w.status !== "in_progress") {
         setEntry({ workout: w, sets: Object.fromEntries((sets || []).map(s => [s.id, s])) });
         return;
       }
@@ -422,7 +422,7 @@ export default function GymSession() {
       {late && !readOnly && (
         <p className="late-note" role="note"><CalendarCheck size={18} strokeWidth={1.75} aria-hidden="true" /><span>Stai registrando <strong>{longDay(w.performed_on)}</strong>.</span></p>
       )}
-      {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} onPending={setSuppsLeft} />}
+      {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.remote} onPending={setSuppsLeft} />}
       {!session && !isBonus && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
       {(blocks.length > 1 || (isBonus && blocks.length > 0)) && (
         <ol className="gym-steps" aria-label="Esercizi della seduta">
@@ -532,7 +532,7 @@ export default function GymSession() {
                   );
                 })()}
 
-                <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.assisting} />
+                <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.remote} />
 
                 {ex.unilateral && (
                   <LimbSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={readOnly}
@@ -760,10 +760,10 @@ export default function GymSession() {
                 {(() => {
                   const note = w.exercise_notes?.[ex.id] || "";
                   const nid = `exnote-${ex.id}`;
-                  if (actor.assisting && !note) return null;
+                  if (actor.remote && !note) return null;
                   const setsText = [...Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)), ...extrasOf(ex)].filter(x => x?.done_at && x.kind !== "warmup")
                     .map(x => `${x.resistance || num(x.load) || "0"}×${repsText(x)}`).join(" · ");
-                  const ask = !actor.assisting && (<>
+                  const ask = !actor.remote && (<>
                     <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />
                     {ex.film && <VideoSent athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />}
                   </>);

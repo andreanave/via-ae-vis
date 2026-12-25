@@ -95,7 +95,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
           <Avatar path={actor.avatarPath ?? undefined} id={actor.id} name={actor.fullName} className="avatar profile-photo" decorative={false} />
           <div className="profile-head-text">
             <strong>{actor.fullName || "Profilo"}</strong>
-            {!actor.assisting && (
+            {!actor.remote && (
               <div className="profile-photo-actions">
                 <button type="button" className="btn secondary sm" onClick={() => fileRef.current?.click()} disabled={photoState === "saving"}>
                   <Camera size={16} strokeWidth={1.75} aria-hidden="true" />{photoState === "saving" ? "Salvo…" : actor.avatarPath ? "Cambia foto" : "Aggiungi foto"}
@@ -113,7 +113,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
             {photoState === "not_image" && <p className="error" role="alert">Scegli un'immagine (foto o JPG/PNG).</p>}
           </div>
         </section>
-        {!actor.assisting && (
+        {!actor.remote && (
           <form className="nickname-form" onSubmit={saveNick}>
             <label className="field">
               <span>Soprannome<small className="muted">Come ti chiama l'app. Vuoto: il tuo nome.</small></span>
@@ -143,11 +143,11 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
             <li><ThemePicker /></li>
             {athlete && <li><AccentPicker /></li>}
             <WinterSwitch />
-            {!standalone && !installed && !actor.assisting && (
+            {!standalone && !installed && !actor.remote && (
               <li><button type="button" onClick={() => { close(); setInstalling(true); }}><Download strokeWidth={1.6} aria-hidden="true" /><span>Installa l'app<small>Sulla schermata Home, a tutto schermo</small></span></button></li>
             )}
-            {!actor.assisting && <li><button type="button" onClick={() => { close(); openGuide(); }}><CircleHelp strokeWidth={1.6} aria-hidden="true" /><span>Guida all'app<small>Come funziona, notifiche e installazione</small></span></button></li>}
-            {!actor.assisting && <li><button type="button" onClick={() => { close(); openNews(); }}><PartyPopper strokeWidth={1.6} aria-hidden="true" /><span>Novità dell'app<small>Cosa è cambiato negli ultimi aggiornamenti</small></span></button></li>}
+            {!actor.remote && <li><button type="button" onClick={() => { close(); openGuide(); }}><CircleHelp strokeWidth={1.6} aria-hidden="true" /><span>Guida all'app<small>Come funziona, notifiche e installazione</small></span></button></li>}
+            {!actor.remote && <li><button type="button" onClick={() => { close(); openNews(); }}><PartyPopper strokeWidth={1.6} aria-hidden="true" /><span>Novità dell'app<small>Cosa è cambiato negli ultimi aggiornamenti</small></span></button></li>}
             <li><button type="button" onClick={reload}><RefreshCw strokeWidth={1.6} aria-hidden="true" /><span>{updating ? "Aggiorno…" : "Cerca aggiornamenti"}<small>Versione del {buildLabel()}</small></span></button></li>
           </ul>
         </section>
