@@ -32,7 +32,7 @@ Telefono / PC ── GitHub Pages (file statici)
 
 ## Persone e permessi
 
-- `profiles`: ruolo `athlete` o `professional`; `is_master` è l'amministratore unico.
+- `profiles`: ruolo `athlete` o `professional`; `is_master` è il master, unico (fino al 25/12 il suo account si chiamava DuxNave).
 - `studios`, `studio_members`: studio con marchio proprio. `care_links`: legame atleta-professionista con i moduli
   `training`, `nutrition`, `checkin`; da qui passano quasi tutte le regole RLS.
 - `invites`: 7 giorni, link `?invito=TOKEN`. Mai dopo il `#`: Gmail e i reindirizzamenti lo perdono.
@@ -48,6 +48,11 @@ Telefono / PC ── GitHub Pages (file statici)
 - Una persona con una storia non si elimina, neanche dal pannello Supabase (`person_has_history`): vedi [OPERAZIONI.md](OPERAZIONI.md#utenti).
 - «Vedi come» del master è in sola lettura: `guardClient` in `src/lib/supabase.js` lascia passare solo le funzioni in `READ_RPCS`.
   Una nuova RPC di lettura va aggiunta lì.
+
+**Atleta autonomo**: `solo_athletes` (righe scritte solo dalle funzioni). `my_athletes(modulo)` e `is_professional_of(atleta, modulo)` comprendono sé stessi
+per i moduli non seguiti da un coach, quindi le regole di sempre valgono anche per lui; le regole restrittive `*_solo_*` proteggono schede e piani del coach.
+Nell'app: `SoloProvider` legge `solo_for`, e `isAlone()` / `ownsModule()` / `isSolo()` di `src/lib/soloState.js` valgono anche fuori da React.
+Una tabella nuova con `athlete_id` va chiusa al master con la regola `*_solo_private`, come le altre.
 
 ## Dati principali
 

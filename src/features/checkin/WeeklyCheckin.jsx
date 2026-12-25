@@ -11,6 +11,7 @@ import { formatDay, todayIso } from "../../lib/format.js";
 import FieldInput, { parseNumber } from "./FieldInput.jsx";
 import { loadDueWeekly, loadEntries, loadSettings, loadWeekly } from "./checkinApi.js";
 import WeekComments from "./WeekComments.jsx";
+import { isAlone, ownsModule } from "../../lib/soloState.js";
 
 // Resoconto settimanale: propone i valori dai giorni registrati, l'atleta controlla, corregge e conferma.
 export default function WeeklyCheckin() {
@@ -156,7 +157,7 @@ export default function WeeklyCheckin() {
 
   if (config === undefined) return <p className="muted">Caricamento…</p>;
   if (config === null || config.weekly.length === 0) {
-    return <div className="notice">Il tuo coach non ha ancora impostato il check-in settimanale.</div>;
+    return <div className="notice">{ownsModule("checkin") ? <>Non hai ancora scelto le voci del check-in settimanale. <Link to="/report/domande">Sceglile adesso</Link></> : "Il tuo coach non ha ancora impostato il check-in settimanale."}</div>;
   }
 
   // Nel settimanale la Bristol è la media della settimana: un numero da 1 a 7.
@@ -285,7 +286,7 @@ export default function WeeklyCheckin() {
           <h1>{readOnly ? "Check-in settimanale" : steps[step]?.title}</h1>
         </div>
       </div>
-      {confirmed && <div className="notice" role="status">Resoconto inviato. Il tuo coach lo vede già.</div>}
+      {confirmed && <div className="notice" role="status">{isAlone() ? "Settimana chiusa: la ritrovi qui e nell'Andamento." : "Resoconto inviato. Il tuo coach lo vede già."}</div>}
       {!confirmed && step === 0 && (
         <p className="muted" style={{ margin: 0 }}>
           Sono le medie dei giorni che hai registrato: controllale e vai avanti. Le voci con * sono obbligatorie.
@@ -317,7 +318,7 @@ export default function WeeklyCheckin() {
       )}
 
       {!readOnly && steps[step]?.notes && <div className="qfield field">
-        <label htmlFor="w-notes">Note per il coach <span className="muted" style={{ fontWeight: 400 }}>· facoltative</span></label>
+        <label htmlFor="w-notes">{isAlone() ? "Note della settimana" : "Note per il coach"} <span className="muted" style={{ fontWeight: 400 }}>· facoltative</span></label>
         <textarea id="w-notes" className="input" rows={4} readOnly={readOnly} style={{ width: "100%" }}
           value={notes} onChange={e => { setNotes(e.target.value); dirty(); }} />
       </div>}
@@ -410,7 +411,7 @@ function WeekSummary({ config, resolved, answers, notes, onEdit }) {
       ))}
       <section className="wk-sum-group" aria-labelledby="wk-sum-notes">
         <div className="wk-sum-head">
-          <h2 id="wk-sum-notes">Note per il coach</h2>
+          <h2 id="wk-sum-notes">{isAlone() ? "Note della settimana" : "Note per il coach"}</h2>
           {onEdit && <button type="button" className="btn ghost sm" onClick={() => onEdit("__notes")}><Pencil size={14} strokeWidth={2} aria-hidden="true" />Modifica</button>}
         </div>
         <p className={`wk-sum-notes${notes?.trim() ? "" : " muted"}`}>{notes?.trim() || "Nessuna nota."}</p>

@@ -11,7 +11,7 @@ const TONE = { late: "bad", soon: "idle", open: "off", paid: "ok" };
 const VIEWS = { due: f => !f.paid_on, late: f => feeState(f) === "late", paid: f => Boolean(f.paid_on) };
 const repeatText = n => FEE_REPEAT.find(([v]) => v === n)?.[1] || `Ogni ${n} mesi`;
 
-// Quote degli atleti segnate a mano: la usano il super amministratore (tutti) e il coach (solo i suoi).
+// Quote degli atleti segnate a mano: la usano il master (tutti) e il coach (solo i suoi).
 // links: [{ id, athlete, coach }] con i nomi già pronti. item: id della quota aperta, «nuova» o «nuova-<rapporto>».
 export default function FeesBoard({ fees, links, item, onItem, onChanged, showCoach = false, readOnly = false }) {
   const { busy, notice, run } = useAction(onChanged);

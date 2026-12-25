@@ -13,6 +13,7 @@ import { useBack } from "../../lib/backNav.js";
 import { todayIso } from "../../lib/format.js";
 import { isVariantKey, shiftIdFor, shiftsOf, variantLabelFor, variantsOf, whenText, withRotation, withVariant, withoutVariant } from "../../lib/dayVariants.js";
 import VariantSheet from "./VariantSheet.jsx";
+import { isAlone, ownsModule } from "../../lib/soloState.js";
 
 // Lunedì di una settimana, n settimane prima o dopo quella di oggi.
 const mondayIso = (iso, weeks = 0) => {
@@ -39,7 +40,7 @@ export default function DayTimes() {
       .then(({ data }) => data || [], () => []);
     Promise.all([loadActivePlan(actor.id).catch(() => null), loadDayTimes(actor.id), links]).then(([plan, saved, cares]) => {
       // Senza il modulo allenamento (es. solo alimentazione) la fascia dell'allenamento non serve.
-      const training = !cares.length || cares.some(c => (c.modules || []).includes("training"));
+      const training = ownsModule("training") || (!cares.length && !isAlone()) || cares.some(c => (c.modules || []).includes("training"));
       if (!active) return;
       const meals = new Map();
       // Un orario per nome di pasto, nell'ordine della giornata di oggi e poi degli altri tipi di giorno.

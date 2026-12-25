@@ -11,6 +11,7 @@ import Sheet from "../../ui/Sheet.jsx";
 import { loadNutritionOnly } from "./checkinApi.js";
 import { BaseFieldForm, QuestionForm } from "./QuestionForms.jsx";
 import CheckinVersions from "./CheckinVersions.jsx";
+import { isSolo } from "../../lib/soloState.js";
 
 const MOMENTS = ["morning", "evening", "weekly"];
 
@@ -43,7 +44,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
       loadNutritionOnly(athleteId),
     ]).then(([{ data, error: err }, only]) => {
       if (!active) return;
-      if (err) { setError("Non riesco a leggere le domande di questo atleta. Chiudi e riprova."); return; }
+      if (err) { setError("Non riesco a leggere le domande. Chiudi e riprova."); return; }
       // Solo alimentazione: si parte dal check-in breve che l'atleta vede davvero; quello che il coach salva vale com'è.
       const base = normalizeConfig(data?.config || (only ? SHORT_DEFAULT : DEFAULT_CONFIG));
       const next = only ? normalizeConfig(shortConfig(base)) : base;
@@ -104,7 +105,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
   const archived = config.custom.filter(c => c.archived);
   const describe = (m, key) => {
     const f = FIELD_BY_KEY[key], own = custom(key);
-    return [own ? CUSTOM_KINDS[own.kind].label : GROUP_LABELS[f.group], own?.unit, m !== "weekly" && f.days && f.days !== "all" && DAY_KINDS[f.days].toLowerCase(), f.changed && "adattata a questo atleta"].filter(Boolean).join(" · ");
+    return [own ? CUSTOM_KINDS[own.kind].label : GROUP_LABELS[f.group], own?.unit, m !== "weekly" && f.days && f.days !== "all" && DAY_KINDS[f.days].toLowerCase(), f.changed && (isSolo() ? "adattata" : "adattata a questo atleta")].filter(Boolean).join(" · ");
   };
   const total = MOMENTS.reduce((n, m) => n + keysOf(config, m).length, 0);
   const open = editing?.key ? FIELD_BY_KEY[editing.key] : null;
@@ -112,9 +113,9 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
   return (
     <div className="settings checkin-builder">
       {error && <div className="notice error" role="alert">{error}</div>}
-      {!saved && <div className="notice">Check-in non ancora attivo per questo atleta. Ti propongo una configurazione di partenza: modificala e salva.</div>}
-      {nutritionOnly && <div className="notice">Segui solo l'alimentazione: il check-in parte breve. Le altre voci classiche l'atleta le aggiunge a mano quando vuole; se le vuoi chiedere tu, aggiungile qui.</div>}
-      <p className="muted hint" style={{ margin: 0 }}>Tocca una voce per cambiarne nome, risposta o giorni. Le risposte già date dall'atleta restano sempre, anche delle voci che togli.</p>
+      {!saved && <div className="notice">{isSolo() ? "Non hai ancora scelto cosa segnare." : "Check-in non ancora attivo per questo atleta."} Ti propongo una configurazione di partenza: modificala e salva.</div>}
+      {nutritionOnly && !isSolo() && <div className="notice">Segui solo l'alimentazione: il check-in parte breve. Le altre voci classiche l'atleta le aggiunge a mano quando vuole; se le vuoi chiedere tu, aggiungile qui.</div>}
+      <p className="muted hint" style={{ margin: 0 }}>Tocca una voce per cambiarne nome, risposta o giorni. Le risposte già date{isSolo() ? "" : " dall'atleta"} restano sempre, anche delle voci che togli.</p>
 
       <div className="cb-bar">
         {!readOnly && <button type="button" className="btn secondary sm" onClick={() => setEditing({})}><Plus size={16} strokeWidth={1.75} aria-hidden="true" />Nuova domanda</button>}
@@ -141,7 +142,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
                 {saved && saved.weekday !== config.weekday && <p className="muted hint" style={{ margin: 0 }}>Le settimane del report si contano fino al nuovo giorno, anche quelle passate. I resoconti già inviati restano leggibili nella settimana in cui cadono.</p>}
               </>
             )}
-            {keys.length === 0 && <p className="muted hint" style={{ margin: 0 }}>Nessuna voce: l'atleta non vede questo momento.</p>}
+            {keys.length === 0 && <p className="muted hint" style={{ margin: 0 }}>{isSolo() ? "Nessuna voce: questo momento non compare." : "Nessuna voce: l'atleta non vede questo momento."}</p>}
             <ol className="cb-list">
               {keys.map((key, i) => {
                 const f = FIELD_BY_KEY[key], auto = isAutomatic(config, m, key), req = isRequired(config, m, key);
@@ -185,7 +186,7 @@ export default function CheckinSettingsEditor({ athleteId, readOnly, onSaved }) 
       )}
 
       <p className="muted hint" style={{ margin: 0 }}>
-        Il settimanale riporta da solo medie, conteggi e note dei giorni; in fondo c'è sempre un campo per scriverti. * = obbligatoria.
+        Il settimanale riporta da solo medie, conteggi e note dei giorni; in fondo c'è sempre un campo {isSolo() ? "per le note" : "per scriverti"}. * = obbligatoria.
       </p>
 
       {!readOnly && (

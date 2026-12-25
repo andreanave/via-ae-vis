@@ -13,7 +13,7 @@ const READ_BY = { fiber: "dal PDF di Fiber", dispositivo: "dal file", ia: "con l
 
 // Controllo del piano appena letto, prima di salvarlo. draft: { plan, file, images, text, by, title, validFrom }.
 // onSave(true) salva e attiva, onSave(false) lascia una bozza: i dubbi restano segnati e si finiscono dopo.
-export default function DietReview({ draft, onChange, diet = null, athleteName = "", busy, error, onSave, onCancel }) {
+export default function DietReview({ self = false, draft, onChange, diet = null, athleteName = "", busy, error, onSave, onCancel }) {
   const { plan, file, images = [], text = "", by } = draft;
   const [ai, setAi] = useState(false);
   const [reading, setReading] = useState(false);
@@ -81,7 +81,7 @@ export default function DietReview({ draft, onChange, diet = null, athleteName =
           Settimana: {["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"].map((d, i) => `${d} ${plan.weekPattern[i]}`).join(" · ")}
         </p>
       )}
-      <PlanSuggestions content={plan} diet={diet} planKey={`bozza:${file?.name || ""}`} />
+      {!self && <PlanSuggestions content={plan} diet={diet} planKey={`bozza:${file?.name || ""}`} />}
       <PlanView content={plan} />
       {error && <p className="notice error" role="alert">{error}</p>}
       {doubts && <p className="muted" style={{ margin: 0 }}>Per attivarlo conferma prima i punti dubbi. Puoi salvarlo come bozza e finire dopo.</p>}

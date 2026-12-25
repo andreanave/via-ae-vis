@@ -1,9 +1,11 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Check, FileJson, FileSpreadsheet } from "lucide-react";
 import { buildXlsx, saveFile } from "../../lib/xlsx.js";
 import {
   ALL_KEYS, EXPORT_SECTIONS, PERIODS, REPORT_KEYS, buildSheets, exportFilename, loadExportData, periodRange, readmeSheet,
 } from "../../lib/dataExport.js";
+import { isAlone } from "../../lib/soloState.js";
 
 // Quali fogli hanno senso con i moduli attivi (Allenamento, Alimentazione, Check-in).
 const NEEDS = { sedute: "training", serie: "training", schede: "training", giornalieri: "checkin", settimanali: "checkin", commenti: "checkin", pasti: "nutrition", piani: "nutrition" };
@@ -115,7 +117,7 @@ export default function ExportPanel({ inSheet = false, mode = "self", athleteIds
       {full && (
         <p className="muted hint" style={{ margin: "0.5rem 0 0" }}>
           Il .json contiene tutto, da sempre, in un formato che altri programmi sanno leggere (diritto alla portabilità).
-          Per cancellare l'account scrivi al tuo coach in chat.
+          {isAlone() ? <><Link to="/autonomia">Elimina il mio account</Link></> : "Per cancellare l'account scrivi al tuo coach in chat."}
         </p>
       )}
     </div>

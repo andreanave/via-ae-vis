@@ -4,13 +4,15 @@ import { sameCode, scaleCode } from "../../lib/barcodeScan.js";
 import { correctQuery, foodNorm } from "../../lib/catalogSearch.js";
 import { catalog, searchFoods } from "../../lib/foodApi.js";
 import { getOffProduct, isBarcode, isPharmaCode, isProductCode, offToFood, searchOffWithValues } from "../../lib/openFoodFacts.js";
-import { itProductByCode, itProducts, loadItProducts, mergeHits, searchItProducts } from "../../lib/itProducts.js";
+import { itProductByCode, itProducts, loadItProducts, mergeHits, searchItProducts, toHit } from "../../lib/itProducts.js";
 import { useCatalogState } from "../../lib/useCatalogSync.js";
 import useOnline from "../../ui/useOnline.js";
 import FoodRow from "./FoodRow.jsx";
 import BarcodeScanner from "./BarcodeScanner.jsx";
 import FoodHint from "./FoodHint.jsx";
-import { planSlots } from "../../lib/whereToUse.js";
+import PlanFoods from "./PlanFoods.jsx";
+import { isSeasoning } from "../../lib/planFoods.js";
+import { NUT_KINDS, nutCream, nutCreamsIn, nutQuery } from "../../lib/nutCreams.js";
 import "../../styles/contenuti-1212.css";
 import "../../styles/ritocchi-2512.css";
 
@@ -87,11 +89,18 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
     setOffState("");
     setFixed(null);
     if (text.length < 2) { setResults(null); setListed([]); return undefined; }
-    const packaged = t => (!onAdd ? [] : isBarcode(t) ? [itProductByCode(t)].filter(Boolean) : searchItProducts(t));
+    // Crema (o burro) di frutta secca: prima quelle di sola frutta secca, del tipo scritto o di tutti i tipi.
+    const nuts = nutCream(text);
+    const packaged = t => (!onAdd ? [] : isBarcode(t) ? [itProductByCode(t)].filter(Boolean)
+      : nuts ? nutCreamsIn(itProducts(), nuts.kind).map(toHit) : searchItProducts(t));
     // Copia sul telefono: risposta immediata. Altrimenti (primo avvio) il database.
     if (local.ready) {
       const t = setTimeout(() => {
         let found = catalog.searchSmart(text, { maxRows: 30, prefer }), hits = packaged(text), better = null;
+        if (nuts) {
+          const pure = nutCreamsIn(catalog.list(), nuts.kind);
+          found = nuts.kind ? [...pure, ...found.filter(f => !pure.includes(f))] : pure;
+        }
         // Niente di niente: forse è un errore di battitura.
         if (!found.length && !hits.length && !isProductCode(text)) better = correctQuery([catalog.list(), ...(onAdd ? [itProducts()] : [])], text);
         if (better) { found = catalog.searchSmart(better, { maxRows: 30, prefer }); hits = packaged(better); }
@@ -122,6 +131,8 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
 
   // Open Food Facts insieme al catalogo, quando smetti di scrivere (non a ogni tasto). Un codice a barre già nel
   // catalogo non si cerca fuori.
+  const text = q.trim();
+  const nuts = nutCream(text);
   const current = useRef("");
   current.current = q.trim();
   const lookOff = async text => {
@@ -145,7 +156,7 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
   };
   useEffect(() => {
     const text = q.trim();
-    if (!onAdd || !online || text.length < 3 || isPharmaCode(text)) return undefined;
+    if (!onAdd || !online || text.length < 3 || isPharmaCode(text) || nuts?.kind === null) return undefined;
     if (isBarcode(text) && (!results || listed.length || results.some(f => f.barcode && sameCode(f.barcode, text)))) return undefined;
     if (offCache.has(text)) { setOff(offCache.get(text)); return undefined; }
     setOffState("loading");
@@ -160,11 +171,8 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
     setOpening(null);
     onAdd(hit.name, prefill);
   }
-  const recentFoods = useMemo(() => (local.ready ? recent.map(id => catalog.get(id)).filter(Boolean).slice(0, 8) : []), [recent, local.ready, local.count]); // eslint-disable-line react-hooks/exhaustive-deps
-  const text = q.trim();
+  const recentFoods = useMemo(() => (local.ready ? recent.map(id => catalog.get(id)).filter(f => f && !(hints && isSeasoning(f.name))).slice(0, hints ? 4 : 8) : []), [recent, local.ready, local.count]); // eslint-disable-line react-hooks/exhaustive-deps
   const showHints = hints && plan?.content;
-  // A ricerca vuota l'atleta parte dagli alimenti del suo piano, senza dover scrivere.
-  const planNames = useMemo(() => (showHints ? [...new Set(planSlots(plan.content).filter(s => !s.free).map(s => s.component.name))].slice(0, 12) : []), [showHints, plan]);
   const row = (f, i) => (
     <FoodRow key={f.id} food={f} active={f.id === selectedId} onClick={onPick ? () => pick(f) : undefined}
       extra={showHints && i < 10 ? <FoodHint food={f} content={plan.content} /> : null} />
@@ -210,10 +218,14 @@ export default function FoodSearch({ onPick, onAdd, autoFocus, selectedId, start
         </div>
       )}
 
-      {text.length < 2 && !scanning && planNames.length > 0 && (
-        <div className="food-from-plan" role="group" aria-label="Alimenti del tuo piano">
-          <span className="eyebrow">Dal tuo piano</span>
-          <div>{planNames.map(n => <button key={n} type="button" className="food-chip" onClick={() => setQ(n)}>{n}</button>)}</div>
+      {/* A ricerca vuota l'atleta parte dagli alimenti del suo piano, senza dover scrivere. */}
+      {text.length < 2 && !scanning && showHints && <PlanFoods content={plan.content} onPick={setQ} />}
+
+      {nuts && !scanning && (
+        <div className="nut-kinds chip-row" role="group" aria-label="Tipo di frutta secca">
+          {[{ key: null, label: "Tutte" }, ...NUT_KINDS].map(k => (
+            <button key={k.label} type="button" className="food-chip" aria-pressed={nuts.kind === k.key} onClick={() => setQ(nutQuery(k.key))}>{k.label}</button>
+          ))}
         </div>
       )}
 

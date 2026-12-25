@@ -1,9 +1,10 @@
+import { isAlone } from "../../lib/soloState.js";
 import { useId } from "react";
 import { ATHLETE_CATEGORIES, CATEGORY_ICONS, COACH_CATEGORIES } from "../../lib/notificationKinds.js";
 
 // Cosa fa suonare il telefono: un interruttore per categoria. Nell'app gli avvisi restano sempre tutti.
 export function CategoryList({ professional, modules = null, prefs, change, readOnly = false }) {
-  const list = (professional ? COACH_CATEGORIES : ATHLETE_CATEGORIES).filter(c => !c.module || !modules || modules.has(c.module));
+  const list = (professional ? COACH_CATEGORIES : ATHLETE_CATEGORIES).filter(c => (!c.module || !modules || modules.has(c.module)) && !(isAlone() && c.coach));
   const toggle = (key, on) => change({ muted: on ? prefs.muted.filter(k => k !== key) : [...prefs.muted, key] });
   return (
     <ul className="ios-group nt-cats">

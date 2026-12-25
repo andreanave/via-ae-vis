@@ -8,6 +8,7 @@ import { dayTypeRow, isShifted, shiftRows } from "../../lib/dayShift.js";
 import { dayShortLabel, dayTypeFor } from "../../lib/fiber/planDay.js";
 import { postToCoach } from "../../lib/coachPost.js";
 import { formatDay, todayIso } from "../../lib/format.js";
+import { isAlone } from "../../lib/soloState.js";
 
 // Cambia giornata (revisione 6/12): da Oggi e dal fondo del Report l'atleta sceglie il giorno che fa davvero
 // (A, B... del piano, oppure Riposo), scrive il motivo e conferma una volta: cambiano insieme allenamento e
@@ -106,7 +107,7 @@ export default function ChangeDaySheet({ open, onClose, athleteId, content = nul
             {state === "saving" ? "Salvo…" : "Conferma il cambio"}
           </button>
         </div>
-        <p className="muted hint" style={{ margin: 0 }}>Il motivo arriva al coach nella chat.</p>
+        {!isAlone() && <p className="muted hint" style={{ margin: 0 }}>Il motivo arriva al coach nella chat.</p>}
         {(row || shifted) && <button type="button" className="btn ghost block" disabled={state === "saving"} onClick={backToPlan}>Torna alla giornata del piano</button>}
       </form>
     </Sheet>

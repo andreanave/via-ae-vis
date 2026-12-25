@@ -17,6 +17,7 @@ import { useAthleteDay } from "../athlete/useAthleteDay.js";
 import ChangeDaySheet from "../athlete/ChangeDaySheet.jsx";
 import { useDraft } from "../../lib/useDraft.js";
 import { useBack } from "../../lib/backNav.js";
+import { isAlone, ownsModule } from "../../lib/soloState.js";
 
 // Prima la mattina, poi la fine giornata; dentro ogni momento le voci dello stesso gruppo stanno insieme
 // (Nave 11/12: «Corpo» e «Sonno» comparivano due volte), nell'ordine in cui il gruppo compare la prima volta.
@@ -120,7 +121,7 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
         )}
         <div className="flow-pane" key={item.key} data-dir={step?.dir || undefined}>
           {(field.hint || item.optional || item.required) && (
-            <p className="field-hint muted">{item.required ? "Obbligatoria per il tuo coach. " : item.optional ? "Facoltativa. " : ""}{field.hint}</p>
+            <p className="field-hint muted">{item.required ? isAlone() ? "Obbligatoria. " : "Obbligatoria per il tuo coach. " : item.optional ? "Facoltativa. " : ""}{field.hint}</p>
           )}
           {multi ? (
             <>
@@ -145,7 +146,7 @@ function FieldSheet({ item, current, readOnly, onSave, onClose, step = null, onS
               {!readOnly && (
                 <textarea rows={notes.length ? 3 : 4} value={text} onChange={e => setText(e.target.value)} aria-label={editing !== null ? "Modifica la nota" : "Nuova nota"}
                   name="nota-del-giorno" autoComplete="off" autoCorrect="on" autoCapitalize="sentences" spellCheck="true"
-                  placeholder={field.placeholder || "Scrivi quello che vuoi far sapere al coach"} />
+                  placeholder={field.placeholder || (isAlone() ? "Scrivi quello che vuoi ricordare di oggi" : "Scrivi quello che vuoi far sapere al coach")} />
               )}
             </>
           ) : (
@@ -415,7 +416,7 @@ export default function ReportHome() {
 
       <div className="hf-cards">
         {(data === undefined || (data && !weekReady)) && <div className="hf-card"><p className="muted" style={{ margin: 0 }}>Caricamento…</p></div>}
-        {data === null && <div className="hf-card"><p style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p></div>}
+        {data === null && <div className="hf-card"><p style={{ margin: 0 }}>{ownsModule("checkin") ? <>Non hai ancora scelto le voci del Report. <Link to="/report/domande">Sceglile adesso</Link></> : "Il tuo coach non ha ancora scelto le voci del Report."}</p></div>}
 
         {weekReady && (
           <section className="hf-card day-report" aria-labelledby="r-day">
@@ -425,7 +426,7 @@ export default function ReportHome() {
                 {saveState === "saving" ? "Salvo…" : saveState === "error" ? "Non salvato, riprova" : saveState === "queued" ? "Sul telefono, parte con la rete" : <><span className="num">{progress.answered}/{progress.total}</span> voci</>}
               </span>
             </div>
-            {fields.length === 0 && <p className="muted" style={{ margin: 0 }}>Il tuo coach non ha ancora scelto le voci del Report.</p>}
+            {fields.length === 0 && <p className="muted" style={{ margin: 0 }}>{ownsModule("checkin") ? <>Non hai ancora scelto le voci del Report. <Link to="/report/domande">Sceglile adesso</Link></> : "Il tuo coach non ha ancora scelto le voci del Report."}</p>}
             {/* Lista rifatta (Nave 12/12): una scheda per momento, con quante voci mancano e un pulsante solo per
                 compilarle in fila; sotto le voci, toccabili una per una. */}
             {/* In qualsiasi momento (Nave 19/12): evacuazioni e nota rapida si segnano quando capita, anche fuori
@@ -514,7 +515,7 @@ export default function ReportHome() {
               <li>
                 <Link to={`/settimanale?settimana=${data.due.end}`} className="ios-row">
                   <CalendarCheck size={18} strokeWidth={1.75} aria-hidden="true" />
-                  <span className="day-field-label">Check settimanale<small>{data.due.done ? "Inviato al coach" : data.due.late ? "La settimana è finita: controlla le medie e invia" : "Le medie sono già pronte, controlla e invia"}</small></span>
+                  <span className="day-field-label">Check settimanale<small>{data.due.done ? (isAlone() ? "Completato" : "Inviato al coach") : data.due.late ? "La settimana è finita: controlla le medie e invia" : "Le medie sono già pronte, controlla e invia"}</small></span>
                   {data.due.done ? <Check size={16} strokeWidth={2.5} aria-label="Inviato" /> : <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />}
                 </Link>
               </li>
@@ -552,7 +553,7 @@ export default function ReportHome() {
         weekdays={athleteDay.training?.program?.training_weekdays || []} overrides={athleteDay.training?.overrides || []} onChanged={athleteDay.reload} />
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Aggiungi un'altra voce">
-        <p className="muted ck-extra-hint">Sono facoltative: segna quello che vuoi, quando vuoi. Il coach le vede nel report.</p>
+        <p className="muted ck-extra-hint">Sono facoltative: segna quello che vuoi, quando vuoi. {isAlone() ? "Le ritrovi nel report." : "Il coach le vede nel report."}</p>
         {[...new Set(extras.map(x => x.field.group))].map(g => (
           <div key={g} className="ck-extra-group">
             <h3 className="ios-header">{GROUP_LABELS[g]}</h3>

@@ -7,7 +7,7 @@ import { Panel, Tabs, nameMap } from "./parts.jsx";
 const PARTS = [["alimenti", "Alimenti da verificare"], ["esercizi", "Esercizi"], ["ricette", "Ricette"], ["palestre", "Palestre"]];
 
 // Contenuti della piattaforma: il catalogo alimenti da verificare e, per ogni coach, esercizi, ricette e palestre.
-// Il super amministratore controlla; le modifiche le fa il coach dalle sue schermate.
+// Il master controlla; le modifiche le fa il coach dalle sue schermate.
 export default function ContentPanel({ data, onOpen }) {
   const [part, setPart] = useState("alimenti");
   const x = data.x;

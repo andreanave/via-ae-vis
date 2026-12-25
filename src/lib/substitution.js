@@ -123,7 +123,7 @@ export const FAMILIES = [
     queries: ["pane di tipo 0", "pane integrale", "pane di segale", "piadina", "crackers", "gallette di riso", "fette biscottate"] },
   { key: "carbo-pasto", re: /pasta|\briso\b|farro|orzo|quinoa|cous ?cous|gnocchi|polenta|patat|bulgur|grano saraceno|amaranto/i,
     queries: ["pasta di semola", "riso basmati", "riso integrale", "farro", "orzo perlato", "quinoa", "cous cous", "patate", "gnocchi di patate", "grano saraceno"] },
-  { key: "creme-frutta-secca", re: /burro d.?arachidi|crema (di|alle|al) ?(mandorl|nocciol|arachid|anacard|pistacch|frutta secca)/i,
+  { key: "creme-frutta-secca", re: /burro d.?arachidi|(crema|burro) (di|alle|al) ?(mandorl|nocciol|arachid|anacard|pistacch|frutta secca)/i,
     queries: ["burro di arachidi", "crema di mandorle", "crema di nocciole", "crema di anacardi", "mandorle", "noci", "nocciole"] },
   { key: "frutta-secca", re: /mandorl|\bnoci\b|\bnoce\b|nocciol|anacard|pistacch|arachid|semi di/i,
     queries: ["mandorle", "noci", "nocciole", "anacardi", "pistacchi", "arachidi tostate", "burro di arachidi", "semi di zucca"] },

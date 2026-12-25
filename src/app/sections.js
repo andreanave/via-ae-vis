@@ -1,5 +1,6 @@
 import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog, KeyRound, PartyPopper, SlidersHorizontal, Sparkles } from "lucide-react";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
+import { isAlone, isSolo, ownsModule } from "../lib/soloState.js";
 
 // Tutte le schermate dell'atleta, raggruppate sotto la scheda della barra a cui appartengono (Nave 10/12:
 // "certe schermate sono difficili da raggiungere"). Le usa il menu (cerchio in alto) e la pressione lunga
@@ -48,6 +49,8 @@ export const SETTINGS_PAGES = [
   { to: "/esporta", group: "account", label: "Esporta i tuoi dati", hint: "Sedute, check-in e piani in Excel", icon: Download },
   { to: "/accesso", group: "account", label: "E-mail e password", hint: "Con cosa entri e cambio della password", icon: KeyRound },
   { to: "/ia", group: "account", label: "Intelligenza artificiale", hint: "Scegli se il coach può farsi riassumere la settimana", icon: Sparkles },
+  { to: "/report/domande", group: "giornata", label: "Domande del report", hint: "Cosa segnare ogni giorno e a fine settimana", icon: ListOrdered, owns: "checkin" },
+  { to: "/autonomia", group: "account", label: "Chi mi segue e i miei dati", hint: "Coach, permessi ed eliminazione dell'account", icon: UsersRound, solo: true },
   { to: "/configura", group: "studio", label: "Configura lo studio", hint: "Aspetto, regole e questionario, passo per passo", icon: SlidersHorizontal, coachOnly: true },
 ];
 
@@ -58,15 +61,22 @@ export const SETTINGS_GROUPS = [
   { id: "studio", label: "Studio" },
   { id: "account", label: "Account e dati" },
 ];
-export function settingsGroups({ athlete = true, training = false, master = false } = {}) {
+export function settingsGroups({ athlete = true, training = false, master = false, solo = isSolo(), alone = isAlone(), owns = ownsModule } = {}) {
   const known = new Set(SETTINGS_GROUPS.map(g => g.id));
-  const pages = SETTINGS_PAGES.filter(pg => (athlete ? !pg.coachOnly : !pg.athleteOnly && (!pg.coachOnly || !master)) && (pg.module !== "training" || training));
+  const pages = SETTINGS_PAGES.filter(pg => (athlete ? !pg.coachOnly : !pg.athleteOnly && (!pg.coachOnly || !master)) && (pg.module !== "training" || training)
+    && (!pg.solo || (athlete && solo)) && (!pg.owns || (athlete && owns(pg.owns))) && !(alone && pg.to === "/ia"));
   return SETTINGS_GROUPS
     .map(g => ({ ...g, pages: pages.filter(pg => (known.has(pg.group) ? pg.group : "account") === g.id) }))
     .filter(g => g.pages.length);
 }
 
-export const sectionsFor = modules => ATHLETE_SECTIONS.filter(s => !s.module || !modules || modules.has(s.module));
+// Senza coach (alone) la chat e la community non esistono: le notifiche restano nella campanella.
+const TRAINING_OWN = [{ to: "/allenamento/scheda", label: "La mia scheda", hint: "Scrivila, caricala da foto o cambiala", icon: ListOrdered }];
+const NUTRITION_OWN = [{ to: "/alimentazione/piano", label: "La mia dieta", hint: "Carica il PDF e attiva il piano", icon: ClipboardList }];
+const OWN = { training: TRAINING_OWN, nutrition: NUTRITION_OWN };
+export const sectionsFor = (modules, { alone = isAlone(), owns = ownsModule } = {}) => ATHLETE_SECTIONS
+  .filter(s => (!s.module || !modules || modules.has(s.module)) && !(alone && s.tab === "/messaggi"))
+  .map(s => (s.module && owns(s.module) ? { ...s, pages: [s.pages[0], ...OWN[s.module], ...s.pages.slice(1)] } : s));
 
 // A quale scheda della barra appartiene un indirizzo.
 export function tabOf(p) {

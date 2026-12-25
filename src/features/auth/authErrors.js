@@ -14,6 +14,9 @@ export const authErrorMessage = error => {
   if (error?.code === "email_address_not_authorized" || msg.includes("not authorized")) {
     return "Non riusciamo a mandare e-mail a questo indirizzo. Scrivi al tuo coach o a chi gestisce l'app.";
   }
+  if (error?.code === "email_address_invalid" || msg.includes("validate email") || /email address .*invalid/.test(msg)) {
+    return "Questo indirizzo non è valido. Controlla come l'hai scritto.";
+  }
   if (msg.includes("rate limit") || msg.includes("security purposes")) return "Troppi tentativi. Riprova tra qualche minuto.";
   if (msg.includes("network") || msg.includes("fetch")) return "Connessione assente. Riprova quando torni online.";
   return "Qualcosa non è andato a buon fine. Riprova.";

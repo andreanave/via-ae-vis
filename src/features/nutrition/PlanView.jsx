@@ -10,6 +10,7 @@ import NoteText, { linkLabel, noteLinks, noteText } from "../../ui/NoteText.jsx"
 import { addAlternative, addGroup, addMeal, addRecipeAlternative, removeGroup, removeMeal, removeOption, setQty } from "../../lib/planEdit.js";
 import { componentGrams } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
+import { isSolo } from "../../lib/soloState.js";
 
 export const WEEKDAY_SHORT = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 const MACRO_LABELS = [["carbs", "Carb"], ["protein", "Prot"], ["fat", "Grassi"]];
@@ -108,7 +109,7 @@ function Group({ group, rules, content, onEdit, recipes }) {
         </div>
       )}
       <Sheet open={adding === "recipe"} onClose={() => setAdding(null)} title="Ricetta come alternativa">
-        <p className="muted hint" style={{ marginTop: 0 }}>L'atleta la vede tra le alternative e la tocca per aprire la ricetta.</p>
+        <p className="muted hint" style={{ marginTop: 0 }}>{isSolo() ? "La trovi tra le alternative: toccala per aprire la ricetta." : "L'atleta la vede tra le alternative e la tocca per aprire la ricetta."}</p>
         <div className="ios-group">
           {(recipes || []).map(r => (
             <button key={r.id} type="button" className="ios-row" onClick={() => { onEdit(addRecipeAlternative(content, group.key, r)); setAdding(null); }}>

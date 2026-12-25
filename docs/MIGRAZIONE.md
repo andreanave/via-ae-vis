@@ -118,9 +118,14 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
    Comincia il proprietario con il suo e controlla i conteggi, poi gli altri.
 10. **Configura l'accesso** con entrambe le spunte: il nuovo indirizzo diventa la Site URL e `APP_URL` delle functions (link di Telegram e Google Calendar).
 11. Variabile `MOVED_TO=https://coaching.navelab.it/` e di nuovo `deploy.yml`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
-    sul telefono, poi manda al nuovo; inviti e link di attivazione vecchi passano da soli.
+    sul telefono, poi manda ciascuno al suo studio (`moved_address`) o a `coaching`; inviti e link di attivazione vecchi passano da soli.
 12. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
 13. Dopo qualche settimana togliere a mano il vecchio indirizzo dai Redirect URLs di Supabase.
+
+**Cache del dominio**: Cloudflare › navelab.it › Caching › Configuration › Browser Cache TTL va su «Respect Existing Headers».
+Con le 4 ore di partenza Cloudflare sostituisce le durate più corte di `public/_headers` sui file `.js`: i browser tengono una copia
+vecchia di `sw-notifiche.js` (le notifiche), e di `sw.js` quelli che non lo ricontrollano a ogni aggiornamento.
+Controllo: `curl -I https://visaevis.navelab.it/sw.js` deve dire `cache-control: no-cache`.
 
 **Studio nuovo**: indirizzo in Custom domains su Cloudflare, aggiunto a `STUDIO_ADDRESSES`, «Configura l'accesso», poi Gestione › Studi › «Indirizzo dello studio».
 Ogni indirizzo è un'app installata a sé: cambiarlo obbliga a reinstallarla. Nome e icona dell'app installata sono ancora quelli generali.

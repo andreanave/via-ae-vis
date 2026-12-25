@@ -38,6 +38,7 @@ import { changeText, dayChanges, replacedMeal, signedKcal } from "../../lib/dayV
 import { newExtraKey } from "../../lib/offPlan.js";
 import { offPlanNote, withEstimateNote } from "../../lib/mealVariations.js";
 import PickerInput from "../../ui/PickerInput.jsx";
+import { ownsModule } from "../../lib/soloState.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -238,7 +239,7 @@ export default function AthletePlan() {
       </ul>
     </div>
   );
-  if (!data.plan) return <section className="hf-page plan-page">{head}<div className="hf-cards"><div className="hf-card"><p style={{ margin: 0 }}>Non hai ancora un piano alimentare attivo.</p></div>{tools}</div></section>;
+  if (!data.plan) return <section className="hf-page plan-page">{head}<div className="hf-cards"><div className="hf-card"><p style={{ margin: 0 }}>Non hai ancora un piano alimentare attivo.</p>{ownsModule("nutrition") && !actor.assisting && <Link to="/alimentazione/piano" className="btn block" style={{ marginTop: "0.75rem" }}>Carica la tua dieta</Link>}</div>{tools}</div></section>;
 
   const { content } = data.plan;
   const days = content.dayTypes || [];

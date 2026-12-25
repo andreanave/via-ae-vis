@@ -4,6 +4,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const daysAgo = (iso, now) => (iso ? Math.floor((now - new Date(iso).getTime()) / DAY) : null);
 
 export const ROLE_LABEL = { athlete: "Atleta", professional: "Coach" };
+// Il master è uno solo e non è un coach, anche se nel database il suo ruolo è professional.
+export const roleOf = p => (p?.is_master ? "Master" : ROLE_LABEL[p?.role] || "");
 
 // "oggi", "ieri", "3 giorni fa", "mai".
 export function since(iso, now = Date.now()) {
@@ -32,7 +34,8 @@ export const addressOf = (personId, data) => {
   const id = studiosOf(personId, data.members)[0]?.studio_id || data.links.find(l => l.athlete_id === personId && l.status === "active")?.studio_id;
   return data.studios.find(s => s.id === id && !s.suspended_at)?.address || null;
 };
-export const inviteAddress = (i, data) => data.studios.find(s => s.id === i.studio_id)?.address || addressOf(i.invited_by, data);
+// L'atleta autonomo non ha uno studio: il suo link resta sull'indirizzo della piattaforma.
+export const inviteAddress = (i, data) => i.kind === "solo" ? null : data.studios.find(s => s.id === i.studio_id)?.address || addressOf(i.invited_by, data);
 export const studiosOf = (personId, members = []) => members.filter(m => m.profile_id === personId);
 
 // Filtri dell'elenco persone.
@@ -61,7 +64,7 @@ export function filterPeople(people = [], { query = "", filter = "all", links = 
     if (p.id === selfId) return false;
     if (q && !`${p.full_name || ""} ${p.nickname || ""} ${p.email || ""}`.toLowerCase().includes(q)) return false;
     if (filter === "athlete" || filter === "professional") return p.role === filter;
-    if (filter === "unlinked") return p.role === "athlete" && !linked.has(p.id);
+    if (filter === "unlinked") return p.role === "athlete" && !p.solo && !linked.has(p.id);
     if (filter === "never") return !p.last_sign_in_at && !p.last_seen;
     if (filter === "suspended") return Boolean(p.suspended_at);
     if (filter === "quiet") return isQuiet(p);
@@ -94,9 +97,12 @@ export function connectionRows(c, now = Date.now(), { health = false } = {}) {
   ].filter(r => health || r.key !== "health");
 }
 
-// Cose da sistemare, dalla più urgente. Ogni voce dice cosa e dove intervenire.
-export function attentionItems({ people: everyone = [], links = [], invites = [], members = [], system = null, flags = {}, fees = [], usage = null, checks = [], now = Date.now() }) {
+// Cose da sistemare, dalla più urgente. Ogni voce dice cosa e dove intervenire: con un caso solo si apre proprio quello (item),
+// e se la soluzione è una sola c'è anche il pulsante (act), così si chiude dalla Panoramica.
+const FEW = 3; // fino a tre casi si elencano uno per uno, oltre si raccolgono in una riga
+export function attentionItems({ people: everyone = [], links = [], invites = [], members = [], system = null, flags = {}, fees = [], usage = null, checks = [], studios = [], mfa = null, now = Date.now() }) {
   const items = [];
+  const only = list => (list.length === 1 ? { item: list[0].id } : {});
   // Chi è sospeso e gli atleti di prova non sono cose da sistemare.
   const people = everyone.filter(p => !p.suspended_at && !p.is_demo);
   const linked = new Set(links.filter(l => l.status === "active").map(l => l.athlete_id));
@@ -110,36 +116,46 @@ export function attentionItems({ people: everyone = [], links = [], invites = []
   }
   // Dai controlli: quelle basse si vedono solo nella loro pagina.
   const odd = checks.filter(c => CHECKS[c.kind] && CHECKS[c.kind].level !== "low");
-  if (odd.length) items.push({ level: odd.some(c => CHECKS[c.kind].level === "high") ? "high" : "mid", section: "controlli",
-    text: odd.length === 1 ? `Anomalia: ${CHECKS[odd[0].kind].title.toLowerCase()}` : `${odd.length} anomalie da controllare` });
+  if (odd.length && odd.length <= FEW) for (const r of checkRows(odd, { people: everyone, studios })) {
+    items.push({ level: r.level, section: "controlli", text: r.title, hint: r.text, act: r.fix ? { do: "fix", label: r.fix, ask: r.ask, kind: r.kind, id: r.fixId } : null });
+  }
+  else if (odd.length) items.push({ level: odd.some(c => CHECKS[c.kind].level === "high") ? "high" : "mid", section: "controlli",
+    text: `${odd.length} anomalie da controllare` });
+  // mfa: null se non si sa ancora, false se il codice dal telefono manca.
+  if (mfa === false) items.push({ level: "mid", path: "/accesso", text: "Il tuo accesso da master ha solo la password", hint: "Vedi i dati di tutti: aggiungi il codice dal telefono." });
   if (usage) {
     const space = usageRows(usage).filter(r => r.share >= 0.7);
     for (const r of space) items.push({ level: r.share >= 0.9 ? "high" : "mid", section: "sistema", text: `${r.label}: usato il ${Math.round(r.share * 100)}% del piano gratuito` });
   }
   const lateFees = fees.filter(f => feeState(f, now) === "late").length;
   if (lateFees) items.push({ level: "mid", section: "quote", text: lateFees === 1 ? "Una quota è scaduta" : `${lateFees} quote scadute` });
-  const unlinked = people.filter(p => p.role === "athlete" && !p.is_master && !linked.has(p.id));
-  if (unlinked.length) items.push({ level: "mid", section: "persone", filter: "unlinked",
+  // Chi usa l'app da solo non ha un coach per scelta: non è da sistemare.
+  const unlinked = people.filter(p => p.role === "athlete" && !p.solo && !p.is_master && !linked.has(p.id));
+  if (unlinked.length) items.push({ level: "mid", section: "persone", filter: "unlinked", ...only(unlinked),
     text: unlinked.length === 1 ? `${unlinked[0].full_name || "Un atleta"} non ha un coach` : `${unlinked.length} atleti senza coach` });
   const expired = invites.filter(i => !i.accepted_at && new Date(i.expires_at).getTime() <= now);
-  if (expired.length) items.push({ level: "mid", section: "inviti", text: `${expired.length} ${expired.length === 1 ? "invito scaduto" : "inviti scaduti"} da rinnovare o togliere` });
+  if (expired.length && expired.length <= FEW) for (const i of expired) {
+    items.push({ level: "mid", section: "inviti", text: `L'invito di ${i.full_name || i.email} è scaduto`, act: { do: "renew", label: "Rinnova", id: i.id } });
+  }
+  else if (expired.length) items.push({ level: "mid", section: "inviti", text: `${expired.length} inviti scaduti da rinnovare o togliere` });
   const count = f => people.filter(p => flags[p.id]?.has(f));
   const setup = count("setup");
-  if (setup.length) items.push({ level: "mid", section: "persone", filter: "setup",
+  if (setup.length) items.push({ level: "mid", section: "persone", filter: "setup", ...only(setup),
     text: setup.length === 1 ? `L'avvio di ${setup[0].full_name || "un atleta"} non è finito` : `${setup.length} avvii di atleti non finiti` });
   const noplan = count("noplan");
-  if (noplan.length) items.push({ level: "mid", section: "persone", filter: "noplan",
+  if (noplan.length) items.push({ level: "mid", section: "persone", filter: "noplan", ...only(noplan),
     text: noplan.length === 1 ? `${noplan[0].full_name || "Un atleta"} non ha la scheda o la dieta attiva` : `${noplan.length} atleti senza scheda o dieta attiva` });
   const pausedLong = count("paused_long");
-  if (pausedLong.length) items.push({ level: "low", section: "persone", filter: "paused",
+  if (pausedLong.length) items.push({ level: "low", section: "persone", filter: "paused", ...only(pausedLong),
     text: pausedLong.length === 1 ? `${pausedLong[0].full_name || "Un atleta"} è in pausa da più di un mese` : `${pausedLong.length} atleti in pausa da più di un mese` });
   const coachesOut = people.filter(p => p.role === "professional" && !p.is_master && !inStudio.has(p.id));
   if (coachesOut.length) items.push({ level: "low", section: "studi",
     text: coachesOut.length === 1 ? `${coachesOut[0].full_name || "Un coach"} non è in nessuno studio` : `${coachesOut.length} coach fuori da ogni studio` });
   const never = people.filter(p => !seenAt(p));
-  if (never.length) items.push({ level: "low", section: "persone", filter: "never", text: `${never.length} ${never.length === 1 ? "account mai entrato" : "account mai entrati"}` });
+  if (never.length) items.push({ level: "low", section: "persone", filter: "never", ...only(never),
+    text: never.length === 1 ? `${never[0].full_name || "Una persona"} non ha mai aperto l'app` : `${never.length} account mai entrati` });
   const quiet = people.filter(p => isQuiet(p, now) && !flags[p.id]?.has("paused"));
-  if (quiet.length) items.push({ level: "low", section: "persone", filter: "quiet",
+  if (quiet.length) items.push({ level: "low", section: "persone", filter: "quiet", ...only(quiet),
     text: quiet.length === 1 ? `${quiet[0].full_name || "Un atleta"} non apre l'app da più di una settimana` : `${quiet.length} atleti non aprono l'app da più di una settimana` });
   return items;
 }
@@ -368,7 +384,8 @@ export function logText({ action, target_name: who = "", detail: d = {} }) {
     case "link": return `${n} collegato a ${d.coach || "un coach"}${d.modules ? ` (${mods(d.modules)})` : ""}`;
     case "unlink": return `Rapporto chiuso tra ${n} e ${d.coach || "un coach"}`;
     case "modules": return `Moduli di ${n} con ${d.coach || "il coach"}: ${mods(d.modules)}`;
-    case "invite": return `Invito ${d.kind === "professional" ? "da coach" : "da atleta"} per ${n}`;
+    case "invite": return `Invito ${d.kind === "professional" ? "da coach" : d.kind === "solo" ? "da atleta autonomo" : "da atleta"} per ${n}`;
+    case "self_delete": return "Un atleta autonomo ha eliminato il suo account";
     case "invite_renew": return `Invito rinnovato per ${n}`;
     case "invite_remove": return `Invito tolto a ${n}`;
     case "studio_new": return `Studio creato: ${n}`;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase.js";
+import { soloState } from "../../lib/soloState.js";
 import { buildDay } from "../../lib/dayPlan.js";
 import { todayIso } from "../../lib/format.js";
 import { supplementSchedule, syncSupplementPushes } from "../../lib/push.js";
@@ -49,7 +50,7 @@ export function useAthleteDay(athleteId) {
       if (trusted && session?.user?.id === athleteId) {
         try { syncSupplementPushes(athleteId, plan?.content ? supplementSchedule({ content: plan.content, times }) : []); } catch { /* */ }
       }
-      if (active) setState({ links, plan, config, checkinRaw, logs, times, modules: new Set(links.flatMap(l => l.modules || [])) });
+      if (active) setState({ links, plan, config, checkinRaw, logs, times, modules: new Set([...links.flatMap(l => l.modules || []), ...soloState().modules]) });
     })().catch(() => active && setState(s => s || { links: [], plan: null, checkinRaw: null, logs: [], times: {}, modules: new Set() }));
     return () => { active = false; };
   }, [athleteId, version]);

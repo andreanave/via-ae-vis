@@ -52,15 +52,21 @@ const bodyweightOf = it => (/ab[ -]?roll/i.test(it.name || "") ? { bodyweight: t
   : { bodyweight: Boolean(it.bodyweight), resistance: false });
 
 export default function ProgramEditor({ embedded = false }) {
-  const { id: athleteId } = useParams();
+  const { id } = useParams();
   const navigate = useNavigate();
   const actor = useActor();
-  const readOnly = actor.assisting;
+  // Senza atleta nell'indirizzo è l'atleta autonomo che scrive la propria scheda.
+  const self = !id;
+  const athleteId = id || actor.id;
+  const assisting = actor.assisting;
   const [athlete, setAthlete] = useState(null);
   const [programs, setPrograms] = useState(undefined);
   const [catalog, setCatalog] = useState([]);
   const [draft, setDraft] = useState(null);
   const [original, setOriginal] = useState(null);
+  // La scheda lasciata da un coach si usa così com'è: per cambiarla se ne fa una copia.
+  const coachs = Boolean(self && draft && draft.professional_id !== actor.id);
+  const readOnly = assisting || coachs;
   const [tab, setTab] = useState("program");
   const [state, setState] = useState("idle"); // idle | dirty | saving | saved | error
   const [message, setMessage] = useState("");
@@ -163,8 +169,8 @@ export default function ProgramEditor({ embedded = false }) {
     const { error } = await supabase.rpc("activate_program", { program: draft.id });
     if (error) { setMessage("Non riesco ad attivare la scheda."); return; }
     await open(draft.id); await loadList();
-    setMessage("Scheda attiva: l'atleta la vede da subito. La precedente è archiviata.");
-    if (prefs.planChangesProgram) setSheet("change-note");
+    setMessage(self ? "Scheda attiva: la trovi in Allenamento. La precedente è archiviata." : "Scheda attiva: l'atleta la vede da subito. La precedente è archiviata.");
+    if (prefs.planChangesProgram && !self) setSheet("change-note");
   };
   const archive = async () => {
     const { error } = await supabase.from("programs").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", draft.id);
@@ -245,16 +251,16 @@ export default function ProgramEditor({ embedded = false }) {
     }); setSi(Math.max(0, sIndex - 1)); } },
   ];
   const programMenu = [
-    programs?.length > 0 && { label: "Tutte le schede", hint: `${programs.length} per questo atleta`, icon: ListChecks, onSelect: () => setSheet("programs") },
-    !readOnly && { label: "Nuova scheda", icon: FilePlus2, onSelect: () => startNew(null) },
-    !readOnly && canImport && { label: "Compila da foto o testo", hint: "Una scheda che hai già, letta con l'IA", icon: Sparkles, onSelect: () => setSheet("import") },
-    !readOnly && original && { label: "Duplica scheda", hint: "Per il blocco successivo", icon: Copy, onSelect: () => startNew(original) },
+    programs?.length > 0 && { label: "Tutte le schede", hint: self ? `${programs.length} in tutto` : `${programs.length} per questo atleta`, icon: ListChecks, onSelect: () => setSheet("programs") },
+    !assisting && { label: "Nuova scheda", icon: FilePlus2, onSelect: () => startNew(null) },
+    !assisting && canImport && { label: "Compila da foto o testo", hint: "Una scheda che hai già, letta con l'IA", icon: Sparkles, onSelect: () => setSheet("import") },
+    !assisting && original && { label: "Duplica scheda", hint: "Per il blocco successivo", icon: Copy, onSelect: () => startNew(original) },
     original && { label: "Storico modifiche", hint: "Cosa è cambiato e quando", icon: History, onSelect: () => setSheet("versions") },
-    { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate("/esercizi") },
-    !readOnly && { label: "Metodiche che uso", hint: "Spegnile, riscrivile o aggiungi le tue", icon: SlidersHorizontal, onSelect: async () => { if (await confirmLeave()) navigate("/metodo?sez=allenamento"); } },
+    { label: "Libreria esercizi", icon: BookOpen, onSelect: () => navigate(self ? "/allenamento/esercizi" : "/esercizi") },
+    !readOnly && !self && { label: "Metodiche che uso", hint: "Spegnile, riscrivile o aggiungi le tue", icon: SlidersHorizontal, onSelect: async () => { if (await confirmLeave()) navigate("/metodo?sez=allenamento"); } },
     !readOnly && draft && "-",
     !readOnly && draft && draft.status !== "active" && { label: "Salva e attiva", icon: Zap, onSelect: activate },
-    !readOnly && prefs.planChangesProgram && draft && draft.status === "active" && { label: "Nota per l'atleta sul cambio", hint: "La legge in cima all'allenamento", icon: MessageSquareText, onSelect: () => setSheet("change-note") },
+    !readOnly && !self && prefs.planChangesProgram && draft && draft.status === "active" && { label: "Nota per l'atleta sul cambio", hint: "La legge in cima all'allenamento", icon: MessageSquareText, onSelect: () => setSheet("change-note") },
     !readOnly && draft && draft.status === "active" && { label: "Archivia", icon: Archive, onSelect: archive },
   ];
 
@@ -286,7 +292,7 @@ export default function ProgramEditor({ embedded = false }) {
       <Menu items={programMenu} label="Azioni della scheda" />
     </div>
   ) : (
-    <Band back={{ to: `/atleti/${athleteId}`, label: athlete?.full_name || "Atleta" }} eyebrow="Scheda" title={draft?.name || "Allenamento"} flat
+    <Band back={self ? { to: "/allenamento", label: "Allenamento" } : { to: `/atleti/${athleteId}`, label: athlete?.full_name || "Atleta" }} eyebrow="Scheda" title={draft?.name || "Allenamento"} flat
       actions={<>{statusPill}<Menu items={programMenu} label="Azioni della scheda" buttonClass="icon-btn on-band" /></>} />
   );
 
@@ -302,12 +308,12 @@ export default function ProgramEditor({ embedded = false }) {
 
       {tab === "exercises" && <div className="hf-card"><ExerciseHistory athleteId={athleteId} /></div>}
 
-      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} hideWarmups checkReps deletable={!readOnly} onReply={readOnly ? undefined : setReplyAbout} coachId={readOnly ? null : actor.id} /></div>}
+      {tab === "history" && <div className="hf-card"><WorkoutHistory athleteId={athleteId} hideWarmups checkReps deletable={!assisting} onReply={assisting || self ? undefined : setReplyAbout} coachId={assisting || self ? null : actor.id} /></div>}
 
       {tab === "program" && programs === undefined && <p className="muted">Caricamento…</p>}
       {tab === "program" && programs?.length === 0 && !draft && (
         <div className="pe-empty">
-          <p>Nessuna scheda per {athlete?.full_name || "questo atleta"}.</p>
+          <p>{self ? "Non hai ancora una scheda. Scrivila a mano oppure caricala da una foto, un PDF o un testo." : <>Nessuna scheda per {athlete?.full_name || "questo atleta"}.</>}</p>
           {!readOnly && <button type="button" className="btn" onClick={() => startNew(null)}><Plus size={18} strokeWidth={2} aria-hidden="true" />Crea la prima scheda</button>}
           {!readOnly && canImport && <button type="button" className="btn secondary" onClick={() => setSheet("import")}><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" />Compila da foto o testo</button>}
         </div>
@@ -317,6 +323,13 @@ export default function ProgramEditor({ embedded = false }) {
         <>
           {message && <div className={`notice${state === "error" ? " error" : ""}`} role="status">{message}</div>}
           <p className="sr-only" aria-live="polite">{moved}</p>
+          {coachs && !assisting && (
+            <div className="notice" role="note">
+              <p style={{ margin: 0 }}>Questa scheda l'ha scritta un coach. Puoi continuare a usarla; per cambiarla fanne una copia tua.</p>
+              <button type="button" className="btn secondary" style={{ marginTop: "0.75rem" }} onClick={() => startNew(original)}>
+                <Copy size={18} strokeWidth={1.75} aria-hidden="true" />Fanne una copia</button>
+            </div>
+          )}
 
           {size !== "phone" && (
             <div className="pe-summary">
@@ -369,7 +382,7 @@ export default function ProgramEditor({ embedded = false }) {
               <span className="ios-label">Ordine dei giorni di allenamento
                 <small>{rotation.days.length
                   ? "Con i giorni scelti sopra ogni seduta cade nel suo giorno della settimana."
-                  : `Ciclo continuo: ${rotation.slots.length} ${rotation.slots.length === 1 ? "seduta" : "sedute"} su ${draft.training_weekdays.length} giorni a settimana, si riparte da dove l'atleta è rimasto.`}</small>
+                  : `Ciclo continuo: ${rotation.slots.length} ${rotation.slots.length === 1 ? "seduta" : "sedute"} su ${draft.training_weekdays.length} giorni a settimana, si riparte da dove ${self ? "sei" : "l'atleta è"} rimasto.`}</small>
               </span>
               <ol className="pe-cycle" aria-label="Ordine dei giorni di allenamento">
                 {rotation.slots.map((slot, i) => (
@@ -402,7 +415,7 @@ export default function ProgramEditor({ embedded = false }) {
             </li>
             <li>
               <button type="button" className="ios-row" onClick={() => setSheet("notes")}>
-                <span className="ios-label">Note per l'atleta<small>{draft.notes ? draft.notes.slice(0, 80) + (draft.notes.length > 80 ? "…" : "") : "Nessuna nota"}</small></span>
+                <span className="ios-label">{self ? "Note della scheda" : "Note per l'atleta"}<small>{draft.notes ? draft.notes.slice(0, 80) + (draft.notes.length > 80 ? "…" : "") : "Nessuna nota"}</small></span>
                 <ChevronRight size={18} strokeWidth={1.75} className="ios-chevron" aria-hidden="true" />
               </button>
             </li>
@@ -489,7 +502,7 @@ export default function ProgramEditor({ embedded = false }) {
           {!readOnly && state === "saved" && draft.status !== "active" && (
             <div className="pe-savebar ok" role="status">
               <span>Scheda salvata come bozza</span>
-              <button type="button" className="btn sm" onClick={activate}><Zap size={18} strokeWidth={2} aria-hidden="true" />Attiva per l'atleta</button>
+              <button type="button" className="btn sm" onClick={activate}><Zap size={18} strokeWidth={2} aria-hidden="true" />{self ? "Attiva" : "Attiva per l'atleta"}</button>
             </div>
           )}
         </>
@@ -502,7 +515,7 @@ export default function ProgramEditor({ embedded = false }) {
       {!dock && exerciseSheet}
       <ProgramImportSheet open={sheet === "import"} onClose={() => setSheet(null)} catalog={catalog} ownerId={actor.id} athleteName={athlete?.full_name} bodyweightOf={bodyweightOf} onUse={useImported} />
 
-      <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title="Note per l'atleta">
+      <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title={self ? "Note della scheda" : "Note per l'atleta"}>
         <div className="ios-form">
           <textarea className="ios-area big" rows={8} autoFocus readOnly={readOnly} placeholder="Indicazioni generali sulla scheda" value={draft?.notes || ""}
             onChange={e => update(d => { d.notes = e.target.value; })} />
@@ -521,7 +534,7 @@ export default function ProgramEditor({ embedded = false }) {
       <GymSheet open={sheet === "gym"} onClose={() => setSheet(null)} ownerId={actor.id} gyms={gyms} currentId={gymLink?.gym_id || null}
         athleteName={athlete?.full_name} onChoose={chooseGym} onChanged={() => loadGyms(actor.id).then(setGyms)} />
       <ProgramVersions open={sheet === "versions"} programId={original?.id} onClose={() => setSheet(null)} />
-      <Sheet open={sheet === "programs"} onClose={() => setSheet(null)} title="Schede dell'atleta">
+      <Sheet open={sheet === "programs"} onClose={() => setSheet(null)} title={self ? "Le mie schede" : "Schede dell'atleta"}>
         <ul className="ios-group">
           {(programs || []).map(p => (
             <li key={p.id}>

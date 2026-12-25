@@ -76,6 +76,7 @@ import "./styles/ripetizioni-2412.css";
 import "./styles/dieta-2512.css";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
+import { isPlatformHost } from "./lib/address.js";
 import { registerSW } from "virtual:pwa-register";
 import { openEmailLink } from "./lib/emailLink.js";
 import { sharedImport } from "./lib/recipeImport.js";
@@ -89,6 +90,8 @@ import { applyWinter } from "./lib/winter.js";
 import { reloadWhenFree } from "./lib/appUpdate.js";
 
 document.title = BRAND.name;
+// Le icone di index.html sono quelle di Vis Æ Vis: sull'indirizzo della piattaforma non vanno mostrate.
+if (isPlatformHost(window.location.hostname)) document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(l => l.remove());
 
 // Un link d'invito arriva come ?invito=TOKEN: lo porto alla pagina dell'invito.
 // Il resto della query (per esempio ?code= di Supabase) resta dov'è per il login automatico.

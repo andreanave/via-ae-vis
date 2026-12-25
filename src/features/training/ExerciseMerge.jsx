@@ -1,3 +1,4 @@
+import { isSolo } from "../../lib/soloState.js";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, Search } from "lucide-react";
 import Sheet from "../../ui/Sheet.jsx";
@@ -55,7 +56,7 @@ export default function ExerciseMerge({ what, catalog, usage, onClose, onDone, o
             ))}
           </ul>
           <p className="ios-foot">
-            Le schede con «{gone.name}» passano a «{kept.name}» e tengono il nome che vede l'atleta, quindi lo storico dei carichi resta intero.
+            Le schede con «{gone.name}» passano a «{kept.name}» e tengono il nome {isSolo() ? "di prima" : "che vede l'atleta"}, quindi lo storico dei carichi resta intero.
             Video, istruzioni e regolazioni del macchinario si aggiungono dove mancano. «{gone.name}» va tra gli archiviati.
           </p>
           {error && <div className="notice error" role="alert">{error}</div>}

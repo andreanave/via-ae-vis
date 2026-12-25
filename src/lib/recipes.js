@@ -14,9 +14,9 @@ const ROLES = [
   ["dairy", /yogurt|skyr|ricotta|fiocchi di latte|kefir|latte|mozzarella|parmigiano|grana|formaggio/i],
   ["legume", /ceci|lenticchie|fagioli|piselli|edamame|tofu|tempeh|legum/i],
   ["veg", /verdur|zucchin|insalat|broccol|spinac|melanzan|peperon|pomodor|carot|cavol|asparag|funghi|fagiolini|finocchi|lattuga|rucola/i],
-  ["fruit", /frutta|banana|mela|pera|frutti di bosco|mirtill|fragol|kiwi|arancia|ananas/i],
+  ["fruit", /frutta(?! secca| a guscio)|banana|mela|pera|frutti di bosco|mirtill|fragol|kiwi|arancia|ananas/i],
   ["sweet", /miele|marmellata|cioccolat|zucchero|sciroppo|cacao/i],
-  ["fat", /olio|burro|avocado|noci|mandorl|nocciol|arachid|semi|olive/i],
+  ["fat", /olio|frutta (secca|a guscio)|burro|avocado|noci|mandorl|nocciol|arachid|semi|olive/i],
 ];
 
 export const foodRole = name => ROLES.find(([, re]) => re.test(name || ""))?.[0] || "other";

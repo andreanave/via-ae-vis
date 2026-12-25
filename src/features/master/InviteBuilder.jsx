@@ -1,23 +1,24 @@
 import { useState } from "react";
 import { Share2 } from "lucide-react";
-import { MODULE_LABELS, callName, inviteLink } from "../../lib/format.js";
+import { cleanEmail, isEmail } from "../../lib/address.js";
+import { MODULE_LABELS, appUrl, callName, inviteLink } from "../../lib/format.js";
 import { parseInviteList } from "../../lib/masterConsole.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { CopyButton, Tabs } from "./parts.jsx";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import { createInvite, createStudio } from "./masterApi.js";
+import { createInvite, createSoloInvite, createStudio } from "./masterApi.js";
 
 const NEW = "nuovo";
 const MODULES = Object.keys(MODULE_LABELS);
-const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
-const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.`;
+const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.\nDopo la registrazione l'app è sempre qui: ${appUrl({}, address)}`;
 
-// Invito fatto dal super amministratore: un atleta per conto di un coach (anche un elenco intero) o un coach
+// Invito fatto dal master: un atleta per conto di un coach (anche un elenco intero) o un coach
 // in uno studio, con un atleta di prova già pronto. Alla fine dà il messaggio da mandare a ciascuno.
 export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const { user } = useAuth();
   const coachKind = kind === "professional";
+  const solo = kind === "solo"; // atleta che usa l'app da solo, senza coach né studio
   const coaches = data.people.filter(p => p.role === "professional" && !p.is_master && !p.suspended_at);
   const [mode, setMode] = useState("one");
   const [name, setName] = useState("");
@@ -32,23 +33,23 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(null); // [{ name, email, token, error }]
 
-  const rows = mode === "list" ? parseInviteList(list) : [{ name: name.trim(), email: email.trim().toLowerCase(), error: "" }];
+  const rows = mode === "list" ? parseInviteList(list) : [{ name: name.trim(), email: cleanEmail(email), error: "" }];
   const good = rows.filter(r => !r.error);
   const bad = rows.filter(r => r.error);
   const studioRow = data.studios.find(s => s.id === (coachKind ? studio : data.members.find(m => m.profile_id === coach)?.studio_id));
   const isNew = coachKind && studio === NEW;
   // Chi entra in uno studio nuovo, o ancora senza titolare, ne diventa il titolare.
   const owner = isNew || Boolean(coachKind && studioRow && !data.members.some(m => m.studio_id === studio && m.role === "owner"));
-  const from = isNew ? newStudio.trim() : studioRow ? studioRow.brand_name || studioRow.name : data.people.find(p => p.id === coach)?.full_name || "";
+  const from = solo ? "" : isNew ? newStudio.trim() : studioRow ? studioRow.brand_name || studioRow.name : data.people.find(p => p.id === coach)?.full_name || "";
 
-  const address = studioRow?.address;
+  const address = solo ? null : studioRow?.address;
 
   const submit = async e => {
     e.preventDefault();
     setError("");
-    if (!coachKind && !coach) { setError("Scegli il coach che seguirà l'atleta."); return; }
-    if (!coachKind && !mods.length) { setError("Scegli almeno un'area da seguire."); return; }
-    if (mode === "one" && !validEmail(rows[0].email)) { setError("Controlla l'indirizzo e-mail."); return; }
+    if (!coachKind && !solo && !coach) { setError("Scegli il coach che seguirà l'atleta."); return; }
+    if (!coachKind && !solo && !mods.length) { setError("Scegli almeno un'area da seguire."); return; }
+    if (mode === "one" && !isEmail(rows[0].email)) { setError("Controlla l'indirizzo e-mail."); return; }
     if (!good.length) { setError("Scrivi almeno una persona con la sua e-mail."); return; }
     if (isNew && !newStudio.trim()) { setError("Scrivi il nome dello studio."); return; }
     setBusy(true);
@@ -64,7 +65,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
     const out = [];
     for (const r of good) {
       try {
-        out.push({ ...r, token: await createInvite({ kind, email: r.email, name: r.name, coach: coachKind ? null : coach, modules: MODULES.filter(m => mods.includes(m)), studio: place, demo: coachKind && demo, owner }) });
+        out.push({ ...r, token: solo ? await createSoloInvite(r) : await createInvite({ kind, email: r.email, name: r.name, coach: coachKind ? null : coach, modules: MODULES.filter(m => mods.includes(m)), studio: place, demo: coachKind && demo, owner }) });
       } catch (err) { out.push({ ...r, error: rpcErrorMessage(err) }); }
     }
     setBusy(false);
@@ -135,6 +136,8 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
             <span>Prepara un atleta di prova<small>Un atleta finto con scheda, dieta e check-in, per provare tutto prima di invitare gli atleti veri. Si elimina con un tocco.</small></span>
           </label>
         </>
+      ) : solo ? (
+        <p className="muted gx-tight">Usa l'app senza coach e senza studio: scrive o carica da sé scheda e dieta. Quando entra conferma di essere maggiorenne e acconsente all'uso dei dati sulla salute. I suoi dati non li vedi, se non te lo permette. L'IA parte spenta.</p>
       ) : (
         <>
           <label className="field"><span>Coach che lo segue</span>

@@ -1,5 +1,6 @@
 import { addDays } from "./checkinMath.js";
 import { planForDay } from "./trainingRotation.js";
+import { isAlone } from "./soloState.js";
 
 // Allenamento fatto ma non segnato (Nave 22/12): si registra dopo, nel giorno e agli orari giusti.
 // La seduta registrata dopo ha exercise_notes._late = true: niente timer e niente «adesso» sulle serie.
@@ -91,7 +92,7 @@ export const missingItems = ({ blocks, setsOf, videosSent = null, supplements = 
     // A corpo libero la zavorra può mancare; la resistenza (elastico) invece si scrive.
     const noLoad = ex.bodyweight ? (ex.resistance ? done.filter(s => empty(s.resistance)) : []) : done.filter(s => empty(s.load));
     if (noLoad.length) add("load", `${list(noLoad.map(position))} senza ${ex.bodyweight ? "resistenza" : "peso"}`);
-    if (ex.film && done.length && videosSent && !videosSent.includes(ex.name)) add("video", "video non ancora segnalato al coach");
+    if (ex.film && !isAlone() && done.length && videosSent && !videosSent.includes(ex.name)) add("video", "video non ancora segnalato al coach");
   }));
   if (supplements.length) out.push({ key: "supplements", at: null, name: "Integrazione", text: `da spuntare: ${supplements.join(", ")}` });
   return out;

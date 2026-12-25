@@ -18,6 +18,7 @@ import AccentPicker from "./studio/AccentPicker.jsx";
 import { WinterSwitch } from "./Winter.jsx";
 import Sheet from "./Sheet.jsx";
 import "../styles/menu-1212.css";
+import { isAlone } from "../lib/soloState.js";
 
 /* global __BUILD_TIME__ */
 const BUILD = typeof __BUILD_TIME__ === "string" ? __BUILD_TIME__ : null;
@@ -81,7 +82,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
       {variant === "side" ? (
         <button type="button" className="side-user side-user-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
           <Avatar path={actor.avatarPath ?? undefined} id={actor.id} name={actor.fullName} className="avatar sm" />
-          <span><span className="side-user-name">{actor.fullName || "Profilo"}</span><small>Profilo e impostazioni</small></span>
+          <span><span className="side-user-name">{actor.fullName || "Profilo"}</span><small>{actor.isMaster ? "Master" : "Profilo e impostazioni"}</small></span>
           <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       ) : (
@@ -108,7 +109,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
                 <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
               </div>
             )}
-            <small className="muted">{athlete ? "La vede anche il tuo coach." : "La vedono i tuoi atleti."}</small>
+            <small className="muted">{actor.isMaster ? "Master della piattaforma." : isAlone() ? "La vedi solo tu." : athlete ? "La vede anche il tuo coach." : "La vedono i tuoi atleti."}</small>
             {photoState === "error" && <p className="error" role="alert">Foto non salvata. Riprova.</p>}
             {photoState === "not_image" && <p className="error" role="alert">Scegli un'immagine (foto o JPG/PNG).</p>}
           </div>

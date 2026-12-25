@@ -9,6 +9,7 @@ import { upcomingDays } from "../../lib/trainingRotation.js";
 import { WEEK_ORDER, weekdaysLabel } from "../../lib/dayMove.js";
 import { useTrainingData } from "./useTrainingData.js";
 import DayStrip from "./DayStrip.jsx";
+import { isAlone, ownsModule } from "../../lib/soloState.js";
 
 const NAMES = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
 
@@ -48,10 +49,10 @@ export default function TrainingDays() {
       <Band back={{ to: "/allenamento", label: "Allenamento" }} eyebrow="Allenamento" title="I miei giorni" />
       <div className="hf-cards">
         {!program ? (
-          <div className="hf-card"><p style={{ margin: 0 }}>{data.loading ? "Caricamento…" : "Il tuo coach non ha ancora attivato una scheda."}</p></div>
+          <div className="hf-card"><p style={{ margin: 0 }}>{data.loading ? "Caricamento…" : ownsModule("training") ? "Non hai ancora una scheda attiva." : "Il tuo coach non ha ancora attivato una scheda."}</p></div>
         ) : (
           <form className="stack" onSubmit={save}>
-            <p className="muted hint" style={{ margin: 0 }}>In quali giorni della settimana ti alleni? Se il coach li ha segnati diversi, correggili qui: le sedute di {program.name} seguono il loro ordine sui giorni che scegli.</p>
+            <p className="muted hint" style={{ margin: 0 }}>In quali giorni della settimana ti alleni? {isAlone() ? "Le" : "Se il coach li ha segnati diversi, correggili qui: le"} sedute di {program.name} seguono il loro ordine sui giorni che scegli.</p>
             <div className="ios-group" role="group" aria-label="Giorni di allenamento">
               {WEEK_ORDER.map(d => {
                 const on = chosen.includes(d);
@@ -72,7 +73,7 @@ export default function TrainingDays() {
               <DayStrip days={preview} today={today} label="Anteprima dei prossimi giorni" />
             </>)}
             {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
-            {state === "saved" && <p className="muted" role="status" style={{ margin: 0 }}>Giorni salvati. Il coach lo vede nella chat.</p>}
+            {state === "saved" && <p className="muted" role="status" style={{ margin: 0 }}>Giorni salvati.{isAlone() ? "" : " Il coach lo vede nella chat."}</p>}
             {!actor.assisting && (
               <div className="sticky-actions">
                 <button type="submit" className="btn lg block" disabled={same || !chosen.length || state === "saving"}>

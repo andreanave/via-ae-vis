@@ -22,6 +22,7 @@ import AskChat, { AnswerHead, DataTable } from "../ask/AskChat.jsx";
 import { loadMealLogs } from "../nutrition/mealLogApi.js";
 import { loadOverrides } from "../training/trainingApi.js";
 import { useAthleteDay } from "./useAthleteDay.js";
+import { isAlone } from "../../lib/soloState.js";
 
 const EXAMPLES = [
   { q: "Cosa mangio a cena?", icon: Utensils, module: "nutrition" },
@@ -65,7 +66,7 @@ async function answerSwap(q, ctx, { athleteId, agreedOnly }) {
     const food = await bestFood(q.wanted);
     if (!food) return { how, text: `Non trovo «${q.wanted}» nel catalogo.`, rows: ownTitled, links: [{ to: "/catalogo", label: "Cerca negli alimenti" }], coach: true };
     const known = linked.find(o => o.food.id === food.id);
-    if (agreed && !known) return { how, text: `${foodLabel(food)}: il tuo coach vuole concordare le alternative prima.`, rows: ownTitled, links, coach: true };
+    if (agreed && !known) return { how, text: `${foodLabel(food)}: ${isAlone() ? "nel tuo piano questa alternativa non c'è." : "il tuo coach vuole concordare le alternative prima."}`, rows: ownTitled, links, coach: true };
     const o = known || swapOption(ref, food, slot);
     if (!o.food) return { how, text: `${foodLabel(food)} non può prendere il posto di ${component.name}: non porta gli stessi nutrienti.`, rows: ownTitled, links, coach: true };
     if (!known && !o.judge.ok) return { how, text: `${foodLabel(food)} qui non va bene. ${o.judge.reason}`, rows: ownTitled, links, coach: true };
@@ -76,7 +77,7 @@ async function answerSwap(q, ctx, { athleteId, agreedOnly }) {
   const mine = linked.map(optionRow).slice(0, Math.max(0, 8 - own.length));
   const others = suggested.filter(o => !own.some(x => nameMatches(x.label, o.food.name))).map(optionRow).slice(0, Math.max(0, 8 - own.length - mine.length));
   const rows = [...ownTitled, ...titled("Le tue alternative", mine), ...titled("Altre possibilità", others)];
-  return rows.length ? { how, rows, links } : { how, text: agreed ? "Il coach non ha messo alternative per questo alimento." : "Non trovo alternative adatte.", links, coach: true };
+  return rows.length ? { how, rows, links } : { how, text: agreed && !isAlone() ? "Il coach non ha messo alternative per questo alimento." : "Non trovo alternative adatte.", links, coach: true };
 }
 
 async function answerFood(q, ctx) {
@@ -174,7 +175,7 @@ export default function AskMePage() {
         if (result.empty) return { how, text: "Non ci sono dati registrati per questa richiesta." };
         return result.time ? { how, result } : { how, rows: ownRows(q, result), links: [{ to: "/andamento", label: "Andamento" }] };
       }
-      default: return { text: "Su questo decide il tuo coach. Se vuoi gli preparo la domanda in chat: la rileggi e la invii tu.", coach: true };
+      default: return isAlone() ? { text: "Qui rispondo sul tuo piano, sugli alimenti, sugli allenamenti e sui tuoi dati. Per un consiglio su salute, dieta o allenamento serve un professionista." } : { text: "Su questo decide il tuo coach. Se vuoi gli preparo la domanda in chat: la rileggi e la invii tu.", coach: true };
     }
   };
 
@@ -193,7 +194,7 @@ export default function AskMePage() {
       examples={examples} hint="L'IA legge solo la domanda. La risposta la prepara l'app: piano e dati restano qui."
       offText="Le domande non sono attive per il tuo account." ready={!loading} reply={reply}
       placeholder="Scrivi una domanda" next="Continua: e domani?">
-      {t => <Reply turn={t} onCoach={actor.assisting ? null : toCoach} />}
+      {t => <Reply turn={t} onCoach={actor.assisting || isAlone() ? null : toCoach} />}
     </AskChat>
   );
 }

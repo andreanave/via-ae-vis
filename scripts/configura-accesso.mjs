@@ -2,7 +2,7 @@
 // Lo lancia .github/workflows/accesso.yml, solo a mano. Senza --applica dice cosa cambierebbe e non tocca nulla.
 // Non stampa mai i valori segreti e non toglie mai un indirizzo già ammesso: il vecchio serve finché qualcuno lo usa.
 import { pathToFileURL } from "node:url";
-import { BRAND } from "../src/config/brand.js";
+import { PLATFORM } from "../src/config/brand.js";
 import { mailSettings } from "./email-accesso.mjs";
 
 const list = text => (text || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -30,13 +30,13 @@ export function wanted(env, now, testAccounts = 0) {
       // Il cambio di e-mail vale solo confermato da tutti e due gli indirizzi.
       mailer_secure_email_change_enabled: true,
       smtp_admin_email: env.MAIL_FROM || "noreply@navelab.it",
-      smtp_sender_name: env.MAIL_NAME || BRAND.name,
+      smtp_sender_name: env.MAIL_NAME || PLATFORM.name,
       smtp_host: env.SMTP_HOST || "smtp-relay.brevo.com",
       smtp_port: String(env.SMTP_PORT || 587),
       smtp_user: env.SMTP_USER,
       smtp_pass: env.SMTP_PASS,
       rate_limit_email_sent: 60,
-    }, mailSettings(env.MAIL_NAME || BRAND.name, { notices: !testAccounts }));
+    }, mailSettings(env.MAIL_NAME || PLATFORM.name, { notices: !testAccounts }));
   }
   return out;
 }

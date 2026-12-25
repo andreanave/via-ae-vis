@@ -92,7 +92,7 @@ export default function AppNews({ actor, modules, joined, ready }) {
     return (
       <Sheet open onClose={close} title="Novità dell'app">
         <div className="news">
-          {/* Il super amministratore controlla anche cosa leggono coach e atleti. */}
+          {/* Il master controlla anche cosa leggono coach e atleti. */}
           {audience === "master" && (
             <div className="seg" role="group" aria-label="Novità di">
               {["master", "coach", "atleta"].map(a => <button key={a} type="button" className="seg-btn" aria-pressed={tab === a} onClick={() => setTab(a)}>{LABELS[a]}</button>)}

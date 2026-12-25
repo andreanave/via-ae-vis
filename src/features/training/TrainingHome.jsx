@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, CalendarCheck, CalendarDays, CalendarCog, Check, PlayCircle, Zap, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
+import { ArrowRight, CalendarCheck, CalendarDays, CalendarCog, Check, ClipboardList, PlayCircle, Zap, ChevronRight, Dumbbell, History, Moon, Play, RotateCcw, SkipForward, ChartLine, Send } from "lucide-react";
 import Band from "../../ui/Band.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import { useActor } from "../../lib/assist.jsx";
@@ -26,6 +26,7 @@ import ChangeNoteCard from "../athlete/ChangeNoteCard.jsx";
 import { startBonus } from "./startBonus.js";
 import PastWorkoutSheet, { MissedYesterday } from "./PastWorkoutSheet.jsx";
 import { closingTime } from "../../lib/lateWorkout.js";
+import { ownsModule } from "../../lib/soloState.js";
 
 const exLabel = n => `${n} ${n === 1 ? "esercizio" : "esercizi"}`;
 const STATUS = { done: "Completata", skipped: "Saltata", in_progress: "In corso" };
@@ -216,7 +217,8 @@ export default function TrainingHome() {
         <section aria-labelledby="rc-programs" className="rc-section">
           <h2 id="rc-programs" className="rc-title">Programmi{program?.name && <small>{program.name}</small>}</h2>
           {!program && (
-            <div className="hf-card"><p style={{ margin: 0 }}>{data.offline ? "Sei offline e la scheda non è ancora salvata su questo telefono." : "Il tuo coach non ha ancora attivato una scheda."}</p></div>
+            <div className="hf-card"><p style={{ margin: 0 }}>{data.offline ? "Sei offline e la scheda non è ancora salvata su questo telefono." : ownsModule("training") ? "Non hai ancora una scheda attiva: scrivila a mano o caricala da una foto." : "Il tuo coach non ha ancora attivato una scheda."}</p>
+              {ownsModule("training") && !readOnly && !data.offline && <Link to="/allenamento/scheda" className="btn block" style={{ marginTop: "0.75rem" }}>Prepara la tua scheda</Link>}</div>
           )}
           {sessions.length > 0 && (
             <ul className="rc-programs">
@@ -240,6 +242,9 @@ export default function TrainingHome() {
             </ul>
           )}
           {program && <ul className="ios-group rc-guide"><li><MethodGuideButton /></li>
+            {ownsModule("training") && !readOnly && <li><Link to="/allenamento/scheda" className="ios-row rc-all"><ClipboardList size={18} strokeWidth={1.75} aria-hidden="true" />
+              <span className="day-field-label">La mia scheda<small>Cambiala, caricane una nuova o riprendi le vecchie</small></span>
+              <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" /></Link></li>}
             {!readOnly && <li><Link to="/allenamento/giorni" className="ios-row rc-all"><CalendarCog size={18} strokeWidth={1.75} aria-hidden="true" />
               <span className="day-field-label">I miei giorni di allenamento<small>Correggi i giorni della settimana</small></span>
               <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" /></Link></li>}</ul>}
