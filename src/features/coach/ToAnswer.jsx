@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, CornerUpLeft, Dumbbell, ListChecks, Salad } from "lucide-react";
+import { Check, ChevronRight, CornerUpLeft, Dumbbell, ListChecks, Salad } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { useDraft } from "../../lib/useDraft.js";
+import { DAY_KEY } from "../../lib/dayVariations.js";
+import { shortNote } from "../../lib/dayDetail.js";
+import DayDetailSheet from "../nutrition/DayDetailSheet.jsx";
 import { SavedRepliesButton, mergeReply, useCallName } from "../messages/SavedReplies.jsx";
 
 const DAYS = 14;
@@ -15,7 +18,7 @@ const extraText = s => `Aggiunta in seduta: ${s.resistance ? s.resistance : s.lo
 export async function loadToAnswer(athleteId, professionalId) {
   const from = addDays(todayIso(), -DAYS);
   const [meals, workouts, reviews] = await Promise.all([
-    supabase.from("meal_logs").select("id, day, item_name, status, note, updated_at").eq("athlete_id", athleteId)
+    supabase.from("meal_logs").select("id, day, item_key, item_name, status, note, updated_at").eq("athlete_id", athleteId)
       .eq("kind", "meal").neq("note", "").gte("day", from).then(r => r.data || []),
     supabase.from("workout_logs").select("id, performed_on, session_name, status, notes").eq("athlete_id", athleteId)
       .gte("performed_on", from).then(r => r.data || []),
@@ -26,8 +29,10 @@ export async function loadToAnswer(athleteId, professionalId) {
     ? (await supabase.from("set_logs").select("id, workout_id, exercise_name, set_index, note, extra, kind, load, reps, done_at").in("workout_id", workouts.map(w => w.id)).or('note.neq."",extra.is.true')).data || []
     : [];
   const seen = new Set(reviews.map(r => `${r.source}:${r.source_id}`));
+  // Giornata variata: una nota sola, quella del giorno. Le stime dei singoli pasti sono già nel suo dettaglio (Nave 24/12).
+  const varied = new Set(meals.filter(m => m.item_key === DAY_KEY).map(m => m.day));
   const items = [
-    ...meals.map(m => ({ source: "meal", id: m.id, day: m.day, title: `${m.item_name || "Pasto"}${m.status === "skipped" ? " · saltato" : ""}`, body: m.note })),
+    ...meals.filter(m => m.item_key === DAY_KEY || shortNote(m.note).own || !varied.has(m.day)).map(m => ({ source: "meal", id: m.id, day: m.day, title: `${m.item_name || "Pasto"}${m.status === "skipped" ? " · saltato" : ""}`, body: noteText(m.note) })),
     ...workouts.filter(w => w.notes).map(w => ({ source: "workout", id: w.id, day: w.performed_on, title: `${w.session_name || "Seduta"}${w.status === "skipped" ? " · saltata" : ""}`, body: w.notes })),
     // Serie aggiunte dall'atleta oltre la scheda (7/12): il coach le vede qui anche senza nota.
     ...sets.map(s => ({ source: "set", id: s.id, day: byWorkout.get(s.workout_id)?.performed_on,
@@ -36,6 +41,8 @@ export async function loadToAnswer(athleteId, professionalId) {
   ];
   return items.filter(i => !seen.has(`${i.source}:${i.id}`)).sort((a, b) => (b.day || "").localeCompare(a.day || ""));
 }
+
+const noteText = note => { const n = shortNote(note); return [n.own, n.summary].filter(Boolean).join("\n"); };
 
 const dayLabel = iso => (iso === todayIso() ? "oggi" : iso === addDays(todayIso(), -1) ? "ieri" : formatDay(iso));
 
@@ -52,6 +59,7 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
   const [items, setItems] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [replying, setReplying] = useState(null);
+  const [mealDay, setMealDay] = useState(null); // giorno aperto nella finestra dei pasti
   const [reply, setReply] = useDraft(replying ? `reply.${replying}` : null);
   const [state, setState] = useState("");
   const athleteName = useCallName(athleteId, !readOnly);
@@ -99,6 +107,7 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
                 <Icon size={18} strokeWidth={1.75} aria-hidden="true" /><strong>{item.title}</strong><small>{dayLabel(item.day)}</small>
               </Link>
               <p className="ta-body">{item.body}</p>
+              {item.source === "meal" && <button type="button" className="btn link ta-day" onClick={() => setMealDay(item.day)}>Vedi i pasti del giorno<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></button>}
               {!readOnly && !open && (
                 <div className="ta-actions">
                   {chatLinkId && <button type="button" className="btn sm" onClick={() => { setReplying(keyOf(item)); setState(""); }}><CornerUpLeft size={17} strokeWidth={2} aria-hidden="true" />Rispondi</button>}
@@ -120,6 +129,7 @@ export default function ToAnswer({ athleteId, professionalId, chatLinkId, readOn
           );
         })}
       </ul>
+      <DayDetailSheet athleteId={athleteId} day={mealDay} onClose={() => setMealDay(null)} />
       {items.length > 8 && <button type="button" className="btn link" onClick={() => setShowAll(!showAll)}>{showAll ? "Mostra meno" : `Mostra tutte (${items.length})`}</button>}
     </>
   );

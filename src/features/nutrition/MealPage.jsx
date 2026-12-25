@@ -34,6 +34,7 @@ import { freeTextGroup, fruitBase, groupTitle, textOf } from "../../lib/mealChec
 import ProducePicker from "./ProducePicker.jsx";
 import useFruits from "./useFruits.js";
 import OffPlanSheet from "./OffPlanSheet.jsx";
+import { ESTIMATE_PREFIX, offPlanNote, withEstimateNote } from "../../lib/mealVariations.js";
 import DayVariationSheet from "./DayVariationSheet.jsx";
 import { CONFIDENCE_LABEL, SOURCE_LABEL, newExtraKey, offPlanOf } from "../../lib/offPlan.js";
 const RecipeDetail = lazy(() => import("../kitchen/RecipeBookPage.jsx").then(m => ({ default: m.RecipeDetail })));
@@ -214,6 +215,8 @@ export default function MealPage() {
   // keep: la riga resta anche senza modifiche né nota = «fatto» confermato a mano (pulsante Fatto in alto).
   // Saltato e «non ancora fatto» (open) restano tali finché l'atleta non tocca Fatto.
   async function persist(nextChoices, nextNote = note, status = ["skipped", "open"].includes(log?.status) ? log.status : "done", base = data, keep = false) {
+    // La stima scritta nella nota segue il pasto: corretta se cambiano i piatti, tolta se si torna al piano.
+    if (nextNote.includes(ESTIMATE_PREFIX)) nextNote = withEstimateNote(nextNote, offPlanNote(composedOf(nextChoices), { mealName: base.target?.name || "" }));
     setChoices(nextChoices); setNote(nextNote);
     if (actor.assisting || base.readOnly || !base.target) return;
     setBusy(true); setError("");

@@ -152,4 +152,21 @@ describe("avvisi delle variazioni di oggi (Nave 24/12)", () => {
     expect(got.join("\n")).toContain("fuori piano | Al posto del piano: Pizza");
     expect(await rows("other", "select id from notifications where kind = 'meal_note'")).toHaveLength(0);
   });
+
+  it("il riassunto della giornata si aggiorna nello stesso avviso; uno nuovo solo se l'atleta scrive altro", async () => {
+    const day = async () => rows("nutri", "select title, body, link from notifications where title like '%variato i pasti%' and link like '%' || to_char(current_date - 6, 'YYYY-MM-DD')");
+    await rows("athlete", `insert into meal_logs (athlete_id, day, item_key, item_name, note) values ($1, current_date - 6, 'giornata', 'Variazioni della giornata', $2)`, [ids.athlete, "Rispetto al piano: −45 kcal. Cambiati: Pranzo"]);
+    const set = note => rows("athlete", "update meal_logs set note = $1 where item_key = 'giornata' and day = current_date - 6", [note]);
+    await rows("nutri", "update notifications set read_at = now() where title like '%variato i pasti%'");
+    await set("Rispetto al piano: −90 kcal. Cambiati: Pranzo, Cena");
+    let got = await day();
+    expect(got).toHaveLength(1);
+    expect(got[0].body).toContain("−90 kcal");
+    expect(got[0].link).toMatch(new RegExp(`^/atleti/${ids.athlete}\\?sezione=nutrizione&giorno=\\d{4}-\\d{2}-\\d{2}$`));
+    await set("Stasera pizza\nRispetto al piano: −90 kcal. Cambiati: Pranzo, Cena");
+    got = await day();
+    expect(got).toHaveLength(2);
+    expect(got.some(n => n.body.startsWith("Stasera pizza"))).toBe(true);
+    await expect(rows("athlete", "select public.meal_own_note('x')")).rejects.toThrow();
+  });
 });
