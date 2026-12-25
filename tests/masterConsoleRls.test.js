@@ -41,7 +41,7 @@ describe("console del master", () => {
     const names = async () => (await db.query(`select id, full_name from profiles where id in ('${ids.master}', '${ids.coach}') order by full_name`)).rows.map(r => r.full_name);
     await db.exec("update profiles set full_name = 'DuxNave' where full_name in ('master', 'coach')");
     await db.exec(sql);
-    expect(await names()).toEqual(["DuxNave", "Nave"]); // chi non è il master non si tocca
+    expect(await names()).toEqual(["DuxNave", "MasterNave"]); // chi non è il master non si tocca
     await db.exec(`update profiles set full_name = case when is_master then 'Scelto dopo' else 'coach' end where id in ('${ids.master}', '${ids.coach}')`);
     await db.exec(sql);
     expect(await names()).toEqual(["Scelto dopo", "coach"]);
