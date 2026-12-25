@@ -72,9 +72,9 @@ Deno.serve(async req => {
   const started = Date.now();
   let status = "error", tokensIn = 0, tokensOut = 0;
   try {
-    const out = await ai.complete({ messages: buildMessages({ text, images, answers }), maxTokens: 1500, request: { text, images, answers } });
+    const out = await ai.complete({ messages: buildMessages({ text, images, answers }), maxTokens: 2200, timeoutMs: 70000, request: { text, images, answers } });
     tokensIn = out.tokensIn ?? 0; tokensOut = out.tokensOut ?? 0;
-    const estimate = validateEstimate(out.text, { photos: images.length });
+    const estimate = validateEstimate(out.text, { photos: images.length, text, answers });
     if ("error" in estimate) {
       status = "invalid";
       // Solo codici: perché la risposta non va (troncata o no) e quanto era lunga, mai il testo.

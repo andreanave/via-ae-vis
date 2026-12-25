@@ -258,6 +258,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
         {step === "review" && (
           <>
             <section className="hf-card offplan-total" aria-label="Totale del pasto">
+              <small className="muted">Quello che {ate}</small>
               <div className="offplan-kcal">
                 <span className="num">≈ {fmt(sum.kcal)}</span><small>kcal</small>
                 <span className={`offplan-conf ${confidence}`}>Attendibilità {CONFIDENCE_LABEL[confidence]}</span>
@@ -268,7 +269,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
               </div>
               {extrasText(sum) && <small className="muted num offplan-extras">Di cui {extrasText(sum)}</small>}
               {plannedNow?.kcal > 0 && mode === "replace" && (
-                <small className="muted num">{target ? `${target.name} del piano` : "Pasto del piano"}: {fmt(plannedNow.kcal)} kcal · differenza {sum.kcal - plannedNow.kcal >= 0 ? "+" : "−"}{fmt(Math.abs(sum.kcal - plannedNow.kcal))} kcal</small>
+                <small className="muted num">{fmt(Math.abs(sum.kcal - plannedNow.kcal))} kcal {sum.kcal >= plannedNow.kcal ? "in più" : "in meno"} rispetto a {target ? `«${target.name}»` : "quel pasto"} del piano, che ne prevede {fmt(plannedNow.kcal)}</small>
               )}
               {meta.readableNote && <small className="muted">{meta.readableNote}</small>}
             </section>
@@ -312,7 +313,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
                         {m && extrasText(m) && <small className="muted num">{extrasText(m)}</small>}
                         {(i.quantitySource === "standard" || i.uncertainties?.length > 0) && (
                           <small className="freq-warn">
-                            {[i.quantitySource === "standard" ? "Porzione standard" : i.quantitySource === "estimated" ? "Quantità stimata" : "", ...(i.uncertainties || [])].filter(Boolean).join(" · ")}
+                            {[i.quantityLabel, i.quantitySource === "standard" ? "Porzione standard" : i.quantitySource === "estimated" ? "Quantità stimata" : "", ...(i.uncertainties || [])].filter(Boolean).join(" · ")}
                           </small>
                         )}
                         {!i.per100 && !i.total && (
