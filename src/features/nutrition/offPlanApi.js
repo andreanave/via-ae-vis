@@ -26,9 +26,9 @@ const REASONS = {
 };
 export const reasonText = r => REASONS[r] || "Non sono riuscito ad analizzare il pasto. Riprova, oppure cerca gli alimenti.";
 
-export async function estimateMeal({ requestId, text, images = [], answers = [] }) {
+export async function estimateMeal({ requestId, text, images = [], answers = [], items = undefined }) {
   if (globalThis.navigator?.onLine === false) return { error: true, reason: "offline" };
-  const { data, error } = await supabase.functions.invoke("estimate-meal", { body: { request_id: requestId, text, images, answers } });
+  const { data, error } = await supabase.functions.invoke("estimate-meal", { body: { request_id: requestId, text, images, answers, items } });
   if (error) {
     let body = null;
     try { body = await error.context?.json(); } catch { /* */ }

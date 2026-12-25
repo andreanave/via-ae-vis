@@ -1,14 +1,14 @@
 // Consumi dell'IA per la console del master (Nave 13/12: "teniamo sotto controllo i consumi").
 // Neuroni = unità di Cloudflare Workers AI: 10.000 gratis al giorno (si azzerano alle 01:00 italiane, 00:00 UTC).
-// Prezzi di @cf/google/gemma-4-26b-a4b-it verificati il 13/12: 9.091 neuroni per milione di token in entrata,
-// 27.273 in uscita (0,10 $ e 0,30 $ per milione). Oltre la quota gratuita: 0,011 $ ogni 1.000 neuroni.
-export const FREE_NEURONS = 10000;
-export const NEURONS_PER_M = { in: 9091, out: 27273 };
+// Prezzi dei due modelli e quota in supabase/functions/_shared/aiQuota.js. Oltre la quota gratuita: 0,011 $ ogni 1.000 neuroni.
+import { FREE_NEURONS, NEURONS_PER_M, neurons as tokenNeurons } from "../../supabase/functions/_shared/aiQuota.js";
+
+export { FREE_NEURONS, NEURONS_PER_M };
 export const NEURONS_PER_AUDIO_MIN = 46.63; // whisper-large-v3-turbo, verificato il 21/12
 export const USD_PER_1000_NEURONS = 0.011;
 
-export const neurons = (tokensIn, tokensOut, audioSeconds = 0) =>
-  ((Number(tokensIn) || 0) * NEURONS_PER_M.in + (Number(tokensOut) || 0) * NEURONS_PER_M.out) / 1e6 + ((Number(audioSeconds) || 0) / 60) * NEURONS_PER_AUDIO_MIN;
+export const neurons = (tokensIn, tokensOut, audioSeconds = 0, provider = "") =>
+  tokenNeurons(tokensIn, tokensOut, provider) + ((Number(audioSeconds) || 0) / 60) * NEURONS_PER_AUDIO_MIN;
 
 export const KIND_LABEL = { text: "Pasti a parole", photo: "Pasti da foto", label: "Etichette", recipe: "Ricette", video: "Ricette da video", program: "Schede", diet: "Diete", query: "Domande", voice: "Vocali", summary: "Riassunti" };
 
@@ -16,8 +16,10 @@ export const KIND_LABEL = { text: "Pasti a parole", photo: "Pasti da foto", labe
 export function usageByDay(rows) {
   const days = new Map();
   for (const r of rows || []) {
-    const d = days.get(r.day) || { day: r.day, total: 0, ok: 0, failed: 0, kinds: {}, tokensIn: 0, tokensOut: 0, audio: 0, provider: "" };
+    const d = days.get(r.day) || { day: r.day, total: 0, ok: 0, failed: 0, kinds: {}, tokensIn: 0, tokensOut: 0, audio: 0, neurons: 0, provider: "", providers: [] };
     d.provider ||= r.provider || "";
+    if (r.provider && !d.providers.includes(r.provider)) d.providers.push(r.provider);
+    d.neurons += neurons(r.tokens_in, r.tokens_out, r.audio_s, r.provider);
     const n = Number(r.analyses) || 0;
     d.total += n;
     if (r.status === "ok") d.ok += n;
@@ -29,7 +31,7 @@ export function usageByDay(rows) {
     days.set(r.day, d);
   }
   return [...days.values()]
-    .map(d => ({ ...d, neurons: Math.round(neurons(d.tokensIn, d.tokensOut, d.audio)) }))
+    .map(d => ({ ...d, neurons: Math.round(d.neurons) }))
     .map(d => ({ ...d, freeShare: d.neurons / FREE_NEURONS, perAnalysis: d.total ? Math.round(d.neurons / d.total) : 0 }))
     .sort((a, b) => (a.day < b.day ? 1 : -1));
 }
