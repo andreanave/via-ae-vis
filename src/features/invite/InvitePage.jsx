@@ -4,7 +4,13 @@ import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { authErrorMessage } from "../auth/authErrors.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
-import { inviteLink } from "../../lib/format.js";
+import { MODULE_LABELS, inviteLink } from "../../lib/format.js";
+import { NEUTRAL_BRAND } from "../../config/brand.js";
+import { coachSees, keepsOwn } from "../../lib/soloConsent.js";
+import { useSolo } from "../../lib/solo.jsx";
+import SoloConsent from "../solo/SoloConsent.jsx";
+import { acceptSoloInvite } from "../solo/soloApi.js";
+import "../../styles/autonomi-2512.css";
 import BrandMark from "../../ui/BrandMark.jsx";
 import { loadInviteBrand, useBrand } from "../../lib/brand.jsx";
 import { useStudioLook } from "../../ui/studio/useStudioLook.js";
@@ -14,6 +20,7 @@ export default function InvitePage() {
   const { token } = useParams();
   const { session, user, signOut, refreshProfile } = useAuth();
   const { refresh } = useBrand();
+  const { solo: isSolo, modules: own, refresh: refreshSolo } = useSolo();
   const navigate = useNavigate();
   const [invite, setInvite] = useState(undefined);
   const [mode, setMode] = useState("signup"); // "signup" | "login"
@@ -38,6 +45,7 @@ export default function InvitePage() {
   const [studioBrand, setStudioBrand] = useState(null);
   useEffect(() => { loadInviteBrand(token).then(setStudioBrand).catch(() => {}); }, [token]);
   useStudioLook(studioBrand);
+  const solo = invite?.kind === "solo"; // invito a usare l'app da soli, senza coach né studio
 
   useEffect(() => {
     supabase.rpc("invite_preview", { invite_token: token }).then(({ data, error: err }) => {
@@ -47,12 +55,19 @@ export default function InvitePage() {
     });
   }, [token]);
 
-  const accept = async () => {
+  // Un atleta autonomo legge cosa vedrà il coach prima di accettare.
+  const [asked, setAsked] = useState([]);
+  useEffect(() => { if (isSolo) supabase.rpc("invite_modules", { invite_token: token }).then(({ data }) => setAsked(data || []), () => {}); }, [token, isSolo]);
+
+  const accept = async consent => {
     setBusy(true); setError("");
-    const { error: err } = await supabase.rpc("accept_invite", { invite_token: token });
+    try {
+      if (solo) await acceptSoloInvite(token, consent);
+      else { const { error: err } = await supabase.rpc("accept_invite", { invite_token: token }); if (err) throw err; }
+    } catch (err) { setBusy(false); setError(rpcErrorMessage(err)); return; }
     setBusy(false);
-    if (err) { setError(rpcErrorMessage(err)); return; }
     await refreshProfile?.();
+    await refreshSolo().catch(() => {});
     refresh(); // da adesso vale il marchio del suo studio
     navigate("/", { replace: true });
   };
@@ -87,13 +102,13 @@ export default function InvitePage() {
 
   if (invite === undefined) return <main className="center muted">Caricamento…</main>;
 
-  const who = invite?.inviter_name || "Il tuo coach";
+  const who = solo ? "chi ti ha invitato" : invite?.inviter_name || "Il tuo coach";
   const roleText = invite?.kind === "professional" ? "come professionista" : "per seguirti";
 
   return (
     <main className="center">
       <div className="auth-page">
-        <div className="auth-logo"><BrandMark variant="logo" brand={studioBrand} /></div>
+        <div className="auth-logo"><BrandMark variant="logo" brand={solo ? NEUTRAL_BRAND : studioBrand} /></div>
         {!invite && <><h1>Invito non trovato</h1><p className="muted">Controlla il link o chiedine uno nuovo.</p></>}
         {invite && invite.status !== "valid" && (
           <>
@@ -107,8 +122,8 @@ export default function InvitePage() {
 
         {invite?.status === "valid" && (
           <>
-            <h1>{who} ti ha invitato</h1>
-            <p className="muted">Ti invita {roleText}. L'invito è per <strong>{invite.email}</strong>.</p>
+            <h1>{solo ? "Il tuo invito" : `${who} ti ha invitato`}</h1>
+            <p className="muted">{solo ? "Con questa app tieni insieme allenamento, dieta e misure, da solo." : `Ti invita ${roleText}.`} L'invito è per <strong>{invite.email}</strong>.</p>
             {error && <div className="notice error" role="alert">{error}</div>}
             {info && !error && <div className="notice" role="status">{info}</div>}
 
@@ -117,9 +132,18 @@ export default function InvitePage() {
                 {user.email?.toLowerCase() !== invite.email.toLowerCase() && (
                   <div className="notice">Sei entrato come {user.email}. L'invito è per un'altra e-mail.</div>
                 )}
-                <button className="btn lg block" type="button" onClick={accept} disabled={busy}>
-                  {busy ? "Attendi…" : "Accetta l'invito"}
-                </button>
+                {isSolo && !solo && asked.length > 0 && (
+                  <div className="notice">
+                    <strong>Se accetti, {who} vedrà:</strong>
+                    <ul className="solo-sees">{coachSees(asked).map(x => <li key={x.module}>{x.text}</li>)}</ul>
+                    {keepsOwn(own, asked).length > 0 && <p style={{ margin: "0.75rem 0 0" }}>Continui a gestire tu: {keepsOwn(own, asked).map(m => MODULE_LABELS[m].toLowerCase()).join(" e ")}. Puoi interrompere quando vuoi.</p>}
+                  </div>
+                )}
+                {solo ? <SoloConsent busy={busy} onAccept={accept} label="Entra nell'app" /> : (
+                  <button className="btn lg block" type="button" onClick={() => accept()} disabled={busy}>
+                    {busy ? "Attendi…" : "Accetta l'invito"}
+                  </button>
+                )}
                 <button className="btn ghost block" type="button" onClick={signOut}>
                   Esci e usa un altro account
                 </button>
@@ -151,7 +175,7 @@ export default function InvitePage() {
                   onClick={() => { setMode("login"); setError(""); }}>
                   Ho già un account
                 </button>
-                <p className="muted auth-foot">Usi già l'app con un altro indirizzo? Non crearne uno nuovo: chiedi al tuo coach il link di attivazione, così ritrovi i tuoi dati.</p>
+                <p className="muted auth-foot">Usi già l'app con un altro indirizzo? Non crearne uno nuovo: chiedi {solo ? "a chi ti ha invitato" : "al tuo coach"} il link di attivazione, così ritrovi i tuoi dati.</p>
               </form>
             )}
 

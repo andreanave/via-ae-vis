@@ -5,6 +5,7 @@ import { aiReadReason, readWithAi } from "../../lib/aiRead.js";
 import { exerciseSummary } from "../../lib/programEdit.js";
 import { redactProgramText, toSessions } from "../../lib/programImport.js";
 import { emptyExercise } from "./trainingApi.js";
+import { isSolo } from "../../lib/soloState.js";
 
 // «Compila da foto o testo» (Nave 21/12): il coach porta nell'app una scheda che ha già, da foto, PDF o testo incollato.
 // L'IA trascrive, il coach controlla l'anteprima e la usa come bozza nuova: la scheda aperta non si tocca.
@@ -60,7 +61,7 @@ export default function ProgramImportSheet({ open, onClose, catalog, athleteName
           <div className="ios-group">
             <button type="button" className="ios-row" disabled={busy} onClick={() => photos.current?.click()}>
               <ImageIcon size={18} strokeWidth={2} aria-hidden="true" />
-              <span className="ios-label">Da foto o screenshot<small>Fino a 4 immagini. Copri nome e dati personali dell'atleta.</small></span>
+              <span className="ios-label">Da foto o screenshot<small>Fino a 4 immagini. Copri nome e dati personali{isSolo() ? "" : " dell'atleta"}.</small></span>
               <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
             </button>
             <button type="button" className="ios-row" disabled={busy} onClick={() => pdf.current?.click()}>
@@ -69,7 +70,7 @@ export default function ProgramImportSheet({ open, onClose, catalog, athleteName
               <ChevronRight size={18} strokeWidth={2} className="ios-chevron" aria-hidden="true" />
             </button>
           </div>
-          <p className="ios-foot" role="status">{busy ? "Per una scheda di 4 o 5 sedute può volerci un minuto o due." : "Diventa una bozza nuova: la scheda che l'atleta usa adesso non cambia."}</p>
+          <p className="ios-foot" role="status">{busy ? "Per una scheda di 4 o 5 sedute può volerci un minuto o due." : "Diventa una bozza nuova: la scheda in uso adesso non cambia."}</p>
         </div>
       ) : (
         <div className="ios-form ai-import">

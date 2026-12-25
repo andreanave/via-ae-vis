@@ -21,6 +21,8 @@ const STATUS = { draft: "Bozza", active: "Attivo", archived: "Archiviato" };
 
 // Piano alimentare nella scheda atleta: import del PDF Fiber, revisione, attivazione e storico delle versioni.
 export default function NutritionPanel({ athleteId, actorId, readOnly }) {
+  // L'atleta autonomo gestisce qui la propria dieta: niente suggerimenti e note pensati per lo staff.
+  const self = athleteId === actorId;
   const [plans, setPlans] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -134,7 +136,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
             Settimana: {["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"].map((d, i) => `${d} ${plan.weekPattern[i]}`).join(" · ")}
           </p>
         )}
-        <PlanSuggestions content={plan} diet={diet} planKey={`bozza:${draft.file?.name || ""}`} />
+        {!self && <PlanSuggestions content={plan} diet={diet} planKey={`bozza:${draft.file?.name || ""}`} />}
         <PlanView content={plan} />
         {error && <p className="notice error" role="alert">{error}</p>}
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -151,24 +153,24 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
   return (
     <div className="np-layout">
       <div className="stack np-side">
-      <FruitRequests athleteId={athleteId} actorId={actorId} readOnly={readOnly} />
+      {!self && <FruitRequests athleteId={athleteId} actorId={actorId} readOnly={readOnly} />}
       <DietNotes athleteId={athleteId} actorId={actorId} readOnly={readOnly} onChange={setDiet} />
       {activeNow && <SupplementsEditor supplements={activeNow.content?.supplements || []} readOnly={readOnly || busy} onSave={saveSupplements} />}
-      <MealDiary athleteId={athleteId} />
+      {!self && <MealDiary athleteId={athleteId} />}
       </div>
       <div className="stack np-main">
       {!readOnly && (
         <div>
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={onFile} />
           <button type="button" className="btn secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
-            <FileUp strokeWidth={1.5} aria-hidden="true" />{busy ? "Lettura…" : "Importa PDF Fiber"}
+            <FileUp strokeWidth={1.5} aria-hidden="true" />{busy ? "Lettura…" : self ? "Carica il PDF della dieta" : "Importa PDF Fiber"}
           </button>
-          <SoonAiButton icon={FileUp}>Piani in PDF non Fiber</SoonAiButton>
+          {!self && <SoonAiButton icon={FileUp}>Piani in PDF non Fiber</SoonAiButton>}
         </div>
       )}
       {error && <p className="notice error" role="alert">{error}</p>}
       {plans === null ? <p className="muted">Caricamento…</p> : plans.length === 0 ? (
-        <p className="muted">Nessun piano alimentare. Importa il PDF esportato da Fiber.</p>
+        <p className="muted">{self ? "Non hai ancora un piano. Carica il PDF che ti ha dato il nutrizionista: per ora si leggono i piani fatti con Fiber. L'app non crea diete." : "Nessun piano alimentare. Importa il PDF esportato da Fiber."}</p>
       ) : (
         <>
           <ul className="plan-cards">
@@ -180,16 +182,16 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
                 </button>
                 <div className="plan-card-actions">
                   {p.source_path && <button type="button" className="btn ghost sm" onClick={() => openPdf(p.source_path)}>PDF</button>}
-                  {!readOnly && prefs.planChangesDiet && p.status === "active" && (
+                  {!readOnly && !self && prefs.planChangesDiet && p.status === "active" && (
                     <button type="button" className="btn ghost sm" onClick={() => setNoteFor(p.id)}>
                       <MessageSquareText size={16} strokeWidth={1.5} aria-hidden="true" />Nota sul cambio
                     </button>
                   )}
                   {!readOnly && p.status === "draft" && (
-                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlanKeepingAge(p, activeNow)).then(ok => ok && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
+                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlanKeepingAge(p, activeNow)).then(ok => ok && !self && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
                   )}
                   {/* Bozze e piani archiviati si eliminano (Nave 13/12), con conferma al secondo tocco. */}
-                  {!readOnly && p.status !== "active" && (confirmDel === p.id ? (
+                  {!readOnly && p.status !== "active" && (!self || p.created_by === actorId) && (confirmDel === p.id ? (
                     <>
                       <button type="button" className="btn sm danger" disabled={busy} onClick={() => run(() => deleteDraft(p, plans)).then(() => setConfirmDel(null))}>Elimina davvero</button>
                       <button type="button" className="btn ghost sm" onClick={() => setConfirmDel(null)}>Annulla</button>
@@ -210,12 +212,12 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
       )}
       {open && (
         <>
-          <PlanSuggestions key={`s-${open.id}`} content={open.content} diet={diet} planKey={open.id} />
+          {!self && <PlanSuggestions key={`s-${open.id}`} content={open.content} diet={diet} planKey={open.id} />}
           {!readOnly && open.status === "active" && (
             <div className={`notice quick-edit${pending?.planId === open.id ? " has-changes" : ""}`} role="status">
               {pending?.planId === open.id ? (
                 <>
-                  <strong>Modifiche pronte</strong> L'atleta le vede quando le attivi; la versione di adesso resta nell'archivio.
+                  <strong>Modifiche pronte</strong> {self ? "Valgono da quando le attivi" : "L'atleta le vede quando le attivi"}; la versione di adesso resta nell'archivio.
                   <div className="quick-edit-actions">
                     <button type="button" className="btn" disabled={busy} onClick={() => applyQuick(open, pending.content, "Dieta ritoccata")}>Attiva da oggi</button>
                     <button type="button" className="btn ghost" disabled={busy} onClick={() => setPending(null)}>Annulla</button>

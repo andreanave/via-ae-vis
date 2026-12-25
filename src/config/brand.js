@@ -12,3 +12,7 @@ export const BRAND = {
   // Provvisorio, ricavato dal JPG del logo; sostituire con la versione vettoriale quando arriva.
   logo: { onLight: "brand/logo-scuro.png", onDark: "brand/logo-chiaro.png", alt: "Vis Æ Vis, Ruggero Fattore Studio" },
 };
+
+// Chi usa l'app senza coach né studio non vede il marchio di uno studio: nome neutro e provvisorio, in attesa di
+// quello che sceglierà Nave per l'app. Stessa forma di my_brand(), così vale ovunque si mostra il marchio.
+export const NEUTRAL_BRAND = { brand_name: "Il mio percorso" };

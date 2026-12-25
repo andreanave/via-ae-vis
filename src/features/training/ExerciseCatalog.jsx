@@ -19,6 +19,7 @@ import DataTable from "../../ui/desk/DataTable.jsx";
 import { useDesk } from "../../ui/desk/useDesk.js";
 import { confirmLeave, useUnsavedGuard } from "../../lib/unsavedGuard.jsx";
 import { AREAS, EQUIPMENT, NO_GROUP, areaOf, duplicatePairs, equipmentOf, filterExercises, guessEquipment, sections, similarExercises, sortExercises } from "../../lib/exerciseCatalog.js";
+import { isSolo } from "../../lib/soloState.js";
 
 const blank = { name: "", instructions: "", video_url: "", bodyweight: false, muscle_group: "", equipment: "", needs: null };
 const SORTS = [["gruppo", "Per gruppo"], ["nome", "A-Z"], ["recenti", "Recenti"]];
@@ -301,7 +302,8 @@ export default function ExerciseCatalog() {
   return (
     <section className="hf-page hf-flow editor ex-catalog">
       <Band eyebrow={list ? `${list.length} esercizi` : "Libreria"} title="Catalogo esercizi"
-        sub="Gli esercizi che crei qui si scelgono velocemente quando scrivi una scheda. Gli atleti che segui vedono istruzioni e video."
+        back={isSolo() ? { to: "/allenamento/scheda", label: "La mia scheda" } : undefined}
+        sub={`Gli esercizi che crei qui si scelgono velocemente quando scrivi una scheda.${isSolo() ? "" : " Gli atleti che segui vedono istruzioni e video."}`}
         actions={!readOnly && <button className="btn sm on-band primary" type="button" onClick={() => open(null)}><Plus size={16} strokeWidth={2} aria-hidden="true" />{table ? "Nuovo esercizio" : "Nuovo"}</button>} />
 
       <SplitView className="ex-split" open={Boolean(editing)} onClose={close} width={460} wide title={editing === "new" ? "Nuovo esercizio" : "Modifica esercizio"}
@@ -315,9 +317,9 @@ export default function ExerciseCatalog() {
         {/* Nave 13/12: «troppe cose che si aprono e si spostano». Palestra e zona del corpo sono menu come gli altri
             filtri, sulla stessa riga; sotto compare solo quello che serve per la palestra scelta. */}
         <div className="ex-toolbar wrap">
-          <FilterMenu label="Palestra" icon={Building2} anyLabel="Nessuna palestra" value={gymId || ""}
+          {!isSolo() && <FilterMenu label="Palestra" icon={Building2} anyLabel="Nessuna palestra" value={gymId || ""}
             onChange={v => (v === "__gestisci" ? setGymSheet(true) : pickGym(v))}
-            options={[...gyms.map(g => ({ value: g.id, label: g.name })), ...(!readOnly ? ["-", { value: "__gestisci", label: gyms.length ? "Gestisci le palestre…" : "Aggiungi una palestra…" }] : [])]} />
+            options={[...gyms.map(g => ({ value: g.id, label: g.name })), ...(!readOnly ? ["-", { value: "__gestisci", label: gyms.length ? "Gestisci le palestre…" : "Aggiungi una palestra…" }] : [])]} />}
           <FilterMenu label="Zona" icon={PersonStanding} anyLabel={`Tutto il corpo · ${all.length}`} value={group ? `g:${group}` : area ? `a:${area}` : ""}
             onChange={v => { if (!v) { setArea(""); setGroup(""); } else if (v.startsWith("a:")) { setArea(v.slice(2)); setGroup(""); } else { const g = v.slice(2); setArea(AREAS.find(x => x.groups.includes(g))?.name || ""); setGroup(g); } }}
             options={[...AREAS.map(x => ({ label: `${x.name} · ${countIn(x.name)}`, children: [{ value: `a:${x.name}`, label: `Tutto ${x.name.toLowerCase()}`, count: countIn(x.name) }, ...x.groups.map(g => ({ value: `g:${g}`, label: g }))] })),

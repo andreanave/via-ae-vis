@@ -8,6 +8,7 @@ import { BRISTOL_NONE, FIELD_BY_KEY, MOMENT_LABELS, bristolList, formatClock, no
 import { formatQty } from "./fiber/planDay.js";
 import { answerText, questionsOf } from "./intake.js";
 import { MODULE_LABELS } from "./format.js";
+import { isAlone } from "./soloState.js";
 
 // Fogli che si possono scegliere. full: solo nella copia completa dei dati personali.
 export const EXPORT_SECTIONS = [
@@ -15,11 +16,11 @@ export const EXPORT_SECTIONS = [
   { key: "serie", label: "Serie", hint: "Ogni serie: esercizio, carico e ripetizioni" },
   { key: "schede", label: "Schede di allenamento", hint: "Sedute ed esercizi con serie, ripetizioni e recuperi" },
   { key: "giornalieri", label: "Check-in di mattina e sera", hint: "Sonno, peso, passi, fame e le altre voci" },
-  { key: "settimanali", label: "Check-in settimanali", hint: "I valori della settimana inviati al coach" },
+  { key: "settimanali", label: "Check-in settimanali", hint: "I valori di ogni settimana chiusa" },
   { key: "pasti", label: "Pasti e integratori segnati", hint: "Fatto o saltato, alternative scelte, note" },
   { key: "piani", label: "Piani alimentari", hint: "Pasti, alimenti e quantità di ogni piano" },
   { key: "salute", label: "Dati dalle app salute", hint: "Passi, sonno, peso e battito arrivati dal telefono" },
-  { key: "profilo", label: "Profilo e coach", full: true },
+  { key: "profilo", label: "Profilo e chi ti segue", full: true },
   { key: "anamnesi", label: "Scheda anamnestica", full: true },
   { key: "messaggi", label: "Messaggi della chat", full: true },
   { key: "commenti", label: "Commenti ai check-in", full: true },
@@ -415,11 +416,11 @@ export function readmeSheet({ title, who, period, sheets, gdpr = false, when = n
   ];
   if (gdpr) {
     lines.push([""], ["I tuoi dati"],
-      ["Cosa sono", "Tutti i dati che hai inserito nell'app o che il tuo coach ha scritto per te: sedute, check-in, piani, chat, anamnesi."],
-      ["Chi li vede", "Solo tu e i coach che ti seguono, ciascuno per le sezioni attivate. Non li vendiamo e non li mandiamo ad altri servizi."],
+      ["Cosa sono", "Tutti i dati che hai inserito nell'app o che un coach ha scritto per te: sedute, check-in, piani, chat, anamnesi."],
+      ["Chi li vede", `${isAlone() ? "Solo tu" : "Solo tu e i coach che ti seguono, ciascuno per le sezioni attivate"}. Non li vendiamo e non li mandiamo ad altri servizi.`],
       ["Dove stanno", "In un database in Europa (Francoforte), con accesso protetto riga per riga."],
       ["Copia completa", "Lo stesso contenuto, in formato leggibile da altri programmi, è nel file .json che puoi scaricare dalla stessa schermata."],
-      ["Correggere o cancellare", "Puoi correggere quasi tutto dall'app. Per cancellare l'account scrivi al tuo coach in chat."]);
+      ["Correggere o cancellare", `Puoi correggere quasi tutto dall'app. ${isAlone() ? "Per cancellare l'account usa «Elimina il mio account» nelle impostazioni" : "Per cancellare l'account scrivi al tuo coach in chat"}.`]);
   }
   return { name: "Leggimi", plain: true, columns: [{ header: "", width: 26 }, { header: "", type: "long", width: 90 }], rows: lines.map(l => [l[0], l[1] ?? ""]) };
 }

@@ -5,6 +5,7 @@ import { prepStatus } from "../../lib/kitchen/mealPrep.js";
 import { useKitchen } from "./useKitchen.js";
 import Band from "../../ui/Band.jsx";
 import KitchenTabs, { KITCHEN_BACK, KITCHEN_TITLE } from "./KitchenTabs.jsx";
+import { ownsModule } from "../../lib/soloState.js";
 
 // "Spesa e meal prep" (Nave 8/12), sezione Meal prep: il meal prep in corso o uno nuovo, la scheda dedicata
 // del crudo e cotto. "Stasera per domani" è passato nella Home, tra le cose da fare della sera (Nave 11/12). La spesa è l'altra sezione; le ricette hanno la loro voce.
@@ -34,7 +35,7 @@ export default function KitchenHome() {
           </Link>
         ))}
       </div>
-      {!k.content && <p className="muted">Quando il coach attiva il tuo piano alimentare, qui trovi anche il meal prep e la lista della spesa.</p>}
+      {!k.content && <p className="muted">{ownsModule("nutrition") ? "Quando carichi e attivi il tuo piano alimentare" : "Quando il coach attiva il tuo piano alimentare"}, qui trovi anche il meal prep e la lista della spesa.</p>}
     </section>
   );
 }

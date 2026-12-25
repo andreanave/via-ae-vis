@@ -4,6 +4,7 @@ import { callName } from "../../lib/format.js";
 import TodayHome from "../athlete/TodayHome.jsx";
 import AthleteSetup from "./AthleteSetup.jsx";
 import { loadOpenSetups, loadSetup } from "./setupApi.js";
+import { isSolo } from "../../lib/soloState.js";
 
 // Home dell'atleta: finché un coach non ha chiuso l'avvio mostra la schermata di primo avvio, poi quella di sempre.
 export default function AthleteHome() {
@@ -12,6 +13,8 @@ export default function AthleteHome() {
 
   useEffect(() => {
     let active = true;
+    // Chi usava già l'app da solo non riparte da capo: resta sulla sua giornata, la scheda per il coach è nel riquadro in cima.
+    if (isSolo()) { setState(null); return undefined; }
     (async () => {
       const links = await loadOpenSetups(actor.id);
       if (!links.length) return null;

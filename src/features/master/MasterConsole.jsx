@@ -97,6 +97,7 @@ export default function MasterConsole() {
 const InviteButtons = ({ onInvite }) => (
   <>
     <button type="button" className="btn sm on-band" onClick={() => onInvite("coach")}><UserPlus size={18} strokeWidth={1.5} aria-hidden="true" />Invita un coach</button>
+    <button type="button" className="btn sm on-band" onClick={() => onInvite("autonomo")}><UserPlus size={18} strokeWidth={1.5} aria-hidden="true" />Atleta autonomo</button>
     <button type="button" className="btn sm on-band primary" onClick={() => onInvite("atleta")}><UserPlus size={18} strokeWidth={1.5} aria-hidden="true" />Invita un atleta</button>
   </>
 );

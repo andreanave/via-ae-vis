@@ -9,6 +9,7 @@ import { MACRO_LABEL } from "../../lib/substitution.js";
 import { namesToCheck, whereToUse } from "../../lib/whereToUse.js";
 import { usePractice } from "../../lib/practice.js";
 import { loadActivePlanCached } from "./nutritionApi.js";
+import { ownsModule } from "../../lib/soloState.js";
 
 const daysText = days => (days.length > 1 ? `giorni ${days.join(" e ")}` : `giorno ${days[0]}`);
 const signed = v => `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))}`;
@@ -50,7 +51,7 @@ export default function FoodUse({ foodId }) {
   };
 
   if (rows === undefined) return <p className="muted food-use-wait">Guardo dove puoi usarlo nel tuo piano…</p>;
-  if (!plan) return <p className="muted">Quando il coach attiva il tuo piano alimentare, qui vedi in quali pasti puoi usarlo.</p>;
+  if (!plan) return <p className="muted">{ownsModule("nutrition") ? "Quando carichi e attivi il tuo piano alimentare" : "Quando il coach attiva il tuo piano alimentare"}, qui vedi in quali pasti puoi usarlo.</p>;
   if (!food?.current) return null;
   return (
     <section className="food-use" aria-labelledby="food-use-title">

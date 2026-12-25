@@ -25,7 +25,9 @@ import NextAppointment from "../report/NextAppointment.jsx";
 import { AiConsentCard } from "./AiConsent.jsx";
 import YearBanner from "../recap/YearBanner.jsx";
 import CoachPinned from "./CoachPinned.jsx";
+import SoloStart from "../solo/SoloStart.jsx";
 import { MissedYesterday } from "../training/PastWorkoutSheet.jsx";
+import { isAlone } from "../../lib/soloState.js";
 
 const greeting = () => { const h = new Date().getHours(); return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; };
 const fmtKcal = v => Math.round(Number(v) || 0).toLocaleString("it-IT", { useGrouping: "always" });
@@ -127,7 +129,7 @@ export default function TodayHome() {
     morning?.enabled && { key: "m", done: morning.done, title: "Mattino", detail: morning.done ? morningSummary : `${a.config?.short ? "Peso" : "Peso, sonno"} · ${morning.answered}/${morning.total}`, to: morning.done ? "/report" : "/report?flusso=mattino" },
     evening?.enabled && { key: "e", done: evening.done, title: "Fine giornata", detail: evening.done ? "Fatto" : `${a.config?.short ? "Fame, aderenza" : "Passi, stress, stanchezza, fame"} · ${evening.answered}/${evening.total}`, to: evening.done ? "/report" : "/report?flusso=sera" },
     weekly?.enabled && { key: "w", done: weekly.done, title: "Check settimanale",
-      detail: weekly.done ? "Inviato al coach" : `${weekly.late ? `Settimana fino a ${weekdayName(weekly.end)} · ` : ""}${weekly.draft ? "bozza iniziata, da inviare" : "le medie sono pronte: controlla e invia"}`.replace(/^./, c => c.toUpperCase()),
+      detail: weekly.done ? (isAlone() ? "Completato" : "Inviato al coach") : `${weekly.late ? `Settimana fino a ${weekdayName(weekly.end)} · ` : ""}${weekly.draft ? (isAlone() ? "iniziata, da chiudere" : "bozza iniziata, da inviare") : (isAlone() ? "le medie sono pronte: controlla e chiudi la settimana" : "le medie sono pronte: controlla e invia")}`.replace(/^./, c => c.toUpperCase()),
       to: weekly.end ? `/settimanale?settimana=${weekly.end}` : "/settimanale" },
   ].filter(Boolean);
   // Integratori di oggi tra le cose da fare (Nave 19/12), con la spunta subito visibile anche prima del salvataggio.
@@ -236,9 +238,10 @@ export default function TodayHome() {
         </section>
 
         {!readOnly && <YearBanner athleteId={actor.id} />}
-        <CoachPinned athleteId={actor.id} />
+        <SoloStart plan={a.plan} program={program} loading={a.loading || a.training?.loading} />
+        {!isAlone() && <CoachPinned athleteId={actor.id} />}
         {!readOnly && !a.training?.loading && <MissedYesterday athleteId={actor.id} training={a.training} />}
-        <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />
+        {!isAlone() && <NextAppointment athleteId={actor.id} hero readOnly={readOnly} />}
 
         {(todoTotal > 0 || videos.list.length > 0) && (
           <section className="hf-card today-todo" aria-labelledby="td-todo">
@@ -332,7 +335,7 @@ export default function TodayHome() {
           </ul>
         </nav>
         <Link to="/chiedi" className="ask-entry"><Sparkles size={18} strokeWidth={1.75} aria-hidden="true" /><span>{a.training?.program ? "Chiedi di dieta, allenamento, dati…" : "Chiedi di dieta, peso, dati…"}</span></Link>
-        <AiConsentCard />
+        {!isAlone() && <AiConsentCard />}
       </div>
 
       <TodayTimesSheet open={moving} onClose={() => setMoving(false)} athleteId={actor.id} times={a.times || {}}

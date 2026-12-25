@@ -1,3 +1,4 @@
+import { isAlone } from "./soloState.js";
 // Novità dell'app a ogni aggiornamento (Nave 24/12: «come fanno gli app store»). Un file per aggiornamento in src/novita/:
 // come si scrivono è in src/novita/LEGGIMI.md. Qui si decide cosa mostrare e a chi.
 const files = import.meta.glob("../novita/*.js", { eager: true, import: "default" });
@@ -18,7 +19,8 @@ export function newsFrom(today) {
 }
 
 const itemsFor = (release, audience, modules) =>
-  release.items.filter(i => i.for.includes(audience) && (audience !== "atleta" || !i.module || !modules || modules.has(i.module)));
+  release.items.filter(i => i.for.includes(audience) && (audience !== "atleta" || !i.module || !modules || modules.has(i.module))
+    && !(isAlone() && /coach|chat/i.test(`${i.title} ${i.text}`))); // chi non ha un coach non legge novità su chat e coach
 
 // Aggiornamenti con almeno una voce per questa persona, dal più recente.
 export const releasesFor = (audience, modules, releases = RELEASES) =>

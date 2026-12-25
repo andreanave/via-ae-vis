@@ -17,6 +17,7 @@ import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { REPORT_SPANS, reportSpan } from "../coach/CoachViewSettings.jsx";
 import "../../styles/comunicati-1112.css";
 import "../../styles/note-report-2112.css";
+import { isAlone } from "../../lib/soloState.js";
 
 
 // Resoconto per il professionista: settimana corrente (anche se non ancora confermata) e confronto
@@ -141,7 +142,7 @@ export default function CheckinSummary({ athleteId, refreshKey, professionalId, 
     ...fieldOrder.filter(k => FIELD_BY_KEY[k].type === "text" && weekEnds.some(end => writtenCount(end, k) > 0)),
     ...(weekEnds.some(end => writtenCount(end, "") > 0) ? [""] : []),
   ];
-  const writtenLabel = key => (key === "" ? "Note per il coach" : FIELD_BY_KEY[key].label);
+  const writtenLabel = key => (key === "" ? (isAlone() ? "Note della settimana" : "Note per il coach") : FIELD_BY_KEY[key].label);
   const replyItems = [
     ...numericKeys.map(key => {
       const f = FIELD_BY_KEY[key];

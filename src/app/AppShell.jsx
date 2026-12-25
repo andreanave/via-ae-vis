@@ -42,6 +42,7 @@ import { usePushUpkeep } from "../features/notifications/usePushUpkeep.js";
 import { useAthleteModules } from "../lib/useAthleteModules.js";
 import { Snowfall } from "../ui/Winter.jsx";
 import { UnsavedGuardHost } from "../lib/unsavedGuard.jsx";
+import { isAlone } from "../lib/soloState.js";
 
 // Le cinque schede (la Dashboard aggiunta il 6/12 su richiesta di Nave) vengono dallo stesso elenco del menu
 // (ATHLETE_SECTIONS), così barra, menu e pressione lunga non possono divergere (revisione ChatGPT 12/12).
@@ -106,7 +107,7 @@ export default function AppShell() {
   // In palestra e nei check-in lo schermo resta tutto all'attività: niente barra in basso.
   const focused = ["/allenamento/seduta/", "/settimanale"].some(p => pathname.startsWith(p));
   const showTabs = !isProfessional && !focused;
-  const tabs = TABS.filter(t => !t.module || !modules || modules.has(t.module));
+  const tabs = TABS.filter(t => (!t.module || !modules || modules.has(t.module)) && !(isAlone() && t.to === "/messaggi"));
   // Pallino sulla scheda Nutrizione quando c'è un integratore da prendere.
   const suppsDue = useSupplementDue(actor.id, !isProfessional && !actor.assisting, pathname);
 
@@ -299,12 +300,12 @@ export default function AppShell() {
       {/* Novità dal coach all'apertura (Nave 11/12): solo per l'atleta, mai durante la seduta né in assistenza. */}
       <UnsavedGuardHost />
       <Snowfall ready={!focused} />
-      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused && guideDone}
+      {!isProfessional && <WhatsNew athleteId={actor.id} enabled={!actor.assisting && !focused && guideDone && !isAlone()}
         onSettled={opened => { setCoachNewsDone(true); if (opened) setWindowShown(true); }} />}
       {!actor.assisting && <NotificationBanner userId={actor.id} enabled={!focused} />}
       <WelcomeGuide actor={actor} athlete={!isProfessional} modules={modules} onSettled={opened => { setGuideDone(true); if (opened) setWindowShown(true); }} ready={onRoot} />
       <AppNews key={actor.id} actor={actor} modules={isProfessional ? null : modules} joined={profile?.created_at}
-        ready={onRoot && !actor.assisting && guideDone && !windowShown && (isProfessional || coachNewsDone)} />
+        ready={onRoot && !actor.assisting && guideDone && !windowShown && (isProfessional || isAlone() || coachNewsDone)} />
       <main ref={mainRef} className={`content${showTabs || proTabs.length ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}

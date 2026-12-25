@@ -98,6 +98,9 @@ export const createStudio = (name, created_by) => supabase.from("studios").inser
 export const deleteStudio = id => supabase.from("studios").delete().eq("id", id).then(must);
 
 // Restituisce il codice del link: se c'era già un invito aperto uguale è lo stesso, rinnovato.
+// Atleta senza coach né studio: non ci sono moduli né coach da scegliere.
+export const createSoloInvite = ({ email, name }) => supabase.rpc("master_invite_solo", { p_email: email, p_name: name }).then(must);
+export const setSoloOpen = open => supabase.from("solo_config").update({ open, updated_at: new Date().toISOString() }).eq("id", true).select("open").single().then(must);
 export const createInvite = ({ kind, email, name, coach = null, modules = ["training", "checkin"], studio = null, demo = false, owner = false }) =>
   supabase.rpc("master_invite", { p_kind: kind, p_email: email, p_name: name, p_coach: coach, p_modules: modules, p_studio: studio, p_demo: demo, p_owner: owner }).then(must);
 export const suspendPerson = (target, suspend, reason = "") => supabase.rpc("master_suspend", { target, suspend, reason }).then(must);

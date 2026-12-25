@@ -7,7 +7,7 @@ import { parseFiberPlan, splitPairedGroups } from "../../lib/fiber/parseFiber.js
 import { tidyPlan } from "../../lib/fiber/tidyPlan.js";
 
 const BUCKET = "nutrition-pdfs";
-const COLUMNS = "id, athlete_id, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
+const COLUMNS = "id, athlete_id, created_by, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
 
 // Legge il PDF nel browser: il file non lascia il dispositivo finché il coach non salva.
 export const readFiberPdf = async file => {

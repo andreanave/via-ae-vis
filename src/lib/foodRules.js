@@ -6,6 +6,7 @@
 // Qui non ci sono alimenti "cablati" di una dieta particolare: solo ruoli, registri e tolleranze.
 
 import { excludedWord, practice } from "./practice.js";
+import { isAlone } from "./soloState.js";
 
 const num = v => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const kcalOf = p => 4 * (num(p?.carbs_g) ?? 0) + 4 * (num(p?.protein_g) ?? 0) + 9 * (num(p?.fat_g) ?? 0);
@@ -176,7 +177,7 @@ export const drinkSwapOk = (candidateName, originalName, liquid = false) =>
 export function judgeSwap({ original, grams, replacement, newGrams, anchor, ctx = {} }) {
   const role = ctx.role || "carbs";
   if (excludedWord(ctx.candidateName)) {
-    return { ok: false, level: "off", reason: "Il tuo coach non lo prevede.", deltas: {} };
+    return { ok: false, level: "off", reason: isAlone() ? "Non è adatto a questo pasto." : "Il tuo coach non lo prevede.", deltas: {} };
   }
   if (!coversRole(replacement, role, original)) {
     return { ok: false, level: "off", reason: `Non copre le ${ROLE_LABEL[role] || role} di questo gruppo.`, deltas: {} };

@@ -9,6 +9,7 @@ import { clearDay, clearShift, saveOverrides } from "../../lib/dayOverrides.js";
 import { postToCoach } from "../../lib/coachPost.js";
 import { newId } from "../../lib/trainingOutbox.js";
 import { deleteWorkout } from "./trainingApi.js";
+import { isAlone } from "../../lib/soloState.js";
 
 const longDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -128,12 +129,12 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
         {(isTraining || isRest) && (<>
           {needsNote || noteOpen || note ? (
             <label className="field day-sheet-note-field">
-              <span>{needsNote ? "Cosa è successo" : "Nota per il coach"}{!needsNote && <small className="muted"> · facoltativa</small>}</span>
+              <span>{needsNote ? "Cosa è successo" : isAlone() ? "Nota" : "Nota per il coach"}{!needsNote && <small className="muted"> · facoltativa</small>}</span>
               <textarea rows={2} required={needsNote} value={note} autoFocus={noteOpen && !needsNote} onChange={e => setNote(e.target.value)}
                 placeholder={needsNote ? "Es. febbre, palestra chiusa, turno di lavoro" : "Es. sabato lavoro"} />
             </label>
           ) : (
-            <button type="button" className="btn link sm day-sheet-addnote" onClick={() => setNoteOpen(true)}>+ Nota per il coach</button>
+            <button type="button" className="btn link sm day-sheet-addnote" onClick={() => setNoteOpen(true)}>{isAlone() ? "+ Nota" : "+ Nota per il coach"}</button>
           )}
           {state === "error" && <p className="error" role="alert" style={{ margin: 0 }}>Non sono riuscito a salvare: controlla la connessione e riprova.</p>}
           <div className="sheet-cta">
@@ -141,7 +142,7 @@ export default function DaySheet({ entry, onClose, initialMode = null, athleteId
               {state === "saving" ? "Salvo…" : mode === "skip" ? "Segna come saltata" : mode === "move" ? (target ? `Sposta a ${dayLabel(target)}` : "Scegli il giorno")
                 : target === "extra" ? "Aggiungi la seduta" : target ? `Mi alleno ${day === today ? "oggi" : dayLabel(day)}` : "Scegli il giorno"}
             </button>
-            <small className="muted day-sheet-foot">{mode === "skip" ? "Resta nel registro come saltata e la nota arriva al coach." : "Il coach lo vede in chat. Puoi sempre tornare indietro."}</small>
+            <small className="muted day-sheet-foot">{isAlone() ? (mode === "skip" ? "Resta nel registro come saltata, con la nota." : "Puoi sempre tornare indietro.") : mode === "skip" ? "Resta nel registro come saltata e la nota arriva al coach." : "Il coach lo vede in chat. Puoi sempre tornare indietro."}</small>
           </div>
         </>)}
 

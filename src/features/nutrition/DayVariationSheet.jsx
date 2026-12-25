@@ -8,6 +8,7 @@ import { aheadChoices, effectiveMeal, isoOf, mealSummary, mealsAt, mealTime, sam
 import { stepGrams } from "../../lib/substitution.js";
 import { DAY_KEY, DAY_NAME, dayDelta, dayNote, daySummary, foodChange, halfOf, kcalOf, kcalText, lacksValues, mealFoods, ownNote, replacedMeal, signedKcal, withChanges, withinMeal } from "../../lib/dayVariations.js";
 import { deleteMealLog, saveMealLog } from "./mealLogApi.js";
+import { isAlone } from "../../lib/soloState.js";
 
 const id = (meal, food) => `${meal.key}|${food.key}`;
 
@@ -164,7 +165,7 @@ function Body({ athleteId, plan, meals, logs, times, fruitTable = null, focus = 
         );
       })}
       <label className="day-var-note">
-        <span>Nota per il coach</span>
+        <span>{isAlone() ? "Nota" : "Nota per il coach"}</span>
         <textarea className="input ios-area" rows={2} maxLength={300} value={note} onChange={e => setNote(e.target.value)}
           placeholder="Es. stasera cena della vigilia, alleggerisco il pranzo" />
       </label>

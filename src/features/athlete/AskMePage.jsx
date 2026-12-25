@@ -22,6 +22,7 @@ import AskChat, { DataTable } from "../ask/AskChat.jsx";
 import { loadMealLogs } from "../nutrition/mealLogApi.js";
 import { loadOverrides } from "../training/trainingApi.js";
 import { useAthleteDay } from "./useAthleteDay.js";
+import { isAlone } from "../../lib/soloState.js";
 
 const EXAMPLES = [
   { q: "Cosa mangio a cena?", module: "nutrition" },
@@ -171,7 +172,7 @@ export default function AskMePage() {
         if (result.empty) return { how, text: "Non ci sono dati registrati per questa richiesta." };
         return result.time ? { how, result } : { how, rows: ownRows(q, result), links: [{ to: "/andamento", label: "Andamento" }] };
       }
-      default: return { text: "Su questo decide il tuo coach. Se vuoi gli preparo la domanda in chat: la rileggi e la invii tu.", coach: true };
+      default: return isAlone() ? { text: "Qui rispondo sul tuo piano, sugli alimenti, sugli allenamenti e sui tuoi dati. Per un consiglio su salute, dieta o allenamento serve un professionista." } : { text: "Su questo decide il tuo coach. Se vuoi gli preparo la domanda in chat: la rileggi e la invii tu.", coach: true };
     }
   };
 
@@ -190,7 +191,7 @@ export default function AskMePage() {
       examples={examples} hint="L'IA riceve solo la domanda che scrivi. La risposta la prepara l'app con il tuo piano e i tuoi dati, che non escono da qui."
       offText="Le domande non sono attive per il tuo account." ready={!loading} reply={reply}
       placeholder="Cosa vuoi sapere?" next="Continua, ad esempio: e domani?">
-      {t => <Reply turn={t} onCoach={actor.assisting ? null : toCoach} />}
+      {t => <Reply turn={t} onCoach={actor.assisting || isAlone() ? null : toCoach} />}
     </AskChat>
   );
 }

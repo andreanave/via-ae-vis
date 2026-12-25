@@ -49,6 +49,11 @@ Telefono / PC ── GitHub Pages (file statici)
 - «Vedi come» del master è in sola lettura: `guardClient` in `src/lib/supabase.js` lascia passare solo le funzioni in `READ_RPCS`.
   Una nuova RPC di lettura va aggiunta lì.
 
+**Atleta autonomo**: `solo_athletes` (righe scritte solo dalle funzioni). `my_athletes(modulo)` e `is_professional_of(atleta, modulo)` comprendono sé stessi
+per i moduli non seguiti da un coach, quindi le regole di sempre valgono anche per lui; le regole restrittive `*_solo_*` proteggono schede e piani del coach.
+Nell'app: `SoloProvider` legge `solo_for`, e `isAlone()` / `ownsModule()` / `isSolo()` di `src/lib/soloState.js` valgono anche fuori da React.
+Una tabella nuova con `athlete_id` va chiusa al master con la regola `*_solo_private`, come le altre.
+
 ## Dati principali
 
 - **Check-in**: `daily_entries` (celle `{v, status, log}`), `weekly_checkins`, modelli in `checkin_settings`. Voci del coach con chiave `c_…`.

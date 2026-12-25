@@ -362,7 +362,8 @@ export function logText({ action, target_name: who = "", detail: d = {} }) {
     case "link": return `${n} collegato a ${d.coach || "un coach"}${d.modules ? ` (${mods(d.modules)})` : ""}`;
     case "unlink": return `Rapporto chiuso tra ${n} e ${d.coach || "un coach"}`;
     case "modules": return `Moduli di ${n} con ${d.coach || "il coach"}: ${mods(d.modules)}`;
-    case "invite": return `Invito ${d.kind === "professional" ? "da coach" : "da atleta"} per ${n}`;
+    case "invite": return `Invito ${d.kind === "professional" ? "da coach" : d.kind === "solo" ? "da atleta autonomo" : "da atleta"} per ${n}`;
+    case "self_delete": return "Un atleta autonomo ha eliminato il suo account";
     case "invite_renew": return `Invito rinnovato per ${n}`;
     case "invite_remove": return `Invito tolto a ${n}`;
     case "studio_new": return `Studio creato: ${n}`;

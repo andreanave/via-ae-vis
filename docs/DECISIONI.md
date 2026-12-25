@@ -123,6 +123,21 @@ registro (`src/lib/askMe.js`); consigli e pareri vanno al coach. La trascrizione
 Cosa può uscire dall'app è scritto nella regola 5 di CLAUDE.md. Ragionamento del modello spento,
 altrimenti consuma tutti i token della risposta. Prima di usarla con atleti veri: fornitore a pagamento e accordo sui dati.
 
+## Atleti autonomi, senza coach né studio (Nave 25/12)
+
+- Allenamento e dieta da subito. L'autonomo usa le stesse schermate e gli stessi dati, ma scrive scheda, dieta e domande del report solo per sé
+  (`/allenamento/scheda`, `/alimentazione/piano`, `/report/domande`). L'app non crea schede né diete.
+- Entra solo con un invito del master (Gestione › Inviti › «Atleta autonomo»). Per entrare: almeno 18 anni e consenso separato sui dati della salute.
+  Il testo sta in `src/lib/soloConsent.js` ed è **provvisorio**: prima di persone vere lo rivede un consulente privacy. Se cambia, cambia anche `NOTICE_VERSION`.
+- «Autonomo» non è un collegamento con sé stessi: è una riga in `solo_athletes`. Le aree che gestisce sono le sue meno quelle seguite da un coach,
+  calcolate ogni volta: quando un coach arriva o va via non c'è niente da spostare e lo storico resta dov'è.
+- Il master non legge i dati di un autonomo se la persona non lo permette (al massimo 30 giorni, dall'app 7).
+- La scheda di un coach che non segue più si usa ma non si modifica: se ne fa una copia.
+- Gli atleti già seguiti non vedono niente di nuovo finché `solo_config.open` è spento (interruttore in Gestione › Inviti).
+- L'IA parte spenta per ogni autonomo; se il master la accende valgono i limiti di `solo_config` (5 pasti, 10 domande, 3 schede al giorno, 100 in tutto).
+- Marchio neutro provvisorio «Il mio percorso» (`NEUTRAL_BRAND`): il nome vero lo sceglie Nave. Nome e icona dell'app installata restano quelli di `BRAND`.
+- «Elimina il mio account» c'è solo per chi è senza coach: prima i file, poi account e dati, senza ritorno.
+
 ## Traguardo e cosa manca
 
 Obiettivo approvato il 21/12/2026: App Store e Play Store a metà gennaio 2027 con circa 20 atleti veri.

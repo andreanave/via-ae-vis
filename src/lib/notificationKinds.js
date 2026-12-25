@@ -20,12 +20,12 @@ export const CATEGORY_ICONS = {
 
 // Cosa può scegliere ciascuno. module: la voce c'è solo se il coach ha attivato quella parte.
 export const ATHLETE_CATEGORIES = [
-  { key: "messaggi", label: "Messaggi", hint: "Chat e comunicati del coach" },
-  { key: "checkin", label: "Commenti ai check-in", hint: "Quando il coach ti risponde" },
+  { key: "messaggi", coach: true, label: "Messaggi", hint: "Chat e comunicati del coach" },
+  { key: "checkin", coach: true, label: "Commenti ai check-in", hint: "Quando il coach ti risponde" },
   { key: "integratori", label: "Integratori", hint: "All'ora in cui li prendi", module: "nutrition" },
-  { key: "piani", label: "Scheda nuova", hint: "Quando il coach la attiva", module: "training" },
-  { key: "appuntamenti", label: "Appuntamenti", hint: "Nuovi, spostati e promemoria" },
-  { key: "bacheca", label: "Bacheca", hint: "Post e commenti dello studio" },
+  { key: "piani", coach: true, label: "Scheda nuova", hint: "Quando il coach la attiva", module: "training" },
+  { key: "appuntamenti", coach: true, label: "Appuntamenti", hint: "Nuovi, spostati e promemoria" },
+  { key: "bacheca", coach: true, label: "Bacheca", hint: "Post e commenti dello studio" },
 ];
 export const COACH_CATEGORIES = [
   { key: "messaggi", label: "Messaggi", hint: "Le chat dei tuoi atleti" },

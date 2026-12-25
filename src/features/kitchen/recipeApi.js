@@ -1,5 +1,6 @@
 // Ricette inserite a mano (tabella recipes): coach e suoi atleti, con i badge di chi le ha caricate o suggerite.
 import { supabase } from "../../lib/supabase.js";
+import { ownsModule } from "../../lib/soloState.js";
 
 const COLS = "id, professional_id, author_id, author_name, suggested_by, suggested_name, shared, title, cat, minutes, tool, ingredients, steps, tags, source_url, created_at, updated_at, meals, proposed, collection_id";
 const check = ({ data, error }) => { if (error) throw error; return data; };
@@ -57,6 +58,7 @@ export async function recipeHome(actor) {
   const links = check(await supabase.from("care_links").select("modules, professional:profiles!care_links_professional_id_fkey(id, full_name, nickname)")
     .eq("athlete_id", actor.id).eq("status", "active")) || [];
   const link = links.find(l => (l.modules || []).includes("nutrition") && l.professional);
-  if (!link) return null;
+  // Chi gestisce da sé la dieta ha un ricettario suo.
+  if (!link) return ownsModule("nutrition") ? { professionalId: actor.id, professionalName: "", isCoach: false, athletes: [] } : null;
   return { professionalId: link.professional.id, professionalName: link.professional.nickname || link.professional.full_name || "il coach", isCoach: false, athletes: [] };
 }

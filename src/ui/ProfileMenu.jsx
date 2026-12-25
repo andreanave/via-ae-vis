@@ -18,6 +18,7 @@ import AccentPicker from "./studio/AccentPicker.jsx";
 import { WinterSwitch } from "./Winter.jsx";
 import Sheet from "./Sheet.jsx";
 import "../styles/menu-1212.css";
+import { isAlone } from "../lib/soloState.js";
 
 /* global __BUILD_TIME__ */
 const BUILD = typeof __BUILD_TIME__ === "string" ? __BUILD_TIME__ : null;
@@ -108,7 +109,7 @@ export default function ProfileMenu({ variant = "circle", athlete = true, traini
                 <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
               </div>
             )}
-            <small className="muted">{athlete ? "La vede anche il tuo coach." : "La vedono i tuoi atleti."}</small>
+            <small className="muted">{isAlone() ? "La vedi solo tu." : athlete ? "La vede anche il tuo coach." : "La vedono i tuoi atleti."}</small>
             {photoState === "error" && <p className="error" role="alert">Foto non salvata. Riprova.</p>}
             {photoState === "not_image" && <p className="error" role="alert">Scegli un'immagine (foto o JPG/PNG).</p>}
           </div>
