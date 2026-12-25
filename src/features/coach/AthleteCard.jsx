@@ -265,7 +265,7 @@ export default function AthleteCard() {
         ? <><GroupVolume athleteId={id} /><ProgramEditor embedded /></>
         : <><ProgramEditor embedded /><GroupVolume athleteId={id} /></>)}
 
-      {current === "nutrizione" && <NutritionPanel athleteId={id} actorId={actor.id} readOnly={readOnly} />}
+      {current === "nutrizione" && <NutritionPanel athleteId={id} actorId={actor.id} athleteName={athlete.full_name || ""} readOnly={readOnly} />}
 
       {current === "chat" && (
         size === "phone" ? <Navigate to={`/messaggi/${link.id}`} replace /> : (

@@ -161,6 +161,21 @@ describe("ia per etichette e ricette (13/12)", () => {
     await rows("master", "update ai_config set photo_enabled = true");
   });
 
+  it("la lettura delle diete nasce spenta e la accende solo il master (25/12)", async () => {
+    expect((await begin("coach", "diet", "req-diet-01")).reason).toBe("disabled");
+    expect((await rows("coach", "select * from ai_tools_status()"))[0].diet_ok).toBe(false);
+    await rows("coach", `update ai_access set diet = true where athlete_id = '${ids.coach}'`);
+    expect((await begin("coach", "diet", "req-diet-02")).reason).toBe("disabled");
+    await rows("master", `update ai_access set diet = true where athlete_id = '${ids.coach}'`);
+    expect((await rows("coach", "select * from ai_tools_status()"))[0].diet_ok).toBe(true);
+    const r = await begin("coach", "diet", "req-diet-03");
+    expect(r.ok).toBe(true);
+    // Una lettura andata male non consuma la quota: i conti dei test qui sotto non cambiano.
+    await service("select ai_meal_finish($1, 'error', 'mock', 0, 0, 0)", [r.id]);
+    expect((await rows("master", "select * from ai_access_list()")).find(x => x.user_id === ids.coach).diet).toBe(true);
+    await rows("master", `update ai_access set diet = false where athlete_id = '${ids.coach}'`);
+  });
+
   it("l'elenco di chi la usa e i limiti li vede e cambia solo il master", async () => {
     await expect(rows("coach", "select * from ai_access_list()")).rejects.toThrow(/forbidden/);
     const list = await rows("master", "select * from ai_access_list()");

@@ -121,5 +121,5 @@
   .shell.pro .pe-side > .ios-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .shell.pro .pe-layout.pe-layout.docked { grid-template-columns: minmax(0, 1fr) minmax(400px, 460px); }
   .shell.pro .pe-layout.pe-layout.docked > .pe-side { grid-column: 1 / -1; }
-  .shell.pro .np-main:has(> .plan-cards) > div:has(> input[type="file"]) { align-self: center; }
+  .shell.pro .np-main:has(> .plan-cards) > .np-new { align-self: center; }
 }

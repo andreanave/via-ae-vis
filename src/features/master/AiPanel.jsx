@@ -6,7 +6,7 @@ import NumberField from "../../ui/NumberField.jsx";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const dayText = d => new Date(`${d}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
-const TOOLS = [["meal_text", "Pasti a parole"], ["meal_photo", "Pasti da foto"], ["label", "Etichette"], ["recipe", "Ricette"], ["program", "Schede"], ["ask", "Domande"], ["summary", "Riassunti"]];
+const TOOLS = [["meal_text", "Pasti a parole"], ["meal_photo", "Pasti da foto"], ["label", "Etichette"], ["recipe", "Ricette"], ["program", "Schede"], ["diet", "Diete"], ["ask", "Domande"], ["summary", "Riassunti"]];
 const LIMITS = [["per_athlete_daily", "Pasti al giorno per persona", 50], ["tools_daily", "Altre letture e domande al giorno per persona", 200], ["global_daily", "Letture al giorno in tutto", 5000]];
 
 // IA (Nave 13/12): interruttore generale, limiti, consumi degli ultimi 14 giorni e chi può usarla.
@@ -103,7 +103,7 @@ export default function AiPanel({ data }) {
               <input type="checkbox" role="switch" className="ios-switch" checked={config.enabled} onChange={e => saveConfig({ enabled: e.target.checked })} />
             </label>
             <label className="ios-row">
-              <span className="ios-label">Lettura delle foto<small className="muted">Pasti da foto, etichette e screenshot</small></span>
+              <span className="ios-label">Lettura delle foto<small className="muted">Pasti, etichette, screenshot, schede e diete</small></span>
               <input type="checkbox" role="switch" className="ios-switch" checked={config.photo_enabled} onChange={e => saveConfig({ photo_enabled: e.target.checked })} />
             </label>
             {LIMITS.map(([key, label, max]) => (
