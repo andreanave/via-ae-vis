@@ -64,7 +64,7 @@ export function filterPeople(people = [], { query = "", filter = "all", links = 
     if (p.id === selfId) return false;
     if (q && !`${p.full_name || ""} ${p.nickname || ""} ${p.email || ""}`.toLowerCase().includes(q)) return false;
     if (filter === "athlete" || filter === "professional") return p.role === filter;
-    if (filter === "unlinked") return p.role === "athlete" && !linked.has(p.id);
+    if (filter === "unlinked") return p.role === "athlete" && !p.solo && !linked.has(p.id);
     if (filter === "never") return !p.last_sign_in_at && !p.last_seen;
     if (filter === "suspended") return Boolean(p.suspended_at);
     if (filter === "quiet") return isQuiet(p);
@@ -129,7 +129,8 @@ export function attentionItems({ people: everyone = [], links = [], invites = []
   }
   const lateFees = fees.filter(f => feeState(f, now) === "late").length;
   if (lateFees) items.push({ level: "mid", section: "quote", text: lateFees === 1 ? "Una quota è scaduta" : `${lateFees} quote scadute` });
-  const unlinked = people.filter(p => p.role === "athlete" && !p.is_master && !linked.has(p.id));
+  // Chi usa l'app da solo non ha un coach per scelta: non è da sistemare.
+  const unlinked = people.filter(p => p.role === "athlete" && !p.solo && !p.is_master && !linked.has(p.id));
   if (unlinked.length) items.push({ level: "mid", section: "persone", filter: "unlinked", ...only(unlinked),
     text: unlinked.length === 1 ? `${unlinked[0].full_name || "Un atleta"} non ha un coach` : `${unlinked.length} atleti senza coach` });
   const expired = invites.filter(i => !i.accepted_at && new Date(i.expires_at).getTime() <= now);

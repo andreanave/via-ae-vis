@@ -4,6 +4,7 @@ import { isAlone, isSolo, ownsModule, parseSolo, setSoloState } from "../src/lib
 import { coachSees, keepsOwn } from "../src/lib/soloConsent.js";
 import { judgeSwap } from "../src/lib/foodRules.js";
 import { rpcErrorMessage } from "../src/lib/rpcErrors.js";
+import { attentionItems, filterPeople, inviteAddress } from "../src/lib/masterConsole.js";
 
 const alone = { solo: true, followed: false, modules: ["training", "nutrition", "checkin"], can_leave: true, can_start: false, support_until: null };
 afterEach(() => setSoloState(null));
@@ -45,4 +46,12 @@ it("le regole sugli alimenti non nominano un coach che non c'è", () => {
 
 it("gli errori nuovi si leggono in italiano", () => {
   for (const k of ["solo_consent_required", "adult_required", "solo_closed", "files_left", "solo_private"]) expect(rpcErrorMessage({ message: k })).not.toMatch(/buon fine/);
+});
+
+it("nella Gestione chi usa l'app da solo non risulta un atleta senza coach da sistemare", () => {
+  const seen = { last_seen: new Date().toISOString(), last_sign_in_at: new Date().toISOString(), role: "athlete" };
+  const people = [{ ...seen, id: "a", full_name: "Sola Prova", solo: true }, { ...seen, id: "b", full_name: "Perso" }];
+  expect(filterPeople(people, { filter: "unlinked" }).map(p => p.id)).toEqual(["b"]);
+  expect(attentionItems({ people }).filter(i => i.filter === "unlinked").map(i => i.text)).toEqual(["Perso non ha un coach"]);
+  expect(inviteAddress({ kind: "solo", invited_by: "m" }, { studios: [{ id: "s", address: "visaevis" }], members: [{ profile_id: "m", studio_id: "s" }], links: [] })).toBe(null);
 });

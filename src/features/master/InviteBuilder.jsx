@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Share2 } from "lucide-react";
-import { MODULE_LABELS, callName, inviteLink } from "../../lib/format.js";
+import { cleanEmail, isEmail } from "../../lib/address.js";
+import { MODULE_LABELS, appUrl, callName, inviteLink } from "../../lib/format.js";
 import { parseInviteList } from "../../lib/masterConsole.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { CopyButton, Tabs } from "./parts.jsx";
@@ -9,9 +10,8 @@ import { createInvite, createSoloInvite, createStudio } from "./masterApi.js";
 
 const NEW = "nuovo";
 const MODULES = Object.keys(MODULE_LABELS);
-const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
-const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.`;
+const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.\nDopo la registrazione l'app è sempre qui: ${appUrl({}, address)}`;
 
 // Invito fatto dal master: un atleta per conto di un coach (anche un elenco intero) o un coach
 // in uno studio, con un atleta di prova già pronto. Alla fine dà il messaggio da mandare a ciascuno.
@@ -33,7 +33,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(null); // [{ name, email, token, error }]
 
-  const rows = mode === "list" ? parseInviteList(list) : [{ name: name.trim(), email: email.trim().toLowerCase(), error: "" }];
+  const rows = mode === "list" ? parseInviteList(list) : [{ name: name.trim(), email: cleanEmail(email), error: "" }];
   const good = rows.filter(r => !r.error);
   const bad = rows.filter(r => r.error);
   const studioRow = data.studios.find(s => s.id === (coachKind ? studio : data.members.find(m => m.profile_id === coach)?.studio_id));
@@ -49,7 +49,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
     setError("");
     if (!coachKind && !solo && !coach) { setError("Scegli il coach che seguirà l'atleta."); return; }
     if (!coachKind && !solo && !mods.length) { setError("Scegli almeno un'area da seguire."); return; }
-    if (mode === "one" && !validEmail(rows[0].email)) { setError("Controlla l'indirizzo e-mail."); return; }
+    if (mode === "one" && !isEmail(rows[0].email)) { setError("Controlla l'indirizzo e-mail."); return; }
     if (!good.length) { setError("Scrivi almeno una persona con la sua e-mail."); return; }
     if (isNew && !newStudio.trim()) { setError("Scrivi il nome dello studio."); return; }
     setBusy(true);

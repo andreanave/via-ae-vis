@@ -38,11 +38,17 @@ export default function InstallHelp({ onInstalled }) {
       </>
     );
   }
+  return <PlaceSteps place={place} />;
+}
+
+// I passaggi di un browser. `lines`: Safari ha le tre righe al posto dei puntini (null = un altro telefono, non lo sappiamo).
+function PlaceSteps({ place, lines = safariHasLines() }) {
   if (place === "ios-safari") {
     return (
       <Steps>
-        {safariHasLines()
-          ? <li>Tocca le tre righe <TextAlignStart size={17} aria-hidden="true" /> a sinistra dell'indirizzo, poi <Share size={17} aria-hidden="true" /> <strong>Condividi</strong>. Se non le vedi, tocca prima l'indirizzo.</li>
+        {lines === null
+          ? <li>Tocca <Share size={17} aria-hidden="true" /> <strong>Condividi</strong>. Se non lo vedi, è dietro alle tre righe o ai tre puntini accanto all'indirizzo.</li>
+          : lines ? <li>Tocca le tre righe <TextAlignStart size={17} aria-hidden="true" /> a sinistra dell'indirizzo, poi <Share size={17} aria-hidden="true" /> <strong>Condividi</strong>. Se non le vedi, tocca prima l'indirizzo.</li>
           : <li>Tocca <Share size={17} aria-hidden="true" /> <strong>Condividi</strong>. Se non lo vedi, è dietro ai tre puntini accanto all'indirizzo.</li>}
         <li>Scorri, o tocca la freccia in giù, e scegli <SquarePlus size={17} aria-hidden="true" /> <strong>Aggiungi alla schermata Home</strong>, poi <strong>Aggiungi</strong>. Se c'è «Apri come app web», lascialo acceso.</li>
         <IosEnd />
@@ -74,5 +80,20 @@ export default function InstallHelp({ onInstalled }) {
     <p className="muted"><MonitorDown size={17} aria-hidden="true" /> {place === "computer"
       ? "Nella barra dell'indirizzo cerca il simbolo «Installa». Se non c'è, l'app è forse già installata."
       : "Con questo browser l'app si usa dalla scheda. Per averla come programma aprila con Chrome o Edge."}</p>
+  );
+}
+
+const PLACES = [["ios-safari", "iPhone con Safari"], ["ios-altro", "iPhone con Chrome o altri"], ["android", "Android con Chrome"], ["samsung", "Samsung Internet"], ["mac-safari", "Mac con Safari"], ["computer", "Computer con Chrome o Edge"]];
+
+// Tutti gli altri casi, per chi legge la guida su un dispositivo e installa l'app su un altro.
+export function OtherPlaces() {
+  const { place, standalone } = useInstall();
+  if (standalone) return null;
+  return (
+    <details className="nt-other">
+      <summary>Uso un altro telefono o browser</summary>
+      <p>Su quel dispositivo apri <strong>{window.location.host}</strong>, poi:</p>
+      {PLACES.filter(([key]) => key !== place).map(([key, label]) => <section key={key}><h3>{label}</h3><PlaceSteps place={key} lines={null} /></section>)}
+    </details>
   );
 }

@@ -33,6 +33,7 @@ export function useMasterData() {
       profiles: supabase.from("profiles").select("*"),
       gyms: supabase.from("gyms").select("id, owner_id, name, city"),
       intakes: supabase.from("athlete_intakes").select("athlete_id, professional_id, status, sent_at, submitted_at"),
+      solos: supabase.from("solo_athletes").select("athlete_id").eq("active", true),
       programs: supabase.from("programs").select("*").eq("status", "active"),
       plans: supabase.from("nutrition_plans").select("id, athlete_id, status, valid_from, activated_at").eq("status", "active"),
       exercises: supabase.from("exercises").select("*"),
@@ -55,11 +56,12 @@ export function useMasterData() {
       announcementMessages = r.error ? [] : r.data || [];
     }
     const extra = Object.fromEntries(list("profiles").map(p => [p.id, p]));
+    const solos = new Set(list("solos").map(s => s.athlete_id));
     const act = Object.fromEntries(list("activity").map(a => [a.user_id, a]));
     setError(Object.keys(need).some(k => res[k].error) ? "Una parte dei dati non si è caricata. Riprova tra poco." : "");
     setData({
       people: list("people").map(p => ({ ...p, nickname: extra[p.id]?.nickname || "", suspended_at: extra[p.id]?.suspended_at || null,
-        is_demo: Boolean(extra[p.id]?.is_demo), ...(act[p.id] || {}), id: p.id })),
+        is_demo: Boolean(extra[p.id]?.is_demo), solo: solos.has(p.id), ...(act[p.id] || {}), id: p.id })),
       links: list("links"), invites: list("invites"), studios: list("studios"), members: list("members"),
       connections: Object.fromEntries(list("connections").map(c => [c.user_id, c])),
       system: res.system.error ? null : res.system.data, usage: res.usage.error ? null : res.usage.data,

@@ -2,12 +2,17 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { isTestEmail, linkBase, studioAddress, toAddress } from "../src/lib/address.js";
+import { cleanEmail, isEmail, isPlatformHost, isTestEmail, linkBase, movedUrl, studioAddress, toAddress } from "../src/lib/address.js";
 import { readEmailLink } from "../src/lib/emailLink.js";
 import { addressOf, inviteAddress } from "../src/lib/masterConsole.js";
 import { changes, describe as say, wanted } from "../scripts/configura-accesso.mjs";
 
 describe("indirizzi", () => {
+  it("ripulisce l'e-mail incollata da una frase e riconosce quelle sbagliate", () => {
+    for (const t of ["nome@studio.it.", " Nome@Studio.it ", "«nome@studio.it».", "<nome@studio.it>,"]) expect(cleanEmail(t)).toBe("nome@studio.it");
+    for (const e of ["nome.cognome+app@sotto.studio.it", "n@studio.fitness"]) expect(isEmail(cleanEmail(e))).toBe(true);
+    for (const e of ["", "nome", "nome@studio", "nome@studio..it", "nome@.it", "no me@studio.it", "a@b@studio.it", "nome@studio.it."]) expect(isEmail(e)).toBe(false);
+  });
   it("riconosce lo studio dall'indirizzo aperto", () => {
     expect(studioAddress("visaevis.navelab.it", "navelab.it")).toBe("visaevis");
     expect(studioAddress("VISAEVIS.navelab.it", "navelab.it")).toBe("visaevis");
@@ -15,6 +20,13 @@ describe("indirizzi", () => {
       expect(studioAddress(h, "navelab.it")).toBe(null);
     }
     expect(studioAddress("visaevis.navelab.it", "")).toBe(null);
+    expect(isPlatformHost("coaching.navelab.it", "navelab.it")).toBe(true);
+    for (const h of ["visaevis.navelab.it", "andreanave.github.io"]) expect(isPlatformHost(h, "navelab.it")).toBe(false);
+  });
+  it("dal vecchio indirizzo si va allo studio, altrimenti alla piattaforma", () => {
+    const to = "https://coaching.navelab.it/";
+    expect(movedUrl(to, "visaevis")).toBe("https://visaevis.navelab.it/");
+    for (const a of [null, undefined, "", "altro.it/x"]) expect(movedUrl(to, a)).toBe(to);
   });
   it("i link vanno all'indirizzo dello studio solo se il dominio è acceso", () => {
     const here = "https://andreanave.github.io/via-ae-vis/";
@@ -72,7 +84,18 @@ describe("configurazione dell'accesso", () => {
     expect(next.mailer_templates_confirmation_content).toContain("{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup");
     expect(next.mailer_templates_recovery_content).toContain("{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery");
     expect(next.mailer_templates_email_change_content).toContain("type=email_change");
+    // Le due conferme possono finire nella stessa casella: ognuna dice per quale indirizzo è.
+    expect(next.mailer_subjects_email_change).toContain("{{ .SendingTo }}");
+    expect(next.mailer_templates_email_change_content).toContain("{{ .SendingTo }}");
     expect(changes(next, now).map(k => say(k, next, now)).join("\n")).not.toMatch(/segret/);
+  });
+});
+
+describe("file serviti da Cloudflare", () => {
+  it("il service worker e ciò che importa si ricontrollano sempre, e un file che manca non diventa l'app", () => {
+    const headers = readFileSync("public/_headers", "utf8");
+    for (const f of ["/sw.js", "/sw-notifiche.js"]) expect(headers).toContain(`${f}\n  Cache-Control: no-cache`);
+    expect(readFileSync("public/404.html", "utf8")).toContain("Pagina non trovata");
   });
 });
 
@@ -109,7 +132,17 @@ describe("indirizzo dello studio nel database", () => {
     expect(row).toMatchObject({ brand_name: "Studio Uno", tagline: "Nuova" });
     expect(await as(null, "select * from studio_by_address('due')")).toEqual([]);
     expect(await as(null, "select * from studios").catch(() => [])).toEqual([]);
+    // Vecchio indirizzo: ognuno al suo studio, da entrato o con un link d'invito o di attivazione.
+    const code = id("77"), claim = id("78");
+    await db.exec(`insert into invites (token, email, invited_by, expires_at) values ('${code}', 'nuovo@test.local', '${ids.coach}', now() + interval '1 day');
+      insert into account_claims (profile_id, token_hash, email, created_by) values ('${ids.coach}', claim_hash('${claim}'), 'x@test.local', '${ids.master}');`);
+    const home = async (who, link) => (await as(who, `select moved_address(${link ? `'${link}'` : ""}) a`))[0].a;
+    expect(await home("coach")).toBe("uno");
+    for (const none of [await home("master"), await home(null), await home(null, id("79"))]) expect(none).toBe(null);
+    expect(await home(null, code)).toBe("uno");
+    expect(await home(null, claim)).toBe("uno");
     await db.exec("update studios set suspended_at = now()");
+    expect(await home("coach")).toBe(null);
     expect(await as(null, "select * from studio_by_address('uno')")).toEqual([]);
   });
 });

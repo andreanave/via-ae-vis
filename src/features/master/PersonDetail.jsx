@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, BadgeCheck, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, LogOut, Mail, PauseCircle, Pencil, PlayCircle, Plus, RotateCcw, ShieldOff, SlidersHorizontal, Trash2, UserCog } from "lucide-react";
+import { cleanEmail, isEmail } from "../../lib/address.js";
 import { MODULE_LABELS, appUrl, callName, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, addressOf, roleOf, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import { supabase } from "../../lib/supabase.js";
@@ -299,8 +300,8 @@ function PasswordHelp({ call, email, address, busy, onCreate, onClose }) {
 
 function EmailForm({ call, email, busy, onSave, onCancel }) {
   const [mail, setMail] = useState("");
-  const next = mail.trim().toLowerCase();
-  const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next) && next !== (email || "").toLowerCase();
+  const next = cleanEmail(mail);
+  const ok = isEmail(next) && next !== (email || "").toLowerCase();
   return (
     <form className="gx-box" noValidate onSubmit={e => { e.preventDefault(); if (ok) onSave(next); }}>
       <p>{call} entra con {email}. Dal cambio in poi entra con il nuovo indirizzo e lì riceve il link per la password. La password e i dati restano gli stessi.</p>

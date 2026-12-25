@@ -92,7 +92,7 @@ export default defineConfig({
       // finché ogni scheda aperta non viene chiusa (24/12: un telefono Android era rimasto alla versione del 5/12).
       workbox: { skipWaiting: true, clientsClaim: true, navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"],
         // Servono solo a chi importa una dieta o gestisce la piattaforma: si scaricano (e restano) al primo uso.
-        globIgnores: ["**/pdf-*.js", "**/MasterConsole-*"],
+        globIgnores: ["**/pdf-*.js", "**/MasterConsole-*", "404.html"],
         runtimeCaching: [
           // Elenco dei prodotti confezionati (src/lib/itProducts.js): si scarica a parte, dopo l'avvio, e poi vale anche offline.
           { urlPattern: /\/prodotti-it\.json$/, handler: "StaleWhileRevalidate", options: { cacheName: "prodotti-it" } },

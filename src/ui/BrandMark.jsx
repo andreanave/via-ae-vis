@@ -31,6 +31,8 @@ export default function BrandMark({ showName = true, variant, brand }) {
       </span>
     );
   }
+  // La piattaforma non ha ancora un logo: niente, piuttosto che quello di uno studio.
+  if (variant === "logo" && !brand) return null;
   return (
     <span className="brand">
       {b.icon

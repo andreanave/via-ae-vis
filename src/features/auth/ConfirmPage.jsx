@@ -30,13 +30,15 @@ export default function ConfirmPage() {
     setBusy(false);
     if (err) {
       const used = err.code === "otp_expired" || /expired|invalid/i.test(err.message || "");
-      setError(used ? "Questo link è scaduto o è già stato usato. Chiedine uno nuovo." : authErrorMessage(err));
+      setError(!used ? authErrorMessage(err) : link.type === "email_change"
+        ? "Questo link è scaduto o è già stato usato. Se l'hai già confermato, apri l'altra e-mail: ne mandiamo una per indirizzo e valgono solo le ultime due."
+        : "Questo link è scaduto o è già stato usato. Chiedine uno nuovo.");
       return;
     }
     if (link.type === "email_change") {
       clearEmailLink();
       // Senza sessione: manca ancora la conferma dall'altro indirizzo.
-      setDone(data?.session ? `Fatto. Da ora entri con ${data.user?.email}.` : "Prima conferma ricevuta. Ora apri il link che abbiamo mandato all'altro indirizzo.");
+      setDone(data?.session ? `Fatto. Da ora entri con ${data.user?.email}.` : "Prima conferma ricevuta, ne manca una. Apri anche l'e-mail che abbiamo mandato all'altro indirizzo: fino ad allora entri con quello di prima.");
       return;
     }
     leave(link.type === "signup" && link.invite ? `/invito/${encodeURIComponent(link.invite)}` : "/");

@@ -39,6 +39,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Entra nel servizio di posta senza mandare niente: con una chiave sbagliata Supabase salverebbe e poi non partirebbe nessuna e-mail.
+      - name: Prova le credenziali della posta
+        if: env.SMTP_PASS != ''
+        run: |
+          curl -sS --max-time 30 --ssl-reqd --user "$SMTP_USER:$SMTP_PASS" -X NOOP smtp://smtp-relay.brevo.com:587 > /dev/null || {
+            echo "::error::Brevo non accetta SMTP_USER o SMTP_PASS. Servono il «Login» e una «chiave SMTP» della pagina SMTP e API, non l'e-mail di accesso né la chiave API."; exit 1; }
       - run: node scripts/configura-accesso.mjs ${{ inputs.applica && '--applica' || '' }}
       # Link di Telegram e ritorno da Google Calendar.
       - if: inputs.applica && inputs.principale
