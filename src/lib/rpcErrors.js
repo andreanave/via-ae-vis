@@ -1,5 +1,6 @@
 // Messaggi leggibili per gli errori delle funzioni del database.
 const MESSAGES = {
+  studio_address_locked: "L'indirizzo dello studio lo cambia solo chi gestisce l'app.",
   invite_not_found: "Questo invito non esiste. Chiedi al tuo coach un nuovo link.",
   invite_already_used: "Questo invito è già stato usato.",
   invite_expired: "L'invito è scaduto. Chiedi al tuo coach di mandartene uno nuovo.",

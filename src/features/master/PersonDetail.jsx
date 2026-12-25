@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, BadgeCheck, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, LogOut, Mail, PauseCircle, Pencil, PlayCircle, Plus, RotateCcw, ShieldOff, SlidersHorizontal, Trash2, UserCog } from "lucide-react";
 import { MODULE_LABELS, appUrl, callName, formatDay } from "../../lib/format.js";
-import { PAUSE_LABEL, ROLE_LABEL, roleOf, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
+import { PAUSE_LABEL, ROLE_LABEL, addressOf, roleOf, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
 import ClaimLink from "./ClaimLink.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
@@ -16,7 +16,7 @@ const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
 // Quello che non c'è (nessuna palestra, community spenta, rapporto normale) non occupa una riga.
 const EMPTY = new Set(["Attivo", "Nessuna", "Nessuno", "Spenta"]);
 const day = iso => (iso ? formatDay(String(iso).slice(0, 10)) : "");
-export const passwordHelp = () => `Per scegliere una nuova password apri ${appUrl()}, tocca «Ho dimenticato la password» e scrivi la tua e-mail: ti arriva un link per impostarla. Se non lo vedi, guarda nello spam.`;
+export const passwordHelp = address => `Per scegliere una nuova password apri ${appUrl({}, address)}, tocca «Ho dimenticato la password» e scrivi la tua e-mail: ti arriva un link per impostarla. Se non lo vedi, guarda nello spam.`;
 
 // Scheda di una persona nella Gestione. In alto due cose soltanto, vedere la sua app e aiutarla a entrare;
 // il resto sta in «…». Sotto: chi è, con chi lavora e, chiuse, le verifiche.
@@ -90,7 +90,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       {form === "suspend" && <SuspendForm call={call} busy={busy} onCancel={() => setForm(null)} onSave={reason => act(() => suspendPerson(person.id, true, reason), "Account sospeso.")} />}
       {form === "email" && <EmailForm key={person.id} call={call} email={person.email} busy={busy} onCancel={() => setForm(null)}
         onSave={mail => act(() => setEmail(person.id, mail), `Ora ${call} entra con ${mail}.`)} />}
-      {form === "claim" && <ClaimLink key={person.id} call={call} name={callName(person.full_name)} email={person.email} busy={busy}
+      {form === "claim" && <ClaimLink key={person.id} call={call} name={callName(person.full_name)} email={person.email} address={addressOf(person.id, data)} busy={busy}
         onClose={() => { setNotice(null); setForm(null); }} onCreate={mail => run(() => createClaim(person.id, mail))} />}
       {form === "merge" && !self && !person.is_master && <MergeAccounts key={person.id} person={person} data={data} twin={twin} busy={busy} onCancel={() => setForm(null)}
         onSave={async (keep, dup) => { const done = mail => `Account uniti: da adesso si entra con ${mail}.`;
@@ -98,7 +98,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
           if (mail !== undefined && keep !== person.id) navigate(`/gestione/persone/${keep}`, { state: { done: done(mail) } });
         }} />}
       {form === "password" && (
-        <PasswordHelp key={person.id} call={call} email={person.email} busy={busy} onClose={() => { setNotice(null); setForm(null); }}
+        <PasswordHelp key={person.id} call={call} email={person.email} address={addressOf(person.id, data)} busy={busy} onClose={() => { setNotice(null); setForm(null); }}
           onCreate={() => run(() => tempPassword(person.id))} />
       )}
 
@@ -243,7 +243,7 @@ function AthleteLink({ link, person, data, names, busy, moving, editing, onOpen,
 
 // Due strade: il link per e-mail, oppure una password provvisoria quando l'e-mail non arriva.
 // La password sta solo qui sullo schermo: chiuso il riquadro non si può più rileggere, se ne crea un'altra.
-function PasswordHelp({ call, email, busy, onCreate, onClose }) {
+function PasswordHelp({ call, email, address, busy, onCreate, onClose }) {
   const [sure, setSure] = useState(false);
   const [password, setPassword] = useState("");
   const create = async () => {
@@ -252,7 +252,7 @@ function PasswordHelp({ call, email, busy, onCreate, onClose }) {
     setSure(false);
   };
   if (password) {
-    const text = `Entra su ${appUrl()} con ${email} e questa password provvisoria: ${password}\nSubito dopo l'app ti chiede di sceglierne una tua.`;
+    const text = `Entra su ${appUrl({}, address)} con ${email} e questa password provvisoria: ${password}\nSubito dopo l'app ti chiede di sceglierne una tua.`;
     return (
       <div className="gx-box">
         <p>Password provvisoria di {call}. La vedi solo adesso: copiala prima di chiudere.</p>
@@ -275,8 +275,8 @@ function PasswordHelp({ call, email, busy, onCreate, onClose }) {
   return (
     <div className="gx-box">
       <p>Se {call} riceve le e-mail, manda questo messaggio:</p>
-      <blockquote>{passwordHelp()}</blockquote>
-      <div className="actions"><CopyButton text={passwordHelp()} className="btn sm">Copia il messaggio</CopyButton></div>
+      <blockquote>{passwordHelp(address)}</blockquote>
+      <div className="actions"><CopyButton text={passwordHelp(address)} className="btn sm">Copia il messaggio</CopyButton></div>
       <p>Se l'e-mail non arriva, crea una password provvisoria e dagliela tu.</p>
       <div className="actions"><button type="button" className="btn secondary sm" onClick={() => setSure(true)}>Crea una password provvisoria</button><button type="button" className="btn ghost sm" onClick={onClose}>Chiudi</button></div>
     </div>

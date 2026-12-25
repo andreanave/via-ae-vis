@@ -1,0 +1,49 @@
+name: Configura l'accesso
+
+# Indirizzi ammessi, posta in uscita ed e-mail automatiche di Supabase Auth. Solo a mano, passi in docs/MIGRAZIONE.md, parte C.
+on:
+  workflow_dispatch:
+    inputs:
+      applica:
+        description: Salva le modifiche (spento = dice solo cosa cambierebbe)
+        type: boolean
+        default: false
+      principale:
+        description: Il nuovo indirizzo diventa quello principale (solo dopo le prove)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: accesso
+
+jobs:
+  accesso:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: produzione
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'eizgzpfkumigvfzjaudu' }}
+      APP_URL: ${{ vars.APP_URL }}
+      STUDIO_DOMAIN: ${{ vars.STUDIO_DOMAIN }}
+      STUDIO_ADDRESSES: ${{ vars.STUDIO_ADDRESSES }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      MAIL_FROM: ${{ vars.MAIL_FROM }}
+      MAIL_NAME: ${{ vars.MAIL_NAME }}
+      PRINCIPALE: ${{ inputs.principale }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/configura-accesso.mjs ${{ inputs.applica && '--applica' || '' }}
+      # Link di Telegram e ritorno da Google Calendar.
+      - if: inputs.applica && inputs.principale
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - if: inputs.applica && inputs.principale
+        run: supabase secrets set --yes --project-ref "$PROJECT_REF" APP_URL="${APP_URL%/}/" > /dev/null

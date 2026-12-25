@@ -77,6 +77,7 @@ import "./styles/dieta-2512.css";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
+import { openEmailLink } from "./lib/emailLink.js";
 import { sharedImport } from "./lib/recipeImport.js";
 import { tintStatusBar } from "./lib/statusTint.js";
 import { watchKeyboard } from "./lib/keyboard.js";
@@ -98,6 +99,8 @@ if (inviteToken && !window.location.hash.startsWith("#/invito/")) {
 // Link di attivazione (?attiva=CODICE): apre la pagina e toglie il codice dall'indirizzo e dalla cronologia.
 const claimToken = new URLSearchParams(window.location.search).get("attiva");
 if (claimToken) window.history.replaceState(null, "", `${window.location.pathname}#/attiva/${encodeURIComponent(claimToken)}`);
+// Link delle e-mail automatiche (supabase/templates): il codice esce subito dall'indirizzo e dalla cronologia.
+openEmailLink();
 // Ricetta condivisa da un'altra app (Android, menu Condividi): apro Ricette con il testo da leggere.
 const sharedRecipe = sharedImport(window.location.search);
 if (sharedRecipe) {
