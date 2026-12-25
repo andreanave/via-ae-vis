@@ -10,7 +10,7 @@ import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { supabase } from "../../lib/supabase.js";
 import { localDay, occurrences, shiftDay, timeOf } from "../../lib/agenda.js";
 import { callName, formatDay, nameWithNickname, todayIso } from "../../lib/format.js";
-import { AthleteFilterMenus, ORIGIN_ICONS, reason, surname, useAthleteFilters, WAIT_HOURS } from "./AthleteList.jsx";
+import { AthleteFilterMenus, DAILY_TABS, ORIGIN_ICONS, reason, surname, useAthleteFilters, WAIT_HOURS } from "./AthleteList.jsx";
 
 const ORIGIN_TO = { video: "chat", chat: "chat", note: "chat", report: "report" };
 const section = (a, key) => `/atleti/${a.id}?sezione=${key}`;
@@ -91,18 +91,18 @@ export default function AthletesDesk({ athletes, error, onInvite, groups, onGrou
       {some && !error && (
         <div className="home-desk">
           <div className="home-list">
+            <div className="desk-tools one-row">
             <div className="desk-tabs" role="group" aria-label="Filtra gli atleti">
-              {f.tabs.map(t => (
+              {f.tabs.filter(t => DAILY_TABS.includes(t.key)).map(t => (
                 <button key={t.key} type="button" aria-pressed={f.filter === t.key} onClick={() => f.pickFilter(t.key)}>{t.label}<span className="num">{t.count}</span></button>
               ))}
             </div>
-            <div className="desk-tools">
+              <span className="grow" />
               <label className="search-pill">
                 <Search size={16} strokeWidth={1.5} aria-hidden="true" />
                 <input type="search" placeholder="Cerca per nome" aria-label="Cerca un atleta" value={f.query} onChange={e => f.setQuery(e.target.value)} />
               </label>
-              <AthleteFilterMenus f={f} athletes={athletes} groups={groups} onGroups={onGroups} />
-              {f.narrowed && <button type="button" className="btn link" onClick={f.reset}>Togli i filtri</button>}
+              <AthleteFilterMenus f={f} athletes={athletes} groups={groups} onGroups={onGroups} states />
             </div>
             <DataTable label="Atleti" columns={columns} rows={f.visible} href={a => `/atleti/${a.id}`} defaultSort={null}
               rowClass={a => ((a.attention?.count || 0) > 0 ? "has-news" : "")}

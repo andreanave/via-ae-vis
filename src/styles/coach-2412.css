@@ -1,0 +1,125 @@
+/* Console del coach più semplice (Nave 24/12: «troppo elaborata e pieni di pulsanti e menu»). Un pulsante principale
+   per schermata, il resto nel menu «…». Colori solo dai token. */
+
+/* ================================================= Piano alimentare: una riga per alimento, le azioni nel menu */
+.plan-group.editing .plan-option { position: relative; padding-right: 48px; min-height: 48px; }
+.plan-group.editing .plan-option.alt { min-height: 44px; }
+/* Nome a sinistra e grammi a destra, tutti in colonna; badge e note vanno sotto. */
+.plan-group.editing .plan-option { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4rem; }
+.plan-group.editing .plan-option-edit { flex: 1 1 60%; min-width: 0; line-height: 1.4; }
+.plan-group.editing .plan-comp { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; }
+.plan-group.editing .plan-option > div { flex: 1 1 100%; min-width: 0; }
+.list:has(> .plan-group) { grid-template-columns: minmax(0, 1fr); }
+.plan-group, .plan-option { min-width: 0; }
+.plan-group.editing .plan-option > .badge { margin: 0 !important; }
+.plan-group.editing :is(.plan-more, .plan-x) { position: absolute; top: 0; right: 0; }
+.plan-group.editing .plan-x { color: var(--text-2); }
+.plan-group-tools:has(> .plan-more) { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
+
+.plan-note { min-width: 0; font-size: 0.85rem; color: var(--text-2); }
+.plan-note-line { display: flex; align-items: center; gap: 0.25rem; max-width: 100%; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.plan-note-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-note-line > svg { flex: none; transition: transform 0.15s; }
+.plan-note-line[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.plan-note-line:hover { color: var(--text); }
+@media (pointer: coarse) { .plan-note-line { min-height: 44px; } }
+.plan-days { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.plan-days > .seg { flex: 0 1 auto; width: auto; max-width: 100%; overflow-x: auto; }
+.plan-suggestions.none { padding: 0; border: 0; background: none; box-shadow: none; color: var(--text-2); }
+.plan-suggestions.none > summary { min-height: 36px; font-weight: 500; font-size: 0.88rem; }
+
+/* ================================================= Filtri raccolti */
+.filters-pop { display: grid; gap: 0.8rem; padding: 0.9rem; overflow-y: auto; }
+.filters-row { display: grid; gap: 0.3rem; }
+.filters-row > label, .filters-row > span:first-child { font-size: 0.82rem; font-weight: 600; color: var(--text-2); }
+.filters-row .input { width: 100%; min-height: 42px; }
+.filters-row.toggle { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 42px; }
+.menu-pop .btn.filters-action { width: auto; justify-self: start; min-height: 32px; margin-top: -0.5rem; padding: 0; }
+.filters-foot { display: flex; justify-content: space-between; gap: 0.5rem; padding-top: 0.7rem; border-top: 1px solid var(--border); }
+.menu-pop .filters-foot .btn { width: auto; }
+.filter-chip { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 38px; max-width: 16rem; padding: 0 0.6rem; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); font: 500 0.86rem var(--font); cursor: pointer; }
+.filter-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-chip > svg { flex: none; color: var(--text-2); }
+.filter-chip:hover > svg { color: var(--text); }
+@media (pointer: coarse) { .filter-chip, .filters-row .input, .menu-pop .filters-foot .btn, .menu-pop .btn.filters-action { min-height: 48px; } }
+
+@media (min-width: 700px) {
+  /* ================================================= Linguette in cima: le schermate della voce aperta */
+  .page-tabs.desk-tabs { margin: 0 0 1rem; }
+  .page-tabs.desk-tabs a { position: relative; flex: none; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.8rem; color: var(--text-2); font: 500 0.92rem var(--font); text-decoration: none; }
+  .page-tabs.desk-tabs a:hover { color: var(--text); }
+  .page-tabs.desk-tabs a[aria-current="page"] { color: var(--text); font-weight: 600; }
+  .page-tabs.desk-tabs a[aria-current="page"] svg { color: var(--accent); }
+  .page-tabs.desk-tabs a[aria-current="page"]::after { content: ""; position: absolute; left: 0.8rem; right: 0.8rem; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); }
+  .page-tabs.desk-tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+  /* La chat è alta quanto lo schermo: le linguette le tolgono la loro altezza. */
+  .shell.pro .content:has(.messenger) > .page-tabs { margin: 0; padding: 0 1rem; background: var(--surface); }
+  .shell.pro .page-tabs ~ .route .messenger { height: calc(100dvh - 45px); }
+  .shell.pro:has(> .assist-banner) .page-tabs ~ .route .messenger { height: calc(100dvh - 45px - 3.5rem); }
+
+  /* ================================================= Atleti: linguette, ricerca e filtri su una riga */
+  .shell.pro .desk-tools.one-row { border-bottom: 1px solid var(--desk-line); padding-bottom: 0.4rem; }
+  .shell.pro .desk-tools.one-row > .desk-tabs { border-bottom: 0; }
+  .shell.pro .desk-tools.one-row > .desk-tabs button::after { bottom: -0.4rem; }
+
+  /* ================================================= Il mio metodo: cosa e per chi, sulla stessa riga */
+  .shell.pro .pm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
+  .shell.pro .pm-bar > * { flex: none; width: auto; margin: 0; }
+
+  /* ================================================= Piani: stato e «…» accanto al titolo */
+  .shell.pro .np-main .plan-card { display: flex; align-items: center; gap: 0.5rem; }
+  .shell.pro .np-main .plan-card-main { flex: 1; min-width: 0; }
+  .shell.pro .np-main .plan-card-actions { flex: none; align-items: center; }
+
+  /* Accanto al piano: allergie, integratori e variazioni in righe compatte. */
+  .shell.pro .np-side .supp-editor .supp-list li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0 0.75rem; padding: 0.35rem 0; font-size: 0.9rem; }
+  .shell.pro .np-side .supp-editor .supp-list { gap: 0; }
+  .shell.pro .np-side .md-types { display: flex; flex-wrap: wrap; gap: 0.35rem; overflow: visible; padding: 0; background: none; box-shadow: none; border: 0; }
+  .shell.pro .np-side .md-types .seg-chip { flex: none; min-height: 34px; padding-inline: 0.65rem; box-shadow: 0 0 0 1px var(--desk-line); }
+
+  /* ================================================= Riepilogo */
+  .shell.pro .digest-tools > .icon-btn { margin-left: auto; }
+
+  /* ================================================= Agenda: attività scadute e atleti da seguire in poche righe */
+  .shell.pro .agenda-side, .shell.pro .agenda-side :is(.follow-list, .agenda-late, .agenda-late .lines) { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .shell.pro .agenda-side .follow-list > li { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.3rem 0; }
+  .shell.pro .agenda-side .follow-name { flex: 1; min-width: 0; }
+  .shell.pro .agenda-side .follow-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shell.pro .agenda-side .follow-reasons { flex: none; display: flex; flex-wrap: nowrap; gap: 0.1rem; margin: 0; padding: 0; }
+  .shell.pro .agenda-side .follow-reasons .reason { min-height: 32px; padding: 0 0.25rem; gap: 0.2rem; background: none; }
+  .shell.pro .agenda-side .follow-reasons .reason:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+  .shell.pro .agenda-side .agenda-late.agenda-late.agenda-late { padding-inline: 0; }
+  .shell.pro .agenda-side .agenda-late .kind-icon { display: none; }
+  .shell.pro .agenda-side .agenda-late :is(.lines.lines, .agenda-task.agenda-task, .panel-title) { margin-inline: 0; padding-inline: 0; }
+  .shell.pro .agenda-side .agenda-late .agenda-task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.6rem; align-items: center; }
+  .shell.pro .agenda-side .agenda-late .due { grid-column: 2; grid-row: 2; justify-self: start; margin: 0; }
+  .shell.pro .agenda-side .agenda-late .agenda-task > .icon-btn { grid-column: 3; grid-row: 1 / 3; }
+
+  /* ================================================= Report: periodo, confronto e «…» su una riga */
+  .shell.pro .report-tools { display: flex; align-items: center; gap: 0.5rem; }
+  .shell.pro .report-tools > .report-weeks { flex: none; width: auto; margin-right: auto; }
+
+  /* ================================================= Scheda: impostazioni in una riga, esercizi a tutta larghezza */
+  .shell.pro .pe-summary { display: flex; align-items: center; gap: 1rem; padding: 0.5rem 0.6rem 0.5rem 1rem; border-radius: var(--desk-r); background: var(--surface); box-shadow: 0 0 0 1px var(--desk-line); }
+  .shell.pro .pe-summary dl { flex: 1; display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; min-width: 0; margin: 0; font-size: 0.9rem; }
+  .shell.pro .pe-summary dl > div { display: flex; gap: 0.45rem; min-width: 0; }
+  .shell.pro .pe-summary dt { flex: none; color: var(--text-2); }
+  .shell.pro .pe-summary dd { min-width: 0; margin: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shell.pro .pe-summary .notes { flex: 0 1 26rem; }
+  .shell.pro .pe-summary .btn { flex: none; }
+  .shell.pro .pe-layout.pe-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .shell.pro .pe-layout.pe-layout > .pe-side { display: block; position: static; }
+}
+@media (min-width: 1200px) {
+  .shell.pro .desk-tools.one-row:not(:has(.filter-chip)) { flex-wrap: nowrap; }
+  .shell.pro .desk-tools.one-row > .desk-tabs { flex: none; }
+  .shell.pro .desk-tools.one-row > .search-pill { min-width: 8rem; }
+  .shell.pro .agenda-split.agenda-split { grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 20vw, 24rem); }
+  .shell.pro :is(.ex-tools > .ios-search, .book-tools > .book-search) { flex-basis: 24rem; }
+  /* Sotto il nome bastano le linguette: dicono già cosa segue il coach. */
+  .shell.pro .athlete-band .page-head > .hf-date { display: none; }
+  .shell.pro .pe-side > .ios-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .shell.pro .pe-layout.pe-layout.docked { grid-template-columns: minmax(0, 1fr) minmax(400px, 460px); }
+  .shell.pro .pe-layout.pe-layout.docked > .pe-side { grid-column: 1 / -1; }
+  .shell.pro .np-main:has(> .plan-cards) > div:has(> input[type="file"]) { align-self: center; }
+}

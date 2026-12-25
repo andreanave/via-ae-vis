@@ -65,10 +65,10 @@ export default function PlanSuggestions({ content, planKey, diet }) {
   };
 
   return (
-    <details className="plan-suggestions" open={visible.some(s => !s.minor)}>
+    <details className={`plan-suggestions${visible.length ? "" : " none"}`} open={visible.some(s => !s.minor)}>
       <summary>
         <Lightbulb strokeWidth={1.5} aria-hidden="true" style={{ width: 18, height: 18, verticalAlign: "-3px" }} />
-        {" "}Suggerimenti per il coach ({visible.length})
+        {" "}{visible.length ? `Suggerimenti per il coach (${visible.length})` : "Nessun suggerimento sul piano"}
       </summary>
       <p className="muted hint">
         Indicazioni generali per adulti tratte da linee guida (OMS, CREA) e dal catalogo alimenti.

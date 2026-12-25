@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronRight, SlidersHorizontal, UserRound } from "lucide-react";
+import { Check, ChevronRight, Eye, EyeOff, SlidersHorizontal, UserRound } from "lucide-react";
 import FilterMenu from "../../ui/FilterMenu.jsx";
+import Menu from "../../ui/Menu.jsx";
 import Sheet from "../../ui/Sheet.jsx";
 import Stepper from "../../ui/Stepper.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
@@ -78,9 +79,11 @@ export default function DigestPage() {
         </div>
         <FilterMenu label="Atleta" icon={UserRound} anyLabel="Tutti gli atleti" value={who} onChange={setWho}
           options={(athletes || []).map(a => ({ value: a.id, label: nameWithNickname(a.full_name, a.nickname) || "Atleta", count: data?.[a.id]?.length || 0 }))} />
-        <button type="button" className="fm-btn" aria-pressed={showSeen} onClick={() => setShowSeen(v => !v)}>Mostra anche le viste</button>
-        <button type="button" className="fm-btn" onClick={() => setEditRules(true)}><SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />Cosa conta</button>
         {!actor.assisting && !showSeen && withItems.length > 1 && <button type="button" className="fm-btn" onClick={markAll}><Check size={16} strokeWidth={2} aria-hidden="true" />Segna tutto come visto</button>}
+        <Menu label="Altre azioni del riepilogo" items={[
+          { label: showSeen ? "Nascondi le viste" : "Mostra anche le viste", icon: showSeen ? EyeOff : Eye, onSelect: () => setShowSeen(v => !v) },
+          { label: "Cosa conta", hint: "Quali variazioni entrano nel riepilogo", icon: SlidersHorizontal, onSelect: () => setEditRules(true) },
+        ]} />
       </div>
       {data === undefined && <p className="muted">Caricamento…</p>}
       {data && withItems.length === 0 && <div className="notice">Nessuna variazione in questo periodo.</div>}
@@ -95,7 +98,7 @@ export default function DigestPage() {
             </Link>
             {!actor.assisting && (seen[a.id] && seen[a.id] >= today
               ? <button type="button" className="btn ghost sm" onClick={() => markSeen(a, false)}>Togli «visto»</button>
-              : <button type="button" className="btn ghost sm" onClick={() => markSeen(a, true)}><Check size={16} strokeWidth={2} aria-hidden="true" />Segna come viste</button>)}
+              : <button type="button" className="btn ghost sm" aria-label={`Segna come viste le variazioni di ${nameWithNickname(a.full_name, a.nickname) || "questo atleta"}`} title="Segna come viste" onClick={() => markSeen(a, true)}><Check size={16} strokeWidth={2} aria-hidden="true" />Visto</button>)}
           </div>
           <ul className="digest-list">
             {unseen(a).map((it, i) => (

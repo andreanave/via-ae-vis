@@ -3,6 +3,8 @@ import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
 import { mealsToReport, offPlanDay } from "../../lib/mealVariations.js";
 import { loadMealLogs } from "./mealLogApi.js";
+import { CalendarDays } from "lucide-react";
+import FilterMenu from "../../ui/FilterMenu.jsx";
 import PickerInput from "../../ui/PickerInput.jsx";
 
 const PERIODS = [{ days: 7, label: "7 giorni" }, { days: 14, label: "14 giorni" }, { days: 30, label: "30 giorni" }, { days: 90, label: "3 mesi" }];
@@ -50,10 +52,8 @@ export default function MealDiary({ athleteId }) {
     <section aria-labelledby="diary-title" className="meal-diary">
       <div className="md-head">
         <h2 id="diary-title" className="eyebrow" style={{ margin: 0 }}>Variazioni dal piano</h2>
-        <div className="seg sm" role="group" aria-label="Periodo">
-          {PERIODS.map(p => <button key={p.days} type="button" className="seg-btn" aria-pressed={period === p.days} onClick={() => pickPeriod(p.days)}>{p.label}</button>)}
-          <button type="button" className="seg-btn" aria-pressed={period === 0} onClick={() => setPeriod(0)}>Date</button>
-        </div>
+        <FilterMenu label="Periodo" icon={CalendarDays} value={period} onChange={d => (d ? pickPeriod(d) : setPeriod(0))}
+          options={[...PERIODS.map(p => ({ value: p.days, label: p.label })), "-", { value: 0, label: "Scegli le date" }]} />
       </div>
       {period === 0 && (
         <div className="md-dates">
@@ -61,7 +61,7 @@ export default function MealDiary({ athleteId }) {
           <label>al <PickerInput type="date" className="input" value={to} min={from} max={today} onCommit={setTo} /></label>
         </div>
       )}
-      {all.length > 0 && (
+      {Object.values(counts).filter(Boolean).length > 1 && (
         <div className="seg-scroll md-types" role="group" aria-label="Tipo di variazione">
           <button type="button" className="seg-chip" aria-pressed={types.length === 0} onClick={() => setTypes([])}>Tutte<span className="num">{all.length}</span></button>
           {Object.entries(VARIATION_TYPES).filter(([k]) => counts[k] > 0).map(([k, label]) => (

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { nextSort, sortRows } from "../src/ui/desk/sortRows.js";
 import { searchPalette } from "../src/ui/desk/paletteSearch.js";
 import { sizeFor } from "../src/ui/desk/useDesk.js";
-import { COACH_NAV, MASTER_NAV, flatNav, isProRoot, proNavFor } from "../src/app/proNav.js";
+import { COACH_NAV, MASTER_NAV, flatNav, flatPages, isProRoot, navActive, proNavFor } from "../src/app/proNav.js";
 
 const cols = [{ key: "n", sort: r => r.n }, { key: "w", sort: r => r.w, first: "desc" }];
 const rows = [{ n: "Éric", w: 2 }, { n: "anna", w: null }, { n: "Bea", w: 9 }];
@@ -23,7 +23,7 @@ describe("tabella della console", () => {
 
 describe("ricerca rapida", () => {
   const people = [{ id: "1", full_name: "Giulia Rossi", nickname: "Giuli", modules: ["training"] }, { id: "2", full_name: "Niccolò Rossi", modules: ["training", "nutrition"] }];
-  const pages = flatNav(COACH_NAV);
+  const pages = flatPages(COACH_NAV);
   const to = q => searchPalette(q, { people, pages }).map(x => x.to);
   it("trova per nome e cognome senza accenti", () => {
     expect(to("rossi")).toEqual(["/atleti/1", "/atleti/2"]);
@@ -51,6 +51,15 @@ describe("menu della console", () => {
     expect(isProRoot(COACH_NAV, "/agenda")).toBe(true);
     expect(isProRoot(COACH_NAV, "/atleti/1")).toBe(false);
     expect(isProRoot(COACH_NAV, "/messaggi/1")).toBe(false);
+  });
+  it("le schermate sotto una voce la tengono accesa, si cercano e nel menu non si vedono", () => {
+    const item = { to: "/altro", label: "Altro", pages: [{ to: "/registro", label: "Registro" }] };
+    const nav = [{ label: "A", items: [{ to: "/", label: "Casa", end: true }, item] }];
+    expect(["/altro", "/altro/1", "/registro", "/registro/3", "/registrone", "/"].map(p => navActive(item, p))).toEqual([true, true, true, true, false, false]);
+    expect(navActive(nav[0].items[0], "/registro")).toBe(false);
+    expect(flatNav(nav).map(i => i.to)).toEqual(["/", "/altro"]);
+    expect(flatPages(nav).map(i => i.to)).toEqual(["/", "/altro", "/registro"]);
+    expect(isProRoot(nav, "/registro")).toBe(true);
   });
   it("soglie telefono, tablet, computer", () => {
     expect([390, 699, 700, 1199, 1200].map(sizeFor)).toEqual(["phone", "phone", "tablet", "tablet", "desk"]);

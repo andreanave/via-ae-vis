@@ -1,30 +1,49 @@
 import { Activity, Apple, BellRing, BookOpen, Building2, CalendarDays, CalendarRange, Dumbbell, FileSpreadsheet, History, LayoutDashboard, Library, ListChecks, Megaphone, MessageCircle, ReceiptEuro, ShieldCheck, SlidersHorizontal, Sparkles, UserPlus, Users, UsersRound } from "lucide-react";
 
-// Voci della console, divise per lavoro da fare. count: quale contatore mostrare ("chat" | "notifiche").
-// tab: nel telefono la voce sta anche nella barra in basso.
+// Schermate del coach: ognuna è descritta una volta sola, i due menu qui sotto le mettono in ordine.
+const COACH = {
+  atleti: { to: "/", label: "Atleti", icon: Users, end: true, tab: true, words: "home elenco oggi" },
+  agenda: { to: "/agenda", label: "Agenda", icon: CalendarDays, tab: true, words: "appuntamenti attività promemoria calendario" },
+  settimana: { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange, tab: true, words: "griglia solleciti indietro" },
+  riepilogo: { to: "/riepilogo", label: "Riepilogo", icon: ListChecks, words: "variazioni fuori piano" },
+  quote: { to: "/quote", label: "Quote", icon: ReceiptEuro, words: "pagamenti scadenze soldi abbonamenti" },
+  chiedi: { to: "/chiedi", label: "Chiedi ai dati", icon: Sparkles, words: "ia cerca confronta domanda" },
+  chat: { to: "/messaggi", label: "Chat", icon: MessageCircle, count: "chat", tab: true, words: "messaggi conversazioni" },
+  comunicati: { to: "/comunicati", label: "Comunicati", icon: Megaphone, words: "avviso a tutti gruppi" },
+  community: { to: "/community", label: "Community", icon: UsersRound, words: "bacheca sondaggi risultati" },
+  esercizi: { to: "/esercizi", label: "Esercizi", icon: Dumbbell, words: "catalogo palestra video" },
+  alimenti: { to: "/catalogo", label: "Alimenti", icon: Apple, words: "catalogo cibo macro" },
+  ricette: { to: "/ricettario", label: "Ricette", icon: BookOpen, words: "ricettario" },
+  esporta: { to: "/esporta", label: "Esporta", icon: FileSpreadsheet, words: "excel dati" },
+  metodo: { to: "/metodo", label: "Il mio metodo", icon: SlidersHorizontal, words: "colori aspetto allenamento alimentazione impostazioni" },
+};
+
+// count: quale contatore mostrare ("chat" | "notifiche"). tab: sul telefono la voce sta anche nella barra in basso.
+// pages: schermate che stanno sotto la voce, [{ to, label, icon, words }]. Nel menu non si vedono, ma la voce resta
+// accesa quando ci si è dentro e la ricerca rapida le trova.
+// first: nome e icona della schermata della voce stessa, quando la voce ne raccoglie più d'una; in quel caso le
+// schermate diventano linguette in cima alla pagina (PageTabs). under: indirizzi di dettaglio che la tengono accesa.
+const voice = (label, icon, [own, ...pages], more) => ({ ...own, label, icon, first: { label: own.label, icon: own.icon }, pages, ...more });
+
+// Computer e tablet (Nave 24/12: «tutti menu, funzioni e sotto funzioni possono essere migliorate»): sei voci invece di
+// quattordici, le altre schermate sono linguette.
 export const COACH_NAV = [
-  { label: "Lavoro", items: [
-    { to: "/", label: "Atleti", icon: Users, end: true, tab: true, words: "home elenco oggi" },
-    { to: "/agenda", label: "Agenda", icon: CalendarDays, tab: true, words: "appuntamenti attività promemoria calendario" },
-    { to: "/settimana-atleti", label: "Settimana", icon: CalendarRange, tab: true, words: "griglia solleciti indietro" },
-    { to: "/riepilogo", label: "Riepilogo", icon: ListChecks, words: "variazioni fuori piano" },
-    { to: "/quote", label: "Quote", icon: ReceiptEuro, words: "pagamenti scadenze soldi abbonamenti" },
-    { to: "/chiedi", label: "Chiedi ai dati", icon: Sparkles, words: "ia cerca confronta domanda" },
+  { label: "Sezioni", bare: true, items: [
+    voice("Atleti", Users, [{ ...COACH.atleti, label: "Elenco atleti" }, COACH.settimana, COACH.riepilogo, COACH.chiedi], { under: ["/atleti"] }),
+    COACH.agenda,
+    voice("Messaggi", MessageCircle, [COACH.chat, COACH.comunicati, COACH.community]),
+    COACH.quote,
+    voice("Archivio", Library, [COACH.esercizi, COACH.alimenti, COACH.ricette]),
+    voice("Studio", SlidersHorizontal, [COACH.metodo, COACH.esporta]),
   ] },
-  { label: "Messaggi", items: [
-    { to: "/messaggi", label: "Chat", icon: MessageCircle, count: "chat", tab: true, words: "messaggi conversazioni" },
-    { to: "/comunicati", label: "Comunicati", icon: Megaphone, words: "avviso a tutti gruppi" },
-    { to: "/community", label: "Community", icon: UsersRound, words: "bacheca sondaggi risultati" },
-  ] },
-  { label: "Archivio", items: [
-    { to: "/esercizi", label: "Esercizi", icon: Dumbbell, words: "catalogo palestra video" },
-    { to: "/catalogo", label: "Alimenti", icon: Apple, words: "catalogo cibo macro" },
-    { to: "/ricettario", label: "Ricette", icon: BookOpen, words: "ricettario" },
-    { to: "/esporta", label: "Esporta", icon: FileSpreadsheet, words: "excel dati" },
-  ] },
-  { label: "Studio", items: [
-    { to: "/metodo", label: "Il mio metodo", icon: SlidersHorizontal, words: "colori aspetto allenamento alimentazione impostazioni" },
-  ] },
+];
+
+// Telefono: il menu a comparsa mostra tutte le schermate, divise per lavoro da fare, senza passaggi in più.
+export const COACH_PHONE_NAV = [
+  { label: "Lavoro", items: [COACH.atleti, COACH.agenda, COACH.settimana, COACH.riepilogo, COACH.quote, COACH.chiedi] },
+  { label: "Messaggi", items: [COACH.chat, COACH.comunicati, COACH.community] },
+  { label: "Archivio", items: [COACH.esercizi, COACH.alimenti, COACH.ricette, COACH.esporta] },
+  { label: "Studio", items: [COACH.metodo] },
 ];
 
 // Super amministratore: gestisce la piattaforma e non segue atleti (Nave 5/12), quindi ha solo il suo menu.
@@ -50,7 +69,23 @@ export const MASTER_NAV = [
 ];
 
 export const proNavFor = ({ isMaster = false, viewAs = null } = {}) => (isMaster && !viewAs ? MASTER_NAV : COACH_NAV);
+// Menu a comparsa e barra in basso del telefono.
+export const phoneNavFor = who => { const nav = proNavFor(who); return nav === COACH_NAV ? COACH_PHONE_NAV : nav; };
 
 export const flatNav = groups => groups.flatMap(g => g.items);
+// Voci e schermate sotto le voci: per la ricerca rapida. Una voce che raccoglie schermate si cerca col nome della sua.
+export const flatPages = groups => flatNav(groups).flatMap(i => [i.first ? { ...i, ...i.first, words: `${i.label} ${i.words}` } : i, ...(i.pages || [])]);
+const within = (to, pathname) => pathname === to || pathname.startsWith(`${to}/`);
+// La voce da tenere accesa: la sua schermata (anche il dettaglio, senza end) o una di quelle sotto.
+export const navActive = (item, pathname) => (item.end ? pathname === item.to : within(item.to, pathname))
+  || (item.under || []).some(to => within(to, pathname))
+  || (item.pages || []).some(p => within(p.to.split("?")[0], pathname));
+// Linguette in cima alla pagina: le schermate della voce aperta, se ne raccoglie più d'una. Nei dettagli (/atleti/1) no.
+export const pageTabs = (groups, pathname) => {
+  const item = flatNav(groups).find(i => i.first && navActive(i, pathname));
+  if (!item) return null;
+  const tabs = [{ ...item, ...item.first, pages: undefined, under: undefined }, ...item.pages];
+  return tabs.some(t => navActive(t, pathname)) ? { label: item.label, tabs } : null;
+};
 // Schermate principali: solo qui, sul telefono, c'è la barra in basso (nella scheda di un atleta e nelle chat no).
-export const isProRoot = (groups, pathname) => pathname === "/notifiche" || flatNav(groups).some(i => i.to === pathname);
+export const isProRoot = (groups, pathname) => pathname === "/notifiche" || flatPages(groups).some(i => i.to === pathname);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FileUp, MessageSquareText } from "lucide-react";
+import { Archive, Copy, FileText, FileUp, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { formatDay } from "../../lib/format.js";
@@ -10,7 +10,8 @@ import MealDiary from "./MealDiary.jsx";
 import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
 import { countCoachAlternatives } from "../../lib/planEdit.js";
-import { SoonAiButton } from "../../ui/SoonAi.jsx";
+import { SOON_AI } from "../../ui/SoonAi.jsx";
+import Menu from "../../ui/Menu.jsx";
 import { activatePlanKeepingAge, deleteDraft, duplicatePlan, listPlans, pdfUrl, quickVersion, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
 import SupplementsEditor from "./SupplementsEditor.jsx";
 import { setSupplements } from "../../lib/planEdit.js";
@@ -146,6 +147,14 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
     );
   }
 
+  const archived = plans?.filter(p => p.status === "archived").length || 0;
+  const archiveLabel = `Archivio · ${archived} ${archived === 1 ? "piano" : "piani"}`;
+  const planMenu = p => [
+    p.source_path && { label: "Apri il PDF", icon: FileText, onSelect: () => openPdf(p.source_path) },
+    !readOnly && prefs.planChangesDiet && p.status === "active" && { label: "Nota sul cambio", hint: "L'atleta la legge con il piano nuovo", icon: MessageSquareText, onSelect: () => setNoteFor(p.id) },
+    p.status === "active" && archived > 0 && { label: showArchive ? "Nascondi l'archivio" : archiveLabel, hint: "Le versioni di prima", icon: Archive, onSelect: () => setShowArchive(v => !v) },
+    !readOnly && p.status !== "active" && { label: "Elimina", icon: Trash2, danger: true, disabled: busy, onSelect: () => setConfirmDel(p.id) },
+  ];
   const open = plans?.find(p => p.id === openId);
   // Su computer il piano sta a sinistra e intolleranze, integrazione e variazioni nella colonna accanto.
   return (
@@ -160,15 +169,16 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
       {!readOnly && (
         <div>
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={onFile} />
-          <button type="button" className="btn secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
-            <FileUp strokeWidth={1.5} aria-hidden="true" />{busy ? "Lettura…" : "Importa PDF Fiber"}
-          </button>
-          <SoonAiButton icon={FileUp}>Piani in PDF non Fiber</SoonAiButton>
+          <Menu label="Nuovo piano" buttonClass="btn secondary" items={[
+            { label: "Importa il PDF di Fiber", hint: "Lo controlli prima di salvarlo", icon: FileUp, disabled: busy, onSelect: () => fileRef.current?.click() },
+            activeNow && { label: "Parti dal piano attivo", hint: "Crea una bozza da modificare con calma", icon: Copy, disabled: busy, onSelect: () => duplicate(activeNow) },
+            { label: "PDF non Fiber", hint: SOON_AI, icon: Sparkles, disabled: true },
+          ]}><Plus strokeWidth={1.75} aria-hidden="true" />{busy ? "Un momento…" : "Nuovo piano"}</Menu>
         </div>
       )}
       {error && <p className="notice error" role="alert">{error}</p>}
       {plans === null ? <p className="muted">Caricamento…</p> : plans.length === 0 ? (
-        <p className="muted">Nessun piano alimentare. Importa il PDF esportato da Fiber.</p>
+        <p className="muted">Nessun piano alimentare. Con «Nuovo piano» importi il PDF esportato da Fiber.</p>
       ) : (
         <>
           <ul className="plan-cards">
@@ -179,32 +189,23 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
                   <span className={`status-chip ${p.status}`}>{STATUS[p.status]}</span>
                 </button>
                 <div className="plan-card-actions">
-                  {p.source_path && <button type="button" className="btn ghost sm" onClick={() => openPdf(p.source_path)}>PDF</button>}
-                  {!readOnly && prefs.planChangesDiet && p.status === "active" && (
-                    <button type="button" className="btn ghost sm" onClick={() => setNoteFor(p.id)}>
-                      <MessageSquareText size={16} strokeWidth={1.5} aria-hidden="true" />Nota sul cambio
-                    </button>
-                  )}
-                  {!readOnly && p.status === "draft" && (
+                  {!readOnly && p.status === "draft" && confirmDel !== p.id && (
                     <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlanKeepingAge(p, activeNow)).then(ok => ok && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
                   )}
                   {/* Bozze e piani archiviati si eliminano (Nave 13/12), con conferma al secondo tocco. */}
-                  {!readOnly && p.status !== "active" && (confirmDel === p.id ? (
+                  {confirmDel === p.id ? (
                     <>
                       <button type="button" className="btn sm danger" disabled={busy} onClick={() => run(() => deleteDraft(p, plans)).then(() => setConfirmDel(null))}>Elimina davvero</button>
                       <button type="button" className="btn ghost sm" onClick={() => setConfirmDel(null)}>Annulla</button>
                     </>
-                  ) : (
-                    <button type="button" className="btn ghost sm" disabled={busy} onClick={() => setConfirmDel(p.id)}>Elimina</button>
-                  ))}
+                  ) : planMenu(p).some(Boolean) && <Menu label={`Azioni su ${p.title} v${p.version}`} items={planMenu(p)} />}
                 </div>
               </li>
             ))}
           </ul>
-          {plans.some(p => p.status === "archived") && (
-            <button type="button" className="btn link" onClick={() => setShowArchive(v => !v)}>
-              {showArchive ? "Nascondi l'archivio" : `Archivio · ${plans.filter(p => p.status === "archived").length} ${plans.filter(p => p.status === "archived").length === 1 ? "piano" : "piani"}`}
-            </button>
+          {/* L'archivio si apre dal menu del piano attivo; senza un piano attivo resta il pulsante. */}
+          {archived > 0 && (showArchive || !activeNow) && (
+            <button type="button" className="btn link" onClick={() => setShowArchive(v => !v)}>{showArchive ? "Nascondi l'archivio" : archiveLabel}</button>
           )}
         </>
       )}
@@ -223,8 +224,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
                 </>
               ) : (
                 <>
-                  Ritocchi veloci: cambia i grammi, togli o aggiungi alimenti, alternative, ricette o spuntini qui sotto, poi «Attiva da oggi».
-                  Per un piano nuovo importa il PDF, o <button type="button" className="btn link inline" disabled={busy} onClick={() => duplicate(open)}>crea una bozza</button>.
+                  Cambia quello che serve qui sotto: l'atleta vede tutto insieme quando premi «Attiva da oggi».
                 </>
               )}
             </div>
