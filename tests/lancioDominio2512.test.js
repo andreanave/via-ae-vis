@@ -1,0 +1,102 @@
+// Passaggio al dominio (Nave 25/12): indirizzi degli studi, link delle e-mail e configurazione dell'accesso.
+import { readFileSync, readdirSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+import { isTestEmail, linkBase, studioAddress, toAddress } from "../src/lib/address.js";
+import { readEmailLink } from "../src/lib/emailLink.js";
+import { addressOf, inviteAddress } from "../src/lib/masterConsole.js";
+import { changes, describe as say, wanted } from "../scripts/configura-accesso.mjs";
+
+describe("indirizzi", () => {
+  it("riconosce lo studio dall'indirizzo aperto", () => {
+    expect(studioAddress("visaevis.navelab.it", "navelab.it")).toBe("visaevis");
+    expect(studioAddress("VISAEVIS.navelab.it", "navelab.it")).toBe("visaevis");
+    for (const h of ["navelab.it", "a.b.navelab.it", "visaevis.navelab.it.altro.it", "finto-navelab.it", "andreanave.github.io", ""]) {
+      expect(studioAddress(h, "navelab.it")).toBe(null);
+    }
+    expect(studioAddress("visaevis.navelab.it", "")).toBe(null);
+  });
+  it("i link vanno all'indirizzo dello studio solo se il dominio è acceso", () => {
+    const here = "https://andreanave.github.io/via-ae-vis/";
+    expect(linkBase("nova", { domain: "navelab.it", here })).toBe("https://nova.navelab.it/");
+    expect(linkBase(null, { domain: "navelab.it", here })).toBe(here);
+    expect(linkBase("nova", { domain: "", here })).toBe(here);
+  });
+  it("trova l'indirizzo di atleti, coach e inviti", () => {
+    const data = { members: [{ profile_id: "c", studio_id: "s", role: "owner" }], links: [{ athlete_id: "a", status: "active", studio_id: "s" }, { athlete_id: "z", status: "ended", studio_id: "s" }], studios: [{ id: "s", address: "nova" }] };
+    expect([addressOf("a", data), addressOf("c", data), addressOf("z", data)]).toEqual(["nova", "nova", null]);
+    expect(inviteAddress({ invited_by: "c" }, data)).toBe("nova");
+  });
+  it("scrive bene un indirizzo e riconosce gli account di prova", () => {
+    expect(toAddress("Vis Æ Vis")).toBe("vis-ae-vis");
+    expect(toAddress("  Più Forza!")).toBe("piu-forza-");
+    expect(isTestEmail(" Nave@TEST.it ")).toBe(true);
+    expect(isTestEmail("nave@latest.it")).toBe(false);
+  });
+});
+
+describe("link delle e-mail", () => {
+  it("accetta solo i tipi previsti e tiene l'invito", () => {
+    expect(readEmailLink("?invito=abc&token_hash=h&type=signup")).toEqual({ token_hash: "h", type: "signup", invite: "abc" });
+    expect(readEmailLink("?token_hash=h&type=magiclink")).toBe(null);
+    expect(readEmailLink("?type=recovery")).toBe(null);
+  });
+});
+
+describe("configurazione dell'accesso", () => {
+  const now = { site_url: "https://vecchio.it/", uri_allow_list: "https://vecchio.it/**" };
+  const env = { APP_URL: "https://coaching.navelab.it", STUDIO_DOMAIN: "navelab.it", STUDIO_ADDRESSES: "visaevis, nova" };
+  it("aggiunge gli indirizzi senza togliere i vecchi e senza cambiare il principale", () => {
+    expect(wanted(env, now)).toEqual({ uri_allow_list: "https://vecchio.it/**,https://coaching.navelab.it/**,https://visaevis.navelab.it/**,https://nova.navelab.it/**" });
+    expect(wanted({ ...env, PRINCIPALE: "true" }, now).site_url).toBe("https://coaching.navelab.it/");
+    expect(() => wanted({ APP_URL: "http://coaching.navelab.it" }, now)).toThrow(/https/);
+  });
+  it("con la posta carica i testi in italiano e non mostra mai i segreti", () => {
+    const next = wanted({ ...env, SMTP_USER: "utente-segreto", SMTP_PASS: "chiave-segreta" }, now);
+    expect(next.smtp_admin_email).toBe("noreply@navelab.it");
+    expect(next.mailer_secure_email_change_enabled).toBe(true);
+    // L'invito ha già un parametro nell'indirizzo, gli altri no.
+    expect(next.mailer_templates_confirmation_content).toContain("{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup");
+    expect(next.mailer_templates_recovery_content).toContain("{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery");
+    expect(next.mailer_templates_email_change_content).toContain("type=email_change");
+    expect(changes(next, now).map(k => say(k, next, now)).join("\n")).not.toMatch(/segret/);
+  });
+});
+
+describe("indirizzo dello studio nel database", () => {
+  const id = s => `00000000-0000-0000-0000-${s.padStart(12, "0")}`;
+  const ids = { master: id("ff"), coach: id("c1") };
+  const studio = id("5");
+  let db;
+  const as = async (who, sql, params) => {
+    await db.exec(`set role ${who ? "authenticated" : "anon"}; select set_config('request.jwt.claim.sub', '${ids[who] || ""}', false);`);
+    try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false);"); }
+  };
+  beforeAll(async () => {
+    db = new PGlite();
+    await db.exec(readFileSync("tests/supabaseStub.sql", "utf8"));
+    for (const f of readdirSync("supabase/migrations").sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+    for (const [k, uid] of Object.entries(ids)) await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, '{}')", [uid, `${k}@test.local`]);
+    await db.exec(`update profiles set role = 'professional' where id = '${ids.coach}'; update profiles set is_master = true where id = '${ids.master}';
+      insert into studios (id, name, tagline, created_by) values ('${studio}', 'Studio Uno', 'Ciao', '${ids.coach}');
+      insert into studio_members (studio_id, profile_id, role) values ('${studio}', '${ids.coach}', 'owner');`);
+  });
+  it("lo sceglie solo il master; il titolare continua a cambiare il resto", async () => {
+    await expect(as("coach", `update studios set address = 'uno' where id = '${studio}'`)).rejects.toThrow(/studio_address_locked/);
+    await as("master", `update studios set address = 'uno' where id = '${studio}'`);
+    await as("coach", `update studios set tagline = 'Nuova', address = address where id = '${studio}'`);
+    expect((await db.query("select address, tagline from studios")).rows).toEqual([{ address: "uno", tagline: "Nuova" }]);
+  });
+  it("rifiuta nomi riservati, scritti male o già presi", async () => {
+    for (const a of ["coaching", "www", "Uno", "a.b", "-uno", "uno-", "x"]) await expect(as("master", `update studios set address = '${a}' where id = '${studio}'`)).rejects.toThrow();
+    await expect(as("master", `insert into studios (name, address, created_by) values ('Due', 'uno', '${ids.master}')`)).rejects.toThrow(/unique/);
+  });
+  it("prima di entrare si legge solo il marchio, e solo di uno studio attivo", async () => {
+    const [row] = await as(null, "select * from studio_by_address('UNO')");
+    expect(row).toMatchObject({ brand_name: "Studio Uno", tagline: "Nuova" });
+    expect(await as(null, "select * from studio_by_address('due')")).toEqual([]);
+    expect(await as(null, "select * from studios").catch(() => [])).toEqual([]);
+    await db.exec("update studios set suspended_at = now()");
+    expect(await as(null, "select * from studio_by_address('uno')")).toEqual([]);
+  });
+});

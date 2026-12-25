@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthProvider.jsx";
 import { useBrand } from "../../lib/brand.jsx";
 import { formatDay } from "../../lib/format.js";
 import { since, studioCommunity, studioPeople, studiosOf } from "../../lib/masterConsole.js";
+import { STUDIO_DOMAIN, toAddress } from "../../lib/address.js";
 import Menu from "../../ui/Menu.jsx";
 import { Confirm, Facts, Notice, nameMap, useAction } from "./parts.jsx";
 import ColorChoice from "../../ui/studio/ColorChoice.jsx";
@@ -21,7 +22,7 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
   const { refresh } = useBrand();
   const { busy, notice, setNotice, run } = useAction(async () => { await onChanged(); refresh(); });
   const owner = studio ? data.members.find(m => m.studio_id === studio.id && m.role === "owner")?.profile_id || "" : "";
-  const [form, setForm] = useState({ name: studio?.name || "", brand_name: studio?.brand_name || "", tagline: studio?.tagline || "", accent: studio?.accent || "", owner });
+  const [form, setForm] = useState({ name: studio?.name || "", brand_name: studio?.brand_name || "", tagline: studio?.tagline || "", accent: studio?.accent || "", address: studio?.address || "", owner });
   const set = patch => setForm(f => ({ ...f, ...patch }));
   const coaches = data.people.filter(p => p.role === "professional" && (!p.is_master || p.id === owner));
   const from = form.owner && form.owner !== owner && data.studios.find(s => s.id !== studio?.id && studiosOf(form.owner, data.members).some(m => m.studio_id === s.id));
@@ -29,7 +30,7 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
   const submit = async e => {
     e.preventDefault();
     if (!form.name.trim()) { setNotice({ tone: "error", text: "Scrivi il nome dello studio." }); return; }
-    const row = { name: form.name.trim(), brand_name: form.brand_name.trim() || null, tagline: form.tagline.trim() || null, accent: form.accent || null, updated_at: new Date().toISOString() };
+    const row = { name: form.name.trim(), brand_name: form.brand_name.trim() || null, tagline: form.tagline.trim() || null, accent: form.accent || null, address: form.address.replace(/-+$/, "") || null, updated_at: new Date().toISOString() };
     const must = ({ data: d, error }) => { if (error) throw error; return d; };
     const id = await run(async () => {
       const sid = studio?.id || must(await supabase.from("studios").insert({ ...row, created_by: user.id }).select("id").single()).id;
@@ -50,6 +51,9 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
       <label className="field"><span>Nome dello studio</span><input className="input" value={form.name} onChange={e => set({ name: e.target.value })} /></label>
       <label className="field"><span>Nome mostrato nell'app (se diverso)</span><input className="input" value={form.brand_name} onChange={e => set({ brand_name: e.target.value })} /></label>
       <label className="field"><span>Frase sotto il nome (facoltativa)</span><input className="input" value={form.tagline} onChange={e => set({ tagline: e.target.value })} /></label>
+      <label className="field"><span>Indirizzo dello studio (facoltativo)</span>
+        <input className="input" value={form.address} autoCapitalize="none" autoComplete="off" spellCheck={false} onChange={e => set({ address: toAddress(e.target.value) })} />
+        <small className="muted">{`${form.address || "nomestudio"}.${STUDIO_DOMAIN || "navelab.it"}. Prima va acceso su Cloudflare. Cambiarlo obbliga chi ha già l'app a reinstallarla.`}</small></label>
       <div className="field"><span>Colore dello studio</span><ColorChoice value={form.accent} onChange={accent => set({ accent })} /></div>
       <div className="gx-pair">
         <label className="field"><span>Titolare</span>

@@ -4,6 +4,9 @@ import BrandMark from "../../ui/BrandMark.jsx";
 import { BRAND } from "../../config/brand.js";
 import { authErrorMessage } from "./authErrors.js";
 import { appUrl } from "../../lib/format.js";
+import { isTestEmail } from "../../lib/address.js";
+import { useAddressBrand } from "../../lib/brand.jsx";
+import { useStudioLook } from "../../ui/studio/useStudioLook.js";
 
 export default function LoginPage({ note = "" }) {
   const [email, setEmail] = useState("");
@@ -13,9 +16,17 @@ export default function LoginPage({ note = "" }) {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
 
+  const studio = useAddressBrand();
+  useStudioLook(studio);
+
   const submit = async event => {
     event.preventDefault();
-    setBusy(true); setError(""); setInfo("");
+    setError(""); setInfo("");
+    if (mode === "reset" && isTestEmail(email)) {
+      setInfo("Questo è un account di prova e non riceve e-mail. Chiedi il link di attivazione a chi gestisce l'app: passi alla tua e-mail e ritrovi tutti i tuoi dati.");
+      return;
+    }
+    setBusy(true);
     if (mode === "login") {
       const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (err) setError(authErrorMessage(err));
@@ -31,9 +42,9 @@ export default function LoginPage({ note = "" }) {
   return (
     <main className="center">
       <div className="auth-page">
-        <div className="auth-logo"><BrandMark variant="logo" /></div>
+        <div className="auth-logo"><BrandMark variant="logo" brand={studio} /></div>
         <h1>{mode === "login" ? "Accedi" : "Recupera la password"}</h1>
-        <p className="muted">{mode === "login" ? BRAND.tagline : "Ti mandiamo un link per sceglierne una nuova."}</p>
+        <p className="muted">{mode === "login" ? studio?.tagline || BRAND.tagline : "Ti mandiamo un link per sceglierne una nuova."}</p>
         {note && <div className="notice">{note}</div>}
         {error && <div className="notice error" role="alert">{error}</div>}
         {info && <div className="notice" role="status">{info}</div>}

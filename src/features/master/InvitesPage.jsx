@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Copy, RefreshCw, Trash2 } from "lucide-react";
 import { inviteLink } from "../../lib/format.js";
 import { daysUntil } from "../../lib/overview.js";
-import { filterPeople } from "../../lib/masterConsole.js";
+import { filterPeople, inviteAddress } from "../../lib/masterConsole.js";
 import Menu from "../../ui/Menu.jsx";
 import DataTable from "../../ui/desk/DataTable.jsx";
 import SplitView from "../../ui/desk/SplitView.jsx";
@@ -23,7 +23,7 @@ export default function InvitesPage({ data, flags, selfId, item, onGo, onChanged
   const kind = item === "coach" ? "professional" : item === "atleta" ? "athlete" : null;
 
   const copy = async i => {
-    try { await navigator.clipboard.writeText(inviteLink(i.token)); setNotice({ tone: "success", text: `Link per ${i.full_name || i.email} copiato.` }); }
+    try { await navigator.clipboard.writeText(inviteLink(i.token, inviteAddress(i, data))); setNotice({ tone: "success", text: `Link per ${i.full_name || i.email} copiato.` }); }
     catch { setNotice({ tone: "error", text: "Non riesco a copiare il link da questo browser." }); }
   };
   const inviteMenu = i => (
