@@ -1,11 +1,13 @@
 // Ricalibrazione del pasto dopo una sostituzione e pasto composto sul target del piano (Nave 7/12).
-import { useEffect, useMemo, useState } from "react";
-import { Lock, Scale, Trash2, Unlock } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Lock, Scale, Trash2, Unlock } from "lucide-react";
 import { searchFoods } from "../../lib/foodApi.js";
-import { per100Of, reference } from "../../lib/foodReference.js";
+import { per100Of, reference, referenceOrEqual } from "../../lib/foodReference.js";
 import { ROLE_LABEL, slotRole } from "../../lib/foodRules.js";
 import { sourceLabel } from "../../lib/foodSources.js";
-import { composeMeal, recalibrate } from "../../lib/mealRecalc.js";
+import { composedOf, dropCompensation, isAdded, isCompensation, sameFood, swapsOf } from "../../lib/dayPlan.js";
+import { mealFoods } from "../../lib/dayVariations.js";
+import { compensate, composeMeal, extrasFor } from "../../lib/mealRecalc.js";
 import { componentGrams, macroDelta, noSwap } from "../../lib/substitution.js";
 import { freeTextGroup, groupTitle } from "../../lib/mealChecklist.js";
 import NumberField from "../../ui/NumberField.jsx";
@@ -24,68 +26,119 @@ export function swapsDelta(swaps) {
   return out;
 }
 
+const keyed = change => (change.extra ? `${change.name} ${change.to} g in più` : `${change.name} ${change.from} → ${change.to} g`);
+export const waysText = way => way.changes.map(keyed).join(", ");
+
 /**
- * Proposta "Ricalibra il pasto": compare solo dopo una sostituzione fuori piano che sposta i valori,
- * e solo se ritoccando uno o due ingredienti del pasto lo scostamento si riassorbe.
- * groups: gruppi del pasto; chosen(g): opzione corrente; swaps: sostituzioni in corso.
+ * Come riportare in pari il pasto dopo una sostituzione (Nave 7/12 e 25/12): ritoccando gli ingredienti del piano o
+ * aggiungendo un alimento che porta quello che manca. diet: esclusioni dell'atleta, undefined finché non si conoscono
+ * (nel dubbio non si aggiunge niente); allowExtras: il coach lascia scegliere alimenti fuori dal piano.
  */
-export function RecalibrateCard({ groups, chosen, swaps, disabled, onApply }) {
-  const [refs, setRefs] = useState(null);
-  const [dismissed, setDismissed] = useState(false);
-  // Ingredienti che si possono ritoccare: un alimento solo, in grammi, non già sostituito, non frutta o verdura a porzione.
-  const adjustable = useMemo(() => groups.map(g => ({ g, o: chosen(g) }))
-    .filter(({ g, o }) => !o.custom && !freeTextGroup(g) && o.components.length === 1
-      && componentGrams(o.components[0]) !== null && !noSwap(o.components[0].name)), [groups, chosen]);
-  const real = swaps.some(sw => sw.by !== "ricalibra");
-  const names = adjustable.map(({ o }) => o.components[0].name).join("|");
-
+export function useCompensation(meal, choices, { diet, allowExtras = true, active = true } = {}) {
+  const [refs, setRefs] = useState([]);
+  const plain = useMemo(() => dropCompensation(choices), [choices]);
+  // Ingredienti che si possono ritoccare: in grammi, come da piano, non frutta o verdura a porzione.
+  const foods = useMemo(() => (active && meal ? mealFoods(meal, plain).filter(f => !f.sw && componentGrams(f.component) !== null && !/^(Frutta|Verdura)$/.test(f.title)) : []), [active, meal, plain]);
+  const wanted = foods.map(f => `${f.key}:${f.name}:${f.grams}`).join("|");
   useEffect(() => {
-    if (!real || !adjustable.length) { setRefs([]); return undefined; }
-    let active = true;
-    Promise.all(adjustable.map(({ g, o }) => reference(o.components[0].name).then(ref => ref && {
-      key: g.key, optionKey: o.key, name: o.components[0].name, grams: componentGrams(o.components[0]),
-      per100: ref.per100, ref, role: slotRole({ groupTitle: groupTitle(g), name: o.components[0].name, per100: ref.per100 }),
-    }))).then(list => active && setRefs(list.filter(Boolean)));
-    return () => { active = false; };
-  }, [real, names]); // eslint-disable-line react-hooks/exhaustive-deps
+    let on = true;
+    Promise.all(foods.map(f => referenceOrEqual(f.name, f.grams, f.equals).catch(() => null).then(ref => ref && {
+      key: f.key, name: f.name, grams: f.grams, per100: ref.per100, role: slotRole({ groupTitle: f.title, name: f.name, per100: ref.per100 }), ref, food: f,
+    }))).then(list => on && setRefs(list.filter(Boolean)));
+    return () => { on = false; };
+  }, [wanted]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!real || dismissed || !refs?.length) return null;
-  const delta = swapsDelta(swaps);
-  const plan = recalibrate(delta, refs);
-  if (!plan) return null;
-  const byKey = new Map(refs.map(r => [r.key, r]));
-  const moved = LABELS.filter(([k]) => Math.abs(delta[k]) >= (k === "kcal" ? 10 : 1)).map(([k, l, u]) => `${signed(delta[k])}${u ? ` ${u}` : ""} ${l.toLowerCase()}`);
-  const left = LABELS.filter(([k]) => Math.abs(plan.after[k]) >= (k === "kcal" ? 10 : 1)).map(([k, l, u]) => `${signed(plan.after[k])}${u ? ` ${u}` : ""} ${l.toLowerCase()}`);
+  return useMemo(() => {
+    const real = active && meal && !composedOf(choices) ? swapsEntries(meal, plain) : [];
+    const names = active && meal ? mealFoods(meal, plain).map(f => (f.sw && !f.sw.skipped ? f.sw.name : f.name)) : [];
+    const ways = (delta, without = null, name = "") => compensate(delta, refs.filter(r => r.key !== without && r.food.key.split("~")[0] !== without),
+      allowExtras && diet !== undefined ? extrasFor({ mealName: meal?.name, names: [...names, name], avoid: diet }) : []);
+    const delta = swapsDelta(real.map(([, sw]) => sw));
+    const applied = Object.values(choices || {}).map(v => (v && typeof v === "object" ? v.custom : null)).filter(isCompensation);
+    return {
+      delta, applied, ways: real.length && !applied.length ? ways(delta) : [],
+      // Un alimento ancora da scegliere al posto di quello in key: come si pareggia il pasto, tenendo conto degli altri cambi.
+      waysFor: (key, d, name) => {
+        const others = swapsDelta(real.filter(([k]) => k !== key).map(([, sw]) => sw));
+        return ways(Object.fromEntries(Object.keys(others).map(k => [k, others[k] + (d[k] ?? 0)])), key, name);
+      },
+      entries: way => way.changes.map(ch => {
+        if (ch.extra) return [ch.key, { custom: { foodId: null, versionId: null, source: null, name: ch.name, grams: ch.to, unit: "g", by: "aggiunta",
+          per100: ch.extra.per100, replaces: { name: "", grams: 0, per100: ch.extra.per100 } } }];
+        const r = refs.find(x => x.key === ch.key);
+        return [ch.key, { custom: { foodId: r.ref.food.id, versionId: r.ref.food.version_id || null, source: r.ref.food.source || null, name: r.name, grams: ch.to, unit: "g", by: "ricalibra",
+          per100: r.per100, replaces: { name: r.name, grams: ch.from, per100: r.per100, refName: r.ref.food.name }, optionKey: r.food.optionKey, first: r.food.first,
+          ...(r.food.part === undefined ? {} : { part: r.food.part }) } }];
+      }),
+    };
+  }, [active, meal, choices, plain, refs, diet, allowExtras]);
+}
+// Le sostituzioni vere del pasto con la loro chiave: gli alimenti tolti o ridotti apposta non si compensano.
+const swapsEntries = (meal, choices) => {
+  const valid = new Set(swapsOf(meal, choices));
+  return Object.entries(choices || {}).map(([k, v]) => [k, v && typeof v === "object" ? v.custom : null])
+    .filter(([, sw]) => valid.has(sw) && !sw.skipped && !sameFood(sw));
+};
 
-  const apply = () => onApply(plan.changes.map(ch => {
-    const r = byKey.get(ch.key);
-    return [ch.key, { custom: {
-      foodId: r.ref.food.id, versionId: r.ref.food.version_id || null, name: r.name, grams: ch.to, unit: "g", by: "ricalibra",
-      per100: r.per100, replaces: { name: r.name, grams: ch.from, per100: r.per100, refName: r.ref.food.name }, optionKey: r.optionKey,
-    } }];
-  }));
+const listed = d => LABELS.filter(([k]) => Math.abs(d[k]) >= (k === "kcal" ? 10 : 1)).map(([k, l, u]) => `${signed(d[k])}${u ? ` ${u}` : ""} ${l.toLowerCase()}`);
+
+/**
+ * Proposta "Ricalibra il pasto": compare dopo una sostituzione che sposta i valori, con uno o più modi per riportarli
+ * in pari. Dopo «Applica» resta il riepilogo, con la possibilità di annullare.
+ */
+export function RecalibrateCard({ comp, disabled, onApply, onUndo }) {
+  const [picked, setPicked] = useState(0);
+  const [dismissed, setDismissed] = useState("");
+  const box = useRef(null);
+  const { ways, delta, applied } = comp;
+  const id = JSON.stringify(delta);
+  useEffect(() => { setPicked(0); }, [id]);
+  const shown = ways.length > 0 && dismissed !== id;
+  // Appena scelto l'alimento la proposta deve vedersi, anche se il pasto è lungo. Non all'apertura della pagina.
+  const seen = useRef(null);
+  useEffect(() => {
+    if (seen.current !== null && seen.current !== id && shown) box.current?.scrollIntoView?.({ block: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (shown || seen.current === null) seen.current = id;
+  }, [id, shown]);
+
+  if (applied.length) {
+    return (
+      <section className="hf-card recalc-card" aria-label="Pasto compensato">
+        <p style={{ margin: 0 }}><strong>Pasto compensato.</strong> {applied.map(sw => (isAdded(sw) ? `${sw.name} ${sw.grams} g in più` : `${sw.name} da ${sw.replaces.grams} a ${sw.grams} g`)).join(", ")}.</p>
+        <button type="button" className="btn link" disabled={disabled} onClick={onUndo}>Annulla la compensazione</button>
+      </section>
+    );
+  }
+  if (!shown) return null;
+  const way = ways[Math.min(picked, ways.length - 1)];
+  const moved = listed(delta), left = listed(way.after);
+  const lines = w => w.changes.map(ch => (
+    <span key={ch.key} className="recalc-line"><span>{ch.extra ? `Aggiungi ${ch.name.replace(/^./u, c => c.toLowerCase())}` : ch.name}</span><span className="qty num">{ch.extra ? `${ch.to} g` : `${ch.from} → ${ch.to} g`}</span></span>
+  ));
 
   return (
-    <section className="hf-card recalc-card" aria-labelledby="ricalibra">
+    <section ref={box} className="hf-card recalc-card" aria-labelledby="ricalibra">
       <div className="hf-head">
         <span className="hf-head-icon alt" aria-hidden="true"><Scale size={16} strokeWidth={2} /></span>
         <h2 id="ricalibra">Ricalibra il pasto</h2>
       </div>
-      <p className="muted" style={{ margin: 0 }}>La sostituzione porta {moved.join(", ")}. Basta ritoccare:</p>
-      <div className="ios-group">
-        {plan.changes.map(ch => (
-          <div key={ch.key} className="ios-row">
-            <span className="meal-food"><strong>{ch.name}</strong><small>{ROLE_LABEL[byKey.get(ch.key)?.role] || ""}</small></span>
-            <span className="qty num">{ch.from} → {ch.to} g</span>
-          </div>
-        ))}
-      </div>
+      <p className="muted" style={{ margin: 0 }}>Con questo cambio il pasto ha {moved.join(", ")}. {ways.length > 1 ? "Scegli come compensare:" : "Basta un ritocco:"}</p>
+      {ways.length > 1 ? (
+        <div className="ios-group" role="radiogroup" aria-label="Come compensare">
+          {ways.map((w, i) => (
+            <button key={waysText(w)} type="button" role="radio" aria-checked={w === way} className="ios-row alt-row" onClick={() => setPicked(i)}>
+              <span className={`ios-tick${w === way ? " on" : ""}`} aria-hidden="true">{w === way && <Check size={14} strokeWidth={3} />}</span>
+              <span className="recalc-lines">{lines(w)}</span>
+            </button>
+          ))}
+        </div>
+      ) : <div className="ios-group"><div className="ios-row"><span className="recalc-lines">{lines(way)}</span></div></div>}
       <p className="muted hint" style={{ margin: 0 }}>
-        {left.length ? `Resta ${left.join(", ")}, dentro la tolleranza.` : "Il pasto torna pari al piano."} Tutto il resto non cambia.
+        {left.length ? `Resta ${left.join(", ")}${way.level === "ok" ? ", dentro la tolleranza" : ""}.` : "Il pasto torna pari al piano."} Tutto il resto non cambia.
       </p>
       <div className="actions">
-        <button type="button" className="btn secondary" onClick={() => setDismissed(true)}>Va bene così</button>
-        <button type="button" className="btn" style={{ flex: 1 }} disabled={disabled} onClick={apply}>Applica</button>
+        <button type="button" className="btn secondary" onClick={() => setDismissed(id)}>Lascia così</button>
+        <button type="button" className="btn" style={{ flex: 1 }} disabled={disabled} onClick={() => onApply(comp.entries(way))}>Applica</button>
       </div>
     </section>
   );

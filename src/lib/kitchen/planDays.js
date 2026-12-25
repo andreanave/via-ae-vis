@@ -18,8 +18,10 @@ export function habitChoices(logs = []) {
   const counts = new Map();
   for (const l of logs) {
     if (l.kind !== "meal" || l.status !== "done") continue;
-    for (const [group, value] of Object.entries(l.choices || {})) {
-      if (group.startsWith("@") || group.includes("~")) continue; // "~": un solo alimento di un'opzione composta // "@giorno": pasto preso da un altro tipo di giorno, non è una scelta di gruppo
+    for (const [group, raw] of Object.entries(l.choices || {})) {
+      // Ritoccato o aggiunto per compensare una sostituzione (Nave 25/12): vale solo per quel pasto, resta l'alternativa scelta.
+      const value = customOf(raw)?.by === "ricalibra" ? customOf(raw).optionKey : raw;
+      if (!value || group.startsWith("+") || group.startsWith("@") || group.includes("~")) continue; // "~": un solo alimento di un'opzione composta // "@giorno": pasto preso da un altro tipo di giorno, non è una scelta di gruppo
       // Tolto o in un'altra quantità solo per quel giorno (Nave 24/12): spesa e meal prep restano quelli del piano.
       if (customOf(value)?.skipped || customOf(value)?.by === "quantita") continue;
       const id = customOf(value) ? `custom:${customOf(value).foodId}` : String(value);

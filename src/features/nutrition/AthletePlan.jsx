@@ -17,7 +17,7 @@ import { useTrainingData } from "../training/useTrainingData.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { useDayOverrides } from "../../lib/dayOverrides.js";
 import { useActor } from "../../lib/assist.jsx";
-import { aheadChoices, buildDay, composedMacros, composedOf, dayOnlyTimes, eatenTotals, effectiveMeal, isWorkoutSupplement, mealsAt, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withAhead, withParts } from "../../lib/dayPlan.js";
+import { addedSwaps, aheadChoices, buildDay, composedMacros, composedOf, dayOnlyTimes, eatenTotals, effectiveMeal, isWorkoutSupplement, mealsAt, mealTime, toMinutes, splitKey, splitTimes, suggestSplit, suppTimeKey, supplementsAuto, SUPP_MODE_KEY, timesForDay, sameFood, swapQty, swapsOf, withAhead, withParts } from "../../lib/dayPlan.js";
 import SupplementModePicker from "../athlete/SupplementModePicker.jsx";
 import SupplementShop from "./SupplementShop.jsx";
 import PlanSearch from "./PlanSearch.jsx";
@@ -119,7 +119,7 @@ function MealCard({ meal: planned, content, time, to, log, done, next, compact, 
           {composed && composed.items.map((x, i) => <li key={i}><span>{x.name}</span><span className="qty">{x.grams ? `${x.grams} g` : ""}</span></li>)}
           {!composed && meal.groups.map(g => {
             const sw = picked(g)?.custom;
-            if (sw) return <li key={g.key} className="varied"><span>{sw.name}<small>{sw.skipped ? "Tolto oggi" : `${sameFood(sw) ? "Nel piano" : `Al posto di ${sw.replaces?.name}`} ${swapQty(sw)}`}</small></span><span className="qty">{sw.skipped ? "—" : `${sw.grams} g`}</span></li>;
+            if (sw) return <li key={g.key} className="varied"><span>{sw.name}<small>{sw.skipped ? "Tolto oggi" : `${sameFood(sw) || sw.by === "ricalibra" ? "Nel piano" : `Al posto di ${sw.replaces?.name}`} ${swapQty(sw)}`}</small></span><span className="qty">{sw.skipped ? "—" : `${sw.grams} g`}</span></li>;
             if (freeTextGroup(g)) {
               const text = textOf(picked(g));
               return <li key={g.key}><span>{groupTitle(g)} · {optionQty(g.options[0])}</span><span className="plan-produce">{text || (next ? "Scegli" : "")}</span></li>;
@@ -135,6 +135,7 @@ function MealCard({ meal: planned, content, time, to, log, done, next, compact, 
                 <span key={o.key}>{i > 0 ? ", " : ""}{shownLabel(o).replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase())} <span className="num">{optionQty(o)}</span></span>))}{others.length > 4 && <span className="plan-or-more"> e altre {others.length - 3}</span>}</li>] : []),
             ];
           })}
+          {!composed && addedSwaps(log?.choices).map(sw => <li key={`+${sw.name}`} className="varied"><span>{sw.name}<small>Aggiunto per compensare</small></span><span className="qty">{sw.grams} g</span></li>)}
         </ul>
         <div className="plan-meal-foot">
           {p && <span className="num">{p.kcal} kcal · C {p.carbs} · P {p.protein} · G {p.fat}</span>}
