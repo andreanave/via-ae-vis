@@ -1,7 +1,7 @@
 // Scheda letta con l'IA (Nave 21/12) → sedute dell'editor. L'IA trascrive, qui si abbinano gli esercizi alla libreria del
 // coach e si rimettono i campi nella forma dell'editor. Diventa sempre una bozza nuova, mai una modifica a quella attiva.
 import { BASE_EXERCISES } from "./baseExercises.js";
-import { guessEquipment, guessGroup, maybeSame, normalize, similarity } from "./exerciseCatalog.js";
+import { activeOnly, guessEquipment, guessGroup, maybeSame, normalize, similarity } from "./exerciseCatalog.js";
 import { applyRows, relabel } from "./programEdit.js";
 import { APPROACHES, approachNames } from "./trainingMethods.js";
 import { newId } from "./trainingOutbox.js";
@@ -45,7 +45,7 @@ export function toSessions(program, catalog, blank, bodyweightOf = () => ({})) {
       if (!hit) {
         const key = normalize(e.name);
         if (!missing.has(key)) {
-          missing.set(key, { key, name: e.name, ids: [], similar: maybeSame(catalog, e.name), equipment: guessEquipment(e.name),
+          missing.set(key, { key, name: e.name, ids: [], similar: maybeSame(activeOnly(catalog), e.name), equipment: guessEquipment(e.name),
             muscle_group: guessGroup(e.name, [...catalog, ...BASE_EXERCISES]) });
         }
         missing.get(key).ids.push(base.id);
