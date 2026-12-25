@@ -34,14 +34,15 @@ const NOTICES = {
 };
 
 // Campi della configurazione di Supabase (Management API, /config/auth).
-export function mailSettings(name) {
+// Gli avvisi partono da soli verso l'indirizzo dell'account, senza passare dall'app: con notices false restano spenti.
+export function mailSettings(name, { notices = true } = {}) {
   const out = {};
   for (const [k, m] of Object.entries(MAILS)) {
     out[`mailer_subjects_${k}`] = m.subject;
     out[`mailer_templates_${k}_content`] = page(name, m);
   }
   for (const [k, m] of Object.entries(NOTICES)) {
-    out[`mailer_notifications_${k}_enabled`] = true;
+    out[`mailer_notifications_${k}_enabled`] = notices;
     out[`mailer_subjects_${k}_notification`] = m.subject;
     out[`mailer_templates_${k}_notification_content`] = page(name, m);
   }
