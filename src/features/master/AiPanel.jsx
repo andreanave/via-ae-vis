@@ -144,24 +144,19 @@ export default function AiPanel({ data }) {
       <section className="gx-panel stack" aria-labelledby="ai-people">
         <h2 id="ai-people" className="gx-h">Chi può usarla</h2>
         {access.length === 0 ? <p className="muted">Nessuno: aggiungi una persona qui sotto.</p> : (
-          <div className="table-scroll">
-            <table className="conn-table ai-table">
-              <thead>
-                <tr><th scope="col">Persona</th>{TOOLS.map(([k, l]) => <th key={k} scope="col">{l}</th>)}<th scope="col">Oggi</th><th scope="col"><span className="sr-only">Togli</span></th></tr>
-              </thead>
-              <tbody>
-                {access.map(r => (
-                  <tr key={r.user_id}>
-                    <th scope="row">{r.name}</th>
-                    {TOOLS.map(([k, l]) => (
-                      <td key={k}><input type="checkbox" role="switch" className="ios-switch" checked={r[k]} aria-label={`${l} per ${r.name}`} onChange={() => toggle(r, k)} /></td>
-                    ))}
-                    <td className="num">{r.used_today}</td>
-                    <td><button type="button" className="btn ghost sm" onClick={() => remove(r)}>Togli</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div>
+            {access.map(r => {
+              const on = TOOLS.filter(([k]) => r[k]).length;
+              return (
+                <details key={r.user_id} className="gx-more">
+                  <summary><span>{r.name}<small className="muted num"> {on === TOOLS.length ? "tutto" : on ? `${on} di ${TOOLS.length}` : "niente"}{r.used_today ? `, ${r.used_today} oggi` : ""}</small></span></summary>
+                  <div className="gx-chips" role="group" aria-label={`Cosa può usare ${r.name}`}>
+                    {TOOLS.map(([k, l]) => <button key={k} type="button" className="chip" aria-pressed={Boolean(r[k])} onClick={() => toggle(r, k)}>{l}</button>)}
+                  </div>
+                  <button type="button" className="btn ghost sm gx-start" onClick={() => remove(r)}>Togli dall'elenco</button>
+                </details>
+              );
+            })}
           </div>
         )}
         <div className="search-row">

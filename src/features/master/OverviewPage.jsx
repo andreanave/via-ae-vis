@@ -8,7 +8,8 @@ import { Panel, PersonCell, nameMap } from "./parts.jsx";
 const KIND_ICON = { workout: Dumbbell, checkin: ClipboardCheck, message: MessageCircle, account: UserPlus, announcement: Megaphone, community: UsersRound };
 const when = iso => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-// Panoramica: i numeri che contano, cosa c'è da sistemare (ogni riga porta dove si sistema), i coach e gli ultimi 7 giorni.
+// Panoramica: i numeri che contano, cosa c'è da sistemare (ogni riga porta dove si sistema) e i coach.
+// Gli ultimi 7 giorni stanno chiusi in fondo.
 export default function OverviewPage({ data, flags, selfId, onGo, onOpen }) {
   const others = data.people.filter(p => p.id !== selfId);
   const real = others.filter(p => !p.is_demo && !p.suspended_at);
@@ -46,43 +47,41 @@ export default function OverviewPage({ data, flags, selfId, onGo, onOpen }) {
           <li key={label}><button type="button" onClick={open}><span>{label}</span><strong className="num">{value}</strong><small>{hint}</small></button></li>
         ))}
       </ul>
-      <div className="gx-two">
-        <div className="gx-col">
-          <Panel title="Da sistemare" id="ov-todo" aside={todo.length > 0 && <span className="muted num">{todo.length}</span>}>
-            {todo.length === 0 ? <p className="gx-fine"><CheckCircle2 size={18} strokeWidth={1.75} aria-hidden="true" />Tutto in ordine.</p> : (
-              <ul className="gx-list">
-                {todo.map((t, i) => (
-                  <li key={i}>
-                    <button type="button" className={`gx-row ${t.level}`} onClick={() => onGo(t.section, { filter: t.filter })}>
-                      <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" /><span>{t.text}</span>
-                      <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-          <Panel title="I coach" id="ov-coach" className="flush">
-            <CoachTable data={data} flags={flags} selfId={selfId} onOpen={onOpen} />
-          </Panel>
-        </div>
-        <Panel title="Ultimi 7 giorni" id="ov-activity">
-          <p className="muted num gx-sum">{data.workouts.filter(w => w.status === "done").length} sedute, {data.weeklies.filter(w => w.status === "confirmed").length} check-in, {data.messages.length} messaggi</p>
-          {activity.length === 0 ? <p className="muted">Ancora nessuna attività questa settimana.</p> : (
+      <div className="gx-two gx-lean">
+        <Panel title="Da sistemare" id="ov-todo" aside={todo.length > 0 && <span className="muted num">{todo.length}</span>}>
+          {todo.length === 0 ? <p className="gx-fine"><CheckCircle2 size={18} strokeWidth={1.75} aria-hidden="true" />Tutto in ordine.</p> : (
             <ul className="gx-list">
-              {activity.map((a, i) => {
-                const Icon = KIND_ICON[a.kind];
-                return (
-                  <li key={i} className="gx-row still">
-                    <Icon size={18} strokeWidth={1.5} aria-hidden="true" /><span>{a.text}</span>
-                    <time className="muted num">{a.at.slice(0, 10) === today ? when(a.at).split(", ").pop() : when(a.at)}</time>
-                  </li>
-                );
-              })}
+              {todo.map((t, i) => (
+                <li key={i}>
+                  <button type="button" className={`gx-row ${t.level}`} onClick={() => onGo(t.section, { filter: t.filter })}>
+                    <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" /><span>{t.text}</span>
+                    <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
             </ul>
           )}
         </Panel>
+        <Panel title="I coach" id="ov-coach" className="flush">
+          <CoachTable data={data} flags={flags} selfId={selfId} onOpen={onOpen} />
+        </Panel>
       </div>
+      <details className="gx-more boxed">
+        <summary><span>Ultimi 7 giorni <small className="muted num">{data.workouts.filter(w => w.status === "done").length} sedute, {data.weeklies.filter(w => w.status === "confirmed").length} check-in, {data.messages.length} messaggi</small></span></summary>
+        {activity.length === 0 ? <p className="muted">Ancora nessuna attività questa settimana.</p> : (
+          <ul className="gx-list">
+            {activity.map((a, i) => {
+              const Icon = KIND_ICON[a.kind];
+              return (
+                <li key={i} className="gx-row still">
+                  <Icon size={18} strokeWidth={1.5} aria-hidden="true" /><span>{a.text}</span>
+                  <time className="muted num">{a.at.slice(0, 10) === today ? when(a.at).split(", ").pop() : when(a.at)}</time>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </details>
     </>
   );
 }

@@ -27,7 +27,7 @@ function useLoad(fn, on) {
 
 const countRows = (p, short = false) => (p.counts || []).filter(c => c.n > 0).map(c => ({ label: COUNT_LABEL[c.key], value: short ? c.n : `${c.n}, ultimo il ${day(c.last)}` }));
 
-export function AccessCheck({ person }) {
+export function AccessCheck({ person, children }) {
   const [open, setOpen] = useState(false);
   const { data: p, error, load } = useLoad(() => loadPerson(person.id), open);
   const { busy, notice, run } = useAction(load);
@@ -39,6 +39,7 @@ export function AccessCheck({ person }) {
       {p && (
         <>
           <Facts rows={[
+            { label: "Iscrizione", value: day(p.created_at) },
             { label: "E-mail confermata", value: p.confirmed_at ? day(p.confirmed_at) : "No", tone: p.confirmed_at ? undefined : "bad" },
             { label: "Ultimo accesso con password", value: since(p.last_sign_in_at) },
             p.must_change_password && { label: "Password", value: "Provvisoria, da cambiare", tone: "idle" },
@@ -63,6 +64,7 @@ export function AccessCheck({ person }) {
           </ul>
         </>
       )}
+      {children}
     </details>
   );
 }
