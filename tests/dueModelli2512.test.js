@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ADVANCED_UNTIL, neurons, roomForAdvanced, useAdvanced } from "../supabase/functions/_shared/aiQuota.js";
 import { CLOUDFLARE_ADVANCED, CLOUDFLARE_MODEL, aiFromEnv } from "../supabase/functions/_shared/aiProviders.js";
 import { estimateWith } from "../supabase/functions/_shared/mealRun.js";
+import { resolveItems, totals } from "../src/lib/offPlan.js";
 import { usageByDay } from "../src/lib/aiUsage.js";
 
 const CF = { AI_MEAL_ENABLED: "true", CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_AI_TOKEN: "t" };
@@ -63,4 +64,11 @@ it("Gestione: neuroni del giorno ai prezzi di ciascun modello", () => {
   ]);
   expect(d.neurons).toBe(Math.round(332 + 36.4));
   expect(d.providers).toEqual([a, l]);
+});
+
+it("l'acqua nel bicchiere vale zero, non il crescione d'acqua", async () => {
+  const search = async () => [{ id: "1", name: "Crescione d'acqua, crudo", kcal: 15.5, status: "verified", state: "raw" }];
+  const items = await resolveItems([{ name: "Acqua", catalog_query: "acqua naturale", grams: 200, per100: { kcal: 0, carbs_g: 0, protein_g: 0, fat_g: 0 } }], search);
+  expect(items[0].foodId).toBeNull();
+  expect(totals(items).kcal).toBe(0);
 });
