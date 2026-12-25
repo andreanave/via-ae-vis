@@ -5,7 +5,7 @@ import { preparePhoto } from "./mealPhoto.js";
 import { requestId } from "./offPlan.js";
 import { fileToWav } from "./audioWav.js";
 
-const OFF = { label_ok: false, recipe_ok: false, program_ok: false, ask_ok: false, summary_ok: false, used: 0, daily_limit: 0 };
+const OFF = { label_ok: false, recipe_ok: false, program_ok: false, ask_ok: false, summary_ok: false, diet_ok: false, used: 0, daily_limit: 0 };
 export async function aiToolsStatus() {
   try {
     const { data, error } = await supabase.rpc("ai_tools_status");
@@ -31,6 +31,7 @@ const REASONS = {
   no_consent: "L'atleta non ha ancora dato il consenso all'uso dell'IA sui suoi dati.",
   no_speech: "Nell'audio non sento parole: forse c'è solo musica.",
   too_long: "L'audio è troppo lungo.",
+  too_much: "La dieta è lunga per una lettura sola: carica un giorno o due alla volta.",
   bad_audio: "Non riesco a leggere l'audio di questo file.",
   offline: "Senza connessione l'IA non è disponibile.",
 };
@@ -46,7 +47,7 @@ export async function callAi(body) {
   return { error: true, reason: reply?.reason || (/fetch|network/i.test(String(error.message)) ? "offline" : "provider") };
 }
 
-// task "label" (1 foto), "recipe" o "program" (fino a 4 immagini, oppure solo il testo).
+// task "label" (1 foto), "recipe", "program" o "diet" (fino a 4 immagini, oppure solo il testo).
 export async function readWithAi(task, files, { text = "" } = {}) {
   let images;
   try { images = await Promise.all([...files].slice(0, task === "label" ? 1 : 4).map(f => preparePhoto(f, { maxSide: 1600 }))); }

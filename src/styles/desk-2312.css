@@ -80,7 +80,7 @@
   .shell.pro .np-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 1rem; align-items: start; }
   .shell.pro .np-main > * { grid-column: 1 / -1; min-width: 0; }
   .shell.pro .np-main:has(> .plan-cards) > .plan-cards { grid-column: 1; grid-row: 1; }
-  .shell.pro .np-main:has(> .plan-cards) > div:has(> input[type="file"]) { grid-column: 2; grid-row: 1; display: grid; gap: 0.4rem; justify-items: end; }
+  .shell.pro .np-main:has(> .plan-cards) > .np-new { grid-column: 2; grid-row: 1; display: grid; gap: 0.4rem; justify-items: end; }
   .shell.pro .np-main > .plan-cards ~ .btn.link { justify-self: start; min-height: 32px; }
   .shell.pro .np-main > .plan-suggestions { margin: 0; padding-block: 0.25rem; }
   .shell.pro .np-main > .quick-edit:not(.has-changes) { margin: 0; padding: 0; background: none; box-shadow: none; border: 0; color: var(--text-2); font-size: 0.86rem; }

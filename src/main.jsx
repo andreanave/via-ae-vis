@@ -73,6 +73,7 @@ import "./styles/giro-2412.css";
 import "./styles/natale-2412.css";
 import "./styles/variazioni-2412.css";
 import "./styles/ripetizioni-2412.css";
+import "./styles/dieta-2512.css";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
 import { BRAND } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";

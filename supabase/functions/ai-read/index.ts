@@ -3,6 +3,7 @@
 //   label   = 1 foto della tabella nutrizionale
 //   recipe  = fino a 4 screenshot, oppure il testo del post, oppure audio (WAV base64) di un video; text = didascalia
 //   program = scheda di allenamento: fino a 4 immagini oppure testo (anche estratto da un PDF nel telefono)
+//   diet    = dieta: fino a 4 immagini oppure testo, senza nome né dati di salute (li toglie l'app prima di inviare)
 //   query   = domanda del coach con i nomi già sostituiti da sigle: torna una richiesta strutturata, i dati li cerca l'app
 //   ask     = domanda dell'atleta sulle sue cose: torna cosa cercare, la risposta la prepara l'app
 //   summary = settimana di un atleta senza nome: torna il riassunto. Serve il consenso di subject
@@ -16,6 +17,7 @@ import { checkImage } from "../_shared/mealAi.js";
 import { QUERY_LIMITS, buildQueryMessages, validateQuery } from "../_shared/askQuery.js";
 import { buildAskMessages, validateAsk } from "../_shared/askMe.js";
 import { READ_LIMITS, buildReadMessages, buildSummaryMessages, checkWav, mockRead, validateLabel, validateProgram, validateRecipe, validateSummary } from "../_shared/readAi.js";
+import { DIET_LIMITS, buildDietMessages, mockDiet, validateDiet } from "../_shared/dietAi.js";
 import { aiFromEnv } from "../_shared/aiProviders.js";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
@@ -24,6 +26,8 @@ const TASKS = {
   recipe: { images: READ_LIMITS.recipeImages, text: READ_LIMITS.recipeText, maxTokens: 2000, timeoutMs: 60000, validate: validateRecipe },
   // Una scheda di 4-5 sedute è una risposta lunga: più token e più tempo.
   program: { images: READ_LIMITS.programImages, text: READ_LIMITS.programText, maxTokens: 6000, timeoutMs: 125000, validate: validateProgram },
+  // Una settimana intera di pasti è la risposta più lunga di tutte.
+  diet: { images: DIET_LIMITS.images, text: DIET_LIMITS.text, maxTokens: 8000, timeoutMs: 130000, validate: validateDiet },
   query: { images: 0, text: QUERY_LIMITS.question, maxTokens: 500, timeoutMs: 30000, validate: null },
   ask: { images: 0, text: QUERY_LIMITS.question, maxTokens: 400, timeoutMs: 30000, validate: null },
   summary: { images: 0, text: READ_LIMITS.summary, maxTokens: 900, timeoutMs: 60000, validate: null },
@@ -49,7 +53,7 @@ async function userId(req: Request): Promise<string | null> {
   return typeof u?.id === "string" ? u.id : null;
 }
 
-const provider = () => aiFromEnv((k: string) => Deno.env.get(k), ({ task }: { task: string }) => mockRead(task));
+const provider = () => aiFromEnv((k: string) => Deno.env.get(k), ({ task }: { task: string }) => (task === "diet" ? mockDiet() : mockRead(task)));
 
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -108,14 +112,16 @@ Deno.serve(async req => {
     const beforeAsk = task === "ask" && body.previous ? validateAsk(body.previous, today) : null;
     const messages = task === "ask" ? buildAskMessages({ question: text, today, previous: beforeAsk && !("error" in beforeAsk) ? beforeAsk : null })
       : task === "query" ? buildQueryMessages({ question: text, today, previous: before && !("error" in before) && before.action === "data" ? before : null })
-      : task === "summary" ? buildSummaryMessages(text) : buildReadMessages(task, { images, text, transcript });
+      : task === "summary" ? buildSummaryMessages(text)
+      : task === "diet" ? buildDietMessages({ images, text }) : buildReadMessages(task, { images, text, transcript });
     const out = await ai.complete({ messages, maxTokens: conf.maxTokens, timeoutMs: conf.timeoutMs, request: { task } });
     tokensIn = out.tokensIn ?? 0; tokensOut = out.tokensOut ?? 0;
     const read = (task === "query" ? validateQuery(out.text, today) : task === "ask" ? validateAsk(out.text, today) : task === "summary" ? validateSummary(out.text, text) : conf.validate!(out.text)) as Record<string, unknown>;
     if ("error" in read) {
       status = "invalid";
       console.error("ai-read invalid", task, read.error, out.finish ?? "-", String(out.text ?? "").length);
-      return fail(502, read.error === "implausible" ? "implausible" : "malformed");
+      // Risposta interrotta a metà: la dieta è troppo lunga per una lettura sola.
+      return fail(502, task === "diet" && out.finish === "length" ? "too_much" : read.error === "implausible" ? "implausible" : "malformed");
     }
     status = read.readable === false ? "unreadable" : "ok";
     return json({ [task]: read, used: slot.used, limit: slot.limit, provider: ai.name, simulated: ai.name === "mock" });

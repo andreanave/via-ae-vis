@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, FileText, FileUp, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Copy, FileText, FileUp, MessageSquareText, Plus, Trash2 } from "lucide-react";
 import ChangeNoteSheet from "../coach/ChangeNoteSheet.jsx";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { formatDay } from "../../lib/format.js";
 import { useDesk } from "../../ui/desk/useDesk.js";
+import DietDoubts from "./DietDoubts.jsx";
+import DietImportSheet from "./DietImportSheet.jsx";
 import DietNotes from "./DietNotes.jsx";
+import DietReview from "./DietReview.jsx";
 import FruitRequests from "./FruitRequests.jsx";
 import MealDiary from "./MealDiary.jsx";
 import PlanSuggestions from "./PlanSuggestions.jsx";
 import PlanView from "./PlanView.jsx";
 import { countCoachAlternatives } from "../../lib/planEdit.js";
-import { SOON_AI } from "../../ui/SoonAi.jsx";
+import { hasDoubts } from "../../lib/diet/dietPlan.js";
 import Menu from "../../ui/Menu.jsx";
-import { activatePlanKeepingAge, deleteDraft, duplicatePlan, listPlans, pdfUrl, quickVersion, readFiberPdf, savePlanContent, saveDraft } from "./nutritionApi.js";
+import { activatePlanKeepingAge, deleteDraft, duplicatePlan, listPlans, pdfUrl, quickVersion, savePlanContent, saveDraft } from "./nutritionApi.js";
 import SupplementsEditor from "./SupplementsEditor.jsx";
 import { setSupplements } from "../../lib/planEdit.js";
 import { loadRecipes } from "../kitchen/recipeApi.js";
@@ -20,19 +23,19 @@ import { todayIso } from "../../lib/format.js";
 
 const STATUS = { draft: "Bozza", active: "Attivo", archived: "Archiviato" };
 
-// Piano alimentare nella scheda atleta: import del PDF Fiber, revisione, attivazione e storico delle versioni.
-export default function NutritionPanel({ athleteId, actorId, readOnly }) {
+// Piano alimentare nella scheda atleta: import da file, foto o testo, revisione, attivazione e storico delle versioni.
+export default function NutritionPanel({ athleteId, actorId, athleteName = "", readOnly }) {
   const [plans, setPlans] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState(null); // { plan, file, title, validFrom }
+  const [draft, setDraft] = useState(null); // { plan, file, title, validFrom, images, text, by }
   const [openId, setOpenId] = useState(null);
   const [diet, setDiet] = useState(null);
   // Nota per l'atleta sul cambio di dieta (Nave 11/12): si apre dopo l'attivazione, o dal piano attivo.
   const [noteFor, setNoteFor] = useState(null);
   // Nota sul cambio di dieta solo se il coach usa i cambi di dieta (Nave 13/12).
   const [prefs] = useCoachPrefs(actorId);
-  const fileRef = useRef(null);
+  const [importing, setImporting] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
   // Modifiche rapide al piano attivo (Nave 19/12): si accumulano qui e si attivano da oggi con un tocco.
@@ -45,20 +48,6 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
 
   const reload = () => listPlans(athleteId).then(setPlans).catch(() => setError("Non riesco a caricare i piani."));
   useEffect(() => { reload(); }, [athleteId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const onFile = async e => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setError(""); setBusy(true);
-    try {
-      const { plan } = await readFiberPdf(file);
-      if (!plan.dayTypes.length) setError("Non ho trovato pasti in questo PDF. È il PDF esportato da Fiber?");
-      else setDraft({ plan, file, title: "Piano alimentare", validFrom: plan.startDate || "" });
-    } catch (err) {
-      setError(err.message || "Non riesco a leggere il PDF.");
-    } finally { setBusy(false); }
-  };
 
   const run = async fn => {
     setError(""); setBusy(true);
@@ -104,48 +93,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
     if (url) window.open(url, "_blank", "noopener");
   };
 
-  if (draft) {
-    const { plan } = draft;
-    return (
-      <div className="stack" style={{ gap: "1rem" }}>
-        <p className="muted" style={{ margin: 0 }}>
-          Controlla il piano letto dal PDF{draft.file?.name ? ` «${draft.file.name}»` : ""} prima di salvarlo.
-          {plan.athleteName ? ` Intestato a: ${plan.athleteName}.` : ""}
-        </p>
-        {plan.warnings.length > 0 && (
-          <div className="notice warning" role="status">
-            <strong>Da controllare</strong>
-            <ul style={{ margin: "0.4rem 0 0", paddingLeft: "1.1rem" }}>
-              {[...new Set(plan.warnings.map(w => w.message))].map(m => <li key={m}>{m}</li>)}
-            </ul>
-          </div>
-        )}
-        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-          <div className="field" style={{ flex: 2, minWidth: 200 }}>
-            <label htmlFor="np-title">Nome del piano</label>
-            <input id="np-title" className="input" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} />
-          </div>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
-            <label htmlFor="np-from">Valido dal</label>
-            <input id="np-from" type="date" className="input" value={draft.validFrom} onChange={e => setDraft({ ...draft, validFrom: e.target.value })} />
-          </div>
-        </div>
-        {plan.weekPattern.length === 7 && (
-          <p className="muted num" style={{ margin: 0, fontSize: "0.9rem" }}>
-            Settimana: {["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"].map((d, i) => `${d} ${plan.weekPattern[i]}`).join(" · ")}
-          </p>
-        )}
-        <PlanSuggestions content={plan} diet={diet} planKey={`bozza:${draft.file?.name || ""}`} />
-        <PlanView content={plan} />
-        {error && <p className="notice error" role="alert">{error}</p>}
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <button type="button" className="btn" disabled={busy} onClick={() => save(true)}>Salva e attiva</button>
-          <button type="button" className="btn secondary" disabled={busy} onClick={() => save(false)}>Salva come bozza</button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => setDraft(null)}>Annulla</button>
-        </div>
-      </div>
-    );
-  }
+  if (draft) return <DietReview draft={draft} onChange={setDraft} diet={diet} athleteName={athleteName} busy={busy} error={error} onSave={save} onCancel={() => { setError(""); setDraft(null); }} />;
 
   const planMenu = p => [
     p.source_path && { label: "Apri il PDF", icon: FileText, onSelect: () => openPdf(p.source_path) },
@@ -164,18 +112,16 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
       </div>
       <div className="stack np-main">
       {!readOnly && (
-        <div>
-          <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={onFile} />
+        <div className="np-new">
           <Menu label="Nuovo piano" buttonClass="btn secondary" items={[
-            { label: "Importa il PDF di Fiber", hint: "Lo controlli prima di salvarlo", icon: FileUp, disabled: busy, onSelect: () => fileRef.current?.click() },
+            { label: "Importa da file o testo", hint: "Excel, Word, PDF (anche di Fiber) o appunti", icon: FileUp, disabled: busy, onSelect: () => setImporting(true) },
             activeNow && { label: "Parti dal piano attivo", hint: "Crea una bozza da modificare con calma", icon: Copy, disabled: busy, onSelect: () => duplicate(activeNow) },
-            { label: "PDF non Fiber", hint: SOON_AI, icon: Sparkles, disabled: true },
           ]}><Plus strokeWidth={1.75} aria-hidden="true" />{busy ? "Un momento…" : "Nuovo piano"}</Menu>
         </div>
       )}
       {error && <p className="notice error" role="alert">{error}</p>}
       {plans === null ? <p className="muted">Caricamento…</p> : plans.length === 0 ? (
-        <p className="muted">Nessun piano alimentare. Con «Nuovo piano» importi il PDF esportato da Fiber.</p>
+        <p className="muted">Nessun piano alimentare. Con «Nuovo piano» importi la dieta da Excel, Word, PDF o testo.</p>
       ) : (
         <>
           <ul className="plan-cards">
@@ -186,7 +132,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
                   <span className={`status-chip ${p.status}`}>{STATUS[p.status]}</span>
                 </button>
                 <div className="plan-card-actions">
-                  {!readOnly && p.status === "draft" && confirmDel !== p.id && (
+                  {!readOnly && p.status === "draft" && confirmDel !== p.id && !hasDoubts(p.content) && (
                     <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlanKeepingAge(p, activeNow)).then(ok => ok && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
                   )}
                   {/* Bozze e piani archiviati si eliminano (Nave 13/12), con conferma al secondo tocco. */}
@@ -227,6 +173,7 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
               )}
             </div>
           )}
+          {!readOnly && open.status === "draft" && <DietDoubts key={`d-${open.id}`} content={open.content} onChange={edit(open)} />}
           {!readOnly && open.status === "draft" && (
             <p className="muted" style={{ margin: 0 }}>
               Bozza modificabile: grammi, alimenti, alternative dal catalogo, ricette e spuntini.
@@ -240,6 +187,8 @@ export default function NutritionPanel({ athleteId, actorId, readOnly }) {
         </>
       )}
       </div>
+      <DietImportSheet open={importing} onClose={() => setImporting(false)} athleteName={athleteName}
+        onRead={read => { setImporting(false); setError(""); setDraft({ ...read, title: "Piano alimentare", validFrom: read.plan.startDate || "" }); }} />
       <ChangeNoteSheet open={Boolean(noteFor)} onClose={() => setNoteFor(null)} refId={noteFor} what="dieta" readOnly={readOnly} />
     </div>
   );

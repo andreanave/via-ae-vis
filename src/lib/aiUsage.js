@@ -10,7 +10,7 @@ export const USD_PER_1000_NEURONS = 0.011;
 export const neurons = (tokensIn, tokensOut, audioSeconds = 0) =>
   ((Number(tokensIn) || 0) * NEURONS_PER_M.in + (Number(tokensOut) || 0) * NEURONS_PER_M.out) / 1e6 + ((Number(audioSeconds) || 0) / 60) * NEURONS_PER_AUDIO_MIN;
 
-export const KIND_LABEL = { text: "Pasti a parole", photo: "Pasti da foto", label: "Etichette", recipe: "Ricette", video: "Ricette da video", program: "Schede", query: "Domande", voice: "Vocali", summary: "Riassunti" };
+export const KIND_LABEL = { text: "Pasti a parole", photo: "Pasti da foto", label: "Etichette", recipe: "Ricette", video: "Ricette da video", program: "Schede", diet: "Diete", query: "Domande", voice: "Vocali", summary: "Riassunti" };
 
 // Righe di ai_usage_summary (giorno, tipo, esito) -> un riepilogo per giorno, dal più recente.
 export function usageByDay(rows) {
