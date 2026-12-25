@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "./AuthProvider.jsx";
 import { authErrorMessage } from "./authErrors.js";
 
-// Usata dopo il link di recupero e al primo accesso con la password provvisoria data dal super amministratore.
+// Usata dopo il link di recupero e al primo accesso con la password provvisoria data dal master.
 export default function NewPasswordPage() {
   const { clearRecovery, user } = useAuth();
   const temporary = Boolean(user?.user_metadata?.must_change_password);

@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   athleteFacts, attentionItems, coachFacts, connectionRows, euro, exerciseStats, feeState, feeTotals, feeWhen, filterPeople, isQuiet, logText, parseEuro, parseInviteList, scheduleText, setupProgress, usageRows, linksOf, personFlags, since, studioCommunity,
-  CHECKS, LOG_GROUPS, checkRows, coachRows, studioPeople } from "../src/lib/masterConsole.js";
+  CHECKS, LOG_GROUPS, checkRows, roleOf, coachRows, studioPeople } from "../src/lib/masterConsole.js";
 import { communitiesFor } from "../src/features/community/communityApi.js";
 
 const NOW = new Date("2026-12-05T20:00:00Z").getTime();
 const ago = d => new Date(NOW - d * 864e5).toISOString();
 const people = [
-  { id: "m", full_name: "DuxNave", role: "professional", is_master: true, email: "m@x.it", last_sign_in_at: ago(0) },
+  { id: "m", full_name: "Nave", role: "professional", is_master: true, email: "m@x.it", last_sign_in_at: ago(0) },
   { id: "c", full_name: "Rugge", role: "professional", email: "rugge@x.it", last_sign_in_at: ago(1) },
   { id: "c2", full_name: "Nuovo coach", role: "professional", email: "n@x.it", last_sign_in_at: null },
   { id: "a", full_name: "Nave Test", role: "athlete", email: "a@x.it", last_sign_in_at: ago(2) },
@@ -61,7 +61,7 @@ describe("console del master", () => {
   it("elenca cosa sistemare, prima l'urgente", () => {
     const items = attentionItems({
       people: people.filter(p => p.id !== "m"), links,
-      invites: [{ accepted_at: null, expires_at: ago(1) }, { accepted_at: null, expires_at: ago(-3) }],
+      invites: [{ id: "i1", email: "luca@x.it", accepted_at: null, expires_at: ago(1) }, { accepted_at: null, expires_at: ago(-3) }],
       members: [{ profile_id: "c", studio_id: "s" }],
       system: { cron: { active: true, last_status: "succeeded" }, alerts_late: 2, supplements_late: 1, rest_late: 0 },
       now: NOW,
@@ -69,12 +69,32 @@ describe("console del master", () => {
     expect(items.map(i => i.text)).toEqual([
       "3 avvisi in ritardo nella coda",
       "Bianca non ha un coach",
-      "1 invito scaduto da rinnovare o togliere",
+      "L'invito di luca@x.it è scaduto",
       "Nuovo coach non è in nessuno studio",
-      "1 account mai entrato",
+      "Nuovo coach non ha mai aperto l'app",
       "Bianca non apre l'app da più di una settimana",
     ]);
+    // Un caso solo apre proprio quello; l'invito si rinnova da lì.
+    expect(items[1]).toMatchObject({ section: "persone", item: "b" });
+    expect(items[2].act).toEqual({ do: "renew", label: "Rinnova", id: "i1" });
+    const many = attentionItems({ invites: [1, 2, 3, 4].map(n => ({ id: `i${n}`, email: `${n}@x.it`, expires_at: ago(1) })), now: NOW });
+    expect(many.map(i => [i.text, i.act])).toEqual([["4 inviti scaduti da rinnovare o togliere", undefined]]);
+    // Il codice dal telefono del master: si ricorda solo quando si sa che manca.
+    expect(attentionItems({ mfa: false })[0]).toMatchObject({ path: "/accesso" });
+    expect([attentionItems({ mfa: null }), attentionItems({ mfa: true })]).toEqual([[], []]);
     expect(attentionItems({ system: { cron: null } })[0].text).toMatch(/non è attivo/);
+  });
+
+  it("le anomalie: il pulsante c'è solo se la soluzione è una, con la sua conferma", () => {
+    const kinds = Object.keys(CHECKS).filter(k => CHECKS[k].level !== "low");
+    for (const kind of kinds) {
+      const [row] = attentionItems({ checks: [{ kind, person: "a", ref: "r", info: {} }], people: [], now: NOW });
+      expect(row.section).toBe("controlli");
+      expect(Boolean(row.act), kind).toBe(Boolean(CHECKS[kind].fix));
+      if (row.act) expect(row.act.ask).toBe(CHECKS[kind].ask || null);
+    }
+    expect(roleOf({ role: "professional", is_master: true })).toBe("Master");
+    expect(roleOf({ role: "professional" })).toBe("Coach");
   });
 
   it("segnali per atleta: pausa, avvio da finire, senza scheda o dieta", () => {
