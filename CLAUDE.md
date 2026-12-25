@@ -58,7 +58,9 @@ npm run build
    schede di allenamento (senza nome e dati personali); domande del coach in «Chiedi ai dati», dove escono solo la domanda
    e sigle al posto dei nomi, mai i dati; riassunto della settimana, solo con il consenso dell'atleta (`ai_consents`,
    controllato dal database) e senza nome. Dal 22/12 (Nave) «Chiedi» dell'atleta: esce solo la domanda che scrive, la risposta
-   la prepara l'app; niente più trascrizione dei vocali. Nessun altro dato (PDF della dieta, anamnesi, foto del corpo) e
+   la prepara l'app; niente più trascrizione dei vocali. Dal 25/12 (OK di Nave) `ai-read` legge anche le diete che il
+   dispositivo non capisce da solo (foto, scritture a mano, scansioni, testi confusi): il testo parte senza nome, contatti e
+   righe sulla salute, e nelle foto l'app chiede di coprire i dati personali. Nessun altro dato (anamnesi, foto del corpo) e
    nessuna altra funzione senza l'OK di Nave. Il fornitore si cambia dai segreti: `docs/ia-fornitori.md`.
 6. Mobile first: tap di almeno 48px (56px nelle schermate da palestra), tema chiaro e scuro.
    Il test finale su Safari di un iPhone vero è manuale e nessuno strumento lo sostituisce.
