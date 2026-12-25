@@ -34,7 +34,7 @@ export default function LoginPage({ note = "" }) {
       const redirectTo = appUrl(); // il ritorno dal link apre la scelta della nuova password
       const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
       if (err) setError(authErrorMessage(err));
-      else setInfo("Se l'indirizzo è registrato, riceverai un'e-mail con il link per scegliere una nuova password.");
+      else setInfo("Se l'indirizzo è registrato, riceverai un'e-mail con il link per scegliere una nuova password. Non arriva? Guarda nello spam, poi scrivi al tuo coach.");
     }
     setBusy(false);
   };

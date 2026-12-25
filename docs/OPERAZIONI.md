@@ -111,6 +111,9 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
 - **Chi usa già l'app con un indirizzo di prova**: non un invito nuovo (nascerebbe un secondo account vuoto) ma
   Gestione › Persone › Aiuta a entrare › **Link di attivazione**. Sceglie la password e ritrova tutto. Il link vale 7 giorni e una volta sola.
 - Chi ha già un indirizzo vero lo cambia da solo in «E-mail e password»: conferma dalla vecchia e dalla nuova casella, account e storico restano.
+- Una persona non riceve le e-mail: Brevo › E-mail transazionali › Contatti bloccati, e sbloccarla. Brevo aggiunge da solo «Annulla iscrizione» anche alle
+  e-mail di servizio (si toglie solo con il piano Enterprise) e chi lo tocca può non ricevere più nemmeno i recuperi della password. Intanto si entra
+  con la password provvisoria dalla Gestione.
 - Telefono dei codici perso: un coach, Gestione › Persone › Aiuta a entrare › «Togli il codice dal telefono». Il master, dall'SQL Editor di Supabase:
   `delete from auth.mfa_factors where user_id = (select id from public.profiles where is_master);`
 - Se dopo un cambio l'app rispondesse a tutti con un errore di accesso, il controllo prima delle richieste si spegne con
