@@ -52,17 +52,6 @@
 .intake-answers dt { font-size: 0.85rem; }
 .intake-answers dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* Editor del questionario base */
-.intake-edit-section { display: grid; gap: 0.75rem; }
-.intake-edit-section .input.strong { font-weight: 600; }
-.intake-edit-list { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.9rem; }
-.intake-edit-list li { display: grid; gap: 0.4rem; }
-.intake-edit-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.intake-edit-row select.input { width: auto; min-height: 40px; }
-.intake-edit-row .input.unit { width: 6.5rem; min-height: 40px; }
-.intake-edit-tools { margin-left: auto; display: inline-flex; }
-.intake-map { font-size: 0.8rem; color: var(--accent); }
-:root[data-theme="dark"] .intake-map { color: var(--text-2); }
 .check-label { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.9rem; }
 .intake-progress.on-band { background: rgb(255 255 255 / 0.22); }
 .intake-progress.on-band > i { background: #fff; }

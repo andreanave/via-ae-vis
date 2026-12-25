@@ -1,0 +1,124 @@
+/* Questionario base del coach, rifatto il 24/12 (Nave): editor a righe e caricamento da file. Solo classi iq-*.
+   L'editor vive in tre posti (Il mio metodo, Configura il tuo studio, finestra dell'avvio): si adatta alla sua larghezza, non a quella dello schermo. */
+.iq { container: iq / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-width: 0; }
+.iq-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.iq-name { flex: 1 1 16rem; display: grid; gap: 0.3rem; min-width: 0; }
+.iq-name > span, .iq-field > span { font-size: 0.82rem; font-weight: 600; color: var(--text-2); }
+.iq-actions { display: flex; align-items: center; gap: 0.5rem; }
+.iq-actions .btn { min-height: 48px; white-space: nowrap; }
+.iq-actions .icon-btn { width: 48px; height: 48px; }
+.iq-lead { margin: 0; font-size: 0.9rem; color: var(--text-2); }
+.iq .input, .iq-import .input { width: 100%; min-width: 0; min-height: 48px; font-size: 16px; }
+
+/* Sezioni: striscia che scorre se lo spazio è poco, colonna ferma a sinistra se c'è posto. */
+.iq-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+.iq-sections { position: relative; display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+.iq-sections::-webkit-scrollbar { display: none; }
+.iq-sections button { flex: none; display: inline-flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 0.9rem; border: 0; border-radius: 12px; background: var(--surface); color: var(--text);
+  font: inherit; font-size: 0.92rem; text-align: left; cursor: pointer; }
+.iq-sections button small { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.iq-sections button[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.iq-sections button[aria-current] small { color: inherit; opacity: 0.75; }
+.iq-sections .iq-new-section { background: none; color: var(--text-2); }
+
+.iq-main { min-width: 0; padding: 0.75rem; border-radius: var(--radius); background: var(--surface); }
+.iq-title { display: flex; align-items: center; gap: 0.25rem; }
+.iq-title .icon-btn { width: 48px; height: 48px; flex: none; }
+/* Titolo e testo si leggono come testo e diventano campi quando ci passi sopra o li tocchi. */
+.iq.iq .iq-title .input, .iq.iq .iq-intro.input { border-color: transparent; background: transparent; }
+.iq-title .input { flex: 1; padding-inline: 0.6rem; font-size: 1.15rem; font-weight: 650; }
+.iq .iq-intro { display: block; padding: 0.5rem 0.6rem; color: var(--text-2); font-size: 0.95rem; line-height: 1.5; resize: none; field-sizing: content; max-height: 16rem; }
+.iq.iq .iq-title .input:hover:not(:read-only), .iq.iq .iq-intro.input:hover:not(:read-only) { border-color: var(--border-strong); }
+.iq.iq .iq-title .input:focus, .iq.iq .iq-intro.input:focus { border-color: var(--border-strong); background: var(--surface-2); color: var(--text); }
+
+.iq-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.iq-item { border-top: 1px solid var(--border); background: var(--surface); }
+.iq-item { scroll-margin: 5rem 0 7rem; }
+.iq-item[data-dragging] { border-radius: 12px; box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.45); }
+.iq-item.open { margin-block: 0.4rem; border: 1px solid var(--border-strong); border-radius: 14px; }
+.iq-item.open + .iq-item { border-top-color: transparent; }
+.iq-row { display: flex; align-items: stretch; }
+.iq-grip { flex: none; width: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--text-2); opacity: 0.6; cursor: grab; touch-action: none; }
+.iq-grip:hover, .iq-grip:focus-visible { opacity: 1; }
+.iq-open { flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.6rem 0.6rem 0.2rem; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.iq-row > .iq-open:first-child { padding-left: 0.6rem; }
+.iq-text { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+.iq-text strong { font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.iq-text small { color: var(--text-2); font-size: 0.85rem; overflow-wrap: anywhere; }
+.iq-tags { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; font-size: 0.8rem; color: var(--text-2); }
+.iq-tags > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.iq-tags svg { flex: none; }
+.iq-chevron { flex: none; color: var(--text-2); transition: transform var(--ease); }
+.iq-item.open .iq-chevron { transform: rotate(180deg); }
+
+.iq-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; margin: 0; padding: 0.4rem 0.9rem 0.9rem; border: 0; min-width: 0; }
+.iq-field { display: grid; gap: 0.3rem; align-content: start; min-width: 0; }
+.iq-options { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+.iq-options li { display: flex; align-items: center; gap: 0.25rem; }
+.iq-options .icon-btn { flex: none; width: 48px; height: 48px; background: none; }
+.iq-add-option { justify-self: start; min-height: 48px; }
+.iq-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
+.iq-switch { display: inline-flex; align-items: center; gap: 0.7rem; min-height: 48px; font-size: 0.95rem; cursor: pointer; }
+.iq-tools { display: inline-flex; gap: 0.25rem; }
+.iq-tools .btn { min-height: 48px; }
+.iq-body .error { margin: 0; }
+.iq-note { margin: 0; color: var(--text-2); font-size: 0.88rem; line-height: 1.45; }
+.iq-add { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 52px; margin-top: 0.6rem; border: 1px dashed var(--border-strong); border-radius: 12px; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.iq-add:hover { background: var(--surface-2); }
+.iq-empty { margin: 1rem 0.6rem; color: var(--text-2); }
+
+.iq-save { position: sticky; bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); z-index: 4; display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 16px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); box-shadow: 0 12px 32px -14px rgb(0 0 0 / 0.5); }
+.iq-save > span { flex: 1; min-width: 0; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.iq-save .btn { flex: none; min-height: 48px; }
+@media (max-width: 899px) { .with-tabs .iq-save { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); } }
+/* Con modifiche da salvare c'è una sola barra ferma in basso: quella del questionario. */
+.setup-page:has(.iq-save) > .setup-cta { position: static; }
+
+@container iq (max-width: 479px) {
+  .iq-actions { width: 100%; }
+  .iq-actions .btn { flex: 1 1 0; min-width: 0; padding-inline: 0.6rem; justify-content: center; }
+  .iq-actions .icon-btn { flex: none; }
+}
+@container iq (min-width: 560px) {
+  .iq-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .iq-body > .wide { grid-column: 1 / -1; }
+  .iq-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 0.75rem; }
+}
+@container iq (min-width: 720px) {
+  .iq-layout { grid-template-columns: 14rem minmax(0, 1fr); gap: 1rem; }
+  .iq-sections { position: sticky; top: 1rem; display: grid; gap: 2px; overflow: visible; }
+  .iq-sections button { justify-content: space-between; background: none; }
+  .iq-sections button:hover:not([aria-current]) { background: var(--surface); }
+  .iq-sections .iq-new-section { justify-content: flex-start; }
+  .iq-main { padding: 1rem; }
+}
+
+/* Carica da file */
+.iq-import { gap: 0.9rem; }
+.iq-drop { display: grid; justify-items: center; gap: 0.3rem; width: 100%; padding: 1.75rem 1rem; border: 1.5px dashed var(--border-strong); border-radius: 16px; background: var(--surface-2); color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.iq-drop > span { color: var(--text-2); font-size: 0.9rem; }
+.iq-drop:hover, .iq-drop.over { border-color: var(--text-2); }
+.iq-drop.over { border-style: solid; }
+@media (pointer: coarse) { .iq-mouse { display: none; } }
+.iq-review .notice { margin: 0; }
+.iq-found { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.iq-found li { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 0.35rem 0.5rem; }
+.iq-found li > :is(select, .status-chip, .iq-found-options, .iq-note) { grid-column: 2; }
+.iq-found .status-chip { justify-self: start; }
+.iq-found li.off { opacity: 0.6; }
+.iq-found .check { justify-self: center; }
+.iq-found textarea { padding: 0.6rem 0.75rem; line-height: 1.5; resize: vertical; }
+.iq-found .iq-found-section { grid-template-columns: minmax(0, 1fr) auto; margin-top: 0.75rem; }
+.iq-found .iq-found-section .input { font-weight: 650; }
+.iq-found .iq-found-section > .iq-note { grid-column: 1 / -1; }
+.iq-found .btn.link { min-height: 48px; }
+.iq-skipped summary { min-height: 48px; display: flex; align-items: center; color: var(--text-2); cursor: pointer; }
+.iq-skipped ul { list-style: none; margin: 0; padding: 0; }
+.iq-skipped li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.9rem; }
+@media (min-width: 700px) {
+  .iq-found li { grid-template-columns: 32px minmax(0, 1fr) 13rem; }
+  .iq-found li > :is(select, .status-chip) { grid-column: 3; }
+}
+.iq-preview { display: grid; gap: 1.75rem; }
+.iq-preview .intake-intro { margin: 0; }
