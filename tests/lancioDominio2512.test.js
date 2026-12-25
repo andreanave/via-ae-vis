@@ -91,6 +91,14 @@ describe("configurazione dell'accesso", () => {
   });
 });
 
+describe("file serviti da Cloudflare", () => {
+  it("il service worker e ciò che importa si ricontrollano sempre, e un file che manca non diventa l'app", () => {
+    const headers = readFileSync("public/_headers", "utf8");
+    for (const f of ["/sw.js", "/sw-notifiche.js"]) expect(headers).toContain(`${f}\n  Cache-Control: no-cache`);
+    expect(readFileSync("public/404.html", "utf8")).toContain("Pagina non trovata");
+  });
+});
+
 describe("indirizzo dello studio nel database", () => {
   const id = s => `00000000-0000-0000-0000-${s.padStart(12, "0")}`;
   const ids = { master: id("ff"), coach: id("c1") };
