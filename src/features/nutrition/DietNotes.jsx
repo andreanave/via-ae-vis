@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { ALLERGENS } from "../../lib/planSuggestions.js";
 import { loadDietNotes, saveDietNotes } from "./nutritionApi.js";
+import { isSolo } from "../../lib/soloState.js";
 
 const EMPTY = { lactose_intolerant: false, intolerances: [], allergens: [], other: "" };
 // Intolleranze da elenco (Nave 13/12); il lattosio resta nella sua colonna perché lo usano i suggerimenti sul piano.
@@ -69,7 +70,7 @@ export default function DietNotes({ athleteId, actorId, readOnly, onChange }) {
   return (
     <fieldset className="diet-notes editing">
       <legend className="eyebrow">Intolleranze e allergie</legend>
-      <p className="muted hint">Servono ai suggerimenti sul piano. Le vedono l'atleta e chi lo segue per l'alimentazione.</p>
+      <p className="muted hint">Servono ai suggerimenti sul piano. {isSolo() ? "Le vedi solo tu, e un coach se un giorno ti segue per l'alimentazione." : "Le vedono l'atleta e chi lo segue per l'alimentazione."}</p>
       <div className="muted hint" id="dn-int">Intolleranze</div>
       <div className="allergen-grid" role="group" aria-labelledby="dn-int">
         {Object.entries(INTOLERANCES).map(([code, label]) => (

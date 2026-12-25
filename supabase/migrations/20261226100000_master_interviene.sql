@@ -7,8 +7,8 @@
 -- agli altri con il suo nome, e i segni «già letto». Vale anche per tabelle e funzioni future con questi nomi.
 create or replace function public.act_is_personal(what text, method text) returns boolean
 language sql immutable set search_path = public as $$
-  select what ~ '(consent|account|password|mfa|push|telegram|google|oauth|connection_token|^seen_|^solo_)'
-    or what in ('athlete_intakes', 'connections', 'app_guides', 'coach_visits', 'notifications', 'accept_invite', 'send_announcement',
+  select what ~ '(consent|account|password|mfa|push|telegram|google|oauth|connection_token|^seen_|(^|_)solo(_|$))'
+    or what in ('athlete_intakes', 'connections', 'app_guides', 'coach_visits', 'notifications', 'accept_invite', 'leave_coach', 'send_announcement',
       'edit_message', 'community_edit_post', 'community_edit_comment', 'community_publish_now', 'community_poll_votes')
     or (method in ('POST', 'PUT') and what in ('messages', 'checkin_comments', 'community_posts', 'community_comments', 'announcements', 'recurring_messages'));
 $$;
@@ -36,6 +36,7 @@ begin
   select * into p from profiles where id = target;
   if not found then raise exception 'person_not_found'; end if;
   if p.is_master or target = auth.uid() then raise exception 'master_locked' using errcode = '42501'; end if;
+  perform public.solo_private_check(target); -- chi usa l'app da solo resta chiuso finché non dà il permesso
   -- Letture (anche le funzioni che leggono soltanto) girano in una transazione di sola lettura: niente da registrare.
   if method not in ('GET', 'HEAD') and current_setting('transaction_read_only') = 'off' then
     if public.act_is_personal(what, method) then raise exception 'act_personal' using errcode = '42501'; end if;

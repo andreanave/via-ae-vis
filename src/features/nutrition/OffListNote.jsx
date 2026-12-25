@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { estimateGrams, noPortionReason, offList } from "../../lib/seasons.js";
+import { isAlone } from "../../lib/soloState.js";
 
 // Frutto fuori dalla frutta consigliata (Nave 23/12): si può mangiare e i grammi ci sono, ma si dice che sono una stima
 // e si può chiedere al coach di aggiungerlo all'elenco.
@@ -27,7 +28,7 @@ export default function OffListNote({ names, fruits, planned = null }) {
                 {fruits.canAsk && <button type="button" className="btn link" disabled={state[name] === "busy"} onClick={() => run(name, () => fruits.cancel(req))}>Ritira</button>}</p>
             )}
             {req?.status === "declined" && <p className="fv-off-state">Il coach preferisce un frutto del tuo elenco.</p>}
-            {!req && !why && fruits.canAsk && (
+            {!req && !why && fruits.canAsk && !isAlone() && (
               <button type="button" className="btn secondary" disabled={state[name] === "busy"} onClick={() => run(name, () => fruits.ask(name, grams))}>
                 <Check size={16} strokeWidth={2} aria-hidden="true" />{state[name] === "busy" ? "Invio…" : "Chiedi se va bene al coach"}
               </button>

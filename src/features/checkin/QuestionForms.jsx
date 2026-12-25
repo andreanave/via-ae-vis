@@ -3,6 +3,7 @@ import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { CUSTOM_KINDS, DAY_KINDS, FIELD_BY_KEY, MOMENT_FROM, MOMENT_LABELS, baseField, cleanCustom, customToField } from "../../lib/checkinFields.js";
 import { changesData } from "../../lib/checkinEdit.js";
 import FieldInput from "./FieldInput.jsx";
+import { isSolo } from "../../lib/soloState.js";
 
 const MOMENTS = ["morning", "evening", "weekly"];
 
@@ -37,7 +38,7 @@ function Ends({ low, high, max, onChange }) {
 }
 
 const Required = ({ moment, value, onChange }) => (
-  <label className="cq-switch"><span>Obbligatoria<small>{MOMENT_LABELS[moment]}: l'atleta non conferma senza rispondere</small></span>
+  <label className="cq-switch"><span>Obbligatoria<small>{MOMENT_LABELS[moment]}: {isSolo() ? "non si conferma" : "l'atleta non conferma"} senza rispondere</small></span>
     <input type="checkbox" role="switch" className="ios-switch" checked={value} onChange={e => onChange(e.target.checked)} /></label>
 );
 
@@ -46,7 +47,7 @@ function Preview({ field }) {
   const [value, setValue] = useState("");
   return (
     <div className="cq-preview day-field-sheet">
-      <span className="eyebrow">Come la vede l'atleta</span>
+      <span className="eyebrow">{isSolo() ? "Come la vedrai" : "Come la vede l'atleta"}</span>
       <h4 id="cq-try-label">{field.label}</h4>
       {field.hint && <p className="field-hint muted">{field.hint}</p>}
       <FieldInput id="cq-try" field={field} value={value} onChange={setValue} />
@@ -64,7 +65,7 @@ export function BaseFieldForm({ fieldKey, moment, required, changed, onSubmit, o
   return (
     <form className="cq-form" onSubmit={e => { e.preventDefault(); onSubmit(d, req); }}>
       <div className="field"><label htmlFor="cq-label">Nome</label><input id="cq-label" className="input" maxLength={80} placeholder={base.label} value={d.label} onChange={e => set({ label: e.target.value })} /></div>
-      <div className="field"><label htmlFor="cq-hint">Spiegazione per l'atleta (facoltativa)</label><input id="cq-hint" className="input" maxLength={160} placeholder="Es. A digiuno, dopo il bagno" value={d.hint} onChange={e => set({ hint: e.target.value })} /></div>
+      <div className="field"><label htmlFor="cq-hint">Spiegazione{isSolo() ? "" : " per l'atleta"} (facoltativa)</label><input id="cq-hint" className="input" maxLength={160} placeholder="Es. A digiuno, dopo il bagno" value={d.hint} onChange={e => set({ hint: e.target.value })} /></div>
       {base.type === "scale" && <Ends low={d.low} high={d.high} max={base.max} onChange={set} />}
       {moment !== "weekly" && <Days value={d.days} onPick={days => set({ days })} />}
       <Required moment={moment} value={req} onChange={setReq} />
@@ -74,7 +75,7 @@ export function BaseFieldForm({ fieldKey, moment, required, changed, onSubmit, o
         <button type="submit" className="btn block">Fatto</button>
         {changed && <button type="button" className="btn ghost block" onClick={onReset}><RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" />Torna alla voce originale</button>}
         {onRemove ? <button type="button" className="btn ghost block danger-text" onClick={onRemove}>Togli {MOMENT_FROM[moment]}</button>
-          : <p className="muted hint" style={{ margin: 0, textAlign: "center" }}>Questa voce c'è sempre: riporta quello che l'atleta scrive nei giorni.</p>}
+          : <p className="muted hint" style={{ margin: 0, textAlign: "center" }}>Questa voce c'è sempre: riporta quello che {isSolo() ? "scrivi" : "l'atleta scrive"} nei giorni.</p>}
       </div>
     </form>
   );
@@ -144,7 +145,7 @@ export function QuestionForm({ question, moment, saved, required, onSubmit, onAr
         </div>
       )}
 
-      <div className="field"><label htmlFor="cq-hint">Spiegazione per l'atleta (facoltativa)</label>
+      <div className="field"><label htmlFor="cq-hint">Spiegazione{isSolo() ? "" : " per l'atleta"} (facoltativa)</label>
         <input id="cq-hint" className="input" maxLength={160} placeholder="Es. Conta solo la camminata veloce" value={d.hint || ""} onChange={e => set({ hint: e.target.value })} /></div>
       <div className="field"><span className="label">Quando chiederla</span>
         <Chips multi label="Quando chiederla" items={MOMENTS.map(m => [m, MOMENT_LABELS[m]])} value={d.moments} onPick={m => set({ moments: MOMENTS.filter(x => (x === m ? !d.moments.includes(m) : d.moments.includes(x))) })} /></div>

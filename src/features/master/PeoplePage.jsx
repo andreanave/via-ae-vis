@@ -15,7 +15,7 @@ function status(p, row) {
   if (p.suspended_at) return ["bad", "Sospeso"];
   if (p.is_demo) return ["off", "Di prova"];
   if (p.role !== "athlete") return p.is_master ? ["off", "Master"] : ["ok", "Attivo"];
-  if (!row.links.length) return ["idle", "Senza coach"];
+  if (!row.links.length) return p.solo ? ["ok", "Autonomo"] : ["idle", "Senza coach"];
   const paused = row.links.find(l => l.pause_state);
   if (paused) return ["off", PAUSE_LABEL[paused.pause_state]];
   if (row.setup?.next) return ["idle", `Avvio ${row.setup.count} di 5`];

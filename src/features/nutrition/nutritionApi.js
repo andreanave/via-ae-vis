@@ -7,7 +7,7 @@ import { splitPairedGroups } from "../../lib/fiber/parseFiber.js";
 import { tidyPlan } from "../../lib/fiber/tidyPlan.js";
 
 const BUCKET = "nutrition-pdfs";
-const COLUMNS = "id, athlete_id, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
+const COLUMNS = "id, athlete_id, created_by, title, version, valid_from, status, week_pattern, content, review, source_path, created_at, activated_at";
 
 // I piani importati prima del 10/12 tengono "Pane + Marmellata" in un solo gruppo: li separiamo alla lettura.
 // Dal 24/12 anche nomi dei pasti, alternative dell'olio e note si riscrivono qui (tidyPlan), senza toccare i dati.

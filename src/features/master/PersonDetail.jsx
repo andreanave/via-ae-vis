@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, BadgeCheck, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, LogOut, Mail, PauseCircle, Pencil, PlayCircle, Plus, RotateCcw, ShieldOff, SlidersHorizontal, Trash2, UserCog } from "lucide-react";
+import { cleanEmail, isEmail } from "../../lib/address.js";
 import { MODULE_LABELS, appUrl, callName, formatDay } from "../../lib/format.js";
 import { PAUSE_LABEL, ROLE_LABEL, addressOf, roleOf, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
+import { supabase } from "../../lib/supabase.js";
 import Menu from "../../ui/Menu.jsx";
 import ClaimLink from "./ClaimLink.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
@@ -33,6 +35,17 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
   const l = linksOf(person.id, data.links);
   const isAthlete = person.role === "athlete";
   const self = person.id === selfId;
+  // Atleta autonomo: senza coach i suoi dati si aprono solo se dà il permesso lui (Impostazioni › Chi mi segue).
+  const [solo, setSolo] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setSolo(null);
+    if (isAthlete) supabase.from("solo_athletes").select("support_until").eq("athlete_id", person.id).eq("active", true).maybeSingle()
+      .then(({ data: row }) => active && setSolo(row || null), () => {});
+    return () => { active = false; };
+  }, [person.id, isAthlete]);
+  const allowed = solo?.support_until && new Date(solo.support_until) > new Date();
+  const closed = Boolean(solo && !l.asAthlete.length && !allowed);
   const call = person.nickname || person.full_name || "questa persona";
 
   const act = async (fn, ok) => { setConfirm(null); const out = await run(fn, ok); if (out !== undefined) setForm(null); return out; };
@@ -74,11 +87,12 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
   return (
     <div className="gx-detail">
       <div className="gx-top">
-        <button type="button" className="btn" onClick={() => onAssist(person)}><Eye size={18} strokeWidth={1.5} aria-hidden="true" />Vedi la sua app</button>
+        <button type="button" className="btn" disabled={closed} onClick={() => onAssist(person)}><Eye size={18} strokeWidth={1.5} aria-hidden="true" />Vedi la sua app</button>
         {canAct && !person.is_demo && <Menu label={`Aiuta ${call} a entrare`} items={access} buttonClass="btn secondary"><KeyRound size={18} strokeWidth={1.5} aria-hidden="true" />Aiuta a entrare</Menu>}
         {canAct && <Menu label={`Altre azioni per ${call}`} items={menu} />}
       </div>
       <Notice notice={notice} />
+      {closed && <p className="muted gx-tight">Usa l'app da solo: i suoi dati restano chiusi finché non dà il permesso da Impostazioni › Chi mi segue.</p>}
       {person.suspended_at && !confirm && (
         <div className="notice warning gx-confirm">
           <div>Account sospeso il {day(person.suspended_at)}. {call} non può entrare e non riceve notifiche; i dati restano.</div>
@@ -104,6 +118,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
 
       <Facts rows={[
         { label: "Ruolo", value: `${roleOf(person)}${person.is_demo ? ", di prova" : ""}` },
+        solo && { label: "Autonomo", value: l.asAthlete.length ? "Per le aree che il coach non segue" : allowed ? `Ha permesso di aprire i dati fino al ${day(solo.support_until)}` : "Senza coach né studio" },
         !person.is_demo && { label: "E-mail", value: person.email || "Non disponibile" },
         !person.is_demo && { label: "Ultima volta nell'app", value: since(seenAt(person)), tone: seenAt(person) ? undefined : "idle" },
         isAthlete && person.active_days_14 !== undefined && { label: "Giorni attivi", value: `${person.active_days_14} negli ultimi 14` },
@@ -285,8 +300,8 @@ function PasswordHelp({ call, email, address, busy, onCreate, onClose }) {
 
 function EmailForm({ call, email, busy, onSave, onCancel }) {
   const [mail, setMail] = useState("");
-  const next = mail.trim().toLowerCase();
-  const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next) && next !== (email || "").toLowerCase();
+  const next = cleanEmail(mail);
+  const ok = isEmail(next) && next !== (email || "").toLowerCase();
   return (
     <form className="gx-box" noValidate onSubmit={e => { e.preventDefault(); if (ok) onSave(next); }}>
       <p>{call} entra con {email}. Dal cambio in poi entra con il nuovo indirizzo e lì riceve il link per la password. La password e i dati restano gli stessi.</p>

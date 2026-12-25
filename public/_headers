@@ -9,6 +9,8 @@
   Strict-Transport-Security: max-age=31536000
 /sw.js
   Cache-Control: no-cache
+/sw-notifiche.js
+  Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
 /assets/*

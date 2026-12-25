@@ -26,6 +26,7 @@ import DataTable from "../../ui/desk/DataTable.jsx";
 import SplitView from "../../ui/desk/SplitView.jsx";
 import { useDesk } from "../../ui/desk/useDesk.js";
 import Stepper from "../../ui/Stepper.jsx";
+import { isAlone } from "../../lib/soloState.js";
 
 const r0 = v => Math.round(v || 0);
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -37,10 +38,10 @@ export function recipeBadges(recipe, viewerId, isCoach = false) {
   if (!row) return [{ label: "Ricettario fit", tone: "brand" }];
   const mine = row.author_id === viewerId;
   const byCoach = row.author_id === row.professional_id;
-  const out = [{ label: mine ? "Tua" : byCoach ? `Coach · ${row.author_name}` : `Di ${row.author_name}`, tone: byCoach ? "coach" : "athlete" }];
+  const out = [{ label: mine ? "Tua" : byCoach ? `Coach · ${row.author_name}` : `Di ${row.author_name}`, tone: byCoach && !mine ? "coach" : "athlete" }];
   if (row.suggested_name) out.push({ label: `Suggerita da ${row.suggested_by === viewerId ? "te" : row.suggested_name}`, tone: "athlete" });
   if (!row.shared && row.proposed) out.push({ label: isCoach ? "Da approvare" : "Proposta al coach", tone: "warn" });
-  else if (!row.shared) out.push({ label: isCoach ? "Da condividere" : "Solo tu e il coach", tone: "warn" });
+  else if (!row.shared && !isAlone()) out.push({ label: isCoach ? "Da condividere" : "Solo tu e il coach", tone: "warn" });
   return out;
 }
 
@@ -87,7 +88,7 @@ export function RecipeDetail({ recipe, target, mealName, avoid = null, badges = 
         <p className={`hint ${fit.level === "ok" ? "muted" : "freq-warn"}`} style={{ margin: 0 }}>
           {fit.level === "ok"
             ? "Dosi ricalibrate sul pasto del piano, dentro la tolleranza."
-            : `La ricetta si avvicina al pasto ma resta uno scostamento (${fitNote(fit)}): scegline un'altra o chiedi al coach.`}
+            : `La ricetta si avvicina al pasto ma resta uno scostamento (${fitNote(fit)}): scegline un'altra${isAlone() ? "" : " o chiedi al coach"}.`}
         </p>
       )}
       {!base && target && fit.core?.length > 0 && (
@@ -226,7 +227,7 @@ export default function RecipeBookPage() {
             <button type="button" className="btn secondary" onClick={() => toggleShare(open)}>
               <Share2 size={16} strokeWidth={2} aria-hidden="true" />{open.row.shared ? "Non mostrarla più agli atleti" : "Condividi con gli atleti"}</button>
           ))}
-          {!isCoach && open.row.author_id === actor.id && !open.row.shared && (
+          {!isCoach && !isAlone() && open.row.author_id === actor.id && !open.row.shared && (
             <button type="button" className="btn secondary" onClick={() => togglePropose(open)}>
               <Send size={16} strokeWidth={2} aria-hidden="true" />{open.row.proposed ? "Ritira la proposta" : "Proponi al coach per lo studio"}</button>
           )}
@@ -354,6 +355,7 @@ export default function RecipeBookPage() {
       <p className="muted hint" style={{ margin: 0 }}>
         {isCoach
           ? "Le ricette che aggiungi le vedono i tuoi atleti. Quelle dei tuoi atleti restano tra te e loro finché non le approvi: allora entrano nel ricettario dello studio con il loro nome sopra."
+          : isAlone() ? "Le dosi si adattano al pasto del tuo piano che scegli. Le ricette che aggiungi restano solo tue."
           : "Le dosi si adattano al pasto che scegli: se il coach ti ha dato un pasto preciso, quello resta il riferimento. Una tua ricetta puoi proporla al coach: se la approva la trovano anche gli altri atleti dello studio."}
       </p>
 

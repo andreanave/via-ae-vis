@@ -12,6 +12,7 @@ import { saveRecipe } from "./recipeApi.js";
 import RecipeImport from "./RecipeImport.jsx";
 import "../../styles/contenuti-1212.css";
 import NumberField from "../../ui/NumberField.jsx";
+import { isAlone } from "../../lib/soloState.js";
 
 const START = { carbs: 80, protein: 120, fat: 10, veg: 150, fruit: 120, sweet: 10 };
 const r0 = v => Math.round(v || 0);
@@ -141,7 +142,7 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
         </div>
       </div>
       {collections.length > 0 && (
-        <label className="field"><span>Raccolta del coach</span>
+        <label className="field"><span>{isAlone() ? "Raccolta" : "Raccolta del coach"}</span>
           <select className="input" value={collection} onChange={e => setCollection(e.target.value)}>
             <option value="">Nessuna</option>
             {collections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -222,7 +223,7 @@ export default function RecipeEditor({ home, initial = null, onSaved, importText
             <input type="checkbox" role="switch" className="ios-switch" checked={shared} onChange={e => setShared(e.target.checked)} /></label>
         </div>
       )}
-      {!home.isCoach && !row?.shared && (
+      {!home.isCoach && !isAlone() && !row?.shared && (
         <div className="ios-group">
           <label className="ios-row"><span className="ios-label">Proponila a {home.professionalName || "il coach"}<small>Se la approva entra nel ricettario dello studio, con il tuo nome sopra</small></span>
             <input type="checkbox" role="switch" className="ios-switch" checked={proposed} onChange={e => setProposed(e.target.checked)} /></label>

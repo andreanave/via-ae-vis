@@ -38,6 +38,7 @@
 - L'app di Vis Æ Vis è la base comune (`PRACTICE_BASE` in `src/lib/practice.js`); studio e coach salvano solo le differenze.
 - Le quote degli atleti si segnano a mano, senza pagamenti nell'app; gli atleti non le vedono.
 - Il master gestisce la piattaforma e non allena: ha un menu suo (`/gestione`) e apre le schermate altrui con «Vedi come».
+  Dal 26/12 (Nave: «se qualcuno fa casino devo poter intervenire») può anche modificare al loro posto, con «Modifica»; tutto resta nel registro.
 - **Campi del report (Nave 24/12)**: il coach crea e modifica i campi di ogni atleta e le risposte già date restano sempre
   leggibili, anche dei campi tolti («Non più chieste»). Il tipo di dato delle voci dell'app è fisso.
 - Un frutto fuori dall'elenco del piano si stima (stessi carboidrati di una porzione dell'elenco), si dice che non è tra la frutta
@@ -138,6 +139,21 @@ posto e giorni della settimana incerti restano segnati nel piano (`doubt`, `unpl
 Foto, scritture a mano, scansioni e testi che le regole non capiscono li legge l'IA (`ai-read`, tipo `diet`), accesa per tutti dal
 25/12 con l'ok del proprietario (`ai_access.diet`). Dal testo escono nome, contatti e righe sulla salute; anche qui i dubbi si confermano.
 Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
+
+## Atleti autonomi, senza coach né studio (Nave 25/12)
+
+- Allenamento e dieta da subito. L'autonomo usa le stesse schermate e gli stessi dati, ma scrive scheda, dieta e domande del report solo per sé
+  (`/allenamento/scheda`, `/alimentazione/piano`, `/report/domande`). L'app non crea schede né diete.
+- Entra solo con un invito del master (Gestione › Inviti › «Atleta autonomo»). Per entrare: almeno 18 anni e consenso separato sui dati della salute.
+  Il testo sta in `src/lib/soloConsent.js` ed è **provvisorio**: prima di persone vere lo rivede un consulente privacy. Se cambia, cambia anche `NOTICE_VERSION`.
+- «Autonomo» non è un collegamento con sé stessi: è una riga in `solo_athletes`. Le aree che gestisce sono le sue meno quelle seguite da un coach,
+  calcolate ogni volta: quando un coach arriva o va via non c'è niente da spostare e lo storico resta dov'è.
+- Il master non legge i dati di un autonomo se la persona non lo permette (al massimo 30 giorni, dall'app 7).
+- La scheda di un coach che non segue più si usa ma non si modifica: se ne fa una copia.
+- Gli atleti già seguiti non vedono niente di nuovo finché `solo_config.open` è spento (interruttore in Gestione › Inviti).
+- L'IA parte spenta per ogni autonomo; se il master la accende valgono i limiti di `solo_config` (5 pasti, 10 domande, 3 schede al giorno, 100 in tutto).
+- Marchio neutro provvisorio «Il mio percorso» (`NEUTRAL_BRAND`): il nome vero lo sceglie Nave. Nome e icona dell'app installata restano quelli di `BRAND`.
+- «Elimina il mio account» c'è solo per chi è senza coach: prima i file, poi account e dati, senza ritorno.
 
 ## Dominio, accesso ed e-mail (Nave 23-25/12)
 

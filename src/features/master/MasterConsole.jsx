@@ -106,6 +106,7 @@ export default function MasterConsole() {
 const InviteMenu = ({ onInvite }) => (
   <Menu label="Chi vuoi invitare" buttonClass="btn sm on-band primary" items={[
     { label: "Un atleta", icon: Dumbbell, hint: "Anche un elenco intero", onSelect: () => onInvite("atleta") },
+    { label: "Un atleta autonomo", icon: UserPlus, hint: "Senza coach né studio", onSelect: () => onInvite("autonomo") },
     { label: "Un coach o uno studio", icon: Building2, hint: "Con un atleta di prova", onSelect: () => onInvite("coach") },
   ]}><UserPlus size={18} strokeWidth={1.5} aria-hidden="true" />Invita</Menu>
 );

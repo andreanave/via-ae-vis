@@ -34,7 +34,8 @@ export const addressOf = (personId, data) => {
   const id = studiosOf(personId, data.members)[0]?.studio_id || data.links.find(l => l.athlete_id === personId && l.status === "active")?.studio_id;
   return data.studios.find(s => s.id === id && !s.suspended_at)?.address || null;
 };
-export const inviteAddress = (i, data) => data.studios.find(s => s.id === i.studio_id)?.address || addressOf(i.invited_by, data);
+// L'atleta autonomo non ha uno studio: il suo link resta sull'indirizzo della piattaforma.
+export const inviteAddress = (i, data) => i.kind === "solo" ? null : data.studios.find(s => s.id === i.studio_id)?.address || addressOf(i.invited_by, data);
 export const studiosOf = (personId, members = []) => members.filter(m => m.profile_id === personId);
 
 // Filtri dell'elenco persone.
@@ -63,7 +64,7 @@ export function filterPeople(people = [], { query = "", filter = "all", links = 
     if (p.id === selfId) return false;
     if (q && !`${p.full_name || ""} ${p.nickname || ""} ${p.email || ""}`.toLowerCase().includes(q)) return false;
     if (filter === "athlete" || filter === "professional") return p.role === filter;
-    if (filter === "unlinked") return p.role === "athlete" && !linked.has(p.id);
+    if (filter === "unlinked") return p.role === "athlete" && !p.solo && !linked.has(p.id);
     if (filter === "never") return !p.last_sign_in_at && !p.last_seen;
     if (filter === "suspended") return Boolean(p.suspended_at);
     if (filter === "quiet") return isQuiet(p);
@@ -128,7 +129,8 @@ export function attentionItems({ people: everyone = [], links = [], invites = []
   }
   const lateFees = fees.filter(f => feeState(f, now) === "late").length;
   if (lateFees) items.push({ level: "mid", section: "quote", text: lateFees === 1 ? "Una quota è scaduta" : `${lateFees} quote scadute` });
-  const unlinked = people.filter(p => p.role === "athlete" && !p.is_master && !linked.has(p.id));
+  // Chi usa l'app da solo non ha un coach per scelta: non è da sistemare.
+  const unlinked = people.filter(p => p.role === "athlete" && !p.solo && !p.is_master && !linked.has(p.id));
   if (unlinked.length) items.push({ level: "mid", section: "persone", filter: "unlinked", ...only(unlinked),
     text: unlinked.length === 1 ? `${unlinked[0].full_name || "Un atleta"} non ha un coach` : `${unlinked.length} atleti senza coach` });
   const expired = invites.filter(i => !i.accepted_at && new Date(i.expires_at).getTime() <= now);
@@ -397,7 +399,8 @@ export function logText({ action, target_name: who = "", detail: d = {} }) {
     case "link": return `${n} collegato a ${d.coach || "un coach"}${d.modules ? ` (${mods(d.modules)})` : ""}`;
     case "unlink": return `Rapporto chiuso tra ${n} e ${d.coach || "un coach"}`;
     case "modules": return `Moduli di ${n} con ${d.coach || "il coach"}: ${mods(d.modules)}`;
-    case "invite": return `Invito ${d.kind === "professional" ? "da coach" : "da atleta"} per ${n}`;
+    case "invite": return `Invito ${d.kind === "professional" ? "da coach" : d.kind === "solo" ? "da atleta autonomo" : "da atleta"} per ${n}`;
+    case "self_delete": return "Un atleta autonomo ha eliminato il suo account";
     case "invite_renew": return `Invito rinnovato per ${n}`;
     case "invite_remove": return `Invito tolto a ${n}`;
     case "studio_new": return `Studio creato: ${n}`;

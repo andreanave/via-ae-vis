@@ -25,6 +25,7 @@ import SplitView from "../../ui/desk/SplitView.jsx";
 import DataTable from "../../ui/desk/DataTable.jsx";
 import { useDesk } from "../../ui/desk/useDesk.js";
 import { confirmLeave } from "../../lib/unsavedGuard.jsx";
+import { isSolo } from "../../lib/soloState.js";
 import { AREAS, EQUIPMENT, NO_GROUP, activeOnly, areaOf, duplicatePairs, equipmentOf, filterExercises, matchesInfo, pairKey, sections, sortExercises } from "../../lib/exerciseCatalog.js";
 
 const SORTS = [["gruppo", "Per gruppo"], ["nome", "A-Z"], ["recenti", "Recenti"]];
@@ -90,7 +91,8 @@ export default function ExerciseCatalog() {
   };
 
   const reload = () => {
-    loadExerciseUsage(actor.id).then(setUsage).catch(() => setUsage(null));
+    // «Chi lo fa» serve a chi segue degli atleti: l'autonomo ha solo sé stesso.
+    if (!isSolo()) loadExerciseUsage(actor.id).then(setUsage).catch(() => setUsage(null));
     return loadCatalog(actor.id).then(setList).catch(() => setList(l => l || []));
   };
   useEffect(() => { reload(); }, [actor.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -216,7 +218,8 @@ export default function ExerciseCatalog() {
   return (
     <section className="hf-page hf-flow editor ex-catalog">
       <Band eyebrow={list ? `${all.length} esercizi` : "Libreria"} title="Catalogo esercizi"
-        sub="Li scegli quando scrivi una scheda. Gli atleti vedono video e istruzioni."
+        back={isSolo() ? { to: "/allenamento/scheda", label: "La mia scheda" } : undefined}
+        sub={`Li scegli quando scrivi una scheda.${isSolo() ? "" : " Gli atleti vedono video e istruzioni."}`}
         actions={!readOnly && <button className="btn sm on-band primary" type="button" onClick={() => edit(null)}><Plus size={16} strokeWidth={2} aria-hidden="true" />{table ? "Nuovo esercizio" : "Nuovo"}</button>} />
 
       <SplitView className="ex-split" open={panel} onClose={close} width={460} wide title={editing === "new" ? "Nuovo esercizio" : editing ? "Modifica esercizio" : shownEx?.name}
@@ -245,7 +248,7 @@ export default function ExerciseCatalog() {
             filtri, sulla stessa riga; sotto compare solo quello che serve per la palestra scelta. */}
         <div className="ex-toolbar wrap">
           <Filters items={[
-            { label: "Palestra", icon: Building2, anyLabel: "Nessuna palestra", value: gymId || "", onChange: v => (v === "__gestisci" ? setGymSheet(true) : pickGym(v)),
+            !isSolo() && { label: "Palestra", icon: Building2, anyLabel: "Nessuna palestra", value: gymId || "", onChange: v => (v === "__gestisci" ? setGymSheet(true) : pickGym(v)),
               options: [...gyms.map(g => ({ value: g.id, label: g.name })), ...(!readOnly ? ["-", { value: "__gestisci", label: gyms.length ? "Gestisci le palestre…" : "Aggiungi una palestra…", action: true }] : [])] },
             { label: "Gruppo", icon: PersonStanding, anyLabel: area && area !== NO_GROUP ? `Tutto: ${area.toLowerCase()}` : "Tutti i gruppi", value: group,
               onChange: g => { setGroup(g); if (g) setArea(areaOf(g)); },

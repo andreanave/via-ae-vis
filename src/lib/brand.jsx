@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
 import { useActor } from "./assist.jsx";
+import { NEUTRAL_BRAND } from "../config/brand.js";
+import { isAlone } from "./soloState.js";
 import { studioAddress } from "./address.js";
 
 // Marchio dello studio dell'utente (o dell'utente assistito dal master).
@@ -55,7 +57,7 @@ export function BrandProvider({ children }) {
     return () => { active = false; };
   }, [actor.id, actor.assisting, version]);
 
-  return <BrandContext.Provider value={{ brand, refresh: () => setVersion(v => v + 1) }}>{children}</BrandContext.Provider>;
+  return <BrandContext.Provider value={{ brand: isAlone() ? NEUTRAL_BRAND : brand, refresh: () => setVersion(v => v + 1) }}>{children}</BrandContext.Provider>;
 }
 
 export const useBrand = () => useContext(BrandContext) || { brand: null, refresh: () => {} };

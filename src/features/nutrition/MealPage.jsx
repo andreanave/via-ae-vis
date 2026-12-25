@@ -37,6 +37,7 @@ import OffPlanSheet from "./OffPlanSheet.jsx";
 import { ESTIMATE_PREFIX, offPlanNote, withEstimateNote } from "../../lib/mealVariations.js";
 import DayVariationSheet from "./DayVariationSheet.jsx";
 import { CONFIDENCE_LABEL, SOURCE_LABEL, newExtraKey, offPlanOf } from "../../lib/offPlan.js";
+import { isAlone } from "../../lib/soloState.js";
 const RecipeDetail = lazy(() => import("../kitchen/RecipeBookPage.jsx").then(m => ({ default: m.RecipeDetail })));
 
 const optionLabel = o => o.components.map(c => c.name).join(" + ");
@@ -282,16 +283,18 @@ export default function MealPage() {
   const outOfPlan = Object.values(choices).some(v => customOf(v)) || Boolean(composed);
   // Solo alimenti ridotti o tolti: è una variazione di oggi, non un alimento fuori piano (Nave 24/12).
   const onlyLess = !composed && swaps.length > 0 && swaps.every(sw => sw.skipped || sameFood(sw));
+  const seen = isAlone() ? "" : ", il coach lo vede";
+  const noteTitle = isAlone() ? "Nota del pasto" : "Nota per il coach";
   const status = skipped
     ? { icon: CircleSlash, tone: "warn", text: "Segnato come saltato.", action: ["Annulla", () => persist(choices, note, "done")] }
     : notYet
       ? { icon: Circle, tone: "warn", text: composed ? "In programma al posto del pasto del piano: tocca Fatto quando l'hai mangiato." : "Non ancora fatto: tocca Fatto quando l'hai mangiato.", action: edited ? ["Torna al piano", resetChoices] : null }
     : off
-      ? { icon: UtensilsCrossed, tone: "edit", text: `Fuori piano${off.offPlan.aiUsed ? ", stimato con l'IA" : ""}: valori indicativi, il coach lo vede.`, action: ["Torna al piano", resetChoices] }
+      ? { icon: UtensilsCrossed, tone: "edit", text: `Fuori piano${off.offPlan.aiUsed ? ", stimato con l'IA" : ""}: valori indicativi${seen}.`, action: ["Torna al piano", resetChoices] }
     : composed
-      ? { icon: Calculator, tone: "edit", text: "Pasto composto da te sul target del piano: il coach lo vede.", action: ["Torna al piano", resetChoices] }
+      ? { icon: Calculator, tone: "edit", text: `Pasto composto da te sul target del piano${isAlone() ? "" : ": il coach lo vede"}.`, action: ["Torna al piano", resetChoices] }
     : outOfPlan || swappedIn
-      ? { icon: Pencil, tone: "edit", text: onlyLess ? "Con le variazioni di oggi: valori ricalcolati, il coach lo vede." : outOfPlan ? "Alimento fuori piano: valori ricalcolati, il coach lo vede." : "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
+      ? { icon: Pencil, tone: "edit", text: onlyLess ? `Con le variazioni di oggi: valori ricalcolati${seen}.` : outOfPlan ? `Alimento fuori piano: valori ricalcolati${seen}.` : "Con le tue modifiche: valori ricalcolati.", action: edited ? ["Torna al piano", resetChoices] : null }
       : edited
       ? { icon: CircleCheck, tone: "ok", text: `Lo conto come fatto alle ${time}, con le scelte del piano.`, action: ["Torna alla prima riga", resetChoices] }
       : confirmed
@@ -306,7 +309,7 @@ export default function MealPage() {
     { label: off ? "Correggi il pasto fuori piano" : "Pasto fuori piano", icon: UtensilsCrossed, onSelect: () => setOffPlan("replace") },
     { label: "Aggiungi un pasto extra", icon: Plus, onSelect: () => setOffPlan("extra") },
     ...(mealTarget && !off && rules.swaps === "free" ? [{ label: composed ? "Modifica il pasto composto" : "Componi il pasto sul target", icon: Calculator, onSelect: () => setComposing(true) }] : []),
-    { label: note ? "Modifica la nota" : "Nota per il coach", icon: MessageSquare, onSelect: () => { setDraftNote(note); setNoteOpen(true); } },
+    { label: note ? "Modifica la nota" : noteTitle, icon: MessageSquare, onSelect: () => { setDraftNote(note); setNoteOpen(true); } },
     { label: "Cambia l'orario di oggi", icon: Clock, onSelect: () => setMoving(true) },
     ...(edited ? [{ label: "Torna al piano", icon: RotateCcw, onSelect: resetChoices }] : []),
   ];
@@ -550,7 +553,7 @@ export default function MealPage() {
       {note && (
         <button type="button" className="hf-card meal-note" onClick={() => { setDraftNote(note); setNoteOpen(true); }} disabled={actor.assisting || readOnly}>
           <MessageSquare size={18} strokeWidth={1.75} aria-hidden="true" />
-          <span><small>Nota per il coach</small>{note}</span>
+          <span><small>{noteTitle}</small>{note}</span>
         </button>
       )}
 
@@ -792,11 +795,11 @@ export default function MealPage() {
           meals={data.todayType?.meals || []} content={data.plan?.content || null} focus={meal} training={false}
           onChanged={() => setTimesVersion(v => v + 1)} />
       )}
-      <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title="Nota per il coach">
+      <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title={noteTitle}>
         <div className="stack">
-          <p className="muted" style={{ margin: 0 }}>Scrivi cosa hai cambiato o mangiato al posto del pasto. Il coach la vede nel tuo diario.</p>
+          <p className="muted" style={{ margin: 0 }}>Scrivi cosa hai cambiato o mangiato al posto del pasto. {isAlone() ? "La ritrovi nel tuo diario." : "Il coach la vede nel tuo diario."}</p>
           <textarea className="input ios-area big" rows={5} maxLength={1000} value={draftNote} onChange={e => setDraftNote(e.target.value)}
-            placeholder="Es. oggi ero fuori, a pranzo bistecca e patate al forno" aria-label="Nota per il coach" />
+            placeholder="Es. oggi ero fuori, a pranzo bistecca e patate al forno" aria-label={noteTitle} />
           <div className="actions">
             {note && <button type="button" className="btn secondary" onClick={() => { persist(choices, ""); setNoteOpen(false); }}>Togli la nota</button>}
             <button type="button" className="btn" style={{ flex: 1 }} disabled={busy} onClick={() => { persist(choices, draftNote); setNoteOpen(false); }}>Salva</button>

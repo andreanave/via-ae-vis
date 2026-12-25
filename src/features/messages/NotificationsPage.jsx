@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase.js";
+import { isAlone } from "../../lib/soloState.js";
 import { useActor } from "../../lib/assist.jsx";
 import { CATEGORY_ICONS, categoryOf, groupByDay } from "../../lib/notificationKinds.js";
 import Band from "../../ui/Band.jsx";
@@ -56,7 +57,7 @@ export default function NotificationsPage() {
       )}
       {items === null && <p className="muted">Caricamento…</p>}
       {failed && <div className="notice error" role="alert">Non riesco ad aggiornare le notifiche. Controlla la connessione.</div>}
-      {items?.length === 0 && !failed && <div className="hf-card empty-note"><strong>Nessuna notifica</strong><p className="muted">{actor.role === "athlete" ? "Qui arrivano i messaggi e i cambi di scheda e dieta del coach." : "Qui arrivano i messaggi, i check-in e le note dei tuoi atleti."}</p></div>}
+      {items?.length === 0 && !failed && <div className="hf-card empty-note"><strong>Nessuna notifica</strong><p className="muted">{isAlone() ? "Qui arrivano promemoria e avvisi dell'app." : actor.role === "athlete" ? "Qui arrivano i messaggi e i cambi di scheda e dieta del coach." : "Qui arrivano i messaggi, i check-in e le note dei tuoi atleti."}</p></div>}
       {items?.length > 0 && !days.length && <div className="hf-card empty-note"><strong>Hai letto tutto</strong></div>}
       {days.map(day => (
         <section key={day.key} className="nt-day" aria-labelledby={`nt-${day.key}`}>

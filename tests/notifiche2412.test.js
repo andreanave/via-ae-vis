@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../src/lib/supabase.js", () => ({ supabase: {} }));
 import { hashLink, latestPushes, pushMessage } from "../supabase/functions/_shared/pushMessages.js";
 import { ATHLETE_CATEGORIES, CATEGORY_ICONS, COACH_CATEGORIES, groupByDay } from "../src/lib/notificationKinds.js";
-import { closeAsked, deviceSteps, guideFor, readAsked, writeAsked } from "../src/lib/guide.js";
+import { closeAsked, closeMoved, deviceSteps, guideFor, movedSeen, readAsked, wasMoved, writeAsked } from "../src/lib/guide.js";
 import { installPlace, safariHasLines } from "../src/lib/install.js";
 import { pushWanted } from "../src/lib/push.js";
 import { doneSteps, nextStep, resumeStep } from "../src/lib/studioSetup.js";
@@ -33,6 +33,25 @@ describe("guida", () => {
     closeAsked("u", s, 0);
     expect(guideFor({ done: all, device: phone, asked: readAsked("u", s), now: 86400000 })).toBeNull();
     expect(guideFor({ done: all, device: phone, asked: readAsked("u", s), now: 8 * 86400000 })?.kind).toBe("dispositivo");
+  });
+});
+
+describe("dopo il link di attivazione", () => {
+  const all = new Set(["benvenuto", "notifiche"]);
+  const safari = { push: "install", standalone: false, phone: true, canPrompt: false };
+  it("prima si toglie la vecchia icona, poi si installa; anche dentro il benvenuto", () => {
+    expect(guideFor({ done: all, device: safari, moved: true })).toEqual({ kind: "trasloco", steps: ["vecchia", "installa"] });
+    expect(guideFor({ done: new Set(), device: safari, moved: true }).steps).toEqual(["benvenuto", "giornata", "vecchia", "installa", "personale"]);
+    expect(guideFor({ done: all, device: { ...phone, push: "on" }, moved: true }).steps).toEqual(["vecchia", "notifiche"]);
+    expect(guideFor({ done: all, device: safari, moved: true, asked: { n: 2, at: 0 } })).toBeNull();
+  });
+  it("solo per chi ha attivato il link, sul dominio, e una volta per dispositivo", () => {
+    const user = { app_metadata: { claimed_at: "2026-12-25T15:47:00Z" } };
+    expect(wasMoved(user, "visaevis.navelab.it", "navelab.it")).toBe(true);
+    expect(wasMoved(user, "andreanave.github.io", "navelab.it")).toBe(false);
+    expect(wasMoved({ app_metadata: {} }, "visaevis.navelab.it", "navelab.it")).toBe(false);
+    const s = mem();
+    expect(movedSeen("u", s)).toBe(false); closeMoved("u", s); expect(movedSeen("u", s)).toBe(true);
   });
 });
 

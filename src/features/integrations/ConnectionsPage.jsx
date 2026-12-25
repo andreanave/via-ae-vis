@@ -13,6 +13,7 @@ import {
   telegramInfo, unlinkGroup, setGroupMirror, googleInfo, loadGoogle, removeGoogle, startGoogle,
 } from "./connectionsApi.js";
 import { Link, useSearchParams } from "react-router-dom";
+import { isAlone } from "../../lib/soloState.js";
 
 const when = t => (t ? new Date(t).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null);
 
@@ -227,6 +228,7 @@ function GoogleCard({ isPro }) {
     const id = setInterval(refresh, 4000);
     return () => clearInterval(id);
   }, [acc, refresh]);
+  if (isAlone() && !acc) return null; // senza coach non ci sono appuntamenti da mandare
   if (!info?.configured && !acc) return null;
   const [tone, text] = GOOGLE_RESULT[result] || [];
   return (
@@ -363,7 +365,7 @@ export default function ConnectionsPage() {
           <GoogleCard isPro={isPro} />
 
           {/* ---------------------------------------------------------------- Calendario */}
-          <section className="hf-card conn-card" aria-labelledby="conn-cal">
+          {!(isAlone() && !cal) && <section className="hf-card conn-card" aria-labelledby="conn-cal">
             <div className="conn-head">
               <CalendarDays strokeWidth={1.6} aria-hidden="true" />
               <h2 id="conn-cal" className="hf-card-title">{isPro ? "La tua agenda nel calendario" : "Appuntamenti nel calendario"}</h2>
@@ -392,7 +394,7 @@ export default function ConnectionsPage() {
               {cal && <button type="button" className="btn ghost" disabled={busy === "calendar"} onClick={() => unlink("calendar")}>Disattiva</button>}
             </div>
             {cal && !calToken && <p className="muted small">Il link si vede solo appena creato. Crearne uno nuovo disattiva quello vecchio.</p>}
-          </section>
+          </section>}
 
           {/* ---------------------------------------------------------------- App salute (solo atleti) */}
           {!isPro && (HEALTH_ENABLED || hc) && (
@@ -403,7 +405,7 @@ export default function ConnectionsPage() {
                 <span className={`conn-state${hc || healthToken ? " on" : ""}`}>{hc || healthToken ? "Attivo" : "Non attivo"}</span>
               </div>
               {!HEALTH_ENABLED && <p className="notice">Il collegamento con le app salute è sospeso: disattiva la chiave qui sotto e scrivi passi, peso e sonno nel check-in.</p>}
-              <p className="muted">Passi, peso e sonno arrivano da soli nel check-in; battito a riposo, variabilità cardiaca e calorie attive restano per il coach. Quello che scrivi a mano vale sempre di più.</p>
+              <p className="muted">Passi, peso e sonno arrivano da soli nel check-in; battito a riposo, variabilità cardiaca e calorie attive {isAlone() ? "restano nei tuoi dati" : "restano per il coach"}. Quello che scrivi a mano vale sempre di più.</p>
               {healthToken && (
                 <>
                   <CopyField label="Indirizzo per l'app (contiene la tua chiave)" value={healthUrl(healthToken)} />

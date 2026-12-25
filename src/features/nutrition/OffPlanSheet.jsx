@@ -13,6 +13,7 @@ import {
 import { NUTRIENTS } from "../../lib/foodMath.js";
 import { aiStatus, estimateMeal, reasonText } from "./offPlanApi.js";
 import NumberField from "../../ui/NumberField.jsx";
+import { isAlone } from "../../lib/soloState.js";
 
 const MACROS = [["carbs", "carbo g"], ["protein", "prot g"], ["fat", "grassi g"], ["kcal", "kcal"]];
 const fmt = n => new Intl.NumberFormat("it-IT").format(Math.round(n || 0));
@@ -371,7 +372,7 @@ export default function OffPlanSheet({ open, onClose, mealName, subtitle = "", p
             )}
 
             <p className="muted hint" style={{ margin: 0 }}>
-              {pickMeal ? "Il coach riceve la stima come nota del pasto. " : ""}{meta.via === "photo" ? "Stima indicativa dalla foto. " : meta.aiUsed ? "Stima indicativa. " : ""}Puoi correggere le quantità prima di confermare. I valori stimati restano nel tuo diario e non entrano nel catalogo.
+              {pickMeal && !isAlone() ? "Il coach riceve la stima come nota del pasto. " : ""}{meta.via === "photo" ? "Stima indicativa dalla foto. " : meta.aiUsed ? "Stima indicativa. " : ""}Puoi correggere le quantità prima di confermare. I valori stimati restano nel tuo diario e non entrano nel catalogo.
             </p>
             <div className="sheet-cta">
               <button type="button" className="btn" disabled={busy || !items.length} onClick={confirm}>{busy ? "Registro…" : future ? "Conferma per domani" : "Conferma e registra"}</button>

@@ -26,6 +26,8 @@ const STATUS = { draft: "Bozza", active: "Attivo", archived: "Archiviato" };
 
 // Piano alimentare nella scheda atleta: import da file, foto o testo, revisione, attivazione e storico delle versioni.
 export default function NutritionPanel({ athleteId, actorId, athleteName = "", readOnly }) {
+  // L'atleta autonomo gestisce qui la propria dieta: niente suggerimenti e note pensati per lo staff.
+  const self = athleteId === actorId;
   const [params, setParams] = useSearchParams(); // ?giorno=AAAA-MM-GG: un avviso apre i pasti di quel giorno
   const [plans, setPlans] = useState(null);
   const [error, setError] = useState("");
@@ -95,38 +97,38 @@ export default function NutritionPanel({ athleteId, actorId, athleteName = "", r
     if (url) window.open(url, "_blank", "noopener");
   };
 
-  if (draft) return <DietReview draft={draft} onChange={setDraft} diet={diet} athleteName={athleteName} busy={busy} error={error} onSave={save} onCancel={() => { setError(""); setDraft(null); }} />;
+  if (draft) return <DietReview self={self} draft={draft} onChange={setDraft} diet={diet} athleteName={athleteName} busy={busy} error={error} onSave={save} onCancel={() => { setError(""); setDraft(null); }} />;
 
   const archived = plans?.filter(p => p.status === "archived").length || 0;
   const archiveLabel = `Archivio · ${archived} ${archived === 1 ? "piano" : "piani"}`;
   const planMenu = p => [
     p.source_path && { label: "Apri il PDF", icon: FileText, onSelect: () => openPdf(p.source_path) },
-    !readOnly && prefs.planChangesDiet && p.status === "active" && { label: "Nota sul cambio", hint: "L'atleta la legge con il piano nuovo", icon: MessageSquareText, onSelect: () => setNoteFor(p.id) },
+    !readOnly && !self && prefs.planChangesDiet && p.status === "active" && { label: "Nota sul cambio", hint: "L'atleta la legge con il piano nuovo", icon: MessageSquareText, onSelect: () => setNoteFor(p.id) },
     p.status === "active" && archived > 0 && { label: showArchive ? "Nascondi l'archivio" : archiveLabel, hint: "Le versioni di prima", icon: Archive, onSelect: () => setShowArchive(v => !v) },
-    !readOnly && p.status !== "active" && { label: "Elimina", icon: Trash2, danger: true, disabled: busy, onSelect: () => setConfirmDel(p.id) },
+    !readOnly && p.status !== "active" && (!self || p.created_by === actorId) && { label: "Elimina", icon: Trash2, danger: true, disabled: busy, onSelect: () => setConfirmDel(p.id) },
   ];
   const open = plans?.find(p => p.id === openId);
   // Su computer il piano sta a sinistra e intolleranze, integrazione e variazioni nella colonna accanto.
   return (
     <div className="np-layout">
       <div className="stack np-side">
-      <FruitRequests athleteId={athleteId} actorId={actorId} readOnly={readOnly} />
+      {!self && <FruitRequests athleteId={athleteId} actorId={actorId} readOnly={readOnly} />}
       <DietNotes athleteId={athleteId} actorId={actorId} readOnly={readOnly} onChange={setDiet} />
       {activeNow && <SupplementsEditor supplements={activeNow.content?.supplements || []} readOnly={readOnly || busy} onSave={saveSupplements} />}
-      <MealDiary athleteId={athleteId} day={params.get("giorno")} onDayClose={() => params.has("giorno") && setParams(prev => { const n = new URLSearchParams(prev); n.delete("giorno"); return n; }, { replace: true })} />
+      {!self && <MealDiary athleteId={athleteId} day={params.get("giorno")} onDayClose={() => params.has("giorno") && setParams(prev => { const n = new URLSearchParams(prev); n.delete("giorno"); return n; }, { replace: true })} />}
       </div>
       <div className="stack np-main">
       {!readOnly && (
         <div className="np-new">
           <Menu label="Nuovo piano" buttonClass="btn secondary" items={[
-            { label: "Importa da file o testo", hint: "Excel, Word, PDF (anche di Fiber) o appunti", icon: FileUp, disabled: busy, onSelect: () => setImporting(true) },
+            { label: "Importa da file o testo", hint: self ? "Quella del tuo nutrizionista: PDF, Excel, Word o testo" : "Excel, Word, PDF (anche di Fiber) o appunti", icon: FileUp, disabled: busy, onSelect: () => setImporting(true) },
             activeNow && { label: "Parti dal piano attivo", hint: "Crea una bozza da modificare con calma", icon: Copy, disabled: busy, onSelect: () => duplicate(activeNow) },
           ]}><Plus strokeWidth={1.75} aria-hidden="true" />{busy ? "Un momento…" : "Nuovo piano"}</Menu>
         </div>
       )}
       {error && <p className="notice error" role="alert">{error}</p>}
       {plans === null ? <p className="muted">Caricamento…</p> : plans.length === 0 ? (
-        <p className="muted">Nessun piano alimentare. Con «Nuovo piano» importi la dieta da Excel, Word, PDF o testo.</p>
+        <p className="muted">{self ? "Non hai ancora un piano. Con «Nuovo piano» importi la dieta del tuo nutrizionista da PDF, Excel, Word o testo. L'app non crea diete." : "Nessun piano alimentare. Con «Nuovo piano» importi la dieta da Excel, Word, PDF o testo."}</p>
       ) : (
         <>
           <ul className="plan-cards">
@@ -138,7 +140,7 @@ export default function NutritionPanel({ athleteId, actorId, athleteName = "", r
                 </button>
                 <div className="plan-card-actions">
                   {!readOnly && p.status === "draft" && confirmDel !== p.id && !hasDoubts(p.content) && (
-                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlanKeepingAge(p, activeNow)).then(ok => ok && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
+                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => activatePlanKeepingAge(p, activeNow)).then(ok => ok && !self && prefs.planChangesDiet && setNoteFor(p.id))}>Attiva</button>
                   )}
                   {/* Bozze e piani archiviati si eliminano (Nave 13/12), con conferma al secondo tocco. */}
                   {confirmDel === p.id ? (
@@ -159,12 +161,12 @@ export default function NutritionPanel({ athleteId, actorId, athleteName = "", r
       )}
       {open && (
         <>
-          <PlanSuggestions key={`s-${open.id}`} content={open.content} diet={diet} planKey={open.id} />
+          {!self && <PlanSuggestions key={`s-${open.id}`} content={open.content} diet={diet} planKey={open.id} />}
           {!readOnly && open.status === "active" && (
             <div className={`notice quick-edit${pending?.planId === open.id ? " has-changes" : ""}`} role="status">
               {pending?.planId === open.id ? (
                 <>
-                  <strong>Modifiche pronte</strong> L'atleta le vede quando le attivi; la versione di adesso resta nell'archivio.
+                  <strong>Modifiche pronte</strong> {self ? "Valgono da quando le attivi" : "L'atleta le vede quando le attivi"}; la versione di adesso resta nell'archivio.
                   <div className="quick-edit-actions">
                     <button type="button" className="btn" disabled={busy} onClick={() => applyQuick(open, pending.content, "Dieta ritoccata")}>Attiva da oggi</button>
                     <button type="button" className="btn ghost" disabled={busy} onClick={() => setPending(null)}>Annulla</button>
@@ -172,7 +174,7 @@ export default function NutritionPanel({ athleteId, actorId, athleteName = "", r
                 </>
               ) : (
                 <>
-                  Cambia quello che serve qui sotto: l'atleta vede tutto insieme quando premi «Attiva da oggi».
+                  Cambia quello che serve qui sotto: {self ? "vale" : "l'atleta vede"} tutto insieme quando premi «Attiva da oggi».
                 </>
               )}
             </div>

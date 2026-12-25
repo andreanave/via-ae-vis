@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
-import { MODULE_LABELS, inviteLink } from "../../lib/format.js";
+import { cleanEmail, isEmail } from "../../lib/address.js";
+import { MODULE_LABELS, appUrl, inviteLink } from "../../lib/format.js";
 
 // Crea un invito e mostra il link da mandare (WhatsApp, Telegram, e-mail).
 export default function InviteForm({ kind = "athlete", onDone, cancel = true }) {
@@ -15,16 +16,16 @@ export default function InviteForm({ kind = "athlete", onDone, cancel = true }) 
   const [copied, setCopied] = useState(false);
 
   const toggle = m => setModules(cur => (cur.includes(m) ? cur.filter(x => x !== m) : [...cur, m]));
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const address = cleanEmail(email);
 
   const submit = async event => {
     event.preventDefault();
-    if (!validEmail) { setError("Controlla l'indirizzo e-mail."); return; }
+    if (!isEmail(address)) { setError("Controlla l'indirizzo e-mail."); return; }
     if (kind === "athlete" && modules.length === 0) { setError("Scegli almeno un'area da seguire."); return; }
     setBusy(true); setError("");
     const { data, error: err } = await supabase
       .from("invites")
-      .insert({ email: email.trim().toLowerCase(), full_name: fullName.trim(), invited_by: actor.id, kind, modules })
+      .insert({ email: address, full_name: fullName.trim(), invited_by: actor.id, kind, modules })
       .select("token")
       .single();
     setBusy(false);
@@ -35,14 +36,14 @@ export default function InviteForm({ kind = "athlete", onDone, cancel = true }) 
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setCopied(false); }
   };
-  const share = () => navigator.share?.({ title: "Invito", text: `Ciao ${fullName}, ecco il tuo invito:`, url: link });
+  const share = () => navigator.share?.({ title: "Invito", text: `Ciao ${fullName}, dopo la registrazione l'app è sempre su ${appUrl()}\nEcco il tuo invito:`, url: link });
 
   if (link) {
     return (
       <div className="invite-form">
         <span className="eyebrow">Invito pronto</span>
         <h2>Manda il link</h2>
-        <p className="muted">Manda questo link a {fullName || email}. Vale 7 giorni.</p>
+        <p className="muted">Manda questo link a {fullName || address}. Vale 7 giorni.</p>
         <input className="input num link-box" readOnly value={link} onFocus={e => e.target.select()} aria-label="Link d'invito" />
         <div className="actions">
           <button className="btn" type="button" onClick={copy}>{copied ? "Copiato" : "Copia il link"}</button>

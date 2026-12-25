@@ -22,8 +22,10 @@ const MAILS = {
   recovery: { subject: "Scegli una nuova password", title: "Scegli una nuova password", action: "Scegli la password", href: link("recovery"),
     lines: ["Hai chiesto di cambiare la password. Il link vale per poco tempo e una volta sola. I tuoi dati non cambiano."],
     foot: "Se non l'hai chiesto tu, ignora questo messaggio: la password resta quella di prima." },
-  email_change: { subject: "Conferma il cambio di e-mail", title: "Conferma il cambio di e-mail", action: "Conferma il cambio", href: link("email_change"),
-    lines: ["Hai chiesto di entrare con <strong>{{ .NewEmail }}</strong> al posto di {{ .Email }}.", "Abbiamo scritto a tutti e due gli indirizzi: il cambio vale quando li hai confermati entrambi."],
+  // Ne partono due, una per indirizzo. Se arrivano nella stessa casella (inoltro) devono distinguersi, anche nell'oggetto:
+  // altrimenti la posta le raggruppa e si apre due volte la stessa.
+  email_change: { subject: "Conferma il cambio di e-mail per {{ .SendingTo }}", title: "Conferma il cambio di e-mail", action: "Conferma il cambio", href: link("email_change"),
+    lines: ["Hai chiesto di entrare con <strong>{{ .NewEmail }}</strong> al posto di {{ .Email }}.", "Questa e-mail conferma l'indirizzo <strong>{{ .SendingTo }}</strong>. Ne abbiamo mandata un'altra all'altro indirizzo: il cambio vale quando le hai confermate tutte e due."],
     foot: "Se non l'hai chiesto tu, non aprire il link e cambia la password dall'app." },
 };
 const NOTICES = {

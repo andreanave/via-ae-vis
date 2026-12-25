@@ -32,6 +32,7 @@ import EndCheck, { useVideosSent } from "./EndCheck.jsx";
 import { closingTime, isLate, lateDoneAt, missingItems } from "../../lib/lateWorkout.js";
 import { limbAdvice, limbCheck, repsText } from "../../lib/unilateral.js";
 import PickerInput from "../../ui/PickerInput.jsx";
+import { isAlone } from "../../lib/soloState.js";
 
 const num = v => (v === null || v === undefined || v === "" ? "" : String(v).replace(".", ","));
 // Ora "hh:mm" di un istante salvato, e lo stesso giorno con un'altra ora (per correggere inizio e fine).
@@ -507,7 +508,7 @@ export default function GymSession() {
                   );
                 })()}
                 {/* Video da girare ben in vista (Nave 19/12): fascia rossa da "registra", separata dalla nota del coach. */}
-                {ex.film && (
+                {ex.film && !isAlone() && (
                   <div className="film-cue" role="note">
                     <span className="film-dot" aria-hidden="true"><Video size={20} strokeWidth={2} /></span>
                     <div><strong>Da filmare: {ex.film}</strong><span>Gira il video durante la serie, mandalo nel gruppo Telegram: il bot lo segnala al coach. Se il gruppo non è collegato, tocca «Ho mandato il video» qui sotto.</span></div>
@@ -763,7 +764,7 @@ export default function GymSession() {
                   if (actor.remote && !note) return null;
                   const setsText = [...Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)), ...extrasOf(ex)].filter(x => x?.done_at && x.kind !== "warmup")
                     .map(x => `${x.resistance || num(x.load) || "0"}×${repsText(x)}`).join(" · ");
-                  const ask = !actor.remote && (<>
+                  const ask = !actor.remote && !isAlone() && (<>
                     <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />
                     {ex.film && <VideoSent athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />}
                   </>);
@@ -803,7 +804,7 @@ export default function GymSession() {
           <Zap size={22} strokeWidth={1.75} aria-hidden="true" />
           <div>
             <strong>{blocks.length ? "Scegli il prossimo esercizio" : "Scegli il primo esercizio"}</strong>
-            <span>Dalla libreria o scrivendone il nome. Se è nella tua scheda prende recupero e indicazioni del coach. Il bonus resta a parte: non cambia la scheda né le proposte della prossima seduta.</span>
+            <span>Dalla libreria o scrivendone il nome. Se è nella tua scheda prende recupero e indicazioni{isAlone() ? "" : " del coach"}. Il bonus resta a parte: non cambia la scheda né le proposte della prossima seduta.</span>
           </div>
           <button type="button" className="btn lg block" onClick={() => setPicker(true)}>
             <Plus size={18} strokeWidth={2} aria-hidden="true" />{blocks.length ? "Prossimo esercizio" : "Primo esercizio"}

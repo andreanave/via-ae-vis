@@ -9,6 +9,7 @@ import { MACRO_LABEL } from "../../lib/substitution.js";
 import { namesToCheck, whereToUse } from "../../lib/whereToUse.js";
 import { usePractice } from "../../lib/practice.js";
 import { loadActivePlanCached } from "./nutritionApi.js";
+import { ownsModule } from "../../lib/soloState.js";
 
 const daysText = days => (days.length > 1 ? `giorni ${days.join(" e ")}` : `giorno ${days[0]}`);
 const signed = v => `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))}`;
@@ -50,7 +51,7 @@ export default function FoodUse({ foodId }) {
   };
 
   if (rows === undefined) return <p className="muted food-use-wait">Guardo dove puoi usarlo nel tuo piano…</p>;
-  if (!plan) return <p className="muted">Quando il coach attiva il tuo piano alimentare, qui vedi in quali pasti puoi usarlo.</p>;
+  if (!plan) return <p className="muted">{ownsModule("nutrition") ? "Quando carichi e attivi il tuo piano alimentare" : "Quando il coach attiva il tuo piano alimentare"}, qui vedi in quali pasti puoi usarlo.</p>;
   if (!food?.current) return null;
   return (
     <section className="food-use" aria-labelledby="food-use-title">
@@ -65,10 +66,11 @@ export default function FoodUse({ foodId }) {
                 <strong>{r.mealName}<span className="muted food-use-days"> · {daysText(r.days)}</span></strong>
                 {r.free
                   ? <small>Fra la {r.groupLabel.toLowerCase()} del pasto{r.qty ? `, ${r.qty}` : ""}</small>
+                  : r.same ? <small>È già nel tuo piano: <strong className="num">{r.grams} g</strong></small>
                   : <small>Al posto di {r.replaces} <span className="num">{r.planGrams} g</span>: ne usi <strong className="num">{r.grams} g</strong></small>}
                 {!r.free && deltaText(r) && <small className={r.level === "ok" ? "muted" : "freq-warn"}>{deltaText(r)}</small>}
               </span>
-              {r.free ? (
+              {r.free || r.same ? (
                 <Link className="icon-btn" to={`/alimentazione/pasto/${encodeURIComponent(r.mealKey)}`} aria-label={`Apri ${r.mealName}`}><ChevronRight size={18} strokeWidth={2} /></Link>
               ) : linked[r.mealName] ? (
                 <span className="badge ok"><Check size={12} strokeWidth={3} aria-hidden="true" />Collegato</span>
@@ -81,7 +83,7 @@ export default function FoodUse({ foodId }) {
         </ul>
       )}
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
-      {rows.some(r => !r.free) && (
+      {rows.some(r => !r.free && !r.same) && (
         <p className="muted hint" style={{ margin: 0 }}>Grammatura calcolata sul nutriente principale del gruppo. "Usalo qui" lo aggiunge alle alternative del pasto, e lo vede anche il nutrizionista.</p>
       )}
     </section>

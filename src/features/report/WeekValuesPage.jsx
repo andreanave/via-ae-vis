@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useActor } from "../../lib/assist.jsx";
 import { addDays, formatNumber, weekEndFor } from "../../lib/checkinMath.js";
 import { bristolList, formatDuration, GROUP_LABELS } from "../../lib/checkinFields.js";
@@ -7,6 +8,7 @@ import { averageText, weekTable } from "../../lib/reportWeek.js";
 import { loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Band from "../../ui/Band.jsx";
+import { ownsModule } from "../../lib/soloState.js";
 import "../../styles/ritocchi-2512.css";
 
 const dayLetter = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { weekday: "narrow" });
@@ -52,7 +54,7 @@ export default function WeekValuesPage() {
           <button type="button" className="icon-btn on-band" aria-label="Settimana dopo" disabled={offset === 0} onClick={() => setOffset(o => Math.max(0, o - 1))}><ChevronRight size={20} strokeWidth={2} aria-hidden="true" /></button>
         </>} />
       {state === undefined && <p className="muted">Caricamento…</p>}
-      {state === null && <p>Il tuo coach non ha ancora scelto le voci del Report.</p>}
+      {state === null && <p>{ownsModule("checkin") ? <>Non hai ancora scelto le voci del Report. <Link to="/report/domande">Sceglile adesso</Link></> : "Il tuo coach non ha ancora scelto le voci del Report."}</p>}
       {groups.map(g => (
         <section key={g} className="wv-group" aria-labelledby={`wv-${g}`}>
           <h2 id={`wv-${g}`}>{GROUP_LABELS[g]}</h2>

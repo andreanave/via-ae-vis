@@ -47,7 +47,7 @@ export default function CatalogPage() {
   if (athlete) return (
     <section className="hf-page hf-flow food-finder">
       <Band back={{ to: "/alimentazione", label: "Il tuo piano" }} eyebrow="Alimenti" title="Dove lo uso?"
-        sub="Cerca o scansiona un alimento: sotto ogni risultato vedi che macro porta e dove entra nel tuo piano. Funziona anche offline." />
+        sub="Scegli un alimento e vedi in quale pasto usarlo." />
       {added && <div className="notice success" role="status">Prodotto aggiunto: puoi già usarlo.</div>}
       {adding !== null ? form : search}
       <Sheet open={Boolean(selected) && adding === null} onClose={() => setSelected(null)} title={title || "Dove lo uso?"}>

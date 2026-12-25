@@ -76,12 +76,21 @@ describe("il master al posto di un altro", () => {
   });
 
   it("consensi, accesso, dispositivi e messaggi restano della persona", async () => {
-    for (const path of ["/ai_consents", "/rest/v1/messages", "/athlete_intakes", "/rpc/push_subscribe", "/rpc/send_announcement", "/rpc/telegram_pair_code", "/rpc/claim_account", "/rpc/solo_start", "/notifications"]) {
+    for (const path of ["/ai_consents", "/rest/v1/messages", "/athlete_intakes", "/rpc/push_subscribe", "/rpc/send_announcement", "/rpc/telegram_pair_code", "/rpc/claim_account", "/rpc/solo_start", "/rpc/go_solo", "/rpc/leave_coach", "/rpc/accept_solo_invite", "/notifications"]) {
       await expect(request("master", "atleta", null, { path }), path).rejects.toThrow(/act_personal/);
     }
     // Un messaggio sbagliato si può togliere, non scrivere.
     await request("master", "atleta", null, { path: "/rpc/delete_message" });
     for (const path of ["/programs", "/nutrition_plans", "/set_logs", "/rpc/activate_program", "/care_links"]) await request("master", "coach", null, { path });
+  });
+
+  it("chi usa l'app da solo resta chiuso finché non dà il permesso", async () => {
+    await db.exec(`insert into solo_athletes (athlete_id, active, modules, consent_version) values ('${ids.estraneo}', true, array['training'], 'test')`);
+    const read = () => request("master", "estraneo", "select auth.uid() u", { method: "GET", readOnly: true });
+    await expect(read()).rejects.toThrow(/solo_private/);
+    await expect(request("master", "estraneo", entry("estraneo"))).rejects.toThrow(/solo_private/);
+    await db.exec(`update solo_athletes set support_until = now() + interval '1 day' where athlete_id = '${ids.estraneo}'`);
+    expect(await read()).toEqual([{ u: ids.estraneo }]);
   });
 
   it("vale solo con il codice dal telefono del master, se attivo; quello della persona non serve", async () => {

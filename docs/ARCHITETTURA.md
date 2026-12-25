@@ -48,6 +48,16 @@ Telefono / PC ── GitHub Pages (file statici)
 - Una persona con una storia non si elimina, neanche dal pannello Supabase (`person_has_history`): vedi [OPERAZIONI.md](OPERAZIONI.md#utenti).
 - «Vedi come» del master è in sola lettura: `guardClient` in `src/lib/supabase.js` lascia passare solo le funzioni in `READ_RPCS`.
   Una nuova RPC di lettura va aggiunta lì.
+- «Modifica» del master al posto di un altro: l'app aggiunge l'intestazione `x-act-as` alle richieste al database (`setActAs`), `check_request()`
+  controlla che sia il master e per quella richiesta applica i permessi della persona (`act_as`). Ogni scrittura va nel registro (azione `act`).
+  Restano della persona consensi, accesso, dispositivi, messaggi (`act_is_personal`): una tabella o funzione nuova di questo tipo va aggiunta lì.
+  File e funzioni esterne (IA, notifiche) sono fermi. Gli autonomi restano chiusi senza il loro permesso.
+  Nelle schermate `useActor()` dà `assisting` (guarda), `acting` (modifica) e `remote` (uno dei due): ciò che è personale usa `remote`.
+
+**Atleta autonomo**: `solo_athletes` (righe scritte solo dalle funzioni). `my_athletes(modulo)` e `is_professional_of(atleta, modulo)` comprendono sé stessi
+per i moduli non seguiti da un coach, quindi le regole di sempre valgono anche per lui; le regole restrittive `*_solo_*` proteggono schede e piani del coach.
+Nell'app: `SoloProvider` legge `solo_for`, e `isAlone()` / `ownsModule()` / `isSolo()` di `src/lib/soloState.js` valgono anche fuori da React.
+Una tabella nuova con `athlete_id` va chiusa al master con la regola `*_solo_private`, come le altre.
 
 ## Dati principali
 

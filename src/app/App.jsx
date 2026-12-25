@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-d
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider.jsx";
 import { AssistProvider, useActor } from "../lib/assist.jsx";
 import { BrandProvider } from "../lib/brand.jsx";
+import { SoloProvider, useSolo } from "../lib/solo.jsx";
 import { PracticeProvider } from "../lib/practiceProvider.jsx";
 import LoginPage from "../features/auth/LoginPage.jsx";
 import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
@@ -61,6 +62,10 @@ const AskPage = lazy(() => import("../features/coach/AskPage.jsx"));
 const AskMePage = lazy(() => import("../features/athlete/AskMePage.jsx"));
 const AiConsentPage = lazy(() => import("../features/athlete/AiConsent.jsx"));
 const AccessPage = lazy(() => import("../features/auth/AccessPage.jsx"));
+const SoloProgramPage = lazy(() => import("../features/solo/SoloPages.jsx").then(m => ({ default: m.SoloProgramPage })));
+const SoloDietPage = lazy(() => import("../features/solo/SoloPages.jsx").then(m => ({ default: m.SoloDietPage })));
+const SoloQuestionsPage = lazy(() => import("../features/solo/SoloPages.jsx").then(m => ({ default: m.SoloQuestionsPage })));
+const AutonomyPage = lazy(() => import("../features/solo/AutonomyPage.jsx"));
 const ExportPage = lazy(() => import("../features/export/ExportPage.jsx"));
 
 function Home() {
@@ -70,7 +75,11 @@ function Home() {
   return actor.role === "professional" ? <CoachConsole /> : <AthleteHome />;
 }
 
+// Chat e community esistono solo con un coach.
+const WithCoach = ({ children }) => (useSolo().alone ? <Navigate to="/" replace /> : children);
+
 function Routed() {
+  const { solo, modules: own, canStart } = useSolo();
   const { session, profile, recovery, codeNeeded } = useAuth();
   const { pathname } = useLocation();
   const actor = useActor();
@@ -113,13 +122,19 @@ function Routed() {
         <Route path="/allenamento/mese" element={<MonthReport />} />
         <Route path="/allenamento/giorni" element={<TrainingDays />} />
         <Route path="/allenamento/registro/:workoutId" element={<WorkoutLog />} />
-        <Route path="/messaggi" element={<ChatRoute />} />
-        <Route path="/messaggi/:linkId" element={<ChatRoute />} />
+        <Route path="/messaggi" element={<WithCoach><ChatRoute /></WithCoach>} />
+        <Route path="/messaggi/:linkId" element={<WithCoach><ChatRoute /></WithCoach>} />
         <Route path="/notifiche" element={<NotificationsPage />} />
         <Route path="/notifiche/impostazioni" element={<NotificationSettings />} />
-        <Route path="/community" element={<CommunityPage />} />
+        <Route path="/community" element={<WithCoach><CommunityPage /></WithCoach>} />
         <Route path="/alimentazione" element={<AthletePlan />} />
         <Route path="/alimentazione/pasto/:mealKey" element={<MealPage />} />
+        {/* Atleta autonomo: le aree che gestisce da sé hanno gli stessi editor del coach, solo per i propri dati. */}
+        {own.includes("training") && <Route path="/allenamento/scheda" element={<SoloProgramPage />} />}
+        {own.includes("training") && <Route path="/allenamento/esercizi" element={<ExerciseCatalog />} />}
+        {own.includes("nutrition") && <Route path="/alimentazione/piano" element={<SoloDietPage />} />}
+        {own.includes("checkin") && <Route path="/report/domande" element={<SoloQuestionsPage />} />}
+        {(solo || canStart) && <Route path="/autonomia" element={<AutonomyPage />} />}
         <Route path="/orari" element={<DayTimes />} />
         <Route path="/avvio/questionario" element={<IntakePage />} />
         <Route path="/collegamenti" element={<ConnectionsPage />} />
@@ -168,11 +183,13 @@ export default function App() {
     <HashRouter>
       <AuthProvider>
         <AssistProvider>
-          <BrandProvider>
-            <PracticeProvider>
-              <Routed />
-            </PracticeProvider>
-          </BrandProvider>
+          <SoloProvider>
+            <BrandProvider>
+              <PracticeProvider>
+                <Routed />
+              </PracticeProvider>
+            </BrandProvider>
+          </SoloProvider>
         </AssistProvider>
       </AuthProvider>
     </HashRouter>

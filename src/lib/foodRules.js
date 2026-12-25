@@ -6,6 +6,7 @@
 // Qui non ci sono alimenti "cablati" di una dieta particolare: solo ruoli, registri e tolleranze.
 
 import { excludedWord, practice } from "./practice.js";
+import { isAlone } from "./soloState.js";
 
 const num = v => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const kcalOf = p => 4 * (num(p?.carbs_g) ?? 0) + 4 * (num(p?.protein_g) ?? 0) + 9 * (num(p?.fat_g) ?? 0);
@@ -32,9 +33,9 @@ const TITLE_ROLE = [[/protein/i, "protein"], [/carboidr|cereal|amid/i, "carbs"],
 
 const NAME_ROLE = [
   ["veg", /verdur|ortagg|zucchin|insalat|broccol|spinac|melanzan|peperon|pomodor|carot|cavol|asparag|funghi|fagiolini|finocchi|lattuga|rucola|passata di pomodoro/i],
-  ["fruit", /\bfrutta\b|frutti di bosco|banana|\bmela\b|\bpera\b|mirtill|fragol|\bkiwi\b|arancia|ananas|pesca\b|albicocc|uva\b/i],
+  ["fruit", /\bfrutta\b(?! secca| a guscio)|frutti di bosco|banana|\bmela\b|\bpera\b|mirtill|fragol|\bkiwi\b|arancia|ananas|pesca\b|albicocc|uva\b/i],
   ["sweet", /miele|marmellata|confettura|cioccolat|zucchero|sciroppo|cacao\b/i],
-  ["fat", /\bolio\b|\bburro\b|avocado|\bnoci\b|mandorl|nocciol|arachid|anacard|pistacch|semi di|olive\b|crema di (mandorl|nocciol|arachid)/i],
+  ["fat", /\bolio\b|frutta (secca|a guscio)|\bburro\b|avocado|\bnoci\b|mandorl|nocciol|arachid|anacard|pistacch|semi di|olive\b|crema di (mandorl|nocciol|arachid)/i],
   ["protein", /pollo|tacchino|manzo|vitello|bovino|maiale|lonza|bresaola|prosciutto|speck|macinat|hamburger|carne|merluzzo|salmone|tonno|sgombro|pesce|orata|branzino|spigola|gamber|seppi|polpo|calamar|platessa|nasello|spada|sardin|alici|acciugh|\buov|albume|yogurt|skyr|ricotta|fiocchi di latte|kefir|\blatte\b|mozzarell|formaggi|parmigian|grana\b|feta|scamorza|quark|legum|\bceci\b|lenticch|fagioli|piselli|\bfave\b|edamame|\bsoia\b|tofu|tempeh|whey|proteine in polvere|isolat/i],
   ["carbs", /pasta|\briso\b|pane\b|piadin|gallett|fette biscottat|tortill|crackers?|grissin|patat|farro|orzo|quinoa|cous ?cous|gnocchi|polenta|bulgur|grano saraceno|amaranto|miglio|avena|porridge|corn ?flakes|muesli|granola|cereali|farina/i],
 ];
@@ -176,7 +177,7 @@ export const drinkSwapOk = (candidateName, originalName, liquid = false) =>
 export function judgeSwap({ original, grams, replacement, newGrams, anchor, ctx = {} }) {
   const role = ctx.role || "carbs";
   if (excludedWord(ctx.candidateName)) {
-    return { ok: false, level: "off", reason: "Il tuo coach non lo prevede.", deltas: {} };
+    return { ok: false, level: "off", reason: isAlone() ? "Non è adatto a questo pasto." : "Il tuo coach non lo prevede.", deltas: {} };
   }
   if (!coversRole(replacement, role, original)) {
     return { ok: false, level: "off", reason: `Non copre le ${ROLE_LABEL[role] || role} di questo gruppo.`, deltas: {} };

@@ -16,6 +16,7 @@ import { loadActivePlan } from "../nutrition/nutritionApi.js";
 import { loadDayTimes, loadMealLogs } from "../nutrition/mealLogApi.js";
 import { useTrainingData } from "../training/useTrainingData.js";
 import { BarChart, LineChart } from "../progress/Charts.jsx";
+import { isAlone } from "../../lib/soloState.js";
 
 const fmt = (n, d = 1) => (n === null || n === undefined ? "—" : n.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
@@ -158,7 +159,7 @@ export default function DashboardPage() {
             <ul className="hf-rows">
               <li><Link to={`/settimanale?settimana=${data.weekEnd}`} className="hf-row">
                 <span className="hf-head-icon" aria-hidden="true"><ClipboardCheck size={16} strokeWidth={2} /></span>
-                <span className="hf-row-text"><strong>Check settimanale</strong><small className="muted">{weeklyDone ? "Inviato al coach" : data.weekly?.status === "draft" ? `Bozza iniziata · da inviare ${dueLabel}` : `Da inviare ${dueLabel}`}</small></span>
+                <span className="hf-row-text"><strong>Check settimanale</strong><small className="muted">{weeklyDone ? (isAlone() ? "Completato" : "Inviato al coach") : isAlone() ? `Da chiudere ${dueLabel}` : data.weekly?.status === "draft" ? `Bozza iniziata · da inviare ${dueLabel}` : `Da inviare ${dueLabel}`}</small></span>
                 <ChevronRight size={18} strokeWidth={2} className="ios-chev" aria-hidden="true" />
               </Link></li>
               <li><Link to="/report" className="hf-row">
