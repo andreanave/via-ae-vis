@@ -1,10 +1,39 @@
 /* Chiedi ai dati, riassunto della settimana, consenso all'IA e scheda da foto (Nave 21/12). Solo token esistenti. */
-.ask-turns { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
-.ask-turns li { display: grid; gap: 0.5rem; min-width: 0; }
-.ask-q { justify-self: end; max-width: 85%; margin: 0; padding: 0.65rem 0.95rem; border-radius: 18px 18px 6px 18px; background: var(--accent); color: var(--on-accent, #fff); overflow-wrap: anywhere; }
-.ask-a { min-width: 0; }
-.ask-a > p { margin: 0; }
-.ask-how { font-size: 0.82rem; line-height: 1.4; color: var(--text-2); }
+/* La cornice (testata, conversazione che scorre, casella) è quella della chat: conversazioni.css. Qui solo quello che è di «Chiedi»
+   (Nave 24/12: «va migliorata grafica»). */
+.ask-page.ask-page .chat-top { min-width: 0; }
+.ask-page .chat-log { padding-inline: 1px; }
+/* Niente contorno del campo dentro la casella e, da telefono, il cestino resta sulla fascia come gli altri tasti. */
+.ask-page .chat-head-btn:last-child:not(:first-child) { margin-right: -0.6rem; }
+.ask-page .chat-head-btn:disabled { opacity: 0.4; }
+
+.ask-start { display: grid; gap: 1rem; padding: 1.25rem 0 0.5rem; }
+.ask-start h2 { margin: 0; font-size: 1.4rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+.ask-examples { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.65rem; }
+.ask-examples button { width: 100%; height: 100%; min-height: 104px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 0.75rem; padding: 0.9rem; border: 0; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-card); color: var(--text); font: inherit; font-size: 0.95rem; line-height: 1.32; text-align: left; cursor: pointer; }
+.ask-examples svg { flex: none; color: var(--cv-ink); }
+.ask-examples button:active { background: var(--cv-soft); }
+.ask-examples button:disabled { opacity: 0.6; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .ask-examples button:not(:disabled):hover { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--cv-ink) 45%, transparent); } }
+.ask-privacy { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; color: var(--text-2); font-size: 0.84rem; line-height: 1.4; }
+.ask-privacy svg { flex: none; margin-top: 1px; }
+
+.ask-turns { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.5rem; }
+.ask-turns > li { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; min-width: 0; }
+.cv-bub.ask-q { align-self: flex-end; margin: 0; padding: 0.6rem 0.95rem; border-bottom-right-radius: 7px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.ask-a { width: 100%; min-width: 0; box-sizing: border-box; display: grid; gap: 0.6rem; padding: 0.95rem 1.1rem; border-radius: 20px; border-top-left-radius: 7px; background: var(--cv-other); box-shadow: 0 0 0 1px var(--cv-line); animation: ask-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+:root[data-theme="dark"] .ask-a { box-shadow: none; }
+.ask-a > p { margin: 0; line-height: 1.45; }
+.ask-how { display: grid; gap: 0.1rem; }
+.ask-how strong { font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; }
+.ask-how small { font-size: 0.85rem; line-height: 1.4; color: var(--text-2); }
+@keyframes ask-in { from { opacity: 0; transform: translateY(6px); } }
+.cv-bub.ask-wait { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0.95rem 1rem; border-top-left-radius: 7px; }
+.ask-wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); animation: ask-dot 1.1s ease-in-out infinite; }
+.ask-wait i:nth-of-type(2) { animation-delay: 0.15s; }
+.ask-wait i:nth-of-type(3) { animation-delay: 0.3s; }
+@keyframes ask-dot { 0%, 60%, 100% { opacity: 0.3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .ask-a, .ask-wait i { animation: none; } }
 .ask-a .btn { min-height: 48px; }
 .ask-table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
 .ask-table th, .ask-table td { padding: 0.6rem 0.5rem; text-align: right; vertical-align: top; border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.08)); }
@@ -15,7 +44,7 @@
 .ask-table tr > :first-child { min-width: 6rem; overflow-wrap: normal; word-break: normal; }
 .ask-table thead th { white-space: nowrap; overflow-wrap: normal; }
 /* Sul telefono la tabella scorre di lato: il nome resta fermo. */
-@media (max-width: 700px) { .ask-table tr > :first-child { position: sticky; left: 0; background: var(--surface); } }
+@media (max-width: 700px) { .ask-table tr > :first-child { position: sticky; left: 0; background: var(--cv-other); } }
 .ask-table tbody th { font-weight: 600; }
 .ask-table tbody th a { color: inherit; text-decoration: none; display: inline-block; min-height: 28px; }
 .ask-table tbody th a:hover { text-decoration: underline; }
@@ -23,14 +52,6 @@
 .ask-table td { white-space: nowrap; }
 .ask-bar { display: block; height: 4px; margin-top: 0.35rem; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
 .ask-bar span { display: block; height: 100%; margin-left: auto; border-radius: inherit; background: var(--accent); }
-.ask-form { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem); display: flex; gap: 0.5rem; z-index: 2; }
-.ask-form .input { flex: 1; min-width: 0; min-height: 52px; border-radius: 26px; padding-inline: 1.1rem; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1); }
-/* Pieno in entrambi i temi: sotto scorrono le tabelle. */
-:root .ask-page .ask-form .input, :root[data-theme="dark"] .ask-page .ask-form .input { background: var(--bg); }
-.ask-send { width: 52px; min-height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
-/* Sta sopra le risposte che scorrono: anche da spento resta pieno, senza far vedere i numeri sotto. */
-.ask-send:disabled { opacity: 1; background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
-.ask-examples .ios-row { width: 100%; min-height: 52px; text-align: left; }
 .week-ai { margin: 0 0 1rem; padding: 0.9rem 1rem; border-radius: 14px; border: 1px solid var(--line, rgba(0, 0, 0, 0.08)); background: var(--surface); }
 .week-ai-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .week-ai-head .btn { min-height: 44px; }
@@ -41,19 +62,55 @@
 .ai-consent-btns .btn { flex: 1; min-height: 48px; justify-content: center; }
 .ai-import .ios-row > svg { flex: none; }
 .ai-import section + section { margin-top: 1rem; }
-/* Chiedi dell'atleta (Nave 22/12): righe con valore a destra e ingresso da Oggi. */
-.ask-a.hf-card { gap: 0.6rem; }
-/* Sopra la barra delle schede dell'atleta; con la tastiera aperta la barra non c'è. */
-:root:not(.kb-open) .shell.athlete .with-tabs .ask-form { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
-@media (min-width: 900px) { :root:not(.kb-open) .shell.athlete .with-tabs .ask-form { bottom: 0.75rem; } }
+/* Righe della risposta: nome a sinistra, quantità sempre a destra; i titoletti dividono i gruppi. */
 .ask-rows { list-style: none; margin: 0; padding: 0; }
-.ask-rows li + li { border-top: 1px solid var(--line, rgba(0, 0, 0, 0.08)); }
-.ask-rows li > * { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 48px; padding: 0.55rem 0; color: inherit; text-decoration: none; }
+.ask-rows li:not(.head) + li:not(.head) { border-top: 1px solid var(--cv-line); }
+.ask-rows li > * { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 48px; box-sizing: border-box; padding: 0.55rem 0; color: inherit; text-decoration: none; }
 .ask-rows svg { flex: none; color: var(--text-2); }
 .ask-row-text { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; line-height: 1.35; }
-.ask-row-text small { font-size: 0.84rem; line-height: 1.4; }
-.ask-row-value { flex: none; max-width: 62%; text-align: right; }
-.ask-rows .head .ask-row-text, .ask-rows .total .ask-row-text { font-weight: 600; }
+.ask-row-text small { font-size: 0.84rem; line-height: 1.4; color: var(--text-2); }
+.ask-row-value { flex: none; max-width: 62%; text-align: right; font-weight: 600; }
+.ask-rows .head > * { min-height: 0; padding: 0.35rem 0 0; font-size: 0.84rem; font-weight: 600; color: var(--cv-ink); }
+.ask-rows li + .head > * { padding-top: 1rem; }
+.ask-rows .total > * { font-weight: 600; }
 .ask-rows .total .ask-row-value { font-size: 0.88rem; }
-.ask-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.2rem; }
-.ask-links .btn { min-height: 48px; }
+.ask-row-text .ask-bar { width: 100%; height: 5px; }
+.ask-row-text .ask-bar span { margin-left: 0; background: var(--cv-ink); }
+/* Collegamenti in fondo alla risposta, larghi quanto la bolla. */
+.ask-links { display: grid; gap: 0.5rem; margin-top: 0.15rem; }
+.ask-link { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 48px; box-sizing: border-box; padding: 0.5rem 0.75rem 0.5rem 1rem; border-radius: 14px; background: var(--cv-tint); color: var(--cv-ink); font-weight: 600; text-decoration: none; }
+.ask-link svg { flex: none; }
+@media (min-width: 900px) {
+  /* Confronti con molte colonne: la conversazione del coach è più larga di quella tra persone. */
+  .shell.pro .chat-page.chat-v3.ask-page { max-width: 1040px; width: 100%; }
+  .shell.pro .ask-page .chat-head-back { display: none; }
+  .ask-start { margin-bottom: auto; padding-top: 2.5rem; }
+  .ask-examples { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+  .ask-links { display: flex; flex-wrap: wrap; }
+  .ask-turns { padding-top: 0.75rem; }
+}
+/* Come nella chat: poche risposte restano in basso solo sul telefono, vicino alla casella. */
+@media (min-width: 900px) { .ask-page .chat-log > :first-child { margin-top: 0; } }
+
+/* Scheda da foto: esercizi da aggiungere alla libreria (Nave 24/12). */
+.imp-lead { margin: 0; }
+.imp-new { padding: 1rem 1.1rem 0.4rem; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-card); }
+.imp-new-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.imp-new-head h3 { margin: 0; font-size: 1.1rem; letter-spacing: -0.01em; }
+.imp-new-head .btn { width: auto; min-height: 44px; flex: none; }
+.imp-new > .muted { margin: 0.25rem 0 0.35rem; font-size: 0.88rem; line-height: 1.4; }
+.imp-new ul { list-style: none; margin: 0; padding: 0; }
+.imp-new li { padding: 0.35rem 0; }
+.imp-new li + li { border-top: 1px solid var(--cv-line); }
+.imp-check { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 0.8rem; padding: 0.3rem 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.imp-check > span:last-child { min-width: 0; display: grid; gap: 1px; line-height: 1.3; overflow-wrap: anywhere; }
+.imp-check strong { font-weight: 600; }
+.imp-check small { color: var(--text-2); font-size: 0.84rem; }
+.imp-box { flex: none; width: 26px; height: 26px; box-sizing: border-box; border-radius: 8px; display: grid; place-items: center; border: 1.5px solid color-mix(in srgb, var(--text) 32%, transparent); }
+.imp-check[aria-checked="true"] .imp-box { border-color: transparent; background: var(--cv-mine); color: var(--cv-on-mine); }
+.imp-same { display: flex; flex-wrap: wrap; gap: 0.45rem; padding: 0.15rem 0 0.5rem 2.4rem; }
+.imp-same .chip { min-height: 48px; height: auto; white-space: normal; text-align: left; }
+.imp-group > span { flex: none; }
+.imp-group { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0 0 0.45rem 2.4rem; color: var(--text-2); font-size: 0.88rem; }
+.imp-group select.input { width: auto; max-width: 78%; min-height: 48px; text-overflow: ellipsis; }
+.imp-same .chip[aria-pressed="true"], :root[data-theme="dark"] .imp-same .chip[aria-pressed="true"] { background: var(--cv-mine); color: var(--cv-on-mine); border-color: transparent; }

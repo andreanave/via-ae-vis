@@ -1,6 +1,6 @@
 // «Chiedi» dell'atleta (Nave 22/12), la parte che risponde: prende la richiesta capita dall'IA (_shared/askMe.js) e
 // prepara la risposta con piano, diario, scheda e registro. Sola lettura, nessuna rete: i dati arrivano già letti.
-// Una risposta è { how, text?, rows?: [{ label, value?, sub?, to? }], links?: [{ to, label }], coach? }.
+// Una risposta è { how, text?, rows?: [{ label, value?, sub?, to?, head?, total?, share? }], links?: [{ to, label }], coach? }.
 import { METRICS } from "../../supabase/functions/_shared/askQuery.js";
 import { formatValue, periodText } from "./askData.js";
 import { addDays } from "./checkinMath.js";
@@ -29,6 +29,10 @@ const kg = v => `${Number(v).toLocaleString("it-IT", { maximumFractionDigits: 2 
 export const macroText = m => (m ? `${n0(m.kcal)} kcal · C ${n0(m.carbs)} · P ${n0(m.protein)} · G ${n0(m.fat)}` : "");
 export const dayName = (day, today) => (day === today ? "oggi" : day === addDays(today, 1) ? "domani" : day === addDays(today, -1) ? "ieri" : formatDay(day));
 const cap = s => s && s[0].toUpperCase() + s.slice(1);
+/** Righe sotto un titoletto, solo se ce ne sono. */
+export const titled = (label, rows) => (rows.length ? [{ label, head: true }, ...rows] : []);
+// Un alimento solo: nome a sinistra e quantità a destra, come nelle altre righe. Più alimenti insieme restano in una frase.
+const optionLabel = o => (o.components.length === 1 ? { label: o.components[0].name, value: formatQty(o.components[0]) } : { label: o.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ") });
 const NO_PLAN = { text: "Non hai ancora un piano alimentare attivo." };
 const NO_PROGRAM = { text: "Non hai ancora una scheda di allenamento attiva." };
 
@@ -52,7 +56,7 @@ const mealRows = (content, item, log) => {
     const chosen = g.options.find(o => o.key === log?.choices?.[g.key]) || g.options[0];
     const words = o => o.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + ");
     const others = mainOptions(g).filter(o => o.key !== (chosen.variantOf || chosen.key));
-    return { label: words(chosen), sub: others.length ? `oppure ${others.slice(0, 3).map(words).join(", ")}${others.length > 3 ? ` e altre ${others.length - 3}` : ""}` : "" };
+    return { ...optionLabel(chosen), sub: others.length ? `oppure ${others.slice(0, 3).map(words).join(", ")}${others.length > 3 ? ` e altre ${others.length - 3}` : ""}` : "" };
   });
 };
 
@@ -95,7 +99,7 @@ export function answerTotals(q, ctx, logs) {
   return { how: `Mangiato ${when} e valori del piano`,
     rows: TOTALS.map(([k, label, u]) => {
       const left = Math.round(planned(k)) - Math.round(e[k]);
-      return { label, value: `${n0(e[k])} su ${n0(planned(k))} ${u}`, sub: q.day === ctx.today ? (left > 0 ? `ne restano ${n0(left)}` : left < 0 ? `${n0(-left)} oltre il piano` : "completo") : "" };
+      return { label, value: `${n0(e[k])} su ${n0(planned(k))} ${u}`, share: planned(k) ? e[k] / planned(k) : 0, sub: q.day === ctx.today ? (left > 0 ? `ne restano ${n0(left)}` : left < 0 ? `${n0(-left)} oltre il piano` : "completo") : "" };
     }),
     text: e.assumed ? "I pasti di cui è passato l'orario contano come fatti anche se non li hai segnati." : "", links };
 }
@@ -202,7 +206,7 @@ export function findInPlan(content, dayType, { food, meal = null }) {
 }
 // Le alternative già scritte nel piano per quello stesso gruppo («oppure»).
 export const planAlternatives = hit => mainOptions(hit.group).filter(o => o.key !== (hit.option.variantOf || hit.option.key))
-  .map(o => ({ label: o.components.map(c => `${c.name} ${formatQty(c)}`.trim()).join(" + "), sub: "Nel tuo piano" }));
+  .map(optionLabel);
 
 export function foodRows(food, grams) {
   const v = k => (food[k] === null || food[k] === undefined ? null : (Number(food[k]) * grams) / 100);

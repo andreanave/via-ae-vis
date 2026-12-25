@@ -178,7 +178,8 @@ export default function ProgramEditor({ embedded = false }) {
   // Scheda letta da foto, PDF o testo (Nave 21/12): sempre una bozza nuova.
   const [canImport, setCanImport] = useState(false);
   useEffect(() => { if (!readOnly) aiToolsStatus().then(s => setCanImport(Boolean(s.program_ok))); }, [readOnly]);
-  const useImported = ({ name, sessions }) => {
+  const useImported = ({ name, sessions, added }) => {
+    if (added.length) setCatalog(list => [...list, ...added].sort((a, b) => a.name.localeCompare(b.name, "it")));
     startNew(null);
     setDraft(d => ({ ...d, name, sessions }));
     setSheet(null);
@@ -499,7 +500,7 @@ export default function ProgramEditor({ embedded = false }) {
         onClose={() => setPicker(null)} onPick={(items, ss) => (picker === "replace" ? replaceWith(items) : addPicked(items, ss))} />
 
       {!dock && exerciseSheet}
-      <ProgramImportSheet open={sheet === "import"} onClose={() => setSheet(null)} catalog={catalog} athleteName={athlete?.full_name} bodyweightOf={bodyweightOf} onUse={useImported} />
+      <ProgramImportSheet open={sheet === "import"} onClose={() => setSheet(null)} catalog={catalog} ownerId={actor.id} athleteName={athlete?.full_name} bodyweightOf={bodyweightOf} onUse={useImported} />
 
       <Sheet open={sheet === "notes"} onClose={() => setSheet(null)} title="Note per l'atleta">
         <div className="ios-form">

@@ -158,7 +158,7 @@ h2 { font-weight: 600; letter-spacing: -0.025em; }
 
 /* Campi: capsule morbide */
 .input { border-radius: 16px; background: var(--glass-fill); }
-.input:focus { background: var(--surface); border-color: var(--accent); }
+.input:focus { background-color: var(--surface); border-color: var(--accent); }
 .ios-search { border-radius: var(--pill); min-height: 44px; background: var(--glass-fill); }
 
 @media (prefers-reduced-transparency: reduce) {
