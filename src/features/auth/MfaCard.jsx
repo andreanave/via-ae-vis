@@ -4,7 +4,7 @@ import { BRAND } from "../../config/brand.js";
 import { authErrorMessage } from "./authErrors.js";
 import CodeField from "./CodeField.jsx";
 
-// «E-mail e password»: il codice dal telefono per chi vede i dati di altre persone (coach e super amministratore).
+// «E-mail e password»: il codice dal telefono per chi vede i dati di altre persone (coach e master).
 export default function MfaCard() {
   const [factors, setFactors] = useState(undefined);
   const [setup, setSetup] = useState(null); // { id, qr, secret }

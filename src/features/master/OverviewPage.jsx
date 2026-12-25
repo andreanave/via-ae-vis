@@ -1,20 +1,46 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, ChevronRight, ClipboardCheck, Dumbbell, Megaphone, MessageCircle, UserPlus, UsersRound } from "lucide-react";
+import { supabase } from "../../lib/supabase.js";
 import { todayIso } from "../../lib/format.js";
 import { recentActivity, summarize } from "../../lib/overview.js";
 import { attentionItems, coachRows, euro, feeTotals, seenAt, since } from "../../lib/masterConsole.js";
 import DataTable from "../../ui/desk/DataTable.jsx";
-import { Panel, PersonCell, nameMap } from "./parts.jsx";
+import { Confirm, Notice, Panel, PersonCell, nameMap, useAction } from "./parts.jsx";
+import { fixCheck, renewInvite } from "./masterApi.js";
 
 const KIND_ICON = { workout: Dumbbell, checkin: ClipboardCheck, message: MessageCircle, account: UserPlus, announcement: Megaphone, community: UsersRound };
 const when = iso => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-// Panoramica: i numeri che contano, cosa c'è da sistemare (ogni riga porta dove si sistema) e i coach.
+// Le azioni che si chiudono da qui: solo quelle con una soluzione sola. Dove serve una conferma (ask) si chiede sotto la riga.
+const ACTS = {
+  renew: a => [() => renewInvite(a.id), "Rinnovato: lo stesso link vale altri 7 giorni."],
+  fix: a => [() => fixCheck(a.kind, a.id), "Sistemato."],
+};
+
+// Il codice dal telefono del master: null finché non si sa (o senza rete), così non compare un avviso sbagliato.
+function useOwnMfa() {
+  const [mfa, setMfa] = useState(null);
+  useEffect(() => {
+    let on = true;
+    supabase.auth.mfa.listFactors().then(({ data, error }) => { if (on && !error) setMfa(data.all.some(f => f.status === "verified")); }).catch(() => {});
+    return () => { on = false; };
+  }, []);
+  return mfa;
+}
+
+// Panoramica: i numeri che contano, cosa c'è da sistemare (si sistema da qui o si apre il caso) e i coach.
 // Gli ultimi 7 giorni stanno chiusi in fondo.
-export default function OverviewPage({ data, flags, selfId, onGo, onOpen }) {
+export default function OverviewPage({ data, flags, selfId, onGo, onOpen, onChanged }) {
+  const navigate = useNavigate();
+  const mfa = useOwnMfa();
+  const { busy, notice, run } = useAction(onChanged);
+  const [asking, setAsking] = useState(null); // testo della riga
+  const act = t => { setAsking(null); run(...ACTS[t.act.do](t.act)); };
   const others = data.people.filter(p => p.id !== selfId);
   const real = others.filter(p => !p.is_demo && !p.suspended_at);
   const s = summarize({ profiles: real, links: data.links, invites: data.invites });
-  const todo = attentionItems({ ...data, checks: data.checks || [], people: others, flags });
+  const todo = attentionItems({ ...data, checks: data.checks || [], people: others, flags, mfa });
   const names = nameMap(data.people);
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
   const active = real.filter(p => p.role === "athlete" && seenAt(p) >= weekAgo).length;
@@ -49,14 +75,19 @@ export default function OverviewPage({ data, flags, selfId, onGo, onOpen }) {
       </ul>
       <div className="gx-two gx-lean">
         <Panel title="Da sistemare" id="ov-todo" aside={todo.length > 0 && <span className="muted num">{todo.length}</span>}>
+          <Notice notice={notice} />
           {todo.length === 0 ? <p className="gx-fine"><CheckCircle2 size={18} strokeWidth={1.75} aria-hidden="true" />Tutto in ordine.</p> : (
             <ul className="gx-list">
               {todo.map((t, i) => (
                 <li key={i}>
-                  <button type="button" className={`gx-row ${t.level}`} onClick={() => onGo(t.section, { filter: t.filter })}>
-                    <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" /><span>{t.text}</span>
-                    <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
+                  <div className="gx-todo">
+                    <button type="button" className={`gx-row ${t.level}`} onClick={() => (t.path ? navigate(t.path) : onGo(t.section, t.item ? { item: t.item } : { filter: t.filter }))}>
+                      <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" /><span>{t.text}{t.hint && <small>{t.hint}</small>}</span>
+                      {!t.act && <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />}
+                    </button>
+                    {t.act && <button type="button" className="btn secondary sm" disabled={busy} aria-label={`${t.act.label}: ${t.text}`} onClick={() => (t.act.ask ? setAsking(t.text + t.hint) : act(t))}>{t.act.label}</button>}
+                  </div>
+                  {t.act?.ask && asking === t.text + t.hint && <Confirm yes={t.act.label} busy={busy} onYes={() => act(t)} onNo={() => setAsking(null)}>{t.act.ask}</Confirm>}
                 </li>
               ))}
             </ul>

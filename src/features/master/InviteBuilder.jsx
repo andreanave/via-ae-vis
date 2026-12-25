@@ -13,7 +13,7 @@ const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.`;
 
-// Invito fatto dal super amministratore: un atleta per conto di un coach (anche un elenco intero) o un coach
+// Invito fatto dal master: un atleta per conto di un coach (anche un elenco intero) o un coach
 // in uno studio, con un atleta di prova già pronto. Alla fine dà il messaggio da mandare a ciascuno.
 export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const { user } = useAuth();

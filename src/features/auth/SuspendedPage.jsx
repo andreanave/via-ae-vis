@@ -1,6 +1,6 @@
 import { useAuth } from "./AuthProvider.jsx";
 
-// Account messo in pausa dal super amministratore: i dati restano, ma l'app non si usa finché non viene riattivato.
+// Account messo in pausa dal master: i dati restano, ma l'app non si usa finché non viene riattivato.
 export default function SuspendedPage() {
   const { signOut } = useAuth();
   return (

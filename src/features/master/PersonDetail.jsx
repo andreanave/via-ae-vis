@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRightLeft, BadgeCheck, ChevronRight, Combine, Eye, FlaskConical, KeyRound, Link2Off, LogOut, Mail, PauseCircle, Pencil, PlayCircle, Plus, RotateCcw, ShieldOff, SlidersHorizontal, Trash2, UserCog } from "lucide-react";
 import { MODULE_LABELS, appUrl, callName, formatDay } from "../../lib/format.js";
-import { PAUSE_LABEL, ROLE_LABEL, addressOf, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
+import { PAUSE_LABEL, ROLE_LABEL, addressOf, roleOf, athleteFacts, coachFacts, connectionRows, euro, feeState, feeWhen, linksOf, seenAt, setupProgress, since, studiosOf } from "../../lib/masterConsole.js";
 import { supabase } from "../../lib/supabase.js";
 import Menu from "../../ui/Menu.jsx";
 import ClaimLink from "./ClaimLink.jsx";
@@ -116,7 +116,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       )}
 
       <Facts rows={[
-        { label: "Ruolo", value: `${ROLE_LABEL[person.role]}${person.is_master ? ", super amministratore" : ""}${person.is_demo ? ", di prova" : ""}` },
+        { label: "Ruolo", value: `${roleOf(person)}${person.is_demo ? ", di prova" : ""}` },
         solo && { label: "Autonomo", value: l.asAthlete.length ? "Per le aree che il coach non segue" : allowed ? `Ha permesso di aprire i dati fino al ${day(solo.support_until)}` : "Senza coach né studio" },
         !person.is_demo && { label: "E-mail", value: person.email || "Non disponibile" },
         !person.is_demo && { label: "Ultima volta nell'app", value: since(seenAt(person)), tone: seenAt(person) ? undefined : "idle" },

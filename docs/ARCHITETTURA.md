@@ -32,7 +32,7 @@ Telefono / PC ── GitHub Pages (file statici)
 
 ## Persone e permessi
 
-- `profiles`: ruolo `athlete` o `professional`; `is_master` è l'amministratore unico.
+- `profiles`: ruolo `athlete` o `professional`; `is_master` è il master, unico (fino al 25/12 il suo account si chiamava DuxNave).
 - `studios`, `studio_members`: studio con marchio proprio. `care_links`: legame atleta-professionista con i moduli
   `training`, `nutrition`, `checkin`; da qui passano quasi tutte le regole RLS.
 - `invites`: 7 giorni, link `?invito=TOKEN`. Mai dopo il `#`: Gmail e i reindirizzamenti lo perdono.

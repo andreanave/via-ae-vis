@@ -28,7 +28,7 @@ const MESSAGES = {
   email_taken: "Questa e-mail è già di un altro account.",
   already_linked: "Questa persona è già seguita da questo coach.",
   already_professional: "Questa e-mail è già di un coach.",
-  master_locked: "L'account del super amministratore non si può modificare da qui.",
+  master_locked: "L'account del master non si può modificare da qui.",
   demo_no_login: "L'atleta di prova non ha un accesso: guardalo con «Vedi l'app come».",
   person_not_found: "Questa persona non esiste più.",
   not_demo: "Questo non è un atleta di prova: non si può eliminare da qui.",

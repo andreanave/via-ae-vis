@@ -1,4 +1,4 @@
-/* Gestione del super amministratore e pagina Quote (Nave 21/12). Si appoggia a desk.css: tabelle, elenco e dettaglio,
+/* Gestione del master e pagina Quote (Nave 21/12). Si appoggia a desk.css: tabelle, elenco e dettaglio,
    linguette. Tutto parte da .gx, così non tocca le altre schermate. Colori solo dai token. */
 .gx { --gx-line: var(--desk-line); --gx-tap: 48px; }
 @media (min-width: 700px) and (pointer: fine) { .gx { --gx-tap: 38px; } }
@@ -43,6 +43,9 @@ button.gx-row:hover > span { text-decoration: underline; text-underline-offset: 
 .gx-row.mid > svg:first-child { color: var(--warning-dot); }
 .gx-row small, .gx-cell small, .gx-under { display: block; color: var(--text-2); font-size: 0.8rem; font-weight: 400; }
 .gx-row .btn { flex: none; }
+.gx-todo { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; }
+.gx-todo > .gx-row { flex: 1 1 12rem; min-width: 0; }
+.gx-todo > .btn { flex: none; margin: 0.2rem 0 0.35rem auto; }
 .gx-pairrow { display: flex; align-items: center; }
 .gx-day .gx-row > time { min-width: 3.2rem; }
 .gx-fine { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--success); }

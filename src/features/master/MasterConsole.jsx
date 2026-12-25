@@ -39,7 +39,7 @@ const SECTIONS = {
 const OLD = { catalogo: "contenuti", collegamenti: "sistema", panoramica: "" }; // vecchi link con ?sez=
 const PLATFORM = PLATFORM_PAGES.map(p => p.to.split("/")[2]);
 
-// Gestione della piattaforma, per il super amministratore: persone, inviti, quote, studi, contenuti e sistema.
+// Gestione della piattaforma, per il master: persone, inviti, quote, studi, contenuti e sistema.
 // Niente coaching: per aiutare qualcuno si apre l'app come la vede lui («Vedi come», sola lettura).
 export default function MasterConsole() {
   const { user } = useAuth();

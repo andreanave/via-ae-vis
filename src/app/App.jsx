@@ -70,7 +70,7 @@ const ExportPage = lazy(() => import("../features/export/ExportPage.jsx"));
 
 function Home() {
   const actor = useActor();
-  // Il super amministratore non segue atleti: la sua prima pagina è la Gestione.
+  // Il master non segue atleti: la sua prima pagina è la Gestione.
   if (actor.isMaster) return <Navigate to="/gestione" replace />;
   return actor.role === "professional" ? <CoachConsole /> : <AthleteHome />;
 }

@@ -46,7 +46,7 @@ export const COACH_PHONE_NAV = [
   { label: "Studio", items: [COACH.metodo] },
 ];
 
-// Super amministratore: gestisce la piattaforma e non segue atleti (Nave 5/12), quindi ha solo il suo menu.
+// Master: gestisce la piattaforma e non segue atleti (Nave 5/12), quindi ha solo il suo menu.
 // Cinque voci (Nave 24/12: «troppo elaborata e piena di pulsanti e menu»): quello che si usa di rado sta in Piattaforma.
 // Le schermate del coach le apre con «Vedi come».
 export const PLATFORM_PAGES = [
