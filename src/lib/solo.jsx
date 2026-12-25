@@ -1,8 +1,9 @@
 import { Fragment, createContext, useContext, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { supabase } from "./supabase.js";
 import { useActor } from "./assist.jsx";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
-import { parseSolo, setSoloState } from "./soloState.js";
+import { isLinkPage, parseSolo, setSoloState } from "./soloState.js";
 
 // Legge se l'atleta (o la persona assistita) è autonomo e quali aree gestisce. Una copia sul telefono vale senza rete.
 const KEY = id => `app.solo.${id}`;
@@ -12,6 +13,7 @@ const Ctx = createContext({ ...parseSolo(null), refresh: async () => {} });
 
 export function SoloProvider({ children }) {
   const actor = useActor();
+  const onLink = isLinkPage(useLocation().pathname);
   const { session, profile } = useAuth();
   // Coach e master non sono mai autonomi: per loro non si aspetta niente.
   const athlete = Boolean(session && profile && actor.id && actor.role === "athlete" && !actor.isMaster);
@@ -35,9 +37,9 @@ export function SoloProvider({ children }) {
   const raw = !athlete ? null : loaded?.id === actor.id ? loaded.raw : readCache(actor.id);
   const state = parseSolo(raw);
   setSoloState(state); // prima che le schermate si disegnino
-  if (athlete && !raw && loaded?.id !== actor.id) return <main className="center muted">Caricamento…</main>;
+  if (!onLink && athlete && !raw && loaded?.id !== actor.id) return <main className="center muted">Caricamento…</main>;
   // Cambia di rado (arriva o va via un coach): le schermate si ricostruiscono, così nessun testo resta quello di prima.
-  const key = `${state.solo}:${state.followed}:${state.modules.join()}`;
+  const key = onLink ? "link" : `${state.solo}:${state.followed}:${state.modules.join()}`;
   return <Ctx.Provider value={{ ...state, alone: state.solo && !state.followed, refresh: load }}><Fragment key={key}>{children}</Fragment></Ctx.Provider>;
 }
 

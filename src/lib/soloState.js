@@ -1,5 +1,8 @@
 // Atleta autonomo (Nave 24/12): cosa gestisce da solo in questo momento. Lo riempie SoloProvider prima di disegnare le
 // schermate, e da qui lo leggono anche le funzioni fuori da React (messaggi al coach, testi, esportazione).
+// Pagine aperte da un link (invito, attivazione, conferma) su cui si entra nell'account restando lì: l'arrivo della sessione
+// non deve ricostruirle, altrimenti l'esito appena mostrato sparisce e il link risulta «già usato».
+export const isLinkPage = pathname => /^\/(attiva|invito)\/|^\/conferma$/.test(pathname || "");
 const NONE = { solo: false, followed: true, modules: [], canLeave: false, canStart: false, supportUntil: null };
 let state = NONE;
 

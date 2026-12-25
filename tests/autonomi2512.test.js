@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { sectionsFor } from "../src/app/sections.js";
-import { isAlone, isSolo, ownsModule, parseSolo, setSoloState } from "../src/lib/soloState.js";
+import { isAlone, isLinkPage, isSolo, ownsModule, parseSolo, setSoloState } from "../src/lib/soloState.js";
 import { coachSees, keepsOwn } from "../src/lib/soloConsent.js";
 import { judgeSwap } from "../src/lib/foodRules.js";
 import { rpcErrorMessage } from "../src/lib/rpcErrors.js";
@@ -10,6 +10,10 @@ const alone = { solo: true, followed: false, modules: ["training", "nutrition", 
 afterEach(() => setSoloState(null));
 
 describe("stato dell'atleta autonomo", () => {
+  it("le pagine aperte da un link non si ricostruiscono quando si entra", () => {
+    for (const p of ["/attiva/x", "/invito/x", "/conferma"]) expect(isLinkPage(p)).toBe(true);
+    for (const p of ["/", "/accesso", "/attiva", undefined]) expect(isLinkPage(p)).toBe(false);
+  });
   it("senza risposta dal database resta un atleta seguito, com'è sempre stato", () => {
     for (const raw of [null, undefined, {}, []]) { setSoloState(parseSolo(raw)); expect([isSolo(), isAlone(), ownsModule("training")]).toEqual([false, false, false]); }
   });
