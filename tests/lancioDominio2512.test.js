@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { isPlatformHost, isTestEmail, linkBase, studioAddress, toAddress } from "../src/lib/address.js";
+import { isPlatformHost, isTestEmail, linkBase, movedUrl, studioAddress, toAddress } from "../src/lib/address.js";
 import { readEmailLink } from "../src/lib/emailLink.js";
 import { addressOf, inviteAddress } from "../src/lib/masterConsole.js";
 import { changes, describe as say, wanted } from "../scripts/configura-accesso.mjs";
@@ -17,6 +17,11 @@ describe("indirizzi", () => {
     expect(studioAddress("visaevis.navelab.it", "")).toBe(null);
     expect(isPlatformHost("coaching.navelab.it", "navelab.it")).toBe(true);
     for (const h of ["visaevis.navelab.it", "andreanave.github.io"]) expect(isPlatformHost(h, "navelab.it")).toBe(false);
+  });
+  it("dal vecchio indirizzo si va allo studio, altrimenti alla piattaforma", () => {
+    const to = "https://coaching.navelab.it/";
+    expect(movedUrl(to, "visaevis")).toBe("https://visaevis.navelab.it/");
+    for (const a of [null, undefined, "", "altro.it/x"]) expect(movedUrl(to, a)).toBe(to);
   });
   it("i link vanno all'indirizzo dello studio solo se il dominio è acceso", () => {
     const here = "https://andreanave.github.io/via-ae-vis/";
@@ -111,7 +116,17 @@ describe("indirizzo dello studio nel database", () => {
     expect(row).toMatchObject({ brand_name: "Studio Uno", tagline: "Nuova" });
     expect(await as(null, "select * from studio_by_address('due')")).toEqual([]);
     expect(await as(null, "select * from studios").catch(() => [])).toEqual([]);
+    // Vecchio indirizzo: ognuno al suo studio, da entrato o con un link d'invito o di attivazione.
+    const code = id("77"), claim = id("78");
+    await db.exec(`insert into invites (token, email, invited_by, expires_at) values ('${code}', 'nuovo@test.local', '${ids.coach}', now() + interval '1 day');
+      insert into account_claims (profile_id, token_hash, email, created_by) values ('${ids.coach}', claim_hash('${claim}'), 'x@test.local', '${ids.master}');`);
+    const home = async (who, link) => (await as(who, `select moved_address(${link ? `'${link}'` : ""}) a`))[0].a;
+    expect(await home("coach")).toBe("uno");
+    for (const none of [await home("master"), await home(null), await home(null, id("79"))]) expect(none).toBe(null);
+    expect(await home(null, code)).toBe("uno");
+    expect(await home(null, claim)).toBe("uno");
     await db.exec("update studios set suspended_at = now()");
+    expect(await home("coach")).toBe(null);
     expect(await as(null, "select * from studio_by_address('uno')")).toEqual([]);
   });
 });

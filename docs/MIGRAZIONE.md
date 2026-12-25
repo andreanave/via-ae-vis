@@ -118,7 +118,7 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
    Comincia il proprietario con il suo e controlla i conteggi, poi gli altri.
 10. **Configura l'accesso** con entrambe le spunte: il nuovo indirizzo diventa la Site URL e `APP_URL` delle functions (link di Telegram e Google Calendar).
 11. Variabile `MOVED_TO=https://coaching.navelab.it/` e di nuovo `deploy.yml`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
-    sul telefono, poi manda al nuovo; inviti e link di attivazione vecchi passano da soli.
+    sul telefono, poi manda ciascuno al suo studio (`moved_address`) o a `coaching`; inviti e link di attivazione vecchi passano da soli.
 12. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
 13. Dopo qualche settimana togliere a mano il vecchio indirizzo dai Redirect URLs di Supabase.
 

@@ -21,6 +21,13 @@ export const isPlatformHost = (host, domain = STUDIO_DOMAIN) => studioAddress(ho
 export const linkBase = (address, { domain = STUDIO_DOMAIN, here } = {}) =>
   (domain && address ? `https://${address}.${domain}/` : here);
 
+// Dal vecchio indirizzo (VITE_MOVED_TO = "https://coaching.navelab.it/") a quello dello studio: cambia solo la prima parte.
+export const movedUrl = (to, address) => {
+  if (!address || !LABEL.test(address)) return to;
+  const u = new URL(to);
+  return `https://${address}.${u.hostname.split(".").slice(1).join(".")}/`;
+};
+
 // Come si scrive l'indirizzo: minuscolo, senza accenti, trattini al posto degli spazi.
 export const toAddress = text => (text || "").toLowerCase().replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 30);
