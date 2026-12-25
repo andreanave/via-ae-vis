@@ -154,6 +154,15 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 - Marchio neutro provvisorio «Il mio percorso» (`NEUTRAL_BRAND`): il nome vero lo sceglie Nave. Nome e icona dell'app installata restano quelli di `BRAND`.
 - «Elimina il mio account» c'è solo per chi è senza coach: prima i file, poi account e dati, senza ritorno.
 
+## Dominio, accesso ed e-mail (Nave 23-25/12)
+
+- Una sola app e un solo database per tutti gli studi; l'indirizzo cambia solo il marchio mostrato, mai i permessi: chi vede cosa lo decide la RLS.
+- L'indirizzo dello studio lo sceglie solo il master, perché va acceso anche su Cloudflare e cambiarlo obbliga a reinstallare l'app.
+- Gli account di prova usati davvero **non si rifanno**: cambia solo l'e-mail, l'id resta e con lui tutto lo storico.
+- Nelle e-mail c'è un codice (`token_hash`) e una pagina con un pulsante, non il link pronto di Supabase: quello funziona solo nel browser
+  che l'ha chiesto, e su iPhone l'app installata e Safari sono separati; inoltre gli antivirus della posta lo aprono e lo consumano.
+- Niente password in chiaro per e-mail: si manda un link per sceglierla. La password provvisoria resta solo nella Gestione, da dare a voce.
+
 ## Traguardo e cosa manca
 
 Obiettivo approvato il 21/12/2026: App Store e Play Store a metà gennaio 2027 con circa 20 atleti veri.

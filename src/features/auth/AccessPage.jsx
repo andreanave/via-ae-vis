@@ -5,6 +5,7 @@ import { activeFactors, verifyCode } from "../../lib/mfa.js";
 import Band from "../../ui/Band.jsx";
 import { useAuth } from "./AuthProvider.jsx";
 import { authErrorMessage } from "./authErrors.js";
+import ChangeEmail from "./ChangeEmail.jsx";
 import CodeField from "./CodeField.jsx";
 import MfaCard from "./MfaCard.jsx";
 
@@ -70,6 +71,7 @@ export default function AccessPage() {
             <button className="btn lg block" type="submit" disabled={busy || !current || !password || !confirm}>{busy ? "Salvataggio…" : "Cambia password"}</button>
           </form>
         )}
+        {!actor.assisting && <ChangeEmail />}
         {!actor.assisting && (actor.isMaster || actor.role === "professional") && <MfaCard />}
       </div>
     </section>

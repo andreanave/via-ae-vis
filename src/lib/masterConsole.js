@@ -27,6 +27,13 @@ export function linksOf(personId, links = []) {
 }
 
 // Studi di una persona (titolare o membro).
+// Indirizzo dello studio di una persona (visaevis), per i link che le mandiamo: atleta dal rapporto attivo, coach dallo studio.
+export const addressOf = (personId, data) => {
+  const id = studiosOf(personId, data.members)[0]?.studio_id || data.links.find(l => l.athlete_id === personId && l.status === "active")?.studio_id;
+  return data.studios.find(s => s.id === id && !s.suspended_at)?.address || null;
+};
+// L'atleta autonomo non ha uno studio: il suo link resta sull'indirizzo della piattaforma.
+export const inviteAddress = (i, data) => i.kind === "solo" ? null : data.studios.find(s => s.id === i.studio_id)?.address || addressOf(i.invited_by, data);
 export const studiosOf = (personId, members = []) => members.filter(m => m.profile_id === personId);
 
 // Filtri dell'elenco persone.

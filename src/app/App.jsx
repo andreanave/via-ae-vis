@@ -11,6 +11,7 @@ import SuspendedPage from "../features/auth/SuspendedPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
 const ClaimPage = lazy(() => import("../features/claim/ClaimPage.jsx"));
+const ConfirmPage = lazy(() => import("../features/auth/ConfirmPage.jsx"));
 const MovedPage = lazy(() => import("./MovedPage.jsx"));
 const MfaPage = lazy(() => import("../features/auth/MfaPage.jsx"));
 // Prima di PR 246 questo foglio stava nel CSS principale a questo punto della cascata: lo teniamo lì
@@ -86,6 +87,7 @@ function Routed() {
   const waiting = <main className="center muted">Caricamento…</main>;
   // Prima di tutto il resto e sempre allo stesso modo, dentro o fuori: a metà della pagina l'accesso cambia.
   if (pathname.startsWith("/attiva/")) return <Suspense fallback={waiting}><Routes><Route path="/attiva/:token" element={<ClaimPage />} /></Routes></Suspense>;
+  if (pathname === "/conferma") return <Suspense fallback={waiting}><ConfirmPage /></Suspense>;
   if (!session) {
     return (
       <Routes>
