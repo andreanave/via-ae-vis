@@ -34,3 +34,7 @@ export const toAddress = text => (text || "").toLowerCase().replace(/æ/g, "ae")
 
 // Gli account di prova stanno su test.it, che è un dominio di altri: lì l'app non deve mai mandare e-mail.
 export const isTestEmail = email => /@test\.it$/i.test((email || "").trim());
+
+// E-mail scritta o incollata a mano: via gli spazi e la punteggiatura rimasti intorno («nome@studio.it.» preso da una frase).
+export const cleanEmail = text => (text || "").trim().replace(/^[\s<("'«]+|[\s>)"'».,;:]+$/g, "").toLowerCase();
+export const isEmail = email => /^[^\s@,;<>]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{2,}$/i.test(email || "");

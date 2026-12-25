@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Share2 } from "lucide-react";
+import { cleanEmail, isEmail } from "../../lib/address.js";
 import { MODULE_LABELS, callName, inviteLink } from "../../lib/format.js";
 import { parseInviteList } from "../../lib/masterConsole.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
@@ -9,7 +10,6 @@ import { createInvite, createStudio } from "./masterApi.js";
 
 const NEW = "nuovo";
 const MODULES = Object.keys(MODULE_LABELS);
-const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.`;
 
@@ -32,7 +32,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(null); // [{ name, email, token, error }]
 
-  const rows = mode === "list" ? parseInviteList(list) : [{ name: name.trim(), email: email.trim().toLowerCase(), error: "" }];
+  const rows = mode === "list" ? parseInviteList(list) : [{ name: name.trim(), email: cleanEmail(email), error: "" }];
   const good = rows.filter(r => !r.error);
   const bad = rows.filter(r => r.error);
   const studioRow = data.studios.find(s => s.id === (coachKind ? studio : data.members.find(m => m.profile_id === coach)?.studio_id));
@@ -48,7 +48,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
     setError("");
     if (!coachKind && !coach) { setError("Scegli il coach che seguirà l'atleta."); return; }
     if (!coachKind && !mods.length) { setError("Scegli almeno un'area da seguire."); return; }
-    if (mode === "one" && !validEmail(rows[0].email)) { setError("Controlla l'indirizzo e-mail."); return; }
+    if (mode === "one" && !isEmail(rows[0].email)) { setError("Controlla l'indirizzo e-mail."); return; }
     if (!good.length) { setError("Scrivi almeno una persona con la sua e-mail."); return; }
     if (isNew && !newStudio.trim()) { setError("Scrivi il nome dello studio."); return; }
     setBusy(true);

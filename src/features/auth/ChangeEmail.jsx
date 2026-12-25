@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabase.js";
 import { appUrl } from "../../lib/format.js";
-import { isTestEmail } from "../../lib/address.js";
+import { cleanEmail, isEmail, isTestEmail } from "../../lib/address.js";
 import { useAuth } from "./AuthProvider.jsx";
 import { authErrorMessage } from "./authErrors.js";
 
@@ -13,12 +13,12 @@ export default function ChangeEmail() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
-  const next = mail.trim().toLowerCase();
+  const next = cleanEmail(mail);
 
   const submit = async event => {
     event.preventDefault();
     setError(""); setSent("");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next)) { setError("Controlla l'indirizzo e-mail."); return; }
+    if (!isEmail(next)) { setError("Questo indirizzo non è valido. Controlla come l'hai scritto."); return; }
     if (next === user.email?.toLowerCase()) { setError("È già l'e-mail con cui entri."); return; }
     setBusy(true);
     const { error: err } = await supabase.auth.updateUser({ email: next }, { emailRedirectTo: appUrl() });
@@ -35,7 +35,7 @@ export default function ChangeEmail() {
       ) : (
         <>
           {error && <div className="notice error" role="alert">{error}</div>}
-          {sent && <div className="notice success" role="status">Ti abbiamo scritto a {user.email} e a {sent}. Apri tutti e due i link: fino ad allora entri con l'e-mail di prima.</div>}
+          {sent && <div className="notice success" role="status">Ti abbiamo scritto a {user.email} e a {sent}. Sono due e-mail diverse: apri il link di tutte e due. Valgono solo le ultime ricevute, e fino ad allora entri con l'e-mail di prima.</div>}
           <div className="field">
             <label htmlFor="acc-mail">Nuova e-mail</label>
             <input id="acc-mail" className="input" type="email" inputMode="email" autoComplete="email" value={mail} onChange={e => setMail(e.target.value)} />

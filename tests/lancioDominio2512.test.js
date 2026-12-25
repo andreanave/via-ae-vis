@@ -2,12 +2,17 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { isPlatformHost, isTestEmail, linkBase, movedUrl, studioAddress, toAddress } from "../src/lib/address.js";
+import { cleanEmail, isEmail, isPlatformHost, isTestEmail, linkBase, movedUrl, studioAddress, toAddress } from "../src/lib/address.js";
 import { readEmailLink } from "../src/lib/emailLink.js";
 import { addressOf, inviteAddress } from "../src/lib/masterConsole.js";
 import { changes, describe as say, wanted } from "../scripts/configura-accesso.mjs";
 
 describe("indirizzi", () => {
+  it("ripulisce l'e-mail incollata da una frase e riconosce quelle sbagliate", () => {
+    for (const t of ["nome@studio.it.", " Nome@Studio.it ", "«nome@studio.it».", "<nome@studio.it>,"]) expect(cleanEmail(t)).toBe("nome@studio.it");
+    for (const e of ["nome.cognome+app@sotto.studio.it", "n@studio.fitness"]) expect(isEmail(cleanEmail(e))).toBe(true);
+    for (const e of ["", "nome", "nome@studio", "nome@studio..it", "nome@.it", "no me@studio.it", "a@b@studio.it", "nome@studio.it."]) expect(isEmail(e)).toBe(false);
+  });
   it("riconosce lo studio dall'indirizzo aperto", () => {
     expect(studioAddress("visaevis.navelab.it", "navelab.it")).toBe("visaevis");
     expect(studioAddress("VISAEVIS.navelab.it", "navelab.it")).toBe("visaevis");
@@ -79,6 +84,9 @@ describe("configurazione dell'accesso", () => {
     expect(next.mailer_templates_confirmation_content).toContain("{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup");
     expect(next.mailer_templates_recovery_content).toContain("{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery");
     expect(next.mailer_templates_email_change_content).toContain("type=email_change");
+    // Le due conferme possono finire nella stessa casella: ognuna dice per quale indirizzo è.
+    expect(next.mailer_subjects_email_change).toContain("{{ .SendingTo }}");
+    expect(next.mailer_templates_email_change_content).toContain("{{ .SendingTo }}");
     expect(changes(next, now).map(k => say(k, next, now)).join("\n")).not.toMatch(/segret/);
   });
 });

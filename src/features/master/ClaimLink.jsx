@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { claimLink } from "../../lib/format.js";
-import { isTestEmail } from "../../lib/address.js";
+import { cleanEmail, isEmail, isTestEmail } from "../../lib/address.js";
 import { CopyButton } from "./parts.jsx";
 
 export const claimMessage = (name, email, link) => `Ciao${name ? ` ${name}` : ""}, da oggi nell'app entri con la tua e-mail (${email}).
@@ -12,8 +12,8 @@ export default function ClaimLink({ call, name, email, address, busy, onCreate, 
   const testAddress = isTestEmail(email);
   const [mail, setMail] = useState(testAddress ? "" : email || "");
   const [made, setMade] = useState(null); // { email, link }
-  const next = mail.trim().toLowerCase();
-  const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next);
+  const next = cleanEmail(mail);
+  const ok = isEmail(next);
   const create = async event => {
     event.preventDefault();
     if (!ok) return;
