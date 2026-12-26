@@ -166,7 +166,8 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 - **Titolare dei dati** è lo studio; per gli atleti autonomi NaveLab, cioè Andrea Navetta come persona (progetto personale
   senza scopo di lucro, contatto info@navelab.it, nessun indirizzo di casa). Per gli studi si usa la ragione sociale. I dati del titolare stanno in `privacy_controllers`: lo studio li scrive in
-  Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano indirizzo ed e-mail l'informativa mostra solo il nome.
+  Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano, l'informativa mostra solo il nome e il titolare
+  dello studio trova una finestra a ogni apertura, che si può rimandare (Nave 26/12).
 - **Età minima**: 18 anni per gli autonomi, 16 con uno studio. Dei minorenni risponde lo studio, che si accorda con i genitori: glielo dicono l'invito
   e Il mio metodo › Privacy. Il parere di un consulente su chi ha 16 o 17 anni resta consigliato.
 - L'informativa (`src/lib/privacyNotice.js`) è approvata da Nave (26/12); il parere di un consulente resta consigliato. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
