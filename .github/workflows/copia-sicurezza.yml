@@ -66,7 +66,16 @@ jobs:
         run: |
           supabase link --project-ref "$PROJECT_REF"
           mkdir -p "$RUNNER_TEMP/copia"
-          dump() { supabase db dump --remote --password "$SUPABASE_DB_PASSWORD" "$@" > /dev/null 2>&1 || { echo "::error::Lettura del database non riuscita"; exit 1; }; }
+          # Un guasto di passaggio non deve far saltare la copia: tre tentativi. Il 26/12 si è fermata una volta senza dire perché,
+          # quindi gli errori si vedono (la CLI non stampa dati e GitHub nasconde la password).
+          dump() {
+            for i in 1 2 3; do
+              if supabase db dump --remote --password "$SUPABASE_DB_PASSWORD" "$@" > /dev/null 2> "$RUNNER_TEMP/errore.txt"; then return; fi
+              echo "::warning::Lettura del database, tentativo $i: $(grep -v '^$' "$RUNNER_TEMP/errore.txt" | tail -n 3 | tr '\n' ' ')"
+              sleep $((i * 20))
+            done
+            echo "::error::Lettura del database non riuscita"; exit 1
+          }
           dump --role-only -f "$RUNNER_TEMP/copia/roles.sql"
           dump -f "$RUNNER_TEMP/copia/schema.sql"
           dump --data-only --use-copy -s public,auth -f "$RUNNER_TEMP/copia/data.sql"

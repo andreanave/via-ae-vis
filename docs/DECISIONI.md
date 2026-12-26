@@ -186,6 +186,8 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 - Gli account di prova usati davvero **non si rifanno**: cambia solo l'e-mail, l'id resta e con lui tutto lo storico.
 - Nelle e-mail c'è un codice (`token_hash`) e una pagina con un pulsante, non il link pronto di Supabase: quello funziona solo nel browser
   che l'ha chiesto, e su iPhone l'app installata e Safari sono separati; inoltre gli antivirus della posta lo aprono e lo consumano.
+- Le e-mail di accesso arrivano **a nome dello studio** della persona, con il suo logo e colore; PhysioGraph per chi non ha uno studio e per chi
+  apre uno studio nuovo (Nave 26/12). L'indirizzo resta `noreply@navelab.it`.
 - Niente password in chiaro per e-mail: si manda un link per sceglierla. La password provvisoria resta solo nella Gestione, da dare a voce.
 
 ## Traguardo e cosa manca
