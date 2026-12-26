@@ -248,8 +248,8 @@ export function workoutStory({ workout, recap, total, durationText }) {
     name: workout.session_name || "Allenamento",
     date: new Date(`${workout.performed_on}T12:00:00`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }),
     total: total ? `Il mio ${total}° allenamento` : "",
-    big: volume ? [n(recap.volume), "kg sollevati"] : [n(recap.reps), recap.reps === 1 ? "ripetizione" : "ripetizioni"],
-    stats: [durationText && [durationText, "durata"], [n(recap.sets), "serie"], volume && [n(recap.reps), "ripetizioni"]].filter(Boolean),
+    big: volume ? [n(recap.volume), "kg sollevati"] : recap.reps > 0 ? [n(recap.reps), recap.reps === 1 ? "ripetizione" : "ripetizioni"] : [n(recap.sets), "serie"],
+    stats: [durationText && [durationText, "durata"], (volume || recap.reps > 0) && [n(recap.sets), "serie"], volume && recap.reps > 0 && [n(recap.reps), "ripetizioni"]].filter(Boolean),
     exercises: recap.exercises,
   };
 }

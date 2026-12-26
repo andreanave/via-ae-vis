@@ -109,7 +109,7 @@ export async function loadFor(supabase, query, ids, today) {
     const done = workouts.filter(w => w.status === "done").map(w => w.id);
     for (let i = 0; i < done.length; i += 80) {
       const part = done.slice(i, i + 80);
-      sets = sets.concat(await allRows(() => supabase.from("set_logs").select("id, workout_id, exercise_name, load, reps, kind, done_at").in("workout_id", part).order("id")));
+      sets = sets.concat(await allRows(() => supabase.from("set_logs").select("id, workout_id, exercise_name, load, reps, timed, kind, done_at").in("workout_id", part).order("id")));
     }
   }
   return { entries, workouts, meals, sets };
@@ -152,8 +152,8 @@ export function dailySeries(metric, query, data, catalog = []) {
       if (query.muscle && group.get(normalize(s.exercise_name)) !== query.muscle) continue;
       const load = num(s.load), reps = num(s.reps);
       if (metric === "sets") push(w.athlete_id, w.performed_on, 1);
-      else if (metric === "reps" && reps !== null) push(w.athlete_id, w.performed_on, reps);
-      else if (metric === "volume" && reps !== null && load !== null) push(w.athlete_id, w.performed_on, load * reps);
+      else if (metric === "reps" && reps !== null && !s.timed) push(w.athlete_id, w.performed_on, reps);
+      else if (metric === "volume" && reps !== null && load !== null && !s.timed) push(w.athlete_id, w.performed_on, load * reps);
       else if (metric === "max_load" && load !== null) push(w.athlete_id, w.performed_on, load);
     }
   }

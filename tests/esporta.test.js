@@ -111,7 +111,7 @@ describe("fogli dei report", () => {
   });
   it("serie: esercizi nell'ordine in cui sono stati fatti, riscaldamento prima", () => {
     const s = sheet(buildSheets(raw, { sections: ["serie"] }), "Serie");
-    expect(s.rows.map(r => [r[2], r[3], r[4], r[5], r[6], r[8]])).toEqual([
+    expect(s.rows.map(r => [r[2], r[3], r[4], r[5], r[6], r[9]])).toEqual([
       ["Panca", 1, "Riscaldamento", 30, 12, null],
       ["Panca", 1, "Lavoro", 60, 10, 600],
       ["Panca", 2, "Lavoro", 60, 8, 480],

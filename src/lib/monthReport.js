@@ -1,5 +1,6 @@
 // Report del mese dell'atleta (Nave 10/12, ispirato a Hevy): allenamenti, durata, volume e serie del mese
 // confrontati col mese prima, giorni allenati sul calendario, settimane di fila e distribuzione per zona.
+import { setVolume } from "./timedSets.js";
 import { AREAS, NO_GROUP, areaOf, normalize } from "./exerciseCatalog.js";
 
 const pad = n => String(n).padStart(2, "0");
@@ -17,7 +18,6 @@ export const monthLabel = key => {
 
 const isWork = s => s.done_at && (s.kind || "work") === "work";
 const minutes = w => (w.started_at && w.finished_at ? Math.max(0, Math.round((new Date(w.finished_at) - new Date(w.started_at)) / 60000)) : 0);
-export const setVolume = s => (Number(s.load) || 0) * (Number(s.reps) || 0);
 
 // Numeri di un mese: solo le sedute fatte (non saltate, non in corso). untilDay (1-31): conta solo fino a quel giorno,
 // per confrontare il mese in corso con lo stesso tratto del mese prima.
