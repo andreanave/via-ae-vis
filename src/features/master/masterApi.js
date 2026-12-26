@@ -134,7 +134,6 @@ export const fixRecord = (kind, id, action, day = null) => supabase.rpc("master_
 export const mergeAccounts = (keep, dup) => supabase.rpc("master_merge_access", { keep, dup }).then(must);
 export const createDemo = coach => supabase.rpc("demo_athlete_create", { coach }).then(must);
 export const removeDemo = athlete => supabase.rpc("demo_athlete_remove", { athlete }).then(must);
-export const logViewAs = target => supabase.rpc("master_view_as", { target }).then(must);
 export const sendNotice = ({ title, body, audience }) => supabase.rpc("master_notice", { p_title: title, p_body: body, p_audience: audience }).then(must);
 export const loadNotices = () => supabase.rpc("master_notices").then(must);
 export const LOG_PAGE = 100;

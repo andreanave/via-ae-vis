@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, Eye, Palette, PauseCircle, Trash2, X } from "lucide-react";
+import { ChevronRight, Eye, LayoutDashboard, Palette, PauseCircle, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { useBrand } from "../../lib/brand.jsx";
@@ -73,7 +73,7 @@ export function StudioForm({ studio = null, data, onChanged, onSaved, onCancel }
   );
 }
 
-export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist, onGo, onClose }) {
+export default function StudioDetail({ studio, data, console: own, onConsole, onChanged, onOpen, onAssist, onGo, onClose }) {
   const { refresh } = useBrand();
   const { busy, notice, setNotice, run } = useAction(async () => { await onChanged(); refresh(); });
   const [asking, setAsking] = useState(null); // "edit" | "delete" | "suspend" | { coach, from }
@@ -100,7 +100,8 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
         </div>
       )}
       <div className="gx-top">
-        <button type="button" className="btn secondary" aria-expanded={asking === "edit"} onClick={() => open(asking === "edit" ? null : "edit")}><Palette size={18} strokeWidth={1.5} aria-hidden="true" />{asking === "edit" ? "Chiudi le modifiche" : "Nome, colore, loghi e titolare"}</button>
+        {own?.person && <button type="button" className="btn" onClick={() => onConsole(own)}><LayoutDashboard size={18} strokeWidth={1.5} aria-hidden="true" />Apri la console</button>}
+        <button type="button" className="btn secondary" aria-expanded={asking === "edit"} onClick={() => open(asking === "edit" ? null : "edit")}><Palette size={18} strokeWidth={1.5} aria-hidden="true" />{asking === "edit" ? "Chiudi le modifiche" : "Modifica lo studio"}</button>
         {!studio.suspended_at && <Menu label={`Altre azioni per ${studio.brand_name || studio.name}`} items={[
           { label: "Sospendi lo studio", icon: PauseCircle, danger: true, onSelect: () => open("suspend") },
           { label: "Elimina lo studio", icon: Trash2, danger: true, onSelect: () => open("delete") },

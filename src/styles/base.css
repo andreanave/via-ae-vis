@@ -150,7 +150,7 @@ p { margin: 0 0 0.75rem; }
   padding: 0.6rem 1.5rem; background: var(--warning-bg); color: var(--warning); font-weight: 500;
   border-bottom: 1px solid var(--border);
 }
-.assist-banner .assist-acts { display: flex; gap: 0.5rem; }
+.assist-banner .assist-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 /* Il master modifica al posto di un altro: deve vedersi sempre, anche scorrendo. */
 .assist-banner.acting { position: sticky; top: 0; z-index: 35; background: #a63a3a; color: #fff; padding-top: max(0.6rem, env(safe-area-inset-top)); }
 .assist-banner.acting .btn.btn.secondary, .assist-banner.acting .btn.btn.secondary:hover { background: #fff; border-color: #fff; color: #141413; }

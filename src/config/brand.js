@@ -6,8 +6,10 @@ export const PLATFORM = {
   name: "PhysioGraph",
   shortName: "PhysioGraph",
   tagline: "I dati al coach, la strada all'atleta.",
-  // Colore dell'interfaccia: resta il verde bosco, il nero e il grigio del logo non lo cambiano (palette non ancora decisa).
-  accent: { light: "#1c3d32", dark: "#a9c7b6" },
+  // Colori dell'interfaccia, gli stessi del logo (Nave 26/12): nero e grigio anche nei pulsanti. Il rosso resta solo nel logo,
+  // perché nell'app vuol dire errore. Gli studi tengono il loro colore. tints: fasce, bolle e testi, come in studioColors.js.
+  accent: { light: "#141413", dark: "#f5f5f3" },
+  tints: { mid: "#65635e", deep: "#232322", soft: "#c9c7c1", pale: "#e7e6e3" },
   logoText: "PG",
   // Logo completo (login e inviti): una versione per lo sfondo chiaro e una per lo scuro.
   logo: { onLight: "brand/physiograph/logo-verticale-chiaro.svg", onDark: "brand/physiograph/logo-verticale-scuro.svg", alt: "PhysioGraph" },
@@ -34,6 +36,9 @@ export const STUDIO = {
   shortName: "Vis Æ Vis",
   tagline: "Il tuo percorso di allenamento e alimentazione",
   logoText: "VV",
+  // Il verde di sempre: gli altri toni sono già scritti nei CSS.
+  accent: { light: "#1c3d32", dark: "#a9c7b6" },
+  tints: null,
   // Provvisorio, ricavato dal JPG del logo; sostituire con la versione vettoriale quando arriva.
   logo: { onLight: "brand/logo-scuro.png", onDark: "brand/logo-chiaro.png", alt: "Vis Æ Vis, Ruggero Fattore Studio" },
   icon: null,

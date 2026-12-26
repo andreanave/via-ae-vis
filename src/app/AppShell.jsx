@@ -21,8 +21,10 @@ import CommandPalette, { openPalette } from "../ui/desk/CommandPalette.jsx";
 import { loadLinks } from "../features/coach/announcementsApi.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
 import { useActor, useAssist } from "../lib/assist.jsx";
+import { logViewAs } from "../lib/assistLog.js";
 import { useBrand } from "../lib/brand.jsx";
 import { Bell, Menu, RefreshCw, Search, Sparkles } from "lucide-react";
+import ActionMenu from "../ui/Menu.jsx";
 import Sheet from "../ui/Sheet.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useUnreadCount } from "../features/messages/useNotifications.js";
@@ -55,7 +57,7 @@ const REFRESHABLE = [...TAB_ROOTS, "/dashboard", "/andamento", "/settimana", "/a
 
 export default function AppShell() {
   const { profile } = useAuth();
-  const { viewAs, edit, stop } = useAssist();
+  const { viewAs, start, edit, stop } = useAssist();
   const actor = useActor();
   const { brand } = useBrand();
   const unread = useUnreadCount(actor.id, !actor.remote);
@@ -103,6 +105,13 @@ export default function AppShell() {
     return () => document.documentElement.classList.remove("pro-desk");
   }, [isProfessional]);
   const exitAssist = async () => { if (await confirmLeave()) { stop(); navigate("/gestione"); } };
+  // Un'altra console si apre sempre in sola lettura, dalla prima pagina.
+  const switchStudio = async o => {
+    if (!await confirmLeave()) return;
+    logViewAs(o.person.id).catch(() => {});
+    start({ ...o.person, studio: { ...viewAs.studio, id: o.id, name: o.name } });
+    navigate("/");
+  };
   const switchAssist = async () => { if (await confirmLeave()) edit(!actor.acting); };
   const modules = useAthleteModules(actor.id, !isProfessional);
   const location = useLocation();
@@ -265,8 +274,10 @@ export default function AppShell() {
         <div className={`assist-banner${actor.acting ? " acting" : ""}`} role="status">
           <span>{actor.acting
             ? <><strong>Stai modificando al posto di {viewAs.full_name || "un'altra persona"}.</strong> Ogni modifica vale davvero e resta nel registro.</>
-            : <>Stai guardando l'app di {viewAs.full_name || "un'altra persona"}, senza modificare.</>}</span>
+            : viewAs.studio ? <><strong>Console di {viewAs.studio.name}</strong>, come {viewAs.full_name || "il titolare"}. Guardi senza modificare.</>
+              : <>Stai guardando l'app di {viewAs.full_name || "un'altra persona"}, senza modificare.</>}</span>
           <span className="assist-acts">
+            {viewAs.studio?.all.length > 1 && <ActionMenu label="Passa alla console di un altro studio" buttonClass="btn secondary sm" items={viewAs.studio.all.filter(o => o.id !== viewAs.studio.id).map(o => ({ label: o.name, onSelect: () => switchStudio(o) }))}>Cambia studio</ActionMenu>}
             <button className="btn secondary sm" type="button" onClick={switchAssist}>{actor.acting ? "Torna a guardare" : "Modifica"}</button>
             <button className="btn secondary sm" type="button" onClick={exitAssist}>Esci</button>
           </span>

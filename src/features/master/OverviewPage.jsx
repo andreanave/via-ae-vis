@@ -6,6 +6,7 @@ import { todayIso } from "../../lib/format.js";
 import { recentActivity, summarize } from "../../lib/overview.js";
 import { attentionItems, coachRows, euro, feeTotals, seenAt, since } from "../../lib/masterConsole.js";
 import DataTable from "../../ui/desk/DataTable.jsx";
+import StudioMark from "./StudioMark.jsx";
 import { Confirm, Notice, Panel, PersonCell, nameMap, useAction } from "./parts.jsx";
 import { fixCheck, renewInvite } from "./masterApi.js";
 
@@ -31,7 +32,7 @@ function useOwnMfa() {
 
 // Panoramica: i numeri che contano, cosa c'è da sistemare (si sistema da qui o si apre il caso) e i coach.
 // Gli ultimi 7 giorni stanno chiusi in fondo.
-export default function OverviewPage({ data, flags, selfId, onGo, onOpen, onChanged }) {
+export default function OverviewPage({ data, flags, selfId, consoles, onConsole, onGo, onOpen, onChanged }) {
   const navigate = useNavigate();
   const mfa = useOwnMfa();
   const { busy, notice, run } = useAction(onChanged);
@@ -73,6 +74,21 @@ export default function OverviewPage({ data, flags, selfId, onGo, onOpen, onChan
           <li key={label}><button type="button" onClick={open}><span>{label}</span><strong className="num">{value}</strong><small>{hint}</small></button></li>
         ))}
       </ul>
+      {consoles.length > 0 && (
+        <Panel title="Console degli studi" id="ov-console">
+          <ul className="gx-list">
+            {consoles.map(c => (
+              <li key={c.id} className="gx-pairrow gx-console">
+                <button type="button" className="gx-row" onClick={() => onGo("studi", { item: c.id })}>
+                  <StudioMark studio={c.studio} />
+                  <span>{c.name}<small>{c.studio.suspended_at ? "Studio sospeso" : !c.person ? "Ancora nessun coach" : `${c.coaches} coach, ${c.athletes} ${c.athletes === 1 ? "atleta" : "atleti"}`}</small></span>
+                </button>
+                <button type="button" className="btn sm" disabled={!c.person} aria-label={`Apri la console di ${c.name}`} onClick={() => onConsole(c)}>Apri</button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       <div className="gx-two gx-lean">
         <Panel title="Da sistemare" id="ov-todo" aside={todo.length > 0 && <span className="muted num">{todo.length}</span>}>
           <Notice notice={notice} />

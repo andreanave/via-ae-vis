@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-
 import { Building2, Dumbbell, Plus, RefreshCw, UserPlus } from "lucide-react";
 import { useAssist } from "../../lib/assist.jsx";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import { personFlags } from "../../lib/masterConsole.js";
+import { personFlags, studioConsoles } from "../../lib/masterConsole.js";
 import { PLATFORM_PAGES } from "../../app/proNav.js";
 import Band from "../../ui/Band.jsx";
 import Menu from "../../ui/Menu.jsx";
@@ -19,7 +19,8 @@ import ChecksPage from "./ChecksPage.jsx";
 import SystemPage from "./SystemPage.jsx";
 import LogPage from "./LogPage.jsx";
 import PlatformPage from "./PlatformPage.jsx";
-import { logViewAs, useMasterData } from "./masterApi.js";
+import { useMasterData } from "./masterApi.js";
+import { assistTarget, logViewAs } from "../../lib/assistLog.js";
 
 // Ogni sezione ha il suo indirizzo (/gestione/persone/…), così il menu, «Indietro» e i link funzionano da soli.
 const SECTIONS = {
@@ -53,12 +54,15 @@ export default function MasterConsole() {
   const go = useCallback((sez = "", { filter, item: id } = {}) =>
     navigate(`/gestione${sez ? `/${sez}` : ""}${id ? `/${id}` : ""}${filter && filter !== "all" ? `?filtro=${filter}` : ""}`), [navigate]);
   const openPerson = useCallback(id => navigate(`/gestione/persone/${id}`), [navigate]);
-  const assist = (person, to = "/") => {
+  // studio: quando si apre la console di uno studio, con le altre a cui passare senza tornare qui.
+  const assist = (person, to = "/", studio = null) => {
     // La riga nel registro si scrive prima: dentro «Vedi come» tutte le scritture sono bloccate.
     logViewAs(person.id).catch(() => {});
-    start({ id: person.id, full_name: person.full_name, nickname: person.nickname, role: person.role });
+    start({ ...assistTarget(person), studio });
     navigate(to);
   };
+  const consoles = useMemo(() => (data ? studioConsoles(data) : []), [data]);
+  const openConsole = c => assist(c.person, "/", { id: c.id, name: c.name, all: consoles.filter(o => o.person).map(o => ({ id: o.id, name: o.name, person: assistTarget(o.person) })) });
 
   const old = params.get("sez");
   if (old !== null) return <Navigate to={`/gestione/${OLD[old] ?? old}`.replace(/\/$/, "")} replace />;
@@ -77,7 +81,7 @@ export default function MasterConsole() {
     controlli: <button type="button" className="btn sm on-band" onClick={reload}><RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />Ricontrolla</button>,
     sistema: <button type="button" className="btn sm on-band" onClick={reload}><RefreshCw size={18} strokeWidth={1.5} aria-hidden="true" />Aggiorna</button>,
   }[section];
-  const props = { data, flags, selfId: user.id, item, onGo: go, onOpen: openPerson, onAssist: assist, onChanged: reload };
+  const props = { data, flags, selfId: user.id, item, onGo: go, onOpen: openPerson, onAssist: assist, consoles, onConsole: openConsole, onChanged: reload };
 
   return (
     <section className={`hf-page hf-flow wide master gx gx-${section || "panoramica"}`}>

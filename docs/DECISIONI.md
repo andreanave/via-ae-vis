@@ -33,13 +33,15 @@
   pulsante principale fermo in basso, sezioni dei menu chiuse all'apertura.
 - L'app di base si chiama **PhysioGraph** (Nave 26/12), «I dati al coach, la strada all'atleta.», logo «Due linee, un punto» nero e grigio
   con punto rosso: `docs/MARCHIO.md`. «Vis Æ Vis» è solo il marchio di uno studio: ogni studio tiene il proprio. Niente dominio dedicato
-  finché non diventa un'app da store: resta un progetto sotto NaveLab. I colori delle schermate non sono cambiati.
+  finché non diventa un'app da store: resta un progetto sotto NaveLab. Accesso e Gestione usano gli stessi nero e grigio.
 - Il colore di uno studio si sceglie fra dieci tinte provate (`src/config/studioColors.js`), non liberamente: la stessa lista
   è nel database (`studio_accent_ok`). Mancano rosso e arancio perché si confondono con errori e avvisi. Il verde di Vis Æ Vis non cambia.
 
 - L'app di Vis Æ Vis è la base comune (`PRACTICE_BASE` in `src/lib/practice.js`); studio e coach salvano solo le differenze.
 - Le quote degli atleti si segnano a mano, senza pagamenti nell'app; gli atleti non le vedono.
 - Il master gestisce la piattaforma e non allena: ha un menu suo (`/gestione`) e apre le schermate altrui con «Vedi come».
+- Un solo master per tutti gli studi (Nave 26/12), non uno per studio: `physiograph.navelab.it` è vetrina e centro di controllo, e dalla
+  Panoramica si apre la console di ogni studio, cioè l'app del titolare, prima in sola lettura e poi con «Modifica».
   Dal 26/12 (Nave: «se qualcuno fa casino devo poter intervenire») può anche modificare al loro posto, con «Modifica»; tutto resta nel registro.
 - **Campi del report (Nave 24/12)**: il coach crea e modifica i campi di ogni atleta e le risposte già date restano sempre
   leggibili, anche dei campi tolti («Non più chieste»). Il tipo di dato delle voci dell'app è fisso.
