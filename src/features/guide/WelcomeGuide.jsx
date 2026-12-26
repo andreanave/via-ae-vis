@@ -201,7 +201,7 @@ export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled
   const key = guide.steps[step];
   const last = step === guide.steps.length - 1;
   const short = ["novita", "dispositivo", "trasloco"].includes(guide.kind);
-  const title = key === "benvenuto" && isAlone() ? "Benvenuto" : key === "benvenuto" ? `Benvenuto in ${brand?.brand_name || brand?.name || BRAND.name}` : TITLES[key];
+  const title = key === "benvenuto" ? `Benvenuto in ${brand?.brand_name || brand?.name || BRAND.name}` : TITLES[key];
   return (
     <Sheet open onClose={close} title={title}>
       <div className="guide">

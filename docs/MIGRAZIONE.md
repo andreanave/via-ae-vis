@@ -82,7 +82,7 @@ riattivare le notifiche; ciò che non era sincronizzato resta sul vecchio indiri
 
 Scelta fatta (Nave 23-25/12/2026): Cloudflare Pages, dominio `navelab.it`, indirizzi a un solo livello perché il certificato gratuito
 non copre `x.coaching.navelab.it`. Una sola app e un solo database: `coaching.navelab.it` è l'indirizzo principale, `visaevis.navelab.it`
-e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios.address`). Il nome dell'app non serve per partire.
+e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios.address`).
 
 **Prima**
 
@@ -128,7 +128,8 @@ vecchia di `sw-notifiche.js` (le notifiche), e di `sw.js` quelli che non lo rico
 Controllo: `curl -I https://visaevis.navelab.it/sw.js` deve dire `cache-control: no-cache`.
 
 **Studio nuovo**: indirizzo in Custom domains su Cloudflare, aggiunto a `STUDIO_ADDRESSES`, «Configura l'accesso», poi Gestione › Studi › «Indirizzo dello studio».
-Ogni indirizzo è un'app installata a sé: cambiarlo obbliga a reinstallarla. Nome e icona dell'app installata sono ancora quelli generali.
+Ogni indirizzo è un'app installata a sé: cambiarlo obbliga a reinstallarla. L'app installata si chiama PhysioGraph con la sua icona;
+solo da `visaevis.` ha nome e icona di Vis Æ Vis, che stanno in `src/config/brand.js` (`STUDIO`).
 
 Ritorno indietro: variabile `APP_URL` con il vecchio indirizzo completo di cartella (`https://<utente>.github.io/<repository>/`), poi «Configura l'accesso» con entrambe le spunte. Il vecchio sito resta online fino al punto 13: basta svuotare `MOVED_TO` e ripubblicare.
 

@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import { BRAND } from "./src/config/brand.js";
+import { PLATFORM, STUDIO } from "./src/config/brand.js";
 
 // Su GitHub Pages l'app vive in /<nome-repository>/.
 const base = process.env.PAGES_BASE || "/";
@@ -36,6 +36,50 @@ const securityMeta = {
 // Librerie che cambiano di rado in file loro: dopo un aggiornamento il telefono riscarica solo l'app.
 const VENDOR = [["react", /node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//], ["supabase", /node_modules\/@supabase\//]];
 
+// App installata: PhysioGraph per tutti, Vis Æ Vis per chi la installa dal suo indirizzo (lo sceglie src/main.jsx).
+const manifestFor = brand => ({
+  name: brand.name,
+  short_name: brand.shortName,
+  description: brand.tagline,
+  lang: "it",
+  // Identità dell'app installata: resta quella di sempre (l'indirizzo di partenza), così chi ce l'ha non ne vede due.
+  id: base,
+  start_url: base,
+  scope: base,
+  display: "standalone",
+  categories: ["health", "fitness", "sports"],
+  // Un link o una notifica riusano la finestra già aperta invece di aprirne un'altra (Chrome, Edge, Android).
+  launch_handler: { client_mode: ["navigate-existing", "auto"] },
+  // Anteprime nella finestra «Installa» di Android e computer (schermate con dati finti).
+  screenshots: [
+    { src: "brand/anteprima-oggi.png", sizes: "780x1560", type: "image/png", form_factor: "narrow", label: "La giornata di oggi" },
+    { src: "brand/anteprima-allenamento.png", sizes: "780x1560", type: "image/png", form_factor: "narrow", label: "La scheda di allenamento" },
+    { src: "brand/anteprima-nutrizione.png", sizes: "780x1560", type: "image/png", form_factor: "narrow", label: "Il piano alimentare" },
+    { src: brand.screenshotWide, sizes: "1280x800", type: "image/png", form_factor: "wide", label: "L'app sul computer" },
+  ],
+  background_color: "#f8f7f4",
+  theme_color: "#f8f7f4",
+  // Android: l'app compare nel menu Condividi (link o testo di una ricetta). Su iPhone non c'è: si incolla.
+  share_target: { action: base, method: "GET", params: { title: "ricetta_titolo", text: "ricetta_testo", url: "ricetta_link" } },
+  // Pressione lunga sull'icona dell'app (Android e computer): le cose che l'atleta fa più spesso.
+  shortcuts: [
+    { name: "Mattino", url: `${base}#/report?flusso=mattino` },
+    { name: "Allenamento", url: `${base}#/allenamento` },
+    { name: "Piano di oggi", url: `${base}#/alimentazione` },
+    { name: "Chat", url: `${base}#/messaggi` },
+  ].map(s => ({ ...s, icons: [{ src: brand.icons.any192, sizes: "192x192", type: "image/png" }] })),
+  icons: [
+    { src: brand.icons.any192, sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: brand.icons.any512, sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: brand.icons.maskable, sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
+});
+const studioManifest = {
+  name: "studio-manifest",
+  apply: "build",
+  generateBundle() { this.emitFile({ type: "asset", fileName: STUDIO.manifest, source: JSON.stringify(manifestFor(STUDIO)) }); },
+};
+
 export default defineConfig({
   base,
   // I test del database rifanno tutte le migrazioni prima di partire: su GitHub, con la macchina carica, possono volerci più di 10 secondi.
@@ -46,48 +90,13 @@ export default defineConfig({
   plugins: [
     react(),
     securityMeta,
+    studioManifest,
     VitePWA({
       registerType: "autoUpdate",
       // La registrazione la fa src/main.jsx, che controlla anche gli aggiornamenti quando l'app torna in primo piano.
       injectRegister: false,
-      includeAssets: ["icon.svg", "brand/icona-192.png", "brand/icona-180.png", "brand/icona-512.png", "brand/notifica-96.png"],
-      manifest: {
-        name: BRAND.name,
-        short_name: BRAND.shortName,
-        description: BRAND.tagline,
-        lang: "it",
-        // Identità dell'app installata: resta quella di sempre (l'indirizzo di partenza), così chi ce l'ha non ne vede due.
-        id: base,
-        start_url: base,
-        scope: base,
-        display: "standalone",
-        categories: ["health", "fitness", "sports"],
-        // Un link o una notifica riusano la finestra già aperta invece di aprirne un'altra (Chrome, Edge, Android).
-        launch_handler: { client_mode: ["navigate-existing", "auto"] },
-        // Anteprime nella finestra «Installa» di Android e computer (schermate con dati finti).
-        screenshots: [
-          { src: "brand/anteprima-oggi.png", sizes: "780x1560", type: "image/png", form_factor: "narrow", label: "La giornata di oggi" },
-          { src: "brand/anteprima-allenamento.png", sizes: "780x1560", type: "image/png", form_factor: "narrow", label: "La scheda di allenamento" },
-          { src: "brand/anteprima-nutrizione.png", sizes: "780x1560", type: "image/png", form_factor: "narrow", label: "Il piano alimentare" },
-          { src: "brand/anteprima-computer.png", sizes: "1280x800", type: "image/png", form_factor: "wide", label: "L'app sul computer" },
-        ],
-        background_color: "#f8f7f4",
-        theme_color: "#f8f7f4",
-        // Android: l'app compare nel menu Condividi (link o testo di una ricetta). Su iPhone non c'è: si incolla.
-        share_target: { action: base, method: "GET", params: { title: "ricetta_titolo", text: "ricetta_testo", url: "ricetta_link" } },
-        // Pressione lunga sull'icona dell'app (Android e computer): le cose che l'atleta fa più spesso.
-        shortcuts: [
-          { name: "Mattino", url: `${base}#/report?flusso=mattino` },
-          { name: "Allenamento", url: `${base}#/allenamento` },
-          { name: "Piano di oggi", url: `${base}#/alimentazione` },
-          { name: "Chat", url: `${base}#/messaggi` },
-        ].map(s => ({ ...s, icons: [{ src: "brand/icona-192.png", sizes: "192x192", type: "image/png" }] })),
-        icons: [
-          { src: "brand/icona-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "brand/icona-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-          { src: "brand/icona-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-        ],
-      },
+      includeAssets: ["icon.svg", ...new Set([PLATFORM, STUDIO].flatMap(b => Object.values(b.icons)))],
+      manifest: manifestFor(PLATFORM),
       // Obbligatori: con injectRegister spento il plugin non li mette da solo, e la versione nuova resta scaricata ma ferma
       // finché ogni scheda aperta non viene chiusa (24/12: un telefono Android era rimasto alla versione del 5/12).
       workbox: { skipWaiting: true, clientsClaim: true, navigateFallback: "index.html", globPatterns: ["**/*.{js,css,html,svg,woff2}"],

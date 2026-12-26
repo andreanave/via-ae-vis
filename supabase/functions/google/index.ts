@@ -1,4 +1,4 @@
-// Google Calendar collegato direttamente: gli appuntamenti finiscono in un calendario "Via ae Vis" dell'utente
+// Google Calendar collegato direttamente: gli appuntamenti finiscono in un calendario "PhysioGraph" dell'utente
 // pochi secondi dopo ogni modifica (il link .ics su Google si aggiorna ogni 8-24 ore).
 //  - ?azione=info: { configured } per mostrare il pulsante nell'app.
 //  - ?azione=avvia&s=CODICE: porta a Google (CODICE = google_oauth_state() chiesto dall'app con l'accesso).
@@ -42,7 +42,7 @@ async function g(access: string, method: string, path: string, body?: unknown) {
 }
 
 async function createCalendar(access: string) {
-  const r = await g(access, "POST", "/calendars", { summary: "Via ae Vis", timeZone: "Europe/Rome" });
+  const r = await g(access, "POST", "/calendars", { summary: "PhysioGraph", timeZone: "Europe/Rome" });
   if (r.status >= 300) throw new Error(`calendario ${r.status}`);
   return r.body.id as string;
 }
@@ -74,7 +74,7 @@ const resource = (e: Ev) => ({
   status: "confirmed",
   ...(e.recurrence ? { recurrence: e.recurrence } : {}),
   reminders: e.remind == null ? { useDefault: false, overrides: [] } : { useDefault: false, overrides: [{ method: "popup", minutes: e.remind }] },
-  source: { title: "Via ae Vis", url: APP_URL },
+  source: { title: "PhysioGraph", url: APP_URL },
   extendedProperties: { private: { via: "1" } },
 });
 

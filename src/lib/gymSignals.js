@@ -1,5 +1,6 @@
 // Segnali in palestra che non dipendono dal server: suono di fine recupero e schermo acceso.
 import { useEffect } from "react";
+import { BRAND } from "../config/brand.js";
 
 let ctx = null;
 let idleTimer = null;
@@ -137,7 +138,7 @@ export async function showLocalNotification(title, { body = "", tag, silent = fa
   if (notificationPermission() !== "granted") return false;
   try {
     const reg = await navigator.serviceWorker.getRegistration();
-    const options = { body, tag, renotify, silent, icon: "brand/icona-192.png", badge: "brand/notifica-96.png", data: { url } };
+    const options = { body, tag, renotify, silent, icon: BRAND.icons.any192, badge: BRAND.icons.badge, data: { url } };
     if (!silent) options.vibrate = [300, 120, 300, 120, 300];
     if (reg) await reg.showNotification(title, options);
     else new Notification(title, options);

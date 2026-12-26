@@ -13,7 +13,7 @@ const resolve = brand => ({
   monogram: brand?.brand_name ? initialsOf(brand.brand_name) : BRAND.logoText,
   onLight: brand?.logo_light_url || brand?.logo_dark_url || (brand ? null : BRAND.logo?.onLight),
   onDark: brand?.logo_dark_url || brand?.logo_light_url || (brand ? null : BRAND.logo?.onDark),
-  icon: brand?.icon_url || null,
+  icon: brand ? brand.icon_url : BRAND.icon,
   // Con un solo logo, nell'altro tema serve un riquadro sotto (logo scuro su fondo scuro non si legge).
   lightClass: brand?.logo_dark_url && !brand.logo_light_url ? " on-ink" : "",
   darkClass: brand?.logo_light_url && !brand.logo_dark_url ? " on-paper" : "",
@@ -31,8 +31,6 @@ export default function BrandMark({ showName = true, variant, brand }) {
       </span>
     );
   }
-  // La piattaforma non ha ancora un logo: niente, piuttosto che quello di uno studio.
-  if (variant === "logo" && !brand) return null;
   return (
     <span className="brand">
       {b.icon
