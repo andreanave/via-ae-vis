@@ -39,7 +39,7 @@ describe("titolare dei dati", () => {
     await fails(P.rival, "insert into privacy_controllers (studio_id, name) values ($1, 'x')", [STUDIO], "row-level security");
     await run(P.rival, "update privacy_controllers set name = 'x'");
     expect(await run(P.rival, "select * from privacy_controllers")).toEqual([]);
-    expect(await q("select name from privacy_controllers order by name")).toEqual([{ name: "NaveLab" }, { name: "Uno SRLS" }]);
+    expect(await q("select name from privacy_controllers order by name")).toEqual([{ name: "Andrea Navetta (NaveLab)" }, { name: "Uno SRLS" }]);
     await run(P.master, "update privacy_controllers set address = 'Via Prova 1' where studio_id is null");
     await fails(P.owner, "insert into privacy_controllers (studio_id, name) values (null, 'x')", [], "row-level security");
   });
@@ -111,7 +111,7 @@ describe("entrare", () => {
 
   it("da soli con un link aperto: titolare NaveLab", async () => {
     const { t } = await one(P.master, "select master_solo_link('Eva') as t");
-    expect((await one(null, "select invite_privacy($1) as c", [t])).c).toMatchObject({ name: "NaveLab", address: "Via Prova 1" });
+    expect((await one(null, "select invite_privacy($1) as c", [t])).c).toMatchObject({ name: "Andrea Navetta (NaveLab)", address: "Via Prova 1" });
     await fails(P.eve, ACCEPT, [t], "solo_consent_required");
     await fails(P.eve, "select accept_solo_invite($1, false, true, 'v1')", [t], "adult_required");
     await run(P.eve, "select accept_solo_invite($1, true, true, 'v1')", [t]);

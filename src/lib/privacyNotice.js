@@ -1,12 +1,12 @@
 // Informativa sui dati, scritta per chi usa l'app. Il titolare è lo studio che segue l'atleta; per chi usa l'app da solo è NaveLab.
 // La versione si salva con il consenso: se il testo cambia, cambia anche la versione.
-// PROVVISORIO: prima di invitare persone nuove lo rivede un consulente privacy (docs/DECISIONI.md, «Privacy e inviti»).
+// Testo approvato da Nave il 26/12; il parere di un consulente resta consigliato (docs/DECISIONI.md, «Privacy e inviti»).
 export const NOTICE_VERSION = "2026-12-27";
 export const MIN_AGE = 16;
 
 export const controllerLine = c => [c?.name || "Il tuo studio", c?.address, c?.tax_id && `P. IVA o codice fiscale ${c.tax_id}`].filter(Boolean).join(", ");
-// Mancano i dati con cui una persona può davvero scrivere al titolare.
-export const controllerIncomplete = c => !(c?.name?.trim() && c?.address?.trim() && c?.email?.trim());
+// Mancano i dati con cui una persona può davvero scrivere al titolare. NaveLab è un progetto personale: l'indirizzo di casa non si chiede.
+export const controllerIncomplete = (c, person = false) => !(c?.name?.trim() && (person || c?.address?.trim()) && c?.email?.trim());
 
 // controllers: uno per ogni studio (o coach senza studio) che segue la persona.
 export function privacyNotice({ controllers = [], platform = null, solo = false } = {}) {

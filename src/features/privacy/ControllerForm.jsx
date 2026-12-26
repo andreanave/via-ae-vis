@@ -30,9 +30,9 @@ export default function ControllerForm({ studioId = null, readOnly = false, onSa
   };
   return (
     <form className="stack" onSubmit={submit} noValidate>
-      {controllerIncomplete(row) && <div className="notice">Servono nome, indirizzo ed e-mail: finché mancano, l'informativa mostra solo il nome.</div>}
+      {controllerIncomplete(row, !studioId) && <div className="notice">{studioId ? "Servono ragione sociale, indirizzo ed e-mail" : "Servono nome ed e-mail"}: finché mancano, l'informativa è incompleta.</div>}
       {FIELDS.map(([key, label, auto, max]) => (
-        <label key={key} className="field"><span>{label}</span>
+        <label key={key} className="field"><span>{!studioId && (key === "address" || key === "tax_id") ? `${label} (facoltativo)` : label}</span>
           <input className="input" type={key === "email" ? "email" : "text"} autoComplete={auto} maxLength={max} value={form[key]} readOnly={readOnly} onChange={e => { setForm(f => ({ ...f, [key]: e.target.value })); setMsg(null); }} /></label>
       ))}
       {msg && <div className={`notice ${msg.ok ? "success" : "error"}`} role="status">{msg.text}</div>}

@@ -13,7 +13,7 @@ create table public.privacy_controllers (
   updated_at timestamptz not null default now()
 );
 create unique index privacy_controllers_platform on public.privacy_controllers ((studio_id is null)) where studio_id is null;
-insert into public.privacy_controllers (studio_id, name, email) values (null, 'NaveLab', 'info@navelab.it');
+insert into public.privacy_controllers (studio_id, name, email) values (null, 'Andrea Navetta (NaveLab)', 'info@navelab.it');
 alter table public.privacy_controllers enable row level security;
 revoke all on public.privacy_controllers from public, anon, authenticated;
 grant select, insert, update on public.privacy_controllers to authenticated;

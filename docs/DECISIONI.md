@@ -162,10 +162,11 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 ## Privacy e inviti (Nave 26/12)
 
-- **Titolare dei dati** è lo studio; per gli atleti autonomi NaveLab. I dati del titolare stanno in `privacy_controllers`: lo studio li scrive in
+- **Titolare dei dati** è lo studio; per gli atleti autonomi NaveLab, cioè Andrea Navetta come persona (progetto personale
+  senza scopo di lucro, contatto info@navelab.it, nessun indirizzo di casa). Per gli studi si usa la ragione sociale. I dati del titolare stanno in `privacy_controllers`: lo studio li scrive in
   Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano indirizzo ed e-mail l'informativa mostra solo il nome.
 - **Età minima 16 anni**, uguale per tutti. Chi ha 16 o 17 anni e dà dati sulla salute è un punto da far confermare al consulente.
-- L'informativa (`src/lib/privacyNotice.js`) è **provvisoria** finché non la rivede un consulente. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
+- L'informativa (`src/lib/privacyNotice.js`) è approvata da Nave (26/12); il parere di un consulente resta consigliato. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
 - Ogni consenso è una riga in `privacy_consents` con titolare, versione e data: non si riscrive. Chi usava già l'app conferma una volta sola,
   mai nel mezzo di un allenamento e non quando è senza rete. Il master non può dare il consenso al posto di un altro.
 - **Solo su invito**, in due modi: con l'e-mail della persona, oppure con un link che vale 7 giorni e una persona sola, dove l'e-mail la scrive chi si registra.
