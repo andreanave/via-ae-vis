@@ -74,15 +74,13 @@ L'app su `navelab.it` sta su Cloudflare e non si ferma. ([ambienti](https://docs
 
 Ordine sicuro:
 
-1. Pubblicare la PR 324: nel database logo chiaro, logo scuro e icona di Vis Æ Vis puntano ancora a `github.io` e sparirebbero con Pages.
-   Poi controllare che l'accesso di `visaevis.navelab.it` li carichi da `navelab.it`.
-2. Chi usa ancora il vecchio indirizzo apre quello nuovo con la rete, così ciò che è rimasto sul telefono arriva.
-3. Creare gli undici segreti in Settings › Secrets and variables › Actions › **Repository secrets**, con gli stessi nomi
+1. Chi usa ancora il vecchio indirizzo apre quello nuovo con la rete, così ciò che è rimasto sul telefono arriva.
+2. Creare gli undici segreti in Settings › Secrets and variables › Actions › **Repository secrets**, con gli stessi nomi
    ([elenco](OPERAZIONI.md#servizi-e-segreti)). GitHub non fa rileggere quelli vecchi: quelli non conservati si rifanno.
    `BACKUP_PASSWORD` deve essere **la stessa di prima**, altrimenti le copie e i file già caricati non si aprono con quella nuova.
-4. Unire la PR che toglie `environment: produzione` dai workflow. Lanciare a mano «Copia di sicurezza» e controllare «Pubblica l'app».
-5. Solo con le Action verdi: Settings › General › Danger Zone › Change visibility › Private.
-6. Rilanciare a mano le stesse due Action, poi togliere l'ambiente `produzione` se GitHub lo mostra ancora.
+3. Unire la PR che toglie `environment: produzione` dai workflow. Lanciare a mano «Copia di sicurezza» e controllare «Pubblica l'app».
+4. Solo con le Action verdi: Settings › General › Danger Zone › Change visibility › Private.
+5. Rilanciare a mano le stesse due Action, poi togliere l'ambiente `produzione` se GitHub lo mostra ancora.
 
 Rendere privata la repository non cancella le copie già fatte da altri: segreti finiti nella storia vanno rifatti.
 Tornando pubblica, GitHub rende di nuovo disponibili ambiente e protezioni di prima.
