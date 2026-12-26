@@ -6,7 +6,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { expect, it } from "vitest";
 
 it("cambia la password e chiude le sessioni solo a chi ha ancora quella vecchia", async () => {
-  const file = "20261227130000_password_vecchie.sql", old = "valore-di-prova", id = n => `00000000-0000-0000-0000-0000000000a${n}`;
+  const file = "20261228110000_password_vecchie.sql", old = "valore-di-prova", id = n => `00000000-0000-0000-0000-0000000000a${n}`;
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(readFileSync("tests/supabaseStub.sql", "utf8"));
   await db.exec("create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions; alter table auth.users add column if not exists recovery_token text;");
