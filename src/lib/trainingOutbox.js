@@ -5,6 +5,8 @@ const WORKOUT_COLUMNS = ["id", "athlete_id", "program_id", "session_id", "sessio
 // «bonus» (19/12) solo in scrittura e solo se c'è: le sedute normali non lo mandano.
 const WORKOUT_WRITE = [...WORKOUT_COLUMNS, "bonus"];
 const SET_COLUMNS = ["id", "workout_id", "session_exercise_id", "exercise_name", "set_index", "load", "reps", "note", "done_at", "extra", "kind", "resistance", "reps_strong", "client_updated_at"];
+// «timed» (serie a secondi) lo decide il server: si rilegge ma non si manda mai.
+const SET_READ = [...SET_COLUMNS, "timed"];
 const pick = (row, cols) => Object.fromEntries(cols.filter(c => row[c] !== undefined).map(c => [c, row[c]]));
 // Serie da inviare tutte con le stesse colonne. Con un invio di più righe il server prende l'unione delle colonne
 // e mette NULL dove una riga non ne ha una: le serie del programma non hanno "extra" e "kind" (solo quelle aggiunte),
@@ -50,7 +52,7 @@ export function reconcile(entry, serverWorkout, serverSets = []) {
     const local = out.sets[row.id];
     if (local && !serverNewer(row, local)) continue;
     const { loadText: _ignored, ...rest } = local || {};
-    out.sets[row.id] = { ...rest, ...pick(row, SET_COLUMNS) };
+    out.sets[row.id] = { ...rest, ...pick(row, SET_READ) };
   }
   return out;
 }
@@ -115,7 +117,8 @@ export function createOutbox(athleteId, storage = globalThis.localStorage) {
         // reinviarla con gli stessi orari non fa danni, perché il server scarta le versioni più vecchie.
         const [{ data: sw, error: re1 }, { data: ss, error: re2 }] = await Promise.all([
           client.from("workout_logs").select(WORKOUT_COLUMNS.join(", ")).eq("id", id),
-          client.from("set_logs").select(SET_COLUMNS.join(", ")).eq("workout_id", id),
+          // Tutte le colonne: così l'invio non si blocca se l'app nuova arriva prima della migrazione di una colonna.
+          client.from("set_logs").select("*").eq("workout_id", id),
         ]);
         if (re1 || re2) throw re1 || re2;
         // La seduta non c'è più sul server: è stata eliminata (dall'atleta su un altro telefono o dal coach,

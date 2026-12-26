@@ -1,4 +1,5 @@
 // Serie a tempo (Nave 26/12): i secondi del plank si leggono come secondi e non entrano nel volume in kg.
+import { createOutbox } from "../src/lib/trainingOutbox.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -105,5 +106,26 @@ describe("database", () => {
   it("stessa regola dell'app, e il bot scrive i secondi", async () => {
     for (const t of [...TIMED, ...REPS]) expect((await db.query("select is_timed_reps($1) t", [t])).rows[0].t, String(t)).toBe(isTimedReps(t));
     expect((await db.query("select telegram_sets_text($1, $2) t", [id(4), id(31)])).rows[0].t).toBe("50×30 s · 50×30 s");
+  });
+});
+
+describe("serie a tempo dopo l'invio dal telefono", () => {
+  it("la copia sul telefono tiene i secondi decisi dal server, che dall'app non partono mai", async () => {
+    const store = new Map([["app.training.cache.a", JSON.stringify({ workouts: [], sets: [] })]]);
+    const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
+    const out = createOutbox("a", storage), server = { workout_logs: [], set_logs: [] };
+    const client = { from: t => ({
+      upsert: async rows => { server[t] = [rows].flat(); return { error: null }; },
+      delete: () => ({ in: async () => ({ error: null }) }),
+      select: cols => ({ eq: async () => ({ error: null, data: server[t].map(r => {
+        const row = t === "set_logs" ? { ...r, timed: true } : r;
+        return cols === "*" ? row : Object.fromEntries(cols.split(", ").map(c => [c, row[c]]));
+      }) }) }),
+    }) };
+    out.putWorkout({ id: "w", athlete_id: "a", performed_on: "2026-12-26", status: "done" });
+    out.putSet("w", { id: "s", exercise_name: "Plank", set_index: 0, load: 50, reps: 30, timed: true, done_at: "x" });
+    await out.flush(client);
+    expect(server.set_logs[0]).not.toHaveProperty("timed");
+    expect(JSON.parse(store.get("app.training.cache.a")).sets).toEqual([expect.objectContaining({ id: "s", timed: true })]);
   });
 });
