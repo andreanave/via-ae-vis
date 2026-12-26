@@ -116,7 +116,9 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 6. Actions › Pubblica l'app (`deploy.yml`) › Run workflow: crea il progetto e pubblica anche lì. Poi, in Cloudflare › Workers e Pages ›
    progetto › Custom domains: `coaching.navelab.it`, `visaevis.navelab.it`, `nova.navelab.it` (il record DNS lo aggiunge il pannello).
 7. Actions › **Configura l'accesso**, prima senza spunte: dice cosa cambierebbe. Poi con «Salva le modifiche»: aggiunge gli indirizzi ammessi
-   (non ne toglie), collega la posta e carica le e-mail in italiano (`scripts/email-accesso.mjs`).
+   (non ne toglie), collega la posta e carica le e-mail in italiano (`supabase/functions/_shared/accessMail.js`).
+   Con «E-mail a nome dello studio» accesa le manda la function `posta`: la Action la prova prima di accenderla e, se non riesce a usare
+   la posta, si ferma senza cambiare niente. Per tornare al mittente unico: rilanciarla con «Salva le modifiche» e quella casella spenta.
    Da qui le e-mail partono davvero: `test.it` è un dominio di altri, l'app non manda recuperi a quegli indirizzi.
    Gli avvisi «password cambiata» ed «e-mail cambiata» li manda Supabase da solo: la Action li tiene spenti finché resta un account su `test.it`.
    Spostati tutti (link di attivazione, o Gestione › Cambia e-mail per quelli di prova), rilanciarla per accenderli.
@@ -132,6 +134,8 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 11. Fatto il 25/12/2026, quando `deploy.yml` pubblicava anche su GitHub Pages, con la variabile `MOVED_TO=https://coaching.navelab.it/`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
     sul telefono, poi manda ciascuno al suo studio (`moved_address`) o a `coaching`; inviti e link di attivazione vecchi passano da soli.
 12. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
+    Anche logo e icona degli studi sono indirizzi completi nella tabella `studios`: controllare che non puntino al vecchio sito
+    (per Vis Æ Vis li sposta la migrazione 20261227110000, da applicare prima di spegnere GitHub Pages).
 13. Dopo qualche settimana togliere a mano il vecchio indirizzo dai Redirect URLs di Supabase.
 
 **Cache del dominio**: Cloudflare › navelab.it › Caching › Configuration › Browser Cache TTL va su «Respect Existing Headers».

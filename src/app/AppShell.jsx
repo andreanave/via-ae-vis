@@ -37,6 +37,7 @@ import { flushOutbox } from "../lib/outbox.js";
 import { usePullRefresh } from "../ui/usePullRefresh.js";
 import WhatsNew from "../features/athlete/WhatsNew.jsx";
 import WelcomeGuide from "../features/guide/WelcomeGuide.jsx";
+import ControllerAsk from "../features/privacy/ControllerAsk.jsx";
 import AppNews from "../features/news/AppNews.jsx";
 import NotificationBanner from "../features/notifications/NotificationBanner.jsx";
 import { usePushUpkeep } from "../features/notifications/usePushUpkeep.js";
@@ -81,6 +82,7 @@ export default function AppShell() {
   // si mostrano solo se non se n'è aperta un'altra: una alla volta, il resto alla prossima apertura.
   const [guideDone, setGuideDone] = useState(false);
   const [coachNewsDone, setCoachNewsDone] = useState(false);
+  const [studioAsked, setStudioAsked] = useState(false);
   const [windowShown, setWindowShown] = useState(false);
   // Coda di check-in, pasti e messaggi salvati senza rete: parte all'avvio, al ritorno della rete e in primo piano.
   useEffect(() => {
@@ -314,8 +316,9 @@ export default function AppShell() {
         onSettled={opened => { setCoachNewsDone(true); if (opened) setWindowShown(true); }} />}
       {!actor.remote && <NotificationBanner userId={actor.id} enabled={!focused} />}
       <WelcomeGuide actor={actor} athlete={!isProfessional} modules={modules} onSettled={opened => { setGuideDone(true); if (opened) setWindowShown(true); }} ready={onRoot} />
+      <ControllerAsk key={`studio-${actor.id}`} actor={actor} ready={onRoot && guideDone && !windowShown} onSettled={() => setStudioAsked(true)} />
       <AppNews key={actor.id} actor={actor} modules={isProfessional ? null : modules} joined={profile?.created_at}
-        ready={onRoot && !actor.remote && guideDone && !windowShown && (isProfessional || isAlone() || coachNewsDone)} />
+        ready={onRoot && !actor.remote && guideDone && !windowShown && (isProfessional ? actor.isMaster || studioAsked : isAlone() || coachNewsDone)} />
       <main ref={mainRef} className={`content${showTabs || proTabs.length ? " with-tabs" : ""}${isProfessional ? "" : " athlete-content"}`}>
         {/* Su telefono l'atleta ha la barra in basso: notifiche, tema ed esci stanno nel cerchio in alto. */}
         {/* Il cerchio in alto c'è in tutte le schermate dell'atleta: dentro ci sono tutte le sezioni (Nave 10/12). */}

@@ -14,7 +14,7 @@ import { planGoogleSync } from "../_shared/googlePlan.js";
 
 const CLIENT_ID = Deno.env.get("GOOGLE_CLIENT_ID") || "";
 const CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET") || "";
-const APP_URL = Deno.env.get("APP_URL") || "https://andreanave.github.io/via-ae-vis/";
+const APP_URL = Deno.env.get("APP_URL") || "https://coaching.navelab.it/";
 const SELF = `${(Deno.env.get("SUPABASE_URL") || "https://eizgzpfkumigvfzjaudu.supabase.co").replace(/\/$/, "")}/functions/v1/google`;
 const SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
 const API = "https://www.googleapis.com/calendar/v3";

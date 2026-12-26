@@ -72,6 +72,7 @@ Variabili GitHub, non segrete, della repository (non dell'ambiente):
 |---|---|---|
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web Push | Le crea `functions.yml`. Rifarle **spegne le notifiche di tutti** finché ognuno non le riattiva |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Bot | Li imposta `functions.yml`, il secondo cambia a ogni giro |
+| `MAIL_HOOK_SECRET`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_NAME` | E-mail a nome dello studio (`posta`) | Li imposta `accesso.yml` dai segreti di GitHub: non si scrivono a mano |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Calendar | Google Cloud › Credenziali. App OAuth **pubblicata**: in modalità test i permessi durano 7 giorni |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | IA | Cloudflare › API Tokens, solo permesso Workers AI |
 | `AI_MEAL_MODEL` | Modello IA | testo, predefinito `@cf/google/gemma-4-26b-a4b-it` |
@@ -118,6 +119,8 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
 - **Chi usa già l'app con un indirizzo di prova**: non un invito nuovo (nascerebbe un secondo account vuoto) ma
   Gestione › Persone › Aiuta a entrare › **Link di attivazione**. Sceglie la password e ritrova tutto. Il link vale 7 giorni e una volta sola.
 - Chi ha già un indirizzo vero lo cambia da solo in «E-mail e password»: conferma dalla vecchia e dalla nuova casella, account e storico restano.
+- **Nessuno** riceve le e-mail di accesso: Supabase › Edge Functions › `posta` › Logs. Intanto «Configura l'accesso» con «Salva le modifiche» e senza
+  «E-mail a nome dello studio» le fa ripartire dall'SMTP di Supabase.
 - Una persona non riceve le e-mail: Brevo › E-mail transazionali › Contatti bloccati, e sbloccarla. Brevo aggiunge da solo «Annulla iscrizione» anche alle
   e-mail di servizio (si toglie solo con il piano Enterprise) e chi lo tocca può non ricevere più nemmeno i recuperi della password. Intanto si entra
   con la password provvisoria dalla Gestione.

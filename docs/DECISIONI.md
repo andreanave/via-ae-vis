@@ -166,7 +166,8 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 - **Titolare dei dati** è lo studio; per gli atleti autonomi NaveLab, cioè Andrea Navetta come persona (progetto personale
   senza scopo di lucro, contatto info@navelab.it, nessun indirizzo di casa). Per gli studi si usa la ragione sociale. I dati del titolare stanno in `privacy_controllers`: lo studio li scrive in
-  Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano indirizzo ed e-mail l'informativa mostra solo il nome.
+  Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano, l'informativa mostra solo il nome e il titolare
+  dello studio trova una finestra a ogni apertura, che si può rimandare (Nave 26/12).
 - **Età minima**: 18 anni per gli autonomi, 16 con uno studio. Dei minorenni risponde lo studio, che si accorda con i genitori: glielo dicono l'invito
   e Il mio metodo › Privacy. Il parere di un consulente su chi ha 16 o 17 anni resta consigliato.
 - L'informativa (`src/lib/privacyNotice.js`) è approvata da Nave (26/12); il parere di un consulente resta consigliato. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
@@ -185,6 +186,8 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 - Gli account di prova usati davvero **non si rifanno**: cambia solo l'e-mail, l'id resta e con lui tutto lo storico.
 - Nelle e-mail c'è un codice (`token_hash`) e una pagina con un pulsante, non il link pronto di Supabase: quello funziona solo nel browser
   che l'ha chiesto, e su iPhone l'app installata e Safari sono separati; inoltre gli antivirus della posta lo aprono e lo consumano.
+- Le e-mail di accesso arrivano **a nome dello studio** della persona, con il suo logo e colore; PhysioGraph per chi non ha uno studio e per chi
+  apre uno studio nuovo (Nave 26/12). L'indirizzo resta `noreply@navelab.it`.
 - Niente password in chiaro per e-mail: si manda un link per sceglierla. La password provvisoria resta solo nella Gestione, da dare a voce.
 - Repository privata restando su GitHub gratuito (Nave 25/12): segreti della repository al posto dell'ambiente, niente protezioni dei rami, minuti delle Action contati.
 

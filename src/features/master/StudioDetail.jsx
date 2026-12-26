@@ -159,7 +159,7 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
       </details>
       <details className="gx-more">
         <summary>Titolare dei dati</summary>
-        <ControllerForm studioId={studio.id} onSaved={onChanged} />
+        <ControllerForm studioId={studio.id} onSaved={() => onChanged()} />
       </details>
       <PracticeBlock studioId={studio.id} />
 

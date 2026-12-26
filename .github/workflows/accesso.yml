@@ -12,6 +12,10 @@ on:
         description: Il nuovo indirizzo diventa quello principale (solo dopo le prove)
         type: boolean
         default: false
+      email_studi:
+        description: E-mail a nome dello studio di ognuno (spento = tutte a nome dell'app)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -33,6 +37,7 @@ jobs:
       MAIL_FROM: ${{ vars.MAIL_FROM }}
       MAIL_NAME: ${{ vars.MAIL_NAME }}
       PRINCIPALE: ${{ inputs.principale }}
+      EMAIL_STUDI: ${{ inputs.email_studi }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

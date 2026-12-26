@@ -9,7 +9,7 @@ import { say } from "../_shared/tg.ts";
 import { groupNotice, mirrorText, privateNotice } from "../_shared/telegramText.js";
 import { hashLink, latestPushes, pushMessage } from "../_shared/pushMessages.js";
 
-const APP_URL = Deno.env.get("APP_URL") || "https://andreanave.github.io/via-ae-vis/";
+const APP_URL = Deno.env.get("APP_URL") || "https://coaching.navelab.it/";
 const VAPID = {
   publicKey: Deno.env.get("VAPID_PUBLIC_KEY") || "",
   privateKey: Deno.env.get("VAPID_PRIVATE_KEY") || "",
