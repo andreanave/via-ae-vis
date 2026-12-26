@@ -96,6 +96,7 @@ export default function InviteForm({ onDone, cancel = true }) {
           </select>
         </div>
       )}
+        <p className="muted">Si entra dai 16 anni. Se l'atleta ha meno di 18 anni ne risponde lo studio: accordati prima con i genitori.</p>
         <fieldset className="field checks">
           <legend>Aree da seguire</legend>
           {Object.entries(MODULE_LABELS).map(([key, label]) => (

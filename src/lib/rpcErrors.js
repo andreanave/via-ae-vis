@@ -11,7 +11,7 @@ const MESSAGES = {
   not_authenticated: "Devi prima accedere.",
   forbidden: "Non hai i permessi per questa operazione.",
   solo_consent_required: "Per entrare servono le due conferme: età e consenso sui dati della salute.",
-  adult_required: "L'app si usa dai 16 anni.",
+  adult_required: "Per continuare serve confermare la tua età.",
   solo_not_athlete: "Questa e-mail è già di un coach: serve un'altra e-mail.",
   solo_closed: "Usare l'app senza coach non è ancora disponibile.",
   solo_only: "Questa scelta c'è solo per chi usa l'app senza coach.",

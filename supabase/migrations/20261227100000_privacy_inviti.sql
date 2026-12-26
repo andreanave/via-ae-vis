@@ -1,4 +1,4 @@
--- Privacy e inviti per atleti veri (Nave 26/12): dai 16 anni, solo su invito (con l'e-mail o con un link aperto), titolare dei dati
+-- Privacy e inviti per atleti veri (Nave 26/12): dai 16 anni con uno studio e dai 18 da soli, solo su invito (con l'e-mail o con un link aperto), titolare dei dati
 -- lo studio, NaveLab per chi usa l'app senza coach. Gli inviti li gestiscono il master, il titolare per tutto lo studio e ogni coach.
 
 -- ---------------------------------------------------------------- 1. Titolare dei dati
@@ -305,7 +305,7 @@ begin
 end;
 $$;
 
--- Identica a 20261225160000, più il link aperto e la riga nei consensi. «adult» adesso vuol dire almeno 16 anni.
+-- Identica a 20261225160000, più il link aperto e la riga nei consensi. «adult» vuol dire almeno 18 anni.
 create or replace function public.accept_solo_invite(invite_token uuid, adult boolean, health boolean, version text) returns void
 language plpgsql security definer set search_path = public as $$
 declare inv invites%rowtype; mail text := lower(coalesce(auth.jwt() ->> 'email', ''));

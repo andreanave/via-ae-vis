@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MIN_AGE, privacyNotice } from "../../lib/privacyNotice.js";
+import { minAge, privacyNotice } from "../../lib/privacyNotice.js";
 import "../../styles/autonomi-2512.css";
 
 export const Notice = props => (
@@ -18,7 +18,7 @@ export default function ConsentForm({ controllers = [], platform = null, solo = 
         <Notice controllers={controllers} platform={platform} solo={solo} />
       </details>
       <label className="solo-check"><input type="checkbox" className="check" checked={adult} onChange={e => setAdult(e.target.checked)} />
-        <span>Ho almeno {MIN_AGE} anni</span></label>
+        <span>Ho almeno {minAge(solo)} anni</span></label>
       <label className="solo-check"><input type="checkbox" className="check" checked={health} onChange={e => setHealth(e.target.checked)} />
         <span>Acconsento all'uso dei miei dati sulla salute (peso, sonno, dieta, sensazioni) {solo ? "per far funzionare l'app" : `da parte di ${names || "chi mi segue"}, per seguirmi con l'app`}. {solo ? "Posso ripensarci eliminando l'account." : "Posso ripensarci quando voglio dalle impostazioni."}</span></label>
       <button type="submit" className="btn lg block" disabled={busy || !adult || !health}>{busy ? "Attendi…" : label}</button>

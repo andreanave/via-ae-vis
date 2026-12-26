@@ -150,7 +150,7 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 - Allenamento e dieta da subito. L'autonomo usa le stesse schermate e gli stessi dati, ma scrive scheda, dieta e domande del report solo per sé
   (`/allenamento/scheda`, `/alimentazione/piano`, `/report/domande`). L'app non crea schede né diete.
-- Entra solo con un invito del master (Gestione › Inviti › «Atleta autonomo»). Per entrare: almeno 16 anni e consenso separato sui dati della salute (vedi «Privacy e inviti»).
+- Entra solo con un invito del master (Gestione › Inviti › «Atleta autonomo»). Per entrare: almeno 18 anni e consenso separato sui dati della salute (vedi «Privacy e inviti»).
 - «Autonomo» non è un collegamento con sé stessi: è una riga in `solo_athletes`. Le aree che gestisce sono le sue meno quelle seguite da un coach,
   calcolate ogni volta: quando un coach arriva o va via non c'è niente da spostare e lo storico resta dov'è.
 - Il master non legge i dati di un autonomo se la persona non lo permette (al massimo 30 giorni, dall'app 7).
@@ -165,7 +165,8 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 - **Titolare dei dati** è lo studio; per gli atleti autonomi NaveLab, cioè Andrea Navetta come persona (progetto personale
   senza scopo di lucro, contatto info@navelab.it, nessun indirizzo di casa). Per gli studi si usa la ragione sociale. I dati del titolare stanno in `privacy_controllers`: lo studio li scrive in
   Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano indirizzo ed e-mail l'informativa mostra solo il nome.
-- **Età minima 16 anni**, uguale per tutti. Chi ha 16 o 17 anni e dà dati sulla salute è un punto da far confermare al consulente.
+- **Età minima**: 18 anni per gli autonomi, 16 con uno studio. Dei minorenni risponde lo studio, che si accorda con i genitori: glielo dicono l'invito
+  e Il mio metodo › Privacy. Il parere di un consulente su chi ha 16 o 17 anni resta consigliato.
 - L'informativa (`src/lib/privacyNotice.js`) è approvata da Nave (26/12); il parere di un consulente resta consigliato. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
 - Ogni consenso è una riga in `privacy_consents` con titolare, versione e data: non si riscrive. Chi usava già l'app conferma una volta sola,
   mai nel mezzo di un allenamento e non quando è senza rete. Il master non può dare il consenso al posto di un altro.

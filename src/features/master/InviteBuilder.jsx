@@ -144,7 +144,7 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
           </label>
         </>
       ) : solo ? (
-        <p className="muted gx-tight">Usa l'app senza coach e senza studio: scrive o carica da sé scheda e dieta. Quando entra conferma di avere almeno 16 anni e acconsente all'uso dei dati sulla salute. I suoi dati non li vedi, se non te lo permette. L'IA parte spenta.</p>
+        <p className="muted gx-tight">Usa l'app senza coach e senza studio: scrive o carica da sé scheda e dieta. Quando entra conferma di avere almeno 18 anni e acconsente all'uso dei dati sulla salute. I suoi dati non li vedi, se non te lo permette. L'IA parte spenta.</p>
       ) : (
         <>
           <label className="field"><span>Coach e studio</span>
