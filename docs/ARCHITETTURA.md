@@ -36,6 +36,7 @@ Telefono / PC ── GitHub Pages (file statici)
 - `studios`, `studio_members`: studio con marchio proprio. `care_links`: legame atleta-professionista con i moduli
   `training`, `nutrition`, `checkin`; da qui passano quasi tutte le regole RLS.
 - `invites`: 7 giorni, link `?invito=TOKEN`. Mai dopo il `#`: Gmail e i reindirizzamenti lo perdono.
+  Con `open` l'e-mail la scrive chi si registra (`invite_use_email`, 5 tentativi), poi l'invito resta legato a quella.
   Ci si registra **solo con un invito**: lo impone un trigger su `auth.users`, anche per gli utenti creati dal pannello Supabase.
 - **Più studi, un solo database**: `tests/dueStudi2412.test.js` riempie ogni tabella con dati dello studio A e controlla che nessuno
   dello studio B li legga, li cambi o ci scriva. Prende le tabelle dallo schema: se una nuova lo fa fallire, manca una regola.

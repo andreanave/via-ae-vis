@@ -6,12 +6,13 @@ import { parseInviteList } from "../../lib/masterConsole.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
 import { CopyButton, Tabs } from "./parts.jsx";
 import { useAuth } from "../auth/AuthProvider.jsx";
-import { createInvite, createSoloInvite, createStudio } from "./masterApi.js";
+import { inviteAthlete } from "../coach/invitesApi.js";
+import { createInvite, createSoloInvite, createSoloLink, createStudio } from "./masterApi.js";
 
 const NEW = "nuovo";
 const MODULES = Object.keys(MODULE_LABELS);
 
-const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\nCrea l'accesso con questa e-mail: ${r.email}. Il link vale 7 giorni.\nDopo la registrazione l'app è sempre qui: ${appUrl({}, address)}`;
+const messageFor = (r, from, address) => `Ciao${callName(r.name) ? ` ${callName(r.name)}` : ""}, ecco il tuo invito per entrare nell'app${from ? ` di ${from}` : ""}: ${inviteLink(r.token, address)}\n${r.email ? `Crea l'accesso con questa e-mail: ${r.email}. Il link vale` : "Il link è per una persona sola e vale"} 7 giorni.\nDopo la registrazione l'app è sempre qui: ${appUrl({}, address)}`;
 
 // Invito fatto dal master: un atleta per conto di un coach (anche un elenco intero) o un coach
 // in uno studio, con un atleta di prova già pronto. Alla fine dà il messaggio da mandare a ciascuno.
@@ -33,7 +34,8 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(null); // [{ name, email, token, error }]
 
-  const rows = mode === "list" ? parseInviteList(list) : [{ name: name.trim(), email: cleanEmail(email), error: "" }];
+  const link = mode === "link"; // link aperto: l'e-mail la scrive chi si registra
+  const rows = link ? [{ name: name.trim(), email: "", error: "" }] : mode === "list" ? parseInviteList(list) : [{ name: name.trim(), email: cleanEmail(email), error: "" }];
   const good = rows.filter(r => !r.error);
   const bad = rows.filter(r => r.error);
   const studioRow = data.studios.find(s => s.id === (coachKind ? studio : data.members.find(m => m.profile_id === coach)?.studio_id));
@@ -65,11 +67,11 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
     const out = [];
     for (const r of good) {
       try {
-        out.push({ ...r, token: solo ? await createSoloInvite(r) : await createInvite({ kind, email: r.email, name: r.name, coach: coachKind ? null : coach, modules: MODULES.filter(m => mods.includes(m)), studio: place, demo: coachKind && demo, owner }) });
+        out.push({ ...r, token: link ? await (solo ? createSoloLink(r) : inviteAthlete({ coach, name: r.name, modules: MODULES.filter(m => mods.includes(m)) })) : solo ? await createSoloInvite(r) : await createInvite({ kind, email: r.email, name: r.name, coach: coachKind ? null : coach, modules: MODULES.filter(m => mods.includes(m)), studio: place, demo: coachKind && demo, owner }) });
       } catch (err) { out.push({ ...r, error: rpcErrorMessage(err) }); }
     }
     setBusy(false);
-    if (mode === "one" && out[0].error) { setError(out[0].error); return; }
+    if (mode !== "list" && out[0].error) { setError(out[0].error); return; }
     setDone(out);
     onChanged();
   };
@@ -81,8 +83,8 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
         <p>{ok.length === 1 ? "Invito pronto. Mandalo su WhatsApp, Telegram o per e-mail." : `${ok.length} inviti pronti. Manda a ognuno il suo messaggio.`}</p>
         <ul className="gx-invites">
           {done.map(r => (
-            <li key={r.email}>
-              <span className="gx-cell"><strong>{r.name || r.email}</strong>{r.name && <small>{r.email}</small>}</span>
+            <li key={r.email || "link"}>
+              <span className="gx-cell"><strong>{r.name || r.email || "Link aperto"}</strong>{r.name && <small>{r.email || "Link aperto"}</small>}</span>
               {r.token ? (
                 <>
                   {done.length === 1 && <blockquote>{messageFor(r, from, address)}</blockquote>}
@@ -106,9 +108,14 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
 
   return (
     <form className="gx-detail" onSubmit={submit} noValidate>
-      {!coachKind && <Tabs label="Quante persone" value={mode} onChange={setMode} options={[["one", "Una persona"], ["list", "Un elenco"]]} />}
+      {!coachKind && <Tabs label="Quante persone" value={mode} onChange={setMode} options={[["one", "Una persona"], ["link", "Un link"], ["list", "Un elenco"]]} />}
       {error && <div className="notice error" role="alert">{error}</div>}
-      {mode === "one" ? (
+      {link ? (
+        <>
+          <p className="muted gx-tight">Se non conosci la sua e-mail: la scrive la persona quando si registra. Il link vale per una sola.</p>
+          <label className="field"><span>Nome e cognome (facoltativo)</span><input className="input" value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></label>
+        </>
+      ) : mode === "one" ? (
         <>
           <label className="field"><span>Nome e cognome</span><input className="input" value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></label>
           <label className="field"><span>E-mail</span><input className="input" type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" /></label>
@@ -137,13 +144,13 @@ export default function InviteBuilder({ kind, data, onChanged, onClose }) {
           </label>
         </>
       ) : solo ? (
-        <p className="muted gx-tight">Usa l'app senza coach e senza studio: scrive o carica da sé scheda e dieta. Quando entra conferma di essere maggiorenne e acconsente all'uso dei dati sulla salute. I suoi dati non li vedi, se non te lo permette. L'IA parte spenta.</p>
+        <p className="muted gx-tight">Usa l'app senza coach e senza studio: scrive o carica da sé scheda e dieta. Quando entra conferma di avere almeno 16 anni e acconsente all'uso dei dati sulla salute. I suoi dati non li vedi, se non te lo permette. L'IA parte spenta.</p>
       ) : (
         <>
-          <label className="field"><span>Coach che lo segue</span>
+          <label className="field"><span>Coach e studio</span>
             <select className="input" value={coach} onChange={e => setCoach(e.target.value)}>
               <option value="">Scegli…</option>
-              {coaches.map(c => <option key={c.id} value={c.id}>{c.full_name || "Senza nome"}</option>)}
+              {coaches.map(c => { const s = data.studios.find(x => x.id === data.members.find(m => m.profile_id === c.id)?.studio_id); return <option key={c.id} value={c.id}>{[c.full_name || "Senza nome", s && (s.brand_name || s.name)].filter(Boolean).join(", ")}</option>; })}
             </select>
           </label>
           <div className="field"><span id="inv-mods">Aree da seguire</span>

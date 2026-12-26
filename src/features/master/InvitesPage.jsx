@@ -7,6 +7,7 @@ import Menu from "../../ui/Menu.jsx";
 import DataTable from "../../ui/desk/DataTable.jsx";
 import SplitView from "../../ui/desk/SplitView.jsx";
 import InviteBuilder from "./InviteBuilder.jsx";
+import ControllerForm from "../privacy/ControllerForm.jsx";
 import SoloSwitch from "./SoloSwitch.jsx";
 import { Notice, PeopleTabs, Pill, nameMap, useAction } from "./parts.jsx";
 import { renewInvite, revokeInvite } from "./masterApi.js";
@@ -26,11 +27,11 @@ export default function InvitesPage({ data, flags, selfId, item, onGo, onChanged
   const kind = item === "coach" ? "professional" : item === "atleta" ? "athlete" : item === "autonomo" ? "solo" : null;
 
   const copy = async i => {
-    try { await navigator.clipboard.writeText(inviteLink(i.token, inviteAddress(i, data))); setNotice({ tone: "success", text: `Link per ${i.full_name || i.email} copiato.` }); }
+    try { await navigator.clipboard.writeText(inviteLink(i.token, inviteAddress(i, data))); setNotice({ tone: "success", text: `Link per ${i.full_name || i.email || "Link aperto"} copiato.` }); }
     catch { setNotice({ tone: "error", text: "Non riesco a copiare il link da questo browser." }); }
   };
   const inviteMenu = i => (
-    <Menu label={`Azioni per l'invito di ${i.full_name || i.email}`} items={[
+    <Menu label={`Azioni per l'invito di ${i.full_name || i.email || "Link aperto"}`} items={[
       { label: "Rinnova per 7 giorni", icon: RefreshCw, onSelect: () => run(() => renewInvite(i.id), "Rinnovato: lo stesso link vale altri 7 giorni.") },
       "-",
       { label: "Togli l'invito", icon: Trash2, danger: true, onSelect: () => run(() => revokeInvite(i.id), "Invito tolto: il link non funziona più.") },
@@ -50,17 +51,21 @@ export default function InvitesPage({ data, flags, selfId, item, onGo, onChanged
         counts={{ all: count("all"), athlete: count("athlete"), professional: count("professional"), invites: data.invites.length }} />
       <Notice notice={notice} />
       <SoloSwitch />
+      <details className="gx-more boxed">
+        <summary><span>Titolare dei dati di chi usa l'app da solo</span></summary>
+        <ControllerForm />
+      </details>
       <DataTable label="Inviti da accettare" rows={data.invites} defaultSort={{ key: "expires", dir: "asc" }}
         empty="Nessun invito in attesa. Quando inviti qualcuno lo ritrovi qui finché non entra."
         columns={[
-          { key: "name", label: "Persona", sort: i => i.full_name || i.email, render: i => <span className="gx-cell"><strong>{i.full_name || i.email}</strong>{i.full_name && <small>{i.email}</small>}</span> },
+          { key: "name", label: "Persona", sort: i => i.full_name || i.email || "Link aperto", render: i => <span className="gx-cell"><strong>{i.full_name || i.email || "Link aperto"}</strong>{i.full_name && <small>{i.open ? "Link aperto" : i.email}</small>}</span> },
           { key: "kind", label: "Invito", sort: i => i.kind, render: i => <span className="gx-cell">{KIND[i.kind] || "Atleta"}<small>{forWhom(i)}</small></span> },
           { key: "expires", label: "Validità", sort: i => i.expires_at, render: i => <Pill tone={expiry(i)[0]}>{expiry(i)[1]}</Pill> },
           { key: "act", label: "", align: "right", render: i => <span className="gx-acts">{mainAction(i)}{inviteMenu(i)}</span> },
         ]}
         renderCard={i => (
           <div className="gx-card col">
-            <div className="gx-card-top"><span className="gx-cell"><strong>{i.full_name || i.email}</strong><small>{KIND[i.kind] || "Atleta"}, {forWhom(i)}</small></span><Pill tone={expiry(i)[0]}>{expiry(i)[1]}</Pill></div>
+            <div className="gx-card-top"><span className="gx-cell"><strong>{i.full_name || i.email || "Link aperto"}</strong><small>{KIND[i.kind] || "Atleta"}, {forWhom(i)}</small></span><Pill tone={expiry(i)[0]}>{expiry(i)[1]}</Pill></div>
             <span className="gx-acts">{mainAction(i)}{inviteMenu(i)}</span>
           </div>
         )} />

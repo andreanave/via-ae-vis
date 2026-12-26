@@ -122,6 +122,7 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
   `begin; select set_config('app.delete_person', '<id>', true); delete from auth.users where id = '<id>'; commit;`
   Un coach porta via anche le schede dei suoi atleti: prima spostarli dalla Gestione. I file nello storage si tolgono a parte.
 - Ruoli, disattivazioni, studi: Gestione del master.
+- **Richiesta di cancellazione**: compare in Panoramica › Da sistemare. Sentire lo studio, poi scheda della persona › ELIMINA. Risposta entro 30 giorni.
 - Studio nuovo: Gestione › Persone › Invita › Un coach o uno studio › «Crea uno studio nuovo». Chi accetta ne diventa titolare.
 - Qualcosa non torna (accesso bloccato, atleta nello studio sbagliato, date future, account doppi): Gestione › Piattaforma › Controlli. Le correzioni passano
   dalle funzioni `master_*` e restano nel registro; non correggere i dati a mano dal pannello Supabase.

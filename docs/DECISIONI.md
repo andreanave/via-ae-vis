@@ -150,8 +150,7 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 - Allenamento e dieta da subito. L'autonomo usa le stesse schermate e gli stessi dati, ma scrive scheda, dieta e domande del report solo per sé
   (`/allenamento/scheda`, `/alimentazione/piano`, `/report/domande`). L'app non crea schede né diete.
-- Entra solo con un invito del master (Gestione › Inviti › «Atleta autonomo»). Per entrare: almeno 18 anni e consenso separato sui dati della salute.
-  Il testo sta in `src/lib/soloConsent.js` ed è **provvisorio**: prima di persone vere lo rivede un consulente privacy. Se cambia, cambia anche `NOTICE_VERSION`.
+- Entra solo con un invito del master (Gestione › Inviti › «Atleta autonomo»). Per entrare: almeno 16 anni e consenso separato sui dati della salute (vedi «Privacy e inviti»).
 - «Autonomo» non è un collegamento con sé stessi: è una riga in `solo_athletes`. Le aree che gestisce sono le sue meno quelle seguite da un coach,
   calcolate ogni volta: quando un coach arriva o va via non c'è niente da spostare e lo storico resta dov'è.
 - Il master non legge i dati di un autonomo se la persona non lo permette (al massimo 30 giorni, dall'app 7).
@@ -160,6 +159,20 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 - L'IA parte spenta per ogni autonomo; se il master la accende valgono i limiti di `solo_config` (5 pasti, 10 domande, 3 schede al giorno, 100 in tutto).
 - Marchio neutro provvisorio «Il mio percorso» (`NEUTRAL_BRAND`): il nome vero lo sceglie Nave. Nome e icona dell'app installata restano quelli di `BRAND`.
 - «Elimina il mio account» c'è solo per chi è senza coach: prima i file, poi account e dati, senza ritorno.
+
+## Privacy e inviti (Nave 26/12)
+
+- **Titolare dei dati** è lo studio; per gli atleti autonomi NaveLab. I dati del titolare stanno in `privacy_controllers`: lo studio li scrive in
+  Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano indirizzo ed e-mail l'informativa mostra solo il nome.
+- **Età minima 16 anni**, uguale per tutti. Chi ha 16 o 17 anni e dà dati sulla salute è un punto da far confermare al consulente.
+- L'informativa (`src/lib/privacyNotice.js`) è **provvisoria** finché non la rivede un consulente. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
+- Ogni consenso è una riga in `privacy_consents` con titolare, versione e data: non si riscrive. Chi usava già l'app conferma una volta sola,
+  mai nel mezzo di un allenamento e non quando è senza rete. Il master non può dare il consenso al posto di un altro.
+- **Solo su invito**, in due modi: con l'e-mail della persona, oppure con un link che vale 7 giorni e una persona sola, dove l'e-mail la scrive chi si registra.
+  Il master invita verso uno studio o come autonomo; coach e titolari solo per il proprio studio. Gli inviti per **coach** restano solo con l'e-mail
+  e solo dal master: un link aperto inoltrato per sbaglio darebbe a chiunque il ruolo di coach.
+- **Cancellazione**: l'atleta la chiede dalla pagina Privacy e può ripensarci; la esegue solo il master scrivendo ELIMINA (`master_delete_account`).
+  Toglie account, storico e file; dalle copie di sicurezza i dati escono entro 90 giorni.
 
 ## Dominio, accesso ed e-mail (Nave 23-25/12)
 

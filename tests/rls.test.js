@@ -38,22 +38,22 @@ describe("inviti e collegamenti", () => {
   it("il coach invita, l'atleta accetta con la propria e-mail", async () => {
     const [inv] = await rows("coach", `insert into invites (email, invited_by, modules)
       values ('${email("athlete")}', '${ids.coach}', array['training','checkin']) returning token`);
-    await as("athlete", () => db.query("select accept_invite($1)", [inv.token]));
+    await as("athlete", () => db.query("select accept_invite($1, true, true, 'v1')", [inv.token]));
     const [inv2] = await rows("nutri", `insert into invites (email, invited_by, modules)
       values ('${email("athlete")}', '${ids.nutri}', array['nutrition','checkin']) returning token`);
-    await as("athlete", () => db.query("select accept_invite($1)", [inv2.token]));
+    await as("athlete", () => db.query("select accept_invite($1, true, true, 'v1')", [inv2.token]));
     expect(await rows("athlete", "select professional_id from care_links")).toHaveLength(2);
   });
 
   it("un invito non può essere accettato da un'altra e-mail", async () => {
     const [inv] = await rows("coach", `insert into invites (email, invited_by) values ('x@test.local', '${ids.coach}') returning token`);
-    await expect(as("other", () => db.query("select accept_invite($1)", [inv.token]))).rejects.toThrow(/invite_email_mismatch/);
+    await expect(as("other", () => db.query("select accept_invite($1, true, true, 'v1')", [inv.token]))).rejects.toThrow(/invite_email_mismatch/);
   });
 
   it("un invito scaduto viene rifiutato", async () => {
     const [inv] = await rows("coach", `insert into invites (email, invited_by, expires_at)
       values ('${email("other")}', '${ids.coach}', now() - interval '1 day') returning token`);
-    await expect(as("other", () => db.query("select accept_invite($1)", [inv.token]))).rejects.toThrow(/invite_expired/);
+    await expect(as("other", () => db.query("select accept_invite($1, true, true, 'v1')", [inv.token]))).rejects.toThrow(/invite_expired/);
   });
 
   it("un atleta non può creare inviti", async () => {
