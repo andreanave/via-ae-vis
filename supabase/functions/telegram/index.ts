@@ -13,7 +13,7 @@ import {
 } from "../_shared/telegramText.js";
 
 const SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
-const APP_URL = Deno.env.get("APP_URL") || "https://andreanave.github.io/via-ae-vis/";
+const APP_URL = Deno.env.get("APP_URL") || "https://coaching.navelab.it/";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" };
 
 type Option = { id: string; name: string; film: string; workout: string; day: string; pending: boolean };

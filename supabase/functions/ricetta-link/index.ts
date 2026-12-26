@@ -9,7 +9,7 @@ import { draftFromStructured, metaFromHtml, parseRecipeText, recipeFromHtml } fr
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
 const YT_KEY = Deno.env.get("YOUTUBE_API_KEY") || "";
-const UA = "ViaAeVis-ricette/1.0 (+https://andreanave.github.io/via-ae-vis/)";
+const UA = "ViaAeVis-ricette/1.0 (+https://coaching.navelab.it/)";
 const MAX_BYTES = 3_000_000;
 const cors = {
   "Access-Control-Allow-Origin": "*",

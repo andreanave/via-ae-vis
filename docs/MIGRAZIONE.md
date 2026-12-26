@@ -120,6 +120,8 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 11. Variabile `MOVED_TO=https://coaching.navelab.it/` e di nuovo `deploy.yml`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
     sul telefono, poi manda ciascuno al suo studio (`moved_address`) o a `coaching`; inviti e link di attivazione vecchi passano da soli.
 12. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
+    Anche logo e icona degli studi sono indirizzi completi nella tabella `studios`: controllare che non puntino al vecchio sito
+    (per Vis Æ Vis li sposta la migrazione 20261227110000, da applicare prima di spegnere GitHub Pages).
 13. Dopo qualche settimana togliere a mano il vecchio indirizzo dai Redirect URLs di Supabase.
 
 **Cache del dominio**: Cloudflare › navelab.it › Caching › Configuration › Browser Cache TTL va su «Respect Existing Headers».
