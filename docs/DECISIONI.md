@@ -169,8 +169,8 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
   Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano, l'informativa mostra solo il nome e il titolare
   dello studio trova una finestra a ogni apertura, che si può rimandare (Nave 26/12).
 - **Età minima**: 18 anni per gli autonomi, 16 con uno studio. Dei minorenni risponde lo studio, che si accorda con i genitori: glielo dicono l'invito
-  e Il mio metodo › Privacy. Il parere di un consulente su chi ha 16 o 17 anni resta consigliato.
-- L'informativa (`src/lib/privacyNotice.js`) è approvata da Nave (26/12); il parere di un consulente resta consigliato. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
+  e Il mio metodo › Privacy. Il parere di un consulente, anche su chi ha 16 o 17 anni, si riprende quando l'app diventa pubblica (Nave 26/12).
+- L'informativa (`src/lib/privacyNotice.js`) è approvata da Nave (26/12): il testo generico basta finché l'app è solo su invito. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
 - Ogni consenso è una riga in `privacy_consents` con titolare, versione e data: non si riscrive. Chi usava già l'app conferma una volta sola,
   mai nel mezzo di un allenamento e non quando è senza rete. Il master non può dare il consenso al posto di un altro.
 - **Solo su invito**, in due modi: con l'e-mail della persona, oppure con un link che vale 7 giorni e una persona sola, dove l'e-mail la scrive chi si registra.
