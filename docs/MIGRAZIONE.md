@@ -104,7 +104,9 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 6. Actions › Pubblica su GitHub Pages (`deploy.yml`) › Run workflow: crea il progetto e pubblica anche lì. Poi, in Cloudflare › Workers e Pages ›
    progetto › Custom domains: `coaching.navelab.it`, `visaevis.navelab.it`, `nova.navelab.it` (il record DNS lo aggiunge il pannello).
 7. Actions › **Configura l'accesso**, prima senza spunte: dice cosa cambierebbe. Poi con «Salva le modifiche»: aggiunge gli indirizzi ammessi
-   (non ne toglie), collega la posta e carica le e-mail in italiano (`scripts/email-accesso.mjs`).
+   (non ne toglie), collega la posta e carica le e-mail in italiano (`supabase/functions/_shared/accessMail.js`).
+   Con «E-mail a nome dello studio» accesa le manda la function `posta`: la Action la prova prima di accenderla e, se non riesce a usare
+   la posta, si ferma senza cambiare niente. Per tornare al mittente unico: rilanciarla con «Salva le modifiche» e quella casella spenta.
    Da qui le e-mail partono davvero: `test.it` è un dominio di altri, l'app non manda recuperi a quegli indirizzi.
    Gli avvisi «password cambiata» ed «e-mail cambiata» li manda Supabase da solo: la Action li tiene spenti finché resta un account su `test.it`.
    Spostati tutti (link di attivazione, o Gestione › Cambia e-mail per quelli di prova), rilanciarla per accenderli.

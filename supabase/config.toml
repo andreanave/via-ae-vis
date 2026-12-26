@@ -29,3 +29,7 @@ verify_jwt = false
 # Letture con l'IA di etichette e ricette: stessi controlli di estimate-meal.
 [functions.ai-read]
 verify_jwt = false
+
+# E-mail di accesso a nome dello studio: la chiama Supabase Auth, che firma ogni chiamata; la firma si controlla lì.
+[functions.posta]
+verify_jwt = false
