@@ -14,9 +14,11 @@ function button(accent) {
   const [r, g, b] = [1, 3, 5].map(i => { const c = parseInt(bg.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   return { bg, ink: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#141413" : "#ffffff" };
 }
+// Con il tema scuro Gmail scurisce i colori di sfondo ma non le sfumature: la targhetta bianca sotto il logo resta bianca,
+// altrimenti un logo nero sparirebbe. Con il tema chiaro non si nota.
 // Gmail e Outlook non mostrano gli SVG. Con le immagini bloccate resta il nome, scritto nell'alternativa.
 const header = ({ name, logo }) => (/^https:\/\/[^\s"<>]+\.(png|jpe?g)(\?[^\s"<>]*)?$/i.test(logo || "")
-  ? `<img src="${esc(logo)}" alt="${esc(name)}" height="68" style="display:block;height:68px;width:auto;max-width:240px;object-fit:contain;font-size:15px;font-weight:600;color:#141413">`
+  ? `<span style="display:inline-block;padding:8px;border-radius:10px;background-color:#ffffff;background-image:linear-gradient(#ffffff,#ffffff)"><img src="${esc(logo)}" alt="${esc(name)}" height="68" style="display:block;height:68px;width:auto;max-width:240px;object-fit:contain;font-size:15px;font-weight:600;color:#141413"></span>`
   : esc(name));
 
 const page = (brand, { title, lines, action, href, foot }) => {
