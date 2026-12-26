@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.js";
 import { flushOutbox, pendingCount } from "../lib/outbox.js";
-import { createOutbox } from "../lib/trainingOutbox.js";
+import { createOutbox, pendingOnDevice } from "../lib/trainingOutbox.js";
 import { movedUrl } from "../lib/address.js";
 import { isStandalone } from "../lib/push.js";
 import { useAuth } from "../features/auth/AuthProvider.jsx";
@@ -10,7 +10,7 @@ import LoginPage from "../features/auth/LoginPage.jsx";
 // Vecchio indirizzo dopo il passaggio al dominio (docs/MIGRAZIONE.md, parte C). Il telefono tiene i dati non ancora
 // spediti indirizzo per indirizzo: prima si spediscono da qui, poi si manda la persona al nuovo.
 // `to` è l'indirizzo della piattaforma; chi ha uno studio va al suo, così reinstalla l'app una volta sola.
-// `direct`: chi apre dal browser senza aver mai fatto l'accesso passa al nuovo indirizzo senza vedere questa pagina.
+// `direct`: chi apre dal browser senza accesso e senza dati da spedire passa al nuovo indirizzo senza vedere questa pagina.
 const LINK = /^#\/(?:invito|attiva)\/([0-9a-f-]{36})/i;
 
 // Se il database non risponde entro pochi secondi si va all'indirizzo della piattaforma, che funziona per tutti.
@@ -23,7 +23,7 @@ export default function MovedPage({ to, direct = false }) {
   const { session, user } = useAuth();
   const [left, setLeft] = useState(undefined);
   const [home, setHome] = useState(undefined);
-  const count = useCallback(() => pendingCount() + (user ? createOutbox(user.id).pendingCount() : 0), [user]);
+  const count = useCallback(() => pendingCount() + (user ? createOutbox(user.id).pendingCount() : pendingOnDevice()), [user]);
   const send = useCallback(async () => {
     setLeft(undefined);
     if (user) await Promise.allSettled([flushOutbox(supabase), createOutbox(user.id).flush(supabase)]);

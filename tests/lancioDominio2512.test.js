@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { pendingOnDevice } from "../src/lib/trainingOutbox.js";
 import { cleanEmail, isEmail, isPlatformHost, isTestEmail, linkBase, movedUrl, platformMovedTo, studioAddress, toAddress } from "../src/lib/address.js";
 import { readEmailLink } from "../src/lib/emailLink.js";
 import { addressOf, inviteAddress } from "../src/lib/masterConsole.js";
@@ -160,5 +161,14 @@ describe("indirizzo dello studio nel database", () => {
     await db.exec("update studios set suspended_at = now()");
     expect(await home("coach")).toBe(null);
     expect(await as(null, "select * from studio_by_address('uno')")).toEqual([]);
+  });
+});
+
+describe("Dati rimasti sul vecchio indirizzo", () => {
+  const storage = data => ({ length: Object.keys(data).length, key: i => Object.keys(data)[i], getItem: k => data[k] ?? null });
+  it("senza accesso conta le sedute da inviare di tutti gli atleti del dispositivo", () => {
+    const seduta = dirty => JSON.stringify({ w1: { dirty, workout: { id: "w1" }, sets: {} } });
+    expect(pendingOnDevice(storage({ "app.training.outbox.a": seduta(true), "app.training.outbox.b": seduta(true), "app.training.outbox.c": seduta(false), "app.theme": "dark" }))).toBe(2);
+    expect(pendingOnDevice(storage({ "app.theme": "dark" }))).toBe(0);
   });
 });
