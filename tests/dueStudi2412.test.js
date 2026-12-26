@@ -203,7 +203,7 @@ describe("inviti e rapporti tra studi", () => {
     const [{ token }] = await as(B.coach, () => all(`insert into invites (email, invited_by, modules) values ('a.spostato@test.local', '${B.coach}', array['training']) returning token`));
     await db.exec("begin");
     await db.exec("select set_config('request.jwt.claim.email', 'A.spostato@test.local', false)");
-    await as(A.spostato, () => db.query("select accept_invite($1)", [token]));
+    await as(A.spostato, () => db.query("select accept_invite($1, true, true, 'v1')", [token]));
     expect((await all(`select status from care_links where id = '${LINK.spostatoB}'`))[0].status).toBe("active");
     await db.exec("rollback");
   });
@@ -214,6 +214,8 @@ describe("chi ha una storia non si elimina per sbaglio", () => {
     await expect(db.query(`delete from auth.users where id = '${A.atleta}'`)).rejects.toThrow(/person_has_history/);
     await expect(db.query(`delete from auth.users where id = '${A.coach}'`)).rejects.toThrow(/person_has_history/);
     await db.exec(`begin; select set_config('app.delete_person', '${B.atleta}', true); delete from auth.users where id = '${B.atleta}'; rollback;`);
+    // Con righe in ogni tabella: nessun vincolo ferma una cancellazione chiesta (master_delete_account).
+    await db.exec(`begin; select set_config('app.delete_person', '${A.atleta}', true); delete from invites where accepted_by = '${A.atleta}'; delete from auth.users where id = '${A.atleta}'; rollback;`);
     await db.exec(`begin; delete from auth.users where id = '${B.estraneo}'; rollback;`);
   });
 

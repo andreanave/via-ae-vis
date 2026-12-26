@@ -4,11 +4,12 @@ import Sheet from "../../ui/Sheet.jsx";
 import { LineChart } from "../progress/Charts.jsx";
 import { formatDay } from "../../lib/format.js";
 import { normalize } from "../../lib/exerciseCatalog.js";
+import { repsUnit } from "../../lib/timedSets.js";
 import { METRICS, exerciseHistory, exerciseList, historyPoints } from "../../lib/exerciseHistory.js";
 import { loadWorkouts } from "./trainingApi.js";
 
 const kg = v => (v == null ? "—" : String(Math.round(v * 10) / 10).replace(".", ","));
-const setText = s => `${s.load ? kg(s.load) : "0"}×${s.reps ?? "—"}`;
+const setText = s => `${s.load ? kg(s.load) : "0"}×${repsUnit(s)}`;
 
 // Pannello di un esercizio: grafico (carico, 1RM stimato, volume, ripetizioni), record e sedute.
 export function ExerciseHistorySheet({ open, name, data, onClose }) {
@@ -16,9 +17,12 @@ export function ExerciseHistorySheet({ open, name, data, onClose }) {
   const h = useMemo(() => (name ? exerciseHistory(data.workouts, data.sets, name) : null), [data, name]);
   if (!h) return null;
   const bodyweight = h.sessions.every(s => !s.top.load);
-  const metrics = METRICS.filter(m => !bodyweight || m.key === "reps");
+  // A tempo (plank): niente massimale né volume, e il grafico delle ripetizioni è quello dei secondi.
+  const timed = h.sessions.every(s => s.timed);
+  const metrics = METRICS.filter(m => (!bodyweight || m.key === "reps") && (!timed || m.key === "load" || m.key === "reps"))
+    .map(m => (timed && m.key === "reps" ? { ...m, label: "Secondi", title: "Secondi totali", unit: "s" } : m));
   const current = metrics.some(m => m.key === metric) ? metric : metrics[0].key;
-  const m = METRICS.find(x => x.key === current);
+  const m = metrics.find(x => x.key === current);
   const points = historyPoints(h.sessions, current);
   const r = h.records;
   return (
@@ -34,9 +38,9 @@ export function ExerciseHistorySheet({ open, name, data, onClose }) {
         {points.length >= 2 ? <LineChart points={points} decimals={1} unit={m.unit} label={`${name}, ${m.title.toLowerCase()}`} />
           : <p className="muted">Il grafico compare dalla seconda seduta.</p>}
         <dl className="xh-records">
-          {!bodyweight && r.load && <div><dt><Trophy size={14} strokeWidth={1.75} aria-hidden="true" />Più pesante</dt><dd className="num">{kg(r.load.top.load)} kg × {r.load.top.reps ?? "—"}</dd><dd className="muted">{formatDay(r.load.day)}</dd></div>}
+          {!bodyweight && r.load && <div><dt><Trophy size={14} strokeWidth={1.75} aria-hidden="true" />Più pesante</dt><dd className="num">{kg(r.load.top.load)} kg × {repsUnit(r.load.top)}</dd><dd className="muted">{formatDay(r.load.day)}</dd></div>}
           {!bodyweight && r.e1rm && <div><dt>1RM stimato</dt><dd className="num">{kg(r.e1rm.e1rm)} kg</dd><dd className="muted">{formatDay(r.e1rm.day)}</dd></div>}
-          {r.reps && <div><dt>Più ripetizioni</dt><dd className="num">{Math.max(...r.reps.sets.map(s => s.reps || 0))}</dd><dd className="muted">{formatDay(r.reps.day)}</dd></div>}
+          {r.reps && <div><dt>{r.reps.timed ? "Più secondi" : "Più ripetizioni"}</dt><dd className="num">{Math.max(...r.reps.sets.map(s => s.reps || 0))}</dd><dd className="muted">{formatDay(r.reps.day)}</dd></div>}
           <div><dt>Sedute</dt><dd className="num">{h.sessions.length}</dd><dd className="muted">dal {formatDay(h.sessions[0].day)}</dd></div>
         </dl>
         <h3 className="ios-header">Sedute</h3>

@@ -1,5 +1,7 @@
 // Console del master: calcoli puri (niente database), così si provano nei test.
 
+import { controllerIncomplete } from "./privacyNotice.js";
+
 const DAY = 24 * 60 * 60 * 1000;
 const daysAgo = (iso, now) => (iso ? Math.floor((now - new Date(iso).getTime()) / DAY) : null);
 
@@ -100,13 +102,20 @@ export function connectionRows(c, now = Date.now(), { health = false } = {}) {
 // Cose da sistemare, dalla più urgente. Ogni voce dice cosa e dove intervenire: con un caso solo si apre proprio quello (item),
 // e se la soluzione è una sola c'è anche il pulsante (act), così si chiude dalla Panoramica.
 const FEW = 3; // fino a tre casi si elencano uno per uno, oltre si raccolgono in una riga
-export function attentionItems({ people: everyone = [], links = [], invites = [], members = [], system = null, flags = {}, fees = [], usage = null, checks = [], studios = [], mfa = null, now = Date.now() }) {
+export function attentionItems({ people: everyone = [], links = [], invites = [], members = [], system = null, flags = {}, fees = [], usage = null, checks = [], studios = [], deletions = [], controllers = null, mfa = null, now = Date.now() }) {
   const items = [];
   const only = list => (list.length === 1 ? { item: list[0].id } : {});
   // Chi è sospeso e gli atleti di prova non sono cose da sistemare.
   const people = everyone.filter(p => !p.suspended_at && !p.is_demo);
   const linked = new Set(links.filter(l => l.status === "active").map(l => l.athlete_id));
   const inStudio = new Set(members.map(m => m.profile_id));
+  for (const d of deletions) {
+    const left = 30 - Math.floor((now - new Date(d.created_at).getTime()) / DAY);
+    items.push({ level: "high", section: "persone", item: d.athlete_id, text: `${people.find(p => p.id === d.athlete_id)?.full_name || "Un atleta"} chiede di cancellare l'account`,
+      hint: left > 0 ? `La risposta va data entro ${left === 1 ? "un giorno" : `${left} giorni`}.` : "Il mese per rispondere è passato." });
+  }
+  const noOwnerData = controllers ? studios.filter(s => !s.suspended_at && controllerIncomplete(controllers.find(c => c.studio_id === s.id))) : [];
+  for (const s of noOwnerData.slice(0, FEW)) items.push({ level: "mid", section: "studi", item: s.id, text: `Mancano i dati del titolare di ${s.brand_name || s.name}`, hint: "Servono nell'informativa che leggono gli atleti." });
   if (system) {
     const cron = system.cron;
     if (!cron || cron.active === false) items.push({ level: "high", section: "sistema", text: "L'invio automatico degli avvisi non è attivo" });
@@ -375,9 +384,24 @@ const MOD = { training: "allenamento", nutrition: "alimentazione", checkin: "che
 const mods = list => (list || []).map(m => MOD[m] || m).join(", ");
 const AUDIENCE = { all: "tutti", athlete: "gli atleti", professional: "i coach" };
 export const audienceText = a => AUDIENCE[a] || a;
+// Modifiche fatte dal master al posto di un altro: la tabella o la funzione, in parole.
+const ACT_WHAT = [
+  [/^nutrition_plans$|nutrition_plan/, "dieta"], [/^programs$|^program_|^session_exercises$|_program/, "scheda"],
+  [/^workout_logs$|^set_logs$/, "sedute"], [/^daily_entries$/, "check-in"], [/^weekly_checkins$|coach_reviews/, "settimanale"],
+  [/^meal_|^food_yields$|cooking|shopping/, "pasti e cucina"], [/recipe/, "ricette"], [/food/, "alimenti"], [/exercise/, "esercizi"],
+  [/appointment/, "agenda"], [/checkin/, "impostazioni del check-in"], [/^care_links$/, "rapporto coach e atleta"], [/^invites$/, "inviti"],
+  [/^athlete_fees$|^fee_/, "quote"], [/^practice_|^studio/, "metodo e studio"], [/^profiles$/, "profilo"], [/message|community|announcement/, "messaggi e post"],
+  [/^coach_/, "appunti del coach"], [/gym/, "palestra"], [/^schedule_|reminder|weekday/, "orari e giorni"],
+];
+function actText(who, items = {}) {
+  const label = key => ACT_WHAT.find(([re]) => re.test(key))?.[1] || key;
+  const of = removed => [...new Set(Object.keys(items).filter(k => k.startsWith("-") === removed).map(k => label(k.replace("-", ""))))].join(", ");
+  return `Al posto di ${who}: ${[of(false) && `modifiche a ${of(false)}`, of(true) && `eliminazioni in ${of(true)}`].filter(Boolean).join("; ")}`;
+}
 export function logText({ action, target_name: who = "", detail: d = {} }) {
   const n = who || "Una persona";
   switch (action) {
+    case "act": return actText(n, d.items);
     case "view_as": return `Hai aperto l'app come ${n}`;
     case "role": return `${n} ora è ${d.to === "professional" ? "coach" : "atleta"}`;
     case "rename": return d.from ? `${d.from} ora si chiama ${n}` : `Nome impostato: ${n}`;
@@ -386,6 +410,7 @@ export function logText({ action, target_name: who = "", detail: d = {} }) {
     case "modules": return `Moduli di ${n} con ${d.coach || "il coach"}: ${mods(d.modules)}`;
     case "invite": return `Invito ${d.kind === "professional" ? "da coach" : d.kind === "solo" ? "da atleta autonomo" : "da atleta"} per ${n}`;
     case "self_delete": return "Un atleta autonomo ha eliminato il suo account";
+    case "deletion_done": return "Account cancellato su richiesta dell'atleta";
     case "invite_renew": return `Invito rinnovato per ${n}`;
     case "invite_remove": return `Invito tolto a ${n}`;
     case "studio_new": return `Studio creato: ${n}`;
@@ -420,6 +445,7 @@ export const LOG_GROUPS = [
   ["invites", "Inviti", ["invite", "invite_renew", "invite_remove"]],
   ["studios", "Studi", ["studio_new", "studio_edit", "studio_remove", "studio_suspend", "studio_unsuspend", "member_add", "member_remove"]],
   ["fixes", "Correzioni", ["fix", "record"]],
+  ["acts", "Al posto di altri", ["act"]],
   ["views", "Vedi come", ["view_as"]],
   ["notices", "Avvisi", ["notice"]],
 ];

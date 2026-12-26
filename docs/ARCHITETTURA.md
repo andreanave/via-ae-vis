@@ -36,6 +36,7 @@ Telefono / PC ── Cloudflare Pages (file statici)
 - `studios`, `studio_members`: studio con marchio proprio. `care_links`: legame atleta-professionista con i moduli
   `training`, `nutrition`, `checkin`; da qui passano quasi tutte le regole RLS.
 - `invites`: 7 giorni, link `?invito=TOKEN`. Mai dopo il `#`: Gmail e i reindirizzamenti lo perdono.
+  Con `open` l'e-mail la scrive chi si registra (`invite_use_email`, 5 tentativi), poi l'invito resta legato a quella.
   Ci si registra **solo con un invito**: lo impone un trigger su `auth.users`, anche per gli utenti creati dal pannello Supabase.
 - **Più studi, un solo database**: `tests/dueStudi2412.test.js` riempie ogni tabella con dati dello studio A e controlla che nessuno
   dello studio B li legga, li cambi o ci scriva. Prende le tabelle dallo schema: se una nuova lo fa fallire, manca una regola.
@@ -48,6 +49,11 @@ Telefono / PC ── Cloudflare Pages (file statici)
 - Una persona con una storia non si elimina, neanche dal pannello Supabase (`person_has_history`): vedi [OPERAZIONI.md](OPERAZIONI.md#utenti).
 - «Vedi come» del master è in sola lettura: `guardClient` in `src/lib/supabase.js` lascia passare solo le funzioni in `READ_RPCS`.
   Una nuova RPC di lettura va aggiunta lì.
+- «Modifica» del master al posto di un altro: l'app aggiunge l'intestazione `x-act-as` alle richieste al database (`setActAs`), `check_request()`
+  controlla che sia il master e per quella richiesta applica i permessi della persona (`act_as`). Ogni scrittura va nel registro (azione `act`).
+  Restano della persona consensi, accesso, dispositivi, messaggi (`act_is_personal`): una tabella o funzione nuova di questo tipo va aggiunta lì.
+  File e funzioni esterne (IA, notifiche) sono fermi. Gli autonomi restano chiusi senza il loro permesso.
+  Nelle schermate `useActor()` dà `assisting` (guarda), `acting` (modifica) e `remote` (uno dei due): ciò che è personale usa `remote`.
 
 **Atleta autonomo**: `solo_athletes` (righe scritte solo dalle funzioni). `my_athletes(modulo)` e `is_professional_of(atleta, modulo)` comprendono sé stessi
 per i moduli non seguiti da un coach, quindi le regole di sempre valgono anche per lui; le regole restrittive `*_solo_*` proteggono schede e piani del coach.
@@ -66,7 +72,7 @@ Una tabella nuova con `athlete_id` va chiusa al master con la regola `*_solo_pri
   atleta in `config.fields` (nome, spiegazione, estremi, giorni). Regole in `src/lib/checkinEdit.js`; ogni salvataggio resta in
   `checkin_settings_versions`, scritto solo dal database. Modelli condivisi con lo studio: `checkin_templates.studio_id`.
 - **Allenamento**: `programs` (`rotation` = ordine delle sedute, che possono ripetersi) → `program_sessions` → `session_exercises`;
-  storico in `workout_logs` e `set_logs`; versioni in `program_versions`. Negli unilaterali `reps` è l'arto debole, `reps_strong` il forte.
+  storico in `workout_logs` e `set_logs`; versioni in `program_versions`. Negli unilaterali `reps` è l'arto debole, `reps_strong` il forte. Nelle serie a tempo (plank «30-60 s») `timed` è vero e `reps` sono secondi, fuori dal volume (`src/lib/timedSets.js`).
   Il riscaldamento (`workout_logs.warmups`) non entra nelle statistiche.
 - **Alimentazione**: `nutrition_plans.content` è un JSON unico; una sola versione attiva per atleta, le vecchie in archivio.
   Diario in `meal_logs`: stato `done`, `skipped`, `open`; in `choices` sostituzioni, `@composto` (pasto composto),
@@ -95,7 +101,9 @@ Una tabella nuova con `athlete_id` va chiusa al master con la regola `*_solo_pri
 - Sostituzioni: `src/lib/foodRules.js`. Conta il ruolo dell'alimento nel gruppo del piano, il momento del pasto e la tolleranza
   (±5 g carboidrati, ±3 proteine, ±3 grassi, ±40 kcal, oppure 15%). Le alternative del nutrizionista non si bloccano mai.
 - Fonti dei valori, in ordine: etichetta, produttore, CREA, BDA IEO, istituzionali, Ciqual, Open Food Facts, a mano.
-- Ricalcolo del pasto: `mealRecalc.js`. Giornata: `dayPlan.js`. Prossima seduta: `trainingRotation.js`. Andamento e pareggi: `workoutTrend.js`.
+- Ricalcolo del pasto: `mealRecalc.js`. Dopo una sostituzione `compensate` propone fino a tre modi per tornare in pari: ritoccare ingredienti
+  del piano o aggiungere un alimento (`EXTRAS`), con tetti piccoli (10 g di grassi, 30 di carboidrati). In `choices` stanno come `by: "ricalibra"`
+  e come chiave `+id` con `by: "aggiunta"`; spariscono se cambia la sostituzione (`settleCompensation`). Giornata: `dayPlan.js`. Prossima seduta: `trainingRotation.js`. Andamento e pareggi: `workoutTrend.js`.
 
 - Ricerca alimenti: `catalogSearch.js` (parole che non contano, sinonimi, errori di battitura) sul catalogo, poi `prodotti-it.json`,
   poi Open Food Facts in rete (`openFoodFacts.js`: una richiesta sola, prima l'Italia, poi la marca). Un prodotto entra nel catalogo

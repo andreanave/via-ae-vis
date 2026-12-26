@@ -1,5 +1,5 @@
 import { supabase } from "../../lib/supabase.js";
-import { NOTICE_VERSION } from "../../lib/soloConsent.js";
+import { NOTICE_VERSION } from "../../lib/privacyNotice.js";
 
 const must = ({ data, error }) => { if (error) throw error; return data; };
 

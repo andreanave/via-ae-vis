@@ -1,5 +1,7 @@
 // Stima di un pasto fuori piano (Nave 13/12). POST con l'accesso dell'atleta:
-//   { request_id, text?, images?: [dataURL jpeg/png/webp], answers?: [{ question, answer }] }
+//   { request_id, text?, images?: [dataURL jpeg/png/webp], answers?: [{ question, answer }], items?: [...], model?: "light" }
+// model "light" salta il modello avanzato: serve a confrontare i due sulla stessa foto (consuma meno, mai di più).
+// Con answers e items (l'elenco della prima analisi) si ritoccano solo gli alimenti che le risposte cambiano, senza rimandare le foto.
 // Risponde { estimate, used, limit, provider } oppure { error, reason } con lo stato HTTP adatto.
 //
 // Segreti (Supabase › Edge Functions › Secrets, mai nel browser né nella repository):
@@ -9,9 +11,11 @@
 // Privacy: al fornitore vanno solo il testo del pasto e le foto, mai nome, e-mail, id, peso o piano.
 // Nei log niente testo, foto, risposte del modello o chiavi: solo esiti e codici. Le foto non si salvano.
 // Permessi e limiti li decide il database (ai_meal_begin): il modello non tocca mai il database.
-import { rpc } from "../_shared/rpc.ts";
-import { LIMITS, buildMessages, checkImage, mockEstimate, validateEstimate } from "../_shared/mealAi.js";
+import { rows, rpc } from "../_shared/rpc.ts";
+import { LIMITS, applyRefine, buildMessages, buildRefineMessages, checkImage, cleanItems, mockEstimate, validateEstimate } from "../_shared/mealAi.js";
 import { aiFromEnv } from "../_shared/aiProviders.js";
+import { estimateWith } from "../_shared/mealRun.js";
+import { roomForAdvanced, useAdvanced } from "../_shared/aiQuota.js";
 
 const URL_BASE = Deno.env.get("SUPABASE_URL")!;
 const MAX_IMAGES = 3;
@@ -35,6 +39,9 @@ async function userId(req: Request): Promise<string | null> {
   return typeof u?.id === "string" ? u.id : null;
 }
 
+// Consumi di oggi (giorno UTC, come la quota di Cloudflare): solo conteggi, per capire se resta spazio per il modello avanzato.
+const usedToday = () => rows(`ai_usage?select=provider,tokens_in,tokens_out&created_at=gte.${new Date().toISOString().slice(0, 10)}T00:00:00Z&limit=2000`).catch(() => null);
+
 const provider = () => aiFromEnv((k: string) => Deno.env.get(k), mockEstimate);
 
 Deno.serve(async req => {
@@ -54,7 +61,9 @@ Deno.serve(async req => {
   const answers = (Array.isArray(body.answers) ? body.answers : []).slice(0, LIMITS.clarifications)
     .map((a: { question?: unknown; answer?: unknown }) => ({ question: String(a?.question ?? "").slice(0, 120), answer: String(a?.answer ?? "").slice(0, 60) }))
     .filter(a => a.question && a.answer);
-  if (requestId.length < 8 || (!text && !images.length)) return fail(400, "bad_request");
+  const before = answers.length ? cleanItems(body.items) : null;
+  if (before) images.length = 0;
+  if (requestId.length < 8 || (!text && !images.length && !before)) return fail(400, "bad_request");
   for (const img of images) {
     const c = checkImage(img);
     if (!c.ok) return fail(c.reason === "too_big" ? 413 : 415, c.reason);
@@ -70,11 +79,18 @@ Deno.serve(async req => {
   }
 
   const started = Date.now();
-  let status = "error", tokensIn = 0, tokensOut = 0;
+  let status = "error", tokensIn = 0, tokensOut = 0, model = ai.model;
   try {
-    const out = await ai.complete({ messages: buildMessages({ text, images, answers }), maxTokens: 1500, request: { text, images, answers } });
-    tokensIn = out.tokensIn ?? 0; tokensOut = out.tokensOut ?? 0;
-    const estimate = validateEstimate(out.text, { photos: images.length });
+    // Foto e quota ancora ampia: modello avanzato, con il leggero di riserva. Il ritocco dopo le risposte resta al leggero.
+    const better = !before && body.model !== "light" && ai.advanced && useAdvanced({ photos: images.length }) && roomForAdvanced(await usedToday()) ? ai.advanced : null;
+    const run = await estimateWith({ light: ai, advanced: better,
+      messages: before ? buildRefineMessages({ text, items: before, answers }) : buildMessages({ text, images, answers }),
+      request: { text, images, answers },
+      // Risposte simulate: il collaudo rifà l'elenco intero, quello vero corregge l'elenco di prima.
+      read: (raw: string) => (before && ai.name !== "mock" ? applyRefine(before, raw) : validateEstimate(raw, { photos: images.length, text, answers })) });
+    if (run.fallback) console.error("estimate-meal advanced", run.fallback);
+    const { out, estimate } = run;
+    model = run.model; tokensIn = run.tokensIn; tokensOut = run.tokensOut;
     if ("error" in estimate) {
       status = "invalid";
       // Solo codici: perché la risposta non va (troncata o no) e quanto era lunga, mai il testo.
@@ -89,7 +105,7 @@ Deno.serve(async req => {
     status = "error";
     return fail(code === 429 ? 429 : 502, code === 429 ? "provider_quota" : "provider");
   } finally {
-    await rpc("ai_meal_finish", { p_id: slot.id, p_status: status, p_provider: `${ai.name}:${ai.model}`.slice(0, 40), p_tokens_in: tokensIn, p_tokens_out: tokensOut, p_ms: Date.now() - started })
+    await rpc("ai_meal_finish", { p_id: slot.id, p_status: status, p_provider: `${ai.name}:${model}`.slice(0, 40), p_tokens_in: tokensIn, p_tokens_out: tokensOut, p_ms: Date.now() - started })
       .catch(e => console.error("estimate-meal finish", (e as Error).message));
   }
 });

@@ -7,7 +7,8 @@ import { useAuth } from "../auth/AuthProvider.jsx";
 import { useSolo } from "../../lib/solo.jsx";
 import { MODULE_LABELS, formatDay } from "../../lib/format.js";
 import { rpcErrorMessage } from "../../lib/rpcErrors.js";
-import SoloConsent, { SoloNotice } from "./SoloConsent.jsx";
+import ConsentForm, { Notice } from "../privacy/ConsentForm.jsx";
+import { loadPrivacy } from "../privacy/privacyApi.js";
 import { allowSupport, deleteMyAccount, goSolo, leaveCoach, loadCoaches } from "./soloApi.js";
 import "../../styles/autonomi-2512.css";
 
@@ -25,7 +26,9 @@ export default function AutonomyPage() {
   const [leaving, setLeaving] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [word, setWord] = useState("");
-  const readOnly = actor.assisting;
+  const readOnly = actor.remote;
+  const [platform, setPlatform] = useState(null); // titolare dei dati di chi è da solo
+  useEffect(() => { if (!actor.remote) loadPrivacy().then(s => setPlatform(s?.platform || null), () => {}); }, [actor.remote]);
   useEffect(() => { loadCoaches(actor.id).then(setCoaches).catch(() => { setCoaches([]); setError("Non riesco a leggere chi ti segue. Riprova con la rete."); }); }, [actor.id]);
 
   const run = async fn => {
@@ -53,7 +56,7 @@ export default function AutonomyPage() {
           <section className="hf-card" aria-labelledby="au-start">
             <h2 id="au-start" className="hf-card-title">Non hai più un coach</h2>
             <p>Puoi continuare a usare l'app da solo. Sedute, check-in, dieta e misure restano tuoi; la scheda e la dieta che hai continuano a funzionare e d'ora in poi le gestisci tu.</p>
-            <SoloConsent busy={busy} onAccept={start} label="Continua da solo" />
+            <ConsentForm solo platform={platform} busy={busy} onAccept={start} label="Continua da solo" />
           </section>
         )}
 
@@ -86,7 +89,7 @@ export default function AutonomyPage() {
                   : <button type="button" className="btn secondary block" disabled={busy} onClick={() => support(7)}>Permetti per 7 giorni</button>)}
               </>
             )}
-            <details className="solo-notice"><summary>Come trattiamo i tuoi dati</summary><SoloNotice /></details>
+            <details className="solo-notice"><summary>Come trattiamo i tuoi dati</summary><Notice solo platform={platform} /></details>
             <Link to="/esporta" className="btn link">Esporta i tuoi dati</Link>
           </section>
         )}

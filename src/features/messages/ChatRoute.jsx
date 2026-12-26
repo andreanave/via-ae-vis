@@ -54,7 +54,7 @@ function Messenger({ actor, linkId, size }) {
           <div className="messenger-empty"><MessageCircle size={28} strokeWidth={1.4} aria-hidden="true" /><p>Scegli una conversazione dall'elenco.</p></div>
         )}
       </div>
-      {linkId && size === "desk" && <AthleteAside key={linkId} linkId={linkId} professionalId={actor.id} readOnly={actor.assisting} />}
+      {linkId && size === "desk" && <AthleteAside key={linkId} linkId={linkId} professionalId={actor.id} readOnly={actor.remote} />}
     </div>
   );
 }

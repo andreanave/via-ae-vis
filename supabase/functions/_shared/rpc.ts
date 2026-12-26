@@ -13,11 +13,22 @@ function serviceKey(): string {
   }
 }
 
-export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
+function serviceHeaders(): Record<string, string> {
   const key = serviceKey();
   const headers: Record<string, string> = { apikey: key, "Content-Type": "application/json" };
   if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
-  const res = await fetch(`${URL_BASE}/rest/v1/rpc/${fn}`, { method: "POST", headers, body: JSON.stringify(args) });
+  return headers;
+}
+
+// Lettura di una tabella con la chiave di servizio; null se non riesce.
+export async function rows<T = unknown>(query: string): Promise<T[] | null> {
+  const res = await fetch(`${URL_BASE}/rest/v1/${query}`, { headers: serviceHeaders() });
+  if (!res.ok) { await res.body?.cancel(); return null; }
+  return await res.json() as T[];
+}
+
+export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const res = await fetch(`${URL_BASE}/rest/v1/rpc/${fn}`, { method: "POST", headers: serviceHeaders(), body: JSON.stringify(args) });
   // Nel messaggio d'errore solo funzione, stato e codice: il corpo può contenere dati (mai nei log).
   if (!res.ok) {
     let code = "";

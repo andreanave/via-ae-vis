@@ -17,7 +17,7 @@ const when = iso => new Date(iso).toLocaleString("it-IT", { day: "numeric", mont
 // anche una notifica prioritaria. Sotto: chi l'ha letto.
 export default function AnnouncementsPage() {
   const actor = useActor();
-  const readOnly = actor.assisting;
+  const readOnly = actor.remote;
   const [links, setLinks] = useState(null);
   const [groups, setGroups] = useState([]);
   const [sent, setSent] = useState(null);

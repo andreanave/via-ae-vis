@@ -79,7 +79,7 @@ export default function DigestPage() {
         </div>
         <FilterMenu label="Atleta" icon={UserRound} anyLabel="Tutti gli atleti" value={who} onChange={setWho}
           options={(athletes || []).map(a => ({ value: a.id, label: nameWithNickname(a.full_name, a.nickname) || "Atleta", count: data?.[a.id]?.length || 0 }))} />
-        {!actor.assisting && !showSeen && withItems.length > 1 && <button type="button" className="fm-btn" onClick={markAll}><Check size={16} strokeWidth={2} aria-hidden="true" />Segna tutto come visto</button>}
+        {!actor.remote && !showSeen && withItems.length > 1 && <button type="button" className="fm-btn" onClick={markAll}><Check size={16} strokeWidth={2} aria-hidden="true" />Segna tutto come visto</button>}
         <Menu label="Altre azioni del riepilogo" items={[
           { label: showSeen ? "Nascondi le viste" : "Mostra anche le viste", icon: showSeen ? EyeOff : Eye, onSelect: () => setShowSeen(v => !v) },
           { label: "Cosa conta", hint: "Quali variazioni entrano nel riepilogo", icon: SlidersHorizontal, onSelect: () => setEditRules(true) },
@@ -96,7 +96,7 @@ export default function DigestPage() {
               <span className="muted num">{unseen(a).length}</span>
               <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
             </Link>
-            {!actor.assisting && (seen[a.id] && seen[a.id] >= today
+            {!actor.remote && (seen[a.id] && seen[a.id] >= today
               ? <button type="button" className="btn ghost sm" onClick={() => markSeen(a, false)}>Togli «visto»</button>
               : <button type="button" className="btn ghost sm" aria-label={`Segna come viste le variazioni di ${nameWithNickname(a.full_name, a.nickname) || "questo atleta"}`} title="Segna come viste" onClick={() => markSeen(a, true)}><Check size={16} strokeWidth={2} aria-hidden="true" />Visto</button>)}
           </div>

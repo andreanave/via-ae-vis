@@ -30,6 +30,7 @@ import { usePinnedNotes } from "./usePinnedNotes.js";
 import { VideoButton } from "./ExerciseVideo.jsx";
 import EndCheck, { useVideosSent } from "./EndCheck.jsx";
 import { closingTime, isLate, lateDoneAt, missingItems } from "../../lib/lateWorkout.js";
+import { isTimedSet } from "../../lib/timedSets.js";
 import { limbAdvice, limbCheck, repsText } from "../../lib/unilateral.js";
 import PickerInput from "../../ui/PickerInput.jsx";
 import { isAlone } from "../../lib/soloState.js";
@@ -78,7 +79,7 @@ export default function GymSession() {
     return next;
   });
   const timer = useRef(null);
-  const readOnly = actor.assisting || entry?.workout?.status === "done";
+  const readOnly = actor.remote || entry?.workout?.status === "done";
   // Allenamento bonus (Nave 19/12 sera): la stessa seduta, ma gli esercizi li sceglie l'atleta man mano.
   const isBonus = Boolean(entry?.workout?.bonus);
   const pins = usePinnedNotes(actor.id, readOnly);
@@ -95,17 +96,17 @@ export default function GymSession() {
   }, [isBonus]);
   // Bonus appena iniziato: si apre subito la scelta del primo esercizio.
   const askedFirst = useRef(false);
-  const bonusEmpty = isBonus && entry?.workout?.status === "in_progress" && !actor.assisting
+  const bonusEmpty = isBonus && entry?.workout?.status === "in_progress" && !actor.remote
     && bonusItems(entry.workout, entry.sets).length === 0;
   useEffect(() => { if (bonusEmpty && !askedFirst.current) { askedFirst.current = true; setPicker(true); } }, [bonusEmpty]);
   // La scheda Allenamento della barra riporta qui finché la seduta è aperta (Nave 10/12).
   const wStatus = entry?.workout?.status;
   useEffect(() => {
-    if (actor.assisting || !wStatus) return;
+    if (actor.remote || !wStatus) return;
     const here = `/allenamento/${isBonus ? "bonus" : "seduta"}/${workoutId}`;
     if (wStatus === "in_progress") writeActiveWorkout(actor.id, here);
     else if (readActiveWorkout(actor.id) === here) writeActiveWorkout(actor.id, null);
-  }, [wStatus, workoutId, actor.id, actor.assisting, isBonus]);
+  }, [wStatus, workoutId, actor.id, actor.remote, isBonus]);
 
   // Seduta aperta su un altro dispositivo: la scarica e la mette nella coda locale.
   useEffect(() => {
@@ -114,7 +115,7 @@ export default function GymSession() {
       const { data: w } = await supabase.from("workout_logs").select("*").eq("id", workoutId).maybeSingle();
       if (!w) { setEntry(null); return; }
       const { data: sets } = await supabase.from("set_logs").select("*").eq("workout_id", workoutId);
-      if (actor.assisting || w.status !== "in_progress") {
+      if (actor.remote || w.status !== "in_progress") {
         setEntry({ workout: w, sets: Object.fromEntries((sets || []).map(s => [s.id, s])) });
         return;
       }
@@ -181,14 +182,14 @@ export default function GymSession() {
   // «Volta scorsa»: a corpo libero senza zavorra né elastico solo le ripetizioni.
   const prevText = (ex, p) => {
     const weight = usesResistance(ex) ? p.resistance : ex.bodyweight && !Number(p.load) ? "" : num(p.load) || "0";
-    return weight ? `${weight} × ${repsText(p)}` : `${repsText(p)} rip.`;
+    return weight ? `${weight} × ${repsText(p)}` : `${repsText(p)}${p.timed ? "" : " rip."}`;
   };
 
   const writeSet = (ex, i, patch) => {
     if (readOnly) return;
     // Parte dalla copia in coda, non da quella sullo schermo: può essere stata allineata al server.
     const current = findIn(outbox.get(workoutId)?.sets, ex, i);
-    outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.bonus ? null : ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
+    outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.bonus ? null : ex.id, exercise_name: ex.name, set_index: i, note: "", timed: isTimedSet(ex, i), ...current, ...patch });
     refresh();
     scheduleSync();
   };
@@ -390,7 +391,9 @@ export default function GymSession() {
     const reps = saved?.reps ?? sug.reps ?? setTarget(ex, i).reps;
     // A corpo libero senza zavorra non si scrive «0 kg».
     const weight = usesResistance(ex) ? saved?.resistance || sug.resistance : load != null && !(ex.bodyweight && !Number(load)) ? `${num(load)} kg` : null;
-    const values = [weight, reps !== "" && reps != null && (weight ? `${reps}` : `${reps} rip.`)].filter(Boolean).join(" × ");
+    // A tempo: l'obiettivo della scheda ha già l'unità («30-60 s»), il numero registrato no.
+    const unit = isTimedSet(ex, i) ? (typeof reps === "number" ? " s" : "") : weight ? "" : " rip.";
+    const values = [weight, reps !== "" && reps != null && `${reps}${unit}`].filter(Boolean).join(" × ");
     return [ex.name, `Serie ${i + 1}${values ? ` · ${values}` : ""}`];
   })();
   const upcomingText = upcomingParts.join(" · ");
@@ -423,7 +426,7 @@ export default function GymSession() {
       {late && !readOnly && (
         <p className="late-note" role="note"><CalendarCheck size={18} strokeWidth={1.75} aria-hidden="true" /><span>Stai registrando <strong>{longDay(w.performed_on)}</strong>.</span></p>
       )}
-      {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.assisting} onPending={setSuppsLeft} />}
+      {w.status !== "done" && w.performed_on === todayIso() && <WorkoutSupplements athleteId={w.athlete_id || actor.id} readOnly={actor.remote} onPending={setSuppsLeft} />}
       {!session && !isBonus && <div className="notice">Questa seduta non è più nella scheda attiva: puoi vedere le serie registrate nello storico.</div>}
       {(blocks.length > 1 || (isBonus && blocks.length > 0)) && (
         <ol className="gym-steps" aria-label="Esercizi della seduta">
@@ -533,7 +536,7 @@ export default function GymSession() {
                   );
                 })()}
 
-                <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.assisting} />
+                <MachineSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={actor.remote} />
 
                 {ex.unilateral && (
                   <LimbSettings athleteId={w.athlete_id || actor.id} actorId={actor.id} ex={ex} readOnly={readOnly}
@@ -625,7 +628,7 @@ export default function GymSession() {
                       </div>
                     );
                   })()}
-                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>{ex.unilateral ? "Deb." : "Rip."}</span><span /></div>
+                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>{ex.unilateral ? "Deb." : isTimedSet(ex) ? "Sec." : "Rip."}</span><span /></div>
                   {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
                     const extra = i >= ex.sets;
@@ -672,7 +675,7 @@ export default function GymSession() {
                             onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
                           )}
                           <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
-                            aria-label={`Ripetizioni serie ${i + 1}${goal === "max" ? ", più che puoi con lo stesso peso" : goal ? `, obiettivo ${goal}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
+                            aria-label={`${isTimedSet(ex, i) ? "Secondi" : "Ripetizioni"} serie ${i + 1}${goal === "max" ? ", più che puoi con lo stesso peso" : goal ? `, obiettivo ${goal}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
                             aria-describedby={outOfRange ? `${id}-warn` : undefined}
                             placeholder={repsSuggested ? String(sug.reps) : goal || "–"}
                             value={repsSuggested ? "" : s?.reps ?? ""}
@@ -761,10 +764,10 @@ export default function GymSession() {
                 {(() => {
                   const note = w.exercise_notes?.[ex.id] || "";
                   const nid = `exnote-${ex.id}`;
-                  if (actor.assisting && !note) return null;
+                  if (actor.remote && !note) return null;
                   const setsText = [...Array.from({ length: ex.sets }, (_, i) => findSet(ex, i)), ...extrasOf(ex)].filter(x => x?.done_at && x.kind !== "warmup")
                     .map(x => `${x.resistance || num(x.load) || "0"}×${repsText(x)}`).join(" · ");
-                  const ask = !actor.assisting && !isAlone() && (<>
+                  const ask = !actor.remote && !isAlone() && (<>
                     <AskCoach athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />
                     {ex.film && <VideoSent athleteId={actor.id} ex={ex} workout={w} setsText={setsText} />}
                   </>);

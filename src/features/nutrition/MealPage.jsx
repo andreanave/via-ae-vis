@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, Calculator, CalendarCheck, Check, ChefHat, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleSlash, Clock, Info, Minus, MessageSquare, Pencil, Plus, RotateCcw, SlidersHorizontal, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useActor } from "../../lib/assist.jsx";
 import useMinuteTick from "../../ui/useMinuteTick.js";
-import { aheadKey, COMPOSED, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealsAt, mealTime, partKey, sameFood, skippedLabel, swapComponent, swapQty, toMinutes, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
+import { addedSwaps, aheadKey, COMPOSED, dropCompensation, isCompensation, settleCompensation, OTHER_DAY, composedMacros, composedOf, counterpart, effectiveMeal, mealsAt, mealTime, partKey, sameFood, skippedLabel, swapComponent, swapQty, toMinutes, partSwaps, timesChosen, timesForDay, weekStart, withParts } from "../../lib/dayPlan.js";
 import TodayTimesSheet from "../athlete/TodayTimesSheet.jsx";
 import { dayShortLabel, dayTypeFor, formatQty } from "../../lib/fiber/planDay.js";
 import { todayIso } from "../../lib/format.js";
@@ -21,7 +21,7 @@ import "../../styles/contenuti-1212.css";
 import { deleteMealLog, loadDayTimes, loadMealLogs, saveDayTimes, saveMealLog, syncDaySummary } from "./mealLogApi.js";
 import { equalKcalGrams, swapGrams, mealMacros, portion, stepGrams, swapKcalDelta, noSwap } from "../../lib/substitution.js";
 import SubstitutePanel from "./SubstitutePanel.jsx";
-import { MealComposer, RecalibrateCard, planSeed } from "./MealRecalc.jsx";
+import { MealComposer, RecalibrateCard, planSeed, useCompensation } from "./MealRecalc.jsx";
 import PrepPortionHint from "../kitchen/PrepPortionHint.jsx";
 import Band from "../../ui/Band.jsx";
 import NoteText, { hasNote, noteLinks, noteText } from "../../ui/NoteText.jsx";
@@ -111,6 +111,7 @@ export default function MealPage() {
   const [recipe, setRecipe] = useState(null);
   const [bookRecipe, setBookRecipe] = useState(null);
   const [avoid, setAvoid] = useState(undefined); // esclusioni dell'atleta per le ricette del ricettario
+  const [diet, setDiet] = useState(undefined); // come avoid, ma resta undefined se la scheda non si è potuta leggere
   const [ownRecipes, setOwnRecipes] = useState([]); // ricette inserite a mano visibili all'atleta
   const [portions, setPortions] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -128,7 +129,7 @@ export default function MealPage() {
 
   useEffect(() => {
     let active = true;
-    loadDietNotes(actor.id).then(d => active && setAvoid(() => makeAvoid(d))).catch(() => active && setAvoid(null));
+    loadDietNotes(actor.id).then(d => { if (active) { setAvoid(() => makeAvoid(d)); setDiet(() => makeAvoid(d)); } }).catch(() => active && setAvoid(null));
     loadRecipes().then(list => active && setOwnRecipes(list)).catch(() => {});
     return () => { active = false; };
   }, [actor.id]);
@@ -167,6 +168,8 @@ export default function MealPage() {
 
   const frequency = useMemo(() => new Map((data?.plan?.content.frequencyRules || []).flatMap(r => r.appliesTo.map(k => [k, r.maxPerWeek]))), [data]);
 
+  const comp = useCompensation(data?.meal || null, choices, { diet, allowExtras: rules.swaps === "free", active: Boolean(data) && !data.readOnly && !actor.assisting });
+
   if (!data) return <p className="muted">Caricamento…</p>;
   if (!data.meal) {
     return (
@@ -195,9 +198,9 @@ export default function MealPage() {
   // Sostituzioni usate di recente per questo gruppo (dal diario della settimana), da riproporre.
   const recent = g => {
     const seen = new Set();
-    return data.older.map(l => customOf(l.choices?.[g.key])).filter(sw => sw && !sw.skipped && !sameFood(sw) && !seen.has(sw.foodId) && seen.add(sw.foodId)).slice(0, 3);
+    return data.older.map(l => customOf(l.choices?.[g.key])).filter(sw => sw && !sw.skipped && !sameFood(sw) && !isCompensation(sw) && !seen.has(sw.foodId) && seen.add(sw.foodId)).slice(0, 3);
   };
-  const swaps = meal.groups.flatMap(g => [customOf(choices[g.key]), ...partSwaps(g, chosen(g), choices)]).filter(Boolean);
+  const swaps = meal.groups.flatMap(g => [customOf(choices[g.key]), ...partSwaps(g, chosen(g), choices)]).filter(Boolean).concat(addedSwaps(choices));
   const composed = composedOf(choices);
   const off = offPlanOf(choices);
   const macros = composed ? composedMacros(composed) : mealMacros(meal.printed || {}, swaps);
@@ -240,7 +243,7 @@ export default function MealPage() {
         const m = effectiveMeal(base.plan.content, base.target, nextChoices);
         const pick = g => { const sw = customOf(nextChoices[g.key]); return sw ? customOption(sw) : withParts(g, g.options.find(o => o.key === nextChoices[g.key]) || g.options[0], nextChoices); };
         const comp = composedOf(nextChoices);
-        const names = comp ? comp.items.map(i => `${i.name} ${i.grams} g`) : m.groups.map(g => textOf(nextChoices[g.key]) || optionLabel(pick(g)));
+        const names = comp ? comp.items.map(i => `${i.name} ${i.grams} g`) : [...m.groups.map(g => textOf(nextChoices[g.key]) || optionLabel(pick(g))), ...addedSwaps(nextChoices).map(sw => `${sw.name} ${sw.grams} g`)];
         if (nextChoices[OTHER_DAY]) names.unshift(`Pasto del giorno ${nextChoices[OTHER_DAY]}`);
         const saved = await saveMealLog({ athleteId: actor.id, day: today, key: base.target.key, name: mealName, planId: base.plan.id,
           status, choices: nextChoices, choiceNames: names, note: nextNote });
@@ -254,7 +257,7 @@ export default function MealPage() {
     // Cambiando alternativa del gruppo, le sostituzioni dei suoi singoli alimenti non valgono più.
     if (!key.includes("~")) for (const k of Object.keys(next)) if (k.startsWith(`${key}~`)) delete next[k];
     if (value === undefined) delete next[key]; else next[key] = value;
-    return persist(next);
+    return persist(settleCompensation(choices, next));
   };
   const resetChoices = () => persist(Object.fromEntries(Object.entries(choices).filter(([k]) => k === OTHER_DAY)));
 
@@ -313,7 +316,7 @@ export default function MealPage() {
     { label: "Cambia l'orario di oggi", icon: Clock, onSelect: () => setMoving(true) },
     ...(edited ? [{ label: "Torna al piano", icon: RotateCcw, onSelect: resetChoices }] : []),
   ];
-  const components = composed ? composed.items.map(i => ({ name: i.name, qty: i.grams, unit: "g" })) : meal.groups.flatMap(g => chosen(g).components);
+  const components = composed ? composed.items.map(i => ({ name: i.name, qty: i.grams, unit: "g" })) : [...meal.groups.flatMap(g => chosen(g).components), ...addedSwaps(choices).map(swapComponent)];
   const ideas = recipeIdeas(components);
   // Dal ricettario: le ricette che si ricalibrano meglio sul target di questo pasto (Nave 7/12).
   const book = mealTarget && avoid !== undefined ? suggestFor({ target: mealTarget, mealName, avoid, limit: 3, recipes: visibleRecipes([...ownRecipes, ...RECIPES], { target: mealTarget, rules }) }) : [];
@@ -501,7 +504,7 @@ export default function MealPage() {
                         <strong>{long ? long.name : optionLabel(o)}</strong>
                         {long && <small>{long.detail}</small>}
                         {o.custom ? <small>{o.custom.skipped ? `Tolto dal pasto: ${swapQty(o.custom)} nel piano` : sameFood(o.custom) ? `Nel piano ${swapQty(o.custom)}, cambiato solo oggi` : o.custom.by === "ricalibra" ? `Ricalibrato: nel piano ${o.custom.replaces.grams} g` : `Al posto di ${o.custom.replaces.name} ${o.custom.replaces.grams} g`}</small>
-                          : o.parts?.length ? <small>{o.parts.map(sw => (sw.skipped ? `${skippedLabel(sw)} ${swapQty(sw)}` : sameFood(sw) ? `${sw.name}: nel piano ${swapQty(sw)}` : `${sw.name} al posto di ${sw.replaces.name} ${sw.replaces.grams} g`)).join(" · ")}</small>
+                          : o.parts?.length ? <small>{o.parts.map(sw => (sw.skipped ? `${skippedLabel(sw)} ${swapQty(sw)}` : sameFood(sw) || sw.by === "ricalibra" ? `${sw.name}: nel piano ${swapQty(sw)}` : `${sw.name} al posto di ${sw.replaces.name} ${sw.replaces.grams} g`)).join(" · ")}</small>
                           : short ? <small>{short}</small> : null}
                         {!selected && variantsOfOption(g, o).length > 0 && <small>Al posto dell'olio: {variantsOfOption(g, o).slice(1).flatMap(ownComponents).map(c => c.name.toLowerCase()).join(", ")}</small>}
                         {warn && selected && <small className="freq-warn">{warn}</small>}
@@ -543,11 +546,21 @@ export default function MealPage() {
             </section>
           );
         })}
+        {addedSwaps(choices).length > 0 && (
+          <section className="meal-check-group" aria-label="In più">
+            <h3 className="ios-header">In più</h3>
+            <div className="ios-group" role="list">
+              {addedSwaps(choices).map(sw => (
+                <div key={sw.name} role="listitem" className="ios-row alt-row single"><span className="meal-food"><strong>{sw.name}</strong><small>Aggiunto per compensare</small></span><span className="qty num">{sw.grams} g</span></div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>}
 
       {!composed && !readOnly && !actor.assisting && (
-        <RecalibrateCard groups={meal.groups} chosen={chosen} swaps={swaps.filter(sw => !sw.skipped && !sameFood(sw))} disabled={busy}
-          onApply={entries => persist({ ...choices, ...Object.fromEntries(entries) })} />
+        <RecalibrateCard comp={comp} disabled={busy}
+          onApply={entries => persist({ ...choices, ...Object.fromEntries(entries) })} onUndo={() => persist(dropCompensation(choices))} />
       )}
 
       {note && (
@@ -603,7 +616,7 @@ export default function MealPage() {
                   {!sw.skipped && <div className="ios-row"><AdjustSwap sw={sw} onChange={next => setChoice(group.key, { custom: next })} /></div>}
                 </div>
               )}
-              <SubstitutePanel inSheet mealName={mealName} groupTitle="Frutta" athleteId={actor.id} component={base} grams={base.qty}
+              <SubstitutePanel inSheet mealName={mealName} groupTitle="Frutta" athleteId={actor.id} component={base} grams={base.qty} waysFor={(d, name) => comp.waysFor(group.key, d, name)}
                 onClose={() => setOpen(null)}
                 onPick={next => { setChoice(group.key, { custom: { ...next, optionKey: group.options[0].key } }); setOpen(null); }} />
             </div>
@@ -625,7 +638,7 @@ export default function MealPage() {
                 </button>
                 {sw && (
                   <div className="ios-group">
-                    <div className="ios-row"><span className="meal-food"><strong>{sw.skipped ? skippedLabel(sw) : sw.name}</strong><small>{sw.skipped ? "Tolto dal pasto" : sameFood(sw) ? "Nel piano" : `Al posto di ${c.name}`} {formatQty(c)}</small></span></div>
+                    <div className="ios-row"><span className="meal-food"><strong>{sw.skipped ? skippedLabel(sw) : sw.name}</strong><small>{sw.skipped ? "Tolto dal pasto" : sameFood(sw) || isCompensation(sw) ? "Nel piano" : `Al posto di ${c.name}`} {formatQty(c)}</small></span></div>
                     {!sw.skipped && <div className="ios-row"><AdjustSwap sw={sw} onChange={next => setChoice(key, { custom: next })} /></div>}
                     <button type="button" className="ios-row meal-other" onClick={() => { setChoice(key, undefined); setPart(null); }}>
                       <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" /><span>Torna a {c.name} {formatQty(c)}</span>
@@ -633,7 +646,7 @@ export default function MealPage() {
                   </div>
                 )}
                 <h3 className="ios-header"><ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" /> Al posto di {c.name.toLowerCase()}</h3>
-                <SubstitutePanel inSheet mealName={mealName} groupTitle={partTitle(c)} athleteId={actor.id} component={c} grams={swapGrams(c)}
+                <SubstitutePanel inSheet mealName={mealName} groupTitle={partTitle(c)} athleteId={actor.id} component={c} grams={swapGrams(c)} waysFor={(d, name) => comp.waysFor(key, d, name)}
                   onClose={() => setPart(null)}
                   onPick={next => { setChoice(key, { custom: { ...next, optionKey: base.key, part } }); setPart(null); setOpen(null); }} />
               </div>
@@ -644,7 +657,7 @@ export default function MealPage() {
             <div className="stack food-sheet">
               {current.custom && (
                 <div className="ios-group">
-                  <div className="ios-row"><span className="meal-food"><strong>{current.custom.skipped ? skippedLabel(current.custom) : current.custom.name}</strong><small>{current.custom.skipped ? "Tolto dal pasto" : sameFood(current.custom) ? `Nel piano ${swapQty(current.custom)}` : "Tua sostituzione"}</small></span></div>
+                  <div className="ios-row"><span className="meal-food"><strong>{current.custom.skipped ? skippedLabel(current.custom) : current.custom.name}</strong><small>{current.custom.skipped ? "Tolto dal pasto" : sameFood(current.custom) || isCompensation(current.custom) ? `Nel piano ${swapQty(current.custom)}` : "Tua sostituzione"}</small></span></div>
                   {!current.custom.skipped && <div className="ios-row"><AdjustSwap sw={current.custom} onChange={sw => setChoice(group.key, { custom: sw })} /></div>}
                   <button type="button" className="ios-row meal-other" onClick={() => { setChoice(group.key, undefined); setOpen(null); }}>
                     <RotateCcw size={16} strokeWidth={1.75} aria-hidden="true" /><span>Torna a {optionLabel(planOption(group))}</span>
@@ -680,7 +693,7 @@ export default function MealPage() {
                       const sw = customOf(choices[partKey(group.key, i)]);
                       return (
                         <button key={i} type="button" className="ios-row alt-row part-row" onClick={() => setPart(i)}>
-                          <span className="meal-food"><strong>{sw ? (sw.skipped ? skippedLabel(sw) : sw.name) : c.name}</strong>{sw ? <small>{sw.skipped ? "Tolto dal pasto" : sameFood(sw) ? "Nel piano" : `Al posto di ${c.name}`} {formatQty(c)}</small> : null}</span>
+                          <span className="meal-food"><strong>{sw ? (sw.skipped ? skippedLabel(sw) : sw.name) : c.name}</strong>{sw ? <small>{sw.skipped ? "Tolto dal pasto" : sameFood(sw) || isCompensation(sw) ? "Nel piano" : `Al posto di ${c.name}`} {formatQty(c)}</small> : null}</span>
                           <span className="qty num">{sw ? (sw.skipped ? "—" : `${sw.grams} g`) : formatQty(c)}</span>
                           <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="ios-chev" />
                         </button>
@@ -692,7 +705,7 @@ export default function MealPage() {
               {swappable(planOption(group)) && (
                 <>
                   <h3 className="ios-header"><ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" /> Un altro alimento</h3>
-                  <SubstitutePanel inSheet mealName={mealName} groupTitle={groupTitle(group)} athleteId={actor.id} component={planOption(group).components[0]} grams={swapGrams(planOption(group).components[0])}
+                  <SubstitutePanel inSheet mealName={mealName} groupTitle={groupTitle(group)} athleteId={actor.id} component={planOption(group).components[0]} grams={swapGrams(planOption(group).components[0])} waysFor={(d, name) => comp.waysFor(group.key, d, name)}
                     equals={group.options.filter(o => o !== planOption(group) && o.components.length === 1).map(o => o.components[0])}
                     onClose={() => setOpen(null)}
                     onPick={sw => { setChoice(group.key, { custom: { ...sw, optionKey: planOption(group).key } }); setOpen(null); }} />
@@ -815,7 +828,7 @@ function AdjustSwap({ sw, onChange }) {
   const delta = swapKcalDelta(sw);
   const planKcal = portion(sw.replaces.per100, sw.replaces.grams).kcal;
   const even = equalKcalGrams(sw.per100, planKcal);
-  const set = grams => onChange({ ...sw, grams, by: grams === sw.grams || sameFood(sw) ? sw.by : "manual" });
+  const set = grams => onChange({ ...sw, grams, by: grams === sw.grams || sameFood(sw) ? sw.by : sw.by === "ricalibra" ? "quantita" : "manual" });
   return (
     <div className="sub-adjust">
       <div className="stepper" role="group" aria-label={`Grammi di ${sw.name}`}>

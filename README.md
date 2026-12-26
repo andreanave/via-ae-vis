@@ -1,10 +1,10 @@
-# Vis ae Vis (nome provvisorio, prima RF Coaching)
+# PhysioGraph (prima Vis ae Vis e RF Coaching)
 
 App con cui un coach segue i propri atleti: allenamento scritto nell'app, piano alimentare digitalizzato dal PDF del professionista, check-in, chat.
 
 - **Frontend:** React + Vite, PWA, pubblicato su Cloudflare Pages a ogni push su `main`.
 - **Backend:** Supabase (accesso, Postgres con Row Level Security, file privati, tempo reale).
-- **Marchio:** nome, logo e colori in `src/config/brand.js` (più `public/icon.svg`).
+- **Marchio:** nome, logo e icone in `src/config/brand.js` e `public/brand/physiograph/`, regole in [docs/MARCHIO.md](docs/MARCHIO.md).
 
 **Riprendere o spostare il progetto?** Parti da [docs/README.md](docs/README.md): prompt, comandi, configurazione,
 decisioni prese e procedure di migrazione.

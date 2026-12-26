@@ -1,3 +1,5 @@
+import { repsUnit } from "./timedSets.js";
+
 // Esercizi unilaterali (Nave 19/12 sera): in ogni serie l'arto debole guida, il forte pareggia.
 // reps = ripetizioni dell'arto debole, strong = quelle del forte.
 // "match": il forte ha fatto di più → pareggia le ripetizioni del debole.
@@ -14,4 +16,4 @@ export const limbAdvice = (kind, reps) => (kind === "match"
   : kind === "rest" ? "Il forte ha fatto meno del debole: recupera di più tra i due arti." : "");
 
 // Ripetizioni in testo: «9» oppure «9/10» (debole/forte) per gli unilaterali.
-export const repsText = s => (s?.reps_strong != null && s.reps_strong !== s.reps ? `${s.reps ?? "—"}/${s.reps_strong}` : `${s?.reps ?? "—"}`);
+export const repsText = s => (s?.reps_strong != null && s.reps_strong !== s.reps ? `${s.reps ?? "—"}/${s.reps_strong}${s.timed ? "\u00a0s" : ""}` : repsUnit(s));

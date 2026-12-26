@@ -47,7 +47,7 @@ export default function AccessPage() {
     <section className="hf-page">
       <Band back={{ to: "/", label: "Indietro", fromAnywhere: true }} eyebrow="Impostazioni" title="E-mail e password" />
       <div className="hf-cards">
-        {actor.assisting ? <p className="muted">E-mail e password le vede e le cambia solo la persona.</p> : (
+        {actor.remote ? <p className="muted">E-mail e password le vede e le cambia solo la persona.</p> : (
           <form className="hf-card stack" onSubmit={submit} noValidate>
             <p>Entri con <strong>{user.email}</strong></p>
             <input type="email" name="username" autoComplete="username" value={user.email} readOnly hidden />
@@ -71,8 +71,8 @@ export default function AccessPage() {
             <button className="btn lg block" type="submit" disabled={busy || !current || !password || !confirm}>{busy ? "Salvataggio…" : "Cambia password"}</button>
           </form>
         )}
-        {!actor.assisting && <ChangeEmail />}
-        {!actor.assisting && (actor.isMaster || actor.role === "professional") && <MfaCard />}
+        {!actor.remote && <ChangeEmail />}
+        {!actor.remote && (actor.isMaster || actor.role === "professional") && <MfaCard />}
       </div>
     </section>
   );

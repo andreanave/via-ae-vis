@@ -117,7 +117,7 @@ export default function ExportPanel({ inSheet = false, mode = "self", athleteIds
       {full && (
         <p className="muted hint" style={{ margin: "0.5rem 0 0" }}>
           Il .json contiene tutto, da sempre, in un formato che altri programmi sanno leggere (diritto alla portabilità).
-          {isAlone() ? <><Link to="/autonomia">Elimina il mio account</Link></> : "Per cancellare l'account scrivi al tuo coach in chat."}
+          {isAlone() ? <><Link to="/autonomia">Elimina il mio account</Link></> : <><Link to="/privacy">Chiedi la cancellazione dell'account</Link></>}
         </p>
       )}
     </div>

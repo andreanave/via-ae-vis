@@ -209,7 +209,7 @@ export default function AthleteCard() {
       </div>
 
       <PauseBanner link={link} readOnly={readOnly} onChanged={p => setLink(l => ({ ...l, ...p }))} />
-      <SinceVisitCard key={id} athleteId={id} professionalId={actor.id} readOnly={readOnly} onSettings={() => setSheet("preview")} />
+      <SinceVisitCard key={id} athleteId={id} professionalId={actor.id} readOnly={actor.remote} onSettings={() => setSheet("preview")} />
 
       {!link.setup_done_at && (
         <CoachSetup athleteId={id} athleteName={athlete.full_name} athleteNickname={athlete.nickname} link={link} actorId={actor.id} readOnly={readOnly}

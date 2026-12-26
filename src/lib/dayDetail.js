@@ -1,12 +1,13 @@
 // Una giornata di pasti come la legge il coach (Nave 24/12: «troppe righe, troppo incasinato»): prima quanto cambia
 // rispetto al piano e quali pasti, poi il dettaglio pasto per pasto. Si ricava dalle righe del diario di quel giorno.
-import { COMPOSED, EXTRA_PREFIX, OTHER_DAY, sameFood, swapQty } from "./dayPlan.js";
+import { COMPOSED, EXTRA_PREFIX, OTHER_DAY, isAdded, sameFood, swapQty } from "./dayPlan.js";
 import { DAY_KEY, SUMMARY_PREFIX, changesDelta, ownNote, replacedMeal } from "./dayVariations.js";
 import { ESTIMATE_PREFIX } from "./mealVariations.js";
 
 const customOf = v => (v && typeof v === "object" ? v.custom : null);
 const written = note => ownNote(note).split("\n").filter(l => !l.startsWith(ESTIMATE_PREFIX)).join("\n").trim();
 const swapLine = sw => (sw.skipped ? { name: sw.replaces?.name || sw.name, qty: "tolto", was: `Nel piano ${swapQty(sw)}`.trim() }
+  : isAdded(sw) ? { name: sw.name, qty: `${sw.grams} g`, was: "Aggiunto per compensare" }
   : sameFood(sw) || sw.by === "ricalibra" ? { name: sw.name, qty: `${sw.grams} g`, was: `Nel piano ${swapQty(sw)}` }
   : { name: sw.name, qty: `${sw.grams} g`, was: `Al posto di ${[sw.replaces?.name, swapQty(sw)].filter(Boolean).join(" ")}` });
 

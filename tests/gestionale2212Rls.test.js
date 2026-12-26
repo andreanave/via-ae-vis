@@ -62,7 +62,7 @@ describe("gestionale del master", () => {
     expect(await one("master", `select master_invite('athlete', 'second@test.local', 'Secondo', '${ids.coach}', array['nutrition','checkin'])`)).toBe(token);
     expect(await admin("select 1 from invites where email = 'second@test.local'")).toHaveLength(1);
     expect(await rows("coach", `select email from invites where token = '${token}'`)).toHaveLength(1);
-    await rows("second", `select accept_invite('${token}')`);
+    await rows("second", `select accept_invite('${token}', true, true, 'v1')`);
     expect((await admin(`select professional_id, studio_id, modules from care_links where athlete_id = '${ids.second}'`))[0])
       .toEqual({ professional_id: ids.coach, studio_id: studio, modules: ["nutrition", "checkin"] });
     await expect(rows("master", `select master_invite('athlete', 'second@test.local', '', '${ids.coach}')`)).rejects.toThrow(/already_linked/);
@@ -76,7 +76,7 @@ describe("gestionale del master", () => {
     ids.newcoach = id;
     await admin(`insert into auth.users (id, email) values ('${id}', 'newcoach@test.local')`);
     const token = await one("master", `select master_invite('professional', 'newcoach@test.local', 'Nuovo', null, null, '${studio}', true)`);
-    await rows("newcoach", `select accept_invite('${token}')`);
+    await rows("newcoach", `select accept_invite('${token}', true, true, 'v1')`);
     expect(await admin(`select role from studio_members where profile_id = '${id}'`)).toEqual([{ role: "member" }]);
     expect(await admin(`select role from profiles where id = '${id}'`)).toEqual([{ role: "professional" }]);
     // Con l'invito nasce anche l'atleta di prova: lo vede solo lui, ha qualche settimana di dati e si può togliere.

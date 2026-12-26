@@ -34,6 +34,9 @@ export function useMasterData() {
       gyms: supabase.from("gyms").select("id, owner_id, name, city"),
       intakes: supabase.from("athlete_intakes").select("athlete_id, professional_id, status, sent_at, submitted_at"),
       solos: supabase.from("solo_athletes").select("athlete_id").eq("active", true),
+      deletions: supabase.from("deletion_requests").select("athlete_id, created_at").is("closed_at", null),
+      consents: supabase.from("privacy_consents").select("athlete_id, studio_id, professional_id, version, health_at").is("revoked_at", null),
+      controllers: supabase.from("privacy_controllers").select("studio_id, name, address, email"),
       programs: supabase.from("programs").select("*").eq("status", "active"),
       plans: supabase.from("nutrition_plans").select("id, athlete_id, status, valid_from, activated_at").eq("status", "active"),
       exercises: supabase.from("exercises").select("*"),
@@ -66,6 +69,7 @@ export function useMasterData() {
       connections: Object.fromEntries(list("connections").map(c => [c.user_id, c])),
       system: res.system.error ? null : res.system.data, usage: res.usage.error ? null : res.usage.data,
       checks: res.checks.error ? null : res.checks.data || [],
+      deletions: list("deletions"), consents: list("consents"), controllers: res.controllers.error ? null : list("controllers"),
       groups: list("groups"), workouts: list("workouts"), weeklies: list("weeklies"), messages: list("messages"), fees: list("fees"),
       x: { gyms: list("gyms"), intakes: list("intakes"), programs: list("programs"), plans: list("plans"), exercises: list("exercises"),
         recipes: list("recipes"), posts: list("posts"), gymMarks: list("gymMarks"), groups: list("coachGroups"), groupMembers: list("groupMembers"),
@@ -102,6 +106,7 @@ export const deleteStudio = id => supabase.from("studios").delete().eq("id", id)
 // Restituisce il codice del link: se c'era già un invito aperto uguale è lo stesso, rinnovato.
 // Atleta senza coach né studio: non ci sono moduli né coach da scegliere.
 export const createSoloInvite = ({ email, name }) => supabase.rpc("master_invite_solo", { p_email: email, p_name: name }).then(must);
+export const createSoloLink = ({ name }) => supabase.rpc("master_solo_link", { p_name: name }).then(must);
 export const setSoloOpen = open => supabase.from("solo_config").update({ open, updated_at: new Date().toISOString() }).eq("id", true).select("open").single().then(must);
 export const createInvite = ({ kind, email, name, coach = null, modules = ["training", "checkin"], studio = null, demo = false, owner = false }) =>
   supabase.rpc("master_invite", { p_kind: kind, p_email: email, p_name: name, p_coach: coach, p_modules: modules, p_studio: studio, p_demo: demo, p_owner: owner }).then(must);
@@ -115,6 +120,13 @@ export const createClaim = (target, email) => supabase.rpc("master_claim_link", 
 export const resetMfa = target => supabase.rpc("master_reset_mfa", { target }).then(must);
 // Controlli e correzioni.
 export const fixCheck = (kind, id) => supabase.rpc("master_fix", { p_kind: kind, p_id: id }).then(must);
+// Cancellazione chiesta dall'atleta: prima i file, che si tolgono solo dall'archivio, poi l'account con tutti i dati.
+export async function deleteAccount(target, confirmation) {
+  const files = must(await supabase.rpc("master_deletion_files", { target })) || [];
+  const byBucket = files.reduce((m, f) => m.set(f.bucket, [...(m.get(f.bucket) || []), f.name]), new Map());
+  for (const [bucket, names] of byBucket) for (let i = 0; i < names.length; i += 100) must(await supabase.storage.from(bucket).remove(names.slice(i, i + 100)));
+  must(await supabase.rpc("master_delete_account", { target, confirmation }));
+}
 export const loadPerson = target => supabase.rpc("master_person", { target }).then(must);
 export const closeAccess = (kind, id) => supabase.rpc("master_close_access", { p_kind: kind, p_id: id }).then(must);
 export const loadRecords = target => supabase.rpc("master_records", { target }).then(must);

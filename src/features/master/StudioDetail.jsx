@@ -10,6 +10,7 @@ import Menu from "../../ui/Menu.jsx";
 import { Confirm, Facts, Notice, nameMap, useAction } from "./parts.jsx";
 import ColorChoice from "../../ui/studio/ColorChoice.jsx";
 import LogoFields from "../../ui/studio/LogoFields.jsx";
+import ControllerForm from "../privacy/ControllerForm.jsx";
 import PracticeBlock from "./PracticeBlock.jsx";
 import { deleteStudio, setCoachStudio, suspendStudio } from "./masterApi.js";
 
@@ -155,6 +156,10 @@ export default function StudioDetail({ studio, data, onChanged, onOpen, onAssist
         ]} />
         <p className="muted gx-tight">Chi entra lo decide il coach, atleta per atleta.</p>
         {owner && <button type="button" className="btn ghost sm gx-start" onClick={() => onAssist(owner, "/community")}><Eye size={16} strokeWidth={1.5} aria-hidden="true" />Leggi la bacheca come {owner.full_name || "il titolare"}</button>}
+      </details>
+      <details className="gx-more">
+        <summary>Titolare dei dati</summary>
+        <ControllerForm studioId={studio.id} onSaved={onChanged} />
       </details>
       <PracticeBlock studioId={studio.id} />
 

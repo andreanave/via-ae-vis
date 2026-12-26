@@ -12,7 +12,7 @@ export async function loadYear(athleteId, year) {
     supabase.from("athlete_intakes").select("answers").eq("athlete_id", athleteId).eq("status", "done").order("submitted_at", { ascending: false }).limit(1).then(r => r.data?.[0] || null),
   ]);
   const ids = workouts.filter(w => w.status === "done").map(w => w.id);
-  const sets = ids.length ? await fetchIn("set_logs", "id, workout_id, exercise_name, load, reps, done_at, kind", "workout_id", ids, q => q.order("id")) : [];
+  const sets = ids.length ? await fetchIn("set_logs", "id, workout_id, exercise_name, load, reps, timed, done_at, kind", "workout_id", ids, q => q.order("id")) : [];
   return { year, workouts, sets, entries, meals, goal: String(intake?.answers?.goal || "") };
 }
 

@@ -87,7 +87,7 @@ export default function AiPanel({ data }) {
         {cloudflare && <div className="ai-meter" role="meter" aria-label="Quota gratuita usata oggi" aria-valuemin={0} aria-valuemax={FREE_NEURONS} aria-valuenow={free.used}>
           <span style={{ width: `${Math.min(100, (free.used / FREE_NEURONS) * 100)}%` }} />
         </div>}
-        {used && <p className="muted hint" style={{ margin: 0 }}>Fornitore in uso: {used.replace(":", " · ")}</p>}
+        {used && <p className="muted hint" style={{ margin: 0 }}>Modelli usati: {days.find(d => d.provider).providers.map(p => p.split("/").pop()).join(", ")}</p>}
         {cloudflare && <p className="muted hint" style={{ margin: 0 }}>
           Stima dai token: Cloudflare azzera la quota gratuita all'1:00 di notte.
           {over > 0 ? ` Oggi oltre la quota: circa ${((over / 1000) * USD_PER_1000_NEURONS).toFixed(3)} $ se il piano fosse a pagamento.` : " Sul piano gratuito, oltre la quota le letture si fermano e l'app propone di scrivere a mano."}

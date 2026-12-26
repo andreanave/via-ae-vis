@@ -2,6 +2,7 @@
 // di sedute, serie, schede, check-in e piani per coach e atleta. Tutto si legge con le stesse regole
 // di accesso dell'app (RLS): ognuno esporta solo quello che può già vedere, nel suo telefono o PC,
 // senza passare da servizi esterni.
+import { setVolume } from "./timedSets.js";
 import { supabase } from "./supabase.js";
 import { fetchAll, fetchIn } from "./fetchPages.js";
 import { BRISTOL_NONE, FIELD_BY_KEY, MOMENT_LABELS, bristolList, formatClock, normalizeConfig, registerCustom } from "./checkinFields.js";
@@ -77,7 +78,7 @@ export async function loadExportData({ athleteIds, sections, from = null, to = n
       raw.workouts = await fetchIn("workout_logs", "id, athlete_id, session_name, performed_on, status, notes, started_at, finished_at, program_id, exercise_notes",
         "athlete_id", ids, q => within(q, "performed_on", range).order("performed_on"));
       if (want.has("serie") && raw.workouts.length) {
-        raw.sets = await fetchIn("set_logs", "id, workout_id, session_exercise_id, exercise_name, set_index, load, reps, note, done_at, extra, kind, resistance",
+        raw.sets = await fetchIn("set_logs", "id, workout_id, session_exercise_id, exercise_name, set_index, load, reps, timed, note, done_at, extra, kind, resistance",
           "workout_id", raw.workouts.map(w => w.id), q => q.order("done_at", { nullsFirst: false }));
       }
     })());
@@ -211,7 +212,7 @@ export function weeklyValue(row, key) {
 }
 
 // Volume di una seduta: kg × ripetizioni delle serie di lavoro.
-const volumeOf = sets => round1(sets.filter(s => s.kind !== "warmup").reduce((sum, s) => sum + (num(s.load) || 0) * (num(s.reps) || 0), 0));
+const volumeOf = sets => round1(sets.filter(s => s.kind !== "warmup").reduce((sum, s) => sum + setVolume(s), 0));
 
 // opts.multi: più atleti nello stesso file → prima colonna «Atleta».
 export function buildSheets(raw, { sections, multi = false, names = {} } = {}) {
@@ -271,10 +272,10 @@ export function buildSheets(raw, { sections, multi = false, names = {} } = {}) {
       .map(({ s, w }) => {
         const load = num(s.load), reps = num(s.reps);
         return [...a(w.athlete_id), w.performed_on, w.session_name, s.exercise_name, s.set_index + 1, s.kind === "warmup" ? "Riscaldamento" : s.extra ? "Extra" : "Lavoro",
-          load, reps, s.resistance || "", s.kind === "warmup" || load === null || reps === null ? null : round1(load * reps), s.done_at, s.note || ""];
+          load, s.timed ? null : reps, s.timed ? reps : null, s.resistance || "", s.timed || s.kind === "warmup" || load === null || reps === null ? null : round1(load * reps), s.done_at, s.note || ""];
       });
     sheets.push({ name: "Serie", columns: [...A, { header: "Data", type: "date" }, { header: "Seduta" }, { header: "Esercizio" }, { header: "Serie", type: "number", width: 7 },
-      { header: "Tipo" }, { header: "Carico (kg)", type: "decimal" }, { header: "Ripetizioni", type: "number" }, { header: "Elastico" },
+      { header: "Tipo" }, { header: "Carico (kg)", type: "decimal" }, { header: "Ripetizioni", type: "number" }, { header: "Secondi", type: "number" }, { header: "Elastico" },
       { header: "Volume (kg)", type: "decimal" }, { header: "Fatta alle", type: "datetime" }, { header: "Nota", type: "long", width: 40 }], rows });
   }
 

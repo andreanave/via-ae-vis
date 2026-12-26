@@ -148,7 +148,7 @@ export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled
   const settled = useRef(onSettled);
   settled.current = onSettled;
   useEffect(() => {
-    if (actor.assisting || !actor.id) { settled.current?.(); return undefined; }
+    if (actor.remote || !actor.id) { settled.current?.(); return undefined; }
     let active = true;
     (async () => {
       const [guides, push] = await Promise.all([loadGuides(actor.id), pushState()]);
@@ -161,7 +161,7 @@ export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled
       if (g) setGuide(g); else settled.current?.();
     })().catch(() => active && settled.current?.());
     return () => { active = false; };
-  }, [actor.id, actor.assisting, actor.isMaster, isCoach, moved]);
+  }, [actor.id, actor.remote, actor.isMaster, isCoach, moved]);
 
   // Si apre alla prima schermata principale, una volta sola.
   const shown = useRef(false);
@@ -201,7 +201,7 @@ export default function WelcomeGuide({ actor, athlete, modules, ready, onSettled
   const key = guide.steps[step];
   const last = step === guide.steps.length - 1;
   const short = ["novita", "dispositivo", "trasloco"].includes(guide.kind);
-  const title = key === "benvenuto" && isAlone() ? "Benvenuto" : key === "benvenuto" ? `Benvenuto in ${brand?.brand_name || brand?.name || BRAND.name}` : TITLES[key];
+  const title = key === "benvenuto" ? `Benvenuto in ${brand?.brand_name || brand?.name || BRAND.name}` : TITLES[key];
   return (
     <Sheet open onClose={close} title={title}>
       <div className="guide">

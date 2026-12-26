@@ -4,6 +4,7 @@ import { ArrowRight, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { useActor } from "../../lib/assist.jsx";
 import { formatDay, todayIso } from "../../lib/format.js";
+import { setVolume } from "../../lib/timedSets.js";
 import { moveWorkout } from "../../lib/lateWorkout.js";
 import { parseNumber } from "../checkin/FieldInput.jsx";
 import { useTrainingData } from "./useTrainingData.js";
@@ -125,7 +126,7 @@ export default function WorkoutLog() {
 
   const mins = durationMin(w);
   const work = groups.flatMap(g => g.sets).filter(s => s.done_at && s.kind !== "warmup");
-  const volume = work.reduce((n, s) => n + (Number(s.load) || 0) * (Number(s.reps) || 0), 0);
+  const volume = work.reduce((n, s) => n + setVolume(s), 0);
   const status = data.offline ? "Offline, salvato sul telefono" : saving || data.pending ? "Salvataggio…" : "Salvato";
 
   return (
@@ -181,10 +182,10 @@ export default function WorkoutLog() {
                         onChange={e => { const v = parseNumber(e.target.value); writeSet(s, { loadText: e.target.value, load: v === "" || Number.isNaN(v) ? null : v }); }} />
                       <span className="wlog-x" aria-hidden="true">kg ×</span>
                       </>)}
-                      <input className="wlog-in num" inputMode="numeric" readOnly={readOnly} aria-label={`${label}, ripetizioni`}
+                      <input className="wlog-in num" inputMode="numeric" readOnly={readOnly} aria-label={`${label}, ${s.timed ? "secondi" : "ripetizioni"}`}
                         value={s.reps ?? ""} placeholder="–" onFocus={e => e.target.select()}
                         onChange={e => { const v = e.target.value.replace(/[^\d]/g, ""); writeSet(s, { reps: v === "" ? null : Number(v) }); }} />
-                      <span className="wlog-tag muted">{!s.done_at ? "non fatta" : s.extra && !isWarm ? "aggiunta" : ""}</span>
+                      <span className={`wlog-tag muted${s.timed ? " timed" : ""}`}>{s.timed && <span className="wlog-unit" aria-hidden="true">s</span>}{!s.done_at ? "non fatta" : s.extra && !isWarm ? "aggiunta" : ""}</span>
                     </li>
                   );
                 })}

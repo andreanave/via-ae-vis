@@ -38,7 +38,7 @@ export default function useChat(linkId, actor) {
   const typingOff = useRef(null);
   const lastTyping = useRef(0);
   const urls = useRef([]);
-  const readOnly = actor.assisting;
+  const readOnly = actor.remote;
   const setOldest = iso => { oldest.current = iso; setSince(iso); };
 
   const table = useCallback(() => supabase.from("messages").select("*").eq("care_link_id", linkId), [linkId]);

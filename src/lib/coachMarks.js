@@ -1,7 +1,7 @@
 // Segni del coach sugli storici di allenamento (Nave 19/12): un colore della sua legenda e una nota,
 // su una serie, un esercizio di una seduta o una seduta intera. Tabella coach_marks (RLS: solo il coach
 // dell'allenamento; l'atleta vede quelli che il coach sceglie di condividere).
-import { supabase } from "./supabase.js";
+import { actingFor, supabase } from "./supabase.js";
 
 // Legenda di partenza: quella del foglio di Rep Count di Nave. Il coach può cambiare nomi e colori e aggiungerne.
 export const MARK_LEGEND = [
@@ -33,7 +33,7 @@ export async function saveMark(athleteId, target, { color = "", note = "", share
     return null;
   }
   const { data: { session } } = await supabase.auth.getSession();
-  const row = { coach_id: session?.user?.id, athlete_id: athleteId, target, color, note: note.trim(), shared, updated_at: new Date().toISOString() };
+  const row = { coach_id: actingFor() || session?.user?.id, athlete_id: athleteId, target, color, note: note.trim(), shared, updated_at: new Date().toISOString() };
   const { data, error } = await supabase.from("coach_marks").upsert(row, { onConflict: "coach_id,target" }).select("*").single();
   if (error) throw error;
   return data;

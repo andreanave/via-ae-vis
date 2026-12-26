@@ -29,7 +29,7 @@ export default function CoachConsole() {
   const links = (athletes || []).map(a => ({ linkId: a.linkId, id: a.id, full_name: a.full_name, nickname: a.nickname }))
     .sort((a, b) => (a.full_name || "").localeCompare(b.full_name || "", "it"));
 
-  const setup = <SetupCard userId={actor.id} enabled={!actor.assisting} />;
+  const setup = <SetupCard userId={actor.id} enabled={!actor.remote} />;
   const empty = athletes?.length === 0 && !error;
   return (
     <section className="coach-home">

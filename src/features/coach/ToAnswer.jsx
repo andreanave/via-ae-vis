@@ -5,6 +5,7 @@ import { useActor } from "../../lib/assist.jsx";
 import { supabase } from "../../lib/supabase.js";
 import { addDays } from "../../lib/checkinMath.js";
 import { formatDay, todayIso } from "../../lib/format.js";
+import { repsUnit } from "../../lib/timedSets.js";
 import { useDraft } from "../../lib/useDraft.js";
 import { DAY_KEY } from "../../lib/dayVariations.js";
 import { shortNote } from "../../lib/dayDetail.js";
@@ -12,7 +13,7 @@ import DayDetailSheet from "../nutrition/DayDetailSheet.jsx";
 import { SavedRepliesButton, mergeReply, useCallName } from "../messages/SavedReplies.jsx";
 
 const DAYS = 14;
-const extraText = s => `Aggiunta in seduta: ${s.resistance ? s.resistance : s.load != null ? `${String(s.load).replace(".", ",")} kg` : "— kg"} × ${s.reps ?? "—"}${s.done_at ? "" : ", non completata"}`;
+const extraText = s => `Aggiunta in seduta: ${s.resistance ? s.resistance : s.load != null ? `${String(s.load).replace(".", ",")} kg` : "— kg"} × ${repsUnit(s)}${s.done_at ? "" : ", non completata"}`;
 
 // Note dell'atleta degli ultimi 14 giorni (pasti, serie, sedute) che il professionista non ha ancora segnato come viste.
 export async function loadToAnswer(athleteId, professionalId) {
@@ -26,7 +27,7 @@ export async function loadToAnswer(athleteId, professionalId) {
   ]);
   const byWorkout = new Map(workouts.map(w => [w.id, w]));
   const sets = workouts.length
-    ? (await supabase.from("set_logs").select("id, workout_id, exercise_name, set_index, note, extra, kind, load, reps, done_at").in("workout_id", workouts.map(w => w.id)).or('note.neq."",extra.is.true')).data || []
+    ? (await supabase.from("set_logs").select("id, workout_id, exercise_name, set_index, note, extra, kind, load, reps, timed, done_at").in("workout_id", workouts.map(w => w.id)).or('note.neq."",extra.is.true')).data || []
     : [];
   const seen = new Set(reviews.map(r => `${r.source}:${r.source_id}`));
   // Giornata variata: una nota sola, quella del giorno. Le stime dei singoli pasti sono già nel suo dettaglio (Nave 24/12).

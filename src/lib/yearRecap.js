@@ -2,7 +2,8 @@
 // orario preferito, e anche dieta, diario e peso. Qui solo i conti e i testi delle pagine, senza React né disegno.
 // Una pagina esce solo se ha qualcosa da premiare: chi non ha un dato, o un dato che non va bene, non la vede.
 import { addDays } from "./checkinMath.js";
-import { setVolume, weeksInARow } from "./monthReport.js";
+import { weeksInARow } from "./monthReport.js";
+import { setVolume } from "./timedSets.js";
 import { isExtraKey, offPlanOf } from "./offPlan.js";
 
 const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -68,7 +69,7 @@ export function yearRecap({ year, workouts = [], sets = [], entries = [], meals 
     x.sets++; x.ids.add(s.workout_id);
     const load = Number(s.load) || 0, reps = Number(s.reps) || 0;
     if (!load) continue;
-    if (!x.best || load > x.best.load || (load === x.best.load && reps > x.best.reps)) x.best = { load, reps };
+    if (!x.best || load > x.best.load || (load === x.best.load && reps > x.best.reps)) x.best = { load, reps, ...(s.timed && { timed: true }) };
     if (!x.first || day < x.first.day || (day === x.first.day && load > x.first.load)) x.first = { day, load };
   }
   const exercises = [...byName.values()].map(x => ({ name: x.name, sets: x.sets, workouts: x.ids.size, best: x.best,
@@ -157,7 +158,7 @@ export function recapPages(r, { name = "" } = {}) {
       list: most.map(x => ({ label: x.name, value: fmtInt(x.sets), sub: `serie, in ${plural(x.workouts, "seduta", "sedute")}`, share: x.sets / Math.max(...most.map(y => y.sets)) })) });
     const lifts = r.exercises.filter(x => x.best).sort((a, b) => b.best.load - a.best.load).slice(0, 5);
     if (lifts.length) add({ id: "alzate", kicker: "Le tue migliori alzate",
-      list: lifts.map(x => ({ label: x.name, value: `${fmtKg(x.best.load)} kg`, sub: [x.best.reps ? `per ${plural(x.best.reps, "ripetizione", "ripetizioni")}` : "", x.gain > 0 ? `${fmtKg(x.gain)} kg in più dell'inizio` : ""].filter(Boolean).join(", ") })) });
+      list: lifts.map(x => ({ label: x.name, value: `${fmtKg(x.best.load)} kg`, sub: [x.best.reps ? `per ${x.best.timed ? plural(x.best.reps, "secondo", "secondi") : plural(x.best.reps, "ripetizione", "ripetizioni")}` : "", x.gain > 0 ? `${fmtKg(x.gain)} kg in più dell'inizio` : ""].filter(Boolean).join(", ") })) });
     const timed = r.hours.reduce((a, b) => a + b, 0);
     if (timed >= 5) {
       const band = BANDS.map(([a, b, label]) => [label, r.hours.slice(a, b).reduce((x, y) => x + y, 0)]).sort((a, b) => b[1] - a[1])[0];

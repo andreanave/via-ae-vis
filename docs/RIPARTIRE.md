@@ -16,7 +16,7 @@ basta `npm install`. I segreti di produzione non servono a Claude e non vanno me
 ## 2. Istruzioni del progetto (da incollare nelle impostazioni del progetto Claude)
 
 ```text
-Progetto Vis ae Vis: app italiana (PWA) con cui un coach segue i propri atleti.
+Progetto PhysioGraph (repository via-ae-vis): app italiana (PWA) con cui un coach segue i propri atleti.
 Rispondi sempre in italiano, con frasi semplici. Il codice sta nella repository via-ae-vis.
 Prima di lavorare leggi CLAUDE.md e docs/README.md. CLAUDE.md vince su tutto il resto della repository.
 Il proprietario prova e decide; Claude scrive codice, dati di prova, migrazioni e test, e verifica da sé il risultato.
@@ -30,7 +30,7 @@ Non cancellare mai dati storici degli atleti.
 ## 3. Primo messaggio per una sessione nuova
 
 ```text
-Riprendi lo sviluppo di Vis ae Vis. Non hai la memoria delle sessioni precedenti.
+Riprendi lo sviluppo di PhysioGraph. Non hai la memoria delle sessioni precedenti.
 1. Leggi CLAUDE.md, poi docs/README.md e tutti i documenti che elenca.
 2. Leggi il pacchetto riservato guida-migrazione nei file del progetto, partendo da LEGGIMI.md.
 3. Guarda le ultime 20 pull request unite e quelle aperte: le descrizioni spiegano cosa è cambiato e perché.
@@ -79,7 +79,7 @@ Fai una prova su un ambiente vuoto. Fermati e chiedi l'OK prima di ogni passo ch
 **Revisione esterna (ChatGPT o Codex)**
 
 ```text
-Sei consulente indipendente su Vis ae Vis: lettura e proposte, nessuna modifica al codice.
+Sei consulente indipendente su PhysioGraph: lettura e proposte, nessuna modifica al codice.
 Leggi sul ramo ai/review AGENTS.md e ai-collaboration/ (README, AGGIORNAMENTI, SECURITY, PROJECT_STATUS).
 Controlla sicurezza, coerenza, usabilità e accessibilità di quanto cambiato dall'ultimo aggiornamento.
 Per ogni proposta: problema, prova (file e riga o passaggi), effetto per atleta o coach, soluzione, come verificarla.

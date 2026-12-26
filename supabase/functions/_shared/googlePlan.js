@@ -1,4 +1,4 @@
-// Confronto fra gli appuntamenti dell'app e il calendario "Via ae Vis" su Google: decide cosa scrivere su Google
+// Confronto fra gli appuntamenti dell'app e il calendario "PhysioGraph" su Google: decide cosa scrivere su Google
 // e cosa riportare nell'agenda. JavaScript semplice: lo usa l'edge function "google" (Deno) e lo provano i test.
 //
 // Regole (revisione del 6/12):

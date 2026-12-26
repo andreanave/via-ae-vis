@@ -1,4 +1,4 @@
-import { Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog, KeyRound, PartyPopper, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ShieldCheck, Apple, Bell, Download, BookOpen, ChartLine, ClipboardList, Clock, CookingPot, Dumbbell, History, House, Link2, ListOrdered, MessageCircle, UsersRound, UtensilsCrossed, CalendarRange, CalendarCog, KeyRound, PartyPopper, SlidersHorizontal, Sparkles } from "lucide-react";
 import DashboardIcon from "../ui/icons/DashboardIcon.jsx";
 import { isAlone, isSolo, ownsModule } from "../lib/soloState.js";
 
@@ -51,6 +51,7 @@ export const SETTINGS_PAGES = [
   { to: "/ia", group: "account", label: "Intelligenza artificiale", hint: "Scegli se il coach può farsi riassumere la settimana", icon: Sparkles },
   { to: "/report/domande", group: "giornata", label: "Domande del report", hint: "Cosa segnare ogni giorno e a fine settimana", icon: ListOrdered, owns: "checkin" },
   { to: "/autonomia", group: "account", label: "Chi mi segue e i miei dati", hint: "Coach, permessi ed eliminazione dell'account", icon: UsersRound, solo: true },
+  { to: "/privacy", group: "account", label: "Privacy", hint: "Chi tratta i tuoi dati, consenso e cancellazione", icon: ShieldCheck, athleteOnly: true, notSolo: true },
   { to: "/configura", group: "studio", label: "Configura lo studio", hint: "Aspetto, regole e questionario, passo per passo", icon: SlidersHorizontal, coachOnly: true },
 ];
 
@@ -64,7 +65,7 @@ export const SETTINGS_GROUPS = [
 export function settingsGroups({ athlete = true, training = false, master = false, solo = isSolo(), alone = isAlone(), owns = ownsModule } = {}) {
   const known = new Set(SETTINGS_GROUPS.map(g => g.id));
   const pages = SETTINGS_PAGES.filter(pg => (athlete ? !pg.coachOnly : !pg.athleteOnly && (!pg.coachOnly || !master)) && (pg.module !== "training" || training)
-    && (!pg.solo || (athlete && solo)) && (!pg.owns || (athlete && owns(pg.owns))) && !(alone && pg.to === "/ia"));
+    && (!pg.solo || (athlete && solo)) && !(pg.notSolo && solo) && (!pg.owns || (athlete && owns(pg.owns))) && !(alone && pg.to === "/ia"));
   return SETTINGS_GROUPS
     .map(g => ({ ...g, pages: pages.filter(pg => (known.has(pg.group) ? pg.group : "account") === g.id) }))
     .filter(g => g.pages.length);
