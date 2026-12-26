@@ -205,7 +205,7 @@ function MyGroupsCard({ athleteId }) {
 }
 
 const GOOGLE_RESULT = {
-  ok: ["success", "Google Calendar collegato: tra pochi secondi trovi il calendario «Via ae Vis» con i tuoi appuntamenti."],
+  ok: ["success", "Google Calendar collegato: tra pochi secondi trovi il calendario «PhysioGraph» con i tuoi appuntamenti."],
   annullato: ["", "Collegamento a Google annullato."],
   scaduto: ["error", "Il collegamento è scaduto: riprova."],
   errore: ["error", "Google non ha completato il collegamento. Riprova tra poco."],
@@ -239,7 +239,7 @@ function GoogleCard({ isPro }) {
         <span className={`conn-state${acc ? " on" : ""}`}>{acc === undefined ? "…" : acc ? "Collegato" : "Non collegato"}</span>
       </div>
       <p className="muted">
-        {isPro ? "Gli appuntamenti dell'agenda" : "Gli appuntamenti con il coach"} finiscono in un calendario «Via ae Vis» del tuo Google pochi secondi dopo ogni modifica.
+        {isPro ? "Gli appuntamenti dell'agenda" : "Gli appuntamenti con il coach"} finiscono in un calendario a parte del tuo Google pochi secondi dopo ogni modifica.
         Solo orario e titolo{isPro ? ", senza nomi degli atleti né note" : ""}. L'app tocca solo quel calendario; le modifiche si fanno qui.
       </p>
       {text && <div className={`notice${tone ? ` ${tone}` : ""}`} role="status">{text}</div>}
@@ -257,7 +257,7 @@ function GoogleCard({ isPro }) {
             onClick={async () => { setBusy(true); try { await startGoogle(); } catch { setResult("errore"); setBusy(false); } }}>Collega Google Calendar</button>
         )}
       </div>
-      {acc && <p className="muted small">Scollegando, il calendario «Via ae Vis» resta su Google ma non si aggiorna più: puoi cancellarlo da Google Calendar. Il permesso si toglie anche da myaccount.google.com, Sicurezza, App di terze parti.</p>}
+      {acc && <p className="muted small">Scollegando, il calendario resta su Google ma non si aggiorna più: puoi cancellarlo da Google Calendar. Il permesso si toglie anche da myaccount.google.com, Sicurezza, App di terze parti.</p>}
       {!acc && <p className="muted small">Google ti dirà che l'app non è verificata: tocca «Avanzate» e poi «Continua».</p>}
     </section>
   );

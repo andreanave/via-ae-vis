@@ -31,7 +31,9 @@
 - Il coach non vede il riscaldamento nelle statistiche.
 - Stile: palette invariata, aspetto da app Apple, niente effetto «fatto con l'IA», testi che non vanno a capo a caso,
   pulsante principale fermo in basso, sezioni dei menu chiuse all'apertura.
-- «Vis Æ Vis» oggi è sia il marchio di uno studio sia il nome provvisorio della piattaforma. Ogni studio ha marchio proprio.
+- L'app di base si chiama **PhysioGraph** (Nave 26/12), «I dati al coach, la strada all'atleta.», logo «Due linee, un punto» nero e grigio
+  con punto rosso: `docs/MARCHIO.md`. «Vis Æ Vis» è solo il marchio di uno studio: ogni studio tiene il proprio. Niente dominio dedicato
+  finché non diventa un'app da store: resta un progetto sotto NaveLab. I colori delle schermate non sono cambiati.
 - Il colore di uno studio si sceglie fra dieci tinte provate (`src/config/studioColors.js`), non liberamente: la stessa lista
   è nel database (`studio_accent_ok`). Mancano rosso e arancio perché si confondono con errori e avvisi. Il verde di Vis Æ Vis non cambia.
 
@@ -157,7 +159,7 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 - La scheda di un coach che non segue più si usa ma non si modifica: se ne fa una copia.
 - Gli atleti già seguiti non vedono niente di nuovo finché `solo_config.open` è spento (interruttore in Gestione › Inviti).
 - L'IA parte spenta per ogni autonomo; se il master la accende valgono i limiti di `solo_config` (5 pasti, 10 domande, 3 schede al giorno, 100 in tutto).
-- Marchio neutro provvisorio «Il mio percorso» (`NEUTRAL_BRAND`): il nome vero lo sceglie Nave. Nome e icona dell'app installata restano quelli di `BRAND`.
+- L'autonomo vede PhysioGraph (`NEUTRAL_BRAND`), da qualunque indirizzo entri.
 - «Elimina il mio account» c'è solo per chi è senza coach: prima i file, poi account e dati, senza ritorno.
 
 ## Privacy e inviti (Nave 26/12)

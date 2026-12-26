@@ -1,5 +1,9 @@
 // Notifiche dell'app nel service worker: quelle mostrate dall'app (recupero) e quelle push dal server (function "avvisi").
 
+// Icona delle notifiche: Vis Æ Vis tiene la sua dal suo indirizzo (e dal vecchio github.io), gli altri hanno PhysioGraph.
+// Stessa regola di brandFor() in src/config/brand.js, che qui non si può importare.
+const NOTIFY_DIR = /^visaevis\.|\.github\.io$/.test(self.location.hostname) ? "brand" : "brand/physiograph";
+
 // Tocco su una notifica: riporta in primo piano l'app sulla pagina giusta.
 // Con l'app già aperta la pagina si cambia due volte, apposta: il messaggio all'app (non ricarica niente) e client.navigate,
 // perché su iPhone l'una o l'altra strada può non arrivare quando l'app era sospesa. La seconda non fa niente se si è già lì.
@@ -37,9 +41,9 @@ self.addEventListener("push", event => {
     tag: msg.tag || undefined,
     renotify: Boolean(msg.tag),
     lang: "it",
-    icon: "brand/icona-192.png",
+    icon: `${NOTIFY_DIR}/icona-192.png`,
     // Android: sagoma bianca nella barra di stato (un'immagine piena diventerebbe un quadrato grigio).
-    badge: "brand/notifica-96.png",
+    badge: `${NOTIFY_DIR}/notifica-96.png`,
     vibrate: msg.tag === "rest" ? [300, 120, 300] : [120, 60, 120],
     timestamp: Date.now(),
     data: { url: msg.url || "" },

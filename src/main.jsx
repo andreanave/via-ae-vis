@@ -75,8 +75,7 @@ import "./styles/variazioni-2412.css";
 import "./styles/ripetizioni-2412.css";
 import "./styles/dieta-2512.css";
 import ErrorBoundary, { reloadOnceForChunk } from "./app/ErrorBoundary.jsx";
-import { BRAND } from "./config/brand.js";
-import { isPlatformHost } from "./lib/address.js";
+import { BRAND, PLATFORM } from "./config/brand.js";
 import { registerSW } from "virtual:pwa-register";
 import { openEmailLink } from "./lib/emailLink.js";
 import { sharedImport } from "./lib/recipeImport.js";
@@ -90,8 +89,14 @@ import { applyWinter } from "./lib/winter.js";
 import { reloadWhenFree } from "./lib/appUpdate.js";
 
 document.title = BRAND.name;
-// Le icone di index.html sono quelle di Vis Æ Vis: sull'indirizzo della piattaforma non vanno mostrate.
-if (isPlatformHost(window.location.hostname)) document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(l => l.remove());
+// index.html è uno solo e porta PhysioGraph: dall'indirizzo di Vis Æ Vis si installa l'app con il suo nome e la sua icona.
+if (BRAND !== PLATFORM) {
+  const { icons } = BRAND;
+  for (const [sel, attr, value] of [
+    ['link[rel="icon"]', "href", icons.favicon], ['link[rel="icon"]', "type", "image/png"], ['link[rel="apple-touch-icon"]', "href", icons.touch],
+    ['link[rel="manifest"]', "href", BRAND.manifest], ['meta[name="apple-mobile-web-app-title"]', "content", BRAND.shortName],
+  ]) document.querySelector(sel)?.setAttribute(attr, value);
+}
 
 // Un link d'invito arriva come ?invito=TOKEN: lo porto alla pagina dell'invito.
 // Il resto della query (per esempio ?code= di Supabase) resta dov'è per il login automatico.
