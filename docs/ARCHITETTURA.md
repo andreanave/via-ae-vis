@@ -129,11 +129,16 @@ pulizia di iOS): `ensurePush` la rifà all'apertura per chi le aveva accese lì.
 | `google` | Calendario Google nei due sensi | codice OAuth, gettone per la sincronizzazione |
 | `calendario` | Feed `.ics` | link segreto |
 | `salute` | Dati salute dal telefono | chiave dell'atleta |
+| `posta` | E-mail di accesso a nome dello studio, al posto dell'SMTP di Supabase che ha un solo mittente | firma di Supabase Auth |
 | `ricetta-link` | Ricetta da una pagina web, senza IA | accesso utente |
 | `estimate-meal`, `ai-read` | Stima del pasto; etichette, ricette, schede, diete, domande di coach e atleti, riassunto | accesso utente, permessi e limiti nel database |
 
 Tutte hanno `verify_jwt = false` in `supabase/config.toml` perché controllano da sé chi chiama. Una function nuova va aggiunta
 a `config.toml` e all'elenco in `functions.yml`.
+
+**E-mail di accesso.** Supabase Auth chiama `posta` (Send Email Hook) per conferma, password, cambio e-mail e avvisi. `mail_brand` dice con
+che nome scrivere, i testi sono in `_shared/accessMail.js` e valgono anche per i modelli di Supabase, usati quando il gancio è spento.
+Acceso il gancio non c'è riserva: se `posta` non funziona non parte nessuna e-mail. Invia sulla porta 465, perché Supabase blocca 25 e 587.
 
 ## Sicurezza della pagina
 
