@@ -215,3 +215,9 @@ a.gx-place:hover strong { text-decoration: underline; text-underline-offset: 3px
 .gx-detail .gx-top { align-items: center; }
 .gx .split-list { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1200px) { .gx-two.gx-lean { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } }
+
+/* Console degli studi nella Panoramica (26/12) */
+.gx-console { gap: 0.75rem; }
+.gx-console > .gx-row { flex: 1; min-width: 0; min-height: 56px; }
+.gx-row > .gx-mark.gx-mark { flex: none; }
+.gx-console > .btn { flex: none; min-width: 5rem; }

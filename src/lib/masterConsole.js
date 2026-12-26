@@ -487,6 +487,18 @@ export function studioPeople(id, { members, links, people = [] }) {
   return { coaches, athletes: [...new Set(links.filter(l => l.status === "active" && (ids.has(l.professional_id) || l.studio_id === id)).map(l => l.athlete_id))] };
 }
 
+// Console degli studi (Nave 26/12: un solo master e una pagina da cui aprirle tutte). Si apre l'app del titolare o, se manca,
+// del primo coach attivo; person null = non c'è ancora nessuno da cui guardare.
+export function studioConsoles(data) {
+  const byId = Object.fromEntries(data.people.map(p => [p.id, p]));
+  return data.studios.map(s => {
+    const { coaches, athletes } = studioPeople(s.id, data);
+    const open = m => { const p = byId[m?.profile_id]; return p && !p.is_master && !p.suspended_at ? p : null; };
+    const p = s.suspended_at ? null : open(coaches.find(m => m.role === "owner")) || coaches.map(open).find(Boolean) || null;
+    return { id: s.id, studio: s, name: s.brand_name || s.name, coaches: coaches.length, athletes: athletes.length, person: p };
+  }).sort((a, b) => a.name.localeCompare(b.name, "it"));
+}
+
 // ---------------------------------------------------------------- Controlli (23/12)
 // Le anomalie trovate da master_checks(), in parole. fix: si sistema con un tocco; altrimenti si apre dove si decide.
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

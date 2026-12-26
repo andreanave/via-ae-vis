@@ -35,6 +35,7 @@ export const isReadOnly = () => readOnly;
 // Funzioni del database che leggono soltanto: restano permesse anche in assistenza.
 export const READ_RPCS = new Set([
   "search_foods", "catalog_changes", "brand_for", "practice_for", "solo_for", "nutrition_only", "invite_brand", "studio_by_address", "moved_address", "invite_preview", "claim_preview", "privacy_state", "invite_privacy", "my_studio_coaches",
+  "master_view_as", // scrive solo la riga del registro: serve passando da una console all'altra
   "master_people", "master_connections", "master_system_status",
   "community_members", "my_communities", "exercise_usage",
 ]);

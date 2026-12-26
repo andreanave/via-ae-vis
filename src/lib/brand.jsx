@@ -57,7 +57,8 @@ export function BrandProvider({ children }) {
     return () => { active = false; };
   }, [actor.id, actor.assisting, version]);
 
-  return <BrandContext.Provider value={{ brand: isAlone() ? NEUTRAL_BRAND : brand, refresh: () => setVersion(v => v + 1) }}>{children}</BrandContext.Provider>;
+  // La Gestione è della piattaforma: il master vede il marchio di uno studio solo quando ne apre la console.
+  return <BrandContext.Provider value={{ brand: isAlone() ? NEUTRAL_BRAND : actor.isMaster ? null : brand, refresh: () => setVersion(v => v + 1) }}>{children}</BrandContext.Provider>;
 }
 
 export const useBrand = () => useContext(BrandContext) || { brand: null, refresh: () => {} };

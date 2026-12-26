@@ -1,5 +1,5 @@
 import { BRAND } from "../config/brand.js";
-import { studioColor } from "../config/studioColors.js";
+import { DEFAULT_STUDIO_COLOR, studioColor } from "../config/studioColors.js";
 
 const KEY = "app.theme"; // "light" | "dark" | "system"
 
@@ -49,10 +49,11 @@ const until = (hex, toward, on, ratio) => {
 export const readableAccent = hex => { const m = HEX.exec(hex || ""); return m ? until(m[1], "141413", "#f8f7f4", 4.5) : null; };
 
 // Tinte del marchio usate nei fogli di stile (fasce scure, bolle della chat, testi verdi del tema scuro).
-// Con il colore della piattaforma non si impostano: valgono i valori scritti nei CSS.
+// Con il verde bosco non si impostano: valgono i valori scritti nei CSS. Senza colore di studio valgono quelli del marchio.
 export function brandTints(accent) {
   const m = HEX.exec(accent || "");
-  if (!m || `#${m[1].toLowerCase()}` === BRAND.accent.light) return {};
+  if (!m) return BRAND.tints ? { "--brand-deep": BRAND.tints.deep, "--brand-mid": BRAND.tints.mid, "--brand-soft": BRAND.tints.soft, "--brand-pale": BRAND.tints.pale } : {};
+  if (`#${m[1].toLowerCase()}` === DEFAULT_STUDIO_COLOR) return {};
   const listed = studioColor(accent);
   if (listed) return { "--brand-deep": listed.deep, "--brand-mid": listed.mid, "--brand-soft": listed.dark, "--brand-pale": mix(m[1], "ffffff", 0.84) };
   return {

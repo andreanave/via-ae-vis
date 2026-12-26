@@ -3,13 +3,8 @@ import { studioCommunity, studioPeople } from "../../lib/masterConsole.js";
 import DataTable from "../../ui/desk/DataTable.jsx";
 import SplitView from "../../ui/desk/SplitView.jsx";
 import StudioDetail, { StudioForm } from "./StudioDetail.jsx";
+import StudioMark from "./StudioMark.jsx";
 import { Pill, nameMap } from "./parts.jsx";
-
-function Mark({ studio }) {
-  return studio.icon_url || studio.logo_light_url
-    ? <img className="gx-mark" src={studio.icon_url || studio.logo_light_url} alt="" />
-    : <span className="gx-mark" style={studio.accent ? { background: studio.accent, color: "#fff" } : undefined} aria-hidden="true">{(studio.brand_name || studio.name || "?")[0]}</span>;
-}
 
 // Studi e palestre: elenco e, accanto, la scheda di quello scelto (/gestione/studi/:id, /nuovo).
 export default function StudiosPage(props) {
@@ -27,12 +22,12 @@ export default function StudiosPage(props) {
   return (
     <SplitView open={Boolean(studio) || item === "nuovo"} width={500} wide title={studio ? studio.brand_name || studio.name : "Nuovo studio"} onClose={close}
       detail={studio
-        ? <StudioDetail key={studio.id} {...props} studio={studio} onClose={close} />
+        ? <StudioDetail key={studio.id} {...props} studio={studio} console={props.consoles.find(c => c.id === studio.id)} onClose={close} />
         : item === "nuovo" && <div className="gx-detail"><StudioForm data={data} onChanged={onChanged} onSaved={open} onCancel={close} /></div>}>
       <DataTable label="Studi" rows={rows} activeKey={studio?.id} onOpen={r => open(r.id)} defaultSort={{ key: "name", dir: "asc" }}
         empty="Ancora nessuno studio. Creane uno per dare a un coach il suo nome, il logo e i colori."
         columns={[
-          { key: "name", label: "Studio", sort: r => r.name, render: r => <span className="dt-person"><Mark studio={r.s} /><span><strong>{r.name}</strong>{r.s.tagline && <small>{r.s.tagline}</small>}</span>{r.s.suspended_at && <Pill tone="bad">Sospeso</Pill>}</span> },
+          { key: "name", label: "Studio", sort: r => r.name, render: r => <span className="dt-person"><StudioMark studio={r.s} /><span><strong>{r.name}</strong>{r.s.tagline && <small>{r.s.tagline}</small>}</span>{r.s.suspended_at && <Pill tone="bad">Sospeso</Pill>}</span> },
           { key: "owner", label: "Titolare", sort: r => r.owner, render: r => r.owner || <span className="muted">Nessuno</span> },
           { key: "coaches", label: "Coach", align: "right", first: "desc", sort: r => r.coaches, render: r => r.coaches },
           { key: "athletes", label: "Atleti", align: "right", first: "desc", sort: r => r.athletes, render: r => r.athletes },
@@ -40,7 +35,7 @@ export default function StudiosPage(props) {
         ]}
         renderCard={r => (
           <button type="button" className="gx-card" onClick={() => open(r.id)}>
-            <span className="dt-person"><Mark studio={r.s} /><span><strong>{r.name}</strong><small>{r.owner ? `${r.owner}, ` : ""}{r.coaches} coach, {r.athletes} {r.athletes === 1 ? "atleta" : "atleti"}</small></span></span>
+            <span className="dt-person"><StudioMark studio={r.s} /><span><strong>{r.name}</strong><small>{r.owner ? `${r.owner}, ` : ""}{r.coaches} coach, {r.athletes} {r.athletes === 1 ? "atleta" : "atleti"}</small></span></span>
             {r.s.suspended_at && <Pill tone="bad">Sospeso</Pill>}
             <ChevronRight size={17} strokeWidth={1.75} aria-hidden="true" />
           </button>
