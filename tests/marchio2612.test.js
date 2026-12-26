@@ -8,7 +8,7 @@ const read = f => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 describe("marchio per indirizzo", () => {
   it("solo l'indirizzo di Vis Æ Vis mostra Vis Æ Vis", () => {
     expect(brandFor("visaevis.navelab.it", "navelab.it")).toBe(STUDIO);
-    for (const h of ["coaching.navelab.it", "nova.navelab.it", undefined]) expect(brandFor(h, "navelab.it")).toBe(PLATFORM);
+    for (const h of ["physiograph.navelab.it", "coaching.navelab.it", "nova.navelab.it", undefined]) expect(brandFor(h, "navelab.it")).toBe(PLATFORM);
     expect(brandFor("andreanave.github.io", "")).toBe(STUDIO);
   });
 

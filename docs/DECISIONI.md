@@ -181,6 +181,9 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 ## Dominio, accesso ed e-mail (Nave 23-25/12)
 
+- **`physiograph.navelab.it`** (Nave 26/12) prende il posto di `coaching.`: vetrina del progetto e porta d'ingresso del master, che da Gestione segue tutti
+  gli studi. Per ora entrano da lì anche gli atleti autonomi, che al 26/12 sono zero. Chi ha installato l'app da quell'indirizzo salta la vetrina;
+  dopo l'accesso si riguarda da `#/vetrina`. La vetrina non mostra clienti, prezzi o numeri inventati, e non fa promesse sulla salute.
 - Una sola app e un solo database per tutti gli studi; l'indirizzo cambia solo il marchio mostrato, mai i permessi: chi vede cosa lo decide la RLS.
 - L'indirizzo dello studio lo sceglie solo il master, perché va acceso anche su Cloudflare e cambiarlo obbliga a reinstallare l'app.
 - Gli account di prova usati davvero **non si rifanno**: cambia solo l'e-mail, l'id resta e con lui tutto lo storico.

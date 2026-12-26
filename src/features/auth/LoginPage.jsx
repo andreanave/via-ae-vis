@@ -8,7 +8,7 @@ import { isTestEmail } from "../../lib/address.js";
 import { useAddressBrand } from "../../lib/brand.jsx";
 import { useStudioLook } from "../../ui/studio/useStudioLook.js";
 
-export default function LoginPage({ note = "" }) {
+export default function LoginPage({ note = "", showcase = false }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState("login"); // "login" | "reset"
@@ -70,7 +70,7 @@ export default function LoginPage({ note = "" }) {
           {mode === "login" ? "Ho dimenticato la password" : "Torna all'accesso"}
         </button>
         <p className="muted auth-foot">
-          Per iscriverti serve l'invito del tuo coach.
+          {showcase ? <>Per iscriverti serve un invito. <a href="#/vetrina">Cos'è PhysioGraph</a></> : "Per iscriverti serve l'invito del tuo coach."}
         </p>
       </div>
     </main>

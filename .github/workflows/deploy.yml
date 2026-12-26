@@ -30,7 +30,7 @@ jobs:
       - run: npm run build
         env:
           PAGES_BASE: /${{ github.event.repository.name }}/
-          # Vuota finché si usa questo indirizzo. Con il nuovo (https://coaching.navelab.it/) questa copia spedisce
+          # Vuota finché si usa questo indirizzo. Con il nuovo (https://physiograph.navelab.it/) questa copia spedisce
           # i dati rimasti sul telefono e manda là le persone (docs/MIGRAZIONE.md, parte C).
           VITE_MOVED_TO: ${{ vars.MOVED_TO }}
       - uses: actions/upload-pages-artifact@v3
@@ -65,6 +65,8 @@ jobs:
         env:
           # Vuota finché gli indirizzi degli studi non sono accesi su Cloudflare: i link restano su quello principale.
           VITE_STUDIO_DOMAIN: ${{ vars.STUDIO_DOMAIN }}
+          # Quando indica physiograph, chi apre coaching viene mandato lì (docs/MIGRAZIONE.md, «Da coaching a physiograph»).
+          VITE_APP_URL: ${{ vars.APP_URL }}
       # Dal pannello non si sceglie il ramo di produzione: il progetto lo crea la prima pubblicazione.
       - name: Crea il progetto Pages se non c'è
         env:

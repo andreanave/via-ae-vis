@@ -1,15 +1,18 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useState } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider.jsx";
 import { AssistProvider, useActor } from "../lib/assist.jsx";
 import { BrandProvider } from "../lib/brand.jsx";
 import { SoloProvider, useSolo } from "../lib/solo.jsx";
 import { PracticeProvider } from "../lib/practiceProvider.jsx";
+import { isPlatformHost, platformMovedTo } from "../lib/address.js";
+import { isStandalone } from "../lib/push.js";
 import LoginPage from "../features/auth/LoginPage.jsx";
 import NewPasswordPage from "../features/auth/NewPasswordPage.jsx";
 import SuspendedPage from "../features/auth/SuspendedPage.jsx";
 import InvitePage from "../features/invite/InvitePage.jsx";
 import AppShell from "./AppShell.jsx";
+const ShowcasePage = lazy(() => import("../features/showcase/ShowcasePage.jsx"));
 const ClaimPage = lazy(() => import("../features/claim/ClaimPage.jsx"));
 const ConfirmPage = lazy(() => import("../features/auth/ConfirmPage.jsx"));
 const MovedPage = lazy(() => import("./MovedPage.jsx"));
@@ -80,6 +83,9 @@ function Home() {
 // Chat e community esistono solo con un coach.
 const WithCoach = ({ children }) => (useSolo().alone ? <Navigate to="/" replace /> : children);
 
+// Vetrina di PhysioGraph (Nave 26/12): solo all'indirizzo della piattaforma. Chi ha installato l'app da lì va dritto all'accesso.
+const SHOWCASE = isPlatformHost(window.location.hostname);
+
 function Routed() {
   const { solo, modules: own, canStart } = useSolo();
   const { session, profile, recovery, codeNeeded } = useAuth();
@@ -90,11 +96,14 @@ function Routed() {
   // Prima di tutto il resto e sempre allo stesso modo, dentro o fuori: a metà della pagina l'accesso cambia.
   if (pathname.startsWith("/attiva/")) return <Suspense fallback={waiting}><Routes><Route path="/attiva/:token" element={<ClaimPage />} /></Routes></Suspense>;
   if (pathname === "/conferma") return <Suspense fallback={waiting}><ConfirmPage /></Suspense>;
+  // Si può riguardare anche dopo essere entrati.
+  if (SHOWCASE && pathname === "/vetrina") return <Suspense fallback={waiting}><ShowcasePage entered={Boolean(session)} /></Suspense>;
   if (!session) {
     return (
       <Routes>
         <Route path="/invito/:token" element={<InvitePage />} />
-        <Route path="*" element={<LoginPage />} />
+        {SHOWCASE && !isStandalone() && <Route index element={<Suspense fallback={waiting}><ShowcasePage /></Suspense>} />}
+        <Route path="*" element={<LoginPage showcase={SHOWCASE} />} />
       </Routes>
     );
   }
@@ -178,9 +187,14 @@ function Routed() {
 
 // Si imposta solo quando l'app cambia indirizzo, nella pubblicazione del vecchio (docs/MIGRAZIONE.md, parte C).
 const MOVED_TO = import.meta.env.VITE_MOVED_TO || "";
+// Lo stesso per coaching.navelab.it dopo il passaggio a physiograph. Le e-mail già partite si confermano ancora da qui.
+// Si decide al primo disegno: prima, src/main.jsx deve aver già letto il link dall'indirizzo.
+const platformTo = () => (window.location.hash.startsWith("#/conferma") ? null : platformMovedTo(window.location.hostname, import.meta.env.VITE_APP_URL));
 
 export default function App() {
+  const [moved] = useState(platformTo);
   if (MOVED_TO) return <AuthProvider><Suspense fallback={null}><MovedPage to={MOVED_TO} /></Suspense></AuthProvider>;
+  if (moved) return <AuthProvider><Suspense fallback={null}><MovedPage to={moved} direct /></Suspense></AuthProvider>;
   // HashRouter: funziona su GitHub Pages senza regole di riscrittura lato server.
   return (
     <HashRouter>
