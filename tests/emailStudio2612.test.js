@@ -16,6 +16,8 @@ describe("testi", () => {
     const [m] = accessMails(data("recovery"), VIS);
     expect(m.html).toContain(`src="${VIS.logo}" alt="Vis Æ Vis"`);
     expect(m.html).toContain("background:#33333a;color:#ffffff");
+    // Tema scuro di Gmail (Nave 26/12): il logo nero sta su una targhetta bianca che Gmail non scurisce.
+    expect(m.html).toMatch(/background-image:linear-gradient\(#ffffff,#ffffff\)"><img /);
     expect(m.html).toContain('href="https://visaevis.navelab.it/?token_hash=H1&amp;type=recovery"'.replace("&amp;", "&"));
     expect(m.html).not.toContain("{{");
     const [plain] = accessMails(data("recovery"), { name: "Studio <Nova>", accent: "#f5e6a0", logo: "https://x.it/logo.svg" });
