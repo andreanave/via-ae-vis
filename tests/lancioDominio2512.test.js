@@ -117,6 +117,16 @@ describe("indirizzo dello studio nel database", () => {
       insert into studios (id, name, tagline, created_by) values ('${studio}', 'Studio Uno', 'Ciao', '${ids.coach}');
       insert into studio_members (studio_id, profile_id, role) values ('${studio}', '${ids.coach}', 'owner');`);
   });
+  it("i loghi del vecchio github.io passano al dominio, quelli caricati dallo studio restano dove sono", async () => {
+    const old = "https://andreanave.github.io/via-ae-vis/brand", own = "https://esempio.test/logo.png";
+    const move = readFileSync("supabase/migrations/20261227110000_loghi_studio_dominio.sql", "utf8");
+    const logos = async () => Object.values((await db.query("select logo_light_url, logo_dark_url, icon_url from studios")).rows[0]);
+    await db.query("update studios set logo_light_url = $1, logo_dark_url = $2, icon_url = null", [`${old}/logo-scuro.png`, own]);
+    await db.exec(move);
+    expect(await logos()).toEqual(["https://visaevis.navelab.it/brand/logo-scuro.png", own, null]);
+    await db.exec("update studios set logo_light_url = null, logo_dark_url = null");
+  });
+
   it("lo sceglie solo il master; il titolare continua a cambiare il resto", async () => {
     await expect(as("coach", `update studios set address = 'uno' where id = '${studio}'`)).rejects.toThrow(/studio_address_locked/);
     await as("master", `update studios set address = 'uno' where id = '${studio}'`);
