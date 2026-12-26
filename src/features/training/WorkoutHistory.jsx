@@ -30,8 +30,11 @@ export const durationMin = w => {
 };
 const clockOf = iso => (iso ? new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "—");
 
-// Serie della seduta raggruppate per esercizio, nell'ordine in cui sono state fatte.
-const groupSets = (sets, w) => {
+// Serie della seduta raggruppate per esercizio, nell'ordine in cui sono state fatte: conta l'ora della prima serie
+// spuntata. Il numero della serie non basta, perché ogni esercizio riparte da zero e l'ordine tra esercizi uscirebbe
+// a caso (Nave 26/12). Gli esercizi senza nessuna serie spuntata vanno in fondo.
+const firstDone = g => Math.min(...g.sets.map(s => Date.parse(s.done_at || "") || Infinity));
+export const groupSets = (sets, w) => {
   // I riscaldamenti aggiunti vanno in testa alle serie allenanti (Nave 8/12).
   const rank = s => (s.kind === "warmup" ? -1e6 : 0) + s.set_index;
   const mine = sets.filter(s => s.workout_id === w.id).sort((a, b) => rank(a) - rank(b));
@@ -42,7 +45,8 @@ const groupSets = (sets, w) => {
     if (!g) out.push(g = { key, name: s.exercise_name, sets: [] });
     g.sets.push(s);
   }
-  return out;
+  const at = new Map(out.map(g => [g, firstDone(g)]));
+  return out.sort((a, b) => (at.get(a) === at.get(b) ? 0 : at.get(a) - at.get(b)));
 };
 
 // Sedute registrate dall'atleta (diario): elenco per mese; toccando una seduta si apre la sua "fotografia"
