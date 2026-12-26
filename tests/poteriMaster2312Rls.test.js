@@ -230,7 +230,7 @@ describe("poteri del master", () => {
     const [{ id: nuovo }] = await admin(`insert into studios (name, created_by) values ('Nuovo', '${ids.master}') returning id`);
     const token = await one("master", `select master_invite('professional', 'nuovo@test.local', 'Nuovo', null, null, '${nuovo}', false, true)`);
     expect(await checks("no_owner")).toEqual([]);
-    await rows("nuovo", `select accept_invite('${token}')`);
+    await rows("nuovo", `select accept_invite('${token}', true, true, 'v1')`);
     expect(await admin(`select profile_id, role from studio_members where studio_id = '${nuovo}'`)).toEqual([{ profile_id: ids.nuovo, role: "owner" }]);
     await rows("coachA", `insert into invites (email, invited_by, kind, studio_id, studio_role) values ('k@test.local', '${ids.coachA}', 'athlete', '${studioA}', 'owner')`);
     expect((await admin("select studio_role from invites where email = 'k@test.local'"))[0].studio_role).toBe("member");

@@ -56,7 +56,7 @@ Variabili GitHub, non segrete, della repository (non dell'ambiente):
 | `CLOUDFLARE_PAGES_PROJECT` | nome del progetto Pages | niente pubblicazione sul dominio |
 | `APP_URL` | indirizzo principale nuovo | `accesso.yml` si ferma |
 | `STUDIO_DOMAIN`, `STUDIO_ADDRESSES` | `navelab.it` e gli indirizzi degli studi, separati da virgole | link sull'indirizzo principale |
-| `MAIL_FROM`, `MAIL_NAME` | mittente delle e-mail | `noreply@navelab.it` e «NaveLab» |
+| `MAIL_FROM`, `MAIL_NAME` | mittente delle e-mail | `noreply@navelab.it` e «PhysioGraph» |
 | `MOVED_TO` | sul vecchio indirizzo manda le persone al nuovo | resta l'app |
 
 **Supabase › Edge Functions › Secrets**
@@ -122,6 +122,7 @@ fuori ordine o doppi. Permessi espliciti (`grant … to authenticated`): senza, 
   `begin; select set_config('app.delete_person', '<id>', true); delete from auth.users where id = '<id>'; commit;`
   Un coach porta via anche le schede dei suoi atleti: prima spostarli dalla Gestione. I file nello storage si tolgono a parte.
 - Ruoli, disattivazioni, studi: Gestione del master.
+- **Richiesta di cancellazione**: compare in Panoramica › Da sistemare. Sentire lo studio, poi scheda della persona › ELIMINA. Risposta entro 30 giorni.
 - Studio nuovo: Gestione › Persone › Invita › Un coach o uno studio › «Crea uno studio nuovo». Chi accetta ne diventa titolare.
 - Qualcosa non torna (accesso bloccato, atleta nello studio sbagliato, date future, account doppi): Gestione › Piattaforma › Controlli. Le correzioni passano
   dalle funzioni `master_*` e restano nel registro; non correggere i dati a mano dal pannello Supabase.

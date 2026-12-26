@@ -11,7 +11,7 @@ import PracticeBlock from "./PracticeBlock.jsx";
 import SetupSteps from "./SetupSteps.jsx";
 import { AccessCheck, MergeAccounts, RecordsCheck } from "./PersonTools.jsx";
 import { Confirm, CopyButton, Facts, Notice, Pill, nameMap, useAction } from "./parts.jsx";
-import { createClaim, createDemo, endLink, linkAthlete, mergeAccounts, moveLink, removeDemo, renamePerson, resetMfa, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
+import { createClaim, createDemo, deleteAccount, endLink, linkAthlete, mergeAccounts, moveLink, removeDemo, renamePerson, resetMfa, setEmail, setModules, setRole, signOutPerson, suspendPerson, tempPassword } from "./masterApi.js";
 
 const MODULES = Object.keys(MODULE_LABELS);
 const STATE_LABEL = { ok: "Attivo", idle: "Fermo", off: "No" };
@@ -82,6 +82,8 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
       ? { label: "Riattiva l'account", icon: PlayCircle, onSelect: () => act(() => suspendPerson(person.id, false), "Account riattivato: può di nuovo entrare.") }
       : { label: "Sospendi l'account", icon: PauseCircle, danger: true, onSelect: () => openForm("suspend") },
   ];
+  const deletion = data.deletions?.find(d => d.athlete_id === person.id);
+  const consent = (data.consents || []).filter(c => c.athlete_id === person.id).map(c => c.health_at).sort().pop();
   const canAct = !self && !person.is_master;
 
   return (
@@ -92,6 +94,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
         {canAct && <Menu label={`Altre azioni per ${call}`} items={menu} />}
       </div>
       <Notice notice={notice} />
+      {deletion && canAct && <DeletionBox key={person.id} call={call} at={deletion.created_at} busy={busy} onDelete={async word => { if (await run(() => deleteAccount(person.id, word).then(() => true), "Account cancellato.")) onClose?.(); }} />}
       {closed && <p className="muted gx-tight">Usa l'app da solo: i suoi dati restano chiusi finché non dà il permesso da Impostazioni › Chi mi segue.</p>}
       {person.suspended_at && !confirm && (
         <div className="notice warning gx-confirm">
@@ -122,6 +125,7 @@ export default function PersonDetail({ person, data, selfId, onOpen, onAssist, o
         !person.is_demo && { label: "E-mail", value: person.email || "Non disponibile" },
         !person.is_demo && { label: "Ultima volta nell'app", value: since(seenAt(person)), tone: seenAt(person) ? undefined : "idle" },
         isAthlete && person.active_days_14 !== undefined && { label: "Giorni attivi", value: `${person.active_days_14} negli ultimi 14` },
+        isAthlete && !solo && !person.is_demo && l.asAthlete.length > 0 && { label: "Consenso ai dati", value: consent ? `Dato il ${day(consent)}` : "Da dare alla prossima apertura", tone: consent ? undefined : "idle" },
         !isAthlete && { label: "Studio", value: studiosOf(person.id, data.members).map(m => { const s = data.studios.find(x => x.id === m.studio_id); return s && `${s.brand_name || s.name}${m.role === "owner" ? " (titolare)" : ""}`; }).filter(Boolean).join(", ") || "Nessuno" },
       ]} />
 
@@ -354,6 +358,19 @@ function NameForm({ person, busy, onSave, onCancel }) {
     <form className="gx-box" onSubmit={e => { e.preventDefault(); if (changed) onSave(name.trim()); }}>
       <label className="field"><span>Nome visibile nell'app</span><input className="input" value={name} onChange={e => setName(e.target.value)} autoFocus /></label>
       <div className="actions"><button className="btn sm" disabled={busy || !changed}>Salva</button><button type="button" className="btn ghost sm" onClick={onCancel}>Annulla</button></div>
+    </form>
+  );
+}
+
+// Cancellazione chiesta dalla persona: definitiva, quindi si scrive la parola per intero.
+function DeletionBox({ call, at, busy, onDelete }) {
+  const [word, setWord] = useState("");
+  const ok = word.trim().toUpperCase() === "ELIMINA";
+  return (
+    <form className="notice warning stack" onSubmit={e => { e.preventDefault(); if (ok) onDelete(word); }}>
+      <div><strong>{call} ha chiesto di cancellare l'account il {day(at)}.</strong> Prima sentite lo studio: spariscono per sempre sedute, dieta, check-in, chat e file. Dalle copie di sicurezza entro 90 giorni.</div>
+      <label className="field"><span>Scrivi ELIMINA per confermare</span><input className="input" value={word} autoComplete="off" autoCapitalize="characters" onChange={e => setWord(e.target.value)} /></label>
+      <button className="btn sm gx-danger" disabled={busy || !ok}>{busy ? "Cancello…" : "Cancella per sempre"}</button>
     </form>
   );
 }

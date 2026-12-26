@@ -156,7 +156,7 @@ export function liftHistory(sets, workouts) {
     const m = byName.get(name);
     const prev = m.get(d);
     const reps = Number(s.reps) > 0 ? Number(s.reps) : null;
-    if (!prev || load > prev.value || (load === prev.value && (reps || 0) > (prev.reps || 0))) m.set(d, { x: d, value: load, reps });
+    if (!prev || load > prev.value || (load === prev.value && (reps || 0) > (prev.reps || 0))) m.set(d, { x: d, value: load, reps, ...(s.timed && { timed: true }) });
   }
   return [...byName.entries()]
     .map(([name, m]) => {

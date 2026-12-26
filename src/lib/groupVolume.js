@@ -1,14 +1,14 @@
 // Volume allenante per gruppo muscolare (Nave 19/12 e 20/12, console del coach): settimana per settimana,
 // serie allenanti fatte e ripetizioni totali di ogni gruppo (bicipiti, tricipiti, deltoidi...), dal gruppo
 // dell'esercizio nel catalogo (per nome). Contano le sedute fatte, comprese le bonus: è allenamento vero.
-// Il riscaldamento non conta. Negli unilaterali le ripetizioni sono quelle di un arto (il debole), come nei bilaterali.
+// Il riscaldamento non conta e le serie a tempo (plank) contano come serie, non come ripetizioni. Negli unilaterali le ripetizioni sono quelle di un arto (il debole), come nei bilaterali.
+import { repsCount } from "./timedSets.js";
 import { AREAS, NO_GROUP, normalize } from "./exerciseCatalog.js";
 import { addDays, weekEndFor } from "./checkinMath.js";
 
 const isWork = s => s.done_at && (s.kind || "work") === "work";
 const ORDER = AREAS.flatMap(a => a.groups);
 const rank = g => { const i = ORDER.indexOf(g); return i < 0 ? 999 : i; };
-const repsOf = s => { const n = Number(s.reps); return Number.isFinite(n) && n > 0 ? n : 0; };
 
 /** Fine delle ultime n settimane (la settimana finisce nel giorno di consegna del report, come nel Report). */
 export function weekEnds(today, weekday = 0, n = 12) {
@@ -37,7 +37,7 @@ export function groupWeekly({ workouts = [], sets = [], catalog = [], today, wee
     const group = byName.get(normalize(s.exercise_name)) || NO_GROUP;
     if (!acc.has(group)) acc.set(group, { group, sets: Array(weeks).fill(0), reps: Array(weeks).fill(0) });
     const r = acc.get(group);
-    r.sets[i] += 1; r.reps[i] += repsOf(s);
+    r.sets[i] += 1; r.reps[i] += repsCount(s);
   }
   const groups = [...acc.values()].sort((a, b) => rank(a.group) - rank(b.group) || a.group.localeCompare(b.group));
   return { weeks: ends, groups };

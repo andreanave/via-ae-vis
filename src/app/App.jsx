@@ -41,6 +41,7 @@ const WorkoutRecap = lazy(() => import("../features/training/WorkoutRecap.jsx"))
 const WorkoutLog = lazy(() => import("../features/training/WorkoutLog.jsx"));
 const ProgramEditor = lazy(() => import("../features/training/ProgramEditor.jsx"));
 const ExerciseCatalog = lazy(() => import("../features/training/ExerciseCatalog.jsx"));
+import PrivacyGate from "../features/privacy/PrivacyGate.jsx";
 import ChatRoute from "../features/messages/ChatRoute.jsx";
 const NotificationsPage = lazy(() => import("../features/messages/NotificationsPage.jsx"));
 import AthletePlan from "../features/nutrition/AthletePlan.jsx";
@@ -60,6 +61,7 @@ const SetupPage = lazy(() => import("../features/guide/SetupPage.jsx"));
 const CommunityPage = lazy(() => import("../features/community/CommunityPage.jsx"));
 const AskPage = lazy(() => import("../features/coach/AskPage.jsx"));
 const AskMePage = lazy(() => import("../features/athlete/AskMePage.jsx"));
+const PrivacyPage = lazy(() => import("../features/privacy/PrivacyPage.jsx"));
 const AiConsentPage = lazy(() => import("../features/athlete/AiConsent.jsx"));
 const AccessPage = lazy(() => import("../features/auth/AccessPage.jsx"));
 const SoloProgramPage = lazy(() => import("../features/solo/SoloPages.jsx").then(m => ({ default: m.SoloProgramPage })));
@@ -103,7 +105,7 @@ function Routed() {
   if (profile.suspended_at) return <SuspendedPage />;
   const isProfessional = actor.role === "professional" || actor.isMaster;
   return (
-    <Routes>
+    <PrivacyGate><Routes>
       <Route path="/nuova-password" element={<NewPasswordPage />} />
       <Route path="/invito/:token" element={<InvitePage />} />
       {/* A tutto schermo, senza barra e testata, come le storie. */}
@@ -141,6 +143,7 @@ function Routed() {
         <Route path="/accesso" element={<AccessPage />} />
         <Route path="/esporta" element={<ExportPage />} />
         {!isProfessional && <Route path="/ia" element={<AiConsentPage />} />}
+        {!isProfessional && <Route path="/privacy" element={solo ? <AutonomyPage /> : <PrivacyPage />} />}
         <Route path="/andamento" element={<ProgressPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/settimana" element={<WeekValuesPage />} />
@@ -169,7 +172,7 @@ function Routed() {
         {profile?.is_master && !actor.acting && <Route path="/gestione/*" element={<MasterConsole />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
-    </Routes>
+    </Routes></PrivacyGate>
   );
 }
 

@@ -1,4 +1,4 @@
-# Guida del progetto Vis ae Vis
+# Guida del progetto PhysioGraph (repository via-ae-vis)
 
 Serve a chiunque riprenda il lavoro senza la storia precedente: un'altra persona, un altro account GitHub o
 Claude aperto da un altro account, senza le chat e senza la memoria di oggi. Aggiornata al 21/12/2026.

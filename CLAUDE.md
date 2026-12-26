@@ -4,7 +4,7 @@ Istruzioni per Claude (e per chiunque sviluppi) su questa repository. Rispondere
 
 ## Il prodotto
 
-Via ae Vis (nome provvisorio "RF Coaching"): app con cui un coach segue i propri atleti.
+PhysioGraph (nome scelto da Nave il 26/12; la repository si chiama ancora via-ae-vis): app con cui un coach segue i propri atleti.
 Atleta sul telefono (PWA), coach soprattutto da PC. Allenamento scritto nell'app e registrato anche offline,
 piano alimentare importato dal PDF Fiber del nutrizionista, check-in settimanali, chat e notifiche.
 Il piano di sviluppo a fasi è nel documento "Piano di sviluppo Via ae Vis" (fasi 0-6), concluso.
@@ -33,7 +33,8 @@ npm run build
 - `src/styles/`, `src/ui/`, `src/config/brand.js`: grafica, componenti e marchio.
   I token CSS esistenti (`--bg`, `--surface`, `--text`, `--accent`...) restano come alias:
   avvisare prima di rinominare classi o token.
-- Nome, logo e colori del marchio solo in `src/config/brand.js` e `public/icon.svg`.
+- Nome, logo e icone solo in `src/config/brand.js`, `index.html`, `public/icon.svg` e `public/brand/`; regole in `docs/MARCHIO.md`.
+  «Vis Æ Vis» è il marchio di uno studio, non dell'app.
 
 ## Regole di lavoro
 

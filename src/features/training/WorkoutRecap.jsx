@@ -123,7 +123,7 @@ export default function WorkoutRecap() {
               <dd className="num">{recap.volume.toLocaleString("it-IT", { useGrouping: "always" })}<small> kg</small></dd></div>
           )}
           <div><dt><span className="recap-ic" aria-hidden="true"><Layers size={18} strokeWidth={1.75} /></span>Serie</dt><dd className="num">{recap.sets}</dd></div>
-          <div><dt><span className="recap-ic" aria-hidden="true"><Repeat size={18} strokeWidth={1.75} /></span>Ripetizioni</dt><dd className="num">{recap.reps}</dd></div>
+          {recap.reps > 0 && <div><dt><span className="recap-ic" aria-hidden="true"><Repeat size={18} strokeWidth={1.75} /></span>Ripetizioni</dt><dd className="num">{recap.reps}</dd></div>}
         </dl>
         {recap.records > 0 && (
           <p className="recap-records"><Award size={16} strokeWidth={2} aria-hidden="true" />

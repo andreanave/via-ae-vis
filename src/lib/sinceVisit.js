@@ -32,7 +32,7 @@ export function sinceVisit({ since, workouts = [], sets = [], entries = [], week
       const load = num(best?.load) || 0;
       const prev = max.get(k);
       if (after(w) && prev !== undefined && load > 0 && load > prev) {
-        records.push({ name: best.exercise_name.trim(), load, reps: num(best.reps), day: w.performed_on, before: prev });
+        records.push({ name: best.exercise_name.trim(), load, reps: num(best.reps), ...(best.timed && { timed: true }), day: w.performed_on, before: prev });
       }
       if (prev === undefined || load > prev) max.set(k, load);
     }

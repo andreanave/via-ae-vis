@@ -1,0 +1,26 @@
+# Marchio PhysioGraph
+
+Ufficiale dal 26/12/2026 (Nave). Frase: «I dati al coach, la strada all'atleta.»
+Logo «Due linee, un punto»: due linee da grafico, il professionista e l'atleta, formano la P e si incontrano in un punto.
+
+| Parte | Su fondo chiaro | Su fondo scuro |
+|---|---|---|
+| Fondo | `#F5F5F3` | `#141413` |
+| Linea del professionista e nome | `#141413` | `#F5F5F3` |
+| Linea dell'atleta | `#85837D` | `#9B9993` |
+| Punto | `#CF1030` | `#FF4560` |
+
+- Sono i colori del logo, non dell'interfaccia: i token di `src/styles/` non cambiano finché Nave non decide la palette.
+- Sotto i 30 px si usa la versione piccola, più spessa e senza pallino iniziale (`icona.svg`). Non si ruota, non si ricolora, niente ombre.
+- Nel logo il nome è disegnato (Instrument Sans SemiBold): non serve installare il carattere.
+
+## Dove sta
+
+- `public/brand/physiograph/`: logo per i due temi, icone dell'app (anche ritagliabile per Android), sagoma delle notifiche, anteprima dei link.
+- `src/config/brand.js`: `PLATFORM` (PhysioGraph), `STUDIO` (Vis Æ Vis) e `brandFor()`, che sceglie dall'indirizzo aperto.
+- `index.html`: nome, icone e anteprima dei link di PhysioGraph. `src/main.jsx` li cambia sull'indirizzo di Vis Æ Vis.
+- `vite.config.js`: due manifest, `manifest.webmanifest` e `manifest-visaevis.webmanifest`.
+- `public/sw-notifiche.js`: icona delle notifiche, con la stessa regola di `brandFor()`.
+- E-mail di accesso: il nome viene da `PLATFORM.name`. Vale dopo aver rilanciato «Configura l'accesso» con «Salva le modifiche».
+
+L'anteprima di un link la legge un server senza eseguire l'app: è quella di PhysioGraph per tutti gli indirizzi, anche degli studi.

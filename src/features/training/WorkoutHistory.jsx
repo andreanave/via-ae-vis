@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, ChevronDown, FoldVertical, Highlighter, MessageCircle, Trash2 } from "lucide-react";
 import { legendOf, loadMarks, saveMark, setTarget as markSet, swatch, workoutTarget } from "../../lib/coachMarks.js";
+import { repsUnit } from "../../lib/timedSets.js";
+import { repsText } from "../../lib/unilateral.js";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
 import { MarkSheet, LegendSheet } from "./MarkSheet.jsx";
 import Sheet from "../../ui/Sheet.jsx";
@@ -30,8 +32,11 @@ export const durationMin = w => {
 };
 const clockOf = iso => (iso ? new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "—");
 
-// Serie della seduta raggruppate per esercizio, nell'ordine in cui sono state fatte.
-const groupSets = (sets, w) => {
+// Serie della seduta raggruppate per esercizio, nell'ordine in cui sono state fatte: conta l'ora della prima serie
+// spuntata. Il numero della serie non basta, perché ogni esercizio riparte da zero e l'ordine tra esercizi uscirebbe
+// a caso (Nave 26/12). Gli esercizi senza nessuna serie spuntata vanno in fondo.
+const firstDone = g => Math.min(...g.sets.map(s => Date.parse(s.done_at || "") || Infinity));
+export const groupSets = (sets, w) => {
   // I riscaldamenti aggiunti vanno in testa alle serie allenanti (Nave 8/12).
   const rank = s => (s.kind === "warmup" ? -1e6 : 0) + s.set_index;
   const mine = sets.filter(s => s.workout_id === w.id).sort((a, b) => rank(a) - rank(b));
@@ -42,7 +47,8 @@ const groupSets = (sets, w) => {
     if (!g) out.push(g = { key, name: s.exercise_name, sets: [] });
     g.sets.push(s);
   }
-  return out;
+  const at = new Map(out.map(g => [g, firstDone(g)]));
+  return out.sort((a, b) => (at.get(a) === at.get(b) ? 0 : at.get(a) - at.get(b)));
 };
 
 // Sedute registrate dall'atleta (diario): elenco per mese; toccando una seduta si apre la sua "fotografia"
@@ -230,7 +236,7 @@ function WorkoutSnapshot({ w, groups, trends, offRange, onReply, marks = null, h
                 <button type="button" className="btn ghost sm" onClick={() => onReply({
                   source: "seduta", day: w.performed_on,
                   label: `${g.name} · ${w.session_name || "seduta"} del ${formatDay(w.performed_on)}`,
-                  value: g.sets.filter(s => s.done_at && s.kind !== "warmup").map(s => `${s.resistance || formatLoad(s.load, false)}×${s.reps ?? "—"}${s.reps_strong != null && s.reps_strong !== s.reps ? `/${s.reps_strong}` : ""}`).join(" · "),
+                  value: g.sets.filter(s => s.done_at && s.kind !== "warmup").map(s => `${s.resistance || formatLoad(s.load, false)}×${repsText(s)}`).join(" · "),
                 })}><MessageCircle size={16} strokeWidth={1.5} aria-hidden="true" />Rispondi</button>
               )}
             </div>
@@ -253,13 +259,14 @@ function WorkoutSnapshot({ w, groups, trends, offRange, onReply, marks = null, h
                     title={mk ? [mc?.label, mk.note].filter(Boolean).join(" · ") : undefined}>
                     <span className="num snap-n">{isWarm ? "R" : n}</span>
                     <span>
-                      <span className="num" title={p ? `Volta prima: ${formatLoad(p.load, false)} × ${p.reps ?? "—"}` : undefined}>
+                      <span className="num" title={p ? `Volta prima: ${formatLoad(p.load, false)} × ${repsUnit(p)}` : undefined}>
                         {/* Il singolo numero si colora solo se va nel verso della serie: con più carico, le ripetizioni in meno non sono rosse. */}
                         <span className={t?.load && t.load === t.verdict && !s.resistance ? `trend ${t.load}` : undefined}>{s.resistance || formatLoad(s.load, false)}</span>
                         {" × "}
                         <span className={off ? "reps-off" : t?.reps && t.reps === t.verdict ? `trend ${t.reps}` : undefined}>{s.reps ?? "—"}</span>
                         {s.reps_strong != null && s.reps_strong !== s.reps && <span className="limb-strong" title="Ripetizioni dell'arto forte">/{s.reps_strong}</span>}
-                        {(t?.load || t?.reps) && <span className="sr-only">{trendLabel(t.load, "carico")}{trendLabel(t.reps, "ripetizioni")}</span>}
+                        {s.timed && s.reps != null && "\u00a0s"}
+                        {(t?.load || t?.reps) && <span className="sr-only">{trendLabel(t.load, "carico")}{trendLabel(t.reps, s.timed ? "secondi" : "ripetizioni")}</span>}
                         {auto && <span className="sr-only">{auto === "up" ? ", serie migliorata" : ", serie peggiorata"}</span>}
                       </span>
                       {off && <span className="reps-off-note">{off.side === "low" ? "sotto" : "sopra"} {keepTogether(off.range)}</span>}

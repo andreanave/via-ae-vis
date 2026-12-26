@@ -8,7 +8,10 @@ import { MODULE_LABELS, inviteLink } from "../../lib/format.js";
 import { NEUTRAL_BRAND } from "../../config/brand.js";
 import { coachSees, keepsOwn } from "../../lib/soloConsent.js";
 import { useSolo } from "../../lib/solo.jsx";
-import SoloConsent from "../solo/SoloConsent.jsx";
+import { cleanEmail, isEmail } from "../../lib/address.js";
+import { NOTICE_VERSION } from "../../lib/privacyNotice.js";
+import ConsentForm from "../privacy/ConsentForm.jsx";
+import { loadInvitePrivacy } from "../privacy/privacyApi.js";
 import { acceptSoloInvite } from "../solo/soloApi.js";
 import "../../styles/autonomi-2512.css";
 import BrandMark from "../../ui/BrandMark.jsx";
@@ -24,6 +27,8 @@ export default function InvitePage() {
   const navigate = useNavigate();
   const [invite, setInvite] = useState(undefined);
   const [mode, setMode] = useState("signup"); // "signup" | "login"
+  const [typed, setTyped] = useState(""); // con un link aperto l'e-mail la scrive chi si registra
+  const [controller, setController] = useState(null);
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,8 +49,11 @@ export default function InvitePage() {
   // Marchio dello studio di chi invita (null = marchio della piattaforma).
   const [studioBrand, setStudioBrand] = useState(null);
   useEffect(() => { loadInviteBrand(token).then(setStudioBrand).catch(() => {}); }, [token]);
+  useEffect(() => { loadInvitePrivacy(token).then(setController).catch(() => {}); }, [token]);
   useStudioLook(studioBrand);
   const solo = invite?.kind === "solo"; // invito a usare l'app da soli, senza coach né studio
+  const open = Boolean(invite?.open);
+  const email = open ? cleanEmail(typed) : invite?.email || "";
 
   useEffect(() => {
     supabase.rpc("invite_preview", { invite_token: token }).then(({ data, error: err }) => {
@@ -63,7 +71,7 @@ export default function InvitePage() {
     setBusy(true); setError("");
     try {
       if (solo) await acceptSoloInvite(token, consent);
-      else { const { error: err } = await supabase.rpc("accept_invite", { invite_token: token }); if (err) throw err; }
+      else { const { error: err } = await supabase.rpc("accept_invite", { invite_token: token, ...(consent && { age_ok: consent.adult, health: consent.health, version: NOTICE_VERSION }) }); if (err) throw err; }
     } catch (err) { setBusy(false); setError(rpcErrorMessage(err)); return; }
     setBusy(false);
     await refreshProfile?.();
@@ -75,9 +83,14 @@ export default function InvitePage() {
   const signUp = async event => {
     event.preventDefault();
     if (password.length < 8) { setError("La password deve avere almeno 8 caratteri."); return; }
+    if (!isEmail(email)) { setError("Controlla l'indirizzo e-mail."); return; }
     setBusy(true); setError("");
+    if (open) {
+      const { error: bad } = await supabase.rpc("invite_use_email", { invite_token: token, new_email: email });
+      if (bad) { setBusy(false); setError(rpcErrorMessage(bad)); return; }
+    }
     const { data, error: err } = await supabase.auth.signUp({
-      email: invite.email,
+      email,
       password,
       options: { emailRedirectTo: inviteLink(token), data: { full_name: fullName.trim() } },
     });
@@ -95,7 +108,7 @@ export default function InvitePage() {
   const logIn = async event => {
     event.preventDefault();
     setBusy(true); setError("");
-    const { error: err } = await supabase.auth.signInWithPassword({ email: invite.email, password });
+    const { error: err } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (err) setError(authErrorMessage(err));
   };
@@ -123,13 +136,14 @@ export default function InvitePage() {
         {invite?.status === "valid" && (
           <>
             <h1>{solo ? "Il tuo invito" : `${who} ti ha invitato`}</h1>
-            <p className="muted">{solo ? "Con questa app tieni insieme allenamento, dieta e misure, da solo." : `Ti invita ${roleText}.`} L'invito è per <strong>{invite.email}</strong>.</p>
+            <p className="muted">{solo ? "Con questa app tieni insieme allenamento, dieta e misure, da solo." : `Ti invita ${roleText}.`} {open ? "Il link vale per una persona sola." : <>L'invito è per <strong>{invite.email}</strong>.</>}</p>
             {error && <div className="notice error" role="alert">{error}</div>}
             {info && !error && <div className="notice" role="status">{info}</div>}
 
             {session && (
               <>
-                {user.email?.toLowerCase() !== invite.email.toLowerCase() && (
+                {open && <p>Entri con <strong>{user.email}</strong>.</p>}
+                {!open && user.email?.toLowerCase() !== invite.email.toLowerCase() && (
                   <div className="notice">Sei entrato come {user.email}. L'invito è per un'altra e-mail.</div>
                 )}
                 {isSolo && !solo && asked.length > 0 && (
@@ -139,7 +153,7 @@ export default function InvitePage() {
                     {keepsOwn(own, asked).length > 0 && <p style={{ margin: "0.75rem 0 0" }}>Continui a gestire tu: {keepsOwn(own, asked).map(m => MODULE_LABELS[m].toLowerCase()).join(" e ")}. Puoi interrompere quando vuoi.</p>}
                   </div>
                 )}
-                {solo ? <SoloConsent busy={busy} onAccept={accept} label="Entra nell'app" /> : (
+                {invite.kind !== "professional" ? <ConsentForm solo={solo} controllers={solo || !controller ? [] : [controller]} platform={solo ? controller : null} busy={busy} onAccept={accept} label={solo ? "Entra nell'app" : "Accetta l'invito"} /> : (
                   <button className="btn lg block" type="button" onClick={() => accept()} disabled={busy}>
                     {busy ? "Attendi…" : "Accetta l'invito"}
                   </button>
@@ -152,7 +166,7 @@ export default function InvitePage() {
 
             {!session && sent && (
               <div className="notice" role="status">
-                Ti abbiamo mandato un'e-mail a {invite.email}. Apri il link di conferma: tornerai qui per accettare l'invito.
+                Ti abbiamo mandato un'e-mail a {email}. Apri il link di conferma: tornerai qui per accettare l'invito.
               </div>
             )}
 
@@ -162,13 +176,14 @@ export default function InvitePage() {
                   <label htmlFor="name">Nome e cognome</label>
                   <input id="name" className="input" autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} />
                 </div>
+                {open && <MailField value={typed} onChange={setTyped} />}
                 <div className="field">
                   <label htmlFor="pw">Scegli una password</label>
                   <input id="pw" className="input" type="password" autoComplete="new-password" value={password}
                     onChange={e => setPassword(e.target.value)} aria-describedby="pw-hint" />
                   <span id="pw-hint" className="muted hint">Almeno 8 caratteri.</span>
                 </div>
-                <button className="btn lg block" type="submit" disabled={busy || !password || !fullName.trim()}>
+                <button className="btn lg block" type="submit" disabled={busy || !password || !fullName.trim() || !email}>
                   {busy ? "Attendi…" : "Crea l'account"}
                 </button>
                 <button className="btn ghost block" type="button" 
@@ -181,12 +196,13 @@ export default function InvitePage() {
 
             {!session && !sent && mode === "login" && (
               <form onSubmit={logIn} noValidate>
+                {open && <MailField value={typed} onChange={setTyped} />}
                 <div className="field">
-                  <label htmlFor="pw2">Password di {invite.email}</label>
+                  <label htmlFor="pw2">{open ? "Password" : `Password di ${invite.email}`}</label>
                   <input id="pw2" className="input" type="password" autoComplete="current-password" value={password}
                     onChange={e => setPassword(e.target.value)} />
                 </div>
-                <button className="btn lg block" type="submit" disabled={busy || !password}>
+                <button className="btn lg block" type="submit" disabled={busy || !password || !email}>
                   {busy ? "Attendi…" : "Entra"}
                 </button>
                 <button className="btn ghost block" type="button" 
@@ -199,5 +215,14 @@ export default function InvitePage() {
         )}
       </div>
     </main>
+  );
+}
+
+function MailField({ value, onChange }) {
+  return (
+    <div className="field">
+      <label htmlFor="inv-mail">La tua e-mail</label>
+      <input id="inv-mail" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" value={value} onChange={e => onChange(e.target.value)} />
+    </div>
   );
 }

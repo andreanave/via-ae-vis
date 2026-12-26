@@ -27,7 +27,8 @@ export function setVerdict(s, prev) {
   if (!load || Number(s.reps) === 0) return reps;
   if (load === "up") return "up";
   // Zavorra tolta del tutto: con più ripetizioni i due sforzi non si possono confrontare.
-  if (Number(s.load) <= 0) return reps === "up" ? null : "down";
+  // Lo stesso nelle serie a tempo: sui secondi il massimale stimato non vale.
+  if (Number(s.load) <= 0 || s.timed) return reps === "up" ? null : "down";
   const diff = e1rm(s.load, s.reps) - e1rm(prev.load, prev.reps);
   return Math.abs(diff) < 0.05 ? null : diff > 0 ? "up" : "down";
 }

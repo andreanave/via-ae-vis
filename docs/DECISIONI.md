@@ -31,7 +31,9 @@
 - Il coach non vede il riscaldamento nelle statistiche.
 - Stile: palette invariata, aspetto da app Apple, niente effetto «fatto con l'IA», testi che non vanno a capo a caso,
   pulsante principale fermo in basso, sezioni dei menu chiuse all'apertura.
-- «Vis Æ Vis» oggi è sia il marchio di uno studio sia il nome provvisorio della piattaforma. Ogni studio ha marchio proprio.
+- L'app di base si chiama **PhysioGraph** (Nave 26/12), «I dati al coach, la strada all'atleta.», logo «Due linee, un punto» nero e grigio
+  con punto rosso: `docs/MARCHIO.md`. «Vis Æ Vis» è solo il marchio di uno studio: ogni studio tiene il proprio. Niente dominio dedicato
+  finché non diventa un'app da store: resta un progetto sotto NaveLab. I colori delle schermate non sono cambiati.
 - Il colore di uno studio si sceglie fra dieci tinte provate (`src/config/studioColors.js`), non liberamente: la stessa lista
   è nel database (`studio_accent_ok`). Mancano rosso e arancio perché si confondono con errori e avvisi. Il verde di Vis Æ Vis non cambia.
 
@@ -150,16 +152,31 @@ Gli originali non PDF non si conservano: l'archivio accetta solo PDF.
 
 - Allenamento e dieta da subito. L'autonomo usa le stesse schermate e gli stessi dati, ma scrive scheda, dieta e domande del report solo per sé
   (`/allenamento/scheda`, `/alimentazione/piano`, `/report/domande`). L'app non crea schede né diete.
-- Entra solo con un invito del master (Gestione › Inviti › «Atleta autonomo»). Per entrare: almeno 18 anni e consenso separato sui dati della salute.
-  Il testo sta in `src/lib/soloConsent.js` ed è **provvisorio**: prima di persone vere lo rivede un consulente privacy. Se cambia, cambia anche `NOTICE_VERSION`.
+- Entra solo con un invito del master (Gestione › Inviti › «Atleta autonomo»). Per entrare: almeno 18 anni e consenso separato sui dati della salute (vedi «Privacy e inviti»).
 - «Autonomo» non è un collegamento con sé stessi: è una riga in `solo_athletes`. Le aree che gestisce sono le sue meno quelle seguite da un coach,
   calcolate ogni volta: quando un coach arriva o va via non c'è niente da spostare e lo storico resta dov'è.
 - Il master non legge i dati di un autonomo se la persona non lo permette (al massimo 30 giorni, dall'app 7).
 - La scheda di un coach che non segue più si usa ma non si modifica: se ne fa una copia.
 - Gli atleti già seguiti non vedono niente di nuovo finché `solo_config.open` è spento (interruttore in Gestione › Inviti).
 - L'IA parte spenta per ogni autonomo; se il master la accende valgono i limiti di `solo_config` (5 pasti, 10 domande, 3 schede al giorno, 100 in tutto).
-- Marchio neutro provvisorio «Il mio percorso» (`NEUTRAL_BRAND`): il nome vero lo sceglie Nave. Nome e icona dell'app installata restano quelli di `BRAND`.
+- L'autonomo vede PhysioGraph (`NEUTRAL_BRAND`), da qualunque indirizzo entri.
 - «Elimina il mio account» c'è solo per chi è senza coach: prima i file, poi account e dati, senza ritorno.
+
+## Privacy e inviti (Nave 26/12)
+
+- **Titolare dei dati** è lo studio; per gli atleti autonomi NaveLab, cioè Andrea Navetta come persona (progetto personale
+  senza scopo di lucro, contatto info@navelab.it, nessun indirizzo di casa). Per gli studi si usa la ragione sociale. I dati del titolare stanno in `privacy_controllers`: lo studio li scrive in
+  Studio › Il mio metodo › Privacy, il master in Gestione. Finché mancano indirizzo ed e-mail l'informativa mostra solo il nome.
+- **Età minima**: 18 anni per gli autonomi, 16 con uno studio. Dei minorenni risponde lo studio, che si accorda con i genitori: glielo dicono l'invito
+  e Il mio metodo › Privacy. Il parere di un consulente su chi ha 16 o 17 anni resta consigliato.
+- L'informativa (`src/lib/privacyNotice.js`) è approvata da Nave (26/12); il parere di un consulente resta consigliato. Se cambia nella sostanza, cambia anche `NOTICE_VERSION`.
+- Ogni consenso è una riga in `privacy_consents` con titolare, versione e data: non si riscrive. Chi usava già l'app conferma una volta sola,
+  mai nel mezzo di un allenamento e non quando è senza rete. Il master non può dare il consenso al posto di un altro.
+- **Solo su invito**, in due modi: con l'e-mail della persona, oppure con un link che vale 7 giorni e una persona sola, dove l'e-mail la scrive chi si registra.
+  Il master invita verso uno studio o come autonomo; coach e titolari solo per il proprio studio. Gli inviti per **coach** restano solo con l'e-mail
+  e solo dal master: un link aperto inoltrato per sbaglio darebbe a chiunque il ruolo di coach.
+- **Cancellazione**: l'atleta la chiede dalla pagina Privacy e può ripensarci; la esegue solo il master scrivendo ELIMINA (`master_delete_account`).
+  Toglie account, storico e file; dalle copie di sicurezza i dati escono entro 90 giorni.
 
 ## Dominio, accesso ed e-mail (Nave 23-25/12)
 

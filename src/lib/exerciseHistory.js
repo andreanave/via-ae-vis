@@ -1,3 +1,5 @@
+import { setVolume } from "./timedSets.js";
+
 // Storico e grafico di un singolo esercizio (Nave 10/12): sedute completate, serie allenanti (niente riscaldamento).
 // Per ogni seduta: serie fatte, serie più pesante, 1RM stimato (Epley) e volume (kg × ripetizioni).
 
@@ -39,12 +41,12 @@ export function exerciseHistory(workouts, sets, name) {
     .sort((a, b) => (a.performed_on + (a.finished_at || "")).localeCompare(b.performed_on + (b.finished_at || "")))
     .map(w => {
       const mine = doneSets(sets, w).filter(s => key(s.exercise_name) === k).sort((a, b) => a.set_index - b.set_index)
-        .map(s => ({ load: n(s.load), reps: n(s.reps), extra: Boolean(s.extra) }));
+        .map(s => ({ load: n(s.load), reps: n(s.reps), extra: Boolean(s.extra), timed: Boolean(s.timed) }));
       if (!mine.length) return null;
       const top = mine.reduce((a, b) => ((b.load ?? 0) > (a.load ?? 0) || ((b.load ?? 0) === (a.load ?? 0) && (b.reps ?? 0) > (a.reps ?? 0)) ? b : a));
-      const e1rm = Math.max(0, ...mine.map(s => estimate1RM(s.load, s.reps) || 0)) || null;
-      const volume = mine.reduce((t, s) => t + (s.load || 0) * (s.reps || 0), 0);
-      return { day: w.performed_on, workoutId: w.id, sets: mine, top, e1rm, volume, reps: mine.reduce((t, s) => t + (s.reps || 0), 0) };
+      const e1rm = Math.max(0, ...mine.map(s => (s.timed ? 0 : estimate1RM(s.load, s.reps) || 0))) || null;
+      const volume = mine.reduce((t, s) => t + setVolume(s), 0);
+      return { day: w.performed_on, workoutId: w.id, timed: mine.every(s => s.timed), sets: mine, top, e1rm, volume, reps: mine.reduce((t, s) => t + (s.reps || 0), 0) };
     })
     .filter(Boolean);
   const best = (f, cmp = (a, b) => a > b) => sessions.reduce((acc, s) => (f(s) != null && (acc == null || cmp(f(s), f(acc))) ? s : acc), null);
