@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { cleanEmail, isEmail, isPlatformHost, isTestEmail, linkBase, movedUrl, studioAddress, toAddress } from "../src/lib/address.js";
+import { cleanEmail, isEmail, isPlatformHost, isTestEmail, linkBase, movedUrl, platformMovedTo, studioAddress, toAddress } from "../src/lib/address.js";
 import { readEmailLink } from "../src/lib/emailLink.js";
 import { addressOf, inviteAddress } from "../src/lib/masterConsole.js";
 import { changes, describe as say, wanted } from "../scripts/configura-accesso.mjs";
@@ -20,13 +20,19 @@ describe("indirizzi", () => {
       expect(studioAddress(h, "navelab.it")).toBe(null);
     }
     expect(studioAddress("visaevis.navelab.it", "")).toBe(null);
-    expect(isPlatformHost("coaching.navelab.it", "navelab.it")).toBe(true);
+    for (const h of ["physiograph.navelab.it", "coaching.navelab.it"]) expect(isPlatformHost(h, "navelab.it")).toBe(true);
     for (const h of ["visaevis.navelab.it", "andreanave.github.io"]) expect(isPlatformHost(h, "navelab.it")).toBe(false);
   });
   it("dal vecchio indirizzo si va allo studio, altrimenti alla piattaforma", () => {
     const to = "https://coaching.navelab.it/";
     expect(movedUrl(to, "visaevis")).toBe("https://visaevis.navelab.it/");
     for (const a of [null, undefined, "", "altro.it/x"]) expect(movedUrl(to, a)).toBe(to);
+  });
+  it("da coaching si passa a physiograph solo quando APP_URL lo indica, mai dagli altri indirizzi", () => {
+    const go = (host, app) => platformMovedTo(host, app, "navelab.it");
+    expect(go("coaching.navelab.it", "https://physiograph.navelab.it")).toBe("https://physiograph.navelab.it/");
+    for (const app of ["", undefined, "https://coaching.navelab.it", "https://physiograph.altro.it"]) expect(go("coaching.navelab.it", app)).toBe(null);
+    for (const h of ["physiograph.navelab.it", "visaevis.navelab.it", "andreanave.github.io", "localhost"]) expect(go(h, "https://physiograph.navelab.it")).toBe(null);
   });
   it("i link vanno all'indirizzo dello studio solo se il dominio è acceso", () => {
     const here = "https://andreanave.github.io/via-ae-vis/";
@@ -124,7 +130,7 @@ describe("indirizzo dello studio nel database", () => {
     expect((await db.query("select address, tagline from studios")).rows).toEqual([{ address: "uno", tagline: "Nuova" }]);
   });
   it("rifiuta nomi riservati, scritti male o già presi", async () => {
-    for (const a of ["coaching", "www", "Uno", "a.b", "-uno", "uno-", "x"]) await expect(as("master", `update studios set address = '${a}' where id = '${studio}'`)).rejects.toThrow();
+    for (const a of ["physiograph", "coaching", "www", "Uno", "a.b", "-uno", "uno-", "x"]) await expect(as("master", `update studios set address = '${a}' where id = '${studio}'`)).rejects.toThrow();
     await expect(as("master", `insert into studios (name, address, created_by) values ('Due', 'uno', '${ids.master}')`)).rejects.toThrow(/unique/);
   });
   it("prima di entrare si legge solo il marchio, e solo di uno studio attivo", async () => {

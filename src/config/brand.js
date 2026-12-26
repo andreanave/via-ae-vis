@@ -11,6 +11,8 @@ export const PLATFORM = {
   logoText: "PG",
   // Logo completo (login e inviti): una versione per lo sfondo chiaro e una per lo scuro.
   logo: { onLight: "brand/physiograph/logo-verticale-chiaro.svg", onDark: "brand/physiograph/logo-verticale-scuro.svg", alt: "PhysioGraph" },
+  // In orizzontale, per la testata della vetrina.
+  logoWide: { onLight: "brand/physiograph/logo-chiaro.svg", onDark: "brand/physiograph/logo-scuro.svg" },
   // Simbolo accanto al nome, nella barra e nel menu.
   icon: "brand/physiograph/icona.svg",
   // Scheda del browser, app installata e notifiche (`badge`: sagoma bianca per la barra di stato di Android).

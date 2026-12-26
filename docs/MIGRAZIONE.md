@@ -81,7 +81,7 @@ L'indirizzo è l'identità dell'app installata. Cambiandolo ognuno deve riaprire
 riattivare le notifiche; ciò che non era sincronizzato resta sul vecchio indirizzo. **Conviene farlo prima degli atleti veri.**
 
 Scelta fatta (Nave 23-25/12/2026): Cloudflare Pages, dominio `navelab.it`, indirizzi a un solo livello perché il certificato gratuito
-non copre `x.coaching.navelab.it`. Una sola app e un solo database: `coaching.navelab.it` è l'indirizzo principale, `visaevis.navelab.it`
+non copre `x.coaching.navelab.it`. Una sola app e un solo database: `physiograph.navelab.it` è l'indirizzo principale (fino al 26/12 era `coaching.`), `visaevis.navelab.it`
 e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios.address`).
 
 **Prima**
@@ -93,7 +93,7 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 3. Brevo: dominio `navelab.it` verificato con i record DNS richiesti (DKIM e DMARC), mittente `noreply@navelab.it`, chiave SMTP.
    Il tracciamento dei clic non si spegne sul piano gratuito: Brevo riscrive il link del pulsante e lo fa passare da un suo sito. Scegliere
    «Tracciamento anonimo: Sì». L'indirizzo scritto per esteso sotto il pulsante è solo testo e serve se il pulsante non funziona.
-4. GitHub › Settings › Secrets and variables › Actions, **variabili della repository** (non dell'ambiente): `APP_URL=https://coaching.navelab.it`,
+4. GitHub › Settings › Secrets and variables › Actions, **variabili della repository** (non dell'ambiente): `APP_URL=https://physiograph.navelab.it`,
    `CLOUDFLARE_PAGES_PROJECT`, `STUDIO_DOMAIN=navelab.it`, `STUDIO_ADDRESSES=visaevis,nova`. Segreti nell'ambiente `produzione`:
    `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_TOKEN` (solo permesso Account › Cloudflare Pages › Edit), `SMTP_USER`, `SMTP_PASS`.
    `STUDIO_DOMAIN` va messa solo quando gli indirizzi degli studi si aprono: da quel momento gli inviti li usano.
@@ -102,7 +102,7 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 **Accendere il nuovo senza spegnere il vecchio**
 
 6. Actions › Pubblica su GitHub Pages (`deploy.yml`) › Run workflow: crea il progetto e pubblica anche lì. Poi, in Cloudflare › Workers e Pages ›
-   progetto › Custom domains: `coaching.navelab.it`, `visaevis.navelab.it`, `nova.navelab.it` (il record DNS lo aggiunge il pannello).
+   progetto › Custom domains: `physiograph.navelab.it`, `coaching.navelab.it`, `visaevis.navelab.it`, `nova.navelab.it` (il record DNS lo aggiunge il pannello).
 7. Actions › **Configura l'accesso**, prima senza spunte: dice cosa cambierebbe. Poi con «Salva le modifiche»: aggiunge gli indirizzi ammessi
    (non ne toglie), collega la posta e carica le e-mail in italiano (`scripts/email-accesso.mjs`).
    Da qui le e-mail partono davvero: `test.it` è un dominio di altri, l'app non manda recuperi a quegli indirizzi.
@@ -117,10 +117,21 @@ e `nova.navelab.it` mostrano il marchio dello studio già dall'accesso (`studios
 9. Account usati da persone vere: link di attivazione uno alla volta ([OPERAZIONI.md](OPERAZIONI.md#utenti)). Stesso account, quindi stesso storico.
    Comincia il proprietario con il suo e controlla i conteggi, poi gli altri.
 10. **Configura l'accesso** con entrambe le spunte: il nuovo indirizzo diventa la Site URL e `APP_URL` delle functions (link di Telegram e Google Calendar).
-11. Variabile `MOVED_TO=https://coaching.navelab.it/` e di nuovo `deploy.yml`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
-    sul telefono, poi manda ciascuno al suo studio (`moved_address`) o a `coaching`; inviti e link di attivazione vecchi passano da soli.
+11. Variabile `MOVED_TO=https://physiograph.navelab.it/` e di nuovo `deploy.yml`: il vecchio indirizzo (`src/app/MovedPage.jsx`) spedisce i dati rimasti
+    sul telefono, poi manda ciascuno al suo studio (`moved_address`) o a `physiograph`; inviti e link di attivazione vecchi passano da soli.
 12. Aggiornare i valori di riserva nel codice: `grep -rn "github.io" src supabase/functions docs README.md`.
 13. Dopo qualche settimana togliere a mano il vecchio indirizzo dai Redirect URLs di Supabase.
+
+**Da coaching a physiograph** (Nave 26/12). `physiograph.navelab.it` mostra la vetrina a chi non è entrato, l'accesso e la Gestione del master.
+L'ordine conta: con `APP_URL` sul nuovo indirizzo, chi apre `coaching.` viene mandato lì, quindi deve già rispondere.
+
+1. Cloudflare › Workers e Pages › progetto › Custom domains: aggiungere `physiograph.navelab.it` e aspettare «Active». `coaching.navelab.it` resta: serve
+   ai link già mandati e a spedire i dati rimasti sul telefono.
+2. GitHub, variabili della repository: `APP_URL=https://physiograph.navelab.it` e `MOVED_TO=https://physiograph.navelab.it/`.
+3. Pubblicare (`deploy.yml`), poi «Configura l'accesso» con entrambe le spunte: indirizzo ammesso, Site URL e link di Telegram e Google.
+4. Provare: vetrina da fuori, accesso del master, recupero password, `coaching.` che porta al nuovo. Chi aveva l'app di `coaching.` la reinstalla.
+
+Per tornare indietro bastano le due variabili sul vecchio indirizzo e gli stessi passi 3 e 4.
 
 **Cache del dominio**: Cloudflare › navelab.it › Caching › Configuration › Browser Cache TTL va su «Respect Existing Headers».
 Con le 4 ore di partenza Cloudflare sostituisce le durate più corte di `public/_headers` sui file `.js`: i browser tengono una copia
