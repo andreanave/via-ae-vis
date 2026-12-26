@@ -1,6 +1,7 @@
 // Riepilogo di fine seduta (Nave 10/12, spunto dalla sua app di allenamento): quante sedute in tutto e in
 // settimana, peso sollevato, serie, ripetizioni e la miglior serie di ogni esercizio, con i record.
 import { addDays } from "./checkinMath.js";
+import { repsCount, repsUnit, setVolume } from "./timedSets.js";
 
 const kgText = n => `${String(Math.round(Number(n) * 100) / 100).replace(".", ",")} kg`;
 
@@ -34,9 +35,10 @@ export const bestSet = sets => {
 
 export const bestSetText = (s, { bodyweight = false } = {}) => {
   if (!s) return "—";
-  const reps = s.reps ?? "—";
+  const reps = repsUnit(s);
   if ((s.resistance || "").trim()) return `${s.resistance.trim()} × ${reps}`;
   if (Number(s.load) > 0) return `${bodyweight ? "+" : ""}${kgText(s.load)} × ${reps}`;
+  if (s.timed && s.reps != null) return `${s.reps} ${Number(s.reps) === 1 ? "secondo" : "secondi"}`;
   return s.reps != null ? `${s.reps} ${s.reps === 1 ? "ripetizione" : "ripetizioni"}` : "—";
 };
 
@@ -78,8 +80,8 @@ export function workoutRecap({ workout, workouts = [], sets = [], exercises = []
       sets: [...list].sort((a, b) => (a.set_index ?? 0) - (b.set_index ?? 0)).map(s => ({ load: Number(s.load) || 0, reps: Number(s.reps) || 0 })) };
   });
 
-  const volume = work.reduce((n, s) => n + (Number(s.load) || 0) * (Number(s.reps) || 0), 0);
-  const reps = work.reduce((n, s) => n + (Number(s.reps) || 0), 0);
+  const volume = work.reduce((n, s) => n + setVolume(s), 0);
+  const reps = work.reduce((n, s) => n + repsCount(s), 0);
   const done = workouts.filter(w => w.status === "done" || w.id === workout.id);
   const monday = mondayOf(workout.performed_on);
   const sunday = addDays(monday, 6);
@@ -91,7 +93,7 @@ export function workoutRecap({ workout, workouts = [], sets = [], exercises = []
 // Testo da condividere (messaggi, WhatsApp, social).
 export const recapShareText = ({ workout, recap, total, durationText }) => [
   `${workout.session_name || "Allenamento"}${total ? ` · il mio ${total}° allenamento` : ""}`,
-  [recap.volume > 0 && `${recap.volume.toLocaleString("it-IT", { useGrouping: "always" })} kg sollevati`, `${recap.sets} serie`, `${recap.reps} ripetizioni`, durationText].filter(Boolean).join(" · "),
+  [recap.volume > 0 && `${recap.volume.toLocaleString("it-IT", { useGrouping: "always" })} kg sollevati`, `${recap.sets} serie`, recap.reps > 0 && `${recap.reps} ripetizioni`, durationText].filter(Boolean).join(" · "),
   "",
   ...recap.exercises.map(r => `${r.count} × ${r.name}: ${r.bestText}${r.record ? " (record)" : ""}`),
 ].join("\n");

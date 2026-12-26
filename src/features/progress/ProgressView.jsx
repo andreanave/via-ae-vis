@@ -4,6 +4,7 @@ import { saveRow } from "../../lib/saveRow.js";
 import { addDays, weekEndFor } from "../../lib/checkinMath.js";
 import { FIELD_BY_KEY, formatClock, formatDuration } from "../../lib/checkinFields.js";
 import { formatDay, todayIso } from "../../lib/format.js";
+import { repsUnit } from "../../lib/timedSets.js";
 import { dailySeries, liftHistory, liftProgress, progressText, rangeStats, weeklySeries, weeksInRange, workoutWeeksInRange, workoutsPerWeek } from "../../lib/progress.js";
 import { loadEntries, loadSettings } from "../checkin/checkinApi.js";
 import { ChevronDown } from "lucide-react";
@@ -103,7 +104,7 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
         supabase.from("progress_notes").select("body, updated_at").eq("athlete_id", athleteId).maybeSingle().then(r => r.data),
       ]);
       const ids = workouts.filter(w => w.status === "done").map(w => w.id);
-      const sets = ids.length ? ((await supabase.from("set_logs").select("workout_id, exercise_name, load, reps, kind").in("workout_id", ids)).data || []).filter(s => s.kind !== "warmup") : [];
+      const sets = ids.length ? ((await supabase.from("set_logs").select("workout_id, exercise_name, load, reps, timed, kind").in("workout_id", ids)).data || []).filter(s => s.kind !== "warmup") : [];
       if (!active) return;
       setData({ today, weekday: config?.weekday ?? 0, entries, workouts, sets, note });
       setText(note?.body || "");
@@ -310,11 +311,11 @@ export default function ProgressView({ athleteId, canEdit = false, actorId }) {
                     <dl className="pv-stats">
                       <div><dt>Prima</dt><dd className="num">{kg(liftSel.first.value)} kg</dd></div>
                       <div><dt>Ultima</dt><dd className="num">{kg(liftSel.last.value)} kg</dd></div>
-                      <div><dt>Migliore</dt><dd className="num">{kg(liftSel.best.value)} kg{liftSel.best.reps ? ` × ${liftSel.best.reps}` : ""}</dd></div>
+                      <div><dt>Migliore</dt><dd className="num">{kg(liftSel.best.value)} kg{liftSel.best.reps ? ` × ${repsUnit(liftSel.best)}` : ""}</dd></div>
                     </dl>
                     <TrendChart label={`${liftSel.name}, carico`} points={liftSel.points} decimals={1}
                       format={v => `${kg(v)} kg`}
-                      describe={p => `${formatDay(p.x)}${p.reps ? ` · ${p.reps} ripetizioni` : ""}`} />
+                      describe={p => `${formatDay(p.x)}${p.reps ? ` · ${p.reps} ${p.timed ? "secondi" : "ripetizioni"}` : ""}`} />
                   </>
                 )}
               </section>

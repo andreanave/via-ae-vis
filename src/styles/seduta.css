@@ -77,4 +77,7 @@
 .wlog-x { font-size: 0.8rem; color: var(--text-2); }
 .wlog-in + .wlog-x + .wlog-in { text-align: left; }
 .wlog-tag { font-size: 0.75rem; text-align: right; }
+/* Serie a tempo: la «s» accanto al numero dei secondi. */
+.wlog-tag.timed { display: flex; justify-content: space-between; align-items: baseline; margin-left: -1rem; }
+.wlog-unit { font-size: 0.8rem; }
 .wlog-full { margin-top: 0.25rem; }

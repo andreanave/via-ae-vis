@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { previousSets, suggestedSet } from "../src/lib/trainingRotation.js";
 import { setTrends } from "../src/lib/workoutTrend.js";
 import { createOutbox } from "../src/lib/trainingOutbox.js";
-import { durationMin } from "../src/features/training/WorkoutHistory.jsx";
+import { durationMin, groupSets } from "../src/features/training/WorkoutHistory.jsx";
 
 const w = (id, day) => ({ id, program_id: "p", session_id: "s", session_name: "Lower 1", performed_on: day, status: "done", finished_at: `${day}T10:00:00Z` });
 const set = (id, workout, i, load, reps, extra = {}) => ({ id, workout_id: workout, session_exercise_id: "e1", exercise_name: "Squat", set_index: i, load, reps, done_at: "x", ...extra });
@@ -53,5 +53,23 @@ describe("durata della seduta", () => {
     expect(durationMin({ started_at: "2026-12-07T13:33:00Z", finished_at: null })).toBeNull();
     expect(durationMin({ started_at: "2026-12-07T13:33:00Z", finished_at: "2026-12-07T13:00:00Z" })).toBeNull();
     expect(durationMin({ started_at: "2026-12-06T13:33:00Z", finished_at: "2026-12-07T14:40:00Z" })).toBeNull();
+  });
+});
+
+describe("ordine degli esercizi nelle sedute svolte", () => {
+  const log = (id, ex, i, time, extra = {}) => ({ id, workout_id: "w1", session_exercise_id: ex, exercise_name: ex, set_index: i, done_at: time && `2026-12-26T${time}`, ...extra });
+  const names = sets => groupSets(sets, { id: "w1" }).map(g => g.name);
+
+  it("segue l'ora in cui sono stati fatti, non l'ordine in cui arrivano dal server", () => {
+    // Dal server arrivano per id, quindi mescolate (caso segnalato da Nave il 26/12).
+    const sets = [log("a", "Leg-curl", 0, "11:26:49+00:00"), log("b", "Plank", 0, "11:15:33+00:00"), log("c", "Leg-press", 0, "12:06:54+00:00"),
+      log("d", "Leg-curl", 1, "11:31:00+00:00"), log("e", "Hyperextension", 0, "11:46:38Z")];
+    expect(names(sets)).toEqual(["Plank", "Leg-curl", "Hyperextension", "Leg-press"]);
+  });
+
+  it("dentro l'esercizio riscaldamento in testa, poi le serie per numero; gli esercizi non fatti in fondo", () => {
+    const sets = [log("a", "Panca", 0, null), log("b", "Squat", 1, "10:05:00Z"), log("c", "Squat", 0, "10:00:00Z"), log("d", "Squat", 2, "10:09:00Z", { kind: "warmup" }), log("e", "Dip", 0, null)];
+    expect(names(sets)).toEqual(["Squat", "Panca", "Dip"]);
+    expect(groupSets(sets, { id: "w1" })[0].sets.map(s => s.id)).toEqual(["d", "c", "b"]);
   });
 });

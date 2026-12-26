@@ -1,3 +1,4 @@
+import { repsUnit } from "../../lib/timedSets.js";
 import { useEffect, useState } from "react";
 import { CalendarX2, ClipboardCheck, Dumbbell, History, MessageSquareText, Scale, Settings2, Trophy } from "lucide-react";
 import { useCoachPrefs } from "../../lib/coachPrefs.js";
@@ -52,7 +53,7 @@ export default function SinceVisitCard({ athleteId, professionalId, readOnly, on
       ]);
       const ids = w.filter(x => x.status === "done").map(x => x.id);
       const sets = ids.length
-        ? (await supabase.from("set_logs").select("workout_id, exercise_name, load, reps, kind, note").in("workout_id", ids)).data || []
+        ? (await supabase.from("set_logs").select("workout_id, exercise_name, load, reps, timed, kind, note").in("workout_id", ids)).data || []
         : [];
       if (active) setState({ since, news: sinceVisit({ since, workouts: w, sets, entries: e, weeklies: wk }) });
     })().catch(() => {});
@@ -74,7 +75,7 @@ export default function SinceVisitCard({ athleteId, professionalId, readOnly, on
   if (on("sedute") && (news.done || news.skipped.length)) {
     rows.push({ k: "sedute", icon: Dumbbell, text: [news.done ? `${news.done} ${news.done === 1 ? "seduta fatta" : "sedute fatte"}` : "", news.skipped.length ? `${news.skipped.length} ${news.skipped.length === 1 ? "saltata" : "saltate"}` : ""].filter(Boolean).join(" · ") });
   }
-  if (on("record")) news.records.forEach((r, i) => rows.push({ k: `r${i}`, icon: Trophy, tone: "good", text: <><strong>Record</strong> {r.name}: {kg(r.load)}{r.reps ? ` × ${r.reps}` : ""} <span className="muted">(prima {kg(r.before)})</span></> }));
+  if (on("record")) news.records.forEach((r, i) => rows.push({ k: `r${i}`, icon: Trophy, tone: "good", text: <><strong>Record</strong> {r.name}: {kg(r.load)}{r.reps ? ` × ${repsUnit(r)}` : ""} <span className="muted">(prima {kg(r.before)})</span></> }));
   if (on("peso") && news.weight) {
     const w = news.weight;
     rows.push({ k: "peso", icon: Scale, text: <><strong>Peso</strong> {w.from !== null ? <>{kg(w.from)} → {kg(w.to)} <span className="muted">({signed(w.diff)})</span></> : kg(w.to)}</> });

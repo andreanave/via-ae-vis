@@ -1,6 +1,7 @@
 // «Chiedi» dell'atleta (Nave 22/12), la parte che risponde: prende la richiesta capita dall'IA (_shared/askMe.js) e
 // prepara la risposta con piano, diario, scheda e registro. Sola lettura, nessuna rete: i dati arrivano già letti.
 // Una risposta è { how, text?, rows?: [{ label, value?, sub?, to?, head?, total?, share? }], links?: [{ to, label }], coach? }.
+import { repsUnit } from "./timedSets.js";
 import { METRICS } from "../../supabase/functions/_shared/askQuery.js";
 import { formatValue, periodText } from "./askData.js";
 import { addDays } from "./checkinMath.js";
@@ -155,7 +156,7 @@ export function answerTraining(q, ctx, groups = new Map()) {
   return { how: cap(dayName(day, ctx.today)), text: nothing + (day === ctx.today ? then : ""), links };
 }
 
-const setText = s => [s.load ? kg(s.load) : "", s.reps ? `× ${s.reps}` : ""].filter(Boolean).join(" ");
+const setText = s => [s.load ? kg(s.load) : "", s.reps ? `× ${repsUnit(s)}` : ""].filter(Boolean).join(" ");
 // Serie uguali di fila insieme: «24 kg × 8, 22 kg × 10 (2 serie)».
 const setsText = sets => sets.map(setText).reduce((out, t) => {
   if (out.at(-1)?.t === t) out.at(-1).n += 1; else out.push({ t, n: 1 });

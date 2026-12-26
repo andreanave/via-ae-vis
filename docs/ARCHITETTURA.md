@@ -72,7 +72,7 @@ Una tabella nuova con `athlete_id` va chiusa al master con la regola `*_solo_pri
   atleta in `config.fields` (nome, spiegazione, estremi, giorni). Regole in `src/lib/checkinEdit.js`; ogni salvataggio resta in
   `checkin_settings_versions`, scritto solo dal database. Modelli condivisi con lo studio: `checkin_templates.studio_id`.
 - **Allenamento**: `programs` (`rotation` = ordine delle sedute, che possono ripetersi) → `program_sessions` → `session_exercises`;
-  storico in `workout_logs` e `set_logs`; versioni in `program_versions`. Negli unilaterali `reps` è l'arto debole, `reps_strong` il forte.
+  storico in `workout_logs` e `set_logs`; versioni in `program_versions`. Negli unilaterali `reps` è l'arto debole, `reps_strong` il forte. Nelle serie a tempo (plank «30-60 s») `timed` è vero e `reps` sono secondi, fuori dal volume (`src/lib/timedSets.js`).
   Il riscaldamento (`workout_logs.warmups`) non entra nelle statistiche.
 - **Alimentazione**: `nutrition_plans.content` è un JSON unico; una sola versione attiva per atleta, le vecchie in archivio.
   Diario in `meal_logs`: stato `done`, `skipped`, `open`; in `choices` sostituzioni, `@composto` (pasto composto),

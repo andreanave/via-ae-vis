@@ -30,6 +30,7 @@ import { usePinnedNotes } from "./usePinnedNotes.js";
 import { VideoButton } from "./ExerciseVideo.jsx";
 import EndCheck, { useVideosSent } from "./EndCheck.jsx";
 import { closingTime, isLate, lateDoneAt, missingItems } from "../../lib/lateWorkout.js";
+import { isTimedSet } from "../../lib/timedSets.js";
 import { limbAdvice, limbCheck, repsText } from "../../lib/unilateral.js";
 import PickerInput from "../../ui/PickerInput.jsx";
 import { isAlone } from "../../lib/soloState.js";
@@ -181,14 +182,14 @@ export default function GymSession() {
   // «Volta scorsa»: a corpo libero senza zavorra né elastico solo le ripetizioni.
   const prevText = (ex, p) => {
     const weight = usesResistance(ex) ? p.resistance : ex.bodyweight && !Number(p.load) ? "" : num(p.load) || "0";
-    return weight ? `${weight} × ${repsText(p)}` : `${repsText(p)} rip.`;
+    return weight ? `${weight} × ${repsText(p)}` : `${repsText(p)}${p.timed ? "" : " rip."}`;
   };
 
   const writeSet = (ex, i, patch) => {
     if (readOnly) return;
     // Parte dalla copia in coda, non da quella sullo schermo: può essere stata allineata al server.
     const current = findIn(outbox.get(workoutId)?.sets, ex, i);
-    outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.bonus ? null : ex.id, exercise_name: ex.name, set_index: i, note: "", ...current, ...patch });
+    outbox.putSet(workoutId, { id: current?.id || newId(), session_exercise_id: ex.bonus ? null : ex.id, exercise_name: ex.name, set_index: i, note: "", timed: isTimedSet(ex, i), ...current, ...patch });
     refresh();
     scheduleSync();
   };
@@ -390,7 +391,9 @@ export default function GymSession() {
     const reps = saved?.reps ?? sug.reps ?? setTarget(ex, i).reps;
     // A corpo libero senza zavorra non si scrive «0 kg».
     const weight = usesResistance(ex) ? saved?.resistance || sug.resistance : load != null && !(ex.bodyweight && !Number(load)) ? `${num(load)} kg` : null;
-    const values = [weight, reps !== "" && reps != null && (weight ? `${reps}` : `${reps} rip.`)].filter(Boolean).join(" × ");
+    // A tempo: l'obiettivo della scheda ha già l'unità («30-60 s»), il numero registrato no.
+    const unit = isTimedSet(ex, i) ? (typeof reps === "number" ? " s" : "") : weight ? "" : " rip.";
+    const values = [weight, reps !== "" && reps != null && `${reps}${unit}`].filter(Boolean).join(" × ");
     return [ex.name, `Serie ${i + 1}${values ? ` · ${values}` : ""}`];
   })();
   const upcomingText = upcomingParts.join(" · ");
@@ -625,7 +628,7 @@ export default function GymSession() {
                       </div>
                     );
                   })()}
-                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>{ex.unilateral ? "Deb." : "Rip."}</span><span /></div>
+                  <div className="set-row head" aria-hidden="true"><span>#</span><span>Volta scorsa</span><span>{usesResistance(ex) ? "Resistenza" : ex.bodyweight ? "Zavorra" : "kg"}</span><span>{ex.unilateral ? "Deb." : isTimedSet(ex) ? "Sec." : "Rip."}</span><span /></div>
                   {rowsOf(ex).map((i, _, all) => {
                     const s = findSet(ex, i);
                     const extra = i >= ex.sets;
@@ -672,7 +675,7 @@ export default function GymSession() {
                             onChange={e => { const v = parseNumber(e.target.value); writeSet(ex, i, { loadText: e.target.value, loadTouched: true, load: v === "" || Number.isNaN(v) ? null : v }); }} />
                           )}
                           <input id={`${id}-reps`} className={`input gym-input${repsSuggested ? " suggested" : ""}`} inputMode="numeric" readOnly={readOnly}
-                            aria-label={`Ripetizioni serie ${i + 1}${goal === "max" ? ", più che puoi con lo stesso peso" : goal ? `, obiettivo ${goal}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
+                            aria-label={`${isTimedSet(ex, i) ? "Secondi" : "Ripetizioni"} serie ${i + 1}${goal === "max" ? ", più che puoi con lo stesso peso" : goal ? `, obiettivo ${goal}` : ""}${repsSuggested ? ", proposte dall'ultima seduta" : ""}`}
                             aria-describedby={outOfRange ? `${id}-warn` : undefined}
                             placeholder={repsSuggested ? String(sug.reps) : goal || "–"}
                             value={repsSuggested ? "" : s?.reps ?? ""}

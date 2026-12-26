@@ -41,7 +41,7 @@ export default function GroupVolume({ athleteId }) {
       const ids = (workouts || []).filter(w => w.status === "done").map(w => w.id);
       const sets = [];
       for (let k = 0; k < ids.length; k += 150) {
-        const { data: rows } = await supabase.from("set_logs").select("workout_id, exercise_name, reps, kind, done_at").in("workout_id", ids.slice(k, k + 150));
+        const { data: rows } = await supabase.from("set_logs").select("workout_id, exercise_name, reps, timed, kind, done_at").in("workout_id", ids.slice(k, k + 150));
         sets.push(...(rows || []));
       }
       if (alive) setData({ today, weekday, workouts: workouts || [], sets, catalog: catalog || [] });
@@ -108,7 +108,7 @@ export default function GroupVolume({ athleteId }) {
       {groups.length > 0 && (
         <>
           <p className="muted hint gv-note">
-            {metric === "sets" ? "Serie allenanti totali" : "Ripetizioni totali delle serie allenanti"} di ogni settimana, per gruppo muscolare. Il riscaldamento non conta. Tocca un gruppo per nasconderlo o mostrarlo.
+            {metric === "sets" ? "Serie allenanti totali" : "Ripetizioni totali delle serie allenanti"} di ogni settimana, per gruppo muscolare. Il riscaldamento non conta{metric === "reps" ? ", e nemmeno le serie a tempo" : ""}. Tocca un gruppo per nasconderlo o mostrarlo.
           </p>
           <div className="gv-legend" role="group" aria-label="Gruppi muscolari">
             {groups.map(g => (
