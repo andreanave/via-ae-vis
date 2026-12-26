@@ -17,6 +17,8 @@ Logo «Due linee, un punto»: due linee da grafico, il professionista e l'atleta
 ## Dove sta
 
 - `public/brand/physiograph/`: logo per i due temi, icone dell'app (anche ritagliabile per Android), sagoma delle notifiche, anteprima dei link.
+- `src/features/showcase/`: la vetrina di `physiograph.navelab.it`, l'unica pagina con i colori del logo e Instrument Sans (licenza OFL accanto al file).
+  Le schermate in `public/brand/physiograph/vetrina/` hanno solo nomi e dati inventati, in versione chiara e scura: si rifanno quando l'app cambia aspetto.
 - `src/config/brand.js`: `PLATFORM` (PhysioGraph), `STUDIO` (Vis Æ Vis) e `brandFor()`, che sceglie dall'indirizzo aperto.
 - `index.html`: nome, icone e anteprima dei link di PhysioGraph. `src/main.jsx` li cambia sull'indirizzo di Vis Æ Vis.
 - `vite.config.js`: due manifest, `manifest.webmanifest` e `manifest-visaevis.webmanifest`.

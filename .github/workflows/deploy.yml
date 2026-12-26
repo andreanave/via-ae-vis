@@ -40,6 +40,8 @@ jobs:
         env:
           # Vuota finché gli indirizzi degli studi non sono accesi su Cloudflare: i link restano su quello principale.
           VITE_STUDIO_DOMAIN: ${{ vars.STUDIO_DOMAIN }}
+          # Quando indica physiograph, chi apre coaching viene mandato lì (docs/MIGRAZIONE.md, «Da coaching a physiograph»).
+          VITE_APP_URL: ${{ vars.APP_URL }}
       # Dal pannello non si sceglie il ramo di produzione: il progetto lo crea la prima pubblicazione.
       - name: Crea il progetto Pages se non c'è
         env:

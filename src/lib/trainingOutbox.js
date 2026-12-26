@@ -20,7 +20,8 @@ export const setRow = s => {
   return r;
 };
 
-const KEY = athleteId => `app.training.outbox.${athleteId}`;
+const PREFIX = "app.training.outbox.";
+const KEY = athleteId => `${PREFIX}${athleteId}`;
 const CACHE = athleteId => `app.training.cache.${athleteId}`;
 
 const read = (storage, key, fallback) => {
@@ -67,6 +68,14 @@ export const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.ra
 // in corso si accoda a quello, che al termine riparte se nel frattempo sono arrivate altre modifiche.
 const running = new WeakMap(); // archivio -> Map(atleta -> invio in corso)
 const MAX_ROUNDS = 5;
+
+// Sedute da inviare di chiunque abbia usato questo dispositivo: serve quando nessuno ha fatto l'accesso.
+export function pendingOnDevice(storage = globalThis.localStorage) {
+  try {
+    return Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(k => k?.startsWith(PREFIX))
+      .reduce((n, k) => n + createOutbox(k.slice(PREFIX.length), storage).pendingCount(), 0);
+  } catch { return 0; }
+}
 
 export function createOutbox(athleteId, storage = globalThis.localStorage) {
   const pendingWrites = unsavedMap(storage);
