@@ -24,7 +24,7 @@ export default function ControllerForm({ studioId = null, readOnly = false, onSa
     const next = { name: form.name.trim(), address: form.address.trim(), tax_id: form.tax_id.trim(), email: cleanEmail(form.email) };
     if (next.email && !isEmail(next.email)) { setMsg({ text: "Controlla l'indirizzo e-mail." }); return; }
     setBusy(true); setMsg(null);
-    try { const saved = await saveController(studioId, next, row?.id); setRow(saved); setForm({ ...EMPTY, ...saved }); setMsg({ ok: true, text: "Salvato: compare subito nell'informativa." }); onSaved?.(); }
+    try { const saved = await saveController(studioId, next, row?.id); setRow(saved); setForm({ ...EMPTY, ...saved }); setMsg({ ok: true, text: "Salvato: compare subito nell'informativa." }); onSaved?.(saved); }
     catch { setMsg({ text: "Non riesco a salvare. Riprova." }); }
     setBusy(false);
   };
@@ -32,7 +32,7 @@ export default function ControllerForm({ studioId = null, readOnly = false, onSa
     <form className="stack" onSubmit={submit} noValidate>
       {controllerIncomplete(row, !studioId) && <div className="notice">{studioId ? "Servono ragione sociale, indirizzo ed e-mail" : "Servono nome ed e-mail"}: finché mancano, l'informativa è incompleta.</div>}
       {FIELDS.map(([key, label, auto, max]) => (
-        <label key={key} className="field"><span>{!studioId && (key === "address" || key === "tax_id") ? `${label} (facoltativo)` : label}</span>
+        <label key={key} className="field"><span>{key === "tax_id" || (!studioId && key === "address") ? `${label} (facoltativo)` : label}</span>
           <input className="input" type={key === "email" ? "email" : "text"} autoComplete={auto} maxLength={max} value={form[key]} readOnly={readOnly} onChange={e => { setForm(f => ({ ...f, [key]: e.target.value })); setMsg(null); }} /></label>
       ))}
       {msg && <div className={`notice ${msg.ok ? "success" : "error"}`} role="status">{msg.text}</div>}
