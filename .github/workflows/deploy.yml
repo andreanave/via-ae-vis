@@ -1,5 +1,7 @@
-name: Pubblica su GitHub Pages
+name: Pubblica l'app
 
+# Test, build e pubblicazione su Cloudflare Pages (coaching.navelab.it e gli indirizzi degli studi). Un lavoro solo, per spendere meno minuti.
+# Il vecchio indirizzo su GitHub Pages non si aggiorna più: si spegne quando la repository diventa privata (docs/MIGRAZIONE.md, B).
 on:
   push:
     branches: [main]
@@ -7,19 +9,26 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
+  pubblica:
     # Si pubblica solo da main, anche con l'avvio manuale.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - name: Controlla la configurazione
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: |
+          for nome in TOKEN ACCOUNT PROJECT; do
+            if [ -z "${!nome}" ]; then echo "::error::Manca CLOUDFLARE_PAGES_TOKEN, CLOUDFLARE_ACCOUNT_ID o la variabile CLOUDFLARE_PAGES_PROJECT ($nome)"; exit 1; fi
+          done
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -27,40 +36,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
-        env:
-          PAGES_BASE: /${{ github.event.repository.name }}/
-          # Vuota finché si usa questo indirizzo. Con il nuovo (https://physiograph.navelab.it/) questa copia spedisce
-          # i dati rimasti sul telefono e manda là le persone (docs/MIGRAZIONE.md, parte C).
-          VITE_MOVED_TO: ${{ vars.MOVED_TO }}
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-
-  # Stessa app sul dominio, con Cloudflare Pages. Parte solo quando c'è la variabile CLOUDFLARE_PAGES_PROJECT.
-  dominio:
-    needs: build
-    if: github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PAGES_PROJECT != ''
-    runs-on: ubuntu-latest
-    environment: produzione
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
       - run: npm run build
         env:
           # Vuota finché gli indirizzi degli studi non sono accesi su Cloudflare: i link restano su quello principale.

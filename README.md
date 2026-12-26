@@ -2,7 +2,7 @@
 
 App con cui un coach segue i propri atleti: allenamento scritto nell'app, piano alimentare digitalizzato dal PDF del professionista, check-in, chat.
 
-- **Frontend:** React + Vite, PWA, pubblicato su GitHub Pages a ogni push su `main`.
+- **Frontend:** React + Vite, PWA, pubblicato su Cloudflare Pages a ogni push su `main`.
 - **Backend:** Supabase (accesso, Postgres con Row Level Security, file privati, tempo reale).
 - **Marchio:** nome, logo e icone in `src/config/brand.js` e `public/brand/physiograph/`, regole in [docs/MARCHIO.md](docs/MARCHIO.md).
 
@@ -22,8 +22,8 @@ npm run build
 
 Le migrazioni sono in `supabase/migrations/`. Il workflow `database.yml` le applica al progetto Supabase
 quando cambiano su `main`, dopo i test, usando i segreti `SUPABASE_ACCESS_TOKEN` e `SUPABASE_DB_PASSWORD`.
-I dati finti di `supabase/seed/demo.sql` li carica `seed.yml`. I segreti stanno nell'ambiente GitHub `produzione`,
-che accetta solo `main`: da altri branch migrazioni, seed e pubblicazione non partono.
+I dati finti di `supabase/seed/demo.sql` li carica `seed.yml`. I segreti stanno in GitHub › Settings ›
+Secrets and variables › Actions; migrazioni, seed e pubblicazione partono solo da `main`.
 Le pull request passano da `ci.yml` (test e build, senza segreti).
 
 Nel browser c'è solo la chiave pubblica (`publishable`). Chiavi segrete, PDF personali e dati degli atleti

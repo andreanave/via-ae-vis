@@ -4,9 +4,16 @@ name: Test delle pull request
 on:
   pull_request:
     branches: [main, ai/review]
+    # I soli documenti non cambiano l'app: i minuti delle Action, con la repository privata, sono contati.
+    paths-ignore: ["**/*.md"]
 
 permissions:
   contents: read
+
+# Un nuovo invio alla stessa PR ferma il giro precedente, ormai inutile.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   test:

@@ -23,7 +23,7 @@ Il proprietario prova e decide; Claude scrive codice, dati di prova, migrazioni 
 Non chiedere al proprietario di eseguire SQL a mano. Se una richiesta è dubbia, chiedi; se vedi un modo migliore, proponilo.
 Ogni modifica: branch, test, build, screenshot da telefono (e da PC per il coach), pull request in bozza.
 L'unione su main pubblica subito l'app: serve l'OK del proprietario, salvo autorizzazione esplicita per quel lavoro.
-Mai password, chiavi, dati di salute o PDF personali nella repository (è pubblica), nei log o in servizi esterni.
+Mai password, chiavi, dati di salute o PDF personali nella repository (anche se privata), nei log o in servizi esterni.
 Non cancellare mai dati storici degli atleti.
 ```
 
@@ -64,7 +64,7 @@ Nessuna perdita di dati. Non scrivere direttamente sul database: la applica la G
 ```text
 Metti insieme le PR pronte in un ramo di prova. Controlla numeri di migrazione doppi, conflitti nei CSS e nelle
 schermate condivise. Test e build completi, poi giro nel browser come atleta (390 px) e come coach (1366 px).
-Dimmi cosa pubblichi, in che ordine e cosa resta da decidere. Dopo l'unione controlla che Pages, database,
+Dimmi cosa pubblichi, in che ordine e cosa resta da decidere. Dopo l'unione controlla che pubblicazione, database,
 seed e functions siano verdi e che l'app online mostri la versione nuova.
 ```
 

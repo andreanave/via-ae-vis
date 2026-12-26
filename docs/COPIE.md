@@ -19,7 +19,7 @@ Struttura, regole e lavori programmati stanno nelle migrazioni; `schema.sql` c'�
 1. Cloudflare › Storage & databases › R2: attivare R2 (chiede un metodo di pagamento anche per la quota gratuita di 10 GB).
 2. Create bucket: nome `navelab-copie`, Location › Specify jurisdiction › European Union. Non si può cambiare dopo.
 3. R2 › API Tokens › Create: permesso «Object Read & Write», solo sul bucket `navelab-copie`.
-4. GitHub › Settings › Environments › `produzione` › Add secret:
+4. GitHub › Settings › Secrets and variables › Actions › New repository secret:
 
 | Segreto | Valore |
 |---|---|
@@ -37,6 +37,7 @@ così il giro dopo li ricarica con la nuova.
 ## Tenerla d'occhio
 
 - Se una copia fallisce, GitHub scrive a chi ha modificato per ultimo gli orari nel file della Action.
+- Con la repository privata le Action hanno minuti contati (sotto): se finiscono si fermano anche le copie. Ogni copia ne usa 3, circa 370 al mese.
 - In una repository pubblica GitHub spegne i lavori programmati dopo 60 giorni senza modifiche: si riaccendono da Actions.
 - Ogni copia legge tutto il database e quel traffico conta nei 5 GB al mese del piano gratuito. Il registro dice quanto pesa.
   Oltre 10 MB a copia conviene passare a 2 copie al giorno, oppure al piano a pagamento.
